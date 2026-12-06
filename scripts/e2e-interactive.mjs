@@ -142,10 +142,29 @@ page.on('request', (req) => {
 
 async function openTestPilot() {
   await page.goto(buildTarget(), { waitUntil: 'domcontentloaded' })
-  const sidebarEntry = page.locator('button:has-text("TestPilot"), [role="button"]:has-text("TestPilot")').first()
-  await sidebarEntry.waitFor({ state: 'visible', timeout: 15000 })
-  await sidebarEntry.click()
-  await page.locator('.qa-topnav').waitFor({ state: 'visible', timeout: 15000 })
+  const topnav = page.locator('.qa-topnav')
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (await topnav.isVisible().catch(() => false)) return
+    const direct = page.locator('button').filter({ hasText: 'TestPilot' }).first()
+    if ((await direct.count()) > 0 && (await direct.isVisible().catch(() => false))) {
+      await direct.click({ timeout: 5000 }).catch(() => {})
+      await page.waitForTimeout(1200)
+      if (await topnav.isVisible().catch(() => false)) return
+    }
+    const more = page.locator('button').filter({ hasText: /^更多/ }).first()
+    if ((await more.count()) > 0 && (await more.isVisible().catch(() => false))) {
+      await more.click().catch(() => {})
+      await page.waitForTimeout(600)
+      const item = page.getByText('TestPilot', { exact: true }).last()
+      if ((await item.count()) > 0) {
+        await item.click({ timeout: 5000 }).catch(() => {})
+        await page.waitForTimeout(1400)
+        if (await topnav.isVisible().catch(() => false)) return
+      }
+    }
+    await page.waitForTimeout(1000)
+  }
+  await topnav.waitFor({ state: 'visible', timeout: 15000 })
 }
 
 async function clickTopModule(label) {
