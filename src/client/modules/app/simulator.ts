@@ -308,6 +308,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const [avdProfiles, setAvdProfiles] = useState<AndroidDeviceProfileView[]>([])
     const [avdFormError, setAvdFormError] = useState('')
     const [avdBusy, setAvdBusy] = useState('')
+    const [headlessLaunch, setHeadlessLaunch] = useState(true)
     const [avdError, setAvdError] = useState('')
     const [avdNotice, setAvdNotice] = useState('')
     const [avdRenameTarget, setAvdRenameTarget] = useState<AndroidAvdView | null>(null)
@@ -715,7 +716,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdError('')
       setAvdNotice('')
       try {
-        const created = (await call('/qa/api/android/avds/' + encodeURIComponent(avd.name) + '/start', { method: 'POST' })) as { job: AndroidSessionJobView }
+        const created = (await call('/qa/api/android/avds/' + encodeURIComponent(avd.name) + '/start', {
+          method: 'POST',
+          body: JSON.stringify({ headless: headlessLaunch }),
+        })) as { job: AndroidSessionJobView }
         setAvdJob(created.job)
         setAvdJobOpen(true)
       } catch (cause) {
@@ -1170,6 +1174,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
               title: avdCatalog !== null && !avdCatalog.sdkReady ? '请先安装 Android 运行环境' : installedImageItems.length === 0 ? '请先下载并安装系统镜像' : '创建虚拟设备',
               onClick: openAvdCreate,
             }, '创建虚拟设备'),
+            h('label', {
+              className: 'qa-row',
+              style: { gap: 6, fontSize: 12, cursor: 'pointer', userSelect: 'none' },
+              title: '开启后使用 -no-window 启动模拟器，不在桌面弹出独立窗口，直接在「设备管理」与「设备工作台」内嵌显示',
+            },
+              h('input', {
+                type: 'checkbox',
+                checked: headlessLaunch,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHeadlessLaunch(event.target.checked),
+              }),
+              h('span', null, '无窗口内嵌启动'),
+            ),
           ),
           avdCatalog !== null && avdCatalog.hints.length > 0 ? h('div', { className: 'qa-hint' }, avdCatalog.hints.join('；')) : null,
           avdNotice !== '' ? h('div', { className: 'qa-hint' }, avdNotice) : null,

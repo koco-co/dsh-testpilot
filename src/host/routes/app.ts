@@ -332,7 +332,14 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   if (androidAvdActionMatch && method === 'POST') {
     const name = decodeURIComponent(androidAvdActionMatch[1])
     if (androidAvdActionMatch[2] === 'start') {
-      const job = await withAndroidToolchain(() => getAndroidSessions().start(name))
+      let headless = true
+      try {
+        const body = (await readJson(req)) as Record<string, unknown> | null
+        if (body && typeof body === 'object' && typeof body.headless === 'boolean') headless = body.headless
+      } catch {
+        // 空请求体时沿用默认无窗口内嵌启动（headless: true）
+      }
+      const job = await withAndroidToolchain(() => getAndroidSessions().start(name, { headless }))
       send(res, 202, { ok: true, job })
       return true
     }

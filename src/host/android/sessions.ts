@@ -98,8 +98,13 @@ export interface AndroidSessionsServiceOptions {
   logDir?: string
 }
 
+export interface AndroidSessionStartOptions {
+  /** 默认 true：使用 -no-window 无窗口内嵌模式启动，不弹出系统桌面窗口。 */
+  headless?: boolean
+}
+
 export interface AndroidSessionsService {
-  start(name: string): Promise<AndroidSessionJob>
+  start(name: string, options?: AndroidSessionStartOptions): Promise<AndroidSessionJob>
   stop(name: string): Promise<AndroidSessionStopResult>
   sessions(): Promise<AndroidSession[]>
   getJob(jobId: string): AndroidSessionJob | null
@@ -132,6 +137,7 @@ interface StartContext {
   info: AndroidToolchainInfo
   avd: AndroidAvd
   logPath: string
+  headless: boolean
 }
 
 function runCommand(command: string, args: string[], timeoutMs: number, env?: NodeJS.ProcessEnv): Promise<CommandResult> {
@@ -377,7 +383,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
   }
 
   async function runStart(context: StartContext): Promise<void> {
-    const { internal, info, avd, logPath } = context
+    const { internal, info, avd, logPath, headless } = context
     const adb = info.sdk.adb
     const emulator = info.sdk.emulator
     if (!adb || !emulator) {
@@ -394,8 +400,10 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       internal.job.startedAt = now().toISOString()
       internal.job.stage = 'preparing'
       internal.job.percent = 5
-      internal.job.message = '正在启动模拟器进程（端口 ' + port + '）'
-      appendLog(internal, '启动命令：emulator -avd ' + avd.name + ' -port ' + port + ' -netdelay none -netspeed full')
+      internal.job.message = '正在启动模拟器进程（端口 ' + port + (headless ? ' · 无窗口内嵌模式' : '') + '）'
+      const args = ['-avd', avd.name, '-port', String(port), '-netdelay', 'none', '-netspeed', 'full', '-no-snapshot-save']
+      if (headless) args.push('-no-window')
+      appendLog(internal, '启动命令：emulator ' + args.join(' '))
       const serial = 'emulator-' + port
       internal.job.serial = serial
       internal.job.port = port
@@ -407,7 +415,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       }
       let child: ChildProcess
       try {
-        child = spawn(emulator, ['-avd', avd.name, '-port', String(port), '-netdelay', 'none', '-netspeed', 'full', '-no-snapshot-save'], {
+        child = spawn(emulator, args, {
           detached: true,
           stdio: ['ignore', out, out],
           env,
@@ -480,8 +488,9 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     activeStarts.delete(avd.name)
   }
 
-  async function start(name: string): Promise<AndroidSessionJob> {
+  async function start(name: string, startOptions?: AndroidSessionStartOptions): Promise<AndroidSessionJob> {
     const avdName = normalizeName(name)
+    const headless = startOptions?.headless ?? true
     const avds = await options.listAvds()
     const target = avds.find((item) => item.name === avdName)
     if (!target) throw new AndroidSessionsError(422, '虚拟设备「' + avdName + '」不存在。')
@@ -506,7 +515,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     await mkdir(logDir, { recursive: true }).catch(() => undefined)
     const logPath = join(logDir, avdName + '-' + now().toISOString().replace(/[:.]/g, '-') + '.log')
     internal.job.logPath = logPath
-    void runStart({ internal, info, avd: target, logPath }).catch((error) => {
+    void runStart({ internal, info, avd: target, logPath, headless }).catch((error) => {
       finalize(internal, 'failed', 'failed', '启动失败：' + (error instanceof Error ? error.message : String(error)), error instanceof Error ? error.message : String(error))
       activeStarts.delete(avdName)
     })

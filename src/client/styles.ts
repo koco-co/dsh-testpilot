@@ -1660,5 +1660,77 @@ pre.qa-mono.qa-doc-editor { font-family:ui-monospace, SFMono-Regular, Menlo, mon
   .qa-sql-workbench { grid-template-columns:minmax(0, 1fr); }
   .qa-sql-sidebar { max-height:260px; }
 }
+
+/* 9. Android 设备内嵌手机外框与预览卡片（#148） */
+.qa-device-preview-card {
+  display:flex; gap:14px; align-items:flex-start;
+}
+.qa-device-preview-info {
+  flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:8px;
+}
+.qa-phone-bezel {
+  display:flex; flex-direction:column; align-items:center;
+  background:#18181b; border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 8px 22px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.08);
+  box-sizing:border-box;
+}
+.qa-phone-bezel.is-compact {
+  width:132px; flex:0 0 132px; border-radius:18px; padding:7px 5px 6px;
+}
+.qa-phone-bezel.is-workbench {
+  width:100%; max-width:360px; margin:0 auto; border-radius:26px; padding:12px 8px 10px;
+}
+.qa-phone-notch {
+  display:flex; align-items:center; justify-content:center; height:10px; margin-bottom:4px;
+}
+.qa-phone-bezel.is-workbench .qa-phone-notch {
+  height:14px; margin-bottom:6px;
+}
+.qa-phone-speaker {
+  width:34px; height:3px; border-radius:999px; background:rgba(255,255,255,.22);
+}
+.qa-phone-bezel.is-workbench .qa-phone-speaker {
+  width:48px; height:4px;
+}
+.qa-phone-screen {
+  width:100%; background:#09090b; border-radius:12px; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+}
+.qa-phone-bezel.is-workbench .qa-phone-screen {
+  border-radius:18px;
+}
+.qa-phone-img {
+  width:100%; height:auto; display:block; object-fit:contain; user-select:none;
+}
+.qa-phone-bezel.is-compact .qa-phone-img {
+  max-height:248px;
+}
+.qa-phone-bezel.is-workbench .qa-phone-img {
+  max-height:640px;
+}
+.qa-phone-img.is-interactive {
+  cursor:crosshair; touch-action:none;
+}
+.qa-phone-placeholder {
+  width:100%; aspect-ratio:9 / 19; display:flex; align-items:center; justify-content:center;
+  padding:10px; text-align:center; font-size:11px; line-height:1.4;
+  color:rgba(255,255,255,.65); box-sizing:border-box;
+}
+.qa-phone-chin {
+  display:flex; align-items:center; justify-content:center; height:8px; margin-top:4px;
+}
+.qa-phone-bezel.is-workbench .qa-phone-chin {
+  height:12px; margin-top:6px;
+}
+.qa-phone-homebar {
+  width:38px; height:3px; border-radius:999px; background:rgba(255,255,255,.24);
+}
+.qa-phone-bezel.is-workbench .qa-phone-homebar {
+  width:72px; height:4px;
+}
+@media (max-width: 640px) {
+  .qa-device-preview-card { flex-direction:column; align-items:stretch; }
+  .qa-phone-bezel.is-compact { align-self:center; }
+}
 `
 

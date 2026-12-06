@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { createAndroidPhoneComponents } from './phone-frame.js'
 import {
   DEVICE_STATE_CLASS,
   DEVICE_STATUS_LABEL,
@@ -17,6 +18,7 @@ import {
 } from './types.js'
 
 export function createAppWorkbenchSection(kit: ClientKit) {
+  const { AndroidPhoneBezel } = createAndroidPhoneComponents(kit)
   const {
     h,
     useState,
@@ -463,11 +465,10 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 h('span', { className: 'qa-hint' }, screenMeta),
                 h('span', { className: 'qa-badge ' + (screen.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, screenSourceLabel ?? '设备'),
               ),
-              h('img', {
-                src: 'data:' + screen.mimeType + ';base64,' + screen.imageBase64,
-                alt: '设备实时画面',
-                draggable: false,
-                style: { width: '100%', maxWidth: 760, display: 'block', margin: '0 auto', borderRadius: 10, border: '0.5px solid var(--dsw-alias-border-l2, #dedede)', cursor: 'crosshair', touchAction: 'none', userSelect: 'none' },
+              h(AndroidPhoneBezel, {
+                frame: screen,
+                compact: false,
+                interactive: true,
                 onPointerDown: onScreenPointerDown,
                 onPointerUp: onScreenPointerUp,
                 onPointerCancel: () => setDrag(null),

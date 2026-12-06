@@ -3,10 +3,12 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { createAndroidPhoneComponents } from './phone-frame.js'
 import {
   DEVICE_STATE_CLASS,
   DEVICE_STATUS_LABEL,
   focusField,
+  type AndroidSessionView,
   type AppFlowItem,
   type AppScriptItem,
   type DetectedDevice,
@@ -48,8 +50,11 @@ export function createAppAssetsSection(kit: ClientKit) {
     RunCancelButton,
   } = kit
 
+  const { AndroidDeviceLivePreview } = createAndroidPhoneComponents(kit)
+
   function DevicesPage(): JSX.Element {
     const list = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
+    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(() => call('/qa/api/android/sessions').catch(() => null), [])
     const [name, setName] = useState('')
     const [platform, setPlatform] = useState('android')
     const [serial, setSerial] = useState('')
@@ -61,6 +66,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [notice, setNotice] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
     const items = list.data?.items ?? []
+    const sessionItems = (sessions.data?.sessions ?? []).filter((session) => session.serial !== null && !items.some((item) => item.serial === session.serial))
     const available = items.filter((item) => item.status === 'online').length
     const occupied = items.filter((item) => item.status === 'busy').length
     const pending = items.filter((item) => item.status === 'unauthorized').length
@@ -168,7 +174,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           'div',
           { className: 'qa-row', style: { gap: 8 } },
           h(QaButton, { onClick: runDetect, disabled: busy }, busy ? '检查中…' : '检查执行环境'),
-          h(QaButton, { onClick: () => list.reload() }, '刷新设备'),
+          h(QaButton, { onClick: () => { list.reload(); sessions.reload() } }, '刷新设备'),
           h(QaButton, { variant: 'primary', onClick: openForm }, '登记设备'),
         ),
       ),
@@ -193,20 +199,33 @@ export function createAppAssetsSection(kit: ClientKit) {
             detect.error ? h('p', { className: 'qa-error', style: { padding: '0 16px' } }, detect.error) : null,
             detected.length === 0
               ? null
-              : h('div', { className: 'qa-grid', style: { padding: '12px 16px' } }, detected.map((device) => h('div', { key: device.serial, className: 'qa-card qa-stack' },
-                  h('div', { className: 'qa-row', style: { justifyContent: 'space-between', gap: 6 } },
-                    h('strong', null, device.model || device.serial),
-                    h('div', { className: 'qa-row', style: { gap: 6 } },
-                      h('span', { className: 'qa-badge ' + (device.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, device.source === 'emulator' ? '模拟器' : '真机'),
-                      h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'qa-badge-draft') }, device.state),
+              : h('div', { className: 'qa-grid', style: { padding: '12px 16px' } }, detected.map((device) => h('div', { key: device.serial, className: 'qa-card qa-device-preview-card' },
+                  h(AndroidDeviceLivePreview, {
+                    serial: device.serial,
+                    online: device.state === 'device',
+                    compact: true,
+                    placeholderText: device.state === 'device' ? '连接画面中…' : '设备 ' + device.state,
+                  }),
+                  h('div', { className: 'qa-device-preview-info' },
+                    h('div', { className: 'qa-row', style: { justifyContent: 'space-between', gap: 6 } },
+                      h('strong', null, device.model || device.serial),
+                      h('div', { className: 'qa-row', style: { gap: 6 } },
+                        h('span', { className: 'qa-badge ' + (device.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, device.source === 'emulator' ? '模拟器' : '真机'),
+                        h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'qa-badge-draft') }, device.state),
+                      ),
+                    ),
+                    h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, device.serial)),
+                    h('div', { className: 'qa-kv' }, h('span', null, '系统'), h('span', null, device.os || '—')),
+                    h('div', { className: 'qa-kv' }, h('span', null, '分辨率'), h('span', null, device.resolution || '—')),
+                    h('div', { className: 'qa-kv' }, h('span', null, '前台应用'), h('span', { className: 'qa-ellipsis', title: device.activeTask }, device.activeTask || '—')),
+                    device.source === 'emulator' ? h('div', { className: 'qa-hint' }, '来自本机模拟器，属临时设备；登记为资产后可长期在选择器中使用。') : null,
+                    h('div', { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+                      h(QaButton, { size: 'sm', onClick: () => adopt(device) }, '登记为资产'),
+                      device.state === 'device'
+                        ? h(QaButton, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: device.serial }) }, '在工作台使用')
+                        : null,
                     ),
                   ),
-                  h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, device.serial)),
-                  h('div', { className: 'qa-kv' }, h('span', null, '系统'), h('span', null, device.os || '—')),
-                  h('div', { className: 'qa-kv' }, h('span', null, '分辨率'), h('span', null, device.resolution || '—')),
-                  h('div', { className: 'qa-kv' }, h('span', null, '前台应用'), h('span', { className: 'qa-ellipsis', title: device.activeTask }, device.activeTask || '—')),
-                  device.source === 'emulator' ? h('div', { className: 'qa-hint' }, '来自本机模拟器，属临时设备；登记为资产后可长期在选择器中使用。') : null,
-                  h('div', { className: 'qa-row' }, h(QaButton, { size: 'sm', onClick: () => adopt(device) }, '登记为资产')),
                 ))),
           )
         : null,
@@ -218,28 +237,62 @@ export function createAppAssetsSection(kit: ClientKit) {
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
             ? h(Empty, { text: '还没有登记设备。点「检查执行环境」检测 adb，或手动「登记设备」。' })
-            : h('div', { className: 'qa-grid', style: { padding: '12px 16px' } }, items.map((item) => h('div', { key: item.id, className: 'qa-card qa-stack' },
-                h('div', { className: 'qa-row', style: { justifyContent: 'space-between' } },
-                  h('strong', null, item.name),
-                  h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[item.status] ?? 'qa-badge-draft') }, DEVICE_STATUS_LABEL[item.status] ?? item.status),
-                ),
-                h('div', { className: 'qa-kv' }, h('span', null, '编号'), h('span', { className: 'qa-mono' }, item.id)),
-                h('div', { className: 'qa-kv' }, h('span', null, '平台'), h('span', null, item.platform === 'ios' ? 'iOS' : 'Android')),
-                h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, item.serial || '—')),
-                h('div', { className: 'qa-kv' }, h('span', null, '来源'), h('span', null, item.source === 'adb' ? 'adb 探测' : '手动登记')),
-                item.note ? h('div', { className: 'qa-hint' }, item.note) : null,
-                h('div', { className: 'qa-row', style: { justifyContent: 'space-between' } },
-                  h(QaSelect, { className: 'qa-select', value: item.status, 'aria-label': '设置 ' + item.id + ' 状态', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => patchStatus(item.id, event.target.value) },
-                    Object.keys(DEVICE_STATUS_LABEL).map((status) => h('option', { key: status, value: status }, DEVICE_STATUS_LABEL[status])),
+            : h('div', { className: 'qa-grid', style: { padding: '12px 16px' } }, items.map((item) => h('div', { key: item.id, className: 'qa-card qa-device-preview-card' },
+                h(AndroidDeviceLivePreview, {
+                  serial: item.platform === 'android' ? (item.serial || null) : null,
+                  online: item.platform === 'android' && item.status === 'online' && Boolean(item.serial),
+                  compact: true,
+                  placeholderText: item.platform === 'ios' ? 'iOS 暂不支持' : item.status !== 'online' ? '设备离线' : '无序列号',
+                }),
+                h('div', { className: 'qa-device-preview-info' },
+                  h('div', { className: 'qa-row', style: { justifyContent: 'space-between' } },
+                    h('strong', null, item.name),
+                    h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[item.status] ?? 'qa-badge-draft') }, DEVICE_STATUS_LABEL[item.status] ?? item.status),
                   ),
-                  h(QaButton, { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: item.id }) }, '在工作台使用'),
-                ),
-                h('div', { className: 'qa-row', style: { justifyContent: 'space-between' } },
-                  h('span', { className: 'qa-hint' }, '更新 ' + nowText(item.meta.updatedAt)),
-                  h(QaButton, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void remove(item) } }, '删除'),
+                  h('div', { className: 'qa-kv' }, h('span', null, '编号'), h('span', { className: 'qa-mono' }, item.id)),
+                  h('div', { className: 'qa-kv' }, h('span', null, '平台'), h('span', null, item.platform === 'ios' ? 'iOS' : 'Android')),
+                  h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, item.serial || '—')),
+                  h('div', { className: 'qa-kv' }, h('span', null, '来源'), h('span', null, item.source === 'adb' ? 'adb 探测' : '手动登记')),
+                  item.note ? h('div', { className: 'qa-hint' }, item.note) : null,
+                  h('div', { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 } },
+                    h(QaSelect, { className: 'qa-select', value: item.status, 'aria-label': '设置 ' + item.id + ' 状态', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => patchStatus(item.id, event.target.value) },
+                      Object.keys(DEVICE_STATUS_LABEL).map((status) => h('option', { key: status, value: status }, DEVICE_STATUS_LABEL[status])),
+                    ),
+                    h(QaButton, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: item.id }) }, '在工作台使用'),
+                  ),
+                  h('div', { className: 'qa-row', style: { justifyContent: 'space-between' } },
+                    h('span', { className: 'qa-hint' }, '更新 ' + nowText(item.meta.updatedAt)),
+                    h(QaButton, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void remove(item) } }, '删除'),
+                  ),
                 ),
               ))),
       ),
+      sessionItems.length === 0
+        ? null
+        : h(
+            'div',
+            { className: 'qa-panel' },
+            h('div', { className: 'qa-panel-head' }, h('h3', null, '运行中的模拟器'), h('span', { className: 'qa-hint' }, sessionItems.length + ' 台（平台内嵌显示）')),
+            h('div', { className: 'qa-grid', style: { padding: '12px 16px' } }, sessionItems.map((session) => h('div', { key: 'session:' + session.name, className: 'qa-card qa-device-preview-card' },
+              h(AndroidDeviceLivePreview, {
+                serial: session.serial,
+                online: session.state === 'online' && Boolean(session.serial),
+                compact: true,
+                placeholderText: session.state === 'booting' ? '正在开机…' : '等待画面',
+              }),
+              h('div', { className: 'qa-device-preview-info' },
+                h('div', { className: 'qa-row', style: { justifyContent: 'space-between', gap: 6 } },
+                  h('strong', null, session.name),
+                  h('span', { className: 'qa-badge ' + (session.state === 'online' ? 'qa-badge-running' : 'qa-badge-draft') }, session.state === 'online' ? '在线' : session.state === 'booting' ? '启动中' : session.state),
+                ),
+                h('div', { className: 'qa-kv' }, h('span', null, '类型'), h('span', null, 'Android 模拟器（无窗口）')),
+                h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, session.serial ?? '—')),
+                h('div', { className: 'qa-row', style: { gap: 8, marginTop: 4 } },
+                  h(QaButton, { size: 'sm', variant: 'primary', disabled: !session.serial, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
+                ),
+              ),
+            ))),
+          ),
       showForm
         ? h(QaModal, {
             title: '登记设备',
