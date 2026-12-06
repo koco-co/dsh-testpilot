@@ -830,16 +830,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
               h(
                 Field,
                 { label: '目标设备', hint: connectedDevices.length === 0 ? '未连接设备时无法安装' : undefined },
-                h(QaSelect, {
-                  value: apkSerial,
-                  ariaLabel: '选择安装目标设备',
-                  disabled: connectedDevices.length === 0 || apkInstalling,
-                  options:
-                    connectedDevices.length === 0
-                      ? [{ value: '', label: '暂无在线设备（请先启动模拟器或连接真机）' }]
-                      : connectedDevices.map((d) => ({ value: d.serial, label: d.label })),
-                  onChange: setApkSerial,
-                }),
+                h(
+                  QaSelect,
+                  {
+                    value: apkSerial,
+                    'aria-label': '选择安装目标设备',
+                    disabled: connectedDevices.length === 0 || apkInstalling,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setApkSerial(event.target.value),
+                  },
+                  connectedDevices.length === 0
+                    ? h('option', { value: '' }, '暂无在线设备（请先启动模拟器或连接真机）')
+                    : connectedDevices.map((d) => h('option', { key: d.serial, value: d.serial }, d.label)),
+                ),
               ),
             ),
             h(QaSeg, {
