@@ -1,0 +1,469 @@
+/**
+ * 数据库配置模块：表结构、数据分页筛选与字段业务映射。
+ */
+import type React from 'react'
+import type { ClientKit } from '../kit.js'
+import {
+  renderDbValue,
+  type DbConnectionItem,
+  type DbFieldMapping,
+  type DbTableDetail,
+  type DbTableRow,
+} from './db-shared.js'
+
+export function createDbSchemaPage(kit: ClientKit) {
+  const {
+    h,
+    useState,
+    useEffect,
+    call,
+    useLoad,
+    usePageAction,
+    requestPageAction,
+    navigateWorkbench,
+    qaConfirm,
+    nowText,
+    QaButton,
+    QaSelect,
+    QaModal,
+    PageHead,
+    ErrorBanner,
+    Drawer,
+    Empty,
+    Field,
+  } = kit
+
+  function DbSchemaPage(): JSX.Element {
+    const connections = useLoad<{ items: DbConnectionItem[] }>(() => call('/qa/api/db/connections'), [])
+    const [connectionId, setConnectionId] = useState('')
+    const [tableName, setTableName] = useState('')
+    const [tableSearch, setTableSearch] = useState('')
+    const [activeTab, setActiveTab] = useState<'structure' | 'data' | 'mapping'>('data')
+    const [filterColumn, setFilterColumn] = useState('')
+    const [filterInput, setFilterInput] = useState('')
+    const [appliedFilter, setAppliedFilter] = useState<{ col: string; val: string }>({ col: '', val: '' })
+    const [page, setPage] = useState(1)
+    const [mappingOpen, setMappingOpen] = useState(false)
+    const [mappingEditing, setMappingEditing] = useState(false)
+    const [mappingOriginal, setMappingOriginal] = useState<{ table: string; column: string } | null>(null)
+    const [mappingTable, setMappingTable] = useState('')
+    const [mappingColumn, setMappingColumn] = useState('')
+    const [mappingName, setMappingName] = useState('')
+    const [mappingDesc, setMappingDesc] = useState('')
+    const [mappingError, setMappingError] = useState('')
+    const [mappingBusy, setMappingBusy] = useState(false)
+
+    usePageAction<{ connectionId?: string }>('db:open-schema', (payload) => {
+      if (payload?.connectionId) {
+        setConnectionId(payload.connectionId)
+        setTableName('')
+        setPage(1)
+      }
+    })
+
+    const items = connections.data?.items ?? []
+    const selectedId = items.some((i) => i.id === connectionId) ? connectionId : items[0]?.id ?? ''
+    const activeConn = items.find((i) => i.id === selectedId) ?? null
+    const tables = useLoad<{ tables: DbTableRow[]; schemaName?: string; fetchedAt?: string }>(
+      () => (selectedId ? call(`/qa/api/db/connections/${selectedId}/tables`) : Promise.resolve({ tables: [] as DbTableRow[] })),
+      [selectedId],
+    )
+    const allTableRows = tables.data?.tables ?? []
+    const keyword = tableSearch.trim().toLowerCase()
+    const tableRows = keyword ? allTableRows.filter((r) => `${r.schema ?? ''} ${r.name}`.toLowerCase().includes(keyword)) : allTableRows
+    const selectedTableObj = allTableRows.find((item) => item.name === tableName) ?? tableRows[0] ?? null
+    const selectedTable = selectedTableObj?.name ?? ''
+    const selectedTableFull = selectedTableObj?.schema && selectedTableObj.schema !== 'main' ? `${selectedTableObj.schema}.${selectedTableObj.name}` : selectedTable
+
+    const detail = useLoad<DbTableDetail>(
+      () => {
+        if (!selectedId || !selectedTable) return Promise.resolve({ name: '', columns: [], rows: [], rowCount: 0, page: 1, pageSize: 20, totalPages: 1 })
+        const qs = new URLSearchParams({ page: String(page), pageSize: '20' })
+        if (appliedFilter.col && appliedFilter.val) {
+          qs.set('filterColumn', appliedFilter.col)
+          qs.set('filterValue', appliedFilter.val)
+        }
+        return call(`/qa/api/db/connections/${selectedId}/tables/${encodeURIComponent(selectedTableFull)}?${qs.toString()}`)
+      },
+      [selectedId, selectedTableFull, page, appliedFilter.col, appliedFilter.val],
+    )
+
+    const cols = detail.data?.columns ?? []
+    const effectiveFilterCol = filterColumn && cols.some((c) => c.name === filterColumn) ? filterColumn : cols[0]?.name ?? ''
+    const rows = detail.data?.rows ?? []
+    const dataColumns = cols.length > 0 ? cols.map((c) => c.name) : rows.length > 0 ? Object.keys(rows[0]) : []
+    const totalPages = detail.data?.totalPages ?? 1
+    const schemaGroupName = tables.data?.schemaName || activeConn?.database || 'main'
+    const allMappings = activeConn?.fieldMappings ?? []
+    const tableMappings = allMappings.filter((m) => m.table === selectedTableFull || m.table === selectedTable)
+
+    const openMappingCreate = (): void => {
+      setMappingEditing(false)
+      setMappingOriginal(null)
+      setMappingTable(selectedTableFull)
+      setMappingColumn(cols[0]?.name ?? '')
+      setMappingName('')
+      setMappingDesc('')
+      setMappingError('')
+      setMappingOpen(true)
+    }
+    const openMappingEdit = (mapping: DbFieldMapping): void => {
+      setMappingEditing(true)
+      setMappingOriginal({ table: mapping.table, column: mapping.column })
+      setMappingTable(mapping.table)
+      setMappingColumn(mapping.column)
+      setMappingName(mapping.businessName)
+      setMappingDesc(mapping.description)
+      setMappingError('')
+      setMappingOpen(true)
+    }
+    const saveMapping = async (): Promise<void> => {
+      const name = mappingName.trim()
+      if (!name) {
+        setMappingError('请填写业务字段名')
+        return
+      }
+      if (!mappingColumn) {
+        setMappingError('请选择字段')
+        return
+      }
+      const targetTable = mappingTable || selectedTableFull
+      const isOriginal = (m: DbFieldMapping): boolean => Boolean(mappingOriginal && m.table === mappingOriginal.table && m.column === mappingOriginal.column)
+      const duplicate = allMappings.some((m) => m.table === targetTable && m.column === mappingColumn && !isOriginal(m))
+      if (duplicate) {
+        setMappingError(`${mappingColumn} 已配置字段映射，请直接编辑该条记录`)
+        return
+      }
+      setMappingBusy(true)
+      setMappingError('')
+      try {
+        const entry: DbFieldMapping = {
+          table: targetTable,
+          column: mappingColumn,
+          businessName: name,
+          description: mappingDesc.trim(),
+          updatedAt: new Date().toISOString(),
+        }
+        const next = [...allMappings.filter((m) => !isOriginal(m) && !(m.table === targetTable && m.column === mappingColumn)), entry]
+        await call(`/qa/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
+        setMappingOpen(false)
+        connections.reload()
+      } catch (error) {
+        setMappingError(error instanceof Error ? error.message : '保存字段映射失败')
+      } finally {
+        setMappingBusy(false)
+      }
+    }
+    const removeMapping = async (mapping: DbFieldMapping): Promise<void> => {
+      if (!(await qaConfirm(`删除字段映射「${mapping.businessName}」（${mapping.table}.${mapping.column}）？该操作不可撤销。`, { title: '删除字段映射' }))) return
+      try {
+        const next = allMappings.filter((m) => !(m.table === mapping.table && m.column === mapping.column))
+        await call(`/qa/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
+        connections.reload()
+      } catch {
+        /* 失败时由列表刷新后的 ErrorBanner 呈现 */
+      }
+    }
+
+    const selectTable = (name: string): void => {
+      setTableName(name)
+      setFilterColumn('')
+      setFilterInput('')
+      setAppliedFilter({ col: '', val: '' })
+      setPage(1)
+    }
+
+    return h(
+      'div',
+      { className: 'qa-stack' },
+      h(ErrorBanner, { error: connections.error ?? tables.error ?? detail.error }),
+      h(
+        'div',
+        { className: 'qa-toolbar' },
+        h(
+          'div',
+          { className: 'qa-toolbar-info' },
+          h(
+            QaSelect,
+            {
+              className: 'qa-select',
+              value: selectedId,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                setConnectionId(event.target.value)
+                selectTable('')
+              },
+              'aria-label': '选择数据库',
+            },
+            items.length > 0
+              ? items.map((item) => h('option', { key: item.id, value: item.id }, `数据库 ${item.name}`))
+              : h('option', { value: '' }, '暂无数据库连接'),
+          ),
+          tables.data?.fetchedAt ? h('span', { className: 'qa-hint' }, `结构读取于 ${nowText(tables.data.fetchedAt)}`) : null,
+        ),
+        h(
+          'div',
+          { className: 'qa-toolbar-actions' },
+          h(QaButton, { size: 'sm', onClick: () => { tables.reload(); detail.reload() } }, '重新读取'),
+        ),
+      ),
+      items.length === 0
+        ? h(Empty, {
+            text: '暂无数据库连接',
+            hint: '请先在「数据库连接」新建 MySQL / PostgreSQL / SQLite 连接。',
+            action: h(QaButton, { variant: 'primary', onClick: () => navigateWorkbench('db', 'connections') }, '去配置连接'),
+          })
+        : h(
+            'div',
+            { className: 'qa-db-explorer' },
+            h(
+              'div',
+              { className: 'qa-db-tree-card' },
+              h(
+                'div',
+                { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                h('strong', { style: { fontSize: 13.5 } }, '数据表'),
+                h('span', { className: 'qa-hint' }, `${allTableRows.length} 张`),
+              ),
+              h('input', {
+                className: 'qa-input',
+                placeholder: '搜索表或字段',
+                value: tableSearch,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableSearch(event.target.value),
+                style: { width: '100%' },
+              }),
+              h('div', { className: 'qa-hint', style: { fontSize: 12, fontWeight: 500, padding: '2px 4px' } }, `▾ ${schemaGroupName}`),
+              tables.loading
+                ? h('div', { className: 'qa-hint', style: { padding: 8 } }, '正在读取表结构…')
+                : tableRows.length === 0
+                  ? h('div', { className: 'qa-hint', style: { padding: 8 } }, '没有匹配的数据表')
+                  : h(
+                      'div',
+                      { className: 'qa-db-tree-list' },
+                      tableRows.map((row) =>
+                        h(
+                          'button',
+                          {
+                            key: `${row.schema ?? ''}.${row.name}`,
+                            type: 'button',
+                            className: `qa-db-tree-item${row.name === selectedTable ? ' qa-db-tree-item-active' : ''}`,
+                            onClick: () => selectTable(row.name),
+                          },
+                          h(
+                            'svg',
+                            { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', style: { flex: '0 0 auto', opacity: 0.7 }, 'aria-hidden': 'true' },
+                            h('rect', { x: 2.2, y: 3, width: 11.6, height: 10, rx: 1.5, stroke: 'currentColor', strokeWidth: 1.2 }),
+                            h('path', { d: 'M2.2 6.5h11.6M6.5 6.5V13', stroke: 'currentColor', strokeWidth: 1.15 }),
+                          ),
+                          h('span', { className: 'qa-ellipsis' }, row.name),
+                        ),
+                      ),
+                    ),
+            ),
+            h(
+              'div',
+              { className: 'qa-stack', style: { minWidth: 0 } },
+              h(
+                'div',
+                { className: 'qa-tabs', role: 'tablist' },
+                h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'structure', className: `qa-tab${activeTab === 'structure' ? ' qa-tab-active' : ''}`, onClick: () => setActiveTab('structure') }, '结构'),
+                h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'data', className: `qa-tab${activeTab === 'data' ? ' qa-tab-active' : ''}`, onClick: () => setActiveTab('data') }, '数据'),
+                h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'mapping', className: `qa-tab${activeTab === 'mapping' ? ' qa-tab-active' : ''}`, onClick: () => setActiveTab('mapping') }, `字段映射（${tableMappings.length}）`),
+              ),
+              h(
+                'div',
+                { className: 'qa-panel' },
+                h(
+                  'div',
+                  { className: 'qa-panel-head' },
+                  h('h3', null, selectedTableFull || '请选择数据表'),
+                  h('span', { className: 'qa-hint' }, detail.data ? `共 ${detail.data.rowCount} 条记录 · ${cols.length} 个字段 · ${tableMappings.length} 条字段映射` : ''),
+                ),
+                activeTab === 'structure'
+                  ? cols.length === 0
+                    ? h(Empty, { text: detail.loading ? '正在加载字段定义…' : '选择左侧数据表查看结构' })
+                    : h(
+                        'table',
+                        { className: 'qa-table' },
+                        h('thead', null, h('tr', null, h('th', null, '字段名'), h('th', null, '类型'), h('th', null, '可空'), h('th', null, '主键'), h('th', null, '默认值'), h('th', null, '说明'))),
+                        h(
+                          'tbody',
+                          null,
+                          cols.map((col, idx) => {
+                            const nullable = col.nullable !== undefined ? col.nullable : Number(col.notnull ?? 0) === 0
+                            const isPk = col.primaryKey !== undefined ? col.primaryKey : Number(col.pk ?? 0) > 0
+                            const defVal = col.defaultValue !== undefined ? col.defaultValue : col.dflt_value
+                            return h(
+                              'tr',
+                              { key: idx },
+                              h('td', { className: 'qa-mono' }, col.name),
+                              h('td', null, col.type || '—'),
+                              h('td', null, nullable ? '是' : '否'),
+                              h('td', null, isPk ? h('span', { className: 'qa-badge qa-badge-confirmed' }, 'PK') : '—'),
+                              h('td', { className: 'qa-mono' }, defVal === null || defVal === undefined ? '—' : String(defVal)),
+                              h('td', { className: 'qa-hint' }, col.comment || '—'),
+                            )
+                          }),
+                        ),
+                      )
+                  : activeTab === 'mapping'
+                  ? h(
+                      'div',
+                      { className: 'qa-stack', style: { padding: '12px 16px 16px' } },
+                      h(
+                        'div',
+                        { className: 'qa-row', style: { alignItems: 'center', justifyContent: 'space-between' } },
+                        h('span', { className: 'qa-hint' }, `共 ${tableMappings.length} 条 · 连接内合计 ${allMappings.length} 条；字段映射用于把数据库字段与业务字段名、用例断言字段对齐。`),
+                        h(QaButton, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新增字段映射'),
+                      ),
+                      cols.length === 0
+                        ? h(Empty, { text: '请先选择左侧数据表' })
+                        : tableMappings.length === 0
+                          ? h(Empty, {
+                              text: '当前数据表还没有字段映射。',
+                              hint: '新增映射后，可在 SQL 查询与 AI 生成 SQL 时按业务字段名理解表结构。',
+                              action: h(QaButton, { onClick: openMappingCreate }, '新增字段映射'),
+                            })
+                          : h(
+                              'table',
+                              { className: 'qa-table' },
+                              h('thead', null, h('tr', null, h('th', null, '字段'), h('th', null, '业务字段名'), h('th', null, '映射说明'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                              h(
+                                'tbody',
+                                null,
+                                tableMappings.map((mapping) => h(
+                                  'tr',
+                                  { key: `${mapping.table}.${mapping.column}` },
+                                  h('td', { className: 'qa-mono' }, mapping.column),
+                                  h('td', null, h('strong', null, mapping.businessName)),
+                                  h('td', null, mapping.description || '—'),
+                                  h('td', { className: 'qa-nowrap qa-hint' }, mapping.updatedAt ? nowText(mapping.updatedAt) : '—'),
+                                  h(
+                                    'td',
+                                    { className: 'qa-nowrap' },
+                                    h(
+                                      'div',
+                                      { className: 'qa-table-actions' },
+                                      h(QaButton, { size: 'sm', onClick: () => openMappingEdit(mapping) }, '编辑'),
+                                      h(QaButton, { size: 'sm', variant: 'danger', onClick: () => { void removeMapping(mapping) } }, '删除'),
+                                    ),
+                                  ),
+                                )),
+                              ),
+                            ),
+                    )
+                  : h(
+                      'div',
+                      { className: 'qa-stack', style: { padding: '12px 16px 16px' } },
+                      h(
+                        'div',
+                        { className: 'qa-row', style: { alignItems: 'center' } },
+                        h(
+                          QaSelect,
+                          {
+                            value: effectiveFilterCol,
+                            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFilterColumn(event.target.value),
+                            'aria-label': '筛选字段',
+                          },
+                          cols.map((c) => h('option', { key: c.name, value: c.name }, c.name)),
+                        ),
+                        h('input', {
+                          className: 'qa-input',
+                          'data-no-search-icon': '1',
+                          value: filterInput,
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => setFilterInput(event.target.value),
+                          onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                            if (event.key === 'Enter') {
+                              setPage(1)
+                              setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() })
+                            }
+                          },
+                          placeholder: '字段等于…',
+                          style: { width: 220 },
+                        }),
+                        h(QaButton, { size: 'sm', onClick: () => { setPage(1); setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() }) } }, '筛选'),
+                        appliedFilter.val
+                          ? h(QaButton, { size: 'sm', onClick: () => { setFilterInput(''); setAppliedFilter({ col: '', val: '' }); setPage(1) } }, '重置')
+                          : null,
+                        h(QaButton, { size: 'sm', onClick: () => detail.reload() }, '刷新数据'),
+                      ),
+                      detail.loading
+                        ? h(Empty, { text: '加载数据中…' })
+                        : rows.length === 0
+                          ? h(Empty, { text: '暂无数据记录' })
+                          : h(
+                              'table',
+                              { className: 'qa-table' },
+                              h('thead', null, h('tr', null, dataColumns.map((col) => h('th', { key: col }, col)))),
+                              h('tbody', null, rows.map((row, rIdx) => h('tr', { key: rIdx }, dataColumns.map((col) => h('td', { key: col, className: 'qa-mono' }, renderDbValue(row[col])))))),
+                            ),
+                      h(
+                        'div',
+                        { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 } },
+                        h('span', { className: 'qa-hint' }, `第 ${page} / ${totalPages} 页 · 共 ${detail.data?.rowCount ?? 0} 条`),
+                        h(
+                          'div',
+                          { className: 'qa-row' },
+                          h(QaButton, { size: 'sm', disabled: page <= 1, onClick: () => setPage((p) => Math.max(1, p - 1)) }, '上一页'),
+                          h(QaButton, { size: 'sm', disabled: page >= totalPages, onClick: () => setPage((p) => Math.min(totalPages, p + 1)) }, '下一页'),
+                        ),
+                      ),
+                    ),
+              ),
+            ),
+          ),
+      mappingOpen
+        ? h(
+            Drawer,
+            {
+              title: mappingEditing ? `编辑字段映射 · ${mappingTable}.${mappingColumn}` : '新增字段映射',
+              subtitle: '字段映射随数据库连接保存，用于把数据库字段与业务字段名、用例断言字段对齐。',
+              onClose: () => setMappingOpen(false),
+            },
+            h(
+              'div',
+              { className: 'qa-form' },
+              h(Field, { label: '数据表' }, h('input', { className: 'qa-input', value: mappingTable, disabled: true })),
+              h(
+                Field,
+                { label: '字段' },
+                h(
+                  QaSelect,
+                  { className: 'qa-input', value: mappingColumn, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setMappingColumn(event.target.value); setMappingError('') } },
+                  cols.map((col) => h('option', { key: col.name, value: col.name }, `${col.name}${col.type ? ` · ${col.type}` : ''}`)),
+                ),
+              ),
+              h(
+                Field,
+                { label: '业务字段名' },
+                h('input', {
+                  className: `qa-input${mappingError === '请填写业务字段名' ? ' qa-input-err' : ''}`,
+                  value: mappingName,
+                  placeholder: '例如：订单金额',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setMappingName(event.target.value); setMappingError('') },
+                }),
+              ),
+              h(
+                Field,
+                { label: '映射说明（可选）' },
+                h('textarea', {
+                  value: mappingDesc,
+                  placeholder: '说明该字段在业务与测试断言中的含义，例如：单位：分，退款时为负数',
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setMappingDesc(event.target.value),
+                }),
+              ),
+              mappingError ? h('div', { className: 'qa-field-err' }, mappingError) : null,
+              h(
+                'div',
+                { className: 'qa-row', style: { justifyContent: 'flex-end', paddingTop: 4 } },
+                h(QaButton, { onClick: () => setMappingOpen(false) }, '取消'),
+                h(QaButton, { variant: 'primary', disabled: mappingBusy, onClick: () => { void saveMapping() } }, mappingBusy ? '保存中…' : '保存'),
+              ),
+            ),
+          )
+        : null,
+    )
+  }
+
+
+  return { DbSchemaPage }
+}
