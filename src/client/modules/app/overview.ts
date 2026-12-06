@@ -2,7 +2,15 @@
  * dsh-testpilot APP 自动化概览与报告（回归批次、测试报告、覆盖率与快速开始）。
  */
 import type { ClientKit } from '../../kit.js'
-import type { AppFlowItem, AppScriptItem, DeviceItem, SuiteItem } from './types.js'
+import type {
+  AndroidAvdsCatalogView,
+  AndroidSessionView,
+  AndroidToolchainView,
+  AppFlowItem,
+  AppScriptItem,
+  DeviceItem,
+  SuiteItem,
+} from './types.js'
 
 export function createAppOverviewSection(kit: ClientKit) {
   const {
@@ -227,43 +235,135 @@ export function createAppOverviewSection(kit: ClientKit) {
   }
 
   function AppQuickstartPage(): JSX.Element {
-    const devices = useLoad<{ items: Array<{ id: string }> }>(() => call('/qa/api/devices'), [])
-    const scripts = useLoad<{ items: Array<{ id: string }> }>(() => call('/qa/api/appscripts'), [])
-    const flows = useLoad<{ items: Array<{ id: string }> }>(() => call('/qa/api/appflows'), [])
-    const suites = useLoad<{ items: Array<{ id: string }> }>(() => call('/qa/api/suites'), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
+    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
+    const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/qa/api/appflows'), [])
+    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
+    const toolchain = useLoad<{ toolchain: AndroidToolchainView } | null>(() => call('/qa/api/android/toolchain').catch(() => null), [])
+    const avds = useLoad<{ avds: AndroidAvdsCatalogView } | null>(() => call('/qa/api/android/avds').catch(() => null), [])
+    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(() => call('/qa/api/android/sessions').catch(() => null), [])
+
     const refresh = (): void => {
       devices.reload()
       scripts.reload()
       flows.reload()
       suites.reload()
+      toolchain.reload()
+      avds.reload()
+      sessions.reload()
     }
+
+    const deviceItems = devices.data?.items ?? []
+    const onlineDeviceCount = deviceItems.filter((item) => item.status === 'online').length
+    const scriptItems = scripts.data?.items ?? []
+    const flowItems = flows.data?.items ?? []
+    const suiteItems = suites.data?.items ?? []
+
+    const tc = toolchain.data?.toolchain ?? null
+    const sdkReady = Boolean(tc?.java.compatible && tc?.sdk.adb && tc?.sdk.emulator && tc?.sdk.sdkmanager)
+    const avdList = avds.data?.avds?.avds ?? []
+    const runningSessionCount = (sessions.data?.sessions ?? []).filter((s) => s.state === 'online' || s.state === 'booting').length
+    const envStatusText = !tc
+      ? '环境探测中…'
+      : sdkReady
+        ? `SDK 就绪 · ${avdList.length} 个 AVD（${runningSessionCount} 台运行中）`
+        : tc.java.compatible
+          ? 'SDK 未就绪 · 需引导安装'
+          : 'JDK 17+ 未就绪 · 需配置'
+
+    const readyBatchCount = suiteItems.filter(
+      (suite) => suite.appScriptIds.length > 0 && suite.appScriptIds.every((id) => scriptItems.some((s) => s.id === id)),
+    ).length
+
     return h(
       'div',
       { className: 'qa-stack' },
-      h(ErrorBanner, { error: devices.error ?? scripts.error ?? flows.error }),
+      h(ErrorBanner, { error: devices.error ?? scripts.error ?? flows.error ?? suites.error }),
       h(PageHead, {
         title: '快速开始',
-        subtitle: '管理移动端设备与脚本资产，在下方查看当前 APP 测试资产概览。',
+        subtitle: '总览 APP 自动化的环境准备、设备调试、脚本编排与回归报告全链路配置。',
         actions: [
           h(QaButton, { key: 'refresh', size: 'sm', onClick: refresh }, '刷新'),
+          h(QaButton, { key: 'env', size: 'sm', onClick: () => navigateWorkbench('app', 'env-simulator') }, '环境与模拟'),
           h(QaButton, { key: 'new', size: 'sm', variant: 'primary', onClick: () => navigateWorkbench('app', 'devices') }, '登记设备'),
         ],
       }),
       h(QuickStartGrid, {
+        subtitle: '首次使用，从「准备环境与模拟器」开始；每一步均展示当前工作区的实时配置状态。',
         cards: [
-          { title: '探测与登记设备', tag: '设备管理', desc: '检测本机 adb 环境并登记安卓设备型号、分辨率与状态。', cta: '去设备管理 →', onClick: () => navigateWorkbench('app', 'devices') },
-          { title: '编排用例与流程', tag: '脚本资产', desc: '维护移动端自动化脚本并将高频登录/初始化抽成公共流程。', cta: '进入自动化用例 →', onClick: () => navigateWorkbench('app', 'cases') },
-          { title: '测试模式规划回归', tag: '测试模式', desc: '携带设备与脚本上下文进入测试模式，协助完善移动端回归场景。', cta: '打开测试模式 →', onClick: () => { void startTestModeAiTask({ title: '请协助梳理移动端 APP 的测试场景与回归用例草稿：', skill: 'qa-requirement-design', instruction: '请依据 `qa-requirement-design` 技能的用例设计流程完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点保存为草稿，等待人工评审。', context: `- 已登记设备：${devices.data?.items.length ?? 0} 台\n- 已有 APP 脚本：${scripts.data?.items.length ?? 0} 条` }) } },
+          {
+            title: '准备环境与模拟器',
+            tag: '环境与模拟',
+            desc: '检测 JDK 17+ 与 Android SDK，下载系统镜像、创建/启停 AVD 模拟器，并支持本地/HTTPS/拖拽安装与卸载 .apk。',
+            status: envStatusText,
+            cta: '去环境与模拟',
+            onClick: () => navigateWorkbench('app', 'env-simulator'),
+          },
+          {
+            title: '登记与调试设备',
+            tag: '设备管理',
+            desc: '登记真机或模拟器到设备清单；在设备工作台查看 adb 投屏画面、执行点击/滑动/输入与截图留证。',
+            status: `已登记 ${deviceItems.length} 台 · 在线 ${onlineDeviceCount} 台`,
+            cta: '设备管理',
+            extraAction: { label: '设备工作台', onClick: () => navigateWorkbench('app', 'workbench') },
+            onClick: () => navigateWorkbench('app', 'devices'),
+          },
+          {
+            title: '编排脚本与公共流程',
+            tag: '测试资产',
+            desc: '维护移动端自动化脚本，并将高频登录、权限弹窗或初始化步骤抽离为可复用的公共流程片段。',
+            status: `脚本 ${scriptItems.length} 条 · 公共流程 ${flowItems.length} 个`,
+            cta: '自动化用例',
+            extraAction: { label: '公共流程', onClick: () => navigateWorkbench('app', 'public-flows') },
+            onClick: () => navigateWorkbench('app', 'cases'),
+          },
+          {
+            title: '组装串行套件',
+            tag: '测试资产',
+            desc: '按执行顺序将多个 APP 脚本编排为串行套件，作为批量回归与覆盖率统计的最小调度单元。',
+            status: `已编排 ${suiteItems.length} 个串行套件`,
+            cta: '串行套件',
+            onClick: () => navigateWorkbench('app', 'serial-suites'),
+          },
+          {
+            title: '测试模式规划回归',
+            tag: '测试模式',
+            desc: '携带当前设备与脚本上下文进入测试模式，协助拆解移动端测试点、生成脚本草稿或补全弱网/权限场景。',
+            status: `已接入 ${deviceItems.length} 台设备 · ${scriptItems.length} 条脚本`,
+            cta: '打开测试模式',
+            onClick: () => {
+              void startTestModeAiTask({
+                title: '请协助梳理移动端 APP 的测试场景与回归用例草稿：',
+                skill: 'qa-requirement-design',
+                instruction: '请依据 `qa-requirement-design` 技能的用例设计流程完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点保存为草稿，等待人工评审。',
+                context: `- 已登记设备：${deviceItems.length} 台（在线 ${onlineDeviceCount} 台）\n- 本机 AVD：${avdList.length} 个（运行中 ${runningSessionCount} 台）\n- 已有 APP 脚本：${scriptItems.length} 条`,
+              })
+            },
+          },
+          {
+            title: '批量回归与报告覆盖',
+            tag: '回归与报告',
+            desc: '基于串行套件查看可回归批次与在线设备依赖，集中查阅执行记录报告，并按平台统计功能覆盖率。',
+            status: `可回归 ${readyBatchCount} / ${suiteItems.length} 批次`,
+            cta: '批量回归',
+            extraAction: { label: '测试报告', onClick: () => navigateWorkbench('app', 'reports') },
+            onClick: () => navigateWorkbench('app', 'regressions'),
+          },
         ],
       }),
+      h('div', { className: 'qa-qs-aux' },
+        h('span', { className: 'qa-hint' }, '更多配置与统计：'),
+        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'coverage' }, '查看功能覆盖'),
+        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'workbench' }, '打开设备工作台'),
+      ),
       h('h2', { className: 'qa-section-heading' }, '测试概览'),
       h(
         'div',
         { className: 'qa-grid' },
-        h(StatCard, { label: '已登记设备', value: devices.data?.items.length ?? 0, hint: '安卓设备清单与连接状态' }),
-        h(StatCard, { label: 'APP 脚本资产', value: scripts.data?.items.length ?? 0, hint: '已登记的移动端自动化脚本' }),
-        h(StatCard, { label: '公共流程', value: flows.data?.items.length ?? 0, hint: '可复用的移动端步骤片段' }),
-        h(StatCard, { label: '关联套件', value: suites.data?.items.length ?? 0, hint: '平台已创建的测试套件总数' }),
+        h(StatCard, { label: '已登记设备', value: deviceItems.length, hint: `其中 ${onlineDeviceCount} 台当前在线` }),
+        h(StatCard, { label: 'APP 脚本资产', value: scriptItems.length, hint: '已登记的移动端自动化脚本' }),
+        h(StatCard, { label: '公共流程', value: flowItems.length, hint: '可复用的移动端步骤片段' }),
+        h(StatCard, { label: '串行套件', value: suiteItems.length, hint: '已创建的 APP 串行套件总数' }),
       ),
     )
   }
