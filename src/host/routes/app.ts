@@ -380,8 +380,13 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       input = { action, text: typeof body.text === 'string' ? body.text : '' }
     } else if (action === 'key') {
       input = { action, key: body.key as AndroidKeyName }
+    } else if (action === 'rotate') {
+      input = {
+        action,
+        orientation: body.orientation === 'portrait' || body.orientation === 'landscape' ? body.orientation : undefined,
+      }
     } else {
-      throw new HttpError(422, '不支持的输入操作，仅支持 tap / swipe / text / key。')
+      throw new HttpError(422, '不支持的输入操作，仅支持 tap / swipe / text / key / rotate。')
     }
     const result = await withAndroidToolchain(() => getAndroidRemote().input(serial, input))
     send(res, 200, { ok: true, result })

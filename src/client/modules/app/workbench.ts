@@ -495,7 +495,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'home' }, '按键「设备主页键」') } }, '设备主页键'),
                 h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'recents' }, '按键「最近任务」') } }, '最近任务'),
                 h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'enter' }, '按键「回车」') } }, '回车'),
+                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'delete' }, '按键「退格」') } }, '退格'),
                 h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void takeScreenshot() } }, actionBusy ? '处理中…' : '截屏留证'),
+              ),
+              h(
+                'div',
+                { className: 'qa-row', style: { flexWrap: 'wrap', gap: 8 } },
+                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_up' }, '按键「音量 +」') } }, '音量 +'),
+                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_down' }, '按键「音量 -」') } }, '音量 -'),
+                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'power' }, '按键「电源」') } }, '电源'),
+                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'rotate' }, '切换「横竖屏」') } }, '旋转屏幕'),
               ),
             )
 

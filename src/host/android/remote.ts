@@ -109,13 +109,19 @@ export interface AndroidKeyInput {
   key: AndroidKeyName
 }
 
-export type AndroidInput = AndroidTapInput | AndroidSwipeInput | AndroidTextInput | AndroidKeyInput
+export interface AndroidRotateInput {
+  action: 'rotate'
+  orientation?: 'portrait' | 'landscape'
+}
+
+export type AndroidInput = AndroidTapInput | AndroidSwipeInput | AndroidTextInput | AndroidKeyInput | AndroidRotateInput
 
 export interface AndroidInputResult {
   action: AndroidInput['action']
   serial: string
   source: AndroidRemoteSource
   executedAt: string
+  orientation?: 'portrait' | 'landscape'
 }
 
 export interface AndroidRemoteServiceOptions {
@@ -365,6 +371,31 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
         args = ['-s', device.serial, 'shell', 'input', 'keyevent', String(code)]
         label = '按键 ' + action.key
         break
+      }
+      case 'rotate': {
+        let target = action.orientation === 'landscape' ? '1' : action.orientation === 'portrait' ? '0' : ''
+        if (!target) {
+          const current = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'get', 'system', 'user_rotation'], 4_000, device.env)
+          const value = current.stdout.trim()
+          target = value === '1' || value === '3' ? '0' : '1'
+        }
+        const disableAuto = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'], 4_000, device.env)
+        if (disableAuto.code !== 0) {
+          const detail = disableAuto.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(disableAuto.code)
+          throw new AndroidRemoteError(409, '关闭自动旋转失败：' + detail)
+        }
+        const applyRot = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'user_rotation', target], 4_000, device.env)
+        if (applyRot.code !== 0) {
+          const detail = applyRot.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(applyRot.code)
+          throw new AndroidRemoteError(409, '切换屏幕方向失败：' + detail)
+        }
+        return {
+          action: 'rotate',
+          serial: device.serial,
+          source: device.source,
+          executedAt: now().toISOString(),
+          orientation: target === '1' ? 'landscape' : 'portrait',
+        }
       }
       default:
         throw new AndroidRemoteError(422, '不支持的操作类型。')
