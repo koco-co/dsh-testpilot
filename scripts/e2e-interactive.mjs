@@ -105,6 +105,11 @@ const stubServer = http.createServer((req, res) => {
     }, Math.max(20, Math.min(delay, 2000)))
     return
   }
+  if (url.pathname === '/e2e/page') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end('<!doctype html><html><body><h1 id="e2e-title">E2E Web Page</h1></body></html>')
+    return
+  }
   res.writeHead(404, { 'content-type': 'application/json' })
   res.end(JSON.stringify({ ok: false }))
 })
@@ -190,12 +195,39 @@ try {
       description: 'E2E async SSE test',
       steps: [
         { kind: 'request', interfaceId: created.ifaceId, name: '步骤一：调用接口' },
-        { kind: 'wait', waitMs: 150, name: '步骤二：等待 150ms' },
+        { kind: 'wait', waitMs: 800, name: '步骤二：等待 800ms' },
         { kind: 'request', interfaceId: created.ifaceId, name: '步骤三：复核接口' },
       ],
     }),
   })
   created.scenarioId = scRes.item.id
+
+  const webRes = await api('/qa/api/webscripts', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'E2E_WEB_ASYNC',
+      description: 'E2E async Web SSE playback',
+      source: "export default async function ({ page, baseUrl, step, assert }) {\n  await step('打开页面', async () => { await page.goto(baseUrl + '/e2e/page') })\n  await step('检查标题', async () => { assert((await page.textContent('#e2e-title'))?.includes('E2E Web Page')) })\n}\n",
+      headless: true,
+    }),
+  })
+  created.webId = webRes.item.id
+
+  const perfRes = await api('/qa/api/perf/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'E2E_PERF_SSE',
+      method: 'GET',
+      url: `${stubBase}/e2e/user`,
+      vus: 2,
+      durationSec: 2,
+    }),
+  })
+  created.perfId = perfRes.item.id
+  await api(`/qa/api/perf/scenarios/${created.perfId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'confirmed' }),
+  })
 
   // ── 用例 1：接口分栏调试一键生成断言 ─────────────────────────────────
   await clickTopModule('接口自动化')
@@ -284,19 +316,108 @@ try {
   const bgCheckbox = scDrawer.locator('label', { hasText: '后台执行' }).locator('input[type="checkbox"]')
   if (!(await bgCheckbox.isChecked())) await bgCheckbox.check()
 
+  const scSsePromise = page.waitForRequest((req) => /\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
   await scDrawer.locator('button.qa-btn-primary', { hasText: '执行' }).click()
 
   // 等待页面后台执行队列出现并转为「通过」，且确认触发了 /qa/api/runs/RUN-.../events SSE 订阅
   const bgRunItem = page.locator('.qa-async-run-card, .qa-panel', { hasText: 'E2E_SSE_SCENARIO' }).first()
   await bgRunItem.waitFor({ state: 'visible', timeout: 10000 })
-  await page.locator('.qa-badge-passed, .qa-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 15000 })
-  assert(sseRequests.length > 0, 'expected EventSource request to /qa/api/runs/RUN-.../events')
+  await scSsePromise
+  await scRow.locator('.qa-badge-passed, .qa-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 15000 })
   console.log(`✓ E2E 3: 异步节点流 SSE 实时步骤渲染通过（捕获 ${sseRequests.length} 条 EventSource 订阅）`)
+
+  // ── 用例 4：Web 脚本异步回放（SSE 步骤快照） ─────────────────────────
+  const sseBeforeWeb = sseRequests.length
+  await clickTopModule('Web 自动化')
+  await clickSubmenu('自动化用例')
+  const webRow = page.locator('.qa-web-row', { hasText: 'E2E_WEB_ASYNC' }).first()
+  await webRow.waitFor({ state: 'visible', timeout: 10000 })
+  await webRow.locator('button', { hasText: '执行' }).first().click()
+
+  const webDrawer = page.locator('.qa-drawer')
+  await webDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const webEnvTrigger = webDrawer.locator('.qa-select-trigger').first()
+  if (await webEnvTrigger.count()) {
+    await webEnvTrigger.click()
+    const opt = page.locator('.qa-select-option', { hasText: 'E2E_STUB_ENV' }).first()
+    if (await opt.count()) await opt.click()
+    else await page.keyboard.press('Escape')
+  }
+  const webBgCheckbox = webDrawer.locator('label', { hasText: '后台执行' }).locator('input[type="checkbox"]')
+  if (!(await webBgCheckbox.isChecked())) await webBgCheckbox.check()
+  const webSsePromise = page.waitForRequest((req) => /\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 15000 })
+  await webDrawer.locator('button.qa-btn-primary', { hasText: '后台执行' }).click()
+
+  await clickSubmenu('测试报告')
+  const webRunRow = page.locator('tr, .qa-async-run-card', { hasText: 'E2E_WEB_ASYNC' }).first()
+  await webRunRow.waitFor({ state: 'visible', timeout: 15000 })
+  await webSsePromise
+  await page.locator('tr', { hasText: 'E2E_WEB_ASYNC' }).locator('.qa-badge-passed, .qa-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 30000 })
+  console.log(`✓ E2E 4: Web 脚本异步回放 SSE 步骤快照通过（新增 ${sseRequests.length - sseBeforeWeb} 条 EventSource 订阅）`)
+
+  // ── 用例 5：压测实时指标曲线（SSE） ──────────────────────────────────
+  const sseBeforePerf = sseRequests.length
+  await clickTopModule('性能测试')
+  await clickSubmenu('压测场景')
+  const perfRow = page.locator('tr', { hasText: 'E2E_PERF_SSE' }).first()
+  await perfRow.waitFor({ state: 'visible', timeout: 10000 })
+  const perfSsePromise = page.waitForRequest((req) => /\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
+  await perfRow.locator('button', { hasText: '开始压测' }).first().click()
+
+  const perfDrawer = page.locator('.qa-drawer')
+  await perfDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await perfSsePromise
+  await perfDrawer.locator('.qa-bars .qa-bar-col').first().waitFor({ state: 'visible', timeout: 20000 })
+  console.log(`✓ E2E 5: 压测实时指标曲线 SSE 渲染通过（新增 ${sseRequests.length - sseBeforePerf} 条 EventSource 订阅）`)
+  await perfDrawer.locator('button[aria-label="关闭"]').first().click()
+
+  // ── 用例 6：全局 .apk 拖拽安装投放层与环境模拟面板（#147） ──────────
+  let apkInstallCalls = 0
+  page.on('request', (req) => {
+    if (req.url().includes('/qa/api/android/apps/install')) apkInstallCalls += 1
+  })
+  await page.evaluate(() => {
+    const target = document.querySelector('.qa-module')
+    if (!target) throw new Error('missing .qa-module')
+    const dtTxt = new DataTransfer()
+    dtTxt.items.add(new File(['hello'], 'notes.txt', { type: 'text/plain' }))
+    target.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
+    target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
+  })
+  await page.locator('[data-testid="apk-drop-overlay"]', { hasText: '仅支持 .apk' }).waitFor({ state: 'visible', timeout: 5000 })
+  await page.evaluate(() => {
+    const target = document.querySelector('.qa-module')
+    const dtTxt = new DataTransfer()
+    dtTxt.items.add(new File(['hello'], 'notes.txt', { type: 'text/plain' }))
+    target?.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
+  })
+  await page.locator('[data-testid="apk-drop-overlay"]').waitFor({ state: 'hidden', timeout: 5000 })
+  assert(apkInstallCalls === 0, 'non-apk drop must not call /qa/api/android/apps/install')
+
+  await page.evaluate(() => {
+    const target = document.querySelector('.qa-module')
+    const dtApk = new DataTransfer()
+    dtApk.items.add(new File(['PK\x03\x04'], 'demo.apk', { type: 'application/vnd.android.package-archive' }))
+    target?.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dtApk }))
+    target?.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dtApk }))
+  })
+  await page.locator('[data-testid="apk-drop-overlay"]').waitFor({ state: 'visible', timeout: 5000 })
+  await page.evaluate(() => {
+    const target = document.querySelector('.qa-module')
+    const dtApk = new DataTransfer()
+    dtApk.items.add(new File(['PK\x03\x04'], 'demo.apk', { type: 'application/vnd.android.package-archive' }))
+    target?.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dtApk }))
+  })
+  await page.locator('[data-testid="apk-drop-overlay"]').waitFor({ state: 'hidden', timeout: 5000 })
+  await page.locator('[data-testid="apk-install-panel"]').waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 6: 全局 .apk 拖拽投放层与环境模拟安装面板切换通过')
 
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
   console.log('ALL E2E PASSED (0 console errors)')
 } finally {
   // 清理测试数据
+  if (created.perfId) await api(`/qa/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.webId) await api(`/qa/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/qa/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/qa/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.envId) await api(`/qa/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})

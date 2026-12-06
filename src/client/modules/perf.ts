@@ -65,6 +65,7 @@ export function createPerfModule(kit: ClientKit) {
     call,
     useLoad,
     useAutoRefresh,
+    useRunPolling,
     usePageAction,
     requestPageAction,
     navigateWorkbench,
@@ -162,12 +163,18 @@ export function createPerfModule(kit: ClientKit) {
 
   function PerfResultPanel(props: { result: PerfResultData; runId?: string; title?: string }): JSX.Element {
     const { result } = props
-    const p50 = result.p50Ms ?? result.avgMs
-    const p90 = result.p90Ms ?? result.p95Ms
-    const p95 = result.p95Ms
-    const p99 = result.p99Ms ?? result.p95Ms
+    const avgMs = result.avgMs ?? 0
+    const p95 = result.p95Ms ?? avgMs
+    const p50 = result.p50Ms ?? avgMs
+    const p90 = result.p90Ms ?? p95
+    const p99 = result.p99Ms ?? p95
     const maxMs = result.maxMs ?? Math.max(p99, p95)
-    const tps = result.tps ?? result.rps
+    const tps = result.tps ?? result.rps ?? 0
+    const errorRate = result.errorRate ?? 0
+    const total = result.total ?? 0
+    const success = result.success ?? 0
+    const failed = result.failed ?? 0
+    const errorsMap = result.errors ?? {}
     const latencyMax = Math.max(1, maxMs)
     const latencyRows = [
       { key: 'p50', label: 'P50', value: p50, color: 'var(--dsw-alias-state-success-primary,#34a86b)' },
@@ -179,7 +186,7 @@ export function createPerfModule(kit: ClientKit) {
     const slaRows = [
       { metric: 'P95 延迟', target: '≤ ' + PERF_SLA.p95Ms + ' ms', actual: formatLatency(p95), pass: p95 <= PERF_SLA.p95Ms },
       { metric: 'P99 延迟', target: '≤ ' + PERF_SLA.p99Ms + ' ms', actual: formatLatency(p99), pass: p99 <= PERF_SLA.p99Ms },
-      { metric: '错误率', target: '≤ ' + (PERF_SLA.errorRate * 100).toFixed(0) + '%', actual: (result.errorRate * 100).toFixed(2) + '%', pass: result.errorRate <= PERF_SLA.errorRate },
+      { metric: '错误率', target: '≤ ' + (PERF_SLA.errorRate * 100).toFixed(0) + '%', actual: (errorRate * 100).toFixed(2) + '%', pass: errorRate <= PERF_SLA.errorRate },
     ]
     // 旧记录可能因一次时钟混用含负 sec（schema 已容忍）；展示时按相对秒数归零并排序，避免出现负标签。
     const series = (result.series ?? [])
@@ -205,11 +212,11 @@ export function createPerfModule(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-grid' },
-        h(StatCard, { label: '请求数', value: result.total.toLocaleString(), hint: '成功 ' + result.success + ' / 失败 ' + result.failed }),
+        h(StatCard, { label: '请求数', value: total.toLocaleString(), hint: '成功 ' + success + ' / 失败 ' + failed }),
         h(StatCard, { label: 'TPS', value: tps.toFixed(1), hint: '每秒成功请求数' }),
-        h(StatCard, { label: 'P95 延迟', value: formatLatency(p95), hint: '平均 ' + formatLatency(result.avgMs) }),
+        h(StatCard, { label: 'P95 延迟', value: formatLatency(p95), hint: '平均 ' + formatLatency(avgMs) }),
         h(StatCard, { label: 'P99 延迟', value: formatLatency(p99), hint: '最大 ' + formatLatency(maxMs) }),
-        h(StatCard, { label: '错误率', value: (result.errorRate * 100).toFixed(2) + '%', hint: '失败 ' + result.failed + ' 个请求' }),
+        h(StatCard, { label: '错误率', value: (errorRate * 100).toFixed(2) + '%', hint: '失败 ' + failed + ' 个请求' }),
       ),
       h(
         'div',
@@ -263,8 +270,8 @@ export function createPerfModule(kit: ClientKit) {
             ),
           )
         : h('p', { className: 'qa-hint' }, '该运行记录来自旧版本，没有逐秒序列；重新执行一次压测即可生成吞吐图。'),
-      Object.keys(result.errors).length > 0
-        ? h('div', { className: 'qa-hint' }, '错误分布：' + Object.entries(result.errors).map(([key, value]) => key + ' × ' + value).join('；'))
+      Object.keys(errorsMap).length > 0
+        ? h('div', { className: 'qa-hint' }, '错误分布：' + Object.entries(errorsMap).map(([key, value]) => key + ' × ' + value).join('；'))
         : h('div', { className: 'qa-hint' }, '全部请求成功。'),
     )
   }
@@ -473,16 +480,33 @@ export function createPerfModule(kit: ClientKit) {
       }
       setRunningId(scenario.id)
       setError(null)
+      setResult(null)
+      setDetailId(scenario.id)
       try {
-        const response = (await call('/qa/api/perf/scenarios/' + scenario.id + '/run', { method: 'POST', body: JSON.stringify({}) })) as { run: { id: string }; result: PerfResultData }
-        setResult({ scenarioId: scenario.id, runId: response.run.id, data: response.result })
-        setDetailId(scenario.id)
+        const response = (await call('/qa/api/perf/scenarios/' + scenario.id + '/run?async=1', { method: 'POST', body: JSON.stringify({}) })) as { run: { id: string } }
+        setActiveRunId(response.run.id)
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
-      } finally {
         setRunningId(null)
       }
     }
+
+    const [activeRunId, setActiveRunId] = useState<string | null>(null)
+    useRunPolling(
+      activeRunId ? [activeRunId] : [],
+      (run: RunRecord) => {
+        const perf = (run as unknown as { perf?: PerfResultData | null }).perf
+        if (perf && runningId) {
+          setResult({ scenarioId: runningId, runId: run.id, data: perf })
+        }
+        if (!isRunActive(run.status)) {
+          setActiveRunId(null)
+          setRunningId(null)
+          if (run.error) setError(run.error)
+        }
+      },
+      { intervalMs: 1000 },
+    )
 
     const remove = async (scenario: PerfScenarioItem): Promise<void> => {
       if (!(await qaConfirm('删除压测场景「' + scenario.name + '」？历史运行记录会保留。', { title: '删除压测场景' }))) return

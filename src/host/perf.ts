@@ -145,11 +145,23 @@ export async function runPerf(
     }
   }
 
+  const buildSeries = (): PerfResult['series'] =>
+    [...buckets.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([sec, bucket]) => ({
+        sec,
+        total: bucket.total,
+        success: bucket.success,
+        failed: bucket.failed,
+        avgMs: round(bucket.total > 0 ? bucket.sumMs / bucket.total : 0),
+      }))
+
   const progressTimer = onProgress
     ? setInterval(() => {
         const elapsedMs = Math.max(Date.now() - started, 1)
         const totalNow = success + failed
-        const avgNow = latencies.length > 0 ? latencies.reduce((s, v) => s + v, 0) / latencies.length : 0
+        const sortedNow = [...latencies].sort((a, b) => a - b)
+        const avgNow = sortedNow.length > 0 ? sortedNow.reduce((s, v) => s + v, 0) / sortedNow.length : 0
         onProgress(
           {
             vus: spec.vus,
@@ -158,9 +170,12 @@ export async function runPerf(
             success,
             failed,
             avgMs: round(avgNow),
+            p95Ms: round(percentile(sortedNow, 0.95)),
             rps: round((totalNow * 1_000) / elapsedMs),
             tps: round((success * 1_000) / elapsedMs),
             errorRate: totalNow > 0 ? round(failed / totalNow) : 0,
+            errors: { ...errors },
+            series: buildSeries(),
           },
           elapsedMs,
         )
