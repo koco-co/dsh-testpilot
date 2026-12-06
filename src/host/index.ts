@@ -25,6 +25,7 @@ import { createAndroidImagesService, type AndroidImagesService } from "./android
 import { createAndroidAvdsService, type AndroidAvdsService } from "./android/avds.js"
 import { createAndroidSessionsService, type AndroidSessionsService } from "./android/sessions.js"
 import { createAndroidRemoteService, type AndroidRemoteService } from "./android/remote.js"
+import { createAndroidStreamService, type AndroidStreamService } from "./android/stream.js"
 import { createAndroidAppsService, type AndroidAppsService } from "./android/apps.js"
 import {
   CASE_SPEC_FIELD_KEYS,
@@ -1534,6 +1535,16 @@ export function apply(ctx: {
     }
     return androidRemote
   }
+  /** Android scrcpy 高帧率投屏流（#150）。 */
+  let androidStream: AndroidStreamService | null = null
+  const getAndroidStream = (): AndroidStreamService => {
+    if (!androidStream) {
+      androidStream = createAndroidStreamService({
+        probe: () => getAndroidToolchain().probe(),
+      })
+    }
+    return androidStream
+  }
   /** Android APK 安装、URL 下载安装与卸载（#147）。 */
   let androidApps: AndroidAppsService | null = null
   const getAndroidApps = (): AndroidAppsService => {
@@ -2150,6 +2161,7 @@ export function apply(ctx: {
         getAndroidAvds,
         getAndroidSessions,
         getAndroidRemote,
+        getAndroidStream,
         getAndroidApps,
         readAndroidDefaultAvd,
         saveAndroidDefaultAvd,

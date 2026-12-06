@@ -10,12 +10,15 @@ import type { AndroidScreenFrameView, AndroidScreenView } from './types.js'
 
 export interface AndroidPhoneBezelProps {
   frame: AndroidScreenFrameView | null
+  streamUrl?: string | null
+  useCanvas?: boolean
+  canvasRef?: React.RefObject<HTMLCanvasElement | null>
   compact?: boolean
   interactive?: boolean
   placeholderText?: string
-  onPointerDown?: (event: React.PointerEvent<HTMLImageElement>) => void
-  onPointerUp?: (event: React.PointerEvent<HTMLImageElement>) => void
-  onPointerCancel?: (event: React.PointerEvent<HTMLImageElement>) => void
+  onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void
+  onPointerUp?: (event: React.PointerEvent<HTMLElement>) => void
+  onPointerCancel?: (event: React.PointerEvent<HTMLElement>) => void
 }
 
 export interface AndroidDeviceLivePreviewProps {
@@ -33,6 +36,7 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
     const compact = props.compact ?? false
     const interactive = props.interactive ?? false
     const frame = props.frame
+    const imgSrc = props.streamUrl || (frame ? 'data:' + frame.mimeType + ';base64,' + frame.imageBase64 : null)
     const bezelClass = 'qa-phone-bezel' + (compact ? ' is-compact' : ' is-workbench') + (interactive ? ' is-interactive' : '')
 
     return h(
@@ -42,17 +46,26 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-phone-screen' },
-        frame
-          ? h('img', {
-              src: 'data:' + frame.mimeType + ';base64,' + frame.imageBase64,
-              alt: interactive ? '设备实时画面' : '设备画面预览',
-              draggable: false,
+        props.useCanvas
+          ? h('canvas', {
+              ref: props.canvasRef,
+              'aria-label': interactive ? '设备实时画面' : '设备画面预览',
               className: 'qa-phone-img' + (interactive ? ' is-interactive' : ''),
               onPointerDown: props.onPointerDown,
               onPointerUp: props.onPointerUp,
               onPointerCancel: props.onPointerCancel,
             })
-          : h('div', { className: 'qa-phone-placeholder' }, props.placeholderText ?? '等待画面'),
+          : imgSrc
+            ? h('img', {
+                src: imgSrc,
+                alt: interactive ? '设备实时画面' : '设备画面预览',
+                draggable: false,
+                className: 'qa-phone-img' + (interactive ? ' is-interactive' : ''),
+                onPointerDown: props.onPointerDown,
+                onPointerUp: props.onPointerUp,
+                onPointerCancel: props.onPointerCancel,
+              })
+            : h('div', { className: 'qa-phone-placeholder' }, props.placeholderText ?? '等待画面'),
       ),
       h('div', { className: 'qa-phone-chin', 'aria-hidden': true }, h('span', { className: 'qa-phone-homebar' })),
     )

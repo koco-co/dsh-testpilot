@@ -37,6 +37,7 @@ import type { AndroidAvdsService } from '../android/avds.js'
 import type { AndroidImagesService } from '../android/images.js'
 import type { AndroidRemoteService } from '../android/remote.js'
 import type { AndroidSessionsService } from '../android/sessions.js'
+import type { AndroidStreamService } from '../android/stream.js'
 import type { AndroidToolchainService, AndroidToolchainState } from '../android/toolchain.js'
 import type { executeApi } from '../executor.js'
 import type { executeScenario } from '../scenario.js'
@@ -219,6 +220,7 @@ export interface RouteContext {
     getAndroidAvds: () => AndroidAvdsService
     getAndroidSessions: () => AndroidSessionsService
     getAndroidRemote: () => AndroidRemoteService
+    getAndroidStream: () => AndroidStreamService
     getAndroidApps: () => AndroidAppsService
     readAndroidDefaultAvd: (workspaceId: string) => Promise<string | null>
     saveAndroidDefaultAvd: (workspaceId: string, name: string) => Promise<void>

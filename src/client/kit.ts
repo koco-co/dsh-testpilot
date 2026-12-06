@@ -17,6 +17,7 @@ export interface ClientKit {
   useEffect: typeof React.useEffect
   useCallback: typeof React.useCallback
   call: (path: string, init?: RequestInit) => Promise<any>
+  fetchRaw?: (path: string, init?: RequestInit) => Promise<Response>
   useLoad: <T>(loader: () => Promise<T>, deps: unknown[]) => LoadState<T>
   useAutoRefresh: (active: boolean, reload: () => void, intervalMs: number) => void
   usePageAction: <T = unknown>(action: string, handler: (payload?: T) => void) => void

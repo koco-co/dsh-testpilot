@@ -185,7 +185,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     readSourceConfig, saveSourceConfig, resolveSourceDir, readRunsConfig, saveRunsConfig,
     resolveArtifactPaths, normalizeArtifactsDir, describeRunArtifacts, revealInFileManager,
     readAndroidToolchainState, saveAndroidToolchainState, getAndroidToolchain, getAndroidImages,
-    getAndroidAvds, getAndroidSessions, getAndroidRemote, getAndroidApps, readAndroidDefaultAvd,
+    getAndroidAvds, getAndroidSessions, getAndroidRemote, getAndroidStream, getAndroidApps, readAndroidDefaultAvd,
     saveAndroidDefaultAvd, clearAndroidDefaultAvd, recordGenerated, describeGeneration,
   } = rc.services
 
@@ -349,6 +349,19 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   /* ---------------- Android 设备投屏、触控与截图（#43） ---------------- */
+
+  if (method === 'GET' && path === '/qa/api/android/stream/status') {
+    const status = await withAndroidToolchain(() => getAndroidStream().capability())
+    send(res, 200, { ok: true, ...status })
+    return true
+  }
+
+  if (method === 'GET' && path === '/qa/api/android/stream') {
+    const serial = (url.searchParams.get('serial') ?? '').trim()
+    if (!serial) throw new HttpError(422, '缺少设备序列号 serial。')
+    await getAndroidStream().stream(serial, req, res)
+    return true
+  }
 
   if (method === 'GET' && path === '/qa/api/android/screen') {
     const serial = (url.searchParams.get('serial') ?? '').trim()

@@ -357,7 +357,7 @@ window.__ModuleLoader__.load({
 
     let cachedToken: string | null = null
 
-    async function call(path: string, init: RequestInit = {}): Promise<any> {
+    async function fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
       if (!cachedToken) {
         const boot = await fetch('/qa/api/bootstrap')
         const data = await boot.json()
@@ -366,14 +366,23 @@ window.__ModuleLoader__.load({
       }
       const activeWsId = workspaceSnapshot.activeId || ''
       const activeWsName = workspaceSnapshot.items.find((w) => w.workspaceId === activeWsId)?.title ?? ''
-      const res = await fetch(path, {
+      return fetch(path, {
         ...init,
         headers: {
-          'content-type': 'application/json',
           ...(init.headers as Record<string, string> | undefined),
           'x-qa-token': cachedToken as string,
           ...(activeWsId ? { 'x-qa-workspace': activeWsId } : {}),
           ...(activeWsName ? { 'x-qa-workspace-name': encodeURIComponent(activeWsName) } : {}),
+        },
+      })
+    }
+
+    async function call(path: string, init: RequestInit = {}): Promise<any> {
+      const res = await fetchRaw(path, {
+        ...init,
+        headers: {
+          'content-type': 'application/json',
+          ...(init.headers as Record<string, string> | undefined),
         },
       })
       const data = await res.json().catch(() => ({}))
@@ -1257,6 +1266,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1315,6 +1325,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1374,6 +1385,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1565,6 +1577,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1633,6 +1646,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1708,6 +1722,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1737,6 +1752,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1778,6 +1794,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1832,6 +1849,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1876,6 +1894,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -1949,6 +1968,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,
@@ -2073,6 +2093,7 @@ window.__ModuleLoader__.load({
       useEffect,
       useCallback,
       call,
+      fetchRaw,
       useLoad,
       useAutoRefresh,
       useRunPolling,

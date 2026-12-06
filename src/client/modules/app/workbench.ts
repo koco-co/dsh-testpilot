@@ -21,10 +21,12 @@ export function createAppWorkbenchSection(kit: ClientKit) {
   const { AndroidPhoneBezel } = createAndroidPhoneComponents(kit)
   const {
     h,
+    React,
     useState,
     useEffect,
     useCallback,
     call,
+    fetchRaw,
     useLoad,
     usePageAction,
     requestPageAction,
@@ -68,7 +70,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [notice, setNotice] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
-    // #43：adb 画面轮询、输入与截图证据。
+    // #43 / #150：scrcpy 高帧率流 + adb 轮询降级、输入与截图证据。
+    const streamCapLoad = useLoad<{ available: boolean; reason: string | null }>(() => call('/qa/api/android/stream/status').catch(() => ({ available: false, reason: '无法探测投屏流能力，已使用 adb 轮询模式。' })), [])
+    const streamCap = streamCapLoad.data
+    const [streamMode, setStreamMode] = useState<'auto' | 'adb'>('auto')
+    const [streamFallbackReason, setStreamFallbackReason] = useState<string | null>(null)
+    const [streamImageUrl, setStreamImageUrl] = useState<string | null>(null)
+    const [streamSize, setStreamSize] = useState<{ width: number; height: number } | null>(null)
+    const [streamFps, setStreamFps] = useState(0)
+    const [streamReady, setStreamReady] = useState(false)
+    const streamCanvasRef = React.useRef<HTMLCanvasElement | null>(null)
     const [screen, setScreen] = useState<AndroidScreenView | null>(null)
     const [screenError, setScreenError] = useState<string | null>(null)
     const [actionBusy, setActionBusy] = useState(false)
@@ -97,13 +108,177 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const onlineCount = devices.filter((item) => item.status === 'online').length
     // 画面序列号：优先运行中的模拟器，其次已登记且平台为 Android 的设备；iOS 与无序列号设备不提供画面。
     const screenSerial = selectedEmulator?.serial ?? (selected?.platform === 'android' && selected.serial ? selected.serial : null)
-    const screenSourceLabel = screen?.source === 'emulator' ? '模拟器' : screen?.source === 'physical' ? '真机' : null
+    const screenSourceLabel = screen?.source === 'emulator'
+      ? '模拟器'
+      : screen?.source === 'physical'
+        ? '真机'
+        : screenSerial?.startsWith('emulator-')
+          ? '模拟器'
+          : screenSerial
+            ? '真机'
+            : null
+    const useScrcpyStream = tab === 'manual' && screenSerial !== null && streamMode === 'auto' && Boolean(streamCap?.available) && streamFallbackReason === null && typeof fetchRaw === 'function' && typeof VideoDecoder !== 'undefined'
 
-    // 画面轮询（#43）：仅在「人工操作」且选中序列号时运行，离开标签页即停止；设备不可用时展示中文原因并自动重试。
     useEffect(() => {
-      if (tab !== 'manual' || screenSerial === null) {
-        setScreen(null)
-        setScreenError(null)
+      setStreamFallbackReason(null)
+    }, [screenSerial])
+
+    // #150：scrcpy H.264 SSE 流读取 + WebCodecs VideoDecoder 硬件解码，失败或超时自动降级为 adb 轮询。
+    useEffect(() => {
+      if (!useScrcpyStream || screenSerial === null || typeof fetchRaw !== 'function' || typeof VideoDecoder === 'undefined') {
+        setStreamReady(false)
+        setStreamFps(0)
+        return
+      }
+      const controller = new AbortController()
+      let cancelled = false
+      let gotFirstFrame = false
+      let frameCount = 0
+      let hasKeyframe = false
+      let configBytes: Uint8Array | null = null
+      let decoder: VideoDecoder | null = null
+
+      const firstFrameTimer = setTimeout(() => {
+        if (!cancelled && !gotFirstFrame) {
+          controller.abort()
+          setStreamFallbackReason('scrcpy 首帧连接超时，已自动降级为 adb 轮询。')
+        }
+      }, 6_000)
+      const fpsTimer = setInterval(() => {
+        if (!cancelled) {
+          setStreamFps(frameCount)
+          frameCount = 0
+        }
+      }, 1000)
+
+      const decodeBase64 = (b64: string): Uint8Array => {
+        const bin = atob(b64)
+        const out = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i)
+        return out
+      }
+
+      const startStream = async (): Promise<void> => {
+        try {
+          const support = await VideoDecoder.isConfigSupported({ codec: 'avc1.42001f' })
+          if (!support.supported) {
+            if (!cancelled) setStreamFallbackReason('当前浏览器不支持 H.264 硬件解码，已自动降级为 adb 轮询。')
+            return
+          }
+          decoder = new VideoDecoder({
+            output: (frame) => {
+              const canvas = streamCanvasRef.current
+              if (canvas && !cancelled) {
+                const w = frame.displayWidth || frame.codedWidth
+                const hVal = frame.displayHeight || frame.codedHeight
+                if (canvas.width !== w || canvas.height !== hVal) {
+                  canvas.width = w
+                  canvas.height = hVal
+                }
+                const ctx = canvas.getContext('2d')
+                if (ctx) ctx.drawImage(frame, 0, 0, w, hVal)
+              }
+              frame.close()
+              if (!gotFirstFrame) {
+                gotFirstFrame = true
+                clearTimeout(firstFrameTimer)
+                if (!cancelled) setStreamReady(true)
+              }
+              frameCount += 1
+            },
+            error: () => {
+              if (!cancelled) setStreamFallbackReason('scrcpy 视频解码异常，已自动降级为 adb 轮询。')
+            },
+          })
+          decoder.configure({ codec: 'avc1.42001f', optimizeForLatency: true })
+
+          const res = await fetchRaw('/qa/api/android/stream?serial=' + encodeURIComponent(screenSerial), { signal: controller.signal })
+          if (!res.ok || !res.body) {
+            const payload = await res.json().catch(() => ({} as { error?: string }))
+            if (!cancelled) setStreamFallbackReason(payload.error ?? `高帧率流不可用（HTTP ${res.status}），已自动降级为 adb 轮询。`)
+            return
+          }
+          const w = Number(res.headers.get('x-qa-device-width') ?? '')
+          const hVal = Number(res.headers.get('x-qa-device-height') ?? '')
+          if (Number.isFinite(w) && w > 0 && Number.isFinite(hVal) && hVal > 0 && !cancelled) {
+            setStreamSize({ width: w, height: hVal })
+          }
+          const reader = res.body.getReader()
+          const textDecoder = new TextDecoder()
+          let textBuf = ''
+          let timestampUs = 0
+          while (!cancelled) {
+            const { done, value } = await reader.read()
+            if (done) break
+            if (!value || value.length === 0) continue
+            textBuf += textDecoder.decode(value, { stream: true })
+            let sep = textBuf.indexOf('\n\n')
+            while (sep !== -1) {
+              const block = textBuf.slice(0, sep)
+              textBuf = textBuf.slice(sep + 2)
+              for (const line of block.split('\n')) {
+                if (!line.startsWith('data: ')) continue
+                const rawLine = line.slice(6).trim()
+                const colon = rawLine.indexOf(':')
+                if (colon <= 0) continue
+                const kind = rawLine.slice(0, colon)
+                const bytes = decodeBase64(rawLine.slice(colon + 1))
+                if (kind === 'c') {
+                  configBytes = bytes
+                  continue
+                }
+                if (kind === 'k') {
+                  let chunkBytes = bytes
+                  if (configBytes) {
+                    const merged = new Uint8Array(configBytes.length + bytes.length)
+                    merged.set(configBytes, 0)
+                    merged.set(bytes, configBytes.length)
+                    chunkBytes = merged
+                    configBytes = null
+                  }
+                  hasKeyframe = true
+                  decoder.decode(new EncodedVideoChunk({ type: 'key', timestamp: timestampUs, data: chunkBytes }))
+                  timestampUs += 66_000
+                  continue
+                }
+                if (kind === 'd' && hasKeyframe) {
+                  decoder.decode(new EncodedVideoChunk({ type: 'delta', timestamp: timestampUs, data: bytes }))
+                  timestampUs += 66_000
+                }
+              }
+              sep = textBuf.indexOf('\n\n')
+            }
+          }
+          if (!cancelled) setStreamFallbackReason('高帧率投屏流已结束，已自动降级为 adb 轮询。')
+        } catch (cause) {
+          if (!cancelled && !(cause instanceof DOMException && cause.name === 'AbortError')) {
+            setStreamFallbackReason('高帧率投屏连接异常，已自动降级为 adb 轮询。')
+          }
+        }
+      }
+
+      void startStream()
+      return () => {
+        cancelled = true
+        clearTimeout(firstFrameTimer)
+        clearInterval(fpsTimer)
+        controller.abort()
+        try {
+          if (decoder && decoder.state !== 'closed') decoder.close()
+        } catch {
+          // ignore
+        }
+        setStreamReady(false)
+      }
+    }, [useScrcpyStream, screenSerial])
+
+    // 画面轮询（#43）：仅在非 scrcpy 流模式下运行，离开标签页即停止；设备不可用时展示中文原因并自动重试。
+    useEffect(() => {
+      if (tab !== 'manual' || screenSerial === null || useScrcpyStream) {
+        if (!useScrcpyStream) {
+          setScreen(null)
+          setScreenError(null)
+        }
         return
       }
       let cancelled = false
@@ -127,7 +302,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         cancelled = true
         if (timer !== null) clearTimeout(timer)
       }
-    }, [tab, screenSerial])
+    }, [tab, screenSerial, useScrcpyStream])
 
     const runDetect = async (): Promise<void> => {
       setBusy(true)
@@ -345,7 +520,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       : null
 
     /** #43：把浏览器画面坐标换算为设备原始分辨率坐标。 */
-    const mapClientPoint = (clientX: number, clientY: number, rect: DOMRect, frame: AndroidScreenFrameView): { x: number; y: number } => {
+    const mapClientPoint = (clientX: number, clientY: number, rect: DOMRect, frame: { width: number; height: number }): { x: number; y: number } => {
       const ratioX = rect.width > 0 ? Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1) : 0
       const ratioY = rect.height > 0 ? Math.min(Math.max((clientY - rect.top) / rect.height, 0), 1) : 0
       return { x: Math.round(ratioX * frame.width), y: Math.round(ratioY * frame.height) }
@@ -409,33 +584,66 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       if (await sendInput({ action: 'text', text }, '输入文本「' + text.slice(0, 20) + '」')) setInputText('')
     }
 
-    const onScreenPointerDown = (event: React.PointerEvent<HTMLImageElement>): void => {
-      if (actionBusy || !screen || screen.available !== true) return
+    const activeFrameSize = screen?.available === true
+      ? { width: screen.width, height: screen.height }
+      : streamReady
+        ? (streamSize ?? { width: 720, height: 1280 })
+        : null
+
+    const onScreenPointerDown = (event: React.PointerEvent<HTMLElement>): void => {
+      if (actionBusy || activeFrameSize === null) return
       event.currentTarget.setPointerCapture(event.pointerId)
       setDrag({ startX: event.clientX, startY: event.clientY, pointerId: event.pointerId })
     }
 
-    const onScreenPointerUp = (event: React.PointerEvent<HTMLImageElement>): void => {
+    const onScreenPointerUp = (event: React.PointerEvent<HTMLElement>): void => {
       const start = drag
       setDrag(null)
-      const frame = screen
-      if (!start || start.pointerId !== event.pointerId || !frame || frame.available !== true || actionBusy) return
+      if (!start || start.pointerId !== event.pointerId || activeFrameSize === null || actionBusy) return
       const rect = event.currentTarget.getBoundingClientRect()
-      const end = mapClientPoint(event.clientX, event.clientY, rect, frame)
+      const end = mapClientPoint(event.clientX, event.clientY, rect, activeFrameSize)
       const distance = Math.hypot(event.clientX - start.startX, event.clientY - start.startY)
       if (distance < 8) {
         void sendInput({ action: 'tap', x: end.x, y: end.y }, '点击设备画面（' + end.x + ', ' + end.y + '）')
         return
       }
-      const origin = mapClientPoint(start.startX, start.startY, rect, frame)
+      const origin = mapClientPoint(start.startX, start.startY, rect, activeFrameSize)
       void sendInput({ action: 'swipe', x1: origin.x, y1: origin.y, x2: end.x, y2: end.y, durationMs: 300 }, '滑动设备画面（' + origin.x + ', ' + origin.y + ' → ' + end.x + ', ' + end.y + '）')
     }
 
-    const screenMeta = screen === null
-      ? null
-      : screen.available === true
-        ? screen.width + ' × ' + screen.height + ' · ' + (screenSourceLabel ?? '设备') + ' · 画面时间 ' + nowText(screen.capturedAt)
-        : '画面不可用 · ' + screen.reason
+    const screenMeta = useScrcpyStream
+      ? (streamSize ? streamSize.width + ' × ' + streamSize.height + ' · ' : '') + (screenSourceLabel ?? '设备') + ' · scrcpy 实时流（' + streamFps + ' fps）'
+      : screen === null
+        ? null
+        : screen.available === true
+          ? screen.width + ' × ' + screen.height + ' · ' + (screenSourceLabel ?? '设备') + ' · 画面时间 ' + nowText(screen.capturedAt)
+          : '画面不可用 · ' + screen.reason
+
+    const streamControls = h(
+      'div',
+      { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+      h(QaSeg, {
+        value: streamMode,
+        items: [
+          { value: 'auto', label: streamCap?.available ? 'scrcpy 高帧率' : 'scrcpy（不可用）' },
+          { value: 'adb', label: 'adb 标准轮询' },
+        ],
+        onChange: (next: 'auto' | 'adb') => {
+          setStreamFallbackReason(null)
+          setStreamMode(next)
+        },
+      }),
+      streamFallbackReason !== null
+        ? h('div', { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+            h('span', { className: 'qa-hint' }, streamFallbackReason),
+            h(QaButton, { size: 'sm', onClick: () => { setStreamFallbackReason(null); setStreamMode('auto') } }, '重试 scrcpy'),
+          )
+        : !streamCap?.available && streamCap?.reason
+          ? h('span', { className: 'qa-hint' }, streamCap.reason)
+          : null,
+    )
+
+    const screenReady = useScrcpyStream ? streamReady : screen !== null && screen.available === true
 
     const manualTab = screenSerial === null
       ? h(Empty, {
@@ -443,12 +651,19 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           hint: '请选择运行中的模拟器或已登记且平台为 Android 的在线设备；iOS 设备暂不支持 adb 投屏。',
           action: h(QaNavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
         })
-      : screen === null
-        ? h(Empty, { text: '正在连接设备画面…', hint: screenError ?? '首次获取画面可能需要 1–2 秒；设备离线时会给出具体原因并自动重试。' })
-        : screen.available === false
+      : !screenReady && !useScrcpyStream && screen === null
+        ? h('div', { className: 'qa-stack' },
+            streamControls,
+            h(Empty, {
+              text: '正在连接设备画面…',
+              hint: screenError ?? '首次获取画面可能需要 1–2 秒；设备离线时会给出具体原因并自动重试。',
+            }),
+          )
+        : !useScrcpyStream && screen !== null && screen.available === false
           ? h(
               'div',
               { className: 'qa-stack' },
+              streamControls,
               h(
                 'div',
                 { className: 'qa-alert-bar' },
@@ -459,14 +674,18 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           : h(
               'div',
               { className: 'qa-stack' },
+              streamControls,
               h(
                 'div',
                 { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
                 h('span', { className: 'qa-hint' }, screenMeta),
-                h('span', { className: 'qa-badge ' + (screen.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, screenSourceLabel ?? '设备'),
+                h('span', { className: 'qa-badge ' + (useScrcpyStream || screen?.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, useScrcpyStream ? (streamReady ? 'scrcpy · ' + streamFps + ' fps' : 'scrcpy 连接中…') : (screenSourceLabel ?? '设备')),
               ),
               h(AndroidPhoneBezel, {
-                frame: screen,
+                frame: useScrcpyStream ? null : (screen?.available === true ? screen : null),
+                streamUrl: null,
+                useCanvas: useScrcpyStream,
+                canvasRef: streamCanvasRef,
                 compact: false,
                 interactive: true,
                 onPointerDown: onScreenPointerDown,
