@@ -32,6 +32,7 @@ import type {
   ExtractRule,
   FormField,
 } from '../../shared/entities.js'
+import type { AndroidAppsService } from '../android/apps.js'
 import type { AndroidAvdsService } from '../android/avds.js'
 import type { AndroidImagesService } from '../android/images.js'
 import type { AndroidRemoteService } from '../android/remote.js'
@@ -218,6 +219,7 @@ export interface RouteContext {
     getAndroidAvds: () => AndroidAvdsService
     getAndroidSessions: () => AndroidSessionsService
     getAndroidRemote: () => AndroidRemoteService
+    getAndroidApps: () => AndroidAppsService
     readAndroidDefaultAvd: (workspaceId: string) => Promise<string | null>
     saveAndroidDefaultAvd: (workspaceId: string, name: string) => Promise<void>
     clearAndroidDefaultAvd: (workspaceId: string, name: string) => Promise<void>

@@ -487,6 +487,12 @@ pre.qa-mono.qa-doc-editor { font-family:ui-monospace, SFMono-Regular, Menlo, mon
 .qa-toast { position:fixed; top:40px; left:50%; transform:translateX(-50%); background:var(--dsw-alias-toast-bg,#353638); color:var(--dsw-alias-toast-label,#fff); padding:12px 16px; border-radius:var(--dsw-radius-lg,16px); font-size:14px; line-height:22px; box-shadow:var(--dsw-shadow-lv3,0 12px 32px rgba(0,0,0,.2)); z-index:2000; max-width:min(640px,calc(100vw - 48px)); }
 .qa-toast-error { background:var(--dsw-alias-state-error-primary,#ec1313); }
 .qa-toast-right { left:auto; right:24px; transform:none; top:24px; max-width:min(420px,calc(100vw - 48px)); }
+/* 全局 APK 拖拽投放层（#147）：瞬态半透明遮罩 + 中央提示卡片，pointer-events:none 让 drop 落到根容器 */
+.qa-apk-drop-mask { position:fixed; inset:0; z-index:1800; background:color-mix(in srgb, var(--dsw-alias-label-primary,#161616) 28%, transparent); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:24px; pointer-events:none; }
+.qa-apk-drop-card { width:min(440px,100%); background:var(--dsw-alias-bg-layer-2,#fff); border:2px dashed var(--dsw-alias-brand-primary,#d96b43); border-radius:var(--dsw-radius-panel,24px); padding:28px 24px; text-align:center; box-shadow:var(--dsw-elevation-prominent,0 24px 60px rgba(0,0,0,.18)); display:flex; flex-direction:column; gap:8px; align-items:center; }
+.qa-apk-drop-card.qa-apk-drop-reject { border-color:var(--dsw-alias-state-error-primary,#ec1313); }
+.qa-apk-drop-title { font-size:15px; font-weight:600; color:var(--dsw-alias-label-primary,#161616); }
+.qa-apk-drop-desc { font-size:13px; color:var(--dsw-alias-label-secondary,#70696b); line-height:1.6; }
 /* 空态：图标 + 14/500 标题 + 13 说明 + CTA（对齐内置「自动化任务」空态） */
 .qa-empty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:48px 16px; text-align:center; color:var(--dsw-alias-label-tertiary,#91888b); font-size:13px; }
 .qa-empty-icon { color:var(--dsw-alias-label-tertiary,#91888b); opacity:.9; line-height:0; }

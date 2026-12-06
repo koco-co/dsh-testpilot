@@ -259,6 +259,33 @@ export interface AndroidSessionJobView {
   result: { serial: string; port: number } | null
 }
 
+export interface AndroidAppInstallResultView {
+  installed: boolean
+  serial: string
+  apkPath: string
+  source: 'local' | 'url' | 'upload'
+  packageName: string | null
+  versionName: string | null
+  versionCode: string | null
+  durationMs: number
+  sizeBytes: number | null
+  logs: string[]
+}
+
+export interface AndroidAppJobView {
+  id: string
+  kind: 'app-install'
+  status: string
+  serial: string
+  url: string
+  stage: string
+  percent: number
+  message: string
+  logs: string[]
+  error: string | null
+  result: AndroidAppInstallResultView | null
+}
+
 /** 行内校验失败时把焦点移到第一个出错的输入框（原生 HTML5 校验已按红线禁用）。 */
 export function focusField(id: string): void {
   if (typeof document === 'undefined') return

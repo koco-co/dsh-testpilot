@@ -75,6 +75,8 @@ APP 自动化的「环境与模拟」页通过「运行环境能力」面板展�
 | `GET /qa/api/android/screen?serial=` | 设备画面（#43）：`{ ok, screen }`；可用时 `available:true` 并携带 PNG base64、宽高、来源与采集时间；设备未连接 / 未授权 / adb 缺失时仍返回 200 `available:false` 与中文原因，便于前端轮询；缺少 serial 或序列号非法返回 422 |
 | `POST /qa/api/android/input` | 设备输入（#43）：`{ serial, action }`；`tap` 需 `{ x, y }`，`swipe` 需 `{ x1, y1, x2, y2, durationMs? }`，`text` 需 `{ text }`（仅 ASCII 可见字符，中文等返回 422 并提示 ADBKeyboard），`key` 需 `{ key }`（back / home / recents / enter / delete / power / volume_up / volume_down）；设备不可用 409，参数越界 422 |
 | `POST /qa/api/android/screenshot` | 设备截图落盘（#43）：`{ serial }`，成功返回 `{ ok, screenshot: { path, serial, source, width, height, capturedAt } }`，PNG 写入 `~/.cache/dsh-testpilot/artifacts/android/screenshots`（`QA_ARTIFACTS_DIR` 可覆盖）；设备不可用 409 |
+| `POST /qa/api/android/apps/install` | APK 安装（#147）：支持 `{ serial, apkPath }`（本地绝对路径，同步 120s 上限返回 `200 { ok, result }`）、`{ serial, fileName, base64 }`（拖拽上传临时落盘后安装，完成即删）或 `{ serial, url }`（仅 `https://`，下载到 `~/.cache/dsh-testpilot/android/apps/` 并返回 `202 { ok, job }`，支持轮询与取消） |
+| `POST /qa/api/android/apps/uninstall` | APK 卸载（#147）：`{ serial, packageName }`，执行 `adb -s <serial> uninstall <packageName>`，返回 `{ ok, result: { uninstalled, serial, packageName, durationMs } }` |
 
 任务记录保存在宿主内存（最多 20 条，重启后过期），SDK 配置与许可时间持久化在全局 `settings` 表 key `android-toolchain` 中，随 DSH storageDomain 保存。
 
@@ -121,7 +123,16 @@ APP 自动化的「环境与模拟」页通过「运行环境能力」面板展�
 - 截图留证：每次下发操作后页面自动调用 `POST /qa/api/android/screenshot` 落盘 PNG，在「逐步证据」中展示操作名称、序列号、来源、尺寸、截图时间与绝对路径；证据只记录操作与画面，不读取设备内应用数据。
 - 来源标注：序列号以 `emulator-` 开头或为 `IP:端口` 视为模拟器，其余为真机；iOS 设备不提供 adb 画面，页面给出说明。
 
-## 9. 安全边界
+## 9. 应用安装与卸载（#147）
+
+「环境与模拟」页提供「安装应用（APK）」面板，并在整个插件面板内支持 `.apk` 文件拖拽安装：
+
+- **本地路径安装**：选择在线目标设备后输入完整 `.apk` 绝对路径，宿主校验文件可读性与扩展名后执行 `adb -s <serial> install -r`，120 秒超时，回显包名、版本（优先 `aapt2`/`aapt`，不可用时回退 `adb shell pm list packages -f`）与耗时；失败时保留 `adb` 关键错误行（如 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。
+- **HTTPS 下载安装**：仅允许 `https://` 地址，流式下载到 `~/.cache/dsh-testpilot/android/apps/` 后串接 `adb install -r`；复用 `/qa/api/android/jobs/:id` 展示阶段、百分比与日志，支持随时取消并清理 `.part`/临时 `.apk` 文件。
+- **全局拖拽安装**：拖入 `.apk` 时呈现全窗口半透明投放层（提示「松手安装到 <设备名>」或未选设备提示），拖入非 `.apk` 文件提示「仅支持 .apk」且松手不发起安装；拖动经过但不松手不产生任何请求。
+- **卸载入口**：支持输入包名或直接对刚安装的应用执行 `adb -s <serial> uninstall <packageName>`。
+
+## 10. 安全边界
 
 - 不引入原生编译模块，全部通过子进程调用官方 `sdkmanager` 与系统 `unzip`/`ditto`。
 - 下载地址固定为 Google 官方域名，文件名与资源 ID 经白名单正则校验。

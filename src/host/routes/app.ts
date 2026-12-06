@@ -149,6 +149,7 @@ import { AndroidImagesError } from "../android/images.js"
 import { AndroidAvdsError } from "../android/avds.js"
 import { AndroidSessionsError } from "../android/sessions.js"
 import { AndroidRemoteError, type AndroidInput, type AndroidKeyName } from "../android/remote.js"
+import { AndroidAppsError } from "../android/apps.js"
 import { artifactsRoot, prepareArtifactDir, probeWritableDir } from "../web.js"
 import { resolveActiveProjectId } from "../core/storage.js"
 
@@ -161,6 +162,7 @@ const withAndroidToolchain = async <T>(work: () => Promise<T>): Promise<T> => {
     if (error instanceof AndroidAvdsError) throw new HttpError(error.status, error.message)
     if (error instanceof AndroidSessionsError) throw new HttpError(error.status, error.message)
     if (error instanceof AndroidRemoteError) throw new HttpError(error.status, error.message)
+    if (error instanceof AndroidAppsError) throw new HttpError(error.status, error.message)
     throw error
   }
 }
@@ -183,7 +185,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     readSourceConfig, saveSourceConfig, resolveSourceDir, readRunsConfig, saveRunsConfig,
     resolveArtifactPaths, normalizeArtifactsDir, describeRunArtifacts, revealInFileManager,
     readAndroidToolchainState, saveAndroidToolchainState, getAndroidToolchain, getAndroidImages,
-    getAndroidAvds, getAndroidSessions, getAndroidRemote, readAndroidDefaultAvd,
+    getAndroidAvds, getAndroidSessions, getAndroidRemote, getAndroidApps, readAndroidDefaultAvd,
     saveAndroidDefaultAvd, clearAndroidDefaultAvd, recordGenerated, describeGeneration,
   } = rc.services
 
@@ -391,6 +393,42 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  /* ---------------- Android APK 安装与卸载（#147） ---------------- */
+
+  if (method === 'POST' && path === '/qa/api/android/apps/install') {
+    const body = (await readJson(req)) as Record<string, unknown>
+    if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
+    const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
+    const apkPath = typeof body.apkPath === 'string' ? body.apkPath.trim() : ''
+    const urlStr = typeof body.url === 'string' ? body.url.trim() : ''
+    const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : ''
+    const base64 = typeof body.base64 === 'string' ? body.base64 : ''
+
+    if (urlStr) {
+      const job = await withAndroidToolchain(() => getAndroidApps().installFromUrl({ serial, url: urlStr }))
+      send(res, 202, { ok: true, job })
+      return true
+    }
+    if (base64 && fileName) {
+      const result = await withAndroidToolchain(() => getAndroidApps().installUpload({ serial, fileName, base64 }))
+      send(res, 200, { ok: true, result })
+      return true
+    }
+    const result = await withAndroidToolchain(() => getAndroidApps().installLocal({ serial, apkPath }))
+    send(res, 200, { ok: true, result })
+    return true
+  }
+
+  if (method === 'POST' && path === '/qa/api/android/apps/uninstall') {
+    const body = (await readJson(req)) as Record<string, unknown>
+    if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
+    const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
+    const packageName = typeof body.packageName === 'string' ? body.packageName.trim() : ''
+    const result = await withAndroidToolchain(() => getAndroidApps().uninstall({ serial, packageName }))
+    send(res, 200, { ok: true, result })
+    return true
+  }
+
   const androidJobMatch = /^\/qa\/api\/android\/jobs\/([^/]+)(\/cancel)?$/.exec(path)
   if (androidJobMatch) {
     const jobId = decodeURIComponent(androidJobMatch[1])
@@ -398,14 +436,18 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       const job =
         getAndroidToolchain().cancelJob(jobId) ??
         getAndroidImages().cancelJob(jobId) ??
-        getAndroidSessions().cancelJob(jobId)
+        getAndroidSessions().cancelJob(jobId) ??
+        getAndroidApps().cancelJob(jobId)
       if (!job) throw new HttpError(404, 'Android 任务不存在或已过期')
       send(res, 200, { ok: true, job })
       return true
     }
     if (!androidJobMatch[2] && method === 'GET') {
       const job =
-        getAndroidToolchain().getJob(jobId) ?? getAndroidImages().getJob(jobId) ?? getAndroidSessions().getJob(jobId)
+        getAndroidToolchain().getJob(jobId) ??
+        getAndroidImages().getJob(jobId) ??
+        getAndroidSessions().getJob(jobId) ??
+        getAndroidApps().getJob(jobId)
       if (!job) throw new HttpError(404, 'Android 任务不存在或已过期')
       send(res, 200, { ok: true, job })
       return true

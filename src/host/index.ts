@@ -25,6 +25,7 @@ import { createAndroidImagesService, type AndroidImagesService } from "./android
 import { createAndroidAvdsService, type AndroidAvdsService } from "./android/avds.js"
 import { createAndroidSessionsService, type AndroidSessionsService } from "./android/sessions.js"
 import { createAndroidRemoteService, type AndroidRemoteService } from "./android/remote.js"
+import { createAndroidAppsService, type AndroidAppsService } from "./android/apps.js"
 import {
   CASE_SPEC_FIELD_KEYS,
   generatedCasesSchema,
@@ -1533,6 +1534,16 @@ export function apply(ctx: {
     }
     return androidRemote
   }
+  /** Android APK 安装、URL 下载安装与卸载（#147）。 */
+  let androidApps: AndroidAppsService | null = null
+  const getAndroidApps = (): AndroidAppsService => {
+    if (!androidApps) {
+      androidApps = createAndroidAppsService({
+        probe: () => getAndroidToolchain().probe(),
+      })
+    }
+    return androidApps
+  }
   const ANDROID_DEFAULT_AVD_KEY = 'android-default-avd'
   const readAndroidDefaultAvd = async (workspaceId: string): Promise<string | null> => {
     if (!domain) return null
@@ -2039,6 +2050,8 @@ export function apply(ctx: {
           'GET /qa/api/android/screen',
           'POST /qa/api/android/input',
           'POST /qa/api/android/screenshot',
+          'POST /qa/api/android/apps/install',
+          'POST /qa/api/android/apps/uninstall',
           'GET /qa/api/android/device-profiles',
           'GET /qa/api/android/jobs/:id',
           'POST /qa/api/android/jobs/:id/cancel',
@@ -2137,6 +2150,7 @@ export function apply(ctx: {
         getAndroidAvds,
         getAndroidSessions,
         getAndroidRemote,
+        getAndroidApps,
         readAndroidDefaultAvd,
         saveAndroidDefaultAvd,
         clearAndroidDefaultAvd,

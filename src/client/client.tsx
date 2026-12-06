@@ -1259,6 +1259,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1316,6 +1317,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1374,6 +1376,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1707,6 +1710,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1735,6 +1739,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1775,6 +1780,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1828,6 +1834,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -1944,6 +1951,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -2067,6 +2075,7 @@ window.__ModuleLoader__.load({
       call,
       useLoad,
       useAutoRefresh,
+      useRunPolling,
       usePageAction,
       requestPageAction,
       navigateWorkbench,
@@ -2473,6 +2482,94 @@ window.__ModuleLoader__.load({
         : []
 
       const [mobileNavOpen, setMobileNavOpen] = useState<'module' | 'page' | null>(null)
+      const [apkDragOverlay, setApkDragOverlay] = useState<{ title: string; desc: string; reject: boolean } | null>(null)
+      const apkDragDepthRef = React.useRef(0)
+
+      const resolveDragOverlay = (dt: DataTransfer | null): { title: string; desc: string; reject: boolean } => {
+        const files = dt?.files
+        if (files && files.length > 0) {
+          const name = files[0].name || ''
+          if (!name.toLowerCase().endsWith('.apk')) {
+            return { title: '仅支持 .apk', desc: `文件「${name}」不是 Android 安装包，松手不会发起安装。`, reject: true }
+          }
+        } else if (dt?.items && dt.items.length > 0) {
+          const item = dt.items[0]
+          if (item.kind === 'file' && item.type && item.type !== 'application/vnd.android.package-archive' && item.type !== 'application/octet-stream') {
+            return { title: '仅支持 .apk', desc: '当前拖入的文件类型不受支持，松手不会发起安装。', reject: true }
+          }
+        }
+        const selected = (window as unknown as { __qaSelectedAndroidDevice?: { serial: string; label: string } | null }).__qaSelectedAndroidDevice
+        if (selected?.label) {
+          return { title: `松手安装到 ${selected.label}`, desc: '将自动切换到「环境与模拟」并执行 adb install -r。', reject: false }
+        }
+        return { title: '请先选择目标设备', desc: '当前未连接或未选择可用设备，请先在「环境与模拟」启动模拟器或连接真机。', reject: true }
+      }
+
+      const fileToBase64 = async (file: File): Promise<string> => {
+        const buf = new Uint8Array(await file.arrayBuffer())
+        let binary = ''
+        const chunk = 0x8000
+        for (let i = 0; i < buf.length; i += chunk) {
+          binary += String.fromCharCode(...buf.subarray(i, i + chunk))
+        }
+        return btoa(binary)
+      }
+
+      const handlePanelDragEnter = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!e.dataTransfer?.types?.includes('Files')) return
+        e.preventDefault()
+        apkDragDepthRef.current += 1
+        setApkDragOverlay(resolveDragOverlay(e.dataTransfer))
+      }
+
+      const handlePanelDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!e.dataTransfer?.types?.includes('Files')) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        if (!apkDragOverlay) setApkDragOverlay(resolveDragOverlay(e.dataTransfer))
+      }
+
+      const handlePanelDragLeave = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!e.dataTransfer?.types?.includes('Files')) return
+        apkDragDepthRef.current = Math.max(0, apkDragDepthRef.current - 1)
+        if (apkDragDepthRef.current === 0) setApkDragOverlay(null)
+      }
+
+      const handlePanelDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!e.dataTransfer?.files?.length) {
+          apkDragDepthRef.current = 0
+          setApkDragOverlay(null)
+          return
+        }
+        e.preventDefault()
+        e.stopPropagation()
+        apkDragDepthRef.current = 0
+        setApkDragOverlay(null)
+        const file = e.dataTransfer.files[0]
+        if (!file) return
+        if (!file.name.toLowerCase().endsWith('.apk')) {
+          qaToast.error('仅支持 .apk')
+          return
+        }
+        const win = window as unknown as { electron?: { webUtils?: { getPathForFile?: (f: File) => string } } }
+        const rawPath = win.electron?.webUtils?.getPathForFile?.(file) ?? (file as File & { path?: string }).path ?? ''
+        if (rawPath && rawPath.startsWith('/')) {
+          requestPageAction('app', 'env-simulator', 'apk-drop', { fileName: file.name, apkPath: rawPath })
+          return
+        }
+        if (file.size > 160 * 1024 * 1024) {
+          qaToast.error('拖拽的 APK 超过 160 MB，请在「环境与模拟」中填写本地绝对路径或 HTTPS 地址。')
+          return
+        }
+        void fileToBase64(file)
+          .then((base64) => {
+            requestPageAction('app', 'env-simulator', 'apk-drop', { fileName: file.name, base64 })
+          })
+          .catch(() => {
+            qaToast.error('读取拖入的 APK 文件失败')
+          })
+      }
+
       const mobilePageLabel = currentPage ? t(currentPage.labelKey) : hasSubnav ? '选择子页面' : ''
       const mobileNavCaret = h(
         'svg',
@@ -2486,10 +2583,29 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'qa-module', ref: moduleRef },
+        {
+          className: 'qa-module',
+          ref: moduleRef,
+          onDragEnter: handlePanelDragEnter,
+          onDragOver: handlePanelDragOver,
+          onDragLeave: handlePanelDragLeave,
+          onDrop: handlePanelDrop,
+        },
         h(CommandPalette, { open: cmdkOpen, items: cmdkItems, onClose: () => setCmdkOpen(false) }),
         h(QaToastHost),
         h(QaConfirmHost),
+        apkDragOverlay
+          ? h(
+              'div',
+              { className: 'qa-apk-drop-mask', 'data-testid': 'apk-drop-overlay' },
+              h(
+                'div',
+                { className: 'qa-apk-drop-card' + (apkDragOverlay.reject ? ' qa-apk-drop-reject' : '') },
+                h('div', { className: 'qa-apk-drop-title' }, apkDragOverlay.title),
+                h('div', { className: 'qa-apk-drop-desc' }, apkDragOverlay.desc),
+              ),
+            )
+          : null,
         h(
           'header',
           {
