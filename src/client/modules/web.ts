@@ -723,7 +723,7 @@ export function createWebModule(kit: ClientKit) {
                       ),
                       h(
                         'button',
-                        { type: 'button', className: 'qa-btn qa-btn-primary', onClick: () => setExecScript(script) },
+                        { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => setExecScript(script) },
                         '执行',
                       ),
                     ),

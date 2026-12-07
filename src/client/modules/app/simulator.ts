@@ -800,7 +800,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
           { className: 'qa-table-actions' },
           h(QaButton, { onClick: () => { toolchain.reload(); envs.reload(); devices.reload() } }, '刷新'),
           h(QaNavButton, { moduleId: 'api', pageId: 'environments' }, '去环境管理'),
-          h(QaNavButton, { moduleId: 'app', pageId: 'devices', variant: 'primary' }, '去设备管理'),
+          h(QaNavButton, { moduleId: 'app', pageId: 'devices' }, '去设备管理'),
         ),
       }),
       h(

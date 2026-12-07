@@ -170,6 +170,8 @@ export function createScenarioModule(kit: ClientKit) {
     CsvImportButton,
     GenerateCasesDrawer,
     QaRowActions,
+    QaActionMenu,
+    QaBatchBar,
     downloadFile,
     navigateWorkbench,
   } = kit
@@ -639,14 +641,26 @@ export function createScenarioModule(kit: ClientKit) {
         h(
           'div',
           { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' } },
-          h('button', { className: 'qa-btn', type: 'button', onClick: toggleAllVisibleCases, disabled: filteredCases.length === 0 }, allVisibleCaseSelected ? '取消全选当前' : '全选当前'),
-          h('span', { className: 'qa-hint' }, `已选 ${caseSelected.length} 条`),
-          h('button', { className: 'qa-btn', type: 'button', disabled: caseBusy || caseSelected.length === 0, onClick: () => { void batchPatchCases({ status: 'confirmed' }, '已批量确认') } }, '批量确认'),
-          h('button', { className: 'qa-btn', type: 'button', disabled: caseBusy || caseSelected.length === 0, onClick: () => { void batchPatchCases({ review: 'passed' }, '已批量评审通过') } }, '批量评审通过'),
-          h('button', { className: 'qa-btn', type: 'button', disabled: caseBusy || caseSelected.length === 0, onClick: () => exportCasesCsv(true) }, `仅导出选中 ${caseSelected.length} 条`),
-          h('button', { className: 'qa-btn', type: 'button', disabled: caseBusy || filteredCases.length === 0, onClick: () => exportCasesCsv(false) }, '导出当前筛选 CSV'),
-          h('button', { className: 'qa-btn', type: 'button', disabled: caseBusy || filteredCases.length === 0, onClick: exportCasesJson }, '导出当前筛选 JSON'),
-          caseSelected.length > 0 ? h('button', { className: 'qa-btn', type: 'button', disabled: caseBusy, onClick: () => setCaseSelected([]) }, '清空选择') : null,
+          h('button', { className: 'qa-btn qa-btn-sm', type: 'button', onClick: toggleAllVisibleCases, disabled: filteredCases.length === 0 }, allVisibleCaseSelected ? '取消全选当前' : '全选当前'),
+          h(QaActionMenu, {
+            label: '导出',
+            size: 'sm',
+            disabled: caseBusy || filteredCases.length === 0,
+            items: [
+              { key: 'csv-filtered', label: '导出当前筛选 CSV', onClick: () => exportCasesCsv(false) },
+              { key: 'json-filtered', label: '导出当前筛选 JSON', onClick: exportCasesJson },
+              caseSelected.length > 0
+                ? { key: 'csv-selected', label: `仅导出选中 ${caseSelected.length} 条`, onClick: () => exportCasesCsv(true) }
+                : null,
+            ],
+          }),
+        ),
+        h(
+          QaBatchBar,
+          { selectedCount: caseSelected.length, onClear: () => setCaseSelected([]) },
+          h('button', { className: 'qa-btn qa-btn-sm', type: 'button', disabled: caseBusy, onClick: () => { void batchPatchCases({ status: 'confirmed' }, '已批量确认') } }, '批量确认'),
+          h('button', { className: 'qa-btn qa-btn-sm', type: 'button', disabled: caseBusy, onClick: () => { void batchPatchCases({ review: 'passed' }, '已批量评审通过') } }, '批量评审通过'),
+          h('button', { className: 'qa-btn qa-btn-sm', type: 'button', disabled: caseBusy, onClick: () => exportCasesCsv(true) }, '仅导出选中'),
         ),
         cases.loading && caseItems.length === 0
           ? h(Empty, { text: '加载中…' })

@@ -969,6 +969,11 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-toast-text { flex: 1 1 auto; min-width: 0; word-break: break-word; }
 .qa-toast-close { border: 0; background: transparent; color: var(--qa-text-tertiary); cursor: pointer; font-size: var(--qa-fs-md); line-height: 1; padding: 0 2px; }
 .qa-toast-close:hover { color: var(--qa-text-primary); }
+.qa-action-menu-wrap { position: relative; display: inline-flex; }
+.qa-action-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 180px; padding: 4px; border-radius: var(--qa-radius-md); border: .5px solid var(--qa-border-2); background: var(--qa-bg-layer-2); box-shadow: var(--qa-shadow-md); display: flex; flex-direction: column; gap: 2px; }
+.qa-batch-bar { position: sticky; top: 0; z-index: 20; min-height: 44px; padding: 6px 12px; margin-bottom: 8px; border-radius: var(--qa-radius-md); border: .5px solid var(--qa-border-2); background: var(--qa-bg-layer-1); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qa-batch-count { font-size: var(--qa-fs-sm); font-weight: 600; color: var(--qa-text-primary); margin-right: 4px; }
+.qa-batch-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
 .qa-split-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .qa-split-pane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .qa-split-pane-resp { position: sticky; top: 0; min-width: 0; }

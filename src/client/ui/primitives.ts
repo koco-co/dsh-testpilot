@@ -5,6 +5,7 @@
 import type React from 'react'
 
 export interface QaRowAction {
+  key?: string
   label: React.ReactNode
   onClick: () => void
   disabled?: boolean
@@ -604,9 +605,97 @@ export function createUiPrimitives(deps: {
     return h(React.Fragment, null, h('dt', null, props.label), h('dd', null, props.children))
   }
 
+  /** 按钮锚定下拉菜单（无遮罩，Esc 或内部操作关闭，用于「导出」/「更多」合并菜单）。 */
+  function QaActionMenu(props: {
+    label: string
+    items: Array<QaRowAction | null | undefined>
+    size?: 'sm' | 'md'
+    disabled?: boolean
+  }): JSX.Element {
+    const [open, setOpen] = React.useState(false)
+    const rootRef = React.useRef<HTMLDivElement | null>(null)
+    const items = props.items.filter((x): x is QaRowAction => Boolean(x))
+    React.useEffect(() => {
+      if (!open) return undefined
+      const onKey = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape') setOpen(false)
+      }
+      document.addEventListener('keydown', onKey)
+      return () => document.removeEventListener('keydown', onKey)
+    }, [open])
+
+    return h(
+      'div',
+      { ref: rootRef, className: 'qa-action-menu-wrap' },
+      h(
+        QaButton,
+        {
+          size: props.size,
+          disabled: props.disabled || items.length === 0,
+          'aria-expanded': open,
+          'aria-haspopup': 'menu',
+          onClick: () => setOpen((v) => !v),
+        },
+        props.label,
+        ' ▾',
+      ),
+      open
+        ? h(
+            'div',
+            { className: 'qa-action-menu', role: 'menu' },
+            items.map((item) =>
+              h(
+                'button',
+                {
+                  key: item.key,
+                  type: 'button',
+                  role: 'menuitem',
+                  className: `qa-row-actions-menu-item${item.danger ? ' qa-row-actions-menu-item-danger' : ''}`,
+                  disabled: item.disabled,
+                  onClick: () => {
+                    setOpen(false)
+                    item.onClick()
+                  },
+                },
+                item.label,
+              ),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                role: 'menuitem',
+                className: 'qa-row-actions-menu-item',
+                onClick: () => setOpen(false),
+              },
+              '关闭菜单',
+            ),
+          )
+        : null,
+    )
+  }
+
+  /** 上下文批量操作条：选中 ≥1 行后在表格上方浮出，0 选中时隐藏。 */
+  function QaBatchBar(props: {
+    selectedCount: number
+    onClear: () => void
+    children?: React.ReactNode
+  }): JSX.Element | null {
+    if (props.selectedCount <= 0) return null
+    return h(
+      'div',
+      { className: 'qa-batch-bar', role: 'region', 'aria-label': '批量操作' },
+      h('span', { className: 'qa-batch-count' }, `已选 ${props.selectedCount} 条`),
+      h('div', { className: 'qa-batch-actions' }, props.children),
+      h(QaButton, { size: 'sm', onClick: props.onClear }, '清空选择'),
+    )
+  }
+
   return {
     QaButton,
     QaRowActions,
+    QaActionMenu,
+    QaBatchBar,
     QaSelect,
     QaSeg,
     QaFilterBar,

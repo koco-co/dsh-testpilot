@@ -739,6 +739,8 @@ window.__ModuleLoader__.load({
     const {
       QaButton,
       QaRowActions,
+      QaActionMenu,
+      QaBatchBar,
       QaSelect,
       QaSeg,
       QaFilterBar,
@@ -1330,6 +1332,7 @@ window.__ModuleLoader__.load({
       formatMs: (ms) => (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`) : '—'),
       StatCard: (p: any) => h(StatCard, p),
       QaButton,
+      QaRowActions,
       QaSelect,
       QaSeg,
       ErrorBanner,
@@ -1648,6 +1651,7 @@ window.__ModuleLoader__.load({
       buildWeekTrend,
       Badge,
       QaButton,
+      QaRowActions,
       QaSelect,
       QaSeg,
       QaModal,
@@ -1711,6 +1715,7 @@ window.__ModuleLoader__.load({
       Badge,
       StatCard,
       QaButton,
+      QaRowActions,
       QaSelect,
       QaInfoTip,
       ErrorBanner,
@@ -1723,7 +1728,8 @@ window.__ModuleLoader__.load({
       RunCancelButton,
       CsvImportButton,
       GenerateCasesDrawer,
-      QaRowActions,
+      QaActionMenu,
+      QaBatchBar,
     })
 
     const ICON_PROPS = {
@@ -1815,6 +1821,7 @@ window.__ModuleLoader__.load({
       formatDate,
       formatMs,
       QaButton,
+      QaRowActions,
       QaSelect,
       QaModal,
       QaInfoTip,
@@ -1826,7 +1833,6 @@ window.__ModuleLoader__.load({
       Field,
       StatCard,
       buildDbSqlAiTask,
-      QaRowActions,
     })
 
     const {
@@ -1858,6 +1864,7 @@ window.__ModuleLoader__.load({
       formatMs,
       Badge,
       QaButton,
+      QaRowActions,
       QaSelect,
       QaModal,
       QaInfoTip,
@@ -1963,6 +1970,7 @@ window.__ModuleLoader__.load({
       buildWeekTrend,
       Badge,
       QaButton,
+      QaRowActions,
       QaSelect,
       QaSeg,
       QaModal,
@@ -2035,6 +2043,7 @@ window.__ModuleLoader__.load({
       statusMeta,
       Badge,
       QaButton,
+      QaRowActions,
       QaSelect,
       QaSeg,
       QaModal,
@@ -2059,7 +2068,6 @@ window.__ModuleLoader__.load({
       buildRequirementOrganizeTask,
       buildFailureTriageAiTask,
       buildSourceAiTask,
-      QaRowActions,
     })
 
     const PAGE_RENDERERS: Record<string, () => JSX.Element> = {
