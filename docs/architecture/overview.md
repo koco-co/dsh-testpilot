@@ -12,7 +12,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 │ dist/host/index.js               │  HTTP    │ dist/client/client.js (IIFE)     │
 │  ├─ storageDomain (testpilot v22) │ ◄──────► │  ├─ 单入口「TestPilot」主面板     │
 │  ├─ 127.0.0.1 /qa/api/* + Token  │ loopback │  ├─ 系统设置「TestPilot」菜单配置 │
-│  ├─ 47 个 qa_* 宿主工具           │          │  ├─ 工作区切换与数据隔离请求头     │
+│  ├─ 48 个 qa_* 宿主工具           │          │  ├─ 工作区切换与数据隔离请求头     │
 │  ├─ 接口/节点流/压测/DB 执行器    │          │  ├─ ⌘K 命令面板与全局浮动 Toast   │
 │  ├─ SSE 实时运行事件流            │          │  └─ 测试模式新会话桥接             │
 │  └─ 子进程 Web Runner 调度        │          └──────────────────────────────────┘
@@ -32,12 +32,12 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 ## 2. 分层与模块职责
 
 ### 2.1 Host 侧（`src/host/`）
-- `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/qa/api/*` 本机路由与鉴权、按请求头实现工作区数据隔离（`createScopedDomain`）、注册 47 个 `qa_*` 工具与 cron 调度器，并将各业务域路由分发至 `routes/*`。
+- `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/qa/api/*` 本机路由与鉴权、按请求头实现工作区数据隔离（`createScopedDomain`）、注册 48 个 `qa_*` 工具与 cron 调度器，并将各业务域路由分发至 `routes/*`。
 - `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
 - `routes/`：按业务域拆分的 7 组路由模块——`functional.ts`、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /qa/api/runs/:id/events` SSE 实时步骤/指标流）。
 - `domain.ts`：`testpilot` 存储域 schema 定义（v22，35 张表，JSON per-record）。
 - `preset-agent.ts`：配合 `cordis.patch.yml` 的 `preset-test-mode` 声明，注入测试模式专属工作流指导。
-- `tools.ts`：47 个 `qa_*` 工具实现，统一经宿主校验与编号，AI 写入资产强制落草稿态，覆盖需求/文档规范化直写、接口、节点流、Web 用例、规范与缺陷全链路。
+- `tools.ts`：48 个 `qa_*` 工具实现，统一经宿主校验与编号，AI 写入资产强制落草稿态，覆盖需求/文档规范化直写、接口、节点流、Web/APP 用例、规范与缺陷全链路。
 - `executor.ts` / `scenario.ts` / `http-util.ts`：接口调试、12 种断言（含 header / regex / exists / 数值比较等）、响应头与 JSONPath 变量提取、节点流串行编排（支持步骤级 headers、`continueOnError`、断点调试 `stopAfterStep` 与夹具 `afterSteps` 后置清理）与数据驱动执行。
 - `openapi.ts` / `postman.ts` / `newman.ts` / `docx.ts`：OpenAPI 3 / Swagger / Postman / Newman / Docx 文档解析；OpenAPI 导入会从 `requestBody` 示例或 schema 生成请求体初始值，重复导入时仅补全空字段。
 - `dependency.ts`：接口响应字段到请求参数的依赖图谱推断与手工映射合并。
