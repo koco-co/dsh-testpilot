@@ -11,7 +11,7 @@
 - **Host 侧（`src/host/index.ts` → `dist/host/index.js`）**：
   - 打开 `testpilot` 存储域（`storageDomain` v22，JSON per-record），按工作区隔离全部业务资产表。
   - 暴露仅监听 `127.0.0.1`、带本机令牌校验（`X-QA-Token`）的 `/qa/api/*` 接口，覆盖资产 CRUD、文件落盘上传（`/qa/api/uploads`）、OpenAPI / Postman 导入、接口与节点流执行、Web Playwright 子进程回放、内置 HTTP 压测与 Prometheus 采集代理、多引擎只读数据库查询、报告导出与备份恢复。
-  - 提供 37 个 `qa_*` 工具供测试模式 Agent 读写测试资产（仅写草稿，需人工确认生效）。
+  - 提供 48 个 `qa_*` 工具供测试模式 Agent 读写测试资产（仅写草稿，需人工确认生效）。
 - **Web Client 侧（`src/client/client.tsx` → `dist/client/client.js`）**：
   - 原生 React 18 工作台面板与「系统设置 → TestPilot」树状菜单显隐配置。
   - 统一的 DSH 视觉组件规范：自定义确认弹窗、右侧全高抽屉（禁止点击遮罩误关）、输入框行内红框校验、单大方框步骤化快速开始、语义化独立子菜单图标。

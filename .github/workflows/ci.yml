@@ -23,6 +23,9 @@ jobs:
       # 构建内置版本锚点校验：文档中的「当前版本」必须与 package.json 一致。
       - run: pnpm typecheck
 
+      - name: Check skills / tools / pages consistency
+        run: pnpm check:skills
+
       - run: pnpm build
 
       # host smoke 依赖本机靶场（127.0.0.1:4173）。

@@ -9,3 +9,4 @@
 | [android-toolchain.md](android-toolchain.md) | Android 运行环境与工具链 | JDK / SDK 探测、一键引导安装、镜像与 AVD 管理及设备工作台说明 |
 | [case-file-formats.md](case-file-formats.md) | 用例文件格式接入评估 | XMind / XLSX 纯 JS 可行性、支持矩阵与导出引导 |
 | [design-sources.md](design-sources.md) | 设计稿接入说明 | Figma / 蓝湖导出素材接入流程与安全边界 |
+| [design-tokens.md](design-tokens.md) | 设计 token 对照表 | DSH 主题变量与页面样式映射，UI 对齐与验收口径 |
