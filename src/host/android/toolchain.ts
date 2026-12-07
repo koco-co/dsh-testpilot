@@ -15,6 +15,7 @@ import { createWriteStream } from 'node:fs'
 import { chmod, mkdir, readdir, realpath, rename, rm, stat, statfs } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
+import { pathExists, freeDiskBytes } from './fs.js'
 
 export const ANDROID_TOOLCHAIN_SETTINGS_KEY = 'android-toolchain'
 
@@ -161,15 +162,6 @@ interface JobInternal {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await stat(path)
-    return true
-  } catch {
-    return false
-  }
-}
 
 async function fileExists(path: string): Promise<boolean> {
   try {
@@ -398,21 +390,6 @@ async function detectSdk(configuredRoot: string | null): Promise<{ chosen: Andro
   const managed = candidates.find((item) => item.managed)
   const chosen = withTools ?? existing ?? managed ?? candidates[candidates.length - 1]
   return { chosen, candidates }
-}
-
-async function freeDiskBytes(path: string): Promise<number | null> {
-  let current = path
-  for (let depth = 0; depth < 12; depth += 1) {
-    try {
-      const stats = await statfs(current)
-      return Number(stats.bavail) * Number(stats.bsize)
-    } catch {
-      const parent = dirname(current)
-      if (parent === current) break
-      current = parent
-    }
-  }
-  return null
 }
 
 async function detectScrcpy(): Promise<AndroidScrcpyInfo> {

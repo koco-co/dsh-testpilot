@@ -11,6 +11,9 @@ importers:
       ajv:
         specifier: 8.17.1
         version: 8.17.1
+      esbuild:
+        specifier: 0.25.10
+        version: 0.25.10
       mysql2:
         specifier: ^3.26.1
         version: 3.26.1(@types/node@24.10.1)
@@ -39,9 +42,6 @@ importers:
       '@types/react-dom':
         specifier: 18.3.7
         version: 18.3.7(@types/react@18.3.27)
-      esbuild:
-        specifier: 0.25.10
-        version: 0.25.10
       react:
         specifier: 18.3.1
         version: 18.3.1

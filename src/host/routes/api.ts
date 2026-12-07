@@ -529,8 +529,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             enriched += 1
           }
         }
-        await snapshotsTable.put(`${sourceId}:${duplicate.id}`, {
-          id: `${sourceId}:${duplicate.id}`,
+        await snapshotsTable.put(`${sourceId}-${duplicate.id}`, {
+          id: `${sourceId}-${duplicate.id}`,
           projectId: activeProjectId,
           sourceId,
           interfaceId: duplicate.id,
@@ -573,8 +573,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       }
       await interfaces.put(id, api)
       syncedInterfaceIds.add(id)
-      await snapshotsTable.put(`${sourceId}:${id}`, {
-        id: `${sourceId}:${id}`,
+      await snapshotsTable.put(`${sourceId}-${id}`, {
+        id: `${sourceId}-${id}`,
         projectId: activeProjectId,
         sourceId,
         interfaceId: id,
@@ -1335,6 +1335,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       method: data.method,
       url: data.url,
       headers: data.headers,
+      replaceHeaders: true,
       body: data.body,
       contentType: data.contentType,
       formData: data.formData,
@@ -1438,6 +1439,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             iface,
             env,
             variables: row.variables,
+            replaceHeaders: true,
             timeoutMs: data.timeoutMs,
             dataRow: { name: rowName, index: index + 1 },
           })

@@ -163,6 +163,7 @@ export interface RouteContext {
       method?: string
       url?: string
       headers?: Record<string, string>
+      replaceHeaders?: boolean
       body?: string | null
       contentType?: string
       formData?: FormField[]

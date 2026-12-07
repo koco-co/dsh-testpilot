@@ -15,6 +15,7 @@ import { homedir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
+import { pathExists } from './fs.js'
 
 export const ANDROID_AVD_NAME_PATTERN = /^[A-Za-z0-9._-]{1,48}$/
 export const ANDROID_AVD_RAM_OPTIONS = [2048, 4096, 6144, 8192] as const
@@ -254,15 +255,6 @@ function targetFromImageId(imageId: string | null): string | null {
 
 function bytesToGb(bytes: number): number {
   return Math.round((bytes / 1024 / 1024 / 1024) * 10) / 10
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await stat(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): AndroidAvdsService {

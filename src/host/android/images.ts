@@ -15,6 +15,7 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
+import { pathExists, freeDiskBytes } from './fs.js'
 
 export const ANDROID_IMAGES_CACHE_TTL_MS = 30_000
 export const ANDROID_IMAGE_MIN_FREE_DISK_BYTES = 8 * 1024 * 1024 * 1024
@@ -180,21 +181,6 @@ async function statFileSize(path: string): Promise<number> {
   } catch {
     return 0
   }
-}
-
-async function freeDiskBytes(path: string): Promise<number | null> {
-  let current = path
-  for (let depth = 0; depth < 12; depth += 1) {
-    try {
-      const stats = await statfs(current)
-      return Number(stats.bavail) * Number(stats.bsize)
-    } catch {
-      const parent = join(current, '..')
-      if (parent === current) return null
-      current = parent
-    }
-  }
-  return null
 }
 
 export function createAndroidImagesService(options: AndroidImagesServiceOptions): AndroidImagesService {
@@ -639,13 +625,4 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
   }
 
   return { listCatalog, install, remove, getJob, cancelJob, listAvdReferences }
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await lstat(path)
-    return true
-  } catch {
-    return false
-  }
 }

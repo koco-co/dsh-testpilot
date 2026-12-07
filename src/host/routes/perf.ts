@@ -454,7 +454,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     } catch (error) {
       throw new HttpError(422, `cron 表达式不合法：${errorText(error)}`)
     }
-    const id = await nextEntityId(store, activeProjectId, 'pplan')
+    const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'pplan')
     const at = nowIso()
     const plan: PerfPlan = {
       id,
@@ -603,7 +603,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     stepSeconds: number,
   ): Promise<{ series: PromSeries[]; stats: PromStats; query: { expr: string; start: number; end: number; step: number } }> => {
     const base = collectorUrl(collector.baseUrl)
-    const url = new URL(base.toString().replace(/\/+$/, '') + '/api/v1/query_range')
+    const raw = base.toString().replace(/\/+$/, '')
+    const url = new URL(/\/api\/v1\/query_range$/.test(raw) ? raw : raw + '/api/v1/query_range')
     const end = Math.floor(Date.now() / 1000)
     const start = end - rangeSeconds
     url.searchParams.set('query', expr)

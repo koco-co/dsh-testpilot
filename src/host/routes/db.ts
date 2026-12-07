@@ -139,7 +139,7 @@ import {
   webScriptPatch,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
-import { collect, nextEntityId } from "../core/storage.js"
+import { collect, credentialRef, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { checkSqliteFile } from "../sqlite.js"
 import { describeDbTable, listDbTables, runDbQuery, testDbConnection, type DbConnectConfig } from "../db.js"
@@ -181,11 +181,22 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     return connection
   }
 
-    const dbCredentialName = (id: string): string => `testpilot.db.${id}.password`
+    const dbCredentialName = (id: string): string => credentialRef('TESTPILOT_DATABASE', id, 'PASSWORD')
     const toConnectConfig = async (connection: DbConnection, overridePassword?: string): Promise<DbConnectConfig> => {
       let password = overridePassword ?? ''
       if (!overridePassword && connection.passwordCredentialKey) {
         if (!ctx.credentials) throw new HttpError(503, '当前宿主未提供凭据服务，无法读取数据库密码')
+        // 旧版本把凭据名写成 testpilot.db.<id>.password，不符合 DSH 凭据 ref 规范；
+        // 读取时顺手迁移到合法 ref，避免宿主下次启动因非法 ref 直接失败。
+        if (connection.passwordCredentialKey.startsWith('testpilot.db.')) {
+          const legacy = await ctx.credentials.resolve(connection.passwordCredentialKey).catch(() => null)
+          if (legacy?.value) {
+            const nextKey = dbCredentialName(connection.id)
+            await ctx.credentials.set(nextKey, legacy.value).catch(() => {})
+            connection = { ...connection, passwordCredentialKey: nextKey }
+            await tableOf<DbConnection>('dbconnections').put(connection.id, connection).catch(() => {})
+          }
+        }
         const resolved = await ctx.credentials.resolve(connection.passwordCredentialKey)
         password = resolved?.value ?? ''
       }

@@ -6,11 +6,11 @@
  * 在受限 VM 沙箱中执行脚本并收集步骤、截图证据，结果写 `<outDir>/result.json`。
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import { transformSync } from 'esbuild'
-import { redactText } from '../shared/redact.js'
+import { ensureDir, toMessage } from './shared.js'
 
 export interface AppRunnerJob {
   script: string
@@ -39,15 +39,6 @@ export interface AppRunnerResult {
 }
 
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf'
-
-function ensureDir(dir: string): void {
-  mkdirSync(dir, { recursive: true })
-}
-
-function toMessage(error: unknown, secrets: string[] = []): string {
-  const raw = error instanceof Error ? error.message.slice(0, 4000) : String(error).slice(0, 4000)
-  return redactText(raw, secrets) ?? raw
-}
 
 function normalizeUrl(base: string): string {
   return base.replace(/\/+$/, '')
@@ -191,6 +182,12 @@ function createDriver(appiumUrl: string, sessionId: string, timeoutMs: number) {
     async execute(script: string, args: unknown[] = []): Promise<unknown> {
       return await wdFetch(appiumUrl, 'POST', `/session/${sessionId}/execute/sync`, { script, args }, timeoutMs)
     },
+    async activateApp(appId: string): Promise<void> {
+      await wdFetch(appiumUrl, 'POST', `/session/${sessionId}/appium/device/activate_app`, { appId }, timeoutMs)
+    },
+    async terminateApp(appId: string): Promise<void> {
+      await wdFetch(appiumUrl, 'POST', `/session/${sessionId}/appium/device/terminate_app`, { appId }, timeoutMs)
+    },
   }
 }
 
@@ -277,9 +274,16 @@ async function runJob(job: AppRunnerJob): Promise<AppRunnerResult> {
         throw err
       }
     }
-    const assert = (cond: unknown, msg = '断言失败'): void => {
+    const assert = Object.assign((cond: unknown, msg = '断言失败'): void => {
       if (!cond) throw new Error(msg)
-    }
+    }, {
+      ok: (cond: unknown, msg = '断言失败'): void => {
+        if (!cond) throw new Error(msg)
+      },
+      equal: (actual: unknown, expected: unknown, msg = '断言失败'): void => {
+        if (actual !== expected) throw new Error(`${msg}：期望 ${String(expected)}，实际 ${String(actual)}`)
+      },
+    })
 
     await Promise.race([
       fn({

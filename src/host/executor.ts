@@ -427,7 +427,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
         if (!hasHeader(requestHeaders, 'content-type')) requestHeaders['content-type'] = spec.contentType as string
       } else {
         requestBody = sentBody
-        if (contentType && contentType !== 'application/json' && !hasHeader(requestHeaders, 'content-type')) {
+        if (contentType && !hasHeader(requestHeaders, 'content-type')) {
           requestHeaders['content-type'] = spec.contentType as string
         }
       }

@@ -13,12 +13,12 @@
  */
 
 import { createDecipheriv } from 'node:crypto'
-import { mkdirSync, writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
+import { writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import vm from 'node:vm'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { transformSync } from 'esbuild'
-import { redactText } from '../shared/redact.js'
+import { ensureDir, toMessage } from './shared.js'
 
 export interface WebRunnerJob {
   script: string
@@ -46,15 +46,6 @@ export interface WebRunnerResult {
 }
 
 type StepFn = <T>(name: string, fn: () => Promise<T> | T) => Promise<T>
-
-function ensureDir(dir: string): void {
-  mkdirSync(dir, { recursive: true })
-}
-
-function toMessage(error: unknown, secrets: string[] = []): string {
-  const raw = error instanceof Error ? error.message.slice(0, 4000) : String(error).slice(0, 4000)
-  return redactText(raw, secrets) ?? raw
-}
 
 /** 在受限 VM 沙箱中编译并加载用户/AI Web 脚本，禁止 child_process、fs、process.env 与代码生成逃逸。 */
 export function loadSandboxedScript(source: string): (api: unknown) => Promise<void> {

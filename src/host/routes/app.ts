@@ -603,6 +603,14 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         detectError = error instanceof Error ? error.message : String(error)
       }
     }
+    // 探测结果回写已登记设备状态，避免「刷新设备」后资产仍停留在离线。
+    for await (const [, device] of tableOf<DeviceRecord>('devices').entries()) {
+      const hit = found.find((item) => item.serial && item.serial === device.serial)
+      if (!hit) continue
+      const nextStatus = hit.state === 'device' ? 'online' : hit.state === 'unauthorized' ? 'unauthorized' : 'offline'
+      if (device.status === nextStatus) continue
+      await tableOf<DeviceRecord>('devices').put(device.id, { ...device, status: nextStatus, meta: { ...device.meta, updatedAt: nowIso() } })
+    }
     send(res, 200, {
       ok: true,
       adb: { available: Boolean(adbPath), path: adbPath },

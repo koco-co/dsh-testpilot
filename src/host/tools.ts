@@ -365,7 +365,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
                 moduleId: { type: 'string', description: '功能模块编号（MOD-001），功能测试用例填写' },
                 interfaceId: { type: 'string', description: '该用例关联的接口编号（覆盖顶层 interfaceId）' },
                 scenarioId: { type: 'string', description: '该用例关联的节点流编号（覆盖顶层 scenarioId）' },
-                kind: { type: 'string', enum: ['manual', 'api', 'web'] },
+                kind: { type: 'string', enum: ['manual', 'api', 'web', 'app'] },
                 priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'] },
                 steps: { type: 'array', items: { type: 'string' }, description: '操作与断言步骤' },
               },

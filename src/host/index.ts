@@ -4,7 +4,7 @@
  * 职责：
  * - 打开 testpilot 存储域（storageDomain v22，按工作区隔离 JSON per-record）；
  * - 向 Web GUI 暴露本机 API（/qa/api/*，仅监听 127.0.0.1 + 本机令牌校验），各业务域由 routes/* 承接；
- * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 47 个 qa_* 工具。
+ * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 48 个 qa_* 工具。
  *
  * 约束：禁止引入原生 Node 模块；环境与数据库密钥仅以 DSH credentials 引用保存。
  */
@@ -1897,6 +1897,7 @@ export function apply(ctx: {
       method?: string
       url?: string
       headers?: Record<string, string>
+      replaceHeaders?: boolean
       body?: string | null
       contentType?: string
       formData?: FormField[]
@@ -1918,7 +1919,9 @@ export function apply(ctx: {
       for (const item of env?.variables ?? []) variables[item.key] = item.value
       Object.assign(variables, data.variables ?? {})
       urlText = substitutePathParams(substituteOrHttpError(urlText, variables), variables)
-      const headers: Record<string, string> = { ...(iface?.headers ?? {}), ...(data.headers ?? {}) }
+      const headers: Record<string, string> = data.replaceHeaders
+        ? { ...(data.headers ?? {}) }
+        : { ...(iface?.headers ?? {}), ...(data.headers ?? {}) }
       for (const key of Object.keys(headers)) headers[key] = substituteOrHttpError(headers[key], variables)
       const definedBody = data.body === undefined ? (iface?.body?.trim() ? iface.body : null) : data.body
       const body = definedBody === null ? null : substituteOrHttpError(definedBody, variables)
