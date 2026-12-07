@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import { CATEGORY_LABEL, STATUS_LABEL } from '../../workbench-config.js'
+import { CATEGORY_LABEL, STATUS_LABEL, isDefectModuleVisible } from '../../workbench-config.js'
 import { DEFECT_SEVERITY_LABEL, DEFECT_STATUS_LABEL } from '../defect.js'
 import type { DefectRecord } from '../defect.js'
 import type { OverviewData, DocItem, CaseItem, ClarificationItem, SourceOverviewItem, ExperienceItem, RunRecord } from './types.js'
@@ -586,10 +586,12 @@ export function createKnowledgeSection(kit: ClientKit) {
     moduleItems.forEach((mod) => { caseCountByModule[mod.id] = mod.caseCount })
     const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000
     const entries: RegressionListEntry[] = []
-    defectItems.forEach((defect) => {
-      if (defect.status === 'closed') return
-      entries.push({ key: 'defect:' + defect.id, kind: '缺陷', objectId: defect.id, title: defect.title, moduleId: '', reason: '未关闭（' + DEFECT_STATUS_LABEL[defect.status] + '）：' + (DEFECT_SEVERITY_LABEL[defect.severity] ?? defect.severity) + (defect.runId ? ' · 关联运行 ' + defect.runId : '') })
-    })
+    if (isDefectModuleVisible()) {
+      defectItems.forEach((defect) => {
+        if (defect.status === 'closed') return
+        entries.push({ key: 'defect:' + defect.id, kind: '缺陷', objectId: defect.id, title: defect.title, moduleId: '', reason: '未关闭（' + DEFECT_STATUS_LABEL[defect.status] + '）：' + (DEFECT_SEVERITY_LABEL[defect.severity] ?? defect.severity) + (defect.runId ? ' · 关联运行 ' + defect.runId : '') })
+      })
+    }
     runItems.forEach((run) => {
       if (run.status !== 'failed' && run.status !== 'error') return
       const started = Date.parse(run.startedAt)
@@ -617,12 +619,12 @@ export function createKnowledgeSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'qa-stack' },
-      h(ErrorBanner, { error: testpoints.error ?? rules.error ?? runs.error ?? defects.error ?? modules.error }),
+      h(ErrorBanner, { error: testpoints.error ?? rules.error ?? runs.error ?? (isDefectModuleVisible() ? defects.error : null) ?? modules.error }),
       h(
         'div',
         { className: 'qa-grid' },
         h(StatCard, { label: '回归条目', value: entries.length, hint: '按下列派生规则汇总' }),
-        h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length, hint: '缺陷管理中的 open / 处理中 / 已修复' }),
+        isDefectModuleVisible() ? h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length, hint: '缺陷管理中的 open / 处理中 / 已修复' }) : null,
         h(StatCard, { label: '失败运行', value: runItems.filter((item) => (item.status === 'failed' || item.status === 'error') && Date.parse(item.startedAt) >= cutoff).length, hint: '最近 14 天内的失败或异常运行' }),
         h(StatCard, { label: '未覆盖测试点', value: entries.filter((item) => item.kind === '测试点').length, hint: '已确认但所在模块没有用例' }),
       ),
@@ -632,7 +634,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         h(
           'div',
           { className: 'qa-panel-head' },
-          h('div', null, h('h3', null, '回归清单（' + filtered.length + '）'), h('span', { className: 'qa-hint' }, '按缺陷 / 失败运行 / 未覆盖点派生，只读', h(QaInfoTip, { text: '派生规则：未关闭缺陷 · 最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' }))),
+          h('div', null, h('h3', null, '回归清单（' + filtered.length + '）'), h('span', { className: 'qa-hint' }, isDefectModuleVisible() ? '按缺陷 / 失败运行 / 未覆盖点派生，只读' : '按失败运行 / 未覆盖点派生，只读', h(QaInfoTip, { text: isDefectModuleVisible() ? '派生规则：未关闭缺陷 · 最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' : '派生规则：最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' }))),
           h(
             'div',
             { className: 'qa-row', style: { gap: 8, alignItems: 'center' } },
@@ -648,7 +650,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           ),
         ),
         filtered.length === 0
-          ? h(Empty, { text: entries.length === 0 ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。' : '当前筛选条件下没有条目，试试切换类型或模块。' })
+          ? h(Empty, { text: entries.length === 0 ? (isDefectModuleVisible() ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。' : '当前没有需要回归的条目：最近 14 天没有失败运行，测试点与规则都有用例覆盖。') : '当前筛选条件下没有条目，试试切换类型或模块。' })
           : h(
               'table',
               { className: 'qa-table' },

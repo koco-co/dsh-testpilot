@@ -163,8 +163,8 @@ export function createRunDetailSection(kit: RunDetailKit) {
         ),
       ),
       h('div', { className: 'qa-hint' }, run.kind === 'web'
-        ? '报告包含执行步骤、失败原因、截图与 trace 证据、关联缺陷；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'
-        : '报告包含请求/响应、断言明细、执行步骤、AI 归因与关联缺陷；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'),
+        ? '报告包含执行步骤、失败原因、截图与 trace 证据；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'
+        : '报告包含请求/响应、断言明细、执行步骤与 AI 归因；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'),
       h(ErrorBanner, { error }),
     )
   }

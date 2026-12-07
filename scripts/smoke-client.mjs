@@ -213,7 +213,7 @@ for (const token of ['width="20"', 'height="20"', 'stroke="currentColor"', 'stro
 const renderPanel = () => renderToStaticMarkup(React.createElement(mains[0].component))
 const mainHtml = renderPanel()
 
-// 7 个顶部模块默认全部显示（设置页仍可关），纯中文分组（已去除中英文混用 eyebrow）。
+// 6 个顶部模块默认显示（缺陷管理暂时下线、设置页仍可开），纯中文分组（已去除中英文混用 eyebrow）。
 const MUST_INCLUDE = [
   '功能测试',
   '接口自动化',
@@ -221,7 +221,6 @@ const MUST_INCLUDE = [
   'APP 自动化',
   '性能测试',
   '数据库配置',
-  '缺陷管理',
   '设置',
   '项目知识库',
   '测试设计',
@@ -264,7 +263,7 @@ assert(mainHtml.includes('qa-topnav-label'), 'top module tabs must wrap labels s
 
 
 // 默认激活页是「快速开始」：其它模块的子页不该被同时渲染（面板常驻但只渲染 active 页）。
-const MUST_EXCLUDE = ['公共流程与状态', '设备管理', '压测场景', '数据库连接', '缺陷列表']
+const MUST_EXCLUDE = ['公共流程与状态', '设备管理', '压测场景', '数据库连接', '缺陷管理', '缺陷列表']
 for (const unexpected of MUST_EXCLUDE) {
   assert(!mainHtml.includes(unexpected), `default workbench render should not include hidden content ${JSON.stringify(unexpected)}`)
 }
@@ -276,8 +275,8 @@ for (const expected of ['接入需求', '整理需求与测试点', '校准用�
 }
 assert(!mainHtml.includes('QA'), 'workbench render must not contain the old QA term')
 
-// 顶部菜单顺序：项目测试管理 → 接口自动化测试 → Web → APP → 性能 → 数据库 → 缺陷（设置已迁入 DSH 系统设置「TestPilot」）。
-const TOP_ORDER = ['功能测试', '接口自动化', 'Web 自动化', 'APP 自动化', '性能测试', '数据库配置', '缺陷管理']
+// 顶部菜单顺序：功能测试 → 接口自动化 → Web → APP → 性能 → 数据库（缺陷管理默认下线；设置已迁入 DSH 系统设置「TestPilot」）。
+const TOP_ORDER = ['功能测试', '接口自动化', 'Web 自动化', 'APP 自动化', '性能测试', '数据库配置']
 const positions = TOP_ORDER.map((label) => mainHtml.indexOf(label))
 assert(positions.every((value, index) => value >= 0 && (index === 0 || value > positions[index - 1])), `top menu order mismatch: ${JSON.stringify(positions)}`)
 
@@ -781,7 +780,7 @@ const pageCases = [
   ['testsuite', 'knowledge', ['知识库', '模块知识卡片']],
   ['testsuite', 'business-analysis', ['业务分析', 'AI 分析此版本', '功能模块']],
   ['testsuite', 'change-impact', ['变更影响', '分析变更影响', '可能受影响的模块']],
-  ['testsuite', 'regression', ['回归清单', '回归条目', '按缺陷 / 失败运行 / 未覆盖点派生']],
+  ['testsuite', 'regression', ['回归清单', '回归条目', '按失败运行 / 未覆盖点派生']],
 ]
 for (const [moduleId, pageId, expectedList] of pageCases) {
   const html = renderInitialView({ moduleId, pageId })

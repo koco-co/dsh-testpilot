@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
+import { isDefectModuleVisible } from '../workbench-config.js'
 
 interface RunRecord {
   id: string
@@ -1089,7 +1090,7 @@ export function createWebModule(kit: ClientKit) {
             QaModal,
             {
               title: deleteTargetIds.length === 1 ? `删除运行记录 ${deleteTargetIds[0]}` : `批量删除 ${deleteTargetIds.length} 条运行记录`,
-              description: '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。',
+              description: isDefectModuleVisible() ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。' : '删除后记录不可恢复。',
               onClose: () => {
                 if (!deleteBusy) setDeleteTargetIds(null)
               },
@@ -1194,7 +1195,7 @@ export function createWebModule(kit: ClientKit) {
         cards: [
           { title: '配置 Web 环境', tag: '环境管理', desc: '维护测试站点地址与登录态变量，供所有脚本复用；浏览器启动参数由宿主默认提供，无头模式按脚本配置。', cta: '去配置环境 →', onClick: () => navigateWorkbench('web', 'env') },
           { title: '编写或生成脚本', tag: '测试模式', desc: '编写 Playwright 页面脚本，或在测试模式按自然语言生成脚本草稿。', cta: '新建脚本 →', onClick: () => requestPageAction('web', 'cases', 'web:new-script') },
-          { title: '回放与查看报告', tag: '执行证据', desc: '执行脚本并留存截图、trace 与失败原因，支持一键流转缺陷。', cta: '查看报告 →', onClick: () => navigateWorkbench('web', 'report') },
+          { title: '回放与查看报告', tag: '执行证据', desc: isDefectModuleVisible() ? '执行脚本并留存截图、trace 与失败原因，支持一键流转缺陷。' : '执行脚本并留存截图、trace 与失败原因，可直接查看报告。', cta: '查看报告 →', onClick: () => navigateWorkbench('web', 'report') },
         ],
       }),
       h('h2', { className: 'qa-section-heading' }, '测试概览'),

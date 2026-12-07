@@ -1011,13 +1011,17 @@ const fmList = await api('/qa/api/function-modules')
 const fmItem = fmList.body.items.find((item) => item.id === 'MOD-001')
 expect(fmItem && fmItem.ruleCount === 1 && fmItem.caseCount === 1, `功能模块计数错误：${JSON.stringify(fmItem)}`)
 
-// ADR-0017 修订：与视频一致，7 个顶部模块默认全部显示（functional/api 锁定不可关）。
+// ADR-0017 修订：功能测试与接口自动化锁定开启；缺陷管理暂时下线，默认不展示但可在设置中开启。
 const settingsDefault = await api('/qa/api/settings')
 const defaultModules = settingsDefault.body.settings.modules
 expect(
-  ['functional', 'api', 'web', 'app', 'perf', 'db', 'defect'].every((key) => defaultModules[key] === true),
+  ['functional', 'api', 'web', 'app', 'perf', 'db'].every((key) => defaultModules[key] === true) && defaultModules.defect === false,
   `默认设置错误：${JSON.stringify(settingsDefault.body.settings)}`,
 )
+const settingsEnableDefect = await api('/qa/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: true } }) })
+expect(settingsEnableDefect.body.settings.modules.defect === true, `缺陷管理应可在设置中手动开启：${JSON.stringify(settingsEnableDefect.body)}`)
+const settingsDisableDefect = await api('/qa/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: false } }) })
+expect(settingsDisableDefect.body.settings.modules.defect === false, `缺陷管理应可在设置中关闭：${JSON.stringify(settingsDisableDefect.body)}`)
 const settingsPatch = await api('/qa/api/settings', {
   method: 'PATCH',
   body: JSON.stringify({ modules: { web: true, functional: false }, submenus: { 'testsuite:overview': false } }),

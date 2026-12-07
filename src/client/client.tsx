@@ -13,7 +13,7 @@ import { dictionaries } from './locale.js'
 import { createIconHelpers } from './icons.js'
 import { createTableFrame } from './table.js'
 import { type AiSessionTask, aiTaskPrompt, DEFAULT_IMPORT_PROMPT, createPromptBuilders } from './prompts.js'
-import { STATUS_LABEL, RUN_STATUS_CLASS, statusMeta, runStatusLabel, isRunActive, RUN_STATUS_FILTERS, SOURCE_LABEL, CATEGORY_LABEL, KIND_LABEL, resolveErrorAction, DEFAULT_SETTINGS, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchGroupDef, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
+import { STATUS_LABEL, RUN_STATUS_CLASS, statusMeta, runStatusLabel, isRunActive, RUN_STATUS_FILTERS, SOURCE_LABEL, CATEGORY_LABEL, KIND_LABEL, resolveErrorAction, DEFAULT_SETTINGS, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, setDefectModuleVisible, MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchGroupDef, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
 import { createDefectModule } from './modules/defect.js'
 import { createDbModule, type DbConnectionItem } from './modules/db.js'
 import { createScenarioModule, emptyStepDraft, stepDraftPayload, WAIT_MAX_MS, type StepDraft, type ScenarioStepRecord, type ScenarioRecord, type ScenarioRunStep, type ScenarioRunRecord, type ScenarioResultData } from './modules/scenario.js'
@@ -2165,6 +2165,8 @@ window.__ModuleLoader__.load({
 
       const effectiveModuleId = MODULES.some((item) => item.id === activeModuleId && moduleEnabled(item.id)) ? activeModuleId : 'testsuite'
       const module = MODULES.find((item) => item.id === effectiveModuleId) as WorkbenchModuleDef
+      // 与渲染同步，供运行详情、功能总览等跨模块入口判断是否展示缺陷相关操作。
+      setDefectModuleVisible(settings.modules.defect === true)
 
       useEffect(() => {
         if (activeModuleId !== effectiveModuleId) setActiveModuleId(effectiveModuleId)

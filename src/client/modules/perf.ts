@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
+import { isDefectModuleVisible } from '../workbench-config.js'
 
 export interface PerfResultData {
   vus: number
@@ -1308,7 +1309,7 @@ export function createPerfModule(kit: ClientKit) {
             QaModal,
             {
               title: deleteTargetIds.length === 1 ? `删除压测记录 ${deleteTargetIds[0]}` : `批量删除 ${deleteTargetIds.length} 条压测记录`,
-              description: '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。',
+              description: isDefectModuleVisible() ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。' : '删除后记录不可恢复。',
               onClose: () => {
                 if (!deleteBusy) setDeleteTargetIds(null)
               },

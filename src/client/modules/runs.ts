@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
-import { RUN_STATUS_FILTERS, runStatusLabel } from '../workbench-config.js'
+import { RUN_STATUS_FILTERS, isDefectModuleVisible, runStatusLabel } from '../workbench-config.js'
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
 
@@ -330,7 +330,7 @@ export function createRunsSection(kit: ClientKit) {
                     ),
                     h('td', { className: 'qa-mono' }, item.id),
                     h('td', { className: 'qa-hint' }, item.interfaceId ?? item.request.url),
-                    h('td', null, h(Badge, { status: item.status }), item.defectId ? h('button', { className: 'qa-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null),
+                    h('td', null, h(Badge, { status: item.status }), isDefectModuleVisible() && item.defectId ? h('button', { className: 'qa-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null),
                     h('td', { className: 'qa-mono' }, item.response?.status ?? '—'),
                     h('td', { className: 'qa-mono' }, item.response ? `${item.response.ms}ms` : '—'),
                     h('td', { className: 'qa-hint' }, nowText(item.startedAt)),
@@ -359,7 +359,7 @@ export function createRunsSection(kit: ClientKit) {
             QaModal,
             {
               title: deleteTargetIds.length === 1 ? `删除运行记录 ${deleteTargetIds[0]}` : `批量删除 ${deleteTargetIds.length} 条运行记录`,
-              description: '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。',
+              description: isDefectModuleVisible() ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。' : '删除后记录不可恢复。',
               onClose: () => {
                 if (!deleteBusy) setDeleteTargetIds(null)
               },

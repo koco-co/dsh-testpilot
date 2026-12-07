@@ -469,9 +469,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'GET' && path === '/qa/api/imports') {
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 100)
-    const items = (await collect(importRecords))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, limit)
+    // 同一毫秒内连续导入两次时 createdAt 相同，按时间排序无法区分先后；记录本身按写入顺序存储，倒序即为最新在前。
+    const items = (await collect(importRecords)).reverse().slice(0, limit)
     send(res, 200, { ok: true, items })
     return true
   }

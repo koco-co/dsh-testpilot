@@ -444,10 +444,11 @@ export const DEFAULT_WORKSPACE_MODULES: Record<string, boolean> = {
   app: true,
   perf: true,
   db: true,
-  defect: true,
+  // 缺陷管理暂时下线：默认不展示，设置页仍可手动开启；数据、路由与 qa_* 工具保持不变。
+  defect: false,
 }
 
-const SETTINGS_VERSION = 2
+const SETTINGS_VERSION = 3
 export const SOURCE_CONFIG_KEY = 'source-config'
 export const RUNS_CONFIG_KEY = 'runs-config'
 export type SourceConfig = { sourceDir: string; sourceBaseline: string; sourceBaselineAt: string }
@@ -461,8 +462,14 @@ export async function getWorkspaceSettings(domain: Domain): Promise<WorkspaceSet
   const storedVersion = typeof raw.version === 'number' ? raw.version : 0
   let storedModules = base.modules
   if (row && storedVersion < SETTINGS_VERSION) {
-    const untouched = NON_LOCKED_MODULES.every((key) => storedModules[key] !== true)
-    if (untouched) storedModules = { ...storedModules, ...Object.fromEntries(NON_LOCKED_MODULES.map((key) => [key, true])) }
+    let migratedModules = storedModules
+    if (storedVersion < 2) {
+      const untouched = NON_LOCKED_MODULES.every((key) => migratedModules[key] !== true)
+      if (untouched) migratedModules = { ...migratedModules, ...Object.fromEntries(NON_LOCKED_MODULES.map((key) => [key, true])) }
+    }
+    // v3：缺陷管理暂时下线。只迁移一次；用户后续在设置中开启会保存为 v3，不再被覆盖。
+    if (storedVersion < 3) migratedModules = { ...migratedModules, defect: false }
+    storedModules = migratedModules
     await saveWorkspaceSettings(domain, { modules: storedModules, submenus: base.submenus })
   }
   const modules: Record<string, boolean> = { ...DEFAULT_WORKSPACE_MODULES }

@@ -149,7 +149,7 @@ import { extractDocxText, isDocxFileName } from "../docx.js"
 import { extractPdfText, isPdfFileName, PdfError } from "../pdf.js"
 import { readGitDiff, readGitOverview, readHeadRef } from "../source.js"
 import { artifactsRoot } from "../web.js"
-import { applyCaseSpecFieldPatch, caseSpecPromptLines, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
+import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, caseSpecPromptLines, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
 import { extractJsonObject } from "../core/http.js"
 
 export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean> {
@@ -576,10 +576,12 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       if (value === null) delete submenus[key]
       else submenus[key] = value
     }
-    // 只落库与默认值不同的差异项：true 键会被清理，避免关闭/开启父模块后残留（RI-settings-01）。
+    // 只落库与默认值不同的差异项，避免关闭/开启父模块后残留（RI-settings-01）。
+    // 默认值不再恒为 true（缺陷管理默认下线），因此 false 与 true 都要按与默认值的差异落库。
     const storedModules: Record<string, boolean> = {}
     for (const [key, value] of Object.entries(modules)) {
-      if (value === false && !(LOCKED_MODULES as readonly string[]).includes(key)) storedModules[key] = false
+      if ((LOCKED_MODULES as readonly string[]).includes(key)) continue
+      if (value !== (DEFAULT_WORKSPACE_MODULES[key] ?? true)) storedModules[key] = value
     }
     const storedSubmenus: Record<string, boolean> = {}
     for (const [key, value] of Object.entries(submenus)) {

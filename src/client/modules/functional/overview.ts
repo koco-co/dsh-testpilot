@@ -5,6 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { AiSessionTask } from '../../prompts.js'
 import type { OverviewData, DocItem } from './types.js'
+import { isDefectModuleVisible } from '../../workbench-config.js'
 
 export function createOverviewSection(kit: ClientKit) {
   const {
@@ -358,7 +359,7 @@ export function createOverviewSection(kit: ClientKit) {
                     ),
                   ),
                 )
-              : h('div', { className: 'qa-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } }, `近期无失败运行 · 当前未关闭缺陷 ${counts?.openDefects ?? 0} 个。`),
+              : h('div', { className: 'qa-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } }, isDefectModuleVisible() ? `近期无失败运行 · 当前未关闭缺陷 ${counts?.openDefects ?? 0} 个。` : '近期无失败运行。'),
           ),
         ),
       ),
@@ -418,35 +419,37 @@ export function createOverviewSection(kit: ClientKit) {
             return h(TrendLineChart, { days: trend })
           })(),
         ),
-        h(
-          'div',
-          { className: 'qa-panel' },
-          h('div', { className: 'qa-panel-head' }, h('h3', null, '缺陷严重级分布'), h('span', { className: 'qa-hint' }, '未关闭与已关闭合计')),
-          (() => {
-            const severity = overview.data?.defectSeverity ?? {}
-            const rows = [
-              { key: 'blocker', label: '阻断', color: '#b42318' },
-              { key: 'critical', label: '严重', color: '#d64545' },
-              { key: 'normal', label: '一般', color: '#e08a00' },
-              { key: 'minor', label: '轻微', color: '#8a94a6' },
-            ]
-            const total = rows.reduce((sum, row) => sum + (severity[row.key] ?? 0), 0)
-            if (total === 0) return h(Empty, { text: '还没有缺陷记录。' })
-            return h(
+        isDefectModuleVisible()
+          ? h(
               'div',
-              { className: 'qa-sev-list' },
-              rows.map((row) =>
-                h(
+              { className: 'qa-panel' },
+              h('div', { className: 'qa-panel-head' }, h('h3', null, '缺陷严重级分布'), h('span', { className: 'qa-hint' }, '未关闭与已关闭合计')),
+              (() => {
+                const severity = overview.data?.defectSeverity ?? {}
+                const rows = [
+                  { key: 'blocker', label: '阻断', color: '#b42318' },
+                  { key: 'critical', label: '严重', color: '#d64545' },
+                  { key: 'normal', label: '一般', color: '#e08a00' },
+                  { key: 'minor', label: '轻微', color: '#8a94a6' },
+                ]
+                const total = rows.reduce((sum, row) => sum + (severity[row.key] ?? 0), 0)
+                if (total === 0) return h(Empty, { text: '还没有缺陷记录。' })
+                return h(
                   'div',
-                  { key: row.key, className: 'qa-sev-row' },
-                  h('span', { className: 'qa-sev-name' }, row.label),
-                  h('div', { className: 'qa-sev-bar' }, h('div', { style: { width: String(Math.round(((severity[row.key] ?? 0) / total) * 100)) + '%', background: row.color } })),
-                  h('span', { className: 'qa-sev-num' }, String(severity[row.key] ?? 0)),
-                ),
-              ),
+                  { className: 'qa-sev-list' },
+                  rows.map((row) =>
+                    h(
+                      'div',
+                      { key: row.key, className: 'qa-sev-row' },
+                      h('span', { className: 'qa-sev-name' }, row.label),
+                      h('div', { className: 'qa-sev-bar' }, h('div', { style: { width: String(Math.round(((severity[row.key] ?? 0) / total) * 100)) + '%', background: row.color } })),
+                      h('span', { className: 'qa-sev-num' }, String(severity[row.key] ?? 0)),
+                    ),
+                  ),
+                )
+              })(),
             )
-          })(),
-        ),
+          : null,
       ),
       h('div', { className: 'qa-hint' }, 'AI 生成的规则、测试点与用例默认以草稿保存，确认后才生效；敏感密钥加密托管，执行日志自动脱敏。'),
       recordsOpen

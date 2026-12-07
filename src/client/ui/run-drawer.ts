@@ -4,7 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import type { RunAssertion, RunRecord } from '../modules/run-types.js'
-import { isRunActive } from '../workbench-config.js'
+import { isDefectModuleVisible, isRunActive } from '../workbench-config.js'
 import { stripStepNumber } from '../step-text.js'
 
 type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
@@ -70,7 +70,7 @@ export function createRunDrawerSection(kit: ClientKit) {
   }
 
   /** 缺陷区：一键创建；已有缺陷时按 run.defectId 拉取状态并做合法流转。 */
-  function DefectSection(props: { run: RunRecord; onChange: (run: RunRecord) => void }): JSX.Element {
+  function DefectSection(props: { run: RunRecord; onChange: (run: RunRecord) => void }): JSX.Element | null {
     const run = props.run
     const defectId = run.defectId ?? null
     const [defect, setDefect] = useState<DefectRecord | null>(null)
@@ -139,6 +139,9 @@ export function createRunDrawerSection(kit: ClientKit) {
         setBusy(false)
       }
     }
+
+    // 缺陷管理默认下线后，运行详情不再出现「创建缺陷」入口；历史 run.defectId 仍保留在数据中。
+    if (!isDefectModuleVisible()) return null
 
     if (!defectId) {
       return h(
@@ -437,7 +440,9 @@ export function createRunDrawerSection(kit: ClientKit) {
                   { className: 'qa-hint' },
                   isRunActive(run.status)
                     ? '运行中记录需先取消后才能删除。'
-                    : '默认仅删除记录，可在确认弹窗内选择是否同步清理磁盘产物目录；关联缺陷不会被删除。',
+                    : isDefectModuleVisible()
+                      ? '默认仅删除记录，可在确认弹窗内选择是否同步清理磁盘产物目录；关联缺陷不会被删除。'
+                      : '默认仅删除记录，可在确认弹窗内选择是否同步清理磁盘产物目录。',
                 ),
               ),
             ),
@@ -447,7 +452,9 @@ export function createRunDrawerSection(kit: ClientKit) {
                   QaModal,
                   {
                     title: `删除运行记录 ${run.id}`,
-                    description: '删除后该运行记录不可恢复；若关联了缺陷，缺陷记录会保留并自动解除关联。',
+                    description: isDefectModuleVisible()
+                      ? '删除后该运行记录不可恢复；若关联了缺陷，缺陷记录会保留并自动解除关联。'
+                      : '删除后该运行记录不可恢复。',
                     onClose: () => {
                       if (!deleteBusy) setDeleteModalOpen(false)
                     },

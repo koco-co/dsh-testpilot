@@ -119,11 +119,22 @@ export interface WorkspaceSettingsData {
   submenus: Record<string, boolean>
 }
 
-/** 与宿主 DEFAULT_WORKSPACE_MODULES 对齐（ADR-0017 修订）：7 个顶部模块默认全部可见。 */
+/** 与宿主 DEFAULT_WORKSPACE_MODULES 对齐（ADR-0017 修订）：缺陷管理暂时下线，默认不展示，设置页仍可开启。 */
 export const DEFAULT_SETTINGS: WorkspaceSettingsData = {
-  modules: { functional: true, api: true, web: true, app: true, perf: true, db: true, defect: true },
+  modules: { functional: true, api: true, web: true, app: true, perf: true, db: true, defect: false },
   submenus: {},
 }
+
+/**
+ * 缺陷管理是否对当前界面可见。
+ * 由主面板在每次渲染时同步，供运行详情、功能总览、回归清单等跨模块入口判断，
+ * 避免模块隐藏后仍出现「创建缺陷」「缺陷分布」等不可达入口。
+ */
+let defectModuleVisible = false
+export const setDefectModuleVisible = (visible: boolean): void => {
+  defectModuleVisible = visible
+}
+export const isDefectModuleVisible = (): boolean => defectModuleVisible
 
 export const moduleHostKey = (moduleId: string): string => (moduleId === 'testsuite' ? 'functional' : moduleId)
 
@@ -172,7 +183,7 @@ export const MODULES: WorkbenchModuleDef[] = [
           { id: 'source', labelKey: 'pageTestsuiteSource', subtitle: '查看源码仓库提交记录与工作区状态，作为变更分析与回归的依据。' },
           { id: 'business-analysis', labelKey: 'pageTestsuiteBusinessAnalysis', subtitle: '按功能模块梳理测试点、规则与代码证据，AI 可基于当前版本补充建议。' },
           { id: 'change-impact', labelKey: 'pageTestsuiteChangeImpact', subtitle: '基于最近一次提交 diff 分析变更风险与建议补充的测试。' },
-          { id: 'regression', labelKey: 'pageTestsuiteRegression', subtitle: '基于未关闭缺陷、近期失败记录与未覆盖模块自动整理待回归清单。' },
+          { id: 'regression', labelKey: 'pageTestsuiteRegression', subtitle: '基于近期失败记录与未覆盖模块自动整理待回归清单。' },
         ],
       },
       {
