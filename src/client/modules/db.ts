@@ -74,13 +74,21 @@ export function createDbModule(kit: ClientKit) {
     })
     const latest = items.reduce((acc, item) => (item.meta.updatedAt > acc ? item.meta.updatedAt : acc), '')
 
+    /** 按连接方言给出可直接执行的示例 SQL，避免默认示例与数据库类型不符。 */
+    const sampleSql = (connectionId: string): string => {
+      const kind = connectionsById.get(connectionId)?.kind ?? (connectionId ? 'sqlite' : 'sqlite')
+      if (kind === 'mysql') return 'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() LIMIT 20'
+      if (kind === 'postgresql') return "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' LIMIT 20"
+      return "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+    }
+
     function openCreate(): void {
       setEditingId(null)
       setDraft({
         name: '',
         description: '',
         connectionId: filterConnection,
-        sql: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+        sql: sampleSql(filterConnection),
       })
       setError(null)
       setNotice(null)
@@ -310,7 +318,7 @@ export function createDbModule(kit: ClientKit) {
               h(Field, { label: '说明（可选）' }, h('input', {
                 className: 'qa-input',
                 value: draft.description,
-                placeholder: '这个查询用来验证什么？',
+                placeholder: '这个 SQL 用来验证什么？',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, description: event.target.value }),
               })),
               h(Field, { label: 'SQL' }, h('textarea', {
@@ -545,7 +553,7 @@ export function createDbModule(kit: ClientKit) {
                   onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvFilter(event.target.value),
                   'aria-label': '按测试环境筛选',
                 },
-                h('option', { value: '' }, '全部环境'),
+                h('option', { value: '' }, '全部测试环境'),
                 envItems.map((env) => h('option', { key: env.id, value: env.id }, env.name)),
               )
             : null,

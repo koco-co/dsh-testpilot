@@ -255,7 +255,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           h(
             'div',
             { className: 'qa-row', style: { gap: 8, alignItems: 'center' } },
-            h('span', { className: 'qa-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.data ? '暂无可分析的提交' : '读取中…'),
+            h('span', { className: 'qa-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.error ? '源码不可用（非 Git 仓库或未登记源码目录）' : source.data ? '暂无可分析的提交' : '读取中…'),
             h('button', { className: 'qa-btn qa-btn-primary', disabled: busy, onClick: () => { void analyze() } }, busy ? '分析中…' : 'AI 分析此版本'),
             h('button', { className: 'qa-btn', disabled: aiBusy, onClick: () => { void launchAiSession() } }, aiBusy ? '正在新开会话…' : '在会话中分析此版本'),
           ),

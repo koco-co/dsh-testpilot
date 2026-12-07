@@ -822,7 +822,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       { key: 'cmdline-tools', label: 'cmdline-tools', value: info.sdk.sdkmanager ?? '未安装', status: info.sdk.sdkmanager ? '可用' : '缺失', tone: info.sdk.sdkmanager ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
       { key: 'platform-tools', label: 'platform-tools · adb', value: info.sdk.adb ?? '未安装', status: info.sdk.platformTools ? '可用' : '缺失', tone: info.sdk.platformTools ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
       { key: 'emulator', label: 'emulator', value: info.sdk.emulator ?? '未安装', status: info.sdk.emulator ? '可用' : '缺失', tone: info.sdk.emulator ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
-      { key: 'scrcpy', label: 'scrcpy（投屏，供 #43 使用）', value: info.scrcpy.path ?? '未检测到', status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
+      { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ?? '未检测到', status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
     ]
 
     return h(
@@ -930,8 +930,14 @@ export function createAppSimulatorSection(kit: ClientKit) {
               QaButton,
               {
                 variant: 'primary',
-                disabled: connectedDevices.length === 0 || apkInstalling,
-                title: connectedDevices.length === 0 ? '未连接设备，请先启动模拟器或连接真机' : '执行 adb install -r',
+                disabled: connectedDevices.length === 0 || apkInstalling || (apkMode === 'local' ? !apkPathInput.trim() : !apkUrlInput.trim()),
+                title: connectedDevices.length === 0
+                  ? '未连接设备，请先启动模拟器或连接真机'
+                  : apkMode === 'local' && !apkPathInput.trim()
+                    ? '请填写本机 APK 路径'
+                    : apkMode === 'url' && !apkUrlInput.trim()
+                      ? '请填写 APK 下载地址'
+                      : '执行 adb install -r',
                 onClick: () => { void runApkInstall() },
               },
               apkInstalling ? '安装中…' : '安装应用',

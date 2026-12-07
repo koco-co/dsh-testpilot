@@ -81,6 +81,7 @@ export function createInterfacesSection(kit: ClientKit) {
     QaPager,
     usePaged,
     QueryBar,
+    QaRowActions,
   } = kit
 
   const summary = createSummarySection(kit)
@@ -597,13 +598,6 @@ export function createInterfacesSection(kit: ClientKit) {
           QaFilterBar,
           // 窄屏收敛：搜索与三个下拉收进「筛选」按钮，操作按钮始终可见。
           { activeCount: [query, methodFilter, moduleFilter, sourceFilter].filter(Boolean).length },
-          h('input', {
-            className: 'qa-input qa-filter-search',
-            value: query,
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-            placeholder: '搜索接口名称或路径',
-            'aria-label': '搜索接口',
-          }),
           h(
             QaSelect,
             { className: 'qa-select', value: methodFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMethodFilter(event.target.value), 'aria-label': '按请求方法筛选' },
@@ -631,7 +625,7 @@ export function createInterfacesSection(kit: ClientKit) {
               action: h(
                 'div',
                 { className: 'qa-row', style: { justifyContent: 'center', gap: 8 } },
-                h(QaButton, { variant: 'primary', onClick: () => setCreateOpen(true) }, '+ 新建接口'),
+                h(QaButton, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建接口'),
                 h(QaButton, { onClick: () => setShowImport(true) }, '导入接口'),
               ),
             })
@@ -645,12 +639,12 @@ export function createInterfacesSection(kit: ClientKit) {
                   sort,
                   onSortChange: setSort,
                   columns: [
-                    { label: '接口名称', width: '26%', sortable: true, sortKey: 'name' },
+                    { label: '接口名称', width: '28%', sortable: true, sortKey: 'name' },
                     { label: '方法 · 路径', width: '24%', sortable: true, sortKey: 'path' },
                     { label: '模块', width: '12%', sortable: true, sortKey: 'module' },
                     { label: '用例数', width: '8%', compact: true, align: 'center' },
                     { label: '更新时间', width: '12%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt' },
-                    { label: '操作', width: '18%', align: 'center' },
+                    { label: '操作', width: '14%', align: 'center' },
                   ],
                 },
                 h(
@@ -684,14 +678,16 @@ export function createInterfacesSection(kit: ClientKit) {
                       h(
                         'td',
                         null,
-                        h(
-                          'div',
-                          { className: 'qa-row', style: { gap: 6 } },
-                          h(QaButton, { size: 'sm', onClick: () => setDetailId(item.id) }, '详情'),
-                          h(QaButton, { size: 'sm', onClick: () => setGenerateId(item.id) }, '生成用例'),
-                          h(QaButton, { size: 'sm', disabled: runningId === item.id, onClick: () => { void runAll(item) } }, runningId === item.id ? '运行中…' : '运行全部用例'),
-                          h(QaButton, { size: 'sm', onClick: () => { void removeInterfaceRow(item) } }, '删除'),
-                        ),
+                        h(QaRowActions, {
+                          direct: [
+                            { key: 'detail', label: '详情', onClick: () => setDetailId(item.id) },
+                            { key: 'generate', label: '生成用例', onClick: () => setGenerateId(item.id) },
+                          ],
+                          overflow: [
+                            { key: 'run', label: runningId === item.id ? '运行中…' : '运行全部用例', disabled: runningId === item.id, onClick: () => { void runAll(item) } },
+                            { key: 'delete', label: '删除', danger: true, onClick: () => { void removeInterfaceRow(item) } },
+                          ],
+                        }),
                       ),
                     )
                   }),

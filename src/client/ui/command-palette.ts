@@ -304,7 +304,7 @@ export function createCommandPalette(deps: {
             {
               ref: closeBtnRef,
               type: 'button',
-              className: 'qa-icon-close',
+              className: 'qa-dialog-close',
               onClick: props.onClose,
               'aria-label': '关闭',
               title: '关闭 (Esc)',

@@ -85,6 +85,7 @@ export function createPerfModule(kit: ClientKit) {
     QaModal,
     QaInfoTip,
     QaNavButton,
+    QaRowActions,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -213,7 +214,7 @@ export function createPerfModule(kit: ClientKit) {
         : null,
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'qa-grid qa-kpis-5' },
         h(StatCard, { label: '请求数', value: total.toLocaleString(), hint: '成功 ' + success + ' / 失败 ' + failed }),
         h(StatCard, { label: 'TPS', value: tps.toFixed(1), hint: '每秒成功请求数' }),
         h(StatCard, { label: 'P95 延迟', value: formatLatency(p95), hint: '平均 ' + formatLatency(avgMs) }),
@@ -281,7 +282,12 @@ export function createPerfModule(kit: ClientKit) {
   function parsePerfRows(text: string): Array<Record<string, string>> {
     const trimmed = text.trim()
     if (!trimmed) throw new Error('请填写数据行 JSON 数组')
-    const parsed = JSON.parse(trimmed) as unknown
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch (err) {
+      throw new Error('数据行不是合法 JSON：' + (err instanceof Error ? err.message : String(err)))
+    }
     if (!Array.isArray(parsed)) throw new Error('数据行必须是 JSON 数组')
     const rows: Array<Record<string, string>> = []
     for (const [index, item] of parsed.entries()) {
@@ -594,14 +600,18 @@ export function createPerfModule(kit: ClientKit) {
                 h('td', null, scenario.source === 'ai'
                   ? h('span', { className: 'qa-pill qa-pill-amber', title: '由 AI 生成，确认后才能开始压测' }, 'AI')
                   : h('span', { className: 'qa-pill qa-pill-gray' }, '人工')),
-                h('td', null, h('div', { className: 'qa-row', style: { flexWrap: 'nowrap' } },
-                  h(QaButton, { size: 'sm', onClick: () => setDetailId(scenario.id) }, '查看'),
-                  scenario.status === 'draft'
-                    ? h(QaButton, { size: 'sm', variant: 'primary', onClick: () => { void confirmScenario(scenario) } }, '确认')
-                    : h(QaButton, { size: 'sm', variant: 'primary', disabled: runningId !== null, onClick: () => { void start(scenario) } }, runningId === scenario.id ? '压测中…' : '开始压测'),
-                  h(QaButton, { size: 'sm', onClick: () => openEdit(scenario) }, '编辑'),
-                  h(QaButton, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void remove(scenario) } }, '删除'),
-                )),
+                h('td', null, h(QaRowActions, {
+                  direct: [
+                    { key: 'view', label: '查看', onClick: () => setDetailId(scenario.id) },
+                    scenario.status === 'draft'
+                      ? { key: 'confirm', label: '确认', onClick: () => { void confirmScenario(scenario) } }
+                      : { key: 'start', label: runningId === scenario.id ? '压测中…' : '开始压测', disabled: runningId !== null, onClick: () => { void start(scenario) } },
+                  ],
+                  overflow: [
+                    { key: 'edit', label: '编辑', onClick: () => openEdit(scenario) },
+                    { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => { void remove(scenario) } },
+                  ],
+                })),
               ))),
             ),
       ),
@@ -634,7 +644,7 @@ export function createPerfModule(kit: ClientKit) {
                   ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((item) => h('option', { key: item, value: item }, item)),
                 ),
               ),
-              h('label', { style: { flex: '1 1 0' } }, '目标 URL（可用 {{变量}}）',
+              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '目标 URL（可用 {{变量}}）',
                 h('input', {
                   value: url,
                   className: fieldErrors.url ? 'qa-input-err' : undefined,
@@ -672,7 +682,7 @@ export function createPerfModule(kit: ClientKit) {
                 h('input', {
                   value: row.value,
                   placeholder: 'Bearer {{token}}',
-                  style: { flex: '1 1 0' },
+                  style: { flex: '1 1 150px', minWidth: 0 },
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                     setHeadersRows((prev) => prev.map((item, i) => (i === index ? { ...item, value: event.target.value } : item)))
                     clearFieldError('headers')
@@ -697,7 +707,7 @@ export function createPerfModule(kit: ClientKit) {
               datasetItems.map((dataset) => h('option', { key: dataset.id, value: dataset.id }, dataset.id + ' · ' + dataset.name + '（' + dataset.rows.length + ' 行）')),
             )),
             h('div', { className: 'qa-row', style: { gap: 12 } },
-              h('label', { style: { flex: '1 1 0' } }, '并发',
+              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '并发',
                 h('input', {
                   type: 'number',
                   min: 1,
@@ -708,7 +718,7 @@ export function createPerfModule(kit: ClientKit) {
                 }),
                 fieldErrors.vus ? h('div', { className: 'qa-field-err' }, fieldErrors.vus) : null,
               ),
-              h('label', { style: { flex: '1 1 0' } }, '时长（秒）',
+              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '时长（秒）',
                 h('input', {
                   type: 'number',
                   min: 1,
@@ -723,9 +733,9 @@ export function createPerfModule(kit: ClientKit) {
             h(
               'div',
               { className: 'qa-row' },
-              h('label', { style: { flex: '1 1 0' } }, 'P95 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 60000, value: slaP95, placeholder: '默认 2000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP95(e.target.value) })),
-              h('label', { style: { flex: '1 1 0' } }, 'P99 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 120000, value: slaP99, placeholder: '默认 5000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP99(e.target.value) })),
-              h('label', { style: { flex: '1 1 0' } }, '错误率上限（%，可选）', h('input', { type: 'number', min: 0, max: 100, step: '0.1', value: slaErrPct, placeholder: '默认 1', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaErrPct(e.target.value) })),
+              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, 'P95 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 60000, value: slaP95, placeholder: '默认 2000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP95(e.target.value) })),
+              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, 'P99 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 120000, value: slaP99, placeholder: '默认 5000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP99(e.target.value) })),
+              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '错误率上限（%，可选）', h('input', { type: 'number', min: 0, max: 100, step: '0.1', value: slaErrPct, placeholder: '默认 1', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaErrPct(e.target.value) })),
             ),
             h('label', null, '说明', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '可选' })),
           ),
@@ -734,6 +744,7 @@ export function createPerfModule(kit: ClientKit) {
       opened
         ? h(Drawer, { title: opened.name, subtitle: opened.id + ' · 内置 HTTP · ' + opened.vus + ' 并发 · ' + opened.durationSec + 's', wide: true, onClose: () => setDetailId(null) },
             h('div', { className: 'qa-stack' },
+              error ? h(ErrorBanner, { error }) : null,
               h(DrawerSection, { title: '场景定义' },
                 h('div', { className: 'qa-kv' }, h('span', null, '目标'), h('code', { className: 'qa-mono' }, opened.method + ' ' + opened.url)),
                 h('div', { className: 'qa-kv' }, h('span', null, '压测数据集'), h('span', null, datasetOf(opened.datasetId) ? datasetOf(opened.datasetId)?.id + ' · ' + datasetOf(opened.datasetId)?.name : '未绑定')),
@@ -913,7 +924,7 @@ export function createPerfModule(kit: ClientKit) {
                 value: name,
                 className: fieldErrors.name ? 'qa-input-err' : undefined,
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); clearFieldError('name') },
-                placeholder: '例如：搜索关键词样本',
+                placeholder: '例如：关键词样本',
               }),
               fieldErrors.name ? h('div', { className: 'qa-field-err' }, fieldErrors.name) : null,
             ),
@@ -1182,6 +1193,45 @@ export function createPerfModule(kit: ClientKit) {
     const runs = (list.data?.items ?? []).filter((run) => run.kind === 'perf')
     const [openId, setOpenId] = useState<string | null>(null)
     const opened = openId ? runs.find((run) => run.id === openId) ?? null : null
+    const exportOpened = (format: 'md' | 'json'): void => {
+      if (!opened?.perf) return
+      const perf = opened.perf as PerfResultData
+      if (format === 'json') {
+        downloadFile(`${opened.id}-perf.json`, JSON.stringify({ run: { id: opened.id, status: opened.status, request: opened.request }, perf }, null, 2), 'application/json')
+        return
+      }
+      const lines = [
+        `# 压测报告 ${opened.id}`,
+        '',
+        `- 目标：${opened.request.method} ${opened.request.url}`,
+        `- 状态：${opened.status}`,
+        `- 请求数：${perf.total}`,
+        `- TPS：${perf.tps ?? perf.rps}`,
+        `- P95：${perf.p95Ms}ms`,
+        `- P99：${perf.p99Ms ?? perf.p95Ms}ms`,
+        `- 错误率：${((perf.errorRate ?? 0) * 100).toFixed(2)}%`,
+      ]
+      downloadFile(`${opened.id}-perf.md`, lines.join('\n'), 'text/markdown;charset=utf-8')
+    }
+    const analyzeOpened = async (): Promise<void> => {
+      if (!opened?.perf) return
+      const perf = opened.perf as PerfResultData
+      try {
+        await startTestModeAiTask({
+          title: `请分析压测记录 ${opened.id} 的结果并给出下一轮压测建议：`,
+          skill: 'qa-perf-analysis',
+          instruction: '请依据 `qa-perf-analysis` 技能分析该次压测：1. 调用 `qa_get_run` 读取完整压测结果；2. 诊断瓶颈并给出 SLA 阈值与负载梯度建议；3. 标注证据不足的部分。',
+          context: [
+            `- 运行：${opened.id}（${opened.status}）`,
+            `- 目标：${opened.request.method} ${opened.request.url}`,
+            `- 请求数 ${perf.total}，TPS ${perf.tps ?? perf.rps}，P95 ${perf.p95Ms}ms，P99 ${perf.p99Ms ?? perf.p95Ms}ms，错误率 ${((perf.errorRate ?? 0) * 100).toFixed(2)}%`,
+          ].join('\n'),
+        })
+        setDeleteMessage('已打开测试模式新会话并预填压测报告分析上下文')
+      } catch (cause) {
+        setDeleteError(cause instanceof Error ? cause.message : String(cause))
+      }
+    }
     const [refreshing, setRefreshing] = useState(false)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null)
@@ -1426,7 +1476,17 @@ export function createPerfModule(kit: ClientKit) {
           )
         : null,
       opened
-        ? h(Drawer, { title: '压测报告', subtitle: opened.id + ' · ' + opened.request.method + ' ' + opened.request.url, wide: true, onClose: () => setOpenId(null) },
+        ? h(Drawer, {
+            title: '压测报告',
+            subtitle: opened.id + ' · ' + opened.request.method + ' ' + opened.request.url,
+            wide: true,
+            onClose: () => setOpenId(null),
+            headerExtra: h(React.Fragment, null,
+              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => exportOpened('md') }, '导出 MD'),
+              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => exportOpened('json') }, '导出 JSON'),
+              h('button', { type: 'button', className: 'qa-btn qa-btn-sm qa-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 分析'),
+            ),
+          },
             opened.perf
               ? h(PerfResultPanel, { result: opened.perf as PerfResultData, runId: opened.id })
               : h(Empty, { text: '这条运行没有压测数据（可能执行失败或运行记录来自旧版本）。' }),
@@ -1564,7 +1624,7 @@ export function createPerfModule(kit: ClientKit) {
         (collectors.data?.items.length ?? 0) === 0
           ? h(Empty, {
               text: '还没有配置服务器数据采集器。',
-              hint: '支持 Prometheus 兼容 HTTP 数据源；本机可用靶场 /metrics 桩验证。',
+              hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
               action: h(QaButton, { variant: 'primary', onClick: () => requestPageAction('perf', 'collectors', 'perf:new-collector') }, '新建采集器'),
             })
           : h('div', { className: 'qa-stack', style: { padding: '12px 16px' } },
@@ -1674,7 +1734,7 @@ export function createPerfModule(kit: ClientKit) {
     const [formOpen, setFormOpen] = useState(false)
     const [editId, setEditId] = useState<string | null>(null)
     const [formName, setFormName] = useState('')
-    const [formBaseUrl, setFormBaseUrl] = useState('http://127.0.0.1:4173/metrics')
+    const [formBaseUrl, setFormBaseUrl] = useState('http://127.0.0.1:9090')
     const [formDescription, setFormDescription] = useState('')
     const [expr, setExpr] = useState('up')
     const [rangeSeconds, setRangeSeconds] = useState(900)
@@ -1695,7 +1755,7 @@ export function createPerfModule(kit: ClientKit) {
     const openCreate = (): void => {
       setEditId(null)
       setFormName('')
-      setFormBaseUrl('http://127.0.0.1:4173/metrics')
+      setFormBaseUrl('http://127.0.0.1:9090')
       setFormDescription('')
       setFieldErrors({})
       setFormOpen(true)
@@ -1868,7 +1928,7 @@ export function createPerfModule(kit: ClientKit) {
       collectors.length === 0
         ? h(Empty, {
             text: '还没有配置服务器数据采集器。',
-            hint: '支持 Prometheus 兼容 HTTP 数据源；本机可用靶场 /metrics 桩验证（baseUrl 填 http://127.0.0.1:4173/metrics）。',
+            hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
             action: h(QaButton, { variant: 'primary', onClick: openCreate }, '新建采集器'),
           })
         : h(
@@ -1992,7 +2052,7 @@ export function createPerfModule(kit: ClientKit) {
                 h('input', {
                   className: fieldErrors.baseUrl ? 'qa-input qa-mono qa-input-err' : 'qa-input qa-mono',
                   value: formBaseUrl,
-                  placeholder: 'http://127.0.0.1:4173/metrics 或 http://127.0.0.1:9090/api/v1/query_range',
+                  placeholder: 'http://127.0.0.1:9090（也可直接填完整 .../api/v1/query_range）',
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setFormBaseUrl(event.target.value); clearFieldError('baseUrl') },
                 }),
                 fieldErrors.baseUrl ? h('div', { className: 'qa-field-err' }, fieldErrors.baseUrl) : null,

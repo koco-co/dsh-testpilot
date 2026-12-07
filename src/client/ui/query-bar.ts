@@ -182,7 +182,7 @@ export function createQueryBar(deps: {
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => props.onSearchChange(e.target.value),
         }),
         props.fields.length > 0
-          ? h(QaButton, { size: 'sm', onClick: () => setAddOpen((v: boolean) => !v) }, addOpen ? '收起条件' : '+ 添加条件')
+          ? h(QaButton, { size: 'sm', onClick: () => setAddOpen((v: boolean) => !v) }, addOpen ? '收起条件' : '添加条件')
           : null,
         h(
           QaSelect,

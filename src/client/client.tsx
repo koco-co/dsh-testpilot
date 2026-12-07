@@ -897,7 +897,7 @@ window.__ModuleLoader__.load({
     /** 页面级头部：自带标题 + 实验性标签 + 简洁副标题（长说明自动收敛为 i Tooltip）+ 右侧快捷按钮组。 */
     function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode }): JSX.Element {
       const rawSub = props.subtitle ?? ''
-      const tipText = props.tooltip ?? (rawSub.length > 26 ? rawSub : '')
+      const tipText = props.tooltip ?? ''
       return h(
         'div',
         { className: 'qa-content-head qa-page-head' },
@@ -942,7 +942,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             null,
-            h('h3', { className: 'qa-qs-box-title' }, props.title ?? '使用流程'),
+            h('h3', { className: 'qa-qs-box-title' }, props.title ?? '推荐路径'),
             h('p', { className: 'qa-qs-box-sub' }, props.subtitle ?? `首次使用，从「${firstTitle}」开始。`),
           ),
           h(
@@ -1408,6 +1408,7 @@ window.__ModuleLoader__.load({
       formatMs: (ms) => formatMs(ms),
       jsonText,
       getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
       Drawer,
       DrawerSection,
       Kv,
@@ -2142,7 +2143,7 @@ window.__ModuleLoader__.load({
       'web:coverage': WebCoveragePage,
       'web:explore': () => h(PlannedPage, {
         title: '探索测试',
-        reason: 'AI 探索测试需要浏览器视觉理解与自主操作能力，属于计划中的外部能力（视频中的视觉探索）。当前版本不内置视觉模型，因此不提供可能误导的「自动探索」按钮。',
+        reason: 'AI 探索测试需要浏览器视觉理解与自主操作能力，属于计划中的外部能力。当前版本不内置视觉模型，因此不提供可能误导的「自动探索」按钮。',
         now: ['自动化用例（Playwright 脚本）可执行，并留存截图与 trace 证据', '覆盖率分析与测试报告可查看每次回放结果', '公共流程与状态可沉淀可复用的页面步骤'],
         links: [{ label: '去自动化用例', moduleId: 'web', pageId: 'cases' }, { label: '看测试报告', moduleId: 'web', pageId: 'report' }],
       }),

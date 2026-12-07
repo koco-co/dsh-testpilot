@@ -153,6 +153,7 @@ export function createDocsSection(kit: ClientKit) {
         setNormDoc(item)
         setNormNotice(`规范化已确认：${item.id}（v${item.version ?? 1}）`)
         docs.reload()
+        setNormDoc(null)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
       } finally {

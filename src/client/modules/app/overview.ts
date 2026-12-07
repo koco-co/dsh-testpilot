@@ -43,6 +43,7 @@ export function createAppOverviewSection(kit: ClientKit) {
     Field,
     StatCard,
     RunCancelButton,
+    RunDrawer,
   } = kit
 
   /** APP 批量回归（v1.14）：从串行套件与设备派生只读回归批次，不伪造执行结果。 */
@@ -116,8 +117,11 @@ export function createAppOverviewSection(kit: ClientKit) {
   function AppReportsPage(): JSX.Element {
     const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
+    const runs = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; request?: { url?: string } }> }>(() => call('/qa/api/runs?kind=app&limit=100'), [])
+    const [openRunId, setOpenRunId] = useState<string | null>(null)
     const scriptItems = scripts.data?.items ?? []
     const suiteItems = suites.data?.items ?? []
+    const runItems = runs.data?.items ?? []
     const covered = scriptItems.filter((script) => suiteItems.some((suite) => suite.appScriptIds.includes(script.id))).length
 
     return h(
@@ -134,18 +138,33 @@ export function createAppOverviewSection(kit: ClientKit) {
         { className: 'qa-kpis' },
         h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length), hint: '已登记脚本资产' }),
         h(StatCard, { label: '串行套件', value: String(suiteItems.length), hint: '可编排执行批次' }),
-        h(StatCard, { label: '执行记录', value: '0', hint: '接入 Appium 真机执行后产生' }),
+        h(StatCard, { label: '执行记录', value: String(runItems.length), hint: 'APP 脚本与套件运行记录' }),
       ),
       h(
         'div',
         { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '运行记录'), h('span', { className: 'qa-hint' }, 'APP 尚无执行记录')),
-        h(Empty, {
-          text: 'APP 尚无执行记录',
-          hint: '真机执行接入 Appium 后，运行记录与截图证据会出现在这里；当前不生成空报告。',
-          action: h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例'),
-        }),
+        h('div', { className: 'qa-panel-head' }, h('h3', null, `运行记录（${runItems.length}）`), h('span', { className: 'qa-hint' }, '按开始时间倒序，展示 APP 脚本与套件运行')),
+        runItems.length === 0
+          ? h(Empty, {
+              text: 'APP 尚无执行记录',
+              hint: '在「自动化用例」或「业务流程」中执行脚本/套件后，运行记录与截图证据会出现在这里。',
+              action: h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例'),
+            })
+          : h(
+              'table',
+              { className: 'qa-table' },
+              h('thead', null, h('tr', null, h('th', null, '运行'), h('th', null, '状态'), h('th', null, '开始时间'), h('th', null, '操作'))),
+              h('tbody', null, runItems.slice(0, 50).map((run) => h(
+                'tr',
+                { key: run.id },
+                h('td', { className: 'qa-mono' }, run.id),
+                h('td', null, h(Badge, { status: run.status })),
+                h('td', { className: 'qa-hint' }, nowText(run.startedAt)),
+                h('td', null, h(QaButton, { size: 'sm', onClick: () => setOpenRunId(run.id) }, '查看')),
+              ))),
+            ),
       ),
+      openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null) }) : null,
       h(
         'div',
         { className: 'qa-panel' },

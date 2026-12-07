@@ -59,7 +59,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   security: '安全',
   compat: '兼容',
 }
-export const KIND_LABEL: Record<string, string> = { manual: '手工', api: '接口', web: 'Web' }
+export const KIND_LABEL: Record<string, string> = { manual: '手工', api: '接口', web: 'Web', app: 'APP / 移动端' }
 
 export function resolveErrorAction(error: string): { label: string; moduleId: string; pageId: string } | null {
   if (/未选择环境|缺少\s*url|base_?url|测试环境|环境不存在/.test(error)) {

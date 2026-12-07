@@ -1023,7 +1023,7 @@ export function createDbQueryPage(kit: ClientKit) {
               h(Field, { label: '说明（可选）' }, h('input', {
                 className: 'qa-input',
                 value: saveDescription,
-                placeholder: '这个查询用来验证什么？',
+                placeholder: '这个 SQL 用来验证什么？',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveDescription(event.target.value),
               })),
               h('div', { className: 'qa-hint' }, `将保存到当前连接：${selectedId || '未选择'}`),

@@ -476,23 +476,6 @@ export function createDefectModule(kit: ClientKit) {
         h(
           'div',
           { className: 'qa-panel-filters' },
-          h('input', {
-            className: 'qa-input',
-            value: query,
-            placeholder: '搜索缺陷编号或标题…',
-            'aria-label': '搜索缺陷',
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-            style: { width: 220 },
-          }),
-          h('input', {
-            className: 'qa-input',
-            value: assigneeFilter,
-            placeholder: '按指派人筛选…',
-            list: 'qa-defect-assignees',
-            'aria-label': '按指派人筛选',
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssigneeFilter(event.target.value),
-            style: { width: 160 },
-          }),
           h(
             QaSelect,
             {
@@ -517,6 +500,15 @@ export function createDefectModule(kit: ClientKit) {
             h('option', { value: '' }, '全部严重级'),
             Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
           ),
+          h('input', {
+            className: 'qa-input',
+            value: assigneeFilter,
+            placeholder: '按指派人筛选…',
+            maxLength: 40,
+            list: 'qa-defect-assignees',
+            'aria-label': '按指派人筛选',
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssigneeFilter(event.target.value),
+          }),
           h(QaSeg, {
             value: view,
             items: [
@@ -601,12 +593,12 @@ export function createDefectModule(kit: ClientKit) {
                   onSortChange: setSort,
                   columns: [
                     { label: '编号', width: '9%', compact: true, sortable: true, sortKey: 'id' },
-                    { label: '标题', width: '28%', sortable: true, sortKey: 'title' },
+                    { label: '标题', width: '26%', sortable: true, sortKey: 'title' },
                     { label: '严重级', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'severity' },
                     { label: '状态', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
                     { label: '指派', width: '10%', sortable: true, sortKey: 'assignee' },
-                    { label: '关联运行', width: '12%', compact: true, align: 'center' },
-                    { label: '更新时间', width: '12%', compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
+                    { label: '关联运行', width: '11%', compact: true, align: 'center' },
+                    { label: '更新时间', width: '14%', compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
                     { label: '操作', width: '11%', align: 'center' },
                   ],
                 },
@@ -623,7 +615,7 @@ export function createDefectModule(kit: ClientKit) {
                       h('td', null, h(DefectStatusBadge, { status: item.status })),
                       h('td', null, item.assignee || '未指派'),
                       h('td', { className: 'qa-mono' }, item.runId ? h('button', { className: 'qa-link', onClick: () => setOpenRunId(item.runId as string), title: '查看运行 ' + item.runId }, item.runId) : '—'),
-                      h('td', { className: 'qa-hint' }, nowText(item.updatedAt)),
+                      h('td', { className: 'qa-hint qa-nowrap' }, nowText(item.updatedAt)),
                       h(
                         'td',
                         null,
@@ -725,7 +717,14 @@ export function createDefectModule(kit: ClientKit) {
     const [openRun, setOpenRun] = useState<string | null>(null)
     return h(
       Drawer,
-      { title: defect.title, subtitle: `${defect.id} · ${DEFECT_STATUS_LABEL[defect.status]}`, wide: true, onClose: props.onClose },
+      { title: defect.title, subtitle: `${defect.id} · ${DEFECT_STATUS_LABEL[defect.status]}`, wide: true, onClose: props.onClose,
+        footer: h('div', { className: 'qa-form-actions' },
+          h('button', { className: 'qa-btn qa-btn-primary', onClick: props.onEdit }, '编辑'),
+          h('button', { className: 'qa-btn qa-btn-danger', disabled: props.busy, onClick: props.onDelete }, '删除'),
+          ...DEFECT_ACTIONS[defect.status].map((action) =>
+            h('button', { key: action.next, className: 'qa-btn', disabled: props.busy, onClick: () => props.onStatus(action.next) }, action.label),
+          ),
+        ) },
       h(
         'div',
         { className: 'qa-row', style: { gap: 8 } },
@@ -775,15 +774,6 @@ export function createDefectModule(kit: ClientKit) {
           : null,
       ),
       h('div', { className: 'qa-defect-meta' }, `${defect.assignee ? `指派给 ${defect.assignee} · ` : ''}创建于 ${nowText(defect.createdAt)} · 更新于 ${nowText(defect.updatedAt)}`),
-      h(
-        'div',
-        { className: 'qa-form-actions' },
-        h('button', { className: 'qa-btn qa-btn-primary', onClick: props.onEdit }, '编辑'),
-        h('button', { className: 'qa-btn qa-btn-danger', disabled: props.busy, onClick: props.onDelete }, '删除'),
-        ...DEFECT_ACTIONS[defect.status].map((action) =>
-          h('button', { key: action.next, className: 'qa-btn', disabled: props.busy, onClick: () => props.onStatus(action.next) }, action.label),
-        ),
-      ),
       openRun ? h(RunDrawer, { runId: openRun, onClose: () => setOpenRun(null) }) : null,
     )
   }

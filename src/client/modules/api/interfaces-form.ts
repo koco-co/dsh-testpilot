@@ -260,7 +260,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
               setName(event.target.value)
               if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }))
             },
-            placeholder: '例如：查询商品列表',
+            placeholder: '例如：商品列表',
             'aria-label': '接口名称',
           }),
           fieldErrors.name ? h('div', { className: 'qa-field-err' }, fieldErrors.name) : null,

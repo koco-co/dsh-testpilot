@@ -80,9 +80,6 @@ export const CSS_TEXT = `
 .qa-title { font-size: var(--qa-fs-lg); font-weight: 600; margin: 0; }
 .qa-sub { margin: 4px 0 0; color: var(--qa-text-secondary); font-size: var(--qa-fs-sm); }
 .qa-badge-version { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--qa-radius-pill); font-size: var(--qa-fs-sm); background: var(--qa-fill-subtle); color: var(--qa-fill-primary); border: 0; }
-.qa-tab { appearance: none; border: 0; background: transparent; padding: 8px 14px; font-size: var(--qa-fs-base); color: var(--qa-text-secondary); border-bottom: 2px solid transparent; cursor: pointer; }
-.qa-tab:hover { color: var(--qa-text-primary); }
-.qa-tab-active { color: var(--qa-fill-primary); border-bottom-color: var(--qa-fill-primary); font-weight: 600; }
 .qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .qa-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .qa-card { border-radius: var(--qa-radius-lg); border: .5px solid var(--qa-border-2); background: var(--qa-bg-layer-2); padding: 14px 16px; min-width: 0; position: relative; overflow: hidden; }
@@ -123,7 +120,8 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-btn:hover { background: var(--qa-bg-layer-1); }
 .qa-btn-primary { border-color: var(--qa-fill-primary); background: var(--qa-fill-primary); color: var(--qa-text-inverse); box-shadow: none; }
 .qa-btn-primary:hover { background: var(--qa-fill-primary-hover); }
-.qa-btn:disabled { opacity: .4; cursor: not-allowed; }
+.qa-btn:disabled { opacity: 1; cursor: not-allowed; color: color-mix(in srgb, var(--qa-text-tertiary) 70%, var(--qa-text-primary)); background: var(--qa-bg-layer-1); box-shadow: inset 0 0 0 .5px var(--qa-border-2); }
+.qa-btn-primary:disabled { background: color-mix(in srgb, var(--qa-fill-primary) 16%, var(--qa-bg-base)); color: color-mix(in srgb, var(--qa-text-tertiary) 70%, var(--qa-text-primary)); }
 .qa-form { display: flex; flex-direction: column; gap: 10px; background: var(--qa-bg-layer-1); border-top: .5px solid var(--qa-border-2); padding: 16px 18px; border-radius: var(--qa-radius-lg); }
 .qa-field { display: flex; flex-direction: column; gap: 6px; }
 .qa-field label { font-size: var(--qa-fs-base); font-weight: 500; color: var(--qa-text-primary); }
@@ -133,7 +131,7 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-form-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .qa-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; text-align: center; color: var(--qa-text-tertiary); font-size: var(--qa-fs-base); }
 .qa-error { border: .5px solid color-mix(in srgb, var(--qa-danger-text) 35%, transparent); background: color-mix(in srgb, var(--qa-danger-text) 7%, transparent); color: var(--qa-danger-text); padding: 8px 12px; border-radius: var(--qa-radius-lg); font-size: var(--qa-fs-base); }
-.qa-hint { color: var(--qa-text-secondary); font-size: var(--qa-fs-base); line-height: 1.65; }
+.qa-hint { color: var(--qa-text-secondary); font-size: var(--qa-fs-base); line-height: 1.65; overflow-wrap: anywhere; word-break: break-word; }
 .qa-chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--qa-fs-xs); color: var(--qa-text-secondary); }
 .qa-module { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--qa-text-primary); font-size: var(--qa-fs-md); line-height: 22px; }
 .qa-module-head { flex: 0 0 auto; border-bottom: 0; padding: 22px 28px 10px; max-width: 1280px; margin: 0 auto; width: 100%; box-sizing: border-box; }
@@ -323,8 +321,9 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-method-other { background: var(--qa-fill-subtle); color: var(--qa-text-secondary); border-color: var(--qa-border-2); }
 .qa-inline-debug { margin: 0; padding: 12px 14px; border: 1px dashed var(--qa-border-2); border-radius: var(--qa-radius-md); background: var(--qa-bg-layer-1); display: flex; flex-direction: column; gap: 10px; }
 .qa-deps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.qa-deps-kpi-warn { border-color: var(--qa-warning-border); background: var(--qa-text-secondary); }
+.qa-deps-kpi-warn { border-color: var(--qa-warning-border); background: var(--qa-warning-fill); }
 .qa-deps-kpi-warn .qa-num { color: var(--qa-warning-text); }
+.qa-deps-kpi-warn h3 { color: var(--qa-text-primary); }
 .qa-deps-loading { color: var(--qa-text-tertiary); font-size: var(--qa-fs-sm); }
 .qa-deps-error-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; }
 .qa-deps-toolbar { border: 1px solid var(--qa-border-2); border-radius: var(--qa-radius-lg); background: var(--qa-bg-layer-1); }
@@ -441,7 +440,9 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-modal-title { margin: 0; padding: 22px 24px 0; font-size: var(--qa-fs-md); font-weight: 500; line-height: 24px; color: var(--qa-text-primary); }
 .qa-modal-desc { margin: 8px 0 0; padding: 0 24px; font-size: var(--qa-fs-base); color: var(--qa-text-secondary); line-height: 1.7; }
 .qa-modal > :not(.qa-modal-title):not(.qa-modal-desc):not(.qa-modal-foot) { margin: 16px 24px 0; }
-.qa-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 20px 24px 0; }
+.qa-modal .qa-field, .qa-modal .qa-form > label, .qa-modal .qa-form .qa-row > label { min-width: 0; }
+.qa-modal input:not([type="checkbox"]):not([type="radio"]), .qa-modal select, .qa-modal textarea { max-width: 100%; box-sizing: border-box; }
+.qa-modal-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 20px 24px 16px; background: var(--qa-bg-layer-2); }
 .qa-toast { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); background: var(--qa-toast-bg); color: var(--qa-toast-text); padding: 12px 16px; border-radius: var(--qa-radius-lg); font-size: var(--qa-fs-md); line-height: 22px; box-shadow: var(--qa-shadow-sm); z-index: 2000; max-width: min(640px,calc(100vw - 48px)); }
 .qa-toast-error { background: var(--qa-danger-text); }
 .qa-toast-right { left: auto; right: 24px; transform: none; top: 24px; max-width: min(420px,calc(100vw - 48px)); }
@@ -617,6 +618,9 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-form > label > textarea { height: auto; min-height: 140px; padding: 9px 12px; line-height: 1.65; resize: vertical; font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); }
 .qa-form > label > input:focus, .qa-form > label > select:focus, .qa-form > label > textarea:focus { border-color: var(--qa-fill-primary); }
 .qa-form > label > input::placeholder, .qa-form > label > textarea::placeholder { color: var(--qa-text-tertiary); }
+.qa-form .qa-row > label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: var(--qa-fs-base); font-weight: 500; color: var(--qa-text-primary); }
+.qa-form .qa-row > label > input:not(.qa-input):not([type="checkbox"]):not([type="radio"]), .qa-form .qa-row > label > select:not(.qa-select), .qa-form .qa-row > label > textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--qa-fs-base); font-weight: 400; color: var(--qa-text-primary); background: var(--qa-bg-layer-1); border: .5px solid var(--qa-border-3); border-radius: var(--qa-radius-lg); padding: 0 12px; height: 34px; outline: none; }
+.qa-form .qa-row > label > textarea { height: auto; min-height: 120px; padding: 9px 12px; line-height: 1.65; resize: vertical; }
 .qa-form-actions > button:not(.qa-btn) { height: 36px; padding: 0 14px; border: 0; border-radius: var(--qa-radius-lg); background: var(--qa-fill-primary); color: var(--qa-text-inverse); font-size: var(--qa-fs-md); font-weight: 500; cursor: pointer; }
 .qa-form-actions > button:not(.qa-btn):disabled { opacity: .4; cursor: not-allowed; }
 .qa-field > input:not(.qa-input):not([type="checkbox"]):not([type="radio"]), .qa-field > select:not(.qa-select), .qa-field > textarea, .qa-drawer label > input:not(.qa-input):not([type="checkbox"]):not([type="radio"]), .qa-drawer label > select:not(.qa-select), .qa-drawer label > textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--qa-fs-base); font-weight: 400; color: var(--qa-text-primary); background: var(--qa-bg-layer-1); border: .5px solid var(--qa-border-3); border-radius: var(--qa-radius-lg); padding: 0 12px; height: 34px; outline: none; transition: border-color .15s ease; }
@@ -756,6 +760,7 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-db-tree-list { overflow: auto; display: flex; flex-direction: column; gap: 2px; min-height: 120px; }
 .qa-db-tree-item { width: 100%; border: 0; background: transparent; padding: 7px 10px; border-radius: var(--qa-radius-md); text-align: left; cursor: pointer; font: inherit; font-size: var(--qa-fs-base); color: var(--qa-text-secondary); display: flex; align-items: center; gap: 8px; transition: background .12s ease, color .12s ease; }
 .qa-db-tree-item:hover { background: var(--qa-fill-hover)); color: var(--qa-text-primary); }
+.qa-db-tree-item > .qa-ellipsis { flex: 1 1 auto; }
 .qa-db-tree-item-active { background: color-mix(in srgb, var(--qa-fill-primary) 10%, transparent); color: var(--qa-fill-primary); font-weight: 500; }
 .qa-sql-editor-wrap { display: grid; grid-template-columns: 40px minmax(0, 1fr); border: .5px solid var(--qa-border-3); border-radius: var(--qa-radius-lg); overflow: hidden; background: var(--qa-bg-layer-1); }
 .qa-sql-gutter { padding: 10px 8px; text-align: right; font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); font-size: var(--qa-fs-sm); line-height: 1.65; color: var(--qa-text-tertiary); white-space: pre; background: var(--qa-bg-layer-1); border-right: .5px solid var(--qa-border-1); user-select: none; }
@@ -936,6 +941,7 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-table tbody tr { transition: background .1s ease; }
 .qa-select-option-focused { background: var(--qa-fill-hover)); }
 .qa-select-wrap.qa-select { border: 0 !important; padding: 0 !important; height: auto !important; background: transparent !important; box-shadow: none !important; }
+.qa-workbench-top .qa-btn-sm { height: 32px; padding: 0 12px; }
 .qa-cmdk-trigger { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--qa-radius-md); border: .5px solid var(--qa-border-2); background: var(--qa-bg-layer-2); color: var(--qa-text-secondary); font: inherit; font-size: var(--qa-fs-sm); cursor: pointer; white-space: nowrap; flex: 0 0 auto; transition: border-color .14s ease, color .14s ease, background .14s ease; }
 .qa-cmdk-trigger:hover { border-color: var(--qa-border-3); color: var(--qa-text-primary); background: var(--qa-fill-hover)); }
 .qa-kbd { display: inline-flex; align-items: center; justify-content: center; padding: 1px 5px; border-radius: var(--qa-radius-sm); font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); font-size: var(--qa-fs-xs); line-height: 1.4; background: var(--qa-bg-layer-1); border: .5px solid var(--qa-border-2); color: var(--qa-text-secondary); }
@@ -945,7 +951,7 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-cmdk-search-ico { flex: 0 0 auto; color: var(--qa-text-tertiary); }
 .qa-cmdk-input { flex: 1 1 auto; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: var(--qa-fs-md); color: var(--qa-text-primary); }
 .qa-cmdk-input::placeholder { color: var(--qa-text-tertiary); }
-.qa-cmdk-body { flex: 1 1 auto; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.qa-cmdk-body { flex: 1 1 auto; overflow-y: auto; padding: 8px 8px 14px; display: flex; flex-direction: column; gap: 8px; }
 .qa-cmdk-group { display: flex; flex-direction: column; gap: 2px; }
 .qa-cmdk-group-title { padding: 4px 10px; font-size: var(--qa-fs-xs); font-weight: 600; color: var(--qa-text-tertiary); letter-spacing: .02em; }
 .qa-cmdk-item { width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: var(--qa-radius-md); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; font: inherit; color: var(--qa-text-primary); transition: background .1s ease; }

@@ -991,6 +991,7 @@ export function createInterfacesWorkbenchSection(
                   placeholder: '{"token":"demo"}',
                 }),
                 execFieldError?.field === 'headers' ? h('div', { className: 'qa-field-err' }, execFieldError.message) : null,
+                h('div', { className: 'qa-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
               ),
               h(
                 Field,

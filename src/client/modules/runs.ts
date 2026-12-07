@@ -244,7 +244,7 @@ export function createRunsSection(kit: ClientKit) {
         h(
           'div',
           { className: 'qa-panel-head' },
-          h('h3', null, `运行记录（${items.length}）`),
+          h('h3', null, `运行记录（${totalRuns}）`),
           h(
             'div',
             { className: 'qa-table-actions' },

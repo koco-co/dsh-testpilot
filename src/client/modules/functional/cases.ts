@@ -26,6 +26,7 @@ export function createCasesSection(kit: ClientKit) {
     DrawerSection,
     Kv,
     RunDrawer,
+    QaRowActions,
     ErrorBanner,
     Empty,
     Field,
@@ -300,13 +301,13 @@ export function createCasesSection(kit: ClientKit) {
                 columns: [
                   { label: '', width: '4%', compact: true },
                   { label: '编号', width: '9%', compact: true, sortable: true, sortKey: 'id' },
-                  { label: '标题', width: '24%', sortable: true, sortKey: 'title' },
-                  { label: '所属模块', width: '15%' },
+                  { label: '标题', width: '22%', sortable: true, sortKey: 'title' },
+                  { label: '所属模块', width: '14%' },
                   { label: '类型', width: '8%', compact: true },
                   { label: '优先级', width: '7%', compact: true, sortable: true, sortKey: 'priority' },
                   { label: '状态', width: '8%', compact: true, sortable: true, sortKey: 'status' },
                   { label: '自动化', width: '13%', compact: true },
-                  { label: '操作', width: '12%', align: 'center' },
+                  { label: '操作', width: '14%', align: 'center' },
                 ],
               },
               h(
@@ -362,35 +363,27 @@ export function createCasesSection(kit: ClientKit) {
                     h(
                       'td',
                       null,
-                      h(
-                        'div',
-                        { className: 'qa-table-actions' },
-                        item.status === 'draft'
-                          ? h('button', { className: 'qa-btn qa-btn-sm', onClick: () => confirm(item.id) }, '确认')
-                          : null,
-                        h(
-                          'button',
+                      h(QaRowActions, {
+                        direct: [
+                          item.status === 'draft'
+                            ? { key: 'confirm', label: '确认', onClick: () => confirm(item.id) }
+                            : {
+                                key: 'web',
+                                label: item.webScriptId ? '重新生成 Web' : '生成 Web',
+                                title: '生成 Web 自动化脚本',
+                                onClick: () => { void generateWebForCase(item) },
+                              },
+                        ],
+                        overflow: [
                           {
-                            type: 'button',
-                            className: 'qa-btn qa-btn-sm',
-                            disabled: item.status !== 'confirmed',
-                            title: item.status !== 'confirmed' ? '先确认用例' : '生成 Web 自动化脚本',
-                            onClick: () => { void generateWebForCase(item) },
-                          },
-                          item.webScriptId ? '重新生成 Web' : '生成 Web',
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'qa-btn qa-btn-sm',
+                            key: 'app',
+                            label: item.appScriptId ? '重新生成 APP' : '生成 APP',
                             disabled: item.status !== 'confirmed',
                             title: item.status !== 'confirmed' ? '先确认用例' : '生成 APP 自动化脚本',
                             onClick: () => { void generateAppForCase(item) },
                           },
-                          item.appScriptId ? '重新生成 APP' : '生成 APP',
-                        ),
-                      ),
+                        ],
+                      }),
                     ),
                   ),
                 ),

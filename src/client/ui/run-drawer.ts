@@ -31,6 +31,7 @@ export function createRunDrawerSection(kit: ClientKit) {
     nowText,
     jsonText,
     getCachedToken,
+    activeWorkspaceId,
     Drawer,
     DrawerSection,
     Kv,
@@ -385,7 +386,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                             .split('/')
                             .filter((part) => part.length > 0)
                             .map((part) => encodeURIComponent(part))
-                            .join('/')}?token=${encodeURIComponent(token)}`,
+                            .join('/')}?token=${encodeURIComponent(token)}&workspaceId=${encodeURIComponent(activeWorkspaceId())}`,
                           download: artifact.split('/').pop(),
                         },
                         '下载',

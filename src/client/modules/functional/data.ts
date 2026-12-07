@@ -342,7 +342,9 @@ export function createDataSection(kit: ClientKit) {
                 h('tbody', null, commits.map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'qa-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', null, commit.subject)))),
               ),
             )
-          : h('div', { className: 'qa-hint', style: { padding: '0 16px 16px' } }, '加载中…'),
+          : overview.error
+            ? h(Empty, { text: '源码不可用', hint: '当前工作区不是 Git 仓库或未登记源码目录；可在上方填写 Git 仓库路径后重试。' })
+            : h('div', { className: 'qa-hint', style: { padding: '0 16px 16px' } }, '加载中…'),
       ),
       h('div', { className: 'qa-analysis-muted' }, '需要基于提交 diff 做变更影响分析？到「变更影响」页发起 AI 分析。'),
     )

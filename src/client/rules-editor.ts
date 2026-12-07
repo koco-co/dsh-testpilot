@@ -214,8 +214,34 @@ export const rulesDraftOf = (record: { assertions?: unknown; extracts?: unknown 
 export const rulesDirty = (draft: RulesDraft, saved: { assertions?: unknown; extracts?: unknown } | null | undefined): boolean => {
   const result = validateRules(draft)
   if (!result.ok) return true
-  const current = JSON.stringify({ assertions: saved?.assertions ?? [], extracts: saved?.extracts ?? [] })
-  return JSON.stringify(result.values) !== current
+  const normalizeAssertions = (list: unknown): unknown[] =>
+    (Array.isArray(list) ? list : []).map((raw) => {
+      const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+      return {
+        type: typeof item.type === 'string' ? item.type : 'status',
+        expected: item.expected ?? null,
+        path: typeof item.path === 'string' ? item.path : '',
+        message: typeof item.message === 'string' ? item.message : '',
+      }
+    })
+  const normalizeExtracts = (list: unknown): unknown[] =>
+    (Array.isArray(list) ? list : []).map((raw) => {
+      const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+      return {
+        name: typeof item.name === 'string' ? item.name : '',
+        from: item.from === 'regex' ? 'regex' : 'jsonpath',
+        expr: typeof item.expr === 'string' ? item.expr : '',
+      }
+    })
+  const current = {
+    assertions: normalizeAssertions(saved?.assertions),
+    extracts: normalizeExtracts(saved?.extracts),
+  }
+  const next = {
+    assertions: normalizeAssertions(result.values.assertions),
+    extracts: normalizeExtracts(result.values.extracts),
+  }
+  return JSON.stringify(next) !== JSON.stringify(current)
 }
 
 export interface RulesEditorProps {

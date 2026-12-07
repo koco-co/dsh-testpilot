@@ -32,6 +32,8 @@ export function createAppAssetsSection(kit: ClientKit) {
     qaConfirm,
     nowText,
     formatMs,
+    getCachedToken,
+    activeWorkspaceId,
     Badge,
     QaButton,
     QaSeg,
@@ -58,6 +60,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [name, setName] = useState('')
     const [platform, setPlatform] = useState('android')
     const [serial, setSerial] = useState('')
+    const [status, setStatus] = useState('')
     const [note, setNote] = useState('')
     const [showForm, setShowForm] = useState(false)
     const [detect, setDetect] = useState<DeviceDetectResult | null>(null)
@@ -84,11 +87,12 @@ export function createAppAssetsSection(kit: ClientKit) {
       }
       setBusy(true)
       try {
-        await call('/qa/api/devices', { method: 'POST', body: JSON.stringify({ name, platform, serial, note }) })
+        await call('/qa/api/devices', { method: 'POST', body: JSON.stringify({ name, platform, serial, note, status: status || undefined }) })
         setNotice(`设备「${name.trim()}」已登记。`)
         setNameError('')
         setName('')
         setSerial('')
+        setStatus('')
         setNote('')
         setShowForm(false)
         list.reload()
@@ -110,6 +114,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       setError(null)
       try {
         setDetect((await call('/qa/api/devices/detect')) as typeof detect)
+        list.reload()
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
       } finally {
@@ -157,6 +162,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       setName(device.model || device.serial)
       setPlatform('android')
       setSerial(device.serial)
+      setStatus(device.state === 'device' ? 'online' : device.state === 'unauthorized' ? 'unauthorized' : 'offline')
       setNote((device.source === 'emulator' ? '本机模拟器 · ' : '') + (device.os ? device.os + (device.resolution ? ' · ' + device.resolution : '') : ''))
       openForm()
     }
@@ -343,6 +349,8 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [platform, setPlatform] = useState('android')
     const [description, setDescription] = useState('')
     const [source, setSource] = useState('')
+    const [sourceCaseId, setSourceCaseId] = useState('')
+    const cases = useLoad<{ items: Array<{ id: string; title: string; appScriptId?: string | null }> }>(() => call('/qa/api/cases'), [])
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
@@ -354,6 +362,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       setPlatform('android')
       setDescription('')
       setSource('')
+      setSourceCaseId('')
       setNameError('')
     }
 
@@ -399,6 +408,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       setPlatform(item.platform)
       setDescription(item.description)
       setSource(item.source)
+      setSourceCaseId(item.sourceCaseId ?? '')
       setError(null)
       setNameError('')
       setFormOpen(true)
@@ -415,9 +425,9 @@ export function createAppAssetsSection(kit: ClientKit) {
       setBusy(true)
       try {
         if (editing) {
-          await call(`/qa/api/appscripts/${editing}`, { method: 'PATCH', body: JSON.stringify({ name, platform, description, source }) })
+          await call(`/qa/api/appscripts/${editing}`, { method: 'PATCH', body: JSON.stringify({ name, platform, description, source, sourceCaseId: sourceCaseId || null }) })
         } else {
-          await call('/qa/api/appscripts', { method: 'POST', body: JSON.stringify({ name, platform, description, source }) })
+          await call('/qa/api/appscripts', { method: 'POST', body: JSON.stringify({ name, platform, description, source, sourceCaseId: sourceCaseId || null }) })
         }
         reset()
         setFormOpen(false)
@@ -527,8 +537,22 @@ export function createAppAssetsSection(kit: ClientKit) {
                 nameError ? h('div', { className: 'qa-field-err' }, nameError) : null,
               ),
               h('label', null, '平台', h(QaSelect, { value: platform, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPlatform(event.target.value) }, h('option', { value: 'android' }, 'Android'), h('option', { value: 'ios' }, 'iOS'))),
+              h('label', null, '关联来源功能用例（可选）',
+                h(QaSelect, { value: sourceCaseId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceCaseId(event.target.value) },
+                  h('option', { value: '' }, '不关联'),
+                  (cases.data?.items ?? []).filter((item) => !item.appScriptId || item.id === sourceCaseId).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.title}`)),
+                ),
+              ),
               h('label', null, '说明（可选）', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '这个脚本覆盖什么场景' })),
-              h('label', null, '脚本内容（Appium / WebdriverIO，TS/JS）', h('textarea', { value: source, rows: 10, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSource(event.target.value), placeholder: '// 例如：await driver.$("~login").click()' })),
+              h('label', null, '脚本内容（TypeScript，需导出默认执行函数）',
+                h('textarea', {
+                  value: source,
+                  rows: 12,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSource(event.target.value),
+                  placeholder: '// 沙箱提供 driver/deviceId/variables/step/assert/log，不支持顶层 await\n// 可用：driver.$("~login").click()、setValue()、getText()、isDisplayed()、waitForDisplayed()、back()、activateApp(appId)、terminateApp(appId)、takeScreenshot()\nexport default async function ({ driver, step, assert }) {\n  await step("打开登录页", () => driver.activateApp("com.example.app"))\n  await step("输入账号", () => driver.$("~username").setValue("demo"))\n  await step("点击登录", () => driver.$("~login").click())\n  assert.ok(await driver.$("~home").isDisplayed(), "登录后应进入首页")\n}',
+                }),
+                h('span', { className: 'qa-hint' }, '函数必须通过 export default 导出；不支持 require 与顶层 await；Appium 所需 driver 方法由沙箱注入。'),
+              ),
               h(
                 'div',
                 { className: 'qa-form-actions' },
@@ -613,7 +637,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'div',
                     { className: 'qa-stack' },
                     runResult.artifacts.map((file) =>
-                      h('img', { key: file, src: `/qa/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--dsw-alias-border-l2,#dedede)' } }),
+                      h('img', { key: file, src: `/qa/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId())}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--dsw-alias-border-l2,#dedede)' } }),
                     ),
                   ),
                 )

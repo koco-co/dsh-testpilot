@@ -45,7 +45,8 @@ export function createOverviewSection(kit: ClientKit) {
     const [envFilter, setEnvFilter] = useState('')
     const [showFlow, setShowFlow] = useState(true)
     const counts = overview.data?.counts
-    const items = runs.data?.items ?? []
+    // 接口自动化概览只统计接口/节点流/Web 运行，APP 运行归 APP 模块，避免跨模块串数据。
+    const items = (runs.data?.items ?? []).filter((run) => run.kind !== 'app')
     const envItems = envs.data?.items ?? []
     // 排队中/执行中还没有最终结果、已取消没有结论，都不参与通过率、趋势与环形图的统计。
     const finished = items.filter((item) => !isRunActive(item.status))
@@ -105,7 +106,7 @@ export function createOverviewSection(kit: ClientKit) {
       if (url.startsWith('web://')) return run.id + ' Web 用例 ' + url.slice('web://'.length)
       return url ? (run.id + ' ' + (run.request?.method ?? '') + ' ' + url).trim() : run.id
     }
-    const runKindLabel = (run: RunItem): string => (run.kind === 'scenario' ? '节点流' : run.kind === 'web' ? 'Web 用例' : '接口调试')
+    const runKindLabel = (run: RunItem): string => (run.kind === 'scenario' ? '节点流' : run.kind === 'web' ? 'Web 用例' : run.kind === 'app' ? 'APP 用例' : '接口调试')
     const stepAction = (label: string, onClick: () => void, primary?: boolean): JSX.Element =>
       h(QaButton, { size: 'sm', variant: primary ? 'primary' : 'default', onClick }, label)
     return h(
@@ -265,7 +266,7 @@ export function createOverviewSection(kit: ClientKit) {
         { className: 'qa-grid' },
         h(
           'div',
-          { className: 'qa-panel' },
+          { className: 'qa-panel', style: { gridColumn: '1 / -1' } },
           h(
             'div',
             { className: 'qa-panel-head' },
@@ -452,7 +453,7 @@ export function createOverviewSection(kit: ClientKit) {
                         cy: 60,
                         r: donutRadius,
                         fill: 'none',
-                        style: { stroke: 'var(--dsw-alias-state-business-primary,#d97757)' },
+                        style: { stroke: 'var(--qa-success-text)' },
                         strokeWidth: 14,
                         strokeLinecap: 'round',
                         strokeDasharray: `${(rate * donutCircumference).toFixed(2)} ${(donutCircumference * (1 - rate)).toFixed(2)}`,

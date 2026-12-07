@@ -214,42 +214,6 @@ export function createScenarioModule(kit: ClientKit) {
     return h('span', { className: `qa-method-pill qa-method-${key}` }, upper)
   }
 
-  const scenarioRunUrl = (scenarioId: string): string => `scenario://${scenarioId}`
-
-  const runsOfScenario = (runs: ScenarioRunRecord[], scenarioId: string): ScenarioRunRecord[] =>
-    runs.filter((run) => run.request?.url === scenarioRunUrl(scenarioId))
-
-  const runToResultData = (run: ScenarioRunRecord): ScenarioResultData => ({
-    runId: run.id,
-    status: run.status,
-    error: run.error,
-    ms: (run.steps ?? []).reduce((sum, step) => sum + (Number.isFinite(step.ms) ? step.ms : 0), 0),
-    environmentId: run.environmentId ?? null,
-    steps: run.steps ?? [],
-  })
-
-  /** 只聚合各节点自己提取的变量；result.extracted 是环境变量全集，不在这里展示。 */
-  const mergeExtracted = (steps: ScenarioRunStep[]): Array<[string, string]> => {
-    const merged = new Map<string, string>()
-    for (const step of steps) {
-      for (const [key, value] of Object.entries(step.extracted ?? {})) merged.set(key, String(value))
-    }
-    return Array.from(merged.entries())
-  }
-
-  /** 尝试将字符串按 JSON 美化缩进；非 JSON 原样返回。 */
-  const formatBodyPreview = (raw: string | null | undefined): { text: string; isJson: boolean } => {
-    const text = (raw ?? '').trim()
-    if (!text) return { text: '', isJson: false }
-    try {
-      const parsed = JSON.parse(text)
-      return { text: JSON.stringify(parsed, null, 2), isJson: true }
-    } catch {
-      return { text: raw ?? '', isJson: false }
-    }
-  }
-
-
   /** 「测试用例」页：节点流列表 + 新建 / 编排 / 执行 / 查看结果。 */
   function ScenarioPage(): JSX.Element {
     const list = useLoad<{ items: ScenarioRecord[] }>(() => call('/qa/api/scenarios?limit=100'), [])

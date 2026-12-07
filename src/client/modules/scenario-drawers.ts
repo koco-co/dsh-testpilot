@@ -844,7 +844,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     const envItems = envs.data?.items ?? []
     const fixtureItems = fixtures.data?.items ?? []
     const activeFixture = fixtureId ? fixtureItems.find((f) => f.id === fixtureId) ?? null : null
-    const historyRuns = runs.data?.items ?? []
+    const historyRuns = current ? runsOfScenario(runs.data?.items ?? [], current.id) : []
     const envName = (id: string | null | undefined): string => {
       if (!id) return '—'
       const env = envItems.find((item) => item.id === id)

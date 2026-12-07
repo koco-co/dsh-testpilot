@@ -172,7 +172,7 @@ export function createWebModule(kit: ClientKit) {
       .filter((part) => part.length > 0)
       .map((part) => encodeURIComponent(part))
       .join('/')
-    return `/qa/api/artifacts/${encodeURIComponent(runId)}/${encoded}?token=${encodeURIComponent(token)}`
+    return `/qa/api/artifacts/${encodeURIComponent(runId)}/${encoded}?token=${encodeURIComponent(token)}&workspaceId=${encodeURIComponent(kit.activeWorkspaceId())}`
   }
 
   /** 拉取一次 bootstrap 令牌，供截图 / trace 链接使用（call 内部已缓存）。 */
@@ -315,6 +315,8 @@ export function createWebModule(kit: ClientKit) {
     const [description, setDescription] = useState('')
     const [headless, setHeadless] = useState(true)
     const [source, setSource] = useState('')
+    const [sourceCaseId, setSourceCaseId] = useState('')
+    const cases = useLoad<{ items: Array<{ id: string; title: string; kind: string; status: string; webScriptId?: string | null }> }>(() => call('/qa/api/cases'), [])
     const [initialized, setInitialized] = useState(isCreate)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -325,6 +327,7 @@ export function createWebModule(kit: ClientKit) {
       setDescription(script.description)
       setHeadless(script.headless)
       setSource(script.source)
+      setSourceCaseId(script.sourceCaseId ?? '')
       setInitialized(true)
     }, [initialized, script])
 
@@ -338,7 +341,7 @@ export function createWebModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const payload = JSON.stringify({ name: name.trim(), description: description.trim(), source, headless })
+        const payload = JSON.stringify({ name: name.trim(), description: description.trim(), source, headless, sourceCaseId: sourceCaseId || null })
         if (isCreate) await call('/qa/api/webscripts', { method: 'POST', body: payload })
         else await call(`/qa/api/webscripts/${props.scriptId as string}`, { method: 'PATCH', body: payload })
         props.onSaved()
@@ -374,6 +377,19 @@ export function createWebModule(kit: ClientKit) {
           placeholder: '可选：说明这个脚本覆盖什么场景',
           onChange: (event) => setDescription(event.target.value),
         }),
+      ),
+      h(
+        Field,
+        { label: '关联来源功能用例（可选）' },
+        h(
+          QaSelect,
+          { value: sourceCaseId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceCaseId(event.target.value) },
+          h('option', { value: '' }, '不关联'),
+          (cases.data?.items ?? [])
+            .filter((item) => !item.webScriptId || item.id === sourceCaseId)
+            .map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.title}`)),
+        ),
+        h('div', { className: 'qa-hint' }, '关联后可在功能用例详情直接跳转本脚本，并记录双向来源。'),
       ),
       h(
         'label',
@@ -882,6 +898,8 @@ export function createWebModule(kit: ClientKit) {
     const [runOverrides, setRunOverrides] = useState<Record<string, RunRecord>>({})
     const [cancelError, setCancelError] = useState<string | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
+    const [statusFilter, setStatusFilter] = useState('')
+    const [scriptFilter, setScriptFilter] = useState('')
     const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null)
     const [deleteArtifacts, setDeleteArtifacts] = useState(false)
     const [deleteBusy, setDeleteBusy] = useState(false)
@@ -894,6 +912,8 @@ export function createWebModule(kit: ClientKit) {
     }, [deleteMessage])
     const runs = (runsQuery.data?.items ?? [])
       .filter((item) => item.kind === 'web')
+      .filter((item) => !statusFilter || item.status === statusFilter)
+      .filter((item) => !scriptFilter || item.request?.url === `web://${scriptFilter}`)
       .map((item) => runOverrides[item.id] ?? item)
     const deletableIds = runs.filter((item) => !isRunActive(item.status)).map((item) => item.id)
     const deletableSet = new Set(deletableIds)
@@ -1067,6 +1087,24 @@ export function createWebModule(kit: ClientKit) {
             'div',
             { className: 'qa-table-actions' },
             runs.some((item) => isRunActive(item.status)) ? h('span', { className: 'qa-run-poll-note' }, '自动刷新中…') : null,
+            h(QaSelect, {
+              className: 'qa-select',
+              value: statusFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+              'aria-label': '按运行状态筛选',
+            },
+              h('option', { value: '' }, '全部状态'),
+              [['passed', '通过'], ['failed', '失败'], ['error', '异常'], ['running', '运行中'], ['queued', '排队中'], ['cancelled', '已取消']].map(([value, label]) => h('option', { key: value, value }, label)),
+            ),
+            h(QaSelect, {
+              className: 'qa-select',
+              value: scriptFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setScriptFilter(event.target.value),
+              'aria-label': '按脚本筛选',
+            },
+              h('option', { value: '' }, '全部脚本'),
+              (scriptsQuery.data?.items ?? []).map((script) => h('option', { key: script.id, value: script.id }, `${script.id} · ${script.name}`)),
+            ),
             h('span', { className: 'qa-hint' }, `共 ${runs.length} 条 · 支持后台执行与取消`),
             deletableIds.length > 0
               ? h('button', { type: 'button', className: 'qa-btn', onClick: toggleAllSelect }, allSelected ? '取消全选' : '全选')
@@ -1190,7 +1228,7 @@ export function createWebModule(kit: ClientKit) {
             value: envFilter,
             onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvFilter(event.target.value),
             'aria-label': '按测试环境筛选',
-          }, h('option', { value: '' }, '全部环境'), envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' ' + env.name))),
+          }, h('option', { value: '' }, '全部测试环境'), envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' ' + env.name))),
           h(QaButton, { key: 'refresh', size: 'sm', onClick: refresh, title: '重新拉取脚本、运行与环境' }, '刷新'),
           h(QaButton, { key: 'new', size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script'), title: '打开新建 Web 自动化脚本' }, '新建用例'),
         ],
@@ -1652,10 +1690,12 @@ export function createWebModule(kit: ClientKit) {
                 h('td', { className: 'qa-mono' }, item.webScriptIds.length),
                 h('td', { className: 'qa-mono' }, item.webScriptIds.join('、') || '—'),
                 h('td', { className: 'qa-mono' }, nowText(item.updatedAt)),
-                h('td', null,
-                  h('button', { className: 'qa-btn qa-btn-sm', onClick: () => { void runSuite(item) }, disabled: busy }, '批量执行'),
-                  h('button', { className: 'qa-btn qa-btn-sm', onClick: () => startEdit(item) }, '编辑'),
-                  h('button', { className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => { void removeSuite(item) }, disabled: busy }, '删除'),
+                h('td', { className: 'qa-nowrap' },
+                  h('div', { className: 'qa-table-actions', style: { flexWrap: 'nowrap' } },
+                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => { void runSuite(item) }, disabled: busy }, '批量执行'),
+                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => startEdit(item) }, '编辑'),
+                    h('button', { className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => { void removeSuite(item) }, disabled: busy }, '删除'),
+                  ),
                 ),
               )),
             ),

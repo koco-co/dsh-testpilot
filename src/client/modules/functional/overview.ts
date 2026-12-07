@@ -132,6 +132,7 @@ export function createOverviewSection(kit: ClientKit) {
     const draftTps = progress ? progress.testpoints.total - progress.testpoints.confirmed : 0
     const draftCases = progress ? progress.cases.total - progress.cases.confirmed : 0
     const failedRuns = recentRuns.filter((item) => item.status === 'failed' || item.status === 'error')
+    const trendFailed = (overview.data?.runsTrend ?? []).reduce((sum: number, day: any) => sum + (day.failed ?? 0), 0)
     const clarificationByModule = new Map<string, number>()
     for (const item of clarifications.data?.items ?? []) {
       if (item.status !== 'open' || !item.moduleId) continue
@@ -236,11 +237,10 @@ export function createOverviewSection(kit: ClientKit) {
             title: '校准用例规范（推荐，可跳过）',
             tag: '用例规范',
             desc: '上传团队高质量样例用例，AI 提取字段级规范，确认后作为后续生成用例的依据。',
-            status: '规范功能建设中，可先跳过',
+            status: '上传样例用例，由 AI 提炼规范草案',
             cta: '上传样例，解析规范 →',
-            disabled: true,
-            extraAction: { label: '查看用例规范', disabled: true, onClick: () => {} },
-            onClick: () => {},
+            extraAction: { label: '查看用例规范', onClick: () => navigateWorkbench('testsuite', 'case-specs') },
+            onClick: () => navigateWorkbench('testsuite', 'case-specs'),
           },
           {
             title: '生成与评审用例',
@@ -359,7 +359,15 @@ export function createOverviewSection(kit: ClientKit) {
                     ),
                   ),
                 )
-              : h('div', { className: 'qa-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } }, isDefectModuleVisible() ? `近期无失败运行 · 当前未关闭缺陷 ${counts?.openDefects ?? 0} 个。` : '近期无失败运行。'),
+              : h(
+                  'div',
+                  { className: 'qa-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
+                  trendFailed > 0
+                    ? `近 7 天失败 ${trendFailed} 次；最近 3 条运行已无失败。`
+                    : isDefectModuleVisible()
+                      ? `近期无失败运行 · 当前未关闭缺陷 ${counts?.openDefects ?? 0} 个。`
+                      : '近期无失败运行。',
+                ),
           ),
         ),
       ),
