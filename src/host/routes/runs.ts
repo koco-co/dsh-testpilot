@@ -127,6 +127,8 @@ import {
   type Project,
   type Run,
   type RunAnalysis,
+  type AiGeneration,
+  type AiGenerationKind,
   type RunStep,
   type Scenario,
   type ScenarioStep,
@@ -1081,6 +1083,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       createdBy: 'human',
     }
     await defects.put(id, item)
+    await recordGenerated('defect', [id])
     let updatedRun: Run | null = null
     if (run) {
       updatedRun = { ...run, defectId: id, updatedAt: at }
@@ -1124,6 +1127,82 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+
+  if (method === 'GET' && path === '/qa/api/ai/generations') {
+    const aiGensTable = tableOf<AiGeneration>('aigenerations')
+    const kindFilter = url.searchParams.get('kind')
+    const statusFilter = url.searchParams.get('status')
+    const items = (await collect(aiGensTable))
+      .filter((g) => !kindFilter || g.kind === kindFilter)
+      .filter((g) => !statusFilter || g.items.some((i) => i.status === statusFilter))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, ...paginateItems(items, url.searchParams, 50, 200) })
+    return true
+  }
+
+  const aiGenReviewMatch = /^\/qa\/api\/ai\/generations\/([^/]+)\/(review|undo)$/.exec(path)
+  if (method === 'POST' && aiGenReviewMatch) {
+    const genId = decodeURIComponent(aiGenReviewMatch[1])
+    const op = aiGenReviewMatch[2]
+    const aiGensTable = tableOf<AiGeneration>('aigenerations')
+    const batch = await aiGensTable.get(genId)
+    if (!batch) throw new HttpError(404, `生成批次不存在：${genId}`)
+    const body = (await readJson(req)) as { action?: unknown; assetIds?: unknown }
+    const action = op === 'undo' ? 'undo' : body.action === 'reject' ? 'reject' : 'accept'
+    const targetIds = Array.isArray(body.assetIds) && body.assetIds.length > 0
+      ? new Set(body.assetIds.map((x) => String(x)))
+      : null
+
+    const tableForKind = (k: AiGenerationKind) => {
+      switch (k) {
+        case 'rule': return tableOf<Record<string, unknown>>('businessrules')
+        case 'point': return testpoints as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'clarification': return clarifications as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'testcase': return cases as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'scenario': return scenarios as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'webscript': return webscripts as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'perfscenario': return tableOf<Record<string, unknown>>('perfscenarios')
+        case 'caseSpec': return tableOf<Record<string, unknown>>('casespecs')
+        case 'docNormalize': return docs as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'defect': return defects as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+      }
+    }
+
+    const rollbackLog: Array<{ table: ReturnType<typeof tableOf<Record<string, unknown>>>; id: string; prev: Record<string, unknown> }> = []
+    const at = nowIso()
+    const nextItemStatus = action === 'accept' ? 'accepted' : action === 'reject' ? 'rejected' : 'draft'
+    try {
+      const updatedItems = await Promise.all(
+        batch.items.map(async (entry) => {
+          if (targetIds && !targetIds.has(entry.assetId)) return entry
+          const tbl = tableForKind(entry.assetType)
+          const existing = await tbl.get(entry.assetId)
+          if (!existing) throw new Error(`关联资产不存在：${entry.assetId}`)
+          rollbackLog.push({ table: tbl, id: entry.assetId, prev: existing })
+          const nextEntityStatus =
+            entry.assetType === 'clarification'
+              ? (action === 'accept' ? 'closed' : 'open')
+              : entry.assetType === 'defect'
+                ? (action === 'accept' ? 'in_progress' : action === 'reject' ? 'closed' : 'open')
+                : (action === 'accept' ? 'confirmed' : action === 'reject' ? 'deprecated' : 'draft')
+          if ('status' in existing) {
+            await tbl.put(entry.assetId, { ...existing, status: nextEntityStatus, updatedAt: at })
+          }
+          return { ...entry, status: nextItemStatus as typeof entry.status }
+        }),
+      )
+      const updatedBatch: AiGeneration = { ...batch, items: updatedItems, updatedAt: at }
+      await aiGensTable.put(batch.id, updatedBatch)
+      await writeAudit(`ai.generation_${action}`, batch.id, `处理 ${targetIds ? targetIds.size : batch.items.length} 条草稿`).catch(() => undefined)
+      send(res, 200, { ok: true, item: updatedBatch })
+      return true
+    } catch (error) {
+      for (const rec of rollbackLog) {
+        await rec.table.put(rec.id, rec.prev).catch(() => undefined)
+      }
+      throw new HttpError(422, `审阅失败并已回滚：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
 
   if (method === 'POST' && path === '/qa/api/client-errors') {
     const raw = (await readJson(req)) as Record<string, unknown>

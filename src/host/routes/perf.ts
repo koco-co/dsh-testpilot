@@ -221,6 +221,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       meta: { createdAt: at, updatedAt: at, createdBy: (input.data.source ?? 'manual') === 'ai' ? 'ai' : 'human' },
     }
     await tableOf<PerfScenario>('perfscenarios').put(id, scenario)
+    await recordGenerated('perfscenario', [id])
     send(res, 201, { ok: true, item: scenario })
     return true
   }

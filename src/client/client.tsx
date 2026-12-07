@@ -29,6 +29,7 @@ import { createCommandPalette, type CommandPaletteItem } from './ui/command-pale
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
+import { createAiReviewDrawer } from './ui/ai-review-drawer.js'
 import { createUiPrimitives, type QaRowAction } from './ui/primitives.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
@@ -2134,6 +2135,19 @@ window.__ModuleLoader__.load({
       'perf:plans': PerfPlansPage,
     }
 
+    const { AiReviewDrawer } = createAiReviewDrawer({
+      React,
+      h,
+      useState,
+      call,
+      useLoad,
+      nowText,
+      Drawer,
+      DrawerSection,
+      Badge,
+      ErrorBanner,
+      Empty,
+    })
     const { WorkbenchSettingsPage, SystemSettingsSection } = createSettingsSection({
       React,
       h,
@@ -2439,6 +2453,7 @@ window.__ModuleLoader__.load({
       const compactNav = moduleWidth > 0 && moduleWidth < 706
       const tightTop = !compactNav && moduleWidth > 0 && moduleWidth < 760
       const [cmdkOpen, setCmdkOpen] = useState(false)
+      const [aiReviewOpen, setAiReviewOpen] = useState(false)
 
       useEffect(() => {
         const onKeyDown = (event: KeyboardEvent): void => {
@@ -2553,6 +2568,15 @@ window.__ModuleLoader__.load({
               onSelect: () => {
                 void startTestModeAiTask(buildDbSqlAiTask(null, ''))
               },
+            },
+            {
+              id: 'ai:review-center',
+              group: 'ai',
+              label: '打开 AI 生成统一审阅中心',
+              subtitle: '集中审阅 10 类资产的 AI 生成批次，支持采纳、废弃与撤销',
+              keywords: '审阅 采纳 ai review generation draft',
+              badge: '审阅闭环',
+              onSelect: () => setAiReviewOpen(true),
             },
             {
               id: 'ai:perf',
@@ -2746,6 +2770,7 @@ window.__ModuleLoader__.load({
           onDrop: handlePanelDrop,
         },
         h(CommandPalette, { open: cmdkOpen, items: cmdkItems, onClose: () => setCmdkOpen(false) }),
+        aiReviewOpen ? h(AiReviewDrawer, { onClose: () => setAiReviewOpen(false) }) : null,
         h(QaToastHost),
         h(QaConfirmHost),
         apkDragOverlay
@@ -2840,6 +2865,19 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'qa-workbench-top-right' },
+            !compactNav && !tightTop && (moduleWidth === 0 || moduleWidth >= 900)
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'qa-btn qa-btn-sm',
+                    onClick: () => setAiReviewOpen(true),
+                    title: '打开 AI 生成统一审阅中心',
+                    style: { marginRight: 6 },
+                  },
+                  'AI 审阅',
+                )
+              : null,
             !compactNav && !tightTop && (moduleWidth === 0 || moduleWidth >= 900)
               ? h(
                   'button',

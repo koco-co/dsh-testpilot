@@ -12,6 +12,7 @@ import type {
   Fixture,
   FunctionModule,
   GenerationRecord,
+  AiGenerationKind,
   ImportRecord,
   Interface,
   PerfPlan,
@@ -225,7 +226,7 @@ export interface RouteContext {
     readAndroidDefaultAvd: (workspaceId: string) => Promise<string | null>
     saveAndroidDefaultAvd: (workspaceId: string, name: string) => Promise<void>
     clearAndroidDefaultAvd: (workspaceId: string, name: string) => Promise<void>
-    recordGenerated: (kind: 'rule' | 'point' | 'clarification', ids: string[]) => Promise<void>
+    recordGenerated: (kind: AiGenerationKind, ids: string[], meta?: { op?: 'create' | 'update'; model?: string; skill?: string; promptVersion?: string }) => Promise<void>
     describeGeneration: (
       record: GenerationRecord,
     ) => Promise<{ pending: { rules: number; points: number; clarifications: number }; total: number }>

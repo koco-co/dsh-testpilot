@@ -3741,6 +3741,45 @@ expect(
 )
 console.log('- #172: 批量原子0残留=ok dryRun=ok 幂等重放=ok 结构化错误码=ok')
 
+// #169：AI 生成统一审阅闭环（支持 10 类资产、采纳/废弃/撤销）
+const aiGenCaseRes = await fetch(`${base}/qa/api/cases`, {
+  method: 'POST',
+  headers: {
+    'content-type': 'application/json',
+    'x-qa-token': token,
+    'x-qa-session': 'sess-169-test',
+  },
+  body: JSON.stringify({ title: 'AI生成审阅用例', kind: 'api', priority: 'P1', steps: ['请求检查'] }),
+})
+expect(aiGenCaseRes.status === 201, 'AI 会话创建用例失败')
+const aiCaseId = (await aiGenCaseRes.json()).item.id
+const aiGensList = await api('/qa/api/ai/generations?kind=testcase')
+const targetBatch = aiGensList.body.items.find((b) => b.sessionId === 'sess-169-test')
+expect(
+  aiGensList.status === 200 && targetBatch && targetBatch.items.some((i) => i.assetId === aiCaseId && i.status === 'draft'),
+  `aigenerations 应记录 testcase 批次：${JSON.stringify(aiGensList.body)}`,
+)
+const acceptBatch = await api(`/qa/api/ai/generations/${targetBatch.id}/review`, {
+  method: 'POST',
+  body: JSON.stringify({ action: 'accept' }),
+})
+const acceptedCase = await api(`/qa/api/cases`)
+expect(
+  acceptBatch.status === 200 &&
+    acceptBatch.body.item.items[0].status === 'accepted' &&
+    acceptedCase.body.items.find((c) => c.id === aiCaseId)?.status === 'confirmed',
+  '审阅采纳应同步将用例设为 confirmed',
+)
+const undoBatch = await api(`/qa/api/ai/generations/${targetBatch.id}/undo`, { method: 'POST', body: '{}' })
+const undoneCase = await api(`/qa/api/cases`)
+expect(
+  undoBatch.status === 200 &&
+    undoBatch.body.item.items[0].status === 'draft' &&
+    undoneCase.body.items.find((c) => c.id === aiCaseId)?.status === 'draft',
+  '审阅撤销应将用例恢复为 draft',
+)
+console.log(`- #169: aigenerations=${targetBatch.id} 采纳=confirmed 撤销=draft`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

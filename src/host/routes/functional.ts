@@ -517,7 +517,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       name: input.data.name,
       counters: {
         doc: 0, tp: 0, case: 0, mod: 0, br: 0, api: 0, env: 0,
-        scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0,
+        scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0, aigen: 0, aicall: 0,
       },
       createdAt: at,
       updatedAt: at,
@@ -1167,6 +1167,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     if (!hasContent) throw new HttpError(422, '规范化结果为空：请先填写或导入章节内容再确认')
     const item: Doc = { ...existing, normalizeStatus: 'confirmed', version: existing.version + 1, updatedAt: nowIso() }
     await docs.put(id, item)
+    await recordGenerated('docNormalize', [id], { op: 'update' })
     send(res, 200, { ok: true, item })
     return true
   }
@@ -1179,6 +1180,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const item: Doc = { ...existing, normalized: input.data.normalized, normalizeStatus: 'draft', updatedAt: nowIso() }
     await docs.put(id, item)
+    await recordGenerated('docNormalize', [id], { op: 'update' })
     send(res, 200, { ok: true, item })
     return true
   }
@@ -1199,6 +1201,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const item: Doc = { ...existing, ...input.data, updatedAt: nowIso() }
     await docs.put(id, item)
+    await recordGenerated('docNormalize', [id], { op: 'update' })
     send(res, 200, { ok: true, item })
     return true
   }
@@ -1314,6 +1317,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       createdBy: 'human',
     }
     await cases.put(id, item)
+    await recordGenerated('testcase', [id])
     send(res, 201, { ok: true, item })
     return true
   }
@@ -1390,7 +1394,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     idKind: 'tp' | 'case' | 'br' | 'clar'
     buildRecord: (id: string, data: TInput, at: string) => TRecord
     table: { put: (key: string, value: TRecord) => Promise<unknown> }
-    recordKind?: 'point' | 'rule' | 'clarification'
+    recordKind?: 'point' | 'rule' | 'clarification' | 'testcase'
   }): Promise<boolean> => {
     const body = (opts.rawBody && typeof opts.rawBody === 'object' ? opts.rawBody : {}) as {
       items?: unknown
@@ -1539,6 +1543,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       schema: testCaseCreate,
       idKind: 'case',
       table: cases,
+      recordKind: 'testcase',
       buildRecord: (id, data, at): TestCase => ({
         id,
         projectId: activeProjectId,

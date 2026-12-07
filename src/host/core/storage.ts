@@ -53,12 +53,12 @@ export interface CredentialFacility {
 export type CounterKind =
   | 'doc' | 'tp' | 'case' | 'mod' | 'br' | 'api' | 'env' | 'scenario' | 'run'
   | 'bug' | 'web' | 'fixture' | 'suite' | 'plan' | 'clar' | 'db' | 'flow' | 'perf' | 'device' | 'app' | 'exp' | 'sql'
-  | 'pdata' | 'pplan' | 'pcoll' | 'aflow' | 'cspec' | 'csug'
+  | 'pdata' | 'pplan' | 'pcoll' | 'aflow' | 'cspec' | 'csug' | 'aigen' | 'aicall'
 
 export const PREFIX: Record<
   CounterKind,
   'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN' | 'RUN' | 'BUG' | 'WEB'
-  | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW' | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG'
+  | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW' | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL'
 > = {
   doc: 'DOC',
   tp: 'TP',
@@ -88,6 +88,8 @@ export const PREFIX: Record<
   aflow: 'AFLOW',
   cspec: 'CSPEC',
   csug: 'CSUG',
+  aigen: 'AIGEN',
+  aicall: 'AICALL',
 }
 
 export async function collect<T>(table: KvTable<T>): Promise<T[]> {
@@ -217,7 +219,7 @@ export async function ensureDefaultProject(domain: Domain): Promise<void> {
     name: '演示项目',
     counters: {
       doc: 0, tp: 0, case: 0, mod: 0, br: 0, api: 0, env: 0,
-      scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0,
+      scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0, aigen: 0, aicall: 0,
     },
     createdAt: at,
     updatedAt: at,

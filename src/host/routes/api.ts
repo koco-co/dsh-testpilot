@@ -894,6 +894,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       createdBy: 'human',
     }
     await scenarios.put(id, item)
+    await recordGenerated('scenario', [id])
     send(res, 200, { ok: true, item })
     return true
   }
@@ -963,6 +964,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       updatedAt: nowIso(),
     }
     await scenarios.put(id, item)
+    await recordGenerated('scenario', [id], { op: 'update' })
     send(res, 200, { ok: true, item })
     return true
   }

@@ -50,6 +50,8 @@ import {
   type FormField,
   type FunctionModule,
   type GenerationRecord,
+  type AiGeneration,
+  type AiGenerationKind,
   type ImportRecord,
   type Interface,
   type PerfCollector,
@@ -1783,41 +1785,79 @@ export function apply(ctx: {
     const caseSpecSuggestions = store.table<CaseSpecSuggestion>('casespecsuggestions')
     const importRecords = store.table<ImportRecord>('importrecords')
     const generationRecords = store.table<GenerationRecord>('generationrecords')
+    const aiGenerations = store.table<AiGeneration>('aigenerations')
     const smoke = store.table<{ id: string; at: string; note: string }>('smoke')
 
     /**
-     * #121：记录本轮 AI 生成结果（按会话累积）。
+     * #121 & #169：记录本轮 AI 生成结果（按会话累积，覆盖 10 类资产）。
      * 只有携带 x-qa-session 的调用（即 qa_* 工具）才登记，页面手工新建不产生生成摘要。
      */
     const recordGenerated = async (
-      kind: 'rule' | 'point' | 'clarification',
+      kind: AiGenerationKind,
       ids: string[],
+      meta?: { op?: 'create' | 'update'; model?: string; skill?: string; promptVersion?: string },
     ): Promise<void> => {
       const sessionId = String(req.headers['x-qa-session'] ?? '').trim()
       if (!sessionId || ids.length === 0) return
-      const key = `GEN-${sessionId}`
-      const existing = (await generationRecords.get(key)) ?? null
       const at = nowIso()
       const merge = (current: string[]): string[] => Array.from(new Set([...current, ...ids]))
-      const record: GenerationRecord = existing
-        ? {
-            ...existing,
-            ruleIds: kind === 'rule' ? merge(existing.ruleIds) : existing.ruleIds,
-            pointIds: kind === 'point' ? merge(existing.pointIds) : existing.pointIds,
-            clarificationIds: kind === 'clarification' ? merge(existing.clarificationIds) : existing.clarificationIds,
+
+      // 1. 兼容旧 generationrecords（前 3 类资产）
+      if (kind === 'rule' || kind === 'point' || kind === 'clarification') {
+        const key = `GEN-${sessionId}`
+        const existing = (await generationRecords.get(key)) ?? null
+        const record: GenerationRecord = existing
+          ? {
+              ...existing,
+              ruleIds: kind === 'rule' ? merge(existing.ruleIds) : existing.ruleIds,
+              pointIds: kind === 'point' ? merge(existing.pointIds) : existing.pointIds,
+              clarificationIds: kind === 'clarification' ? merge(existing.clarificationIds) : existing.clarificationIds,
+              updatedAt: at,
+            }
+          : {
+              id: key,
+              projectId: activeProjectId,
+              sessionId,
+              ruleIds: kind === 'rule' ? ids : [],
+              pointIds: kind === 'point' ? ids : [],
+              clarificationIds: kind === 'clarification' ? ids : [],
+              createdAt: at,
+              updatedAt: at,
+            }
+        await generationRecords.put(key, record)
+      }
+
+      // 2. 统一写入 aigenerations（10 类资产统一审阅闭环）
+      const existingAll = await collect(aiGenerations)
+      const matched = existingAll.find((g) => g.sessionId === sessionId && g.kind === kind) ?? null
+      const op = meta?.op ?? 'create'
+      if (matched) {
+        const existingIds = new Set(matched.items.map((i) => i.assetId))
+        const appended = ids
+          .filter((assetId) => !existingIds.has(assetId))
+          .map((assetId) => ({ assetType: kind, assetId, op, status: 'draft' as const }))
+        if (appended.length > 0) {
+          await aiGenerations.put(matched.id, {
+            ...matched,
+            items: [...matched.items, ...appended],
             updatedAt: at,
-          }
-        : {
-            id: key,
-            projectId: activeProjectId,
-            sessionId,
-            ruleIds: kind === 'rule' ? ids : [],
-            pointIds: kind === 'point' ? ids : [],
-            clarificationIds: kind === 'clarification' ? ids : [],
-            createdAt: at,
-            updatedAt: at,
-          }
-      await generationRecords.put(key, record)
+          })
+        }
+      } else {
+        const aigenId = await nextEntityId(store, DEFAULT_PROJECT_ID, 'aigen')
+        await aiGenerations.put(aigenId, {
+          id: aigenId,
+          projectId: activeProjectId,
+          sessionId,
+          kind,
+          items: ids.map((assetId) => ({ assetType: kind, assetId, op, status: 'draft' as const })),
+          model: meta?.model ?? String(req.headers['x-qa-model'] ?? ''),
+          skill: meta?.skill ?? String(req.headers['x-qa-skill'] ?? ''),
+          promptVersion: meta?.promptVersion ?? '',
+          createdAt: at,
+          updatedAt: at,
+        })
+      }
     }
 
     /** 汇总一条生成记录里各类资产的最新状态，供页面横幅展示「待确认」实时值。 */

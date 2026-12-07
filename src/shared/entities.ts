@@ -113,6 +113,8 @@ export const projectSchema = z.object({
     pplan: z.number().int().nonnegative().default(0),
     pcoll: z.number().int().nonnegative().default(0),
     aflow: z.number().int().nonnegative().default(0),
+    aigen: z.number().int().nonnegative().default(0),
+    aicall: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -1919,13 +1921,80 @@ export const generationRecordSchema = z.object({
 
 export type GenerationRecord = z.infer<typeof generationRecordSchema>
 
+export const AI_GENERATION_KIND = z.enum([
+  'rule',
+  'point',
+  'clarification',
+  'testcase',
+  'scenario',
+  'webscript',
+  'perfscenario',
+  'caseSpec',
+  'docNormalize',
+  'defect',
+])
+export type AiGenerationKind = z.infer<typeof AI_GENERATION_KIND>
+
+export const aiGenerationItemSchema = z.object({
+  assetType: AI_GENERATION_KIND,
+  assetId: z.string(),
+  op: z.enum(['create', 'update']).default('create'),
+  status: z.enum(['draft', 'accepted', 'rejected', 'superseded']).default('draft'),
+})
+
+export const aiGenerationSchema = z.object({
+  id: z.string(),
+  projectId: z.string().default('default'),
+  sessionId: z.string().max(120).default(''),
+  kind: AI_GENERATION_KIND,
+  items: z.array(aiGenerationItemSchema).default([]),
+  model: z.string().max(120).default(''),
+  skill: z.string().max(120).default(''),
+  promptVersion: z.string().max(120).default(''),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type AiGeneration = z.infer<typeof aiGenerationSchema>
+
+export const aiInvocationSchema = z.object({
+  id: z.string(),
+  projectId: z.string().default('default'),
+  sessionId: z.string().max(120).default(''),
+  source: z.enum(['session', 'tool', 'route']).default('tool'),
+  toolName: z.string().max(120).optional(),
+  route: z.string().max(240).optional(),
+  skill: z.string().max(120).optional(),
+  model: z.object({ provider: z.string().max(80).default(''), model: z.string().max(120).default('') }).optional(),
+  promptVersion: z.string().max(120).default(''),
+  paramsSummary: z.string().max(500).default(''),
+  resultSummary: z
+    .object({
+      createdIds: z.array(z.string()).default([]),
+      count: z.number().int().nonnegative().default(0),
+      status: z.string().max(40).default('ok'),
+    })
+    .optional(),
+  tokens: z
+    .object({
+      input: z.number().int().nonnegative().default(0),
+      output: z.number().int().nonnegative().default(0),
+      total: z.number().int().nonnegative().default(0),
+    })
+    .optional(),
+  ms: z.number().nonnegative().default(0),
+  status: z.enum(['success', 'failed', 'canceled']).default('success'),
+  errorCode: z.string().max(80).optional(),
+  at: z.string(),
+})
+export type AiInvocation = z.infer<typeof aiInvocationSchema>
+
 export const ID_WIDTH = 3
 
 export function formatId(
   prefix:
     | 'PROJ' | 'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN'
     | 'RUN' | 'BUG' | 'WEB' | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW'
-    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG',
+    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL',
   n: number): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
 }

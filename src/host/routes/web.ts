@@ -260,6 +260,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       createdBy: 'human',
     }
     await webscripts.put(id, item)
+    await recordGenerated('webscript', [id])
     send(res, 201, { ok: true, item })
     return true
   }
@@ -282,6 +283,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const item: WebScript = { ...existing, ...input.data, updatedAt: nowIso() }
     await webscripts.put(id, item)
+    await recordGenerated('webscript', [id], { op: 'update' })
     send(res, 200, { ok: true, item })
     return true
   }
