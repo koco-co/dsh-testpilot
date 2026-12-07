@@ -20,6 +20,7 @@
 | [reference/case-file-formats.md](reference/case-file-formats.md) | 用例文件格式接入评估（XMind/XLSX 纯 JS 可行性、格式支持矩阵、导出引导与后续实施条件） | 现行结论（v1.19 #105） |
 | [reference/android-toolchain.md](reference/android-toolchain.md) | Android 运行环境：JDK 与 SDK 探测顺序、官方工具链引导安装（6 阶段任务、许可确认、取消清理）、接口契约与故障排查（#108） | 现行（v1.19 #108） |
 | [reference/design-sources.md](reference/design-sources.md) | 设计稿接入说明（Figma/蓝湖链接与导出素材、安全与隐私、后续 API 接入条件） | 现行结论（v1.19 #104） |
+| [reference/design-tokens.md](reference/design-tokens.md) | TestPilot 设计 Token 规范（--qa-* 语义色、6 档字号、4 档圆角、3 档阴影、旧规则迁移对照）（#180） | 现行（v1.18+） |
 | [guide/usage.md](guide/usage.md) | 使用说明：安装与工作区、七个业务模块、AI 测试模式、数据安全与 FAQ（含分模块截图） | 现行（v1.18.0） |
 
 ## 目录规范
