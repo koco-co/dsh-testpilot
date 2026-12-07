@@ -117,6 +117,7 @@ export const projectSchema = z.object({
     aicall: z.number().int().nonnegative().default(0),
     view: z.number().int().nonnegative().default(0),
     abatch: z.number().int().nonnegative().default(0),
+    pbase: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -619,7 +620,9 @@ export const perfScenarioSchema = z.object({
   sla: z
     .object({
       maxP95Ms: z.number().positive().max(60_000).optional(),
+      maxP99Ms: z.number().positive().max(120_000).optional(),
       maxErrorRate: z.number().min(0).max(1).optional(),
+      degradeThresholdPct: z.number().min(1).max(200).optional(),
     })
     .optional(),
   meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human') }),
@@ -640,7 +643,9 @@ export const perfScenarioCreate = z.object({
   sla: z
     .object({
       maxP95Ms: z.number().positive().max(60_000).optional(),
+      maxP99Ms: z.number().positive().max(120_000).optional(),
       maxErrorRate: z.number().min(0).max(1).optional(),
+      degradeThresholdPct: z.number().min(1).max(200).optional(),
     })
     .optional(),
 })
@@ -765,6 +770,7 @@ export const perfSeriesPointSchema = z.object({
 })
 export type PerfSeriesPoint = z.infer<typeof perfSeriesPointSchema>
 export const perfResultSchema = z.object({
+  scenarioId: z.string().optional(),
   vus: z.number().int().nonnegative(),
   durationSec: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
@@ -2031,6 +2037,19 @@ export const listViewSchema = z.object({
 })
 export type ListViewRecord = z.infer<typeof listViewSchema>
 
+export const perfBaselineSchema = z.object({
+  id: z.string().regex(/^PBASE-\d{3,}$/),
+  projectId: z.string().default('PROJ-001'),
+  scenarioId: z.string().regex(/^PERF-\d{3,}$/),
+  runId: z.string().regex(/^RUN-\d{3,}$/),
+  environmentId: z.string().nullable().default(null),
+  datasetId: z.string().nullable().default(null),
+  note: z.string().max(300).default(''),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type PerfBaseline = z.infer<typeof perfBaselineSchema>
+
 export const automationBatchSchema = z.object({
   id: z.string().regex(/^ABATCH-\d{3,}$/),
   projectId: z.string().default('PROJ-001'),
@@ -2050,7 +2069,7 @@ export function formatId(
   prefix:
     | 'PROJ' | 'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN'
     | 'RUN' | 'BUG' | 'WEB' | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW'
-    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH',
+    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH' | 'PBASE',
   n: number): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
 }

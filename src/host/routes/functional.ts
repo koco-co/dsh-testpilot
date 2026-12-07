@@ -517,7 +517,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       name: input.data.name,
       counters: {
         doc: 0, tp: 0, case: 0, mod: 0, br: 0, api: 0, env: 0,
-        scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0, aigen: 0, aicall: 0, view: 0, abatch: 0,
+        scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0, aigen: 0, aicall: 0, view: 0, abatch: 0, pbase: 0,
       },
       createdAt: at,
       updatedAt: at,

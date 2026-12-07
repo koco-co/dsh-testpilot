@@ -3889,6 +3889,23 @@ const testHugeScript = await api('/qa/api/scenarios/test-script', {
 expect(testHugeScript.status === 422, '#163 超过 20KB 应返回 422')
 console.log(`- #163: hmac=ok requireBlocked=ok oversize=422`)
 
+// #164：性能基线设置、对比与移除
+const p164Scn = await api('/qa/api/perf/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({ name: '基线压测场景', method: 'GET', url: 'http://127.0.0.1:4173/health', vus: 2, durationSec: 1, sla: { maxP95Ms: 500, maxP99Ms: 1000, maxErrorRate: 0.05 } }),
+})
+const p164Run = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const baseSet = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, {
+  method: 'POST',
+  body: JSON.stringify({ runId: p164Run.body.run.id, note: '初始基线' }),
+})
+expect(baseSet.status === 201 && baseSet.body.item.id.startsWith('PBASE-'), `#164 设置基线应返回 201: ${JSON.stringify(baseSet.body)}`)
+const baseCompare = await api(`/qa/api/perf/runs/${p164Run.body.run.id}/compare`)
+expect(baseCompare.status === 200 && baseCompare.body.hasBaseline === true && baseCompare.body.diff.p95DeltaMs === 0, '#164 自对比差值应为 0')
+const baseDel = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, { method: 'DELETE' })
+expect(baseDel.status === 200 && baseDel.body.deleted === 1, '#164 删除基线应返回 200')
+console.log(`- #164: baseline=${baseSet.body.item.id} compare=ok delete=ok`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

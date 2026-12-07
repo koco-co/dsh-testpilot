@@ -4,8 +4,10 @@
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import { isDefectModuleVisible } from '../workbench-config.js'
+import { resolveEffectiveSla, type PerfSlaConfig } from '../../shared/perf-sla.js'
 
 export interface PerfResultData {
+  scenarioId?: string
   vus: number
   durationSec: number
   total: number
@@ -113,6 +115,7 @@ export function createPerfModule(kit: ClientKit) {
     /** 场景状态与来源（#83）：旧数据可能缺省，按已确认 / 人工处理。 */
     status?: 'draft' | 'confirmed'
     source?: 'manual' | 'ai'
+    sla?: PerfSlaConfig
     meta: { createdAt: string; updatedAt: string }
   }
 
@@ -136,9 +139,6 @@ export function createPerfModule(kit: ClientKit) {
     nextRunAt?: string | null
     meta: { createdAt: string; updatedAt: string }
   }
-
-  /** 压测报告使用的默认 SLA（本机 HTTP 压测，v1.9 固定阈值）。 */
-  const PERF_SLA = { p95Ms: 2000, p99Ms: 5000, errorRate: 0.01 }
 
   /** #113：场景请求头命名与敏感头校验（与宿主侧保持一致，避免前端放过非法输入）。 */
   const PERF_SENSITIVE_HEADERS = new Set(['authorization', 'cookie', 'set-cookie', 'token', 'x-api-key', 'x-qa-token'])
@@ -184,10 +184,11 @@ export function createPerfModule(kit: ClientKit) {
       { key: 'p99', label: 'P99', value: p99, color: 'var(--dsw-alias-state-error-primary,#ef4444)' },
       { key: 'max', label: '最大', value: maxMs, color: 'var(--dsw-alias-label-tertiary,#9ca3af)' },
     ]
+    const effectiveSla = resolveEffectiveSla((result as PerfResultData & { sla?: PerfSlaConfig }).sla)
     const slaRows = [
-      { metric: 'P95 延迟', target: '≤ ' + PERF_SLA.p95Ms + ' ms', actual: formatLatency(p95), pass: p95 <= PERF_SLA.p95Ms },
-      { metric: 'P99 延迟', target: '≤ ' + PERF_SLA.p99Ms + ' ms', actual: formatLatency(p99), pass: p99 <= PERF_SLA.p99Ms },
-      { metric: '错误率', target: '≤ ' + (PERF_SLA.errorRate * 100).toFixed(0) + '%', actual: (errorRate * 100).toFixed(2) + '%', pass: errorRate <= PERF_SLA.errorRate },
+      { metric: 'P95 延迟', target: '≤ ' + effectiveSla.maxP95Ms + ' ms', actual: formatLatency(p95), pass: p95 <= effectiveSla.maxP95Ms },
+      { metric: 'P99 延迟', target: '≤ ' + effectiveSla.maxP99Ms + ' ms', actual: formatLatency(p99), pass: p99 <= effectiveSla.maxP99Ms },
+      { metric: '错误率', target: '≤ ' + (effectiveSla.maxErrorRate * 100).toFixed(2) + '%', actual: (errorRate * 100).toFixed(2) + '%', pass: errorRate <= effectiveSla.maxErrorRate },
     ]
     // 旧记录可能因一次时钟混用含负 sec（schema 已容忍）；展示时按相对秒数归零并排序，避免出现负标签。
     const series = (result.series ?? [])
@@ -222,7 +223,7 @@ export function createPerfModule(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, 'SLA 判定'), h('span', { className: 'qa-hint' }, '当前采用内置压测默认阈值')),
+        h('div', { className: 'qa-panel-head' }, h('h3', null, 'SLA 判定'), h('span', { className: 'qa-hint' }, effectiveSla.isDefault ? '内置默认阈值（P95 2000ms / P99 5000ms / 错误率 1%）' : '使用场景自定义 SLA 阈值')),
         h(
           'table',
           { className: 'qa-table' },
@@ -304,6 +305,9 @@ export function createPerfModule(kit: ClientKit) {
     const [url, setUrl] = useState('http://127.0.0.1:4173/health')
     const [vus, setVus] = useState('5')
     const [durationSec, setDurationSec] = useState('10')
+    const [slaP95, setSlaP95] = useState('')
+    const [slaP99, setSlaP99] = useState('')
+    const [slaErrPct, setSlaErrPct] = useState('')
     const [description, setDescription] = useState('')
     const [datasetId, setDatasetId] = useState('')
     /** #113：请求方法、请求头、请求体与变量注入环境。 */
@@ -356,6 +360,9 @@ export function createPerfModule(kit: ClientKit) {
       setUrl(scenario.url)
       setVus(String(scenario.vus))
       setDurationSec(String(scenario.durationSec))
+      setSlaP95(scenario.sla?.maxP95Ms !== undefined ? String(scenario.sla.maxP95Ms) : '')
+      setSlaP99(scenario.sla?.maxP99Ms !== undefined ? String(scenario.sla.maxP99Ms) : '')
+      setSlaErrPct(scenario.sla?.maxErrorRate !== undefined ? String(Math.round(scenario.sla.maxErrorRate * 10000) / 100) : '')
       setDescription(scenario.description)
       setDatasetId(scenario.datasetId ?? '')
       setMethod(scenario.method)
@@ -452,6 +459,11 @@ export function createPerfModule(kit: ClientKit) {
           durationSec: durationNumber,
           description,
           datasetId: datasetId === '' ? null : datasetId,
+          sla: {
+            ...(slaP95.trim() && Number(slaP95) > 0 ? { maxP95Ms: Number(slaP95) } : {}),
+            ...(slaP99.trim() && Number(slaP99) > 0 ? { maxP99Ms: Number(slaP99) } : {}),
+            ...(slaErrPct.trim() && Number(slaErrPct) >= 0 ? { maxErrorRate: Math.min(1, Number(slaErrPct) / 100) } : {}),
+          },
         })
         if (editingId) await call('/qa/api/perf/scenarios/' + editingId, { method: 'PATCH', body: payloadText })
         else await call('/qa/api/perf/scenarios', { method: 'POST', body: payloadText })
@@ -707,6 +719,13 @@ export function createPerfModule(kit: ClientKit) {
                 }),
                 fieldErrors.durationSec ? h('div', { className: 'qa-field-err' }, fieldErrors.durationSec) : null,
               ),
+            ),
+            h(
+              'div',
+              { className: 'qa-row' },
+              h('label', { style: { flex: '1 1 0' } }, 'P95 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 60000, value: slaP95, placeholder: '默认 2000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP95(e.target.value) })),
+              h('label', { style: { flex: '1 1 0' } }, 'P99 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 120000, value: slaP99, placeholder: '默认 5000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP99(e.target.value) })),
+              h('label', { style: { flex: '1 1 0' } }, '错误率上限（%，可选）', h('input', { type: 'number', min: 0, max: 100, step: '0.1', value: slaErrPct, placeholder: '默认 1', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaErrPct(e.target.value) })),
             ),
             h('label', null, '说明', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '可选' })),
           ),
@@ -1170,6 +1189,31 @@ export function createPerfModule(kit: ClientKit) {
     const [deleteBusy, setDeleteBusy] = useState(false)
     const [deleteError, setDeleteError] = useState<string | null>(null)
     const [deleteMessage, setDeleteMessage] = useState<string | null>(null)
+    const [compareRunId, setCompareRunId] = useState<string | null>(null)
+    const [compareData, setCompareData] = useState<any>(null)
+    const [compareError, setCompareError] = useState<string | null>(null)
+    const setAsBaseline = async (run: { id: string; perf?: PerfResultData | null }): Promise<void> => {
+      const scenarioId = run.perf?.scenarioId
+      if (!scenarioId) return
+      const ok = await qaConfirm(`将 ${run.id} 设为场景 ${scenarioId} 的性能基线？若当前环境已有基线将被替换。`, { title: '设为性能基线', confirmLabel: '设为基线' })
+      if (!ok) return
+      await call(`/qa/api/perf/scenarios/${encodeURIComponent(scenarioId)}/baseline`, {
+        method: 'POST',
+        body: JSON.stringify({ runId: run.id }),
+      })
+      setDeleteMessage(`已将 ${run.id} 设为 ${scenarioId} 的基线`)
+    }
+    const openCompare = async (runId: string): Promise<void> => {
+      setCompareRunId(runId)
+      setCompareData(null)
+      setCompareError(null)
+      try {
+        const res = await call(`/qa/api/perf/runs/${encodeURIComponent(runId)}/compare`)
+        setCompareData(res)
+      } catch (err) {
+        setCompareError(err instanceof Error ? err.message : String(err))
+      }
+    }
     useEffect(() => {
       if (!deleteMessage) return undefined
       const timer = window.setTimeout(() => setDeleteMessage(null), 6000)
@@ -1296,6 +1340,12 @@ export function createPerfModule(kit: ClientKit) {
                       'div',
                       { className: 'qa-table-actions' },
                       h(QaButton, { size: 'sm', onClick: () => setOpenId(run.id) }, '查看报告'),
+                      run.perf?.scenarioId
+                        ? h(QaButton, { size: 'sm', onClick: () => { void setAsBaseline(run) } }, '设为基线')
+                        : null,
+                      run.perf?.scenarioId
+                        ? h(QaButton, { size: 'sm', onClick: () => { void openCompare(run.id) } }, '对比基线')
+                        : null,
                       isRunActive(run.status)
                         ? null
                         : h('button', { type: 'button', className: 'qa-btn qa-btn-danger', onClick: () => openDeleteConfirm([run.id]) }, '删除'),
@@ -1335,6 +1385,44 @@ export function createPerfModule(kit: ClientKit) {
               }),
               h('span', null, '同步删除磁盘上的运行产物目录（默认仅删除记录，保留本地运行日志）'),
             ),
+          )
+        : null,
+      compareRunId
+        ? h(
+            Drawer,
+            {
+              title: `基线对比 · ${compareRunId}`,
+              subtitle: '对比当前运行与场景基线的关键延迟、吞吐与错误率变化',
+              wide: true,
+              onClose: () => setCompareRunId(null),
+            },
+            compareError
+              ? h(ErrorBanner, { error: compareError })
+              : !compareData
+                ? h('div', { className: 'qa-hint' }, '加载对比数据中…')
+                : !compareData.hasBaseline
+                  ? h(Empty, { text: compareData.message || '尚未设置基线', hint: '先在压测记录中选一次运行点击「设为基线」。' })
+                  : h(
+                      'div',
+                      { className: 'qa-stack' },
+                      compareData.diff?.envMismatch ? h('div', { className: 'qa-error' }, '当前运行与基线环境不一致，结论仅供参考。') : null,
+                      h(
+                        DrawerSection,
+                        { title: `基线 ${compareData.baseline.id} vs 当前 ${compareData.current.id}` },
+                        h(
+                          'table',
+                          { className: 'qa-table' },
+                          h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, '基线'), h('th', null, '当前'), h('th', null, '变化'))),
+                          h(
+                            'tbody',
+                            null,
+                            h('tr', null, h('td', null, 'P95 延迟'), h('td', { className: 'qa-mono' }, formatLatency(compareData.baseline.perf.p95Ms)), h('td', { className: 'qa-mono' }, formatLatency(compareData.current.perf.p95Ms)), h('td', { className: 'qa-mono' }, `${compareData.diff.p95DeltaMs > 0 ? '+' : ''}${compareData.diff.p95DeltaMs} ms (${compareData.diff.p95DeltaPct > 0 ? '+' : ''}${compareData.diff.p95DeltaPct}%)`)),
+                            h('tr', null, h('td', null, 'TPS'), h('td', { className: 'qa-mono' }, (compareData.baseline.perf.tps ?? 0).toFixed(1)), h('td', { className: 'qa-mono' }, (compareData.current.perf.tps ?? 0).toFixed(1)), h('td', { className: 'qa-mono' }, `${compareData.diff.tpsDelta > 0 ? '+' : ''}${compareData.diff.tpsDelta}`)),
+                            h('tr', null, h('td', null, '错误率'), h('td', { className: 'qa-mono' }, `${(compareData.baseline.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'qa-mono' }, `${(compareData.current.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'qa-mono' }, `${compareData.diff.errorRateDelta > 0 ? '+' : ''}${(compareData.diff.errorRateDelta * 100).toFixed(2)}%`)),
+                          ),
+                        ),
+                      ),
+                    ),
           )
         : null,
       opened

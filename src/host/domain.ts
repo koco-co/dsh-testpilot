@@ -35,6 +35,7 @@ import {
   aiInvocationSchema,
   listViewSchema,
   automationBatchSchema,
+  perfBaselineSchema,
   functionModuleSchema,
   interfaceSchema,
   planSchema,
@@ -60,8 +61,8 @@ export const settingSchema = z.object({
 
 export const domainSpec = {
   name: 'testpilot',
-  version: 25,
-  compatibleVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+  version: 26,
+  compatibleVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
   layout: 'per-record' as const,
   tables: {
     projects: { valueSchema: projectSchema },
@@ -102,6 +103,7 @@ export const domainSpec = {
   aiinvocations: { valueSchema: aiInvocationSchema },
   listviews: { valueSchema: listViewSchema },
   automationbatches: { valueSchema: automationBatchSchema },
+  perfbaselines: { valueSchema: perfBaselineSchema },
   smoke: { valueSchema: smokeSchema },
   },
 }

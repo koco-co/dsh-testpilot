@@ -722,6 +722,96 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     }
   }
 
+  /* ---------------- 性能测试基线与对比（#164） ---------------- */
+
+  const baselinesTable = tableOf<import('../../shared/entities.js').PerfBaseline>('perfbaselines')
+
+  if (method === 'GET' && path === '/qa/api/perf/baselines') {
+    const scenarioId = url.searchParams.get('scenarioId')?.trim() ?? ''
+    const items = (await collect(baselinesTable))
+      .filter((b) => !scenarioId || b.scenarioId === scenarioId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && /^\/qa\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(path)) {
+    const scenarioId = decodeURIComponent(path.slice('/qa/api/perf/scenarios/'.length, -'/baseline'.length))
+    const scenario = await tableOf<PerfScenario>('perfscenarios').get(scenarioId)
+    if (!scenario) throw new HttpError(404, `压测场景不存在：${scenarioId}`)
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const runId = typeof raw?.runId === 'string' ? raw.runId.trim() : ''
+    if (!/^RUN-\d{3,}$/.test(runId)) throw new HttpError(422, '缺少合法的 runId')
+    const run = await runs.get(runId)
+    if (!run || run.kind !== 'perf' || !run.perf) throw new HttpError(404, `压测运行记录不存在：${runId}`)
+    const at = nowIso()
+    const envId = run.environmentId ?? scenario.environmentId ?? null
+    const existing = (await collect(baselinesTable)).find(
+      (b) => b.scenarioId === scenarioId && (b.environmentId ?? null) === envId,
+    )
+    if (existing) {
+      const updated = { ...existing, runId, datasetId: scenario.datasetId ?? null, note: typeof raw?.note === 'string' ? raw.note.slice(0, 300) : existing.note, updatedAt: at }
+      await baselinesTable.put(existing.id, updated)
+      send(res, 200, { ok: true, item: updated })
+      return true
+    }
+    const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'pbase')
+    const item: import('../../shared/entities.js').PerfBaseline = {
+      id,
+      projectId: activeProjectId,
+      scenarioId,
+      runId,
+      environmentId: envId,
+      datasetId: scenario.datasetId ?? null,
+      note: typeof raw?.note === 'string' ? raw.note.slice(0, 300) : '',
+      createdAt: at,
+      updatedAt: at,
+    }
+    await baselinesTable.put(id, item)
+    send(res, 201, { ok: true, item })
+    return true
+  }
+
+  if (method === 'DELETE' && /^\/qa\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(path)) {
+    const scenarioId = decodeURIComponent(path.slice('/qa/api/perf/scenarios/'.length, -'/baseline'.length))
+    const all = (await collect(baselinesTable)).filter((b) => b.scenarioId === scenarioId)
+    for (const b of all) await baselinesTable.delete?.(b.id)
+    send(res, 200, { ok: true, deleted: all.length })
+    return true
+  }
+
+  if (method === 'GET' && /^\/qa\/api\/perf\/runs\/[^/]+\/compare$/.test(path)) {
+    const runId = decodeURIComponent(path.slice('/qa/api/perf/runs/'.length, -'/compare'.length))
+    const run = await runs.get(runId)
+    if (!run || run.kind !== 'perf' || !run.perf) throw new HttpError(404, `压测运行记录不存在：${runId}`)
+    const scenario = run.perf.scenarioId ? await tableOf<PerfScenario>('perfscenarios').get(run.perf.scenarioId) : undefined
+    let baselineRunId = url.searchParams.get('baselineRunId')?.trim() ?? ''
+    if (!baselineRunId && run.perf.scenarioId) {
+      const b = (await collect(baselinesTable)).find(
+        (item) => item.scenarioId === run.perf!.scenarioId && (item.environmentId ?? null) === (run.environmentId ?? null),
+      )
+      if (b) baselineRunId = b.runId
+    }
+    if (!baselineRunId) {
+      send(res, 200, { ok: true, hasBaseline: false, message: '尚未设置基线，选择一次运行设为基线后可对比' })
+      return true
+    }
+    const baseRun = await runs.get(baselineRunId)
+    if (!baseRun || !baseRun.perf) throw new HttpError(404, `基线运行记录不存在或已删除：${baselineRunId}`)
+    const { comparePerfMetrics, resolveEffectiveSla } = await import('../../shared/perf-sla.js')
+    const eff = resolveEffectiveSla(scenario?.sla)
+    const envMismatch = (baseRun.environmentId ?? null) !== (run.environmentId ?? null)
+    const diff = comparePerfMetrics(run.perf, baseRun.perf, eff.degradeThresholdPct, envMismatch)
+    send(res, 200, {
+      ok: true,
+      hasBaseline: true,
+      current: { id: run.id, startedAt: run.startedAt, environmentId: run.environmentId, perf: run.perf },
+      baseline: { id: baseRun.id, startedAt: baseRun.startedAt, environmentId: baseRun.environmentId, perf: baseRun.perf },
+      diff,
+      sla: eff,
+    })
+    return true
+  }
 
   return false
 }

@@ -959,18 +959,26 @@ export function apply(ctx: {
     const redactedPerfErrors: Record<string, number> = {}
     for (const [key, count] of Object.entries(perf.errors)) redactedPerfErrors[redactText(key, secrets) ?? key] = count
     perf.errors = redactedPerfErrors
+    perf.scenarioId = scenario.id
     const finishedAt = nowIso()
     const runId = existingRunId ?? (await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run'))
     const artifactRoot = await resolveArtifactPaths(workspaceId)
       .then((paths) => paths.root)
       .catch(() => artifactsRoot())
-    const slaViolations: string[] = []
-    if (scenario.sla?.maxP95Ms !== undefined && perf.p95Ms > scenario.sla.maxP95Ms) {
-      slaViolations.push(`P95 延迟 ${perf.p95Ms}ms 超过 SLA 上限 ${scenario.sla.maxP95Ms}ms`)
+    const { comparePerfMetrics, evaluatePerfSla, resolveEffectiveSla } = await import('../shared/perf-sla.js')
+    const baselinesTable = tableOf<import('../shared/entities.js').PerfBaseline>('perfbaselines')
+    let activeBaseline: import('../shared/entities.js').PerfBaseline | undefined
+    for await (const [, b] of baselinesTable.entries()) {
+      if (b.scenarioId === scenario.id && (b.environmentId ?? null) === (scenario.environmentId ?? null)) {
+        activeBaseline = b
+        break
+      }
     }
-    if (scenario.sla?.maxErrorRate !== undefined && perf.errorRate > scenario.sla.maxErrorRate) {
-      slaViolations.push(`错误率 ${(perf.errorRate * 100).toFixed(2)}% 超过 SLA 上限 ${(scenario.sla.maxErrorRate * 100).toFixed(2)}%`)
-    }
+    const baseRun = activeBaseline ? await tableOf<Run>('runs').get(activeBaseline.runId) : undefined
+    const effSla = resolveEffectiveSla(scenario.sla)
+    const baselineDiff =
+      baseRun?.perf ? comparePerfMetrics(perf, baseRun.perf, effSla.degradeThresholdPct, false) : null
+    const slaViolations = evaluatePerfSla(perf, scenario.sla, baselineDiff)
     const status: Run['status'] = outcome.canceled
       ? 'canceled'
       : perf.total === 0
