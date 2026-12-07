@@ -7,10 +7,36 @@ export interface CommandPaletteItem {
   subtitle?: string
   keywords?: string
   badge?: string
+  shortcut?: string
   onSelect: () => void
 }
 
-const GROUP_LABELS: Record<CommandPaletteItem['group'], string> = {
+const RECENT_STORAGE_KEY = 'qa_cmdk_recent_v1'
+const MAX_RECENT = 8
+
+function readRecentIds(): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return []
+    const raw = localStorage.getItem(RECENT_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECENT) : []
+  } catch {
+    return []
+  }
+}
+
+function recordRecentId(id: string): string[] {
+  const next = [id, ...readRecentIds().filter((x) => x !== id)].slice(0, MAX_RECENT)
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // ignore storage quota errors
+  }
+  return next
+}
+
+const GROUP_LABELS: Record<CommandPaletteItem['group'] | 'recent', string> = {
+  recent: '最近使用',
   ai: 'AI 副驾快捷任务',
   page: '页面导航',
   workspace: '切换测试工作区',
@@ -27,6 +53,25 @@ export function createCommandPalette(deps: {
 }) {
   const { React, h, useState, useEffect } = deps
 
+  function renderHighlighted(text: string, kw: string): React.ReactNode {
+    if (!kw) return text
+    const lower = text.toLowerCase()
+    const idx = lower.indexOf(kw)
+    if (idx < 0) return text
+    const parts: React.ReactNode[] = []
+    let cursor = 0
+    let pos = idx
+    let k = 0
+    while (pos >= 0) {
+      if (pos > cursor) parts.push(text.slice(cursor, pos))
+      parts.push(h('mark', { key: k++, className: 'qa-cmdk-mark' }, text.slice(pos, pos + kw.length)))
+      cursor = pos + kw.length
+      pos = lower.indexOf(kw, cursor)
+    }
+    if (cursor < text.length) parts.push(text.slice(cursor))
+    return parts
+  }
+
   function CommandPalette(props: {
     open: boolean
     items: CommandPaletteItem[]
@@ -34,17 +79,27 @@ export function createCommandPalette(deps: {
   }): JSX.Element | null {
     const [query, setQuery] = useState('')
     const [activeIdx, setActiveIdx] = useState(0)
+    const [recentIds, setRecentIds] = useState<string[]>(() => readRecentIds())
     const inputRef = React.useRef<HTMLInputElement | null>(null)
+    const closeBtnRef = React.useRef<HTMLButtonElement | null>(null)
+    const bodyRef = React.useRef<HTMLDivElement | null>(null)
+    const previousFocusRef = React.useRef<HTMLElement | null>(null)
 
     useEffect(() => {
       if (!props.open) return
+      previousFocusRef.current = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
       setQuery('')
       setActiveIdx(0)
-      const timer = window.setTimeout(() => inputRef.current?.focus(), 20)
-      return () => window.clearTimeout(timer)
+      setRecentIds(readRecentIds())
+      const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 10)
+      return () => {
+        window.clearTimeout(timer)
+        const prev = previousFocusRef.current
+        if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+          window.setTimeout(() => prev.focus({ preventScroll: true }), 0)
+        }
+      }
     }, [props.open])
-
-    if (!props.open) return null
 
     const kw = query.trim().toLowerCase()
     const filtered = kw
@@ -53,7 +108,12 @@ export function createCommandPalette(deps: {
         )
       : props.items
 
-    const grouped: Array<{ group: CommandPaletteItem['group']; items: CommandPaletteItem[] }> = []
+    const grouped: Array<{ group: CommandPaletteItem['group'] | 'recent'; items: CommandPaletteItem[] }> = []
+    if (!kw && recentIds.length > 0) {
+      const byId = new Map(props.items.map((it) => [it.id, it]))
+      const recentItems = recentIds.map((id) => byId.get(id)).filter((it): it is CommandPaletteItem => Boolean(it))
+      if (recentItems.length > 0) grouped.push({ group: 'recent', items: recentItems })
+    }
     for (const g of GROUP_ORDER) {
       const list = filtered.filter((item) => item.group === g)
       if (list.length > 0) grouped.push({ group: g, items: list })
@@ -61,7 +121,16 @@ export function createCommandPalette(deps: {
     const flat = grouped.flatMap((g) => g.items)
     const safeIdx = flat.length === 0 ? -1 : Math.min(Math.max(activeIdx, 0), flat.length - 1)
 
+    useEffect(() => {
+      if (!props.open || safeIdx < 0) return
+      const activeEl = bodyRef.current?.querySelector<HTMLElement>('.qa-cmdk-item-active')
+      activeEl?.scrollIntoView({ block: 'nearest' })
+    }, [props.open, safeIdx, kw])
+
+    if (!props.open) return null
+
     const runItem = (item: CommandPaletteItem): void => {
+      setRecentIds(recordRecentId(item.id))
       props.onClose()
       item.onSelect()
     }
@@ -69,7 +138,14 @@ export function createCommandPalette(deps: {
     const onKeyDown = (event: React.KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault()
+        event.stopPropagation()
         props.onClose()
+        return
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        if (document.activeElement === inputRef.current) closeBtnRef.current?.focus({ preventScroll: true })
+        else inputRef.current?.focus({ preventScroll: true })
         return
       }
       if (event.key === 'ArrowDown') {
@@ -107,6 +183,10 @@ export function createCommandPalette(deps: {
           h('input', {
             ref: inputRef,
             className: 'qa-cmdk-input',
+            role: 'combobox',
+            'aria-expanded': 'true',
+            'aria-controls': 'qa-cmdk-listbox',
+            'aria-activedescendant': safeIdx >= 0 ? `qa-cmdk-opt-${safeIdx}` : undefined,
             'data-no-search-icon': true,
             value: query,
             placeholder: '搜索页面、工作区或 AI 副驾技能…',
@@ -119,6 +199,7 @@ export function createCommandPalette(deps: {
           h(
             'button',
             {
+              ref: closeBtnRef,
               type: 'button',
               className: 'qa-icon-close',
               onClick: props.onClose,
@@ -134,21 +215,22 @@ export function createCommandPalette(deps: {
         ),
         h(
           'div',
-          { className: 'qa-cmdk-body', role: 'listbox' },
+          { ref: bodyRef, id: 'qa-cmdk-listbox', className: 'qa-cmdk-body', role: 'listbox' },
           flat.length === 0
-            ? h('div', { className: 'qa-cmdk-empty' }, '没有匹配的页面、工作区或 AI 技能')
+            ? h('div', { className: 'qa-cmdk-empty' }, '没有匹配的页面、工作区或 AI 技能（按 Esc 关闭）')
             : grouped.map((section) =>
                 h(
                   'div',
                   { key: section.group, className: 'qa-cmdk-group' },
-                  h('div', { className: 'qa-cmdk-group-title' }, GROUP_LABELS[section.group]),
+                  h('div', { className: 'qa-cmdk-group-title' }, `${GROUP_LABELS[section.group]}（${section.items.length}）`),
                   section.items.map((item) => {
                     const idx = cursor++
                     const isActive = idx === safeIdx
                     return h(
                       'button',
                       {
-                        key: item.id,
+                        key: `${section.group}:${item.id}`,
+                        id: `qa-cmdk-opt-${idx}`,
                         type: 'button',
                         role: 'option',
                         'aria-selected': isActive,
@@ -159,9 +241,10 @@ export function createCommandPalette(deps: {
                       h(
                         'span',
                         { className: 'qa-cmdk-item-main' },
-                        h('span', { className: 'qa-cmdk-item-label' }, item.label),
-                        item.subtitle ? h('span', { className: 'qa-cmdk-item-sub' }, item.subtitle) : null,
+                        h('span', { className: 'qa-cmdk-item-label' }, renderHighlighted(item.label, kw)),
+                        item.subtitle ? h('span', { className: 'qa-cmdk-item-sub' }, renderHighlighted(item.subtitle, kw)) : null,
                       ),
+                      item.shortcut ? h('kbd', { className: 'qa-kbd' }, item.shortcut) : null,
                       item.badge
                         ? h('span', { className: `qa-cmdk-badge${item.group === 'ai' ? ' qa-cmdk-badge-ai' : ''}` }, item.badge)
                         : null,
