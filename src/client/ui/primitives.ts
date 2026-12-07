@@ -389,11 +389,52 @@ export function createUiPrimitives(deps: {
     )
   }
 
-  /** 弹层层级栈：Esc 只关闭最上层弹层（抽屉内再开模态框时不会连关两层）。 */
+  /** 弹层层级栈：Esc 与焦点陷阱只作用于最上层弹层（抽屉内再开模态框时不会连关两层）。 */
   const dialogStack: symbol[] = []
 
-  /** 弹层关闭：Esc 关闭并卸载时把焦点还给触发元素（抽屉与模态框共用）。 */
-  function useDialogDismiss(onClose: () => void): void {
+  const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+  function getFocusableElements(container: HTMLElement): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (el) => el.getAttribute('aria-hidden') !== 'true' && (el.offsetParent !== null || el.getClientRects().length > 0),
+    )
+  }
+
+  function applyBackgroundInert(dialogEl: HTMLElement): () => void {
+    const restorers: Array<() => void> = []
+    const mask = (dialogEl.closest('.qa-modal-mask, .qa-drawer-mask') as HTMLElement | null) ?? dialogEl
+    let cur: HTMLElement | null = mask
+    while (cur && cur !== document.body && cur.parentElement) {
+      const parent: HTMLElement = cur.parentElement
+      for (const child of Array.from(parent.children)) {
+        const el = child as HTMLElement
+        if (
+          el === cur ||
+          el.contains(mask) ||
+          el.classList.contains('qa-modal-mask') ||
+          el.classList.contains('qa-drawer-mask') ||
+          el.classList.contains('qa-toast')
+        ) {
+          continue
+        }
+        const wasInert = Boolean((el as { inert?: boolean }).inert)
+        if (!wasInert) {
+          ;(el as { inert?: boolean }).inert = true
+          restorers.push(() => {
+            ;(el as { inert?: boolean }).inert = false
+          })
+        }
+      }
+      cur = parent
+    }
+    return () => {
+      for (const restore of restorers) restore()
+    }
+  }
+
+  /** 弹层关闭与焦点管理：打开时初始聚焦、Tab 焦点陷阱、背景 inert、Esc 关闭与关闭后焦点还原。 */
+  function useDialogDismiss(onClose: () => void, containerRef?: React.RefObject<HTMLElement | null>): void {
     const closeRef = React.useRef(onClose)
     closeRef.current = onClose
     const idRef = React.useRef(Symbol('qa-dialog'))
@@ -401,20 +442,56 @@ export function createUiPrimitives(deps: {
       const id = idRef.current
       const previous = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
       dialogStack.push(id)
+      const container = containerRef?.current ?? null
+      const restoreInert = container ? applyBackgroundInert(container) : () => {}
+
+      if (container) {
+        const focusables = getFocusableElements(container)
+        const preferred = focusables.find((el) => !el.classList.contains('qa-dialog-close')) ?? focusables[0] ?? container
+        if (typeof preferred.focus === 'function') {
+          preferred.focus({ preventScroll: true })
+        }
+      }
+
       const onKey = (event: KeyboardEvent): void => {
-        if (event.key !== 'Escape') return
-        // 下拉选择器弹层优先消费 Esc（其自身监听会收起弹层）。
-        if (document.querySelector('.qa-select-menu')) return
         if (dialogStack[dialogStack.length - 1] !== id) return
-        event.stopPropagation()
-        closeRef.current()
+        if (event.key === 'Escape') {
+          // 下拉选择器弹层优先消费 Esc（其自身监听会收起弹层）。
+          if (document.querySelector('.qa-select-menu')) return
+          event.stopPropagation()
+          closeRef.current()
+          return
+        }
+        if (event.key === 'Tab' && container) {
+          const focusables = getFocusableElements(container)
+          if (focusables.length === 0) {
+            event.preventDefault()
+            container.focus({ preventScroll: true })
+            return
+          }
+          const first = focusables[0]
+          const last = focusables[focusables.length - 1]
+          const active = document.activeElement as HTMLElement | null
+          if (event.shiftKey) {
+            if (!active || !container.contains(active) || active === first) {
+              event.preventDefault()
+              last.focus({ preventScroll: true })
+            }
+          } else if (!active || !container.contains(active) || active === last) {
+            event.preventDefault()
+            first.focus({ preventScroll: true })
+          }
+        }
       }
       document.addEventListener('keydown', onKey)
       return () => {
         document.removeEventListener('keydown', onKey)
         const index = dialogStack.indexOf(id)
         if (index >= 0) dialogStack.splice(index, 1)
-        if (previous && typeof previous.focus === 'function') previous.focus()
+        restoreInert()
+        if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
+          previous.focus({ preventScroll: true })
+        }
       }
     }, [])
   }
@@ -440,13 +517,16 @@ export function createUiPrimitives(deps: {
 
   /** 组件层：模态框（禁用遮罩点击误关，必须通过内部操作按钮或 Esc 关闭）。 */
   function QaModal(props: { title: string; description?: string; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }): JSX.Element {
-    useDialogDismiss(props.onClose)
+    const dialogRef = React.useRef<HTMLDivElement | null>(null)
+    useDialogDismiss(props.onClose, dialogRef)
     return h(
       'div',
       { className: 'qa-modal-mask' },
       h(
         'div',
         {
+          ref: dialogRef,
+          tabIndex: -1,
           className: `qa-modal${props.wide ? ' qa-modal-wide' : ''}`,
           role: 'dialog',
           'aria-modal': 'true',
@@ -483,13 +563,16 @@ export function createUiPrimitives(deps: {
     onClose: () => void
     children?: React.ReactNode
   }): JSX.Element {
-    useDialogDismiss(props.onClose)
+    const dialogRef = React.useRef<HTMLElement | null>(null)
+    useDialogDismiss(props.onClose, dialogRef)
     return h(
       'div',
       { className: 'qa-drawer-mask' },
       h(
         'aside',
         {
+          ref: dialogRef,
+          tabIndex: -1,
           className: `qa-drawer${props.wide ? ' qa-drawer-wide' : ''}${props.flow ? ' qa-drawer-flow' : ''}`,
           role: 'dialog',
           'aria-modal': 'true',
