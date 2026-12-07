@@ -1005,13 +1005,14 @@ pre.qa-mono.qa-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .qa-sql-sidebar-tab { flex: 1 1 0; border: 0; background: transparent; padding: 5px 8px; border-radius: var(--qa-radius-sm); font: inherit; font-size: var(--qa-fs-sm); color: var(--qa-text-secondary); cursor: pointer; text-align: center; }
 .qa-sql-sidebar-tab.is-active { background: var(--qa-bg-layer-2); color: var(--qa-text-primary); font-weight: 500; box-shadow: var(--qa-shadow-sm); }
 .qa-sql-tree-list { display: flex; flex-direction: column; gap: 3px; }
-.qa-sql-tree-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 7px; border-radius: var(--qa-radius-md); font-size: var(--qa-fs-sm); color: var(--qa-text-primary); cursor: pointer; border: 0; background: transparent; width: 100%; text-align: left; font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); }
-.qa-sql-tree-item:hover { background: var(--qa-fill-hover)); }
+.qa-sql-tree-list > div > div { min-width: 0; }
+.qa-sql-tree-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 7px; border-radius: var(--qa-radius-md); font-size: var(--qa-fs-sm); color: var(--qa-text-primary); cursor: pointer; border: 0; background: transparent; flex: 1 1 auto; min-width: 0; text-align: left; font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); }
+.qa-sql-tree-item:hover { background: var(--qa-fill-hover); }
 .qa-sql-tree-item.is-open { background: color-mix(in srgb, var(--qa-fill-primary) 8%, transparent); }
 .qa-sql-tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
 .qa-sql-tree-cols { margin: 2px 0 4px 10px; padding-left: 8px; border-left: 1px solid var(--qa-border-1); display: flex; flex-direction: column; gap: 2px; }
 .qa-sql-tree-col { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: var(--qa-radius-sm); border: 0; background: transparent; cursor: pointer; font-size: var(--qa-fs-sm); text-align: left; width: 100%; color: var(--qa-text-secondary); font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); }
-.qa-sql-tree-col:hover { background: var(--qa-fill-hover)); color: var(--qa-text-primary); }
+.qa-sql-tree-col:hover { background: var(--qa-fill-hover); color: var(--qa-text-primary); }
 .qa-sql-main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .qa-device-preview-card { display: flex; gap: 14px; align-items: flex-start; }
 .qa-device-preview-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
