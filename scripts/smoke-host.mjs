@@ -2872,7 +2872,7 @@ const appSuiteBadScript = await api('/qa/api/suites', {
   body: JSON.stringify({ name: '坏套件', kind: 'app', appScriptIds: ['APP-999'] }),
 })
 expect(appSuiteBadScript.status === 404, `引用不存在脚本应 404，实际 ${appSuiteBadScript.status}`)
-const appSuiteRun = await api(`/qa/api/suites/${appSuiteCreated.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const appSuiteRun = await api(`/qa/api/suites/${appSuiteCreated.body.item.id}/run`, { method: 'POST', body: JSON.stringify({ appiumUrl: 'http://127.0.0.1:47999' }) })
 expect(appSuiteRun.status === 422 && String(appSuiteRun.body.error).includes('Appium'), `APP 套件执行应 422 并说明 Appium 依赖，实际 ${appSuiteRun.status}`)
 const appSuiteList = await api('/qa/api/suites?kind=app')
 expect(appSuiteList.body.items.length === 1 && appSuiteList.body.items[0].id === appSuiteCreated.body.item.id, 'APP 串行套件列表异常')

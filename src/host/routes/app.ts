@@ -787,6 +787,15 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         }
       }
       if (!deviceId) {
+        try {
+          const runningSessions = await getAndroidSessions().sessions()
+          const onlineSession = runningSessions.find((s) => s.booted && typeof s.serial === 'string' && s.serial.trim())
+          if (onlineSession?.serial) deviceId = onlineSession.serial.trim()
+        } catch {
+          // 忽略模拟器会话探测异常
+        }
+      }
+      if (!deviceId) {
         throw new HttpError(422, '未检测到在线设备或运行中的模拟器，请先连接设备或启动模拟器。')
       }
 
