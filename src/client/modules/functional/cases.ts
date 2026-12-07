@@ -19,6 +19,7 @@ export function createCasesSection(kit: ClientKit) {
     QaButton,
     QaSelect,
     QaSeg,
+    QaModal,
     QaTableFrame,
     QueryBar,
     Drawer,
@@ -31,6 +32,7 @@ export function createCasesSection(kit: ClientKit) {
     qaConfirm,
     startTestModeAiTask,
     buildWebScriptFromCaseAiTask,
+    buildBatchWebScriptsAiTask,
     navigateWorkbench,
     nowText,
   } = kit
@@ -42,7 +44,27 @@ export function createCasesSection(kit: ClientKit) {
     const [sort, setSort] = useState<QaSortState | null>(null)
     const [detailCaseId, setDetailCaseId] = useState<string | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
+    const [batchModalOpen, setBatchModalOpen] = useState(false)
+    const [batchMode, setBatchMode] = useState<'picked' | 'doc'>('picked')
+    const [batchDocId, setBatchDocId] = useState('')
+    const [batchExcluded, setBatchExcluded] = useState<Record<string, boolean>>({})
+    const [batchDrawerOpen, setBatchDrawerOpen] = useState(false)
+    const [batchRetryPicked, setBatchRetryPicked] = useState<Record<string, boolean>>({})
+    const [batchBusy, setBatchBusy] = useState(false)
     const list = useLoad<{ items: CaseItem[] }>(() => call('/qa/api/cases'), [])
+    const docs = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/qa/api/docs'), [])
+    const testpoints = useLoad<{ items: Array<{ id: string; docId?: string | null }> }>(() => call('/qa/api/testpoints?limit=500'), [])
+    const batches = useLoad<{
+      items: Array<{
+        id: string
+        name: string
+        docId?: string | null
+        status: 'active' | 'finished'
+        createdAt: string
+        counts: { total: number; generated: number; pending: number; unlinked: number }
+        entries: Array<{ caseId: string; title: string; webScriptId: string | null; state: 'generated' | 'pending' | 'unlinked' }>
+      }>
+    }>(() => call('/qa/api/automation-batches'), [])
     const webScripts = useLoad<{ items: Array<{ id: string; name: string; sourceCaseId?: string | null; lastRunId?: string | null }> }>(
       () => call('/qa/api/webscripts?limit=200'),
       [],
@@ -140,6 +162,40 @@ export function createCasesSection(kit: ClientKit) {
     }
 
     const rawItems = list.data?.items ?? []
+    const tpDocMap = new Map((testpoints.data?.items ?? []).map((tp) => [tp.id, tp.docId ?? null]))
+    const pickedCaseIds = Object.keys(picked).filter((id) => picked[id])
+    const docMatchedCases = batchDocId
+      ? rawItems.filter((c) => c.status === 'confirmed' && c.testPointId && tpDocMap.get(c.testPointId) === batchDocId)
+      : []
+    const batchTargetCases =
+      batchMode === 'picked'
+        ? rawItems.filter((c) => picked[c.id] === true && c.status === 'confirmed')
+        : docMatchedCases.filter((c) => !batchExcluded[c.id])
+
+    const startBatchGenerate = async (targetCases: CaseItem[], batchName: string, docId: string | null): Promise<void> => {
+      if (targetCases.length === 0 || batchBusy) return
+      setBatchBusy(true)
+      setError(null)
+      try {
+        const res = await call('/qa/api/automation-batches', {
+          method: 'POST',
+          body: JSON.stringify({ name: batchName, docId, caseIds: targetCases.map((c) => c.id) }),
+        })
+        setBatchModalOpen(false)
+        setPicked({})
+        batches.reload()
+        await startTestModeAiTask(buildBatchWebScriptsAiTask(res.item, targetCases))
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setBatchBusy(false)
+      }
+    }
+
+    const finishBatch = async (id: string): Promise<void> => {
+      await call(`/qa/api/automation-batches/${encodeURIComponent(id)}/finish`, { method: 'POST' })
+      batches.reload()
+    }
     const kw = searchQuery.trim().toLowerCase()
     const items = sortClientItems(
       rawItems
@@ -170,6 +226,8 @@ export function createCasesSection(kit: ClientKit) {
             'div',
             { className: 'qa-row', style: { gap: 6 } },
             Object.values(picked).some(Boolean) ? h('button', { className: 'qa-btn', onClick: () => { void bulkUpdate('confirmed') } }, `批量确认（${Object.values(picked).filter(Boolean).length}）`) : null,
+            h('button', { className: 'qa-btn', onClick: () => { setBatchMode(pickedCaseIds.length > 0 ? 'picked' : 'doc'); setBatchExcluded({}); setBatchModalOpen(true) } }, '批量生成 Web'),
+            h('button', { className: 'qa-btn', onClick: () => { batches.reload(); setBatchDrawerOpen(true) } }, `批次进度（${(batches.data?.items ?? []).length}）`),
             h('button', { className: `qa-btn${openForm ? '' : ' qa-btn-primary'}`, onClick: () => setOpenForm((v) => !v) }, openForm ? '收起' : '新建用例'),
           ),
         ),
@@ -355,6 +413,158 @@ export function createCasesSection(kit: ClientKit) {
           )
         : null,
       openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null), onRunChange: () => detailRuns.reload() }) : null,
+      batchModalOpen
+        ? h(
+            QaModal,
+            {
+              title: '批量生成 Web 自动化脚本',
+              description: '将按顺序在单个测试模式会话中逐条生成，用例较多时预计耗时较长；仅包含「已确认」用例。',
+              onClose: () => setBatchModalOpen(false),
+              footer: h(
+                React.Fragment,
+                null,
+                h(QaButton, { onClick: () => setBatchModalOpen(false) }, '取消'),
+                h(
+                  QaButton,
+                  {
+                    variant: 'primary',
+                    disabled: batchTargetCases.length === 0 || batchBusy,
+                    onClick: () => {
+                      const docObj = (docs.data?.items ?? []).find((d) => d.id === batchDocId)
+                      const bName = batchMode === 'doc' && docObj ? `需求 ${docObj.title.slice(0, 24)}` : `勾选 ${batchTargetCases.length} 条用例`
+                      void startBatchGenerate(batchTargetCases, bName, batchMode === 'doc' ? batchDocId || null : null)
+                    },
+                  },
+                  batchBusy ? '创建中…' : `发起批量生成（${batchTargetCases.length} 条）`,
+                ),
+              ),
+            },
+            h(QaSeg, {
+              value: batchMode,
+              onChange: (v: string) => setBatchMode(v === 'doc' ? 'doc' : 'picked'),
+              options: [
+                { value: 'picked', label: `按勾选用例（${rawItems.filter((c) => picked[c.id] && c.status === 'confirmed').length}）` },
+                { value: 'doc', label: '按需求名称' },
+              ],
+            }),
+            batchMode === 'doc'
+              ? h(
+                  'div',
+                  { className: 'qa-stack', style: { marginTop: 10 } },
+                  h(
+                    QaSelect,
+                    {
+                      className: 'qa-select',
+                      value: batchDocId,
+                      'aria-label': '选择需求文档',
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setBatchDocId(e.target.value); setBatchExcluded({}) },
+                    },
+                    h('option', { value: '' }, '请选择需求文档…'),
+                    (docs.data?.items ?? []).map((d) => h('option', { key: d.id, value: d.id }, `${d.id} ${d.title}`)),
+                  ),
+                  batchDocId
+                    ? docMatchedCases.length === 0
+                      ? h('div', { className: 'qa-hint' }, '该需求下暂无已确认用例。')
+                      : h(
+                          'div',
+                          { className: 'qa-stack', style: { maxHeight: 180, overflowY: 'auto' } },
+                          h('div', { className: 'qa-hint' }, `命中 ${docMatchedCases.length} 条已确认用例（已选 ${batchTargetCases.length} 条）：`),
+                          docMatchedCases.map((c) =>
+                            h(
+                              'label',
+                              { key: c.id, className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                              h('input', {
+                                type: 'checkbox',
+                                checked: !batchExcluded[c.id],
+                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                  setBatchExcluded((prev) => ({ ...prev, [c.id]: !e.target.checked })),
+                              }),
+                              h('span', { className: 'qa-mono' }, c.id),
+                              h('span', { className: 'qa-hint' }, c.title),
+                            ),
+                          ),
+                        )
+                    : null,
+                )
+              : h('div', { className: 'qa-hint', style: { marginTop: 10 } }, batchTargetCases.length > 0 ? `已选 ${batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
+          )
+        : null,
+      batchDrawerOpen
+        ? h(
+            Drawer,
+            {
+              title: 'Web 自动化批量生成批次',
+              subtitle: '进度按「是否出现新关联脚本」实时判定；可结束批次并对未生成项发起重试。',
+              wide: true,
+              onClose: () => setBatchDrawerOpen(false),
+            },
+            (batches.data?.items ?? []).length === 0
+              ? h(Empty, { text: '暂无批量生成批次', hint: '勾选已确认用例后点「批量生成 Web」即可创建批次。' })
+              : h(
+                  'div',
+                  { className: 'qa-stack' },
+                  (batches.data?.items ?? []).map((b) => {
+                    const retryIds = b.entries.filter((e) => e.state !== 'generated' && batchRetryPicked[e.caseId]).map((e) => e.caseId)
+                    return h(
+                      DrawerSection,
+                      { key: b.id, title: `${b.id} · ${b.name}（${b.status === 'finished' ? '已结束' : '进行中'}）` },
+                      h('div', { className: 'qa-hint' }, `已生成 ${b.counts.generated} / 待生成 ${b.counts.pending} / 未生成 ${b.counts.unlinked}（共 ${b.counts.total} 条）`),
+                      h(
+                        'div',
+                        { className: 'qa-row', style: { gap: 6, marginTop: 6 } },
+                        b.status === 'active'
+                          ? h(QaButton, { size: 'sm', onClick: () => { void finishBatch(b.id) } }, '结束批次')
+                          : null,
+                        retryIds.length > 0
+                          ? h(
+                              QaButton,
+                              {
+                                size: 'sm',
+                                variant: 'primary',
+                                onClick: () => {
+                                  const targets = rawItems.filter((c) => retryIds.includes(c.id))
+                                  setBatchRetryPicked({})
+                                  void startBatchGenerate(targets, `重试 ${b.id}`, b.docId ?? null)
+                                },
+                              },
+                              `重试选中（${retryIds.length}）`,
+                            )
+                          : null,
+                      ),
+                      h(
+                        'div',
+                        { className: 'qa-stack', style: { marginTop: 8, maxHeight: 200, overflowY: 'auto' } },
+                        b.entries.map((entry) =>
+                          h(
+                            'div',
+                            { key: entry.caseId, className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            h(
+                              'label',
+                              { className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: entry.state !== 'generated' ? 'pointer' : 'default' } },
+                              entry.state !== 'generated'
+                                ? h('input', {
+                                    type: 'checkbox',
+                                    checked: batchRetryPicked[entry.caseId] === true,
+                                    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                      setBatchRetryPicked((prev) => ({ ...prev, [entry.caseId]: e.target.checked })),
+                                  })
+                                : null,
+                              h('span', { className: 'qa-mono' }, entry.caseId),
+                              h('span', { className: 'qa-hint' }, entry.title),
+                            ),
+                            h(
+                              'span',
+                              { className: 'qa-mono' },
+                              entry.state === 'generated' ? `已生成 ${entry.webScriptId}` : entry.state === 'pending' ? '待生成' : '未生成',
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  }),
+                ),
+          )
+        : null,
     )
   }
 

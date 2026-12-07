@@ -266,6 +266,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       headless: input.data.headless ?? true,
       lastRunId: null,
       sourceCaseId,
+      batchId: input.data.batchId ?? null,
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',
@@ -517,6 +518,86 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
     await writeRunLog(webArtifactRoot, runId, { ...run, projectId: activeProjectId }).catch(() => undefined)
     send(res, 200, { ok: true, run, result: outcome })
+    return true
+  }
+
+  /* ---------------- 批量生成 Web 自动化批次（#188） ---------------- */
+
+  const batchesTable = tableOf<import('../../shared/entities.js').AutomationBatch>('automationbatches')
+
+  if (method === 'GET' && path === '/qa/api/automation-batches') {
+    const allBatches = (await collect(batchesTable)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const allScripts = await collect(webscripts)
+    const allCases = await collect(tableOf<import('../../shared/entities.js').TestCase>('cases'))
+    const caseById = new Map(allCases.map((c) => [c.id, c]))
+    const scriptById = new Map(allScripts.map((s) => [s.id, s]))
+    const items = allBatches.map((batch) => {
+      const entries = batch.caseIds.map((cid) => {
+        const tc = caseById.get(cid)
+        const linkedScript = tc?.webScriptId ? scriptById.get(tc.webScriptId) : undefined
+        const isGenerated = Boolean(
+          linkedScript && (linkedScript.batchId === batch.id || linkedScript.createdAt >= batch.createdAt),
+        )
+        const state: 'generated' | 'pending' | 'unlinked' = isGenerated
+          ? 'generated'
+          : batch.status === 'finished'
+            ? 'unlinked'
+            : 'pending'
+        return {
+          caseId: cid,
+          title: tc?.title ?? cid,
+          webScriptId: isGenerated ? linkedScript!.id : null,
+          state,
+        }
+      })
+      const counts = {
+        total: entries.length,
+        generated: entries.filter((e) => e.state === 'generated').length,
+        pending: entries.filter((e) => e.state === 'pending').length,
+        unlinked: entries.filter((e) => e.state === 'unlinked').length,
+      }
+      return { ...batch, entries, counts }
+    })
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && path === '/qa/api/automation-batches') {
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const name = typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : ''
+    const docId = typeof raw?.docId === 'string' && /^DOC-\d{3,}$/.test(raw.docId) ? raw.docId : null
+    const rawIds = Array.isArray(raw?.caseIds) ? raw.caseIds.filter((x): x is string => typeof x === 'string' && /^CASE-\d{3,}$/.test(x)) : []
+    const caseIds = Array.from(new Set(rawIds))
+    if (!name || caseIds.length === 0) throw new HttpError(422, '缺少批次名称或目标用例列表 caseIds')
+    const casesTable = tableOf<import('../../shared/entities.js').TestCase>('cases')
+    for (const cid of caseIds) {
+      if (!(await casesTable.get(cid))) throw new HttpError(404, `用例不存在：${cid}`)
+    }
+    const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'abatch')
+    const at = nowIso()
+    const item: import('../../shared/entities.js').AutomationBatch = {
+      id,
+      projectId: activeProjectId,
+      name,
+      docId,
+      caseIds,
+      status: 'active',
+      createdAt: at,
+      updatedAt: at,
+      createdBy: 'human',
+    }
+    await batchesTable.put(id, item)
+    send(res, 201, { ok: true, item })
+    return true
+  }
+
+  if (method === 'POST' && /^\/qa\/api\/automation-batches\/[^/]+\/finish$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/qa/api/automation-batches/'.length, -'/finish'.length))
+    const existing = await batchesTable.get(id)
+    if (!existing) throw new HttpError(404, `批次不存在：${id}`)
+    const updated = { ...existing, status: 'finished' as const, updatedAt: nowIso() }
+    await batchesTable.put(id, updated)
+    send(res, 200, { ok: true, item: updated })
     return true
   }
 

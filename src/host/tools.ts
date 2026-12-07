@@ -1400,6 +1400,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
           source: { type: 'string', description: 'Playwright 脚本代码' },
           headless: { type: 'boolean', description: '是否无头执行，默认 true' },
           sourceCaseId: { type: 'string', description: '可选：来源功能用例编号（CASE-###）' },
+          batchId: { type: 'string', description: '可选：来源批量生成批次编号（ABATCH-###）' },
           rebind: { type: 'boolean', description: '可选：用例已关联脚本时是否改绑为新脚本' },
         },
         required: ['name', 'source'],
@@ -1412,6 +1413,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const sourceCaseId = readOptionalString(args.sourceCaseId)
+        const batchId = readOptionalString(args.batchId)
         const body = await request('/qa/api/webscripts', {
           method: 'POST',
           body: JSON.stringify({
@@ -1420,6 +1422,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
             source: readString(args.source, 'source'),
             headless: typeof args.headless === 'boolean' ? args.headless : true,
             ...(sourceCaseId ? { sourceCaseId } : {}),
+            ...(batchId ? { batchId } : {}),
             ...(typeof args.rebind === 'boolean' ? { rebind: args.rebind } : {}),
           }),
         })

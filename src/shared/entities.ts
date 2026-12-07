@@ -116,6 +116,7 @@ export const projectSchema = z.object({
     aigen: z.number().int().nonnegative().default(0),
     aicall: z.number().int().nonnegative().default(0),
     view: z.number().int().nonnegative().default(0),
+    abatch: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -532,6 +533,8 @@ export const webScriptSchema = z.object({
   lastRunId: z.string().nullable().default(null),
   /** 来源功能用例（CASE-###，#187）。 */
   sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  /** 来源批量生成批次（ABATCH-###，#188）。 */
+  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
   ...meta,
 })
 
@@ -541,6 +544,7 @@ export const webScriptCreate = z.object({
   source: z.string().min(1).max(200_000),
   headless: z.boolean().optional(),
   sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
   rebind: z.boolean().optional(),
 })
 
@@ -2022,13 +2026,26 @@ export const listViewSchema = z.object({
 })
 export type ListViewRecord = z.infer<typeof listViewSchema>
 
+export const automationBatchSchema = z.object({
+  id: z.string().regex(/^ABATCH-\d{3,}$/),
+  projectId: z.string().default('PROJ-001'),
+  name: z.string().trim().min(1).max(120),
+  docId: z.string().regex(/^DOC-\d{3,}$/).nullable().default(null),
+  caseIds: z.array(z.string().regex(/^CASE-\d{3,}$/)).min(1),
+  status: z.enum(['active', 'finished']).default('active'),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  createdBy: z.enum(['human', 'ai']).default('human'),
+})
+export type AutomationBatch = z.infer<typeof automationBatchSchema>
+
 export const ID_WIDTH = 3
 
 export function formatId(
   prefix:
     | 'PROJ' | 'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN'
     | 'RUN' | 'BUG' | 'WEB' | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW'
-    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW',
+    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH',
   n: number): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
 }

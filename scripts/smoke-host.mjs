@@ -3855,6 +3855,19 @@ const reboundCase = caseAfterRebind.body.items.find((c) => c.id === funcCase.bod
 expect(reboundCase?.webScriptId === webLinkRebind.body.item.id, '#187 用例应指向新脚本')
 console.log(`- #187: link=${webLink1.body.item.id} conflict=409 rebind=${webLinkRebind.body.item.id}`)
 
+// #188：批量生成 Web 脚本批次、进度判定与结束批次
+const batchCreate = await api('/qa/api/automation-batches', {
+  method: 'POST',
+  body: JSON.stringify({ name: '回归批次1', docId: doc.body.item.id, caseIds: [funcCase.body.item.id] }),
+})
+expect(batchCreate.status === 201 && batchCreate.body.item.id.startsWith('ABATCH-'), '#188 应创建批次')
+const batchList1 = await api('/qa/api/automation-batches')
+const batchEntry1 = batchList1.body.items.find((b) => b.id === batchCreate.body.item.id)
+expect(batchEntry1 && batchEntry1.counts.total === 1, '#188 批次计数应准确')
+const batchFinish = await api(`/qa/api/automation-batches/${batchCreate.body.item.id}/finish`, { method: 'POST' })
+expect(batchFinish.status === 200 && batchFinish.body.item.status === 'finished', '#188 结束批次应返回 finished')
+console.log(`- #188: batch=${batchCreate.body.item.id} generated=${batchEntry1.counts.generated} finish=ok`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

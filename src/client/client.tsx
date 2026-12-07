@@ -1125,6 +1125,7 @@ window.__ModuleLoader__.load({
       buildPerfScenarioAiTask,
       buildWebScriptAiTask,
       buildWebScriptFromCaseAiTask,
+      buildBatchWebScriptsAiTask,
       buildInterfaceAiTask,
       buildScenarioAiTask,
       buildSourceAiTask,
@@ -2091,6 +2092,7 @@ window.__ModuleLoader__.load({
       buildFailureTriageAiTask,
       buildSourceAiTask,
       buildWebScriptFromCaseAiTask,
+      buildBatchWebScriptsAiTask,
     })
 
     const PAGE_RENDERERS: Record<string, () => JSX.Element> = {

@@ -113,6 +113,36 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     }
   }
 
+  /** 构造批量生成 Web Playwright 脚本的 AI 任务（单会话顺序生成，#188）。 */
+  function buildBatchWebScriptsAiTask(
+    batch: { id: string; name: string; docId?: string | null },
+    cases: Array<{ id: string; title: string; steps?: string[]; moduleId?: string | null; webScriptId?: string | null }>,
+  ): AiSessionTask {
+    const listText = cases
+      .map((c, idx) => {
+        const steps = (c.steps ?? []).slice(0, 6).join('；') || '无步骤'
+        return `${idx + 1}. ${c.id}｜${c.title}${c.moduleId ? `｜模块 ${c.moduleId}` : ''}${c.webScriptId ? `｜已有脚本 ${c.webScriptId}（需传 rebind: true）` : ''}\n   步骤：${steps}`
+      })
+      .join('\n')
+    return {
+      title: `请为批次 ${batch.id}（${batch.name}）顺序生成 ${cases.length} 条 Web 自动化（Playwright）脚本：`,
+      skill: 'qa-web-automation',
+      instruction: [
+        '请依据 `qa-web-automation` 技能按顺序逐条处理以下用例（不要并发，依次生成并保存）：',
+        '',
+        `1. **保存与批次关联**：每条用例调用 \`qa_create_web_case\` 时务必传入 \`sourceCaseId\` 与 \`batchId: "${batch.id}"\`（若用例已有旧脚本则同时传 \`rebind: true\`）。`,
+        '2. **顺序执行**：将按顺序逐条生成，用例较多时预计耗时较长；若某条缺少目标 URL 等关键信息，请明确标注并继续下一条。',
+      ].join('\n'),
+      context: [
+        `- 批次编号：${batch.id}（${batch.name}）`,
+        batch.docId ? `- 来源需求文档：${batch.docId}` : '',
+        `- 目标用例（共 ${cases.length} 条）：\n${listText}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    }
+  }
+
   /** 构造从功能用例生成 Web Playwright 脚本的 AI 任务（#187）。 */
   function buildWebScriptFromCaseAiTask(item: {
     id: string
@@ -460,6 +490,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     buildPerfScenarioAiTask,
     buildWebScriptAiTask,
     buildWebScriptFromCaseAiTask,
+    buildBatchWebScriptsAiTask,
     buildInterfaceAiTask,
     buildScenarioAiTask,
     buildSourceAiTask,
