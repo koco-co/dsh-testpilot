@@ -150,6 +150,14 @@ import { AndroidAvdsError } from "../android/avds.js"
 import { AndroidSessionsError } from "../android/sessions.js"
 import { AndroidRemoteError, type AndroidInput, type AndroidKeyName } from "../android/remote.js"
 import { AndroidAppsError } from "../android/apps.js"
+import {
+  getAppiumStatus,
+  probeAppiumUrl,
+  runAppScriptProcess,
+  startAppiumInstall,
+  startAppiumServer,
+  stopAppiumServer,
+} from "../android/appium.js"
 import { artifactsRoot, prepareArtifactDir, probeWritableDir } from "../web.js"
 import { resolveActiveProjectId } from "../core/storage.js"
 
@@ -188,6 +196,39 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     getAndroidAvds, getAndroidSessions, getAndroidRemote, getAndroidStream, getAndroidApps, readAndroidDefaultAvd,
     saveAndroidDefaultAvd, clearAndroidDefaultAvd, recordGenerated, describeGeneration,
   } = rc.services
+
+  /* ---------------- APP 自动化：Appium 托管安装与服务（#165） ---------------- */
+
+  if (method === 'GET' && path === '/qa/api/app/appium/status') {
+    const status = await getAppiumStatus()
+    send(res, 200, { ok: true, status })
+    return true
+  }
+
+  if (method === 'POST' && path === '/qa/api/app/appium/install') {
+    const job = await startAppiumInstall()
+    send(res, 202, { ok: true, job })
+    return true
+  }
+
+  if (method === 'POST' && path === '/qa/api/app/appium/start') {
+    const body = (await readJson(req).catch(() => ({}))) as { port?: unknown }
+    const port = typeof body.port === 'number' && body.port >= 1024 && body.port <= 65535 ? Math.floor(body.port) : 4723
+    try {
+      const tc = await getAndroidToolchain().probe().catch(() => null)
+      const status = await startAppiumServer(port, undefined, tc?.sdk?.root ?? null)
+      send(res, 200, { ok: true, status })
+      return true
+    } catch (err) {
+      throw new HttpError(422, err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  if (method === 'POST' && path === '/qa/api/app/appium/stop') {
+    const status = await stopAppiumServer()
+    send(res, 200, { ok: true, status })
+    return true
+  }
 
   /* ---------------- APP 自动化：Android 运行环境（#108） ---------------- */
 
@@ -694,6 +735,124 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       throw new HttpError(404, '未知的 APP 脚本路由')
+    }
+  }
+
+  {
+    const appRunMatch = /^\/qa\/api\/appscripts\/([^/]+)\/run$/.exec(path)
+    if (appRunMatch && method === 'POST') {
+      const scriptId = decodeURIComponent(appRunMatch[1])
+      const table = tableOf<AppScript>('appscripts')
+      const existing = (await table.get(scriptId)) ?? null
+      if (!existing) throw new HttpError(404, `APP 脚本不存在：${scriptId}`)
+      if (!existing.source.trim()) throw new HttpError(422, 'APP 脚本内容为空，请先编写脚本后再运行')
+
+      const body = (await readJson(req).catch(() => ({}))) as {
+        deviceId?: unknown
+        appiumUrl?: unknown
+        timeoutMs?: unknown
+        variables?: unknown
+        appPackage?: unknown
+        appActivity?: unknown
+      }
+      const appiumUrl = typeof body.appiumUrl === 'string' && body.appiumUrl.trim() ? body.appiumUrl.trim() : 'http://127.0.0.1:4723'
+      const probe = await probeAppiumUrl(appiumUrl)
+      if (!probe.reachable) {
+        throw new HttpError(
+          422,
+          `Appium 服务未启动或不可达（${appiumUrl}），请先在「APP 自动化 → 环境与模拟」点击「一键安装 Appium」并启动服务。`,
+        )
+      }
+
+      let deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : ''
+      if (!deviceId) {
+        for await (const [, dev] of tableOf<DeviceRecord>('devices').entries()) {
+          if (dev.status === 'online' && dev.serial.trim()) {
+            deviceId = dev.serial.trim()
+            break
+          }
+        }
+      }
+      if (!deviceId) {
+        throw new HttpError(422, '未检测到在线设备或运行中的模拟器，请先连接设备或启动模拟器。')
+      }
+
+      if (!ctx.subprocess?.spawn) throw new HttpError(503, '当前宿主未提供子进程执行服务')
+
+      const runId = await nextEntityId(store, DEFAULT_PROJECT_ID, 'run')
+      const startedAt = nowIso()
+      const { root: appArtifactRoot } = await resolveArtifactPaths(activeProjectId)
+      const variables =
+        body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
+          ? Object.fromEntries(Object.entries(body.variables as Record<string, unknown>).map(([k, v]) => [k, String(v ?? '')]))
+          : {}
+      const appPackage = typeof body.appPackage === 'string' && body.appPackage.trim() ? body.appPackage.trim() : undefined
+      const appActivity = typeof body.appActivity === 'string' && body.appActivity.trim() ? body.appActivity.trim() : undefined
+
+      const outcome = await runAppScriptProcess({
+        script: existing.source,
+        appiumUrl,
+        deviceId,
+        capabilities: {
+          ...(appPackage ? { 'appium:appPackage': appPackage } : {}),
+          ...(appActivity ? { 'appium:appActivity': appActivity } : {}),
+        },
+        timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
+        variables,
+        runId,
+        spawn: ctx.subprocess.spawn.bind(ctx.subprocess) as unknown as Parameters<typeof runAppScriptProcess>[0]['spawn'],
+        resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command) as unknown as string | null,
+        artifactsRoot: appArtifactRoot,
+      })
+
+      const finishedAt = nowIso()
+      const finalRun: Run = {
+        id: runId,
+        projectId: activeProjectId,
+        kind: 'app',
+        artifactsDir: appArtifactRoot,
+        interfaceId: null,
+        environmentId: null,
+        sourceCaseId: null,
+        app: {
+          deviceId,
+          appiumUrl,
+          scriptId: existing.id,
+          ...(appPackage ? { appPackage } : {}),
+          ...(appActivity ? { appActivity } : {}),
+        },
+        request: { method: 'POST', url: `app://${existing.id}`, headers: {}, body: null },
+        response: null,
+        assertions: [],
+        extracted: {},
+        steps: outcome.steps.map((step, index) => ({
+          index,
+          nodeId: `N${index + 1}`,
+          name: step.name,
+          kind: 'app' as const,
+          status: step.status,
+          statusCode: null,
+          ms: step.ms,
+          assertions: [],
+          extracted: {},
+          error: step.error,
+        })),
+        artifacts: outcome.artifacts,
+        defectId: null,
+        analysis: null,
+        status: outcome.status,
+        error: outcome.error,
+        startedAt,
+        finishedAt,
+        createdAt: startedAt,
+        updatedAt: finishedAt,
+        createdBy: 'human',
+      }
+      await runs.put(runId, finalRun)
+      await table.put(existing.id, { ...existing, lastRunId: runId, meta: { ...existing.meta, updatedAt: finishedAt } })
+      await writeAudit('app.execute', existing.id, `设备=${deviceId} 状态=${finalRun.status} 运行=${runId}`).catch(() => undefined)
+      send(res, 200, { ok: true, run: finalRun })
+      return true
     }
   }
 

@@ -20,6 +20,7 @@ import {
   type AndroidSessionView,
   type AndroidSystemImageView,
   type AndroidToolchainView,
+  type AppiumStatusView,
   type DeviceItem,
   type EnvironmentItem,
 } from './types.js'
@@ -313,6 +314,42 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const [avdNotice, setAvdNotice] = useState('')
     const [avdRenameTarget, setAvdRenameTarget] = useState<AndroidAvdView | null>(null)
     const [avdRenameName, setAvdRenameName] = useState('')
+
+    // #165：Appium 一键下载安装与服务启停。
+    const appium = useLoad<{ status: AppiumStatusView }>(() => call('/qa/api/app/appium/status'), [])
+    const appiumInfo = appium.data?.status ?? null
+    const [appiumBusy, setAppiumBusy] = useState(false)
+    const [appiumError, setAppiumError] = useState('')
+    useEffect(() => {
+      if (appiumInfo?.installJob.status !== 'installing') return
+      const timer = window.setInterval(() => { appium.reload() }, 2000)
+      return () => window.clearInterval(timer)
+    }, [appiumInfo?.installJob.status])
+    const installAppium = async (): Promise<void> => {
+      setAppiumError('')
+      setAppiumBusy(true)
+      try {
+        await call('/qa/api/app/appium/install', { method: 'POST', body: '{}' })
+        appium.reload()
+      } catch (err) {
+        setAppiumError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setAppiumBusy(false)
+      }
+    }
+    const toggleAppiumServer = async (): Promise<void> => {
+      setAppiumError('')
+      setAppiumBusy(true)
+      try {
+        const endpoint = appiumInfo?.serverRunning ? '/qa/api/app/appium/stop' : '/qa/api/app/appium/start'
+        await call(endpoint, { method: 'POST', body: '{}' })
+        appium.reload()
+      } catch (err) {
+        setAppiumError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setAppiumBusy(false)
+      }
+    }
 
     // #111：AVD 启动/停止会话（任务进度、adb 连接状态、启动日志）。
     const sessions = useLoad<{ sessions: AndroidSessionView[] }>(() => call('/qa/api/android/sessions'), [])
@@ -798,7 +835,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         actions: h(
           'div',
           { className: 'qa-table-actions' },
-          h(QaButton, { onClick: () => { toolchain.reload(); envs.reload(); devices.reload() } }, '刷新'),
+          h(QaButton, { onClick: () => { toolchain.reload(); envs.reload(); devices.reload(); appium.reload() } }, '刷新'),
           h(QaNavButton, { moduleId: 'api', pageId: 'environments' }, '去环境管理'),
           h(QaNavButton, { moduleId: 'app', pageId: 'devices' }, '去设备管理'),
         ),
@@ -962,6 +999,74 @@ export function createAppSimulatorSection(kit: ClientKit) {
               apkUninstalling ? '卸载中…' : '卸载应用',
             ),
           ),
+        ),
+      ),
+      h(
+        'div',
+        { className: 'qa-panel', 'data-testid': 'appium-engine-panel' },
+        h(
+          'div',
+          { className: 'qa-panel-head' },
+          h('h3', null, 'Appium 执行引擎'),
+          h('span', { className: 'qa-hint' }, appiumInfo ? `托管目录：${appiumInfo.managedDir} · 服务地址：${appiumInfo.serverUrl}` : '正在探测 Appium 安装与服务状态…'),
+        ),
+        h(
+          'div',
+          { className: 'qa-stack', style: { padding: '12px 16px' } },
+          appiumError ? h(ErrorBanner, { error: appiumError }) : null,
+          appiumInfo?.installJob.status === 'error' && appiumInfo.installJob.error
+            ? h(ErrorBanner, { error: appiumInfo.installJob.error })
+            : null,
+          h(
+            'div',
+            { className: 'qa-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'center' } },
+            h(
+              'span',
+              { className: 'qa-badge ' + (appiumInfo?.installed ? 'qa-badge-confirmed' : 'qa-badge-draft') },
+              appiumInfo?.installed ? 'Appium 已安装' : 'Appium 未安装',
+            ),
+            h(
+              'span',
+              { className: 'qa-badge ' + (appiumInfo?.uiautomator2Installed ? 'qa-badge-confirmed' : 'qa-badge-draft') },
+              appiumInfo?.uiautomator2Installed ? 'UiAutomator2 已就绪' : 'UiAutomator2 未安装',
+            ),
+            h(
+              'span',
+              { className: 'qa-badge ' + (appiumInfo?.serverRunning ? 'qa-badge-confirmed' : 'qa-badge-draft') },
+              appiumInfo?.serverRunning ? `服务运行中（${appiumInfo.serverUrl}）` : '服务未启动',
+            ),
+            h(
+              QaButton,
+              {
+                size: 'sm',
+                variant: appiumInfo?.installed ? 'secondary' : 'primary',
+                disabled: appiumBusy || appiumInfo?.installJob.status === 'installing',
+                onClick: () => { void installAppium() },
+              },
+              appiumInfo?.installJob.status === 'installing'
+                ? '正在下载安装 Appium…'
+                : appiumInfo?.installed
+                  ? '重新安装 / 更新 Appium'
+                  : '一键安装 Appium',
+            ),
+            h(
+              QaButton,
+              {
+                size: 'sm',
+                variant: appiumInfo?.serverRunning ? 'secondary' : 'primary',
+                disabled: appiumBusy || !appiumInfo?.installed || appiumInfo?.installJob.status === 'installing',
+                onClick: () => { void toggleAppiumServer() },
+              },
+              appiumInfo?.serverRunning ? '停止服务' : '启动服务',
+            ),
+          ),
+          appiumInfo?.installJob.status === 'installing'
+            ? h(
+                'div',
+                { className: 'qa-hint' },
+                appiumInfo.installJob.message + (appiumInfo.installJob.logs.length > 0 ? `（${appiumInfo.installJob.logs[appiumInfo.installJob.logs.length - 1]}）` : ''),
+              )
+            : null,
         ),
       ),
       h(

@@ -2883,6 +2883,80 @@ expect(appFlowDeleted.status === 200, 'APP 公共流程删除失败')
 expect((await api('/qa/api/appflows')).body.items.length === 0, 'APP 公共流程清理失败')
 console.log(`- v1.14: 公共流程=AFLOW-001 串行套件=${appSuiteCreated.body.item.id} 脚本=${appScriptId} 引用校验=404 执行=422(Appium)`)
 
+// #165：Appium 状态查询 + APP 脚本/串行套件端到端执行（本机 W3C WebDriver 桩）
+{
+  const appiumStatus = await api('/qa/api/app/appium/status')
+  expect(appiumStatus.status === 200 && Boolean(appiumStatus.body.status?.managedDir), 'Appium 状态查询失败')
+  const { createServer } = await import('node:http')
+  const mockWd = createServer((req, res) => {
+    const urlPath = req.url || '/'
+    res.setHeader('content-type', 'application/json')
+    if (req.method === 'GET' && urlPath === '/status') {
+      res.end(JSON.stringify({ value: { ready: true, message: 'mock appium ready' } }))
+      return
+    }
+    if (req.method === 'POST' && urlPath === '/session') {
+      res.end(JSON.stringify({ value: { sessionId: 'mock-session-1', capabilities: {} } }))
+      return
+    }
+    if (req.method === 'POST' && urlPath.endsWith('/element')) {
+      res.end(JSON.stringify({ value: { 'element-6066-11e4-a52e-4f735466cecf': 'el-1' } }))
+      return
+    }
+    if (req.method === 'POST' && urlPath.endsWith('/click')) {
+      res.end(JSON.stringify({ value: null }))
+      return
+    }
+    if (req.method === 'GET' && urlPath.endsWith('/screenshot')) {
+      // 1x1 PNG base64
+      res.end(JSON.stringify({ value: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' }))
+      return
+    }
+    if (req.method === 'DELETE' && urlPath.startsWith('/session/')) {
+      res.end(JSON.stringify({ value: null }))
+      return
+    }
+    res.statusCode = 404
+    res.end(JSON.stringify({ value: { error: 'unknown command', message: urlPath } }))
+  })
+  await new Promise((resolveListen) => mockWd.listen(0, '127.0.0.1', resolveListen))
+  const mockPort = mockWd.address().port
+  const mockAppiumUrl = `http://127.0.0.1:${mockPort}`
+  try {
+    const devCreated = await api('/qa/api/devices', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Mock Android', platform: 'android', serial: 'emulator-5554', status: 'online' }),
+    })
+    expect(devCreated.status === 201, `登记模拟设备失败：${devCreated.status}`)
+    await api(`/qa/api/appscripts/${appScriptId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        source: `export default async function ({ driver, step, assert }) {
+  await step('点击登录', async () => { await driver.$('~login').click() })
+  assert(true, 'ok')
+}`,
+      }),
+    })
+    const appRunRes = await api(`/qa/api/appscripts/${appScriptId}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: mockAppiumUrl }),
+    })
+    expect(appRunRes.status === 200 && appRunRes.body.run?.status === 'passed', `APP 脚本执行应通过，实际 ${appRunRes.status} ${JSON.stringify(appRunRes.body)}`)
+    const pngArtifact = appRunRes.body.run.artifacts.find((a) => a.endsWith('final.png'))
+    expect(appRunRes.body.run.kind === 'app' && Boolean(pngArtifact), 'APP 运行记录应包含截图证据')
+    const shotRes = await fetch(`${base}/qa/api/artifacts/${appRunRes.body.run.id}/${pngArtifact}`, { headers: { 'x-qa-token': token } })
+    expect(shotRes.status === 200, `APP 截图证据读取失败：${shotRes.status}`)
+    const suiteRunRes = await api(`/qa/api/suites/${appSuiteCreated.body.item.id}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: mockAppiumUrl }),
+    })
+    expect(suiteRunRes.status === 200 && suiteRunRes.body.results?.length === 1 && suiteRunRes.body.results[0].status === 'passed', `APP 串行套件执行失败：${JSON.stringify(suiteRunRes.body)}`)
+    console.log(`- #165: Appium 状态=${appiumStatus.status} 单脚本=${appRunRes.body.run.id}(passed) 串行套件=${suiteRunRes.body.results[0].runId}`)
+  } finally {
+    await new Promise((resolveClose) => mockWd.close(resolveClose))
+  }
+}
+
 // v1.15：服务器数据采集（Prometheus 兼容 HTTP 数据源，靶场 /metrics 桩）
 const collectorCreate = await api('/qa/api/perf/collectors', {
   method: 'POST',

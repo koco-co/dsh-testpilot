@@ -141,6 +141,7 @@ const REPORT_KIND_LABEL: Record<string, string> = {
   scenario: '节点流',
   web: 'Web 脚本',
   perf: '压测',
+  app: 'APP 自动化',
 }
 function reportStatusLabel(status: string): string {
   return REPORT_STATUS_LABEL[status] ?? status
@@ -175,6 +176,13 @@ export function buildRunReport(
   ]
   if (webScriptId) {
     meta.push(['执行脚本', `${webScript?.name ?? '（脚本已删除）'}（${webScript?.id ?? webScriptId}）`], ['执行环境', run.environmentId ?? '未指定环境'])
+  }
+  if (run.kind === 'app' && run.app) {
+    meta.push(
+      ['APP 脚本', run.app.scriptId ?? '—'],
+      ['执行设备', run.app.deviceId ?? '—'],
+      ['Appium 地址', run.app.appiumUrl || 'http://127.0.0.1:4723'],
+    )
   }
   if (format === 'json') {
     const content = JSON.stringify(

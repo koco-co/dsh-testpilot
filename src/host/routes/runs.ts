@@ -818,23 +818,50 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(path.slice('/qa/api/suites/'.length, path.length - '/run'.length))
     const suite = (await suites.get(id)) ?? null
     if (!suite) throw new HttpError(404, `测试套件不存在：${id}`)
-    // APP 套件在执行能力接入前直接返回明确原因，不要求环境参数（避免误导为参数错误）。
-    if (suite.kind === 'app') {
-      throw new HttpError(422, 'APP 串行套件自动执行需接入 Appium 与真机/模拟器，当前可维护套件与回归清单。')
-    }
-    const body = (await readJson(req)) as {
+    const body = (await readJson(req).catch(() => ({}))) as {
       environmentId?: unknown
       variables?: unknown
       timeoutMs?: unknown
-    }
-    if (typeof body.environmentId !== 'string' || body.environmentId.length === 0) {
-      throw new HttpError(400, '执行套件需要提供环境 environmentId')
+      deviceId?: unknown
+      appiumUrl?: unknown
     }
     const variables =
       body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
         ? (body.variables as Record<string, string>)
         : undefined
     const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined
+    if (suite.kind === 'app') {
+      if (suite.appScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 APP 用例')
+      const baseOrigin = req.headers.host ? `http://${req.headers.host}` : ''
+      if (!baseOrigin) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
+      const results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> = []
+      for (const scriptId of suite.appScriptIds) {
+        const response = await fetch(`${baseOrigin}/qa/api/appscripts/${encodeURIComponent(scriptId)}/run`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-qa-token': token,
+            ...(suite.projectId ? { 'x-qa-workspace': suite.projectId } : {}),
+          },
+          body: JSON.stringify({
+            deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
+            appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+            variables,
+            timeoutMs,
+          }),
+        })
+        const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
+        if (!response.ok || !data.run) {
+          throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'APP 用例执行失败')
+        }
+        results.push({ scriptId, runId: data.run.id, status: data.run.status, error: data.run.error ?? null })
+      }
+      send(res, 200, { ok: true, suite, results })
+      return true
+    }
+    if (typeof body.environmentId !== 'string' || body.environmentId.length === 0) {
+      throw new HttpError(400, '执行套件需要提供环境 environmentId')
+    }
     if (suite.kind === 'web') {
       if (suite.webScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 Web 用例')
       const results = await runSuiteWebScriptsShared(suite.webScriptIds, body.environmentId, variables, timeoutMs, suite.projectId)

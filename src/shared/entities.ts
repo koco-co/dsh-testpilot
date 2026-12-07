@@ -71,7 +71,7 @@ export const ASSERTION_TYPE = z.enum([
   'lte',
 ])
 export const EXTRACT_FROM = z.enum(['jsonpath', 'regex', 'header'])
-export const RUN_STEP_KIND = z.enum(['request', 'wait', 'web'])
+export const RUN_STEP_KIND = z.enum(['request', 'wait', 'web', 'app'])
 
 const meta = {
   createdAt: z.string().min(1),
@@ -882,7 +882,7 @@ export type AppFlow = z.infer<typeof appFlowSchema>
 export const runSchema = z.object({
   id: z.string().regex(/^RUN-\d{3,}$/),
   projectId: z.string(),
-  kind: z.enum(['debug', 'interface', 'scenario', 'web', 'perf']),
+  kind: z.enum(['debug', 'interface', 'scenario', 'web', 'perf', 'app']),
   interfaceId: z.string().nullable(),
   environmentId: z.string().nullable(),
   /** 来源功能用例快照（CASE-###，#187）。 */
@@ -926,6 +926,16 @@ export const runSchema = z.object({
    */
   artifactsDir: z.string().max(1000).nullable().default(null),
   perf: perfResultSchema.nullable().optional(),
+  app: z
+    .object({
+      deviceId: z.string().nullable().default(null),
+      appiumUrl: z.string().max(300).default(''),
+      scriptId: z.string().regex(/^APP-\d{3,}$/).nullable().default(null),
+      appPackage: z.string().max(200).optional(),
+      appActivity: z.string().max(200).optional(),
+    })
+    .nullable()
+    .optional(),
   /** 一键建缺陷后回填的缺陷编号。 */
   defectId: z.string().regex(/^BUG-\d{3,}$/).nullable().default(null),
   /** AI 失败归因结果（人工触发，仅引用执行证据）。 */

@@ -324,9 +324,21 @@ export function createAppAssetsSection(kit: ClientKit) {
   }
   function AppScriptsPage(): JSX.Element {
     const list = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
     const [formOpen, setFormOpen] = useState(false)
     const [editing, setEditing] = useState<string | null>(null)
     const [viewing, setViewing] = useState<AppScriptItem | null>(null)
+    const [runningTarget, setRunningTarget] = useState<AppScriptItem | null>(null)
+    const [runDeviceId, setRunDeviceId] = useState('')
+    const [runAppiumUrl, setRunAppiumUrl] = useState('http://127.0.0.1:4723')
+    const [runBusy, setRunBusy] = useState(false)
+    const [runResult, setRunResult] = useState<{
+      id: string
+      status: string
+      error: string | null
+      artifacts: string[]
+      steps: Array<{ name: string; status: string; ms: number; error: string | null }>
+    } | null>(null)
     const [name, setName] = useState('')
     const [platform, setPlatform] = useState('android')
     const [description, setDescription] = useState('')
@@ -349,6 +361,36 @@ export function createAppAssetsSection(kit: ClientKit) {
       reset()
       setError(null)
       setFormOpen(true)
+    }
+
+    const openRunModal = (item: AppScriptItem): void => {
+      const online = (devices.data?.items ?? []).find((d) => d.status === 'online' && d.serial)
+      setRunDeviceId(online?.serial ?? '')
+      setError(null)
+      setRunningTarget(item)
+    }
+
+    const executeScript = async (event: React.FormEvent): Promise<void> => {
+      event.preventDefault()
+      if (!runningTarget) return
+      setRunBusy(true)
+      setError(null)
+      try {
+        const res = (await call(`/qa/api/appscripts/${runningTarget.id}/run`, {
+          method: 'POST',
+          body: JSON.stringify({
+            deviceId: runDeviceId.trim() || undefined,
+            appiumUrl: runAppiumUrl.trim() || 'http://127.0.0.1:4723',
+          }),
+        })) as { run: NonNullable<typeof runResult> }
+        setRunningTarget(null)
+        setRunResult(res.run)
+        list.reload()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setRunBusy(false)
+      }
     }
 
     const startEdit = (item: AppScriptItem): void => {
@@ -447,7 +489,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                         { className: 'qa-table-actions' },
                         h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => setViewing(item) }, '查看脚本'),
                         h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => startEdit(item) }, '编辑'),
-                        h('button', { type: 'button', className: 'qa-btn qa-btn-sm', title: '真机自动执行处于实验阶段', disabled: true }, '执行（实验性）'),
+                        h('button', { type: 'button', className: 'qa-btn qa-btn-sm qa-btn-primary', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) }, '执行（实验性）'),
                         h('button', { type: 'button', className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => { void remove(item) } }, '删除'),
                       ),
                     ),
@@ -495,6 +537,80 @@ export function createAppAssetsSection(kit: ClientKit) {
             { title: `${viewing.id} · ${viewing.name}`, subtitle: `${viewing.platform === 'ios' ? 'iOS' : 'Android'} · ${viewing.source.length} 字符`, wide: true, onClose: () => setViewing(null) },
             h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'qa-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--dsw-alias-bg-layer-1,#fafafa)', border: '0.5px solid var(--dsw-alias-border-l2,#dedede)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
             h('div', { className: 'qa-row' }, h(QaButton, { onClick: () => { void navigator.clipboard?.writeText(viewing.source) } }, '复制脚本'), h(QaButton, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
+          )
+        : null,
+      runningTarget
+        ? h(
+            QaModal,
+            {
+              title: `执行 ${runningTarget.id} · ${runningTarget.name}`,
+              description: '通过本机或远程 Appium 服务连接设备执行脚本（需先在「环境与模拟」启动 Appium）。',
+              onClose: () => { if (!runBusy) setRunningTarget(null) },
+            },
+            h(
+              'form',
+              { className: 'qa-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void executeScript(event) } },
+              error ? h(ErrorBanner, { error }) : null,
+              h(
+                'label',
+                null,
+                '目标设备序列号（可选，留空自动选用在线设备）',
+                h('input', {
+                  value: runDeviceId,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setRunDeviceId(event.target.value),
+                  placeholder: '例如 emulator-5554',
+                }),
+              ),
+              h(
+                'label',
+                null,
+                'Appium 服务地址',
+                h('input', {
+                  value: runAppiumUrl,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setRunAppiumUrl(event.target.value),
+                  placeholder: 'http://127.0.0.1:4723',
+                }),
+              ),
+              h(
+                'div',
+                { className: 'qa-form-actions' },
+                h(QaButton, { disabled: runBusy, onClick: () => setRunningTarget(null) }, '取消'),
+                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: runBusy }, runBusy ? '执行中…' : '开始执行'),
+              ),
+            ),
+          )
+        : null,
+      runResult
+        ? h(
+            Drawer,
+            { title: `执行结果 · ${runResult.id}`, subtitle: `状态：${runResult.status}`, wide: true, onClose: () => setRunResult(null) },
+            runResult.error ? h(ErrorBanner, { error: runResult.error }) : null,
+            h(
+              DrawerSection,
+              { title: `步骤明细（${runResult.steps.length}）` },
+              runResult.steps.length === 0
+                ? h('p', { className: 'qa-hint' }, '无步骤记录。')
+                : h(
+                    'div',
+                    { className: 'qa-stack' },
+                    runResult.steps.map((s, idx) =>
+                      h('div', { key: idx, className: 'qa-kv' }, h('span', null, `${idx + 1}. ${s.name}`), h('span', { className: 'qa-hint' }, `${s.status} · ${formatMs(s.ms)}${s.error ? ` · ${s.error}` : ''}`)),
+                    ),
+                  ),
+            ),
+            runResult.artifacts.length > 0
+              ? h(
+                  DrawerSection,
+                  { title: '截图证据' },
+                  h(
+                    'div',
+                    { className: 'qa-stack' },
+                    runResult.artifacts.map((file) =>
+                      h('img', { key: file, src: `/qa/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--dsw-alias-border-l2,#dedede)' } }),
+                    ),
+                  ),
+                )
+              : null,
           )
         : null,
     )
@@ -682,9 +798,15 @@ export function createAppAssetsSection(kit: ClientKit) {
   function AppSuitesPage(): JSX.Element {
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
     const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
     const [formOpen, setFormOpen] = useState(false)
     const [editing, setEditing] = useState<string | null>(null)
     const [viewing, setViewing] = useState<SuiteItem | null>(null)
+    const [runningSuite, setRunningSuite] = useState<SuiteItem | null>(null)
+    const [suiteDeviceId, setSuiteDeviceId] = useState('')
+    const [suiteAppiumUrl, setSuiteAppiumUrl] = useState('http://127.0.0.1:4723')
+    const [suiteRunBusy, setSuiteRunBusy] = useState(false)
+    const [suiteResults, setSuiteResults] = useState<{ suite: SuiteItem; results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> } | null>(null)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [selected, setSelected] = useState<string[]>([])
@@ -708,6 +830,57 @@ export function createAppAssetsSection(kit: ClientKit) {
       reset()
       setError(null)
       setFormOpen(true)
+    }
+
+    const openRunSuite = (item: SuiteItem): void => {
+      const online = (devices.data?.items ?? []).find((d) => d.status === 'online' && d.serial)
+      setSuiteDeviceId(online?.serial ?? '')
+      setError(null)
+      setRunningSuite(item)
+    }
+
+    const executeSuite = async (event: React.FormEvent): Promise<void> => {
+      event.preventDefault()
+      if (!runningSuite) return
+      setSuiteRunBusy(true)
+      setError(null)
+      try {
+        const res = (await call(`/qa/api/suites/${runningSuite.id}/run`, {
+          method: 'POST',
+          body: JSON.stringify({
+            deviceId: suiteDeviceId.trim() || undefined,
+            appiumUrl: suiteAppiumUrl.trim() || 'http://127.0.0.1:4723',
+          }),
+        })) as NonNullable<typeof suiteResults>
+        setRunningSuite(null)
+        setSuiteResults(res)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setSuiteRunBusy(false)
+      }
+    }
+
+    const retryFailedScript = async (scriptId: string): Promise<void> => {
+      if (!suiteResults) return
+      setSuiteRunBusy(true)
+      try {
+        const res = (await call(`/qa/api/appscripts/${scriptId}/run`, {
+          method: 'POST',
+          body: JSON.stringify({
+            deviceId: suiteDeviceId.trim() || undefined,
+            appiumUrl: suiteAppiumUrl.trim() || 'http://127.0.0.1:4723',
+          }),
+        })) as { run: { id: string; status: string; error: string | null } }
+        setSuiteResults({
+          ...suiteResults,
+          results: suiteResults.results.map((r) => (r.scriptId === scriptId ? { scriptId, runId: res.run.id, status: res.run.status, error: res.run.error } : r)),
+        })
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setSuiteRunBusy(false)
+      }
     }
 
     const startEdit = (item: SuiteItem): void => {
@@ -819,12 +992,12 @@ export function createAppAssetsSection(kit: ClientKit) {
                           h(QaButton, { size: 'sm', onClick: () => setViewing(item) }, '查看'),
                           h(QaButton, { size: 'sm', onClick: () => startEdit(item) }, '编辑'),
                           h(QaButton, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void remove(item) } }, '删除'),
-                          h('button', {
-                            type: 'button',
-                            className: 'qa-btn qa-btn-sm',
-                            disabled: true,
-                            title: 'APP 串行套件自动执行处于实验阶段，需接入 Appium 与真机/模拟器后开放',
-                            'aria-label': '执行 APP 串行套件（需接入 Appium 与真机/模拟器后开放）',
+                          h(QaButton, {
+                            size: 'sm',
+                            variant: 'primary',
+                            disabled: item.appScriptIds.length === 0,
+                            title: item.appScriptIds.length === 0 ? '该套件还没有 APP 脚本' : '串行执行套件中的 APP 脚本',
+                            onClick: () => openRunSuite(item),
                           }, '执行（实验性）'),
                         ),
                       ),
@@ -893,6 +1066,53 @@ export function createAppAssetsSection(kit: ClientKit) {
             ),
             h('p', { className: 'qa-hint' }, '真机串行执行需要 Appium 与在线设备，当前版本只保存编排；执行入口在执行能力接入后开放。'),
             h('div', { className: 'qa-row' }, h(QaNavButton, { moduleId: 'app', pageId: 'regressions' }, '查看回归批次'), h(QaButton, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
+          )
+        : null,
+      runningSuite
+        ? h(
+            QaModal,
+            {
+              title: `串行执行 ${runningSuite.id} · ${runningSuite.name}`,
+              description: `将按顺序执行 ${runningSuite.appScriptIds.length} 个 APP 脚本（需先启动 Appium 与在线设备）。`,
+              onClose: () => { if (!suiteRunBusy) setRunningSuite(null) },
+            },
+            h(
+              'form',
+              { className: 'qa-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void executeSuite(event) } },
+              error ? h(ErrorBanner, { error }) : null,
+              h('label', null, '目标设备序列号（可选）', h('input', { value: suiteDeviceId, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteDeviceId(e.target.value), placeholder: '例如 emulator-5554' })),
+              h('label', null, 'Appium 服务地址', h('input', { value: suiteAppiumUrl, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteAppiumUrl(e.target.value), placeholder: 'http://127.0.0.1:4723' })),
+              h('div', { className: 'qa-form-actions' }, h(QaButton, { disabled: suiteRunBusy, onClick: () => setRunningSuite(null) }, '取消'), h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: suiteRunBusy }, suiteRunBusy ? '串行执行中…' : '开始执行')),
+            ),
+          )
+        : null,
+      suiteResults
+        ? h(
+            Drawer,
+            { title: `套件执行结果 · ${suiteResults.suite.id}`, subtitle: `共 ${suiteResults.results.length} 个脚本`, wide: true, onClose: () => setSuiteResults(null) },
+            h(
+              DrawerSection,
+              { title: '逐脚本结果' },
+              h(
+                'div',
+                { className: 'qa-stack' },
+                suiteResults.results.map((r, idx) =>
+                  h(
+                    'div',
+                    { key: r.scriptId, className: 'qa-kv' },
+                    h('span', null, `${idx + 1}. ${r.scriptId} · ${r.runId}`),
+                    h(
+                      'div',
+                      { className: 'qa-row', style: { gap: 8, alignItems: 'center' } },
+                      h('span', { className: 'qa-badge ' + (r.status === 'passed' ? 'qa-badge-confirmed' : 'qa-badge-draft') }, r.status),
+                      r.status !== 'passed'
+                        ? h(QaButton, { size: 'sm', disabled: suiteRunBusy, onClick: () => { void retryFailedScript(r.scriptId) } }, '重试')
+                        : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           )
         : null,
     )

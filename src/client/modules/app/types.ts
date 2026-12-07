@@ -286,6 +286,27 @@ export interface AndroidAppJobView {
   result: AndroidAppInstallResultView | null
 }
 
+export interface AppiumInstallJobView {
+  status: 'idle' | 'installing' | 'ready' | 'error'
+  stage: string
+  message: string
+  logs: string[]
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export interface AppiumStatusView {
+  installed: boolean
+  installPath: string | null
+  managedDir: string
+  uiautomator2Installed: boolean
+  serverRunning: boolean
+  serverUrl: string
+  managedPid: number | null
+  installJob: AppiumInstallJobView
+}
+
 /** 行内校验失败时把焦点移到第一个出错的输入框（原生 HTML5 校验已按红线禁用）。 */
 export function focusField(id: string): void {
   if (typeof document === 'undefined') return

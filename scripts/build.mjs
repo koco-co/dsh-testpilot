@@ -45,6 +45,7 @@ for (const entry of ['index', 'preset-agent']) {
 // runner：独立子进程，CJS 产物（脚本内使用 require 加载用户脚本，且需在 node 下运行）。
 for (const [entry, out] of [
   ['src/runner/web-runner.ts', 'dist/runner/web.cjs'],
+  ['src/runner/app-runner.ts', 'dist/runner/app.cjs'],
   ['src/runner/scenario-script-runner.ts', 'dist/runner/scenario-script.cjs'],
 ]) {
   await build({
