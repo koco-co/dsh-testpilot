@@ -26,6 +26,7 @@ import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunsSection } from './modules/runs.js'
 import type { RunAnalysis, RunAssertion, RunRecord, RunStepResult } from './modules/run-types.js'
 import { createCommandPalette, recordRecentAsset, clearRecentAssets, type CommandPaletteItem, type RecentAssetEntry } from './ui/command-palette.js'
+import { parseHashRoute, buildHashRoute, copyHashLink } from './ui/hash-route.js'
 import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
@@ -2282,6 +2283,43 @@ window.__ModuleLoader__.load({
       // 与渲染同步，供运行详情、功能总览等跨模块入口判断是否展示缺陷相关操作。
       setDefectModuleVisible(settings.modules.defect === true)
       const [crashCleared, setCrashCleared] = useState<Record<string, boolean>>({})
+      const [invalidHashError, setInvalidHashError] = useState<string | null>(null)
+      const hashSyncLockRef = React.useRef(false)
+
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const applyHash = (): void => {
+          const rawHash = window.location.hash
+          if (!rawHash || rawHash === '#') {
+            setInvalidHashError(null)
+            return
+          }
+          const parsed = parseHashRoute(rawHash)
+          if (!parsed) {
+            setInvalidHashError(`链接格式无效：${rawHash}`)
+            return
+          }
+          const targetMod = MODULES.find((m) => m.id === parsed.moduleId)
+          const targetPage = targetMod?.groups.flatMap((g) => g.items).find((p) => p.id === parsed.pageId)
+          if (!targetMod || !targetPage) {
+            setInvalidHashError(`链接已失效：目标页面 ${parsed.moduleId}/${parsed.pageId} 不存在`)
+            return
+          }
+          setInvalidHashError(null)
+          hashSyncLockRef.current = true
+          setActiveModuleId(parsed.moduleId)
+          setActivePageByModule((prev) => ({ ...prev, [parsed.moduleId]: parsed.pageId }))
+          if (parsed.entityId && parsed.moduleId === 'api' && parsed.pageId === 'interfaces') {
+            window.setTimeout(() => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: parsed.entityId }), 80)
+          }
+          window.setTimeout(() => {
+            hashSyncLockRef.current = false
+          }, 0)
+        }
+        applyHash()
+        window.addEventListener('hashchange', applyHash)
+        return () => window.removeEventListener('hashchange', applyHash)
+      }, [])
 
       useEffect(() => {
         if (typeof window === 'undefined') return
@@ -2338,6 +2376,12 @@ window.__ModuleLoader__.load({
           return
         }
         if (currentPage.id !== storedPageId) setActivePageByModule((prev) => ({ ...prev, [module.id]: currentPage.id }))
+        if (typeof window !== 'undefined' && !hashSyncLockRef.current && window.location.hash) {
+          const nextHash = buildHashRoute(module.id, currentPage.id)
+          if (window.location.hash !== nextHash && !window.location.hash.startsWith(`${nextHash}?`)) {
+            window.history.replaceState(null, '', nextHash)
+          }
+        }
       }, [module.id, module.blank, currentPage, storedPageId])
 
       const saveSettings = async (patch: { modules?: Record<string, boolean>; submenus?: Record<string, boolean> }): Promise<void> => {
@@ -2949,6 +2993,26 @@ window.__ModuleLoader__.load({
                   {
                     type: 'button',
                     className: 'qa-btn qa-btn-sm',
+                    onClick: () => {
+                      if (currentPage) {
+                        const targetHash = buildHashRoute(module.id, currentPage.id)
+                        if (typeof window !== 'undefined') window.history.replaceState(null, '', targetHash)
+                        copyHashLink(module.id, currentPage.id)
+                        qaToast.success('已复制当前页面深链')
+                      }
+                    },
+                    title: '复制当前页面直达链接',
+                    style: { marginRight: 6 },
+                  },
+                  '复制链接',
+                )
+              : null,
+            !compactNav && !tightTop && (moduleWidth === 0 || moduleWidth >= 900)
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'qa-btn qa-btn-sm',
                     onClick: () => setAiReviewOpen(true),
                     title: '打开 AI 生成统一审阅中心',
                     style: { marginRight: 6 },
@@ -3196,6 +3260,24 @@ window.__ModuleLoader__.load({
                       flash: settingsFlash, t, settings, error: settingsError, onToggleModule: toggleModule, onToggleSubmenu: toggleSubmenu,
                     }),
                   )
+                : invalidHashError
+                  ? h(Empty, {
+                      text: invalidHashError,
+                      hint: '请检查链接是否完整，或返回功能测试首页。',
+                      action: h(
+                        QaButton,
+                        {
+                          variant: 'primary',
+                          onClick: () => {
+                            setInvalidHashError(null)
+                            if (typeof window !== 'undefined') window.history.replaceState(null, '', '#/testsuite/overview')
+                            setActiveModuleId('testsuite')
+                            setActivePageByModule((prev) => ({ ...prev, testsuite: 'overview' }))
+                          },
+                        },
+                        '返回默认页',
+                      ),
+                    })
                 : module.blank
                   ? h(DefectPage, { key: `${hostWorkspaces.activeId || 'default'}:defect` })
                   : currentPage && PageComponent
