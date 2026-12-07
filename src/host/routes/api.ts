@@ -1157,35 +1157,161 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const rawEnv = (await environments.get(data.environmentId)) ?? null
     if (!rawEnv) throw new HttpError(404, `环境不存在：${data.environmentId}`)
     const env = await resolveEnvironment(rawEnv)
-    const rows: Array<Record<string, unknown>> = []
-    for (let index = 0; index < data.dataRows.length; index += 1) {
-      const row = data.dataRows[index]
-      const attempt = await runInterfaceAttempt({
-        iface,
-        env,
-        variables: row.variables,
-        timeoutMs: data.timeoutMs,
-        dataRow: { name: row.name ?? `第 ${index + 1} 行`, index: index + 1 },
-      })
-      const run = attempt.run
-      rows.push({
-        index: index + 1,
-        name: run.dataRow?.name ?? `第 ${index + 1} 行`,
-        runId: run.id,
-        status: run.status,
-        statusCode: run.response?.status ?? null,
-        ms: attempt.outcome.ms,
-        assertions: run.assertions,
-        extracted: run.extracted,
-        error: run.error,
-      })
+
+    if (activeRuns.size >= MAX_ACTIVE_RUNS) {
+      throw new HttpError(429, `当前并发执行已达上限（${MAX_ACTIVE_RUNS}），请等待或取消后再试`)
     }
-    const passed = rows.filter((row) => row.status === 'passed').length
-    send(res, 200, {
-      ok: true,
-      summary: { total: rows.length, passed, failed: rows.length - passed },
-      rows,
-    })
+
+    const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+    const createdAt = nowIso()
+    const controller = new AbortController()
+    const totalRows = data.dataRows.length
+    const overallTimeoutMs = Math.min(totalRows * (data.timeoutMs ?? 15_000) + 15_000, 10 * 60_000)
+    const stub: Run = {
+      id: runId,
+      projectId: activeProjectId,
+      kind: 'interface',
+      artifactsDir: null,
+      interfaceId: iface.id,
+      environmentId: env.id,
+      dataRow: { name: `数据驱动（共 ${totalRows} 行）`, index: 1 },
+      request: { method: iface.method, url: `${env.baseUrl.replace(/\/$/, '')}${iface.path}`, headers: {}, body: null },
+      response: null,
+      assertions: [],
+      extracted: {},
+      steps: [],
+      artifacts: [],
+      defectId: null,
+      analysis: null,
+      status: 'queued',
+      error: null,
+      heartbeatAt: createdAt,
+      workerId: RUN_WORKER_ID,
+      startedAt: createdAt,
+      finishedAt: createdAt,
+      createdAt,
+      updatedAt: createdAt,
+      createdBy: 'human',
+    }
+    await runs.put(runId, stub)
+    activeRuns.set(runId, controller)
+    send(res, 202, { ok: true, runId, run: stub, totalRows, async: true })
+
+    void (async () => {
+      const startedAt = nowIso()
+      const startedMs = Date.now()
+      const stopHeartbeat = startRunHeartbeat(runs, runId, activeRuns)
+      const steps: Run['steps'] = []
+      const envSecrets = (env.variables ?? []).filter((v) => v.secret && v.value.length >= 4).map((v) => v.value)
+      try {
+        const runningRun: Run = {
+          ...stub,
+          status: 'running',
+          heartbeatAt: startedAt,
+          workerId: RUN_WORKER_ID,
+          startedAt,
+          updatedAt: startedAt,
+        }
+        await putRunIfNotTerminal(runs, runningRun)
+        emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
+
+        for (let index = 0; index < totalRows; index += 1) {
+          const row = data.dataRows[index]
+          const rowName = row.name ?? `第 ${index + 1} 行`
+          if (controller.signal.aborted || Date.now() - startedMs > overallTimeoutMs) {
+            for (let rest = index; rest < totalRows; rest += 1) {
+              const restName = data.dataRows[rest].name ?? `第 ${rest + 1} 行`
+              steps.push({
+                index: rest,
+                nodeId: `ROW-${rest + 1}`,
+                name: restName,
+                kind: 'request',
+                status: 'canceled',
+                statusCode: null,
+                ms: 0,
+                assertions: [],
+                extracted: {},
+                error: controller.signal.aborted ? '已取消跳过' : '整体超时跳过',
+              })
+            }
+            break
+          }
+          const attempt = await runInterfaceAttempt({
+            iface,
+            env,
+            variables: row.variables,
+            timeoutMs: data.timeoutMs,
+            dataRow: { name: rowName, index: index + 1 },
+          })
+          const rowRun = attempt.run
+          const step: Run['steps'][number] = {
+            index,
+            nodeId: `ROW-${index + 1}`,
+            name: rowName,
+            kind: 'request',
+            status: rowRun.status === 'passed' ? 'passed' : rowRun.status === 'error' ? 'error' : 'failed',
+            statusCode: rowRun.response?.status ?? null,
+            ms: attempt.outcome.ms,
+            assertions: rowRun.assertions,
+            extracted: rowRun.extracted,
+            error: redactText(rowRun.error, envSecrets),
+          }
+          steps.push(step)
+          const stepAt = nowIso()
+          await putRunIfNotTerminal(runs, {
+            ...runningRun,
+            steps: [...steps],
+            heartbeatAt: stepAt,
+            updatedAt: stepAt,
+          })
+          emitRunEvent(runId, { type: 'step', runId, step, totalSteps: totalRows, at: stepAt })
+        }
+
+        const finishedAt = nowIso()
+        const timedOut = !controller.signal.aborted && Date.now() - startedMs > overallTimeoutMs
+        const hasFailed = steps.some((s) => s.status === 'failed' || s.status === 'error')
+        const finalStatus: Run['status'] = controller.signal.aborted
+          ? 'canceled'
+          : timedOut
+            ? 'error'
+            : hasFailed
+              ? 'failed'
+              : 'passed'
+        const finalRun: Run = {
+          ...stub,
+          status: finalStatus,
+          error: controller.signal.aborted ? '执行已取消' : timedOut ? `数据驱动整体超时（${overallTimeoutMs}ms）` : null,
+          steps,
+          heartbeatAt: finishedAt,
+          workerId: RUN_WORKER_ID,
+          startedAt,
+          finishedAt,
+          updatedAt: finishedAt,
+        }
+        const persisted = await putRunIfNotTerminal(runs, finalRun)
+        emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
+      } catch (error) {
+        const finishedAt = nowIso()
+        const failedRun: Run = {
+          ...stub,
+          status: controller.signal.aborted ? 'canceled' : 'error',
+          error: controller.signal.aborted
+            ? '执行已取消'
+            : redactText(humanizeHostError(error, { fallback: '数据驱动执行异常' }), envSecrets),
+          steps,
+          heartbeatAt: finishedAt,
+          workerId: RUN_WORKER_ID,
+          startedAt,
+          finishedAt,
+          updatedAt: finishedAt,
+        }
+        const persisted = await putRunIfNotTerminal(runs, failedRun)
+        emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
+      } finally {
+        stopHeartbeat()
+        activeRuns.delete(runId)
+      }
+    })()
     return true
   }
 

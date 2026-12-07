@@ -83,8 +83,12 @@ export function createInterfacesWorkbenchSection(
     const flashTimerRef = React.useRef<number | null>(null)
     const [dataRowsText, setDataRowsText] = useState('')
     const [dataBusy, setDataBusy] = useState(false)
+    const [dataRunId, setDataRunId] = useState<string | null>(null)
+    const [dataConfirmStop, setDataConfirmStop] = useState(false)
     const [dataResult, setDataResult] = useState<{
-      summary: { total: number; passed: number; failed: number }
+      runId?: string
+      status?: string
+      summary: { total: number; passed: number; failed: number; skipped?: number }
       rows: Array<{ index: number; name: string; runId: string; status: string; statusCode: number | null; ms: number; error: string | null }>
     } | null>(null)
     const [tab, setTab] = useState<'doc' | 'debug' | 'cases'>('doc')
@@ -180,33 +184,90 @@ export function createInterfacesWorkbenchSection(
       }
     }
 
-    const executeDataDriven = async (): Promise<void> => {
+    const runToDataResult = (run: any, totalRows: number) => {
+      const steps = Array.isArray(run?.steps) ? run.steps : []
+      const rows = steps.map((s: any, idx: number) => ({
+        index: typeof s.index === 'number' ? s.index + 1 : idx + 1,
+        name: String(s.name ?? `第 ${idx + 1} 行`),
+        runId: String(s.nodeId ?? `ROW-${idx + 1}`),
+        status: String(s.status ?? 'pending'),
+        statusCode: typeof s.statusCode === 'number' ? s.statusCode : null,
+        ms: typeof s.ms === 'number' ? s.ms : 0,
+        error: typeof s.error === 'string' ? s.error : null,
+      }))
+      const passed = rows.filter((r: any) => r.status === 'passed').length
+      const failed = rows.filter((r: any) => r.status === 'failed' || r.status === 'error').length
+      const skipped = rows.filter((r: any) => r.status === 'skipped').length
+      return {
+        runId: String(run?.id ?? ''),
+        status: String(run?.status ?? 'running'),
+        summary: { total: totalRows || rows.length, passed, failed, skipped },
+        rows,
+      }
+    }
+
+    const executeDataDriven = async (overrideRows?: Array<{ name?: string; variables: Record<string, string> }>): Promise<void> => {
       setDataBusy(true)
       setActionError(null)
       setDataResult(null)
+      setDataRunId(null)
       try {
-        const parsed = JSON.parse(dataRowsText) as unknown
-        if (!Array.isArray(parsed)) throw new Error('数据行必须是 JSON 数组，例如 [{"username":"demo"}]')
-        const dataRows = parsed.map((row, index) => {
-          if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(`第 ${index + 1} 行不是对象`)
-          const variables: Record<string, string> = {}
-          for (const [key, value] of Object.entries(row as Record<string, unknown>)) {
-            if (typeof value !== 'string') throw new Error(`第 ${index + 1} 行的变量 ${key} 必须是字符串`)
-            variables[key] = value
-          }
-          return { variables }
-        })
+        let dataRows: Array<{ name?: string; variables: Record<string, string> }>
+        if (overrideRows) {
+          dataRows = overrideRows
+        } else {
+          const parsed = JSON.parse(dataRowsText) as unknown
+          if (!Array.isArray(parsed)) throw new Error('数据行必须是 JSON 数组，例如 [{"username":"demo"}]')
+          dataRows = parsed.map((row, index) => {
+            if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(`第 ${index + 1} 行不是对象`)
+            const variables: Record<string, string> = {}
+            for (const [key, value] of Object.entries(row as Record<string, unknown>)) {
+              if (typeof value !== 'string') throw new Error(`第 ${index + 1} 行的变量 ${key} 必须是字符串`)
+              variables[key] = value
+            }
+            return { variables }
+          })
+        }
         if (dataRows.length === 0) throw new Error('至少需要一行数据')
-        const data = await call('/qa/api/execute/data-driven', {
+        const startData = await call('/qa/api/execute/data-driven', {
           method: 'POST',
           body: JSON.stringify({ interfaceId: props.apiId, environmentId, dataRows }),
         })
-        setDataResult(data as typeof dataResult)
-        props.onChanged()
+        const runId = String(startData?.runId ?? startData?.run?.id ?? '')
+        const totalRows = Number(startData?.totalRows ?? dataRows.length)
+        setDataRunId(runId)
+        setDataResult(runToDataResult(startData?.run, totalRows))
+
+        // 轮询直到终态（兼容无 SSE 环境与真实宿主）
+        let finished = false
+        for (let tick = 0; tick < 400; tick += 1) {
+          await new Promise((r) => window.setTimeout(r, 800))
+          const polled = await call(`/qa/api/runs/${encodeURIComponent(runId)}`)
+          const run = polled?.item
+          if (!run) break
+          setDataResult(runToDataResult(run, totalRows))
+          if (!['queued', 'running'].includes(String(run.status))) {
+            finished = true
+            break
+          }
+        }
+        if (finished) props.onChanged()
       } catch (err) {
         setActionError(err instanceof Error ? err.message : String(err))
       } finally {
         setDataBusy(false)
+        setDataConfirmStop(false)
+      }
+    }
+
+    const stopDataDriven = async (): Promise<void> => {
+      if (!dataRunId) return
+      try {
+        await call(`/qa/api/runs/${encodeURIComponent(dataRunId)}/cancel`, { method: 'POST' })
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setDataConfirmStop(false)
       }
     }
 
@@ -1016,32 +1077,67 @@ export function createInterfacesWorkbenchSection(
                 }),
               ),
               h(
-                'button',
-                { type: 'button', className: 'qa-btn', disabled: dataBusy || environmentId === '', onClick: () => { void executeDataDriven() } },
-                dataBusy ? '执行中…' : '数据驱动执行',
+                'div',
+                { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+                h(
+                  'button',
+                  { type: 'button', className: 'qa-btn', disabled: dataBusy || environmentId === '', onClick: () => { void executeDataDriven() } },
+                  dataBusy ? '异步执行中…' : '数据驱动执行',
+                ),
+                dataBusy && dataRunId
+                  ? h(
+                      'button',
+                      { type: 'button', className: 'qa-btn qa-btn-danger', onClick: () => setDataConfirmStop(true) },
+                      '停止',
+                    )
+                  : null,
               ),
+              dataConfirmStop
+                ? h(
+                    QaModal,
+                    {
+                      title: '停止数据驱动执行',
+                      description: '将在当前行完成后终止后续行，已执行的结果会保留。',
+                      onClose: () => setDataConfirmStop(false),
+                      footer: h(
+                        React.Fragment,
+                        null,
+                        h('button', { type: 'button', className: 'qa-btn', onClick: () => setDataConfirmStop(false) }, '继续执行'),
+                        h('button', { type: 'button', className: 'qa-btn qa-btn-danger', onClick: () => { void stopDataDriven() } }, '确认停止'),
+                      ),
+                    },
+                  )
+                : null,
               dataResult
                 ? h(
                     'div',
                     { className: 'qa-exec-box' },
-                    h('div', { className: 'qa-hint' }, `共 ${dataResult.summary.total} 行，通过 ${dataResult.summary.passed}，失败 ${dataResult.summary.failed}`),
                     h(
-                      'table',
-                      { className: 'qa-table' },
-                      h('thead', null, h('tr', null, h('th', null, '行'), h('th', null, '数据'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '运行'))),
+                      'div',
+                      { className: 'qa-hint' },
+                      `进度 ${dataResult.rows.length}/${dataResult.summary.total} 行 · 通过 ${dataResult.summary.passed} · 失败 ${dataResult.summary.failed}${dataResult.summary.skipped ? ` · 跳过 ${dataResult.summary.skipped}` : ''}`,
+                    ),
+                    h(
+                      'div',
+                      { className: 'qa-table-scroll' },
                       h(
-                        'tbody',
-                        null,
-                        dataResult.rows.map((row) =>
-                          h(
-                            'tr',
-                            { key: row.runId },
-                            h('td', null, String(row.index)),
-                            h('td', null, row.name),
-                            h('td', null, h(Badge, { status: row.status })),
-                            h('td', { className: 'qa-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
-                            h('td', { className: 'qa-mono' }, `${row.ms}ms`),
-                            h('td', { className: 'qa-mono' }, row.runId),
+                        'table',
+                        { className: 'qa-table' },
+                        h('thead', null, h('tr', null, h('th', null, '行'), h('th', null, '数据'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '步骤'))),
+                        h(
+                          'tbody',
+                          null,
+                          dataResult.rows.map((row) =>
+                            h(
+                              'tr',
+                              { key: row.runId },
+                              h('td', null, String(row.index)),
+                              h('td', null, row.name),
+                              h('td', null, h(Badge, { status: row.status })),
+                              h('td', { className: 'qa-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
+                              h('td', { className: 'qa-mono' }, `${row.ms}ms`),
+                              h('td', { className: 'qa-mono' }, row.runId),
+                            ),
                           ),
                         ),
                       ),

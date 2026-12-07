@@ -2335,7 +2335,7 @@ const delDocxAgain = await api(`/qa/api/docs/${docxImport.body.item.id}`, { meth
 expect(delDocxAgain.status === 404, `重复删除文档应 404：${JSON.stringify(delDocxAgain.body)}`)
 console.log(`- v1.3: 文档导入 txt=${txtImport.body.item.id} docx=${docxImport.body.item.id} 重复导入/非法格式/引用拦截/删除=ok`)
 
-// v1.3：数据驱动执行（同一接口多行数据）
+// v1.3 & #155：数据驱动异步执行（202 + 逐行进度 + 轮询终态）
 const dataDriven = await api('/qa/api/execute/data-driven', {
   method: 'POST',
   body: JSON.stringify({
@@ -2345,18 +2345,30 @@ const dataDriven = await api('/qa/api/execute/data-driven', {
   }),
 })
 expect(
-  dataDriven.status === 200 && dataDriven.body.summary.total === 2 && dataDriven.body.summary.passed === 2,
-  `数据驱动执行失败：${JSON.stringify(dataDriven.body).slice(0, 300)}`,
+  dataDriven.status === 202 && typeof dataDriven.body.runId === 'string' && dataDriven.body.totalRows === 2,
+  `数据驱动异步启动失败：${JSON.stringify(dataDriven.body).slice(0, 300)}`,
 )
-expect(dataDriven.body.rows[0].name === '健康检查第一行' && dataDriven.body.rows[1].index === 2, '数据驱动逐行标记错误')
-const dataDrivenRun = await api(`/qa/api/runs/${dataDriven.body.rows[0].runId}`)
-expect(dataDrivenRun.body.item.dataRow?.index === 1, '数据驱动运行未记录 dataRow')
+let dataDrivenRun
+for (let i = 0; i < 30; i++) {
+  const polled = await api(`/qa/api/runs/${dataDriven.body.runId}`)
+  dataDrivenRun = polled.body.item
+  if (dataDrivenRun && dataDrivenRun.status !== 'queued' && dataDrivenRun.status !== 'running') break
+  await new Promise((r) => setTimeout(r, 50))
+}
+expect(
+  dataDrivenRun?.status === 'passed' &&
+    Array.isArray(dataDrivenRun.steps) &&
+    dataDrivenRun.steps.length === 2 &&
+    dataDrivenRun.steps[0].name === '健康检查第一行' &&
+    dataDrivenRun.steps[1].index === 1,
+  `数据驱动异步结果异常：${JSON.stringify(dataDrivenRun)}`,
+)
 const dataDrivenEmpty = await api('/qa/api/execute/data-driven', {
   method: 'POST',
   body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001', dataRows: [] }),
 })
 expect(dataDrivenEmpty.status === 422, `空数据行应 422，实际 ${dataDrivenEmpty.status}`)
-console.log(`- v1.3: 数据驱动=${dataDriven.body.summary.passed}/${dataDriven.body.summary.total} 运行=${dataDriven.body.rows[0].runId}`)
+console.log(`- v1.3 & #155: 数据驱动异步=${dataDrivenRun.steps.length}/${dataDriven.body.totalRows} 运行=${dataDriven.body.runId}`)
 
 // v1.4：数据库测试（本机 SQLite 只读）
 const sqliteFile = join(tmpdir(), `testpilot-smoke-${Date.now()}.db`)
