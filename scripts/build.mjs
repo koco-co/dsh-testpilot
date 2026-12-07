@@ -65,7 +65,7 @@ for (const [entry, out] of [
 const pkg = JSON.parse(await readFile(abs('package.json'), 'utf8'))
 const VERSION_ANCHORS = [
   ['README.md', /`v(\d+\.\d+\.\d+)`/],
-  ['AGENTS.md', /## 当前基准（v(\d+\.\d+\.\d+)）/],
+  ['AGENTS.md', /## .*?（v(\d+\.\d+\.\d+)）/],
   ['docs/DETAIL.md', /^> 版本：v(\d+\.\d+\.\d+)/m],
   ['docs/product/roadmap.md', /适用版本：v(\d+\.\d+\.\d+)/],
   ['docs/architecture/overview.md', /适用版本：v(\d+\.\d+\.\d+)/],

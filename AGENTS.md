@@ -1,57 +1,60 @@
 # AGENTS.md
 
-本文件为 AI Agent 与开发者在本仓库（`dsh-testpilot`）开展协作的项目级规范。若与历史资料存在冲突，须以**当前已实现的界面、交互与代码**、本文件以及 `docs/adr/README.md` 中已采纳的架构决策为准。
+项目级协作规范。如与历史文档冲突，以**当前代码实现**、`docs/adr/README.md` 及本文件为准。
 
-## 当前基准（v1.18.0）
+## 1. 架构与运行基准（v1.18.0）
 
-- **产品定位**：基于 DeepSeek Harness（DSH）插件体系的单入口 AI 测试副驾「TestPilot」（侧边栏唯一入口为「TestPilot」，严禁拆分为多个侧边栏入口）。
-- **模块结构**：顶部设有 7 个业务模块——`功能测试`（核心基础模块，不可关闭）、`接口自动化`、`Web 自动化`、`APP 自动化`、`性能测试`、`数据库配置`、`缺陷管理`。各模块菜单的显隐统一收口于 DSH「系统设置 → TestPilot」的树状开关；右上角提供全局工作区切换（仅展示手动登记的测试工作区，可添加、移除），各工作区数据严格隔离。
-- **Agent 集成**：「测试模式」（`test-mode`）随插件包（bundle）通过 `cordis.patch.yml` 声明，并与内置标准模式工具链对齐。内置 `skills/` 目录下的 7 个测试专属技能与 48 个 `qa_*` 宿主工具；页面联动通过预填规范的中文提示词（明确指定技能名称及关键路径、上下文）开启测试模式新会话。
-- **数据存储与数据库**：插件数据存储于 DSH `storageDomain`（`testpilot` v22，按单条记录以 JSON 格式存储）。数据库配置模块支持 PostgreSQL（`pg`）、MySQL（`mysql2`）与 SQLite（本机 `sqlite3` CLI）三类引擎的只读连接与查询，不依赖任何原生 Node 模块。
-- **验收标识**：当前所有模块及子页面统一保留「实验性」标识；未经用户明确验收确认，不得擅自移除。
+- **产品形态**：DSH 赋能测试领域的插件，侧边栏唯一入口为 **TestPilot**（禁止拆分多入口）。
+- **模块与工作区**：
+  - 顶部 7 个模块：功能测试（核心模块，不可关闭）、接口自动化、Web 自动化、APP 自动化、性能测试、数据库配置、缺陷管理。菜单显隐由 DSH「系统设置 → TestPilot」控制。
+  - 右上角切换全局工作区（仅显示手动登记的工作区），各工作区数据严格隔离。
+  - 所有页面目前保留「实验性」标识，未经用户验收确认不得移除。
+- **Agent 集成**：`test-mode` 通过 `cordis.patch.yml` 随 bundle 声明；内置 `skills/` 下 7 个技能与 48 个 `qa_*` 工具。页面联动 Agent 时，须预填带技能名、关键路径和上下文的中文提示词并开启新会话。
+- **存储与数据库**：
+  - 插件数据存入 DSH `storageDomain`（`testpilot` v22，单条记录存 JSON）。
+  - 数据库模块仅做只读查询，支持 PostgreSQL（`pg`）、MySQL（`mysql2`）和 SQLite（调用本机 `sqlite3` CLI）。
+- **运行时硬约束**：
+  - 宿主环境：DSH `0.2.2-rc.5` / Electron Node 24，**严禁引入原生编译模块**（如 `better-sqlite3`）。
+  - 前端环境：Web Client external 为 **React 18.3.1**（禁用 React 19 API）。
+  - 路由与挂载：不设 URL 路由（仅用内部状态或 hash）；主面板常驻不卸载，重型页面按 `active` 状态按需渲染。
 
-## 本地验证与审计
+## 2. 目录结构
 
-修改代码后，须按改动范围执行项目专属验证步骤：
+| 路径                                         | 用途                                    |
+| :------------------------------------------- | :-------------------------------------- |
+| `src/host/`                                  | Host 侧插件代码                         |
+| `src/client/`                                | Web Client 前端代码                     |
+| `src/shared/`                                | 跨端类型与校验契约                      |
+| `src/runner/`                                | 独立子进程执行引擎                      |
+| `skills/`                                    | 测试模式内置技能                        |
+| `.agents/skills/`                            | 本仓库的 Agent 协作技能（当前含 `test-arena`） |
+| `locale/`                                    | 多语言文案                              |
+| `examples/target/`                           | 演示靶场与示例数据                      |
+| `scripts/`                                   | 构建与冒烟脚本（含 `qa-audit.command`） |
+| `docs/{product,architecture,adr,reference}/` | 产品、架构、ADR 与参考文档              |
+| `artifacts/`、`dist/`                        | 本地证据截图与构建产物（已 gitignore）  |
 
-1. **静态检查与构建**：`pnpm typecheck && pnpm build`
-2. **自动化冒烟测试**：`pnpm test`（或按改动范围运行 `pnpm test:host` / `pnpm test:smoke` / `pnpm test:web`）；涉及布局或样式的改动，在宿主启动后追加 `pnpm audit:ui`（真实宿主两套验收窗口：桌面 1600×944、移动 402×874/内容区 350px，全页面巡检，页面级横向溢出即失败）；`pnpm audit:narrow`（9 档视口 × 全页面窄屏巡检）保留为响应式辅助回归
-3. **宿主热重载启动与地址获取**：执行 `./scripts/qa-audit.command`（macOS 可在 Finder 中双击该脚本）。脚本会释放 7801 端口占用、后台启动 `dsh qa-audit`，并在终端只输出一行带 Token 的完整访问地址（日志固定写入 `/tmp/qa-audit/host-7801.log`）；如需自定义端口可传参 `./scripts/qa-audit.command <端口>`。
-4. **浏览器端到端验证**：在真实浏览器中打开上一步输出的地址并刷新页面，完整操作本次改动链路，确认控制台无报错、样式与布局无异常后，方可进入提交阶段。
+> 文档维护：新增文档登记至 `docs/README.md`，架构决策记入 `docs/adr/README.md`，暂缓项记入 `docs/product/roadmap.md`。
 
-## 仓库目录规范
+## 3. 调试与本地验证
 
-| 内容                                 | 位置                                         |
-| ------------------------------------ | -------------------------------------------- |
-| Host 侧插件代码                      | `src/host/`                                  |
-| Web Client 插件代码                  | `src/client/`                                |
-| 跨端类型与校验契约                   | `src/shared/`                                |
-| 独立子进程执行引擎                   | `src/runner/`                                |
-| 测试模式内置技能                     | `skills/`                                    |
-| 项目级技能（当前项目的 Agent 协作规范） | `.agents/skills/`                            |
-| 多语言文案                           | `locale/`                                    |
-| 演示靶场与示例数据                   | `examples/target/`                           |
-| 构建与冒烟脚本                       | `scripts/`（含 `qa-audit.command`：启动审计宿主并只输出带 Token 的访问地址） |
-| 产品、架构、ADR 与参考文档           | `docs/{product,architecture,adr,reference}/` |
-| 本地原始证据与截图（不纳入版本控制） | `artifacts/`（gitignored）                   |
-| 构建产物（不纳入版本控制）           | `dist/`（gitignored）                        |
+**安装与生效规则**：
+- 通过 `plugin_manager install_bundle <本仓库绝对路径>` 安装，**严禁手动修改 `~/.dsh` 配置**。
+- 改 Client：`pnpm build` 后刷新页面；改 Host：重启宿主。
 
-新增文档须登记至 `docs/README.md`；新增架构决策须记录于 `docs/adr/README.md`；暂缓事项统一登记至 `docs/product/roadmap.md`。
+**提交前按改动范围执行验证**：
 
-## 技术与 UI 基准约束
+```bash
+# 1. 类型检查与构建（必跑）
+pnpm typecheck && pnpm build
 
-- **运行时约束**：基于 DSH 0.2.2-rc.5；Web Client 外部依赖（external）为 React **18.3.1**（禁用 React 19 API）；Host 运行于 Electron Node 24 环境，**严禁引入原生编译模块**（如 `better-sqlite3`）。
-- **路由与面板**：Client 插件不设 URL 路由（仅通过内部状态或 hash 控制）；主面板常驻不卸载，高开销页面按激活（active）状态按需渲染。
-- **安装与调试**：通过 DSH 插件管理（`plugin_manager install_bundle` 指向本仓库绝对路径）完成安装；Client 改动后须重新执行 `pnpm build` 并刷新页面；Host 改动后须重启宿主；**严禁手动修改 `~/.dsh` 配置文件**。
-- **UI 与交互红线**：
-  - 禁用浏览器原生 `window.alert`、`window.confirm` 与 HTML5 气泡校验，统一采用自定义确认弹窗、居中模态框、右侧全高抽屉（Drawer）及输入框下方的红框行内校验提示。弹层形式按场景选择：轻量选择、确认与短表单使用居中模态框；长表单、详情查看与复杂编辑使用右侧全高抽屉。
-  - 所有弹窗与抽屉均禁止通过点击遮罩层或外部空白区域自动关闭，须由内部明确的操作按钮触发关闭。
-  - 所有页面文案须采用自然、专业的中文书面语，避免生硬的中英混用与机械化提示；复杂说明统一通过无底色 `i` 图标气泡提示（Tooltip）承载。
-  - 左侧边栏「快速开始」独立置顶且不配图标，分组标题支持折叠与展开（无图标）；子菜单与顶部模块均须配置语义清晰、且同模块内互不重复的 SVG 图标。
+# 2. 自动化测试（可按需跑 test:host / test:smoke / test:web）
+pnpm test
 
-## 安全红线
+# 3. 启动审计宿主（默认释放 7801 端口，输出带 Token 的访问地址；日志在 /tmp/qa-audit/host-7801.log）
+./scripts/qa-audit.command [自定义端口]
 
-- 严禁在代码仓库、日志、运行记录或报告中出现明文密钥；环境变量与数据库密码仅以 DSH `credentials` 引用形式存储，运行时输出统一脱敏。
-- 本地自定义 HTTP 路由仅监听 `127.0.0.1`，并强制执行本机令牌校验（`X-QA-Token`）。
-- 被测系统默认仅允许访问本机回环地址或白名单地址；批量执行、只读数据库查询及写操作均须设置上限并经用户明确确认。
-- 严禁执行来源不明的脚本或安装包。
+# 4. UI 巡检（涉及样式/布局时，在宿主启动后执行）
+pnpm audit:ui      # 桌面 1600×944 & 移动 402×874(内容区 350px)，出现横向溢出即失败
+pnpm audit:narrow  # 9 档窄屏辅助回归（按需）
+```
