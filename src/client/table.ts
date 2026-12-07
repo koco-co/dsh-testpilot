@@ -22,6 +22,8 @@ export interface QaTableColumn {
   optional?: boolean
   /** 语义列（状态、优先级等）按内容收缩为单行；不传时按表头关键词自动判断。 */
   compact?: boolean
+  /** 窄屏卡片优先级：primary 主标题 / secondary 副字段 / hidden 折叠。 */
+  narrow?: 'primary' | 'secondary' | 'hidden'
   align?: 'left' | 'center' | 'right'
 }
 
@@ -206,6 +208,14 @@ export function createTableFrame(
         if (cardMode) node.setAttribute('data-qa-cards', '1')
         else node.removeAttribute('data-qa-cards')
         for (const row of bodyRows) {
+          let primaryIdx = -1
+          // 若首列是编号/ID 且次列是名称/标题，优先将次列作为窄屏卡片主标题
+          const firstLabel = normalizeColumnName(headTextOf(heads[0]))
+          const secondLabel = normalizeColumnName(headTextOf(heads[1]))
+          const preferSecondPrimary =
+            /^(编号|id)$/i.test(firstLabel) && /(名称|标题|接口|用例|名称\/路径)/.test(secondLabel)
+          let badgeCount = 0
+          let secondaryCount = 0
           Array.from(row.children).forEach((cell: Element, index: number) => {
             const element = cell as HTMLElement
             const head = heads[index]
@@ -217,9 +227,38 @@ export function createTableFrame(
               element.setAttribute('data-qa-cell', kind)
               if (kind === 'field' && label) element.setAttribute('data-qa-label', rawLabel.replace(/[＊*]$/, ''))
               else element.removeAttribute('data-qa-label')
+              if (kind === 'field') {
+                const colDef = props.columns?.[index]
+                const isOpt =
+                  colDef?.optional ||
+                  element.getAttribute('data-qa-optional') === '1' ||
+                  TABLE_OPTIONAL_HEADERS.some((k) => label.includes(k))
+                const isCompact = element.getAttribute('data-qa-col-compact') === '1'
+                let role: string
+                if (colDef?.narrow) {
+                  role = colDef.narrow
+                } else if (isOpt) {
+                  role = 'hidden'
+                } else if (isCompact && badgeCount < 2) {
+                  role = 'badge'
+                  badgeCount += 1
+                } else if (primaryIdx < 0 && (!preferSecondPrimary || index > 0)) {
+                  role = 'primary'
+                  primaryIdx = index
+                } else if (secondaryCount < 2) {
+                  role = 'secondary'
+                  secondaryCount += 1
+                } else {
+                  role = 'hidden'
+                }
+                element.setAttribute('data-qa-narrow', role)
+              } else {
+                element.removeAttribute('data-qa-narrow')
+              }
             } else {
               element.removeAttribute('data-qa-cell')
               element.removeAttribute('data-qa-label')
+              element.removeAttribute('data-qa-narrow')
             }
           })
         }
