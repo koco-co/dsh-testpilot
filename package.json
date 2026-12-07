@@ -14,6 +14,7 @@
     "target": "node examples/target/server.mjs",
     "test:web": "node scripts/smoke-web.mjs",
     "test:e2e": "node scripts/e2e-interactive.mjs",
+    "check:skills": "node scripts/check-skills.mjs",
     "audit:ui": "node scripts/narrow-audit.mjs --presets desktop,mobile",
     "audit:narrow": "node scripts/narrow-audit.mjs",
     "audit:narrow:fast": "node scripts/narrow-audit.mjs --widths 1440,1024,900",

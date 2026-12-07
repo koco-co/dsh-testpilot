@@ -2,6 +2,44 @@
 name: qa-requirement-design
 description: 整理需求文档与源码变更，拆解功能模块、业务规则、待澄清项与多维度测试点，并以草稿写回平台。
 whenToUse: 当用户要求整理需求文档、从 PRD 或源码版本分析业务规则与测试点、或评估代码提交变更影响时使用。
+version: 1.0.0
+tools:
+  - qa_list_documents
+  - qa_read_document
+  - qa_save_doc_normalized_draft
+  - qa_get_source_overview
+  - qa_list_function_modules
+  - qa_create_function_module
+  - qa_list_business_rules
+  - qa_create_business_rules
+  - qa_list_test_points
+  - qa_create_test_points
+  - qa_list_clarifications
+  - qa_create_clarifications
+outputSchema:
+  type: object
+  required:
+    - createdRules
+    - createdTestPoints
+  properties:
+    createdRules:
+      type: array
+    createdTestPoints:
+      type: array
+failureModes:
+  - code: VALIDATION_FAILED
+    action: 修正缺失字段或非法 moduleId 后重试，不残留部分写入。
+  - code: EVIDENCE_INSUFFICIENT
+    action: 禁止编造需求，调用 qa_create_clarifications 记录待澄清问题。
+selfCheck:
+  - 已先调用 qa_list_* 查重，未重复创建既有规则或测试点
+  - 所有规则与测试点均已绑定 moduleId
+entryPoints:
+  - testsuite:docs
+  - testsuite:function-modules
+  - testsuite:business-rules
+  - testsuite:testpoints
+  - testsuite:clarifications
 ---
 
 # 需求分析与测试设计
@@ -54,3 +92,28 @@ whenToUse: 当用户要求整理需求文档、从 PRD 或源码版本分析业�
 3. **主动提问（最多 5 个）**：只问高价值问题，每个问题必须包含「为什么问 / 影响哪个模块 / 可选答案」；用 `qa_create_clarifications` 写入待澄清事项草稿（moduleId 可选，detail 里带全三项），不要只写在聊天里。
 4. **守住边界**：用户回答问题前不生成正式测试点或业务规则；需求原文没有的信息标为「假设」；不编造接口字段、错误码或页面行为。
 5. **收尾汇报**：列出变更点、受影响模块、已写入的 CLAR 编号与建议下一步（回答澄清后重新梳理）。
+
+## 失败处理
+
+- `VALIDATION_FAILED`：检查 `moduleId` 与必填 `title`，修正后通过批量工具重新提交。
+- 需求存在歧义或未定义异常分支：不臆造业务规则，通过 `qa_create_clarifications` 写入待澄清草稿。
+
+## 自检清单
+
+- [ ] 已先调用 `qa_list_documents` / `qa_list_business_rules` / `qa_list_test_points` 查重
+- [ ] 已绑定有效 `moduleId`（缺失时先 `qa_create_function_module`）
+- [ ] 覆盖正常主流程、边界值、异常、安全、并发五个维度
+
+## Few-Shot 示例
+
+### 正例 1
+- **输入**：整理 DOC-001「用户登录」需求并生成测试点
+- **输出**：先查 `qa_list_function_modules` 定位 `MOD-001`，再调用 `qa_create_business_rules` 写入登录锁定规则，并调用 `qa_create_test_points` 生成 5 维度草稿。
+
+### 正例 2
+- **输入**：文档对验证码有效期未说明，如何处理？
+- **输出**：调用 `qa_create_clarifications` 写入「短信验证码有效期及错误次数上限」，写明影响模块与可选方案，等待用户澄清。
+
+### 反例（禁止）
+- **输入**：不查已有资产直接创建 20 条未绑定 `moduleId` 的测试点
+- **错误原因**：导致重复资产且无法纳入模块覆盖率与追溯矩阵。

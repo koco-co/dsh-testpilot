@@ -2,6 +2,45 @@
 name: qa-api-case-orchestration
 description: 基于接口定义、上下游依赖与环境配置，设计覆盖正常/边界/异常/安全的接口测试用例草稿并支持单接口验证。
 whenToUse: 当用户要求为某个接口或业务场景生成接口测试用例、补全断言、或编排多接口链路时使用。
+version: 1.0.0
+tools:
+  - qa_list_interfaces
+  - qa_create_interfaces
+  - qa_update_interface
+  - qa_import_interfaces
+  - qa_list_dependencies
+  - qa_list_environments
+  - qa_list_test_cases
+  - qa_create_test_cases
+  - qa_list_case_specs
+  - qa_list_scenarios
+  - qa_create_scenario
+  - qa_update_scenario
+  - qa_run_interface
+  - qa_run_scenario
+  - qa_generate_cases_for_interface
+  - qa_generate_cases_for_scenario
+outputSchema:
+  type: object
+  required:
+    - createdCases
+  properties:
+    createdCases:
+      type: array
+    scenarioId:
+      type: string
+failureModes:
+  - code: VALIDATION_FAILED
+    action: 检查 interfaceId/scenarioId 及断言格式，修正后重新调用。
+  - code: UNRESOLVED_VARIABLE
+    action: 提醒用户在测试环境配置对应变量，禁止硬编码明文密钥。
+selfCheck:
+  - 已先调用 qa_list_case_specs 与 qa_list_test_cases 对齐规范并查重
+  - 鉴权头均使用 {{变量名}} 占位符，未出现明文密钥
+entryPoints:
+  - api:interfaces
+  - api:cases
+  - api:business-flows
 ---
 
 # 接口用例设计与编排
@@ -41,3 +80,28 @@ whenToUse: 当用户要求为某个接口或业务场景生成接口测试用例
 3. **安全占位**：鉴权统一使用 `{{QA_TOKEN}}`、`{{QA_API_KEY}}`、`{{QA_BASIC_AUTH}}`、`{{QA_COOKIE}}` 占位符；真实令牌、口令与 Cookie 一律不得写入接口定义或回复正文。
 4. **能力边界**：支持 `application/json`、`application/x-www-form-urlencoded`、`multipart/form-data` 与二进制响应；遇到文档未给明示例值或特殊自定义鉴权协议时，在结果中标注为待补充，不得将文件字段伪造成 JSON 字符串。
 5. **导入后校验**：调用 `qa_list_interfaces` 核对方法、路径、模块与参数数量，并在回复中汇总新增、跳过与待补充清单。
+
+## 失败处理
+
+- `VALIDATION_FAILED`：核对请求方法、路径与 `interfaceId` 后重试。
+- 缺少测试环境或变量未配置：明确列出缺失变量名，提示在「测试环境」配置后执行。
+
+## 自检清单
+
+- [ ] 已先调用 `qa_list_interfaces` / `qa_list_dependencies` / `qa_list_test_cases`
+- [ ] 用例绑定 `interfaceId` 或 `scenarioId` 且保持草稿态
+- [ ] 鉴权信息均使用 `{{变量}}` 占位
+
+## Few-Shot 示例
+
+### 正例 1
+- **输入**：为 `API-001`（POST /login）生成接口测试用例
+- **输出**：先查 `qa_list_case_specs` 与 `qa_list_test_cases`，再用 `qa_create_test_cases` 写入正常登录、密码错误 401、缺参 422、限流 429 四类草稿用例。
+
+### 正例 2
+- **输入**：把登录（API-001）与查订单（API-002）串成节点流
+- **输出**：调用 `qa_create_scenario` 编排 N1 登录提取 `token`、N2 携带 `Authorization: Bearer {{token}}` 查询订单。
+
+### 反例（禁止）
+- **输入**：在节点流 header 里直接写死真实生产 `Bearer eyJhbGci...`
+- **错误原因**：违反安全红线，必须使用环境变量占位符 `{{token}}`。

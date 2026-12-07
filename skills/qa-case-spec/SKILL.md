@@ -2,6 +2,33 @@
 name: qa-case-spec
 description: 解析团队提供的高质量样例用例（Markdown / CSV / TXT / YAML），提炼可执行的用例规范草案，字段含标题、前置条件、步骤、预期、优先级、标签、模块归属、数据构造、清理步骤与禁止模式。
 whenToUse: 当用户上传或引用团队样例用例、要求提炼团队用例规范、评审规范一致性，或需要把规范草稿整理为可确认的团队资产时使用。
+version: 1.0.0
+tools:
+  - qa_list_case_specs
+  - qa_list_test_cases
+outputSchema:
+  type: object
+  required:
+    - title
+    - confidence
+    - fields
+  properties:
+    title:
+      type: string
+    confidence:
+      type: number
+    fields:
+      type: object
+failureModes:
+  - code: UNSUPPORTED_FORMAT
+    action: 提示用户将 XMind/XLSX 导出为 Markdown 或 CSV 后重试。
+  - code: INSUFFICIENT_SAMPLES
+    action: 缺失字段置空并在 notes 标注「样例未覆盖，待补充」，不编造规则。
+selfCheck:
+  - 仅输出规范草案，未擅自修改已有正式用例规范
+  - 每条规则均附带真实样例文件名与原文摘录
+entryPoints:
+  - testsuite:case-specs
 ---
 
 # 团队用例规范提炼
@@ -38,3 +65,28 @@ whenToUse: 当用户上传或引用团队样例用例、要求提炼团队用例
 
 - 页面「上传样例 → AI 解析」会调用宿主解析接口并按本规范返回草案；用户在页面编辑确认后保存为新版本，旧版本保留。
 - 用户要求继续完善时，可基于已有规范版本（页面会给出编号与置信度）逐字段给出修订建议，仍然只输出草案、不写入正式资产。
+
+## 失败处理
+
+- `UNSUPPORTED_FORMAT`：非文本格式（如 XMind/XLSX）先引导导出为 Markdown/CSV。
+- 样例字段覆盖不足：降低 `confidence` 并在 `notes` 明确缺口，不脑补规则。
+
+## 自检清单
+
+- [ ] 已先调用 `qa_list_case_specs` 检查已有规范版本
+- [ ] 十个核心字段均给出可判定规则或明确标注缺口
+- [ ] 输出符合 JSON 结构且未直接写库
+
+## Few-Shot 示例
+
+### 正例 1
+- **输入**：基于 `sample-cases.md` 提炼团队用例规范
+- **输出**：提取标题动词前缀、步骤编号与预期结果格式，输出完整 JSON 草案并附证据摘录与置信度 `0.85`。
+
+### 正例 2
+- **输入**：样例中缺少 `cleanup` 清理步骤示例
+- **输出**：`cleanup` 规则留空，在 `notes` 中注明「样例未覆盖清理步骤，待团队补充」。
+
+### 反例（禁止）
+- **输入**：根据常见经验虚构一条样例里没有的「标签命名规则」并给出 `confidence: 0.95`
+- **错误原因**：违反证据驱动原则，不得编造样例中不存在的约定。

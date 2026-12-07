@@ -2565,6 +2565,38 @@ window.__ModuleLoader__.load({
                 void buildPerfAiTask().then((task) => startTestModeAiTask(task))
               },
             },
+            {
+              id: 'ai:triage',
+              group: 'ai',
+              label: 'AI 排查运行失败',
+              subtitle: 'qa-failure-triage · 定位运行失败根因、断言差异与缺陷草稿',
+              keywords: '失败 归因 排查 缺陷 triage run error',
+              badge: 'AI 技能',
+              onSelect: () => {
+                void startTestModeAiTask({
+                  skill: 'qa-failure-triage',
+                  title: '排查最近一次失败运行',
+                  context: `当前工作区：${hostWorkspaces.activeId || 'default'}；当前页面：${module.id}/${currentPage?.id ?? 'unknown'}`,
+                  instruction: '先调用 qa_list_runs 与 qa_get_run 读取最近失败记录的请求、响应与断言明细，再定位根因并给出修复建议。',
+                })
+              },
+            },
+            {
+              id: 'ai:case-spec',
+              group: 'ai',
+              label: 'AI 提炼用例规范',
+              subtitle: 'qa-case-spec · 从团队样例提炼可执行用例规范草案',
+              keywords: '用例 规范 模板 spec case',
+              badge: 'AI 技能',
+              onSelect: () => {
+                void startTestModeAiTask({
+                  skill: 'qa-case-spec',
+                  title: '提炼团队用例规范草案',
+                  context: `当前工作区：${hostWorkspaces.activeId || 'default'}；当前页面：${module.id}/${currentPage?.id ?? 'unknown'}`,
+                  instruction: '调用 qa_list_case_specs 查看现有规范，并基于当前工作区或用户提供的样例用例提炼十字段规范草案。',
+                })
+              },
+            },
             ...topModules.flatMap((mod) =>
               mod.groups.flatMap((grp) =>
                 grp.items
