@@ -3,6 +3,8 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { QaSortState } from '../../table.js'
+import { matchesQueryConditions, sortClientItems, type QueryCondition } from '../../ui/query-bar.js'
 import type { ApiItem, EnvItem, RunRecord, RunItem } from './types.js'
 import { DEFAULT_IMPORT_PROMPT } from '../../prompts.js'
 import { createSummarySection } from '../../summary.js'
@@ -78,6 +80,7 @@ export function createInterfacesSection(kit: ClientKit) {
     QaTableFrame,
     QaPager,
     usePaged,
+    QueryBar,
   } = kit
 
   const summary = createSummarySection(kit)
@@ -140,6 +143,8 @@ export function createInterfacesSection(kit: ClientKit) {
     const [methodFilter, setMethodFilter] = useState('')
     const [moduleFilter, setModuleFilter] = useState('')
     const [sourceFilter, setSourceFilter] = useState('')
+    const [conditions, setConditions] = useState<QueryCondition[]>([])
+    const [sort, setSort] = useState<QaSortState | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
     usePageAction<{ interfaceId?: string }>('api:open-interface', (payload) => {
       if (payload && payload.interfaceId) setDetailId(payload.interfaceId)
@@ -534,6 +539,23 @@ export function createInterfacesSection(kit: ClientKit) {
             h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setShowImport(true) }, '导入接口'),
           ),
         ),
+        h(QueryBar, {
+          pageKey: 'api-interfaces',
+          search: query,
+          onSearchChange: setQuery,
+          searchPlaceholder: '搜索接口名称或路径…',
+          fields: [
+            { key: 'method', label: '方法', options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m })) },
+            { key: 'module', label: '模块', options: modules.map((m) => ({ value: m, label: m })) },
+            { key: 'status', label: '状态', options: [{ value: 'draft', label: '草稿' }, { value: 'confirmed', label: '已确认' }] },
+          ],
+          conditions,
+          onConditionsChange: setConditions,
+          sort,
+          onSortChange: setSort,
+          totalCount: filtered.length,
+          onClearAll: () => { resetFilters(); setConditions([]); setSort(null) },
+        }),
         h(
           QaFilterBar,
           // 窄屏收敛：搜索与三个下拉收进「筛选」按钮，操作按钮始终可见。
@@ -583,19 +605,21 @@ export function createInterfacesSection(kit: ClientKit) {
                 {
                   tableId: 'api-interfaces',
                   className: 'qa-table',
+                  sort,
+                  onSortChange: setSort,
                   columns: [
-                    { label: '接口名称', width: '26%' },
-                    { label: '方法 · 路径', width: '24%' },
-                    { label: '模块', width: '12%' },
+                    { label: '接口名称', width: '26%', sortable: true, sortKey: 'name' },
+                    { label: '方法 · 路径', width: '24%', sortable: true, sortKey: 'path' },
+                    { label: '模块', width: '12%', sortable: true, sortKey: 'module' },
                     { label: '用例数', width: '8%', compact: true, align: 'center' },
-                    { label: '更新时间', width: '12%', compact: true, align: 'right', optional: true },
+                    { label: '更新时间', width: '12%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt' },
                     { label: '操作', width: '18%', align: 'center' },
                   ],
                 },
                 h(
                   'tbody',
                   null,
-                  pagedInterfaces.items.map((item: ApiItem) => {
+                  sortClientItems(filtered.filter((item: ApiItem) => matchesQueryConditions(item, conditions)), sort).slice(0, pagedInterfaces.items.length || 20).map((item: ApiItem) => {
                     const linked = casesByInterface.get(item.id) ?? []
                     const lastRun = lastRunByInterface.get(item.id)
                     return h(

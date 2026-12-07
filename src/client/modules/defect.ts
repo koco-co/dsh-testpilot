@@ -3,6 +3,8 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
+import type { QaSortState } from '../table.js'
+import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
 import { stripStepNumber } from '../step-text.js'
 
 export type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
@@ -65,6 +67,7 @@ export function createDefectModule(kit: ClientKit) {
     Field,
     RunDrawer,
     QaTableFrame,
+    QueryBar,
   } = kit
 
   const DEFECT_STATUS_CLASS: Record<DefectStatus, string> = {
@@ -121,6 +124,8 @@ export function createDefectModule(kit: ClientKit) {
     const [statusFilter, setStatusFilter] = useState('')
     const [severityFilter, setSeverityFilter] = useState('')
     const [assigneeFilter, setAssigneeFilter] = useState('')
+    const [conditions, setConditions] = useState<QueryCondition[]>([])
+    const [sort, setSort] = useState<QaSortState | null>(null)
     const [view, setView] = useState<'list' | 'board'>('list')
     const [query, setQuery] = useState('')
     const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -146,14 +151,15 @@ export function createDefectModule(kit: ClientKit) {
     const [editError, setEditError] = useState<string | null>(null)
     const [editBusy, setEditBusy] = useState(false)
 
+    const sortParam = sort ? `&sort=${encodeURIComponent(`${sort.key}:${sort.dir}`)}` : ''
     const list = useLoad<{ items: DefectRecord[]; counts: { total: number; open: number; byStatus?: Record<DefectStatus, number> } }>(
       () =>
         call(
           `/qa/api/defects?limit=100${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}${
             assigneeFilter.trim() ? `&assignee=${encodeURIComponent(assigneeFilter.trim())}` : ''
-          }`,
+          }${sortParam}`,
         ),
-      [statusFilter, assigneeFilter],
+      [statusFilter, assigneeFilter, sortParam],
     )
     const items = list.data?.items ?? []
     const counts = list.data?.counts ?? { total: items.length, open: 0, byStatus: undefined }
@@ -161,12 +167,14 @@ export function createDefectModule(kit: ClientKit) {
     const assigneeOptions = Array.from(
       new Set(items.map((item) => (item.assignee ?? '').trim()).filter(Boolean)),
     ).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
-    const filtered = items.filter((item) => {
-      if (severityFilter && item.severity !== severityFilter) return false
-      if (!query.trim()) return true
-      const text = `${item.id} ${item.title} ${item.description}`.toLowerCase()
-      return text.includes(query.trim().toLowerCase())
-    })
+    const filtered = items
+      .filter((item) => {
+        if (severityFilter && item.severity !== severityFilter) return false
+        if (!query.trim()) return true
+        const text = `${item.id} ${item.title} ${item.description}`.toLowerCase()
+        return text.includes(query.trim().toLowerCase())
+      })
+      .filter((item) => matchesQueryConditions(item, conditions))
     /** KPI 与列表同源：优先使用服务端按当前筛选条件返回的状态分布，避免只统计当前页/100 条。 */
     const byStatus = (status: DefectStatus): number =>
       counts.byStatus?.[status] ?? items.filter((item) => item.status === status).length
@@ -448,6 +456,23 @@ export function createDefectModule(kit: ClientKit) {
             h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setCreating(true) }, '新建缺陷'),
           ),
         ),
+        h(QueryBar, {
+          pageKey: 'defects',
+          search: query,
+          onSearchChange: setQuery,
+          searchPlaceholder: '搜索缺陷编号或标题…',
+          fields: [
+            { key: 'status', label: '状态', options: (Object.keys(DEFECT_STATUS_LABEL) as DefectStatus[]).map((s) => ({ value: s, label: DEFECT_STATUS_LABEL[s] })) },
+            { key: 'severity', label: '严重级', options: Object.keys(DEFECT_SEVERITY_LABEL).map((s) => ({ value: s, label: DEFECT_SEVERITY_LABEL[s] })) },
+            { key: 'assignee', label: '指派人' },
+          ],
+          conditions,
+          onConditionsChange: setConditions,
+          sort,
+          onSortChange: setSort,
+          totalCount: filtered.length,
+          onClearAll: () => { setQuery(''); setStatusFilter(''); setSeverityFilter(''); setAssigneeFilter(''); setConditions([]); setSort(null) },
+        }),
         h(
           'div',
           { className: 'qa-panel-filters' },
@@ -572,14 +597,16 @@ export function createDefectModule(kit: ClientKit) {
                   className: 'qa-table',
                   // 缺陷列表每一列都参与分派与复验判断，窄屏不折叠，只保留首列吸附与横向滚动。
                   noFold: true,
+                  sort,
+                  onSortChange: setSort,
                   columns: [
-                    { label: '编号', width: '9%', compact: true },
-                    { label: '标题', width: '28%' },
-                    { label: '严重级', width: '9%', compact: true, align: 'center' },
-                    { label: '状态', width: '9%', compact: true, align: 'center' },
-                    { label: '指派', width: '10%' },
+                    { label: '编号', width: '9%', compact: true, sortable: true, sortKey: 'id' },
+                    { label: '标题', width: '28%', sortable: true, sortKey: 'title' },
+                    { label: '严重级', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'severity' },
+                    { label: '状态', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
+                    { label: '指派', width: '10%', sortable: true, sortKey: 'assignee' },
                     { label: '关联运行', width: '12%', compact: true, align: 'center' },
-                    { label: '更新时间', width: '12%', compact: true, align: 'right' },
+                    { label: '更新时间', width: '12%', compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
                     { label: '操作', width: '11%', align: 'center' },
                   ],
                 },

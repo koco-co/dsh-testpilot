@@ -3,6 +3,8 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { QaSortState } from '../../table.js'
+import { matchesQueryConditions, sortClientItems, type QueryCondition } from '../../ui/query-bar.js'
 import { KIND_LABEL } from '../../workbench-config.js'
 import type { CaseItem } from './types.js'
 
@@ -15,12 +17,17 @@ export function createCasesSection(kit: ClientKit) {
     useLoad,
     Badge,
     QaSelect,
+    QaTableFrame,
+    QueryBar,
     ErrorBanner,
     Empty,
     Field,
   } = kit
 
   function CasesTab(): JSX.Element {
+    const [searchQuery, setSearchQuery] = useState('')
+    const [conditions, setConditions] = useState<QueryCondition[]>([])
+    const [sort, setSort] = useState<QaSortState | null>(null)
     const list = useLoad<{ items: CaseItem[] }>(() => call('/qa/api/cases'), [])
     const modules = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/function-modules'), [])
     const [picked, setPicked] = useState<Record<string, boolean>>({})
@@ -84,7 +91,14 @@ export function createCasesSection(kit: ClientKit) {
       }
     }
 
-    const items = list.data?.items ?? []
+    const rawItems = list.data?.items ?? []
+    const kw = searchQuery.trim().toLowerCase()
+    const items = sortClientItems(
+      rawItems
+        .filter((item) => !kw || item.id.toLowerCase().includes(kw) || item.title.toLowerCase().includes(kw))
+        .filter((item) => matchesQueryConditions(item, conditions)),
+      sort,
+    )
     return h(
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
@@ -103,11 +117,42 @@ export function createCasesSection(kit: ClientKit) {
             h('button', { className: `qa-btn${openForm ? '' : ' qa-btn-primary'}`, onClick: () => setOpenForm((v) => !v) }, openForm ? '收起' : '新建用例'),
           ),
         ),
+        h(QueryBar, {
+          pageKey: 'functional-cases',
+          search: searchQuery,
+          onSearchChange: setSearchQuery,
+          searchPlaceholder: '搜索用例编号或标题…',
+          fields: [
+            { key: 'status', label: '状态', options: [{ value: 'draft', label: '草稿' }, { value: 'confirmed', label: '已确认' }] },
+            { key: 'priority', label: '优先级', options: [{ value: 'P0', label: 'P0' }, { value: 'P1', label: 'P1' }, { value: 'P2', label: 'P2' }, { value: 'P3', label: 'P3' }] },
+            { key: 'kind', label: '类型', options: Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label })) },
+          ],
+          conditions,
+          onConditionsChange: setConditions,
+          sort,
+          onSortChange: setSort,
+          totalCount: items.length,
+          onClearAll: () => { setSearchQuery(''); setConditions([]); setSort(null) },
+        }),
         items.length > 0
           ? h(
-              'table',
-              { className: 'qa-table' },
-              h('thead', null, h('tr', null, h('th', null, ''), h('th', null, '编号'), h('th', null, '标题'), h('th', null, '所属模块'), h('th', null, '类型'), h('th', null, '优先级'), h('th', null, '状态'), h('th', null, '操作'))),
+              QaTableFrame,
+              {
+                tableId: 'functional-cases',
+                className: 'qa-table',
+                sort,
+                onSortChange: setSort,
+                columns: [
+                  { label: '', width: '4%', compact: true },
+                  { label: '编号', width: '10%', compact: true, sortable: true, sortKey: 'id' },
+                  { label: '标题', width: '28%', sortable: true, sortKey: 'title' },
+                  { label: '所属模块', width: '18%' },
+                  { label: '类型', width: '10%', compact: true },
+                  { label: '优先级', width: '8%', compact: true, sortable: true, sortKey: 'priority' },
+                  { label: '状态', width: '10%', compact: true, sortable: true, sortKey: 'status' },
+                  { label: '操作', width: '12%', align: 'center' },
+                ],
+              },
               h(
                 'tbody',
                 null,

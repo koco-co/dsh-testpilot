@@ -26,6 +26,7 @@ import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunsSection } from './modules/runs.js'
 import type { RunAnalysis, RunAssertion, RunRecord, RunStepResult } from './modules/run-types.js'
 import { createCommandPalette, type CommandPaletteItem } from './ui/command-palette.js'
+import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
@@ -759,6 +760,17 @@ window.__ModuleLoader__.load({
       inferButtonIcon,
     })
 
+    const { QueryBar } = createQueryBar({
+      React,
+      h,
+      useState,
+      useEffect,
+      call,
+      QaButton,
+      QaSelect,
+      QaModal,
+    })
+
     const {
       AddWorkspaceModal,
       WorkspaceSwitcher,
@@ -1334,6 +1346,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaSeg,
       ErrorBanner,
       Drawer,
@@ -1462,6 +1475,7 @@ window.__ModuleLoader__.load({
       QaTableFrame,
       QaPager,
       usePaged,
+      QueryBar,
     })
 
     interface TrendDay {
@@ -1653,6 +1667,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaSeg,
       QaModal,
       QaInfoTip,
@@ -1717,6 +1732,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaInfoTip,
       ErrorBanner,
       Drawer,
@@ -1823,6 +1839,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaModal,
       QaInfoTip,
       QaNavButton,
@@ -1866,6 +1883,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaModal,
       QaInfoTip,
       QaNavButton,
@@ -1972,6 +1990,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaSeg,
       QaModal,
       QaInfoTip,
@@ -2045,6 +2064,7 @@ window.__ModuleLoader__.load({
       QaButton,
       QaRowActions,
       QaSelect,
+      QueryBar,
       QaSeg,
       QaModal,
       QaInfoTip,

@@ -138,7 +138,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -279,9 +279,18 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'GET' && path === '/qa/api/interfaces') {
     const moduleFilter = url.searchParams.get('module')
     const statusFilter = url.searchParams.get('status')
-    const filtered = (await collect(interfaces))
-      .filter((item) => (!moduleFilter || item.module === moduleFilter) && (!statusFilter || item.status === statusFilter))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const methodFilter = url.searchParams.get('method')
+    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
+    const filtered = sortItems(
+      (await collect(interfaces))
+        .filter((item) => (!moduleFilter || item.module === moduleFilter) && (!statusFilter || item.status === statusFilter))
+        .filter((item) => !methodFilter || item.method === methodFilter)
+        .filter((item) => !q || item.id.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.path.toLowerCase().includes(q)),
+      url.searchParams,
+      ['id', 'name', 'method', 'path', 'module', 'status', 'updatedAt'],
+      'updatedAt',
+      'desc',
+    )
     const paged = paginateItems(filtered, url.searchParams, 200, 500)
     send(res, 200, { ok: true, ...paged })
     return true

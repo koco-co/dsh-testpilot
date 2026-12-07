@@ -14,6 +14,11 @@
  */
 import type React from 'react'
 
+export interface QaSortState {
+  key: string
+  dir: 'asc' | 'desc'
+}
+
 export interface QaTableColumn {
   label: string
   /** 列宽（百分比或像素字符串），仅在 columns 声明式模式下渲染 colgroup 时生效。 */
@@ -24,6 +29,9 @@ export interface QaTableColumn {
   compact?: boolean
   /** 窄屏卡片优先级：primary 主标题 / secondary 副字段 / hidden 折叠。 */
   narrow?: 'primary' | 'secondary' | 'hidden'
+  /** 是否可排序及服务端排序字段键。 */
+  sortable?: boolean
+  sortKey?: string
   align?: 'left' | 'center' | 'right'
 }
 
@@ -34,6 +42,9 @@ export interface QaTableFrameProps {
   optionalCols?: string
   /** 声明式列定义；提供时由外框渲染 colgroup 与 thead，children 只需给 tbody。 */
   columns?: QaTableColumn[]
+  /** 当前排序状态与变更回调（#177）。 */
+  sort?: QaSortState | null
+  onSortChange?: (next: QaSortState | null) => void
   className?: string
   /** 页面内唯一标识；提供后「显示全部列」偏好按该标识保存，避免同前缀表互相覆盖。 */
   tableId?: string
@@ -379,9 +390,35 @@ export function createTableFrame(
               h(
                 'tr',
                 null,
-                props.columns.map((column, index) =>
-                  h('th', { key: index, style: column.align ? { textAlign: column.align } : undefined }, column.label),
-                ),
+                props.columns.map((column, index) => {
+                  const sKey = column.sortKey || column.label
+                  const isSorted = Boolean(column.sortable && props.sort && props.sort.key === sKey)
+                  const ariaSort = column.sortable
+                    ? isSorted
+                      ? props.sort!.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                    : undefined
+                  const onToggleSort = (): void => {
+                    if (!props.onSortChange) return
+                    if (!isSorted) props.onSortChange({ key: sKey, dir: 'asc' })
+                    else if (props.sort!.dir === 'asc') props.onSortChange({ key: sKey, dir: 'desc' })
+                    else props.onSortChange(null)
+                  }
+                  return h(
+                    'th',
+                    { key: index, 'aria-sort': ariaSort, style: column.align ? { textAlign: column.align } : undefined },
+                    column.sortable && props.onSortChange
+                      ? h(
+                          'button',
+                          { type: 'button', className: `qa-th-sort${isSorted ? ' qa-th-sort-active' : ''}`, onClick: onToggleSort },
+                          column.label,
+                          h('span', { className: 'qa-th-sort-ico', 'aria-hidden': 'true' }, isSorted ? (props.sort!.dir === 'asc' ? '↑' : '↓') : '↕'),
+                        )
+                      : column.label,
+                  )
+                }),
               ),
             ),
             props.children,

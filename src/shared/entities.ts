@@ -115,6 +115,7 @@ export const projectSchema = z.object({
     aflow: z.number().int().nonnegative().default(0),
     aigen: z.number().int().nonnegative().default(0),
     aicall: z.number().int().nonnegative().default(0),
+    view: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -1988,13 +1989,26 @@ export const aiInvocationSchema = z.object({
 })
 export type AiInvocation = z.infer<typeof aiInvocationSchema>
 
+export const listViewSchema = z.object({
+  id: z.string().regex(/^VIEW-\d{3,}$/),
+  projectId: z.string().default('PROJ-001'),
+  pageKey: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(60),
+  queryJson: z.string().max(4_000).default('{}'),
+  sort: z.string().max(60).default(''),
+  isDefault: z.boolean().default(false),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type ListViewRecord = z.infer<typeof listViewSchema>
+
 export const ID_WIDTH = 3
 
 export function formatId(
   prefix:
     | 'PROJ' | 'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN'
     | 'RUN' | 'BUG' | 'WEB' | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW'
-    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL',
+    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW',
   n: number): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
 }

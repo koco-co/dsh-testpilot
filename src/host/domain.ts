@@ -33,6 +33,7 @@ import {
   generationRecordSchema,
   aiGenerationSchema,
   aiInvocationSchema,
+  listViewSchema,
   functionModuleSchema,
   interfaceSchema,
   planSchema,
@@ -58,8 +59,8 @@ export const settingSchema = z.object({
 
 export const domainSpec = {
   name: 'testpilot',
-  version: 23,
-  compatibleVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+  version: 24,
+  compatibleVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
   layout: 'per-record' as const,
   tables: {
     projects: { valueSchema: projectSchema },
@@ -98,6 +99,7 @@ export const domainSpec = {
   generationrecords: { valueSchema: generationRecordSchema },
   aigenerations: { valueSchema: aiGenerationSchema },
   aiinvocations: { valueSchema: aiInvocationSchema },
+  listviews: { valueSchema: listViewSchema },
   smoke: { valueSchema: smokeSchema },
   },
 }

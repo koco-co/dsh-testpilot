@@ -112,6 +112,36 @@ export interface PaginatedResult<T> {
   limit: number
 }
 
+/** 统一服务端列表排序辅助：按白名单字段进行排序（#177）。 */
+export function sortItems<T extends Record<string, any>>(
+  items: T[],
+  searchParams: URLSearchParams,
+  whitelist: readonly string[],
+  defaultField = 'updatedAt',
+  defaultDir: 'asc' | 'desc' = 'desc',
+): T[] {
+  const raw = searchParams.get('sort')?.trim() ?? ''
+  let field = defaultField
+  let dir: 'asc' | 'desc' = defaultDir
+  if (raw) {
+    const [f, d] = raw.split(':')
+    if (f && whitelist.includes(f)) {
+      field = f
+      dir = d === 'asc' ? 'asc' : 'desc'
+    }
+  }
+  const factor = dir === 'asc' ? 1 : -1
+  return [...items].sort((a, b) => {
+    const av = a[field]
+    const bv = b[field]
+    if (av === bv) return 0
+    if (av === undefined || av === null) return 1
+    if (bv === undefined || bv === null) return -1
+    if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * factor
+    return String(av).localeCompare(String(bv)) * factor
+  })
+}
+
 /** 统一服务端列表分页辅助：解析 limit/offset，返回真实 total 与 hasMore（#157）。 */
 export function paginateItems<T>(
   all: T[],

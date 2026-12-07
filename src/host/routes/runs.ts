@@ -141,7 +141,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { createHash } from "node:crypto"
@@ -192,21 +192,25 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
     const from = url.searchParams.get('from')?.trim() ?? ''
     const to = url.searchParams.get('to')?.trim() ?? ''
-    const filtered = (await collect(runs))
-      .filter((item) => !kind || item.kind === kind)
-      .filter((item) => !status || item.status === status)
-      .filter((item) => !from || item.startedAt >= from)
-      .filter((item) => !to || item.startedAt <= to)
-      .filter((item) => {
-        if (!q) return true
-        return (
-          item.id.toLowerCase().includes(q) ||
-          (item.interfaceId ?? '').toLowerCase().includes(q) ||
-          item.request.url.toLowerCase().includes(q)
-        )
-      })
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-      .map((item) => sanitizeRun(item))
+    const filtered = sortItems(
+      (await collect(runs))
+        .filter((item) => !kind || item.kind === kind)
+        .filter((item) => !status || item.status === status)
+        .filter((item) => !from || item.startedAt >= from)
+        .filter((item) => !to || item.startedAt <= to)
+        .filter((item) => {
+          if (!q) return true
+          return (
+            item.id.toLowerCase().includes(q) ||
+            (item.interfaceId ?? '').toLowerCase().includes(q) ||
+            item.request.url.toLowerCase().includes(q)
+          )
+        }),
+      url.searchParams,
+      ['id', 'kind', 'status', 'durationMs', 'startedAt'],
+      'startedAt',
+      'desc',
+    ).map((item) => sanitizeRun(item))
     const paged = paginateItems(filtered, url.searchParams, 20, 100)
     send(res, 200, { ok: true, ...paged })
     return true
@@ -1032,12 +1036,21 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'GET' && path === '/qa/api/defects') {
     const status = url.searchParams.get('status')
+    const severity = url.searchParams.get('severity')
+    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
     const assignee = url.searchParams.get('assignee')?.trim() ?? ''
     const all = await collect(defects)
-    const filtered = all
-      .filter((item) => !status || item.status === status)
-      .filter((item) => !assignee || item.assignee === assignee)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const filtered = sortItems(
+      all
+        .filter((item) => !status || item.status === status)
+        .filter((item) => !severity || item.severity === severity)
+        .filter((item) => !assignee || item.assignee === assignee)
+        .filter((item) => !q || item.id.toLowerCase().includes(q) || item.title.toLowerCase().includes(q)),
+      url.searchParams,
+      ['id', 'title', 'severity', 'status', 'assignee', 'updatedAt'],
+      'updatedAt',
+      'desc',
+    )
     const paged = paginateItems(filtered, url.searchParams, 50, 200)
     const byStatus: Record<Defect['status'], number> = { open: 0, in_progress: 0, resolved: 0, closed: 0 }
     for (const item of filtered) byStatus[item.status] += 1
@@ -1306,6 +1319,76 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const target = [scope, moduleId, pageId].filter(Boolean).join('/') || 'workbench'
     await writeAudit('client.error', target, `${code} ${safeMsg}`)
     send(res, 200, { ok: true, code })
+    return true
+  }
+
+  /* ---------------- 保存视图 CRUD（#177） ---------------- */
+
+  const listViewsTable = tableOf<import('../../shared/entities.js').ListViewRecord>('listviews')
+
+  if (method === 'GET' && path === '/qa/api/views') {
+    const pageKey = url.searchParams.get('pageKey')?.trim() ?? ''
+    const items = (await collect(listViewsTable))
+      .filter((item) => !pageKey || item.pageKey === pageKey)
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && path === '/qa/api/views') {
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const pageKey = typeof raw?.pageKey === 'string' ? raw.pageKey.trim().slice(0, 80) : ''
+    const name = typeof raw?.name === 'string' ? raw.name.trim().slice(0, 60) : ''
+    if (!pageKey || !name) throw new HttpError(422, '缺少 pageKey 或视图名称 name')
+    const queryJson = typeof raw?.query === 'object' && raw.query !== null ? JSON.stringify(raw.query).slice(0, 4_000) : '{}'
+    const sort = typeof raw?.sort === 'string' ? raw.sort.trim().slice(0, 60) : ''
+    const isDefault = Boolean(raw?.isDefault)
+    const at = nowIso()
+    if (isDefault) {
+      const existing = (await collect(listViewsTable)).filter((v) => v.pageKey === pageKey && v.isDefault)
+      for (const v of existing) await listViewsTable.put(v.id, { ...v, isDefault: false, updatedAt: at })
+    }
+    const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'view')
+    const item = { id, projectId: activeProjectId, pageKey, name, queryJson, sort, isDefault, createdAt: at, updatedAt: at }
+    await listViewsTable.put(id, item)
+    send(res, 201, { ok: true, item })
+    return true
+  }
+
+  if (method === 'PATCH' && /^\/qa\/api\/views\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/qa/api/views/'.length))
+    const existing = await listViewsTable.get(id)
+    if (!existing || (existing.projectId && existing.projectId !== activeProjectId)) {
+      throw new HttpError(404, `视图不存在：${id}`)
+    }
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const at = nowIso()
+    const nextIsDefault = raw?.isDefault === undefined ? existing.isDefault : Boolean(raw.isDefault)
+    if (nextIsDefault && !existing.isDefault) {
+      const others = (await collect(listViewsTable)).filter((v) => v.pageKey === existing.pageKey && v.id !== id && v.isDefault)
+      for (const v of others) await listViewsTable.put(v.id, { ...v, isDefault: false, updatedAt: at })
+    }
+    const next = {
+      ...existing,
+      name: typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 60) : existing.name,
+      queryJson: typeof raw?.query === 'object' && raw.query !== null ? JSON.stringify(raw.query).slice(0, 4_000) : existing.queryJson,
+      sort: typeof raw?.sort === 'string' ? raw.sort.trim().slice(0, 60) : existing.sort,
+      isDefault: nextIsDefault,
+      updatedAt: at,
+    }
+    await listViewsTable.put(id, next)
+    send(res, 200, { ok: true, item: next })
+    return true
+  }
+
+  if (method === 'DELETE' && /^\/qa\/api\/views\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/qa/api/views/'.length))
+    const existing = await listViewsTable.get(id)
+    if (!existing || (existing.projectId && existing.projectId !== activeProjectId)) {
+      throw new HttpError(404, `视图不存在：${id}`)
+    }
+    await listViewsTable.delete?.(id)
+    send(res, 200, { ok: true, id })
     return true
   }
 

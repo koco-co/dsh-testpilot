@@ -3809,6 +3809,20 @@ expect(
 )
 console.log(`- #170: provenance=${invRes.body.item.id} 脱敏=ok 审计=ai.tool_write`)
 
+// #177：列表排序与保存视图 CRUD
+const sortedRuns = await api('/qa/api/runs?sort=id:asc&limit=5')
+expect(sortedRuns.status === 200 && sortedRuns.body.items.length >= 2 && sortedRuns.body.items[0].id <= sortedRuns.body.items[1].id, '#177 runs sort=id:asc 应按编号升序')
+const viewCreate = await api('/qa/api/views', {
+  method: 'POST',
+  body: JSON.stringify({ pageKey: 'runs', name: '失败运行', query: { search: '', conditions: [{ field: 'status', op: 'eq', value: 'failed' }] }, sort: 'startedAt:desc', isDefault: true }),
+})
+expect(viewCreate.status === 201 && viewCreate.body.item.id.startsWith('VIEW-'), '#177 保存视图应返回 201')
+const viewList = await api('/qa/api/views?pageKey=runs')
+expect(viewList.status === 200 && viewList.body.items.some((v) => v.id === viewCreate.body.item.id && v.isDefault === true), '#177 视图列表应含默认视图')
+const viewDel = await api(`/qa/api/views/${viewCreate.body.item.id}`, { method: 'DELETE' })
+expect(viewDel.status === 200, '#177 删除视图应返回 200')
+console.log(`- #177: sort=id:asc view=${viewCreate.body.item.id} crud=ok`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

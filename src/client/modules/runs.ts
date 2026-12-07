@@ -3,23 +3,35 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
+import type { QaSortState } from '../table.js'
+import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
 import { RUN_STATUS_FILTERS, isDefectModuleVisible, isRunActive, runStatusLabel } from '../workbench-config.js'
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, QaSelect, Field, ErrorBanner, Empty, RunCancelButton, QaTableFrame, QaPager, usePaged, QaModal } = kit
+  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, QaSelect, Field, ErrorBanner, Empty, RunCancelButton, QaTableFrame, QaPager, usePaged, QaModal, QueryBar } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 
   function RunsTab(): JSX.Element {
     const [statusFilter, setStatusFilter] = useState('')
+    const [searchQuery, setSearchQuery] = useState('')
+    const [conditions, setConditions] = useState<QueryCondition[]>([])
+    const [sort, setSort] = useState<QaSortState | null>(null)
     const [page, setPage] = useState(1)
     const pageSize = 20
     const offset = (page - 1) * pageSize
+    const sortParam = sort ? `&sort=${encodeURIComponent(`${sort.key}:${sort.dir}`)}` : ''
+    const qParam = searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''
+    const statusFromCond = conditions.find((c) => c.field === 'status' && c.op === 'eq')?.value ?? statusFilter
+    const kindFromCond = conditions.find((c) => c.field === 'kind' && c.op === 'eq')?.value ?? ''
     const list = useLoad<{ items: RunItem[]; total?: number; hasMore?: boolean }>(
-      () => call(`/qa/api/runs?limit=${pageSize}&offset=${offset}${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}`),
-      [statusFilter, page],
+      () =>
+        call(
+          `/qa/api/runs?limit=${pageSize}&offset=${offset}${statusFromCond ? `&status=${encodeURIComponent(statusFromCond)}` : ''}${kindFromCond ? `&kind=${encodeURIComponent(kindFromCond)}` : ''}${qParam}${sortParam}`,
+        ),
+      [statusFromCond, kindFromCond, qParam, sortParam, page],
     )
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/qa/api/interfaces'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
@@ -295,6 +307,22 @@ export function createRunsSection(kit: ClientKit) {
         h(ErrorBanner, { error: exportError }),
         newmanMessage ? h('div', { className: 'qa-hint' }, newmanMessage) : null,
         deleteMessage ? h('div', { className: 'qa-hint' }, deleteMessage) : null,
+        h(QueryBar, {
+          pageKey: 'runs',
+          search: searchQuery,
+          onSearchChange: (v: string) => { setSearchQuery(v); setPage(1) },
+          searchPlaceholder: '搜索运行编号或请求 URL…',
+          fields: [
+            { key: 'status', label: '结果', options: RUN_STATUS_FILTERS.filter((o) => o.value).map((o) => ({ value: o.value, label: o.label })) },
+            { key: 'kind', label: '类型', options: [{ value: 'single', label: '单接口' }, { value: 'scenario', label: '节点流' }, { value: 'web', label: 'Web' }, { value: 'app', label: 'APP' }] },
+          ],
+          conditions,
+          onConditionsChange: (next: QueryCondition[]) => { setConditions(next); setPage(1) },
+          sort,
+          onSortChange: (next: QaSortState | null) => { setSort(next); setPage(1) },
+          totalCount: list.data?.total ?? items.length,
+          onClearAll: () => { setSearchQuery(''); setStatusFilter(''); setConditions([]); setSort(null); setPage(1) },
+        }),
         items.length > 0
           ? h(
               React.Fragment,
@@ -305,14 +333,16 @@ export function createRunsSection(kit: ClientKit) {
               {
                 tableId: 'run-records',
                 className: 'qa-table',
+                sort,
+                onSortChange: (next: QaSortState | null) => { setSort(next); setPage(1) },
                 columns: [
                   { label: '选择', width: '5%', compact: true, align: 'center' },
-                  { label: '编号', width: '11%', compact: true },
+                  { label: '编号', width: '11%', compact: true, sortable: true, sortKey: 'id' },
                   { label: '接口', width: '25%' },
-                  { label: '结果', width: '9%', compact: true, align: 'center' },
+                  { label: '结果', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
                   { label: '状态码', width: '8%', compact: true, align: 'center' },
-                  { label: '耗时', width: '8%', compact: true, align: 'right' },
-                  { label: '开始时间', width: '13%', optional: true, compact: true, align: 'right' },
+                  { label: '耗时', width: '8%', compact: true, align: 'right', sortable: true, sortKey: 'durationMs' },
+                  { label: '开始时间', width: '13%', optional: true, compact: true, align: 'right', sortable: true, sortKey: 'startedAt' },
                   { label: '操作', width: '21%', align: 'center' },
                 ],
               },
