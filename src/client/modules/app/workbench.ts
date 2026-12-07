@@ -114,7 +114,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
 
     const sessionLabel = (session: AndroidSessionView): string => session.state === 'online' ? '已连接' : session.state === 'orphan' ? '孤儿进程' : session.state === 'offline' ? '已离线' : '等待开机'
     const selectedEmulator = selectedSerial === null ? null : sessionItems.find((item) => item.serial === selectedSerial) ?? null
-    const selected = selectedEmulator !== null ? null : devices.find((item) => item.id === selectedId) ?? devices.find((item) => item.status === 'online') ?? devices[0] ?? null
+    const selected = selectedEmulator !== null ? null : devices.find((item) => item.id === selectedId) ?? devices.find((item) => item.status === 'online') ?? null
     const selectedStatusLabel = selected ? DEVICE_STATUS_LABEL[selected.status] ?? selected.status : selectedEmulator ? '模拟器 · ' + sessionLabel(selectedEmulator) : '未选择'
     const detected = detect?.devices ?? []
     const onlineCount = devices.filter((item) => item.status === 'online').length

@@ -522,7 +522,7 @@ export function createOverviewSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', null, h('span', { className: 'qa-mono' }, item.id), h('span', { className: 'qa-hint', style: { marginLeft: 6 } }, item.name)),
+                    h('td', null, h('span', { className: 'qa-mono' }, item.id), h('span', { className: 'qa-hint', style: { display: 'block', marginTop: 2, wordBreak: 'break-all' } }, item.name)),
                     h('td', null, h('span', { className: `qa-method qa-method-${methodClass(item.method)}` }, item.method)),
                     h('td', { className: 'qa-hint' }, item.path),
                     h('td', { className: 'qa-hint' }, item.module),

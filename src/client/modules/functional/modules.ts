@@ -575,13 +575,13 @@ export function createModulesSection(kit: ClientKit) {
                   tableId: 'functional-cases',
                   columns: [
                     { label: '用例编号', width: '9%', compact: true },
-                    { label: '用例标题', width: '35%' },
+                    { label: '用例标题', width: '33%' },
                     { label: '功能模块', width: '12%' },
                     { label: '优先级', width: '7%', compact: true, align: 'center' },
                     { label: '状态', width: '9%', compact: true, align: 'center' },
                     { label: '评审结论', width: '9%', optional: true, compact: true, align: 'center' },
                     { label: '步骤数', width: '6%', optional: true, compact: true, align: 'right' },
-                    { label: '操作', width: '13%', align: 'center' },
+                    { label: '操作', width: '15%', align: 'center' },
                   ],
                 },
                 h(
@@ -675,8 +675,8 @@ export function createModulesSection(kit: ClientKit) {
             h(
               'div',
               { className: 'qa-form-actions' },
-              h('button', { className: 'qa-btn qa-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
               h('button', { className: 'qa-btn qa-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
+              h('button', { className: 'qa-btn qa-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
             ),
           )
         : null,

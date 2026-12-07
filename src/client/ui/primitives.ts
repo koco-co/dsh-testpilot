@@ -90,12 +90,16 @@ export function createUiPrimitives(deps: {
       document.addEventListener('keydown', onKey)
       // 菜单打开时抬高所在单元格的层级，避免被相邻行的吸附操作列遮挡。
       const host = rootRef.current?.closest('td, li') as HTMLElement | null
+      // 表格行数少时滚动容器高度不足，菜单会被 overflow 裁切；打开期间临时放开滚动容器。
+      const scroller = rootRef.current?.closest('.qa-table-scroll') as HTMLElement | null
       host?.classList.add('qa-row-actions-host-open')
+      scroller?.classList.add('qa-table-scroll-actions-open')
       return () => {
         document.removeEventListener('mousedown', onOutside)
         document.removeEventListener('touchstart', onOutside)
         document.removeEventListener('keydown', onKey)
         host?.classList.remove('qa-row-actions-host-open')
+        scroller?.classList.remove('qa-table-scroll-actions-open')
       }
     }, [open])
     // 靠近滚动容器底部时向上展开，避免菜单被裁切。
