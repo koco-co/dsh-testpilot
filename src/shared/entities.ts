@@ -118,6 +118,8 @@ export const projectSchema = z.object({
     view: z.number().int().nonnegative().default(0),
     abatch: z.number().int().nonnegative().default(0),
     pbase: z.number().int().nonnegative().default(0),
+    csrc: z.number().int().nonnegative().default(0),
+    cimp: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -355,6 +357,10 @@ export const docSourceSchema = z.object({
   title: z.string().max(200),
   version: z.string().max(80).optional(),
   fileName: z.string().max(200).optional(),
+  sourceId: z.string().regex(/^CSRC-\d{3,}$/).optional(),
+  definitionHash: z.string().max(128).optional(),
+  lastImportedAt: z.string().optional(),
+  reviewRequired: z.boolean().optional(),
 })
 
 /** 表单字段（multipart / urlencoded 请求体）：文件字段只记录字段名与类型，值在执行时由调试请求体提供。 */
@@ -2037,6 +2043,55 @@ export const listViewSchema = z.object({
 })
 export type ListViewRecord = z.infer<typeof listViewSchema>
 
+export const contractSourceSchema = z.object({
+  id: z.string().regex(/^CSRC-\d{3,}$/),
+  projectId: z.string().default('PROJ-001'),
+  name: z.string().trim().min(1).max(200),
+  kind: z.enum(['openapi']).default('openapi'),
+  fileName: z.string().max(200).default(''),
+  url: z.string().max(500).optional(),
+  version: z.string().max(80).default(''),
+  hash: z.string().max(128),
+  lastImportAt: z.string(),
+  interfaceIds: z.array(z.string()).default([]),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type ContractSource = z.infer<typeof contractSourceSchema>
+
+export const interfaceContractSnapshotSchema = z.object({
+  id: z.string(),
+  projectId: z.string().default('PROJ-001'),
+  sourceId: z.string().regex(/^CSRC-\d{3,}$/),
+  interfaceId: z.string().regex(/^API-\d{3,}$/),
+  method: HTTP_METHOD,
+  path: z.string(),
+  fieldsJson: z.string().max(200_000),
+  hash: z.string().max(128),
+  updatedAt: z.string(),
+})
+export type InterfaceContractSnapshot = z.infer<typeof interfaceContractSnapshotSchema>
+
+export const contractImportSessionSchema = z.object({
+  id: z.string().regex(/^CIMP-\d{3,}$/),
+  projectId: z.string().default('PROJ-001'),
+  sourceId: z.string().regex(/^CSRC-\d{3,}$/),
+  hash: z.string().max(128),
+  changes: z
+    .array(
+      z.object({
+        interfaceId: z.string(),
+        field: z.string(),
+        before: z.unknown(),
+        after: z.unknown(),
+      }),
+    )
+    .default([]),
+  rolledBack: z.boolean().default(false),
+  createdAt: z.string(),
+})
+export type ContractImportSession = z.infer<typeof contractImportSessionSchema>
+
 export const perfBaselineSchema = z.object({
   id: z.string().regex(/^PBASE-\d{3,}$/),
   projectId: z.string().default('PROJ-001'),
@@ -2069,7 +2124,7 @@ export function formatId(
   prefix:
     | 'PROJ' | 'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN'
     | 'RUN' | 'BUG' | 'WEB' | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW'
-    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH' | 'PBASE',
+    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH' | 'PBASE' | 'CSRC' | 'CIMP',
   n: number): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
 }

@@ -3906,6 +3906,36 @@ const baseDel = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/baseli
 expect(baseDel.status === 200 && baseDel.body.deleted === 1, '#164 删除基线应返回 200')
 console.log(`- #164: baseline=${baseSet.body.item.id} compare=ok delete=ok`)
 
+// #166：OpenAPI 契约来源、三方合并预览、字段应用与回滚
+const oas1 = JSON.stringify({
+  openapi: '3.0.0',
+  info: { title: '契约同步测试', version: '1.0.0' },
+  paths: { '/sync/ping': { get: { summary: '初始摘要', responses: { '200': { description: 'ok' } } } } },
+})
+const cimp1 = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: oas1, fileName: 'sync.json' }) })
+expect(cimp1.status === 200 && Boolean(cimp1.body.sourceId), '#166 首次导入应创建 CSRC 来源')
+const csrcList = await api('/qa/api/contracts/sources')
+expect(csrcList.status === 200 && csrcList.body.items.some((s) => s.id === cimp1.body.sourceId), '#166 契约来源列表应包含 CSRC')
+const oas2 = JSON.stringify({
+  openapi: '3.0.0',
+  info: { title: '契约同步测试', version: '1.1.0' },
+  paths: { '/sync/ping': { get: { summary: '更新后摘要', responses: { '200': { description: 'ok' } } } } },
+})
+const cprev = await api('/qa/api/interfaces/import', {
+  method: 'POST',
+  body: JSON.stringify({ content: oas2, fileName: 'sync.json', sourceId: cimp1.body.sourceId, mode: 'preview' }),
+})
+expect(cprev.status === 200 && cprev.body.updated.length === 1 && cprev.body.updated[0].changes.some((c) => c.field === 'summary'), '#166 preview 应返回 summary 差异')
+const targetApiId = cprev.body.updated[0].interfaceId
+const capply = await api('/qa/api/interfaces/import', {
+  method: 'POST',
+  body: JSON.stringify({ content: oas2, fileName: 'sync.json', sourceId: cimp1.body.sourceId, mode: 'apply', selectedFields: [{ interfaceId: targetApiId, field: 'summary' }] }),
+})
+expect(capply.status === 200 && Boolean(capply.body.sessionId), '#166 apply 应返回 CIMP 会话')
+const crollback = await api(`/qa/api/contracts/imports/${capply.body.sessionId}/rollback`, { method: 'POST' })
+expect(crollback.status === 200 && crollback.body.revertedCount === 1, '#166 回滚应恢复 1 个字段')
+console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.sessionId} preview/apply/rollback=ok`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

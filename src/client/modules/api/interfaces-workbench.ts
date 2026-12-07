@@ -891,6 +891,9 @@ export function createInterfacesWorkbenchSection(
                       h(Kv, { label: '来源文档' }, item.docSource.title),
                       item.docSource.version ? h(Kv, { label: '文档版本' }, item.docSource.version) : null,
                       item.docSource.fileName ? h(Kv, { label: '文件名' }, h('span', { className: 'qa-mono' }, item.docSource.fileName)) : null,
+                      (item.docSource as any).sourceId ? h(Kv, { label: '契约来源' }, h('span', { className: 'qa-mono' }, (item.docSource as any).sourceId)) : null,
+                      (item.docSource as any).lastImportedAt ? h(Kv, { label: '上次同步' }, nowText((item.docSource as any).lastImportedAt)) : null,
+                      (item.docSource as any).reviewRequired ? h(Kv, { label: '契约状态' }, h('span', { className: 'qa-badge qa-badge-draft' }, '契约已变更，相关用例待复核')) : null,
                     )
                   : h('div', { className: 'qa-hint' }, '手工登记的接口没有来源文档信息。'),
                 h('div', { className: 'qa-hint', style: { marginTop: 10 } }, '请求参数（路径 / 查询 / 请求头）'),

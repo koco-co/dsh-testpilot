@@ -142,7 +142,7 @@ import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, p
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
-import { randomBytes, randomUUID } from "node:crypto"
+import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -328,7 +328,16 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'POST' && path === '/qa/api/interfaces/import') {
-    const rawBody = (await readJson(req, 2_000_000)) as { content?: unknown; filePath?: unknown; fileName?: unknown }
+    const rawBody = (await readJson(req, 2_000_000)) as {
+      content?: unknown
+      filePath?: unknown
+      fileName?: unknown
+      mode?: unknown
+      sourceId?: unknown
+      sourceName?: unknown
+      selectedFields?: unknown
+    }
+    const mode = rawBody.mode === 'preview' ? 'preview' : 'apply'
     let rawContent = typeof rawBody.content === 'string' ? rawBody.content : ''
     if (!rawContent && typeof rawBody.filePath === 'string' && rawBody.filePath.trim()) {
       try {
@@ -339,6 +348,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     }
     const input = interfaceImport.safeParse({ content: rawContent })
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const definitionHash = createHash('sha256').update(input.data.content).digest('hex')
     const rawFileName =
       typeof rawBody.fileName === 'string' && rawBody.fileName.trim()
         ? basename(rawBody.fileName.trim())
@@ -355,50 +365,181 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     } catch (error) {
       throw new HttpError(422, error instanceof Error ? error.message : String(error))
     }
+
+    const contractSources = tableOf<import('../../shared/entities.js').ContractSource>('contractsources')
+    const snapshotsTable = tableOf<import('../../shared/entities.js').InterfaceContractSnapshot>('interfacecontractsnapshots')
+    const sessionsTable = tableOf<import('../../shared/entities.js').ContractImportSession>('contractimportsessions')
+    const reqSourceId = typeof rawBody.sourceId === 'string' && /^CSRC-\d{3,}$/.test(rawBody.sourceId) ? rawBody.sourceId : undefined
+    const existingSource = reqSourceId
+      ? await contractSources.get(reqSourceId)
+      : (await collect(contractSources)).find((s) => (fileName && s.fileName === fileName) || s.name === (parsed.title || fileName))
+
     const existing = await collect(interfaces)
     const existingByKey = new Map<string, Interface>(existing.map((item) => [`${item.method} ${item.path}`, item]))
+    const allSnaps = await collect(snapshotsTable)
+    const snapByApiId = new Map(allSnaps.filter((s) => !existingSource || s.sourceId === existingSource.id).map((s) => [s.interfaceId, s]))
+
+    const DIFF_FIELDS = ['name', 'summary', 'params', 'body', 'headers', 'responseFields', 'errorCodes'] as const
+    const computeSnapshotFields = (item: Partial<Interface>) => ({
+      name: item.name ?? '',
+      summary: item.summary ?? '',
+      params: item.params ?? [],
+      body: item.body ?? '',
+      headers: item.headers ?? {},
+      responseFields: item.responseFields ?? [],
+      errorCodes: item.errorCodes ?? [],
+    })
+
+    const addedPreview: Array<{ key: string; name: string; method: string; path: string }> = []
+    const updatedPreview: Array<{
+      interfaceId: string
+      key: string
+      name: string
+      changes: Array<{ field: string; before: unknown; after: unknown; conflict: boolean }>
+    }> = []
+    const incomingKeys = new Set<string>()
+    for (const item of parsed.interfaces) {
+      const key = `${item.method} ${item.path}`
+      incomingKeys.add(key)
+      const dup = existingByKey.get(key)
+      if (!dup) {
+        addedPreview.push({ key, name: item.name, method: item.method, path: item.path })
+        continue
+      }
+      const snap = snapByApiId.get(dup.id)
+      const snapFields = snap ? (JSON.parse(snap.fieldsJson) as Record<string, unknown>) : null
+      const incFields = computeSnapshotFields(item as Partial<Interface>) as Record<string, unknown>
+      const curFields = computeSnapshotFields(dup) as Record<string, unknown>
+      const changes: Array<{ field: string; before: unknown; after: unknown; conflict: boolean }> = []
+      for (const field of DIFF_FIELDS) {
+        const incStr = JSON.stringify(incFields[field])
+        const curStr = JSON.stringify(curFields[field])
+        if (incStr === curStr) continue
+        const snapStr = snapFields ? JSON.stringify(snapFields[field]) : curStr
+        const conflict = Boolean(snapFields && curStr !== snapStr)
+        changes.push({ field, before: curFields[field], after: incFields[field], conflict })
+      }
+      if (changes.length > 0) updatedPreview.push({ interfaceId: dup.id, key, name: dup.name, changes })
+    }
+    const removedPreview = existingSource
+      ? existing
+          .filter((i) => existingSource.interfaceIds.includes(i.id) && !incomingKeys.has(`${i.method} ${i.path}`))
+          .map((i) => ({ interfaceId: i.id, name: i.name, method: i.method, path: i.path }))
+      : []
+
+    const updatedIds = new Set(updatedPreview.map((u) => u.interfaceId))
+    const affectedCases = (await collect(tableOf<import('../../shared/entities.js').TestCase>('cases')))
+      .filter((c) => c.interfaceId && updatedIds.has(c.interfaceId))
+      .map((c) => ({ id: c.id, title: c.title, interfaceId: c.interfaceId }))
+    const affectedScenarios = (await collect(tableOf<import('../../shared/entities.js').Scenario>('scenarios')))
+      .filter((s) => s.steps.some((st) => st.interfaceId && updatedIds.has(st.interfaceId)))
+      .map((s) => ({ id: s.id, name: s.name }))
+
+    if (mode === 'preview') {
+      send(res, 200, {
+        ok: true,
+        mode: 'preview',
+        sourceId: existingSource?.id ?? null,
+        hash: definitionHash,
+        unchanged: Boolean(existingSource && existingSource.hash === definitionHash && addedPreview.length === 0 && updatedPreview.length === 0),
+        added: addedPreview,
+        updated: updatedPreview,
+        removed: removedPreview,
+        affectedCases,
+        affectedScenarios,
+      })
+      return true
+    }
+
+    const selectedFieldSet = Array.isArray(rawBody.selectedFields)
+      ? new Set(
+          rawBody.selectedFields
+            .filter((x): x is { interfaceId?: string; field?: string } => Boolean(x && typeof x === 'object'))
+            .map((x) => `${x.interfaceId ?? ''}:${x.field ?? ''}`),
+        )
+      : null
+
+    const atImport = nowIso()
+    const sourceId = existingSource?.id ?? (await nextEntityId(domain, DEFAULT_PROJECT_ID, 'csrc'))
     const seen = new Set(existingByKey.keys())
     const created: Interface[] = []
+    const sessionChanges: Array<{ interfaceId: string; field: string; before: unknown; after: unknown }> = []
+    const syncedInterfaceIds = new Set<string>(existingSource?.interfaceIds ?? [])
     let enriched = 0
     for (const item of parsed.interfaces) {
       const key = `${item.method} ${item.path}`
       const duplicate = existingByKey.get(key)
       if (duplicate) {
-        // 已存在的接口：补全依赖图谱字段与请求体示例（只在原值为空时写入，避免覆盖人工维护）。
-        const fillParams = duplicate.params.length === 0 && item.params.length > 0
-        const fillResponseFields = duplicate.responseFields.length === 0 && item.responseFields.length > 0
-        const fillBody = duplicate.body.trim() === '' && (item.body ?? '').trim() !== ''
-        const fillHeaders = Object.keys(duplicate.headers).length === 0 && Object.keys(item.headers ?? {}).length > 0
-        const fillDocSource = duplicate.docSource === null && item.docSource !== undefined
-        const fillResponseExamples =
-          duplicate.responseExamples.length === 0 && (item.responseExamples ?? []).length > 0
-        const fillContentType =
-          (duplicate.contentType === undefined || duplicate.contentType === 'application/json') &&
-          item.contentType !== undefined &&
-          item.contentType !== 'application/json'
-        const fillFormData = duplicate.formData.length === 0 && (item.formData ?? []).length > 0
-        const incomingErrorCodes = item.errorCodes ?? []
-        const syncErrorCodes =
-          incomingErrorCodes.length > 0 && JSON.stringify(duplicate.errorCodes ?? []) !== JSON.stringify(incomingErrorCodes)
-        if (fillParams || fillResponseFields || fillBody || fillHeaders || fillDocSource || fillResponseExamples || fillContentType || fillFormData || syncErrorCodes) {
-          const next: Interface = {
-            ...duplicate,
-            params: fillParams ? item.params : duplicate.params,
-            responseFields: fillResponseFields ? item.responseFields : duplicate.responseFields,
-            body: fillBody ? (item.body as string) : duplicate.body,
-            headers: fillHeaders ? (item.headers as Record<string, string>) : duplicate.headers,
-            docSource: fillDocSource ? (item.docSource as Interface['docSource']) : duplicate.docSource,
-            responseExamples: fillResponseExamples
-              ? (item.responseExamples as string[])
-              : duplicate.responseExamples,
-            contentType: fillContentType ? (item.contentType as string) : duplicate.contentType,
-            formData: fillFormData ? (item.formData as Interface['formData']) : duplicate.formData,
-            errorCodes: syncErrorCodes ? incomingErrorCodes : duplicate.errorCodes,
-            updatedAt: nowIso(),
-          }
-          await interfaces.put(next.id, next)
-          enriched += 1
+        syncedInterfaceIds.add(duplicate.id)
+        const nextDocSource = {
+          ...(duplicate.docSource ?? { title: parsed.title || fileName || duplicate.name }),
+          sourceId,
+          definitionHash,
+          lastImportedAt: atImport,
+          ...(updatedIds.has(duplicate.id) && (affectedCases.length > 0 || affectedScenarios.length > 0) ? { reviewRequired: true } : {}),
         }
+        if (selectedFieldSet) {
+          const previewEntry = updatedPreview.find((u) => u.interfaceId === duplicate.id)
+          const next: Record<string, unknown> = { ...duplicate, docSource: nextDocSource, updatedAt: atImport }
+          let changed = false
+          for (const ch of previewEntry?.changes ?? []) {
+            if (!selectedFieldSet.has(`${duplicate.id}:${ch.field}`)) continue
+            sessionChanges.push({ interfaceId: duplicate.id, field: ch.field, before: ch.before, after: ch.after })
+            next[ch.field] = ch.after
+            changed = true
+          }
+          if (changed || duplicate.docSource?.sourceId !== sourceId) {
+            await interfaces.put(duplicate.id, next as Interface)
+            if (changed) enriched += 1
+          }
+        } else {
+          // 兼容原有自动补全逻辑（仅在原值为空时写入，不覆盖人工修改）
+          const fillParams = duplicate.params.length === 0 && item.params.length > 0
+          const fillResponseFields = duplicate.responseFields.length === 0 && item.responseFields.length > 0
+          const fillBody = duplicate.body.trim() === '' && (item.body ?? '').trim() !== ''
+          const fillHeaders = Object.keys(duplicate.headers).length === 0 && Object.keys(item.headers ?? {}).length > 0
+          const fillDocSource = duplicate.docSource === null && item.docSource !== undefined
+          const fillResponseExamples =
+            duplicate.responseExamples.length === 0 && (item.responseExamples ?? []).length > 0
+          const fillContentType =
+            (duplicate.contentType === undefined || duplicate.contentType === 'application/json') &&
+            item.contentType !== undefined &&
+            item.contentType !== 'application/json'
+          const fillFormData = duplicate.formData.length === 0 && (item.formData ?? []).length > 0
+          const incomingErrorCodes = item.errorCodes ?? []
+          const syncErrorCodes =
+            incomingErrorCodes.length > 0 && JSON.stringify(duplicate.errorCodes ?? []) !== JSON.stringify(incomingErrorCodes)
+          if (fillParams || fillResponseFields || fillBody || fillHeaders || fillDocSource || fillResponseExamples || fillContentType || fillFormData || syncErrorCodes) {
+            const next: Interface = {
+              ...duplicate,
+              params: fillParams ? item.params : duplicate.params,
+              responseFields: fillResponseFields ? item.responseFields : duplicate.responseFields,
+              body: fillBody ? (item.body as string) : duplicate.body,
+              headers: fillHeaders ? (item.headers as Record<string, string>) : duplicate.headers,
+              docSource: fillDocSource ? ({ title: parsed.title || fileName || duplicate.name, ...(item.docSource ?? {}), sourceId, definitionHash, lastImportedAt: atImport }) : nextDocSource,
+              responseExamples: fillResponseExamples
+                ? (item.responseExamples as string[])
+                : duplicate.responseExamples,
+              contentType: fillContentType ? (item.contentType as string) : duplicate.contentType,
+              formData: fillFormData ? (item.formData as Interface['formData']) : duplicate.formData,
+              errorCodes: syncErrorCodes ? incomingErrorCodes : duplicate.errorCodes,
+              updatedAt: atImport,
+            }
+            await interfaces.put(next.id, next)
+            enriched += 1
+          }
+        }
+        await snapshotsTable.put(`${sourceId}:${duplicate.id}`, {
+          id: `${sourceId}:${duplicate.id}`,
+          projectId: activeProjectId,
+          sourceId,
+          interfaceId: duplicate.id,
+          method: duplicate.method,
+          path: duplicate.path,
+          fieldsJson: JSON.stringify(computeSnapshotFields(item as Partial<Interface>)),
+          hash: definitionHash,
+          updatedAt: atImport,
+        })
         continue
       }
       if (seen.has(key)) continue
@@ -419,7 +560,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         extracts: [],
         params: item.params,
         responseFields: item.responseFields,
-        docSource: item.docSource ?? null,
+        docSource: { ...(item.docSource ?? { title: parsed.title || fileName || item.name }), sourceId, definitionHash, lastImportedAt: at },
         responseExamples: item.responseExamples ?? [],
         errorCodes: item.errorCodes ?? [],
         contentType: item.contentType ?? 'application/json',
@@ -431,7 +572,47 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         createdBy: 'human',
       }
       await interfaces.put(id, api)
+      syncedInterfaceIds.add(id)
+      await snapshotsTable.put(`${sourceId}:${id}`, {
+        id: `${sourceId}:${id}`,
+        projectId: activeProjectId,
+        sourceId,
+        interfaceId: id,
+        method: api.method,
+        path: api.path,
+        fieldsJson: JSON.stringify(computeSnapshotFields(api)),
+        hash: definitionHash,
+        updatedAt: at,
+      })
       created.push(api)
+    }
+
+    await contractSources.put(sourceId, {
+      id: sourceId,
+      projectId: activeProjectId,
+      name: (typeof rawBody.sourceName === 'string' && rawBody.sourceName.trim()) || parsed.title || fileName || sourceId,
+      kind: 'openapi',
+      fileName,
+      version: parsed.version ?? '',
+      hash: definitionHash,
+      lastImportAt: atImport,
+      interfaceIds: Array.from(syncedInterfaceIds),
+      createdAt: existingSource?.createdAt ?? atImport,
+      updatedAt: atImport,
+    })
+
+    let sessionId: string | null = null
+    if (sessionChanges.length > 0 || created.length > 0) {
+      sessionId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'cimp')
+      await sessionsTable.put(sessionId, {
+        id: sessionId,
+        projectId: activeProjectId,
+        sourceId,
+        hash: definitionHash,
+        changes: sessionChanges,
+        rolledBack: false,
+        createdAt: atImport,
+      })
     }
     // 导入后清理指向已不存在接口的依赖映射，避免删除/重建接口后留下悬空引用。
     let cleanedMappings = 0
@@ -466,6 +647,10 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     await importRecords.put(importRecord.id, importRecord)
     send(res, 200, {
       ok: true,
+      sourceId,
+      sessionId,
+      affectedCases,
+      affectedScenarios,
       title: parsed.title,
       version: parsed.version,
       imported: created.length,
@@ -1346,6 +1531,51 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       response: raw?.response && typeof raw.response === 'object' ? (raw.response as any) : undefined,
     })
     send(res, 200, { ok: true, result })
+    return true
+  }
+
+  if (method === 'GET' && path === '/qa/api/contracts/sources') {
+    const items = (await collect(tableOf<import('../../shared/entities.js').ContractSource>('contractsources'))).sort((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt),
+    )
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'GET' && path === '/qa/api/contracts/imports') {
+    const items = (await collect(tableOf<import('../../shared/entities.js').ContractImportSession>('contractimportsessions'))).sort(
+      (a, b) => b.createdAt.localeCompare(a.createdAt),
+    )
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && /^\/qa\/api\/contracts\/imports\/[^/]+\/rollback$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/qa/api/contracts/imports/'.length, -'/rollback'.length))
+    const sessionsTable = tableOf<import('../../shared/entities.js').ContractImportSession>('contractimportsessions')
+    const session = await sessionsTable.get(id)
+    if (!session) throw new HttpError(404, `契约导入会话不存在：${id}`)
+    if (session.rolledBack) throw new HttpError(409, '该契约导入会话已回滚')
+    const conflicts: string[] = []
+    for (const ch of session.changes) {
+      const cur = await interfaces.get(ch.interfaceId)
+      if (!cur) continue
+      const curVal = (cur as Record<string, unknown>)[ch.field]
+      if (JSON.stringify(curVal) !== JSON.stringify(ch.after)) {
+        conflicts.push(`${ch.interfaceId}.${ch.field}`)
+      }
+    }
+    if (conflicts.length > 0) {
+      throw new HttpError(409, `以下字段在导入后已被人工修改，无法安全回滚：${conflicts.join('、')}`)
+    }
+    const at = nowIso()
+    for (const ch of session.changes) {
+      const cur = await interfaces.get(ch.interfaceId)
+      if (!cur) continue
+      await interfaces.put(ch.interfaceId, { ...cur, [ch.field]: ch.before, updatedAt: at })
+    }
+    await sessionsTable.put(id, { ...session, rolledBack: true })
+    send(res, 200, { ok: true, id, revertedCount: session.changes.length })
     return true
   }
 

@@ -304,6 +304,8 @@ export function createInterfacesSection(kit: ClientKit) {
     const [importFileError, setImportFileError] = useState('')
     const [uploadPath, setUploadPath] = useState('')
     const [uploadSize, setUploadSize] = useState<number | null>(null)
+    const [contractPreview, setContractPreview] = useState<any>(null)
+    const [selectedDiffFields, setSelectedDiffFields] = useState<Record<string, boolean>>({})
     const [uploading, setUploading] = useState(false)
 
     /** 上传本地接口文档到本机临时目录，只把真实文件路径传给 AI，避免在对话中塞入大段文档原文。 */
@@ -406,7 +408,32 @@ export function createInterfacesSection(kit: ClientKit) {
       }
     }
 
-    const doImport = async (event?: React.FormEvent): Promise<void> => {
+    const previewImportDiff = async (): Promise<void> => {
+      if (!uploadPath.trim() && !content.trim()) {
+        setImportFileError('请先选择 OpenAPI / Postman 文件或填写路径')
+        return
+      }
+      setBusy(true)
+      setError(null)
+      try {
+        const payload = uploadPath.trim() ? { filePath: uploadPath.trim(), mode: 'preview' } : { content, mode: 'preview' }
+        const data = await call('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
+        setContractPreview(data)
+        const defaults: Record<string, boolean> = {}
+        for (const u of data.updated ?? []) {
+          for (const ch of u.changes ?? []) {
+            if (!ch.conflict) defaults[`${u.interfaceId}:${ch.field}`] = true
+          }
+        }
+        setSelectedDiffFields(defaults)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const doImport = async (event?: React.FormEvent, useSelected = false): Promise<void> => {
       event?.preventDefault()
       if (!uploadPath.trim() && !content.trim()) {
         setImportFileError('请先选择 OpenAPI / Postman 文件或填写路径')
@@ -416,7 +443,17 @@ export function createInterfacesSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        const payload = uploadPath.trim() ? { filePath: uploadPath.trim() } : { content }
+        const selectedFields = useSelected
+          ? Object.entries(selectedDiffFields)
+              .filter(([, v]) => v)
+              .map(([k]) => {
+                const [interfaceId, field] = k.split(':')
+                return { interfaceId, field }
+              })
+          : undefined
+        const payload = uploadPath.trim()
+          ? { filePath: uploadPath.trim(), mode: 'apply', ...(selectedFields ? { selectedFields } : {}) }
+          : { content, mode: 'apply', ...(selectedFields ? { selectedFields } : {}) }
         const data = await call('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
         // 摘要直接消费接口返回的数字，逐项展示新增/补全/已存在/跳过，避免前端二次推断。
         const record = data.record as ImportRecordItem | undefined
@@ -711,7 +748,12 @@ export function createInterfacesSection(kit: ClientKit) {
                   'div',
                   { className: 'qa-row', style: { justifyContent: 'space-between', width: '100%' } },
                   importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
-                    ? h(QaButton, { disabled: busy || uploading, onClick: () => { void doImport() } }, '直接解析 OpenAPI')
+                    ? h(
+                        'div',
+                        { className: 'qa-row', style: { gap: 6 } },
+                        h(QaButton, { disabled: busy || uploading, onClick: () => { void previewImportDiff() } }, '预览差异'),
+                        h(QaButton, { disabled: busy || uploading, onClick: () => { void doImport(undefined, Boolean(contractPreview)) } }, contractPreview ? '应用勾选变更' : '直接解析 OpenAPI'),
+                      )
                     : h('span', null),
                   h(
                     'div',
@@ -724,6 +766,37 @@ export function createInterfacesSection(kit: ClientKit) {
               h(
                 'div',
                 { className: 'qa-stack', style: { gap: 14 } },
+                contractPreview
+                  ? h(
+                      'div',
+                      { className: 'qa-drawer-section' },
+                      h('h4', null, contractPreview.unchanged ? '契约差异预览（无差异）' : `契约差异预览：新增 ${contractPreview.added?.length ?? 0} · 变更 ${contractPreview.updated?.length ?? 0} · 移除 ${contractPreview.removed?.length ?? 0}`),
+                      contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
+                        ? h('div', { className: 'qa-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`)
+                        : null,
+                      (contractPreview.updated ?? []).map((u: any) =>
+                        h(
+                          'div',
+                          { key: u.interfaceId, className: 'qa-stack', style: { marginTop: 6 } },
+                          h('div', { className: 'qa-mono' }, `${u.interfaceId} · ${u.key}`),
+                          (u.changes ?? []).map((ch: any) => {
+                            const key = `${u.interfaceId}:${ch.field}`
+                            return h(
+                              'label',
+                              { key, className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                              h('input', {
+                                type: 'checkbox',
+                                checked: Boolean(selectedDiffFields[key]),
+                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                  setSelectedDiffFields((prev) => ({ ...prev, [key]: e.target.checked })),
+                              }),
+                              h('span', { className: 'qa-hint' }, `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`),
+                            )
+                          }),
+                        ),
+                      ),
+                    )
+                  : null,
                 h(
                   'div',
                   { className: 'qa-tabs', role: 'tablist' },

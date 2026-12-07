@@ -36,6 +36,9 @@ import {
   listViewSchema,
   automationBatchSchema,
   perfBaselineSchema,
+  contractSourceSchema,
+  interfaceContractSnapshotSchema,
+  contractImportSessionSchema,
   functionModuleSchema,
   interfaceSchema,
   planSchema,
@@ -61,8 +64,8 @@ export const settingSchema = z.object({
 
 export const domainSpec = {
   name: 'testpilot',
-  version: 26,
-  compatibleVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+  version: 27,
+  compatibleVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
   layout: 'per-record' as const,
   tables: {
     projects: { valueSchema: projectSchema },
@@ -104,6 +107,9 @@ export const domainSpec = {
   listviews: { valueSchema: listViewSchema },
   automationbatches: { valueSchema: automationBatchSchema },
   perfbaselines: { valueSchema: perfBaselineSchema },
+  contractsources: { valueSchema: contractSourceSchema },
+  interfacecontractsnapshots: { valueSchema: interfaceContractSnapshotSchema },
+  contractimportsessions: { valueSchema: contractImportSessionSchema },
   smoke: { valueSchema: smokeSchema },
   },
 }
