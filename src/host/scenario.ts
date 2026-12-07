@@ -9,9 +9,85 @@
  * - 本执行器只负责计算，Run 记录由调用方（index）落库。
  */
 
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
 import type { Environment, ExtractRule, Interface, RunStep, Scenario, ScenarioStep } from '../shared/entities.js'
 import { executeWithRetry } from './executor.js'
 import { joinUrl, substitutePathParams, substituteVars } from './http-util.js'
+import { redactText } from '../shared/redact.js'
+
+const SCENARIO_SCRIPT_RUNNER = resolve(dirname(fileURLToPath(import.meta.url)), '../runner/scenario-script.cjs')
+
+export async function runScenarioScript(input: {
+  phase: 'pre' | 'post'
+  script: string
+  variables: Record<string, string>
+  environment: Record<string, string>
+  request: { method: string; url: string; headers: Record<string, string>; body: string | null }
+  response?: { status: number | null; body: string }
+}): Promise<{
+  ok: boolean
+  variables: Record<string, string>
+  request: { method: string; url: string; headers: Record<string, string>; body: string | null }
+  logs: string[]
+  error?: string
+}> {
+  return new Promise((resolveDone) => {
+    const child = spawn(process.execPath, [SCENARIO_SCRIPT_RUNNER], {
+      env: {},
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    const out: Buffer[] = []
+    const errBuf: Buffer[] = []
+    let settled = false
+    const finish = (res: {
+      ok: boolean
+      variables: Record<string, string>
+      request: { method: string; url: string; headers: Record<string, string>; body: string | null }
+      logs: string[]
+      error?: string
+    }): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolveDone(res)
+    }
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      finish({ ok: false, variables: input.variables, request: input.request, logs: [], error: '脚本执行超时（> 2000ms）' })
+    }, 2500)
+    child.stdout.on('data', (c: Buffer) => out.push(c))
+    child.stderr.on('data', (c: Buffer) => errBuf.push(c))
+    child.on('error', (err) => {
+      finish({ ok: false, variables: input.variables, request: input.request, logs: [], error: err.message })
+    })
+    child.on('close', () => {
+      try {
+        const text = Buffer.concat(out).toString('utf8').trim()
+        const parsed = text ? JSON.parse(text) : null
+        if (parsed && typeof parsed.ok === 'boolean') {
+          const safeLogs = Array.isArray(parsed.logs)
+            ? parsed.logs.map((l: unknown) => redactText(String(l)) ?? String(l))
+            : []
+          finish({
+            ok: parsed.ok,
+            variables: parsed.variables && typeof parsed.variables === 'object' ? parsed.variables : input.variables,
+            request: parsed.request && typeof parsed.request === 'object' ? parsed.request : input.request,
+            logs: safeLogs,
+            error: typeof parsed.error === 'string' ? parsed.error : undefined,
+          })
+          return
+        }
+      } catch {
+        // fall through
+      }
+      const stderr = Buffer.concat(errBuf).toString('utf8').trim()
+      finish({ ok: false, variables: input.variables, request: input.request, logs: [], error: stderr || '脚本子进程异常退出' })
+    })
+    child.stdin.end(JSON.stringify(input))
+  })
+}
 
 export interface ScenarioOutcome {
   steps: RunStep[]
@@ -178,6 +254,44 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       headers,
       body,
     }
+    const envMap: Record<string, string> = {}
+    for (const v of environment.variables) envMap[v.key] = v.value
+    const scriptLogs: string[] = []
+
+    if (step.preScript && step.preScript.trim()) {
+      const preRes = await runScenarioScript({
+        phase: 'pre',
+        script: step.preScript,
+        variables,
+        environment: envMap,
+        request: stepRequest,
+      })
+      for (const l of preRes.logs) scriptLogs.push(`[pre] ${l}`)
+      if (!preRes.ok) {
+        const errMsg = `第 ${index + 1} 步「${step.name}」前置脚本失败：${preRes.error ?? '未知错误'}`
+        steps.push({
+          index,
+          nodeId: step.nodeId,
+          name: step.name,
+          kind: step.kind,
+          status: 'error',
+          statusCode: null,
+          ms: 0,
+          assertions: [],
+          extracted: {},
+          request: stepRequest,
+          scriptLogs: scriptLogs.length > 0 ? scriptLogs : undefined,
+          error: errMsg,
+        })
+        return { ok: false, stepStatus: 'error', errMsg, aborted: false }
+      }
+      Object.assign(variables, preRes.variables)
+      stepRequest.method = preRes.request.method as typeof stepRequest.method
+      stepRequest.url = preRes.request.url
+      stepRequest.headers = preRes.request.headers
+      stepRequest.body = preRes.request.body
+    }
+
     const retryPolicy = step.retry ?? iface.retry
     const { outcome, attempts } = await executeWithRetry(
       {
@@ -221,8 +335,31 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
     totalMs += outcome.ms
     for (const [key, value] of Object.entries(outcome.extracted)) variables[key] = value
 
+    let stepOk = outcome.ok
+    let stepErr = outcome.error
+    if (step.postScript && step.postScript.trim() && (outcome.ok || step.postScriptAlways)) {
+      const postRes = await runScenarioScript({
+        phase: 'post',
+        script: step.postScript,
+        variables,
+        environment: envMap,
+        request: stepRequest,
+        response: { status: outcome.status, body: outcome.bodyPreview },
+      })
+      for (const l of postRes.logs) scriptLogs.push(`[post] ${l}`)
+      Object.assign(variables, postRes.variables)
+      if (!postRes.ok) {
+        if (stepOk) {
+          stepOk = false
+          stepErr = `后置脚本失败：${postRes.error ?? '未知错误'}`
+        } else {
+          scriptLogs.push(`[post-error] ${postRes.error ?? '未知错误'}`)
+        }
+      }
+    }
+
     const stepStatus: RunStep['status'] =
-      outcome.ok ? 'passed' : outcome.status === null ? 'error' : 'failed'
+      stepOk ? 'passed' : outcome.status === null ? 'error' : 'failed'
     const recordedStep: RunStep = {
       index,
       nodeId: step.nodeId,
@@ -236,16 +373,17 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       request: stepRequest,
       response: stepResponse,
       attempts: attempts.length > 1 ? attempts : undefined,
-      error: outcome.error,
+      scriptLogs: scriptLogs.length > 0 ? scriptLogs : undefined,
+      error: stepErr,
     }
     steps.push(recordedStep)
     spec.onStep?.(recordedStep, mainLimit + (spec.teardownSteps?.length ?? 0))
 
-    if (!outcome.ok) {
+    if (!stepOk) {
       return {
         ok: false,
         stepStatus,
-        errMsg: `第 ${index + 1} 步「${step.name}」失败：${outcome.error ?? '断言未通过'}`,
+        errMsg: `第 ${index + 1} 步「${step.name}」失败：${stepErr ?? '断言未通过'}`,
         aborted: false,
       }
     }

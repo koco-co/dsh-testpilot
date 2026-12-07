@@ -3868,6 +3868,27 @@ const batchFinish = await api(`/qa/api/automation-batches/${batchCreate.body.ite
 expect(batchFinish.status === 200 && batchFinish.body.item.status === 'finished', '#188 结束批次应返回 finished')
 console.log(`- #188: batch=${batchCreate.body.item.id} generated=${batchEntry1.counts.generated} finish=ok`)
 
+// #163：节点流步骤前后置 JS 脚本沙箱与模板试跑
+const testPreScript = await api('/qa/api/scenarios/test-script', {
+  method: 'POST',
+  body: JSON.stringify({
+    phase: 'pre',
+    script: "const s = crypto.hmacSha256('k', 'msg'); request.headers['X-Sig'] = s; variables.set('sig', s); console.log('ok', s);",
+  }),
+})
+expect(testPreScript.status === 200 && testPreScript.body.result.ok === true && testPreScript.body.result.variables.sig.length === 64, '#163 前置脚本应可执行 HMAC 并写变量')
+const testBlockedScript = await api('/qa/api/scenarios/test-script', {
+  method: 'POST',
+  body: JSON.stringify({ phase: 'pre', script: "const fs = require('fs');" }),
+})
+expect(testBlockedScript.status === 200 && testBlockedScript.body.result.ok === false, '#163 沙箱应禁止 require')
+const testHugeScript = await api('/qa/api/scenarios/test-script', {
+  method: 'POST',
+  body: JSON.stringify({ phase: 'pre', script: 'a'.repeat(21_000) }),
+})
+expect(testHugeScript.status === 422, '#163 超过 20KB 应返回 422')
+console.log(`- #163: hmac=ok requireBlocked=ok oversize=422`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

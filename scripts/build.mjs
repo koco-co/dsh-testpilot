@@ -43,17 +43,22 @@ for (const entry of ['index', 'preset-agent']) {
 }
 
 // runner：独立子进程，CJS 产物（脚本内使用 require 加载用户脚本，且需在 node 下运行）。
-await build({
-  entryPoints: [abs('src/runner/web-runner.ts')],
-  outfile: abs('dist/runner/web.cjs'),
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  target: 'node22',
-  external: ['playwright-core', 'esbuild', 'node:*'],
-  legalComments: 'none',
-  logLevel: 'warning',
-})
+for (const [entry, out] of [
+  ['src/runner/web-runner.ts', 'dist/runner/web.cjs'],
+  ['src/runner/scenario-script-runner.ts', 'dist/runner/scenario-script.cjs'],
+]) {
+  await build({
+    entryPoints: [abs(entry)],
+    outfile: abs(out),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['playwright-core', 'esbuild', 'node:*'],
+    legalComments: 'none',
+    logLevel: 'warning',
+  })
+}
 
 // 版本一致性：package.json 是唯一来源；文档中的「当前版本」锚点必须与之同步，发版漏改直接失败。
 const pkg = JSON.parse(await readFile(abs('package.json'), 'utf8'))
@@ -76,4 +81,4 @@ if (stale.length > 0) {
   process.exit(1)
 }
 
-console.log('build ok: dist/host/{index,preset-agent}.js, dist/client/client.js, dist/runner/web.cjs')
+console.log('build ok: dist/host/{index,preset-agent}.js, dist/client/client.js, dist/runner/{web,scenario-script}.cjs')

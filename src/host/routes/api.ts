@@ -139,6 +139,7 @@ import {
   webScriptPatch,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -1327,6 +1328,26 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+
+  if (method === 'POST' && path === '/qa/api/scenarios/test-script') {
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const phase = raw?.phase === 'post' ? 'post' : 'pre'
+    const script = typeof raw?.script === 'string' ? raw.script : ''
+    if (!script.trim()) throw new HttpError(422, '脚本内容不能为空')
+    if (Buffer.byteLength(script, 'utf8') > 20 * 1024) throw new HttpError(422, '脚本文本超过 20KB 上限')
+    const result = await runScenarioScript({
+      phase,
+      script,
+      variables: (raw?.variables && typeof raw.variables === 'object' ? raw.variables : {}) as Record<string, string>,
+      environment: (raw?.environment && typeof raw.environment === 'object' ? raw.environment : {}) as Record<string, string>,
+      request: (raw?.request && typeof raw.request === 'object'
+        ? raw.request
+        : { method: 'GET', url: 'http://127.0.0.1:4173/health', headers: {}, body: null }) as any,
+      response: raw?.response && typeof raw.response === 'object' ? (raw.response as any) : undefined,
+    })
+    send(res, 200, { ok: true, result })
+    return true
+  }
 
   if (method === 'POST' && path === '/qa/api/smoke') {
     const body = (await readJson(req)) as { note?: unknown }

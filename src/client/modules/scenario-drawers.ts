@@ -631,6 +631,37 @@ export function createScenarioDrawers(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [outcome, setOutcome] = useState<ScenarioRunRecord | null>(null)
     const [stepErrors, setStepErrors] = useState<Record<number, RulesErrors>>({})
+    const [scriptTestOut, setScriptTestOut] = useState<Record<number, { ok: boolean; logs: string[]; error?: string }>>({})
+
+    const SCRIPT_TEMPLATES = {
+      hmac: {
+        phase: 'pre' as const,
+        code: `const ts = String(Date.now());\nconst sig = crypto.hmacSha256(environment.get('SECRET') || 'demo', request.method + ':' + ts);\nrequest.headers['X-Timestamp'] = ts;\nrequest.headers['X-Signature'] = sig;\nvariables.set('lastSig', sig);\nconsole.log('已生成签名', sig);`,
+      },
+      bearer: {
+        phase: 'pre' as const,
+        code: `const tok = variables.get('token') || environment.get('TOKEN') || '';\nif (tok) request.headers['Authorization'] = 'Bearer ' + tok;\nconsole.log('注入 Bearer 令牌');`,
+      },
+      cleanup: {
+        phase: 'post' as const,
+        code: `console.log('响应状态', response.status);\nvariables.set('cleanupDone', '1');`,
+      },
+    }
+
+    const testStepScript = async (idx: number, phase: 'pre' | 'post', code: string): Promise<void> => {
+      try {
+        const res = await call('/qa/api/scenarios/test-script', {
+          method: 'POST',
+          body: JSON.stringify({ phase, script: code }),
+        })
+        setScriptTestOut((prev) => ({ ...prev, [idx]: res.result }))
+      } catch (err) {
+        setScriptTestOut((prev) => ({
+          ...prev,
+          [idx]: { ok: false, logs: [], error: err instanceof Error ? err.message : String(err) },
+        }))
+      }
+    }
 
     useEffect(() => {
       const item = detail.data?.item
@@ -1114,6 +1145,73 @@ export function createScenarioDrawers(kit: ClientKit) {
                                           '同步接口断言',
                                         ),
                                         h('span', { className: 'qa-hint' }, '覆盖本步骤当前配置，保存后对本步骤生效。'),
+                                      ),
+                                      h(
+                                        'details',
+                                        { style: { marginTop: 10 } },
+                                        h('summary', { className: 'qa-hint', style: { cursor: 'pointer', fontWeight: 500 } }, '前置 / 后置 JS 脚本（签名、令牌注入、清理）'),
+                                        h(
+                                          'div',
+                                          { className: 'qa-stack', style: { marginTop: 8 } },
+                                          h(
+                                            'div',
+                                            { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } },
+                                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.hmac.code }) }, '插入 HMAC 签名模板'),
+                                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.bearer.code }) }, '插入 Bearer 注入模板'),
+                                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => updateStep(index, { postScript: SCRIPT_TEMPLATES.cleanup.code, postScriptAlways: true }) }, '插入数据清理模板'),
+                                          ),
+                                          h(
+                                            Field,
+                                            { label: '前置脚本（preScript，可改写 request.headers/body 与 variables）' },
+                                            h('textarea', {
+                                              className: 'qa-mono',
+                                              rows: 3,
+                                              value: step.preScript ?? '',
+                                              placeholder: "例如：request.headers['X-Trace'] = String(Date.now());",
+                                              onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => updateStep(index, { preScript: e.target.value }),
+                                            }),
+                                          ),
+                                          h(
+                                            Field,
+                                            { label: '后置脚本（postScript，可读取 response.status/body 与写 variables）' },
+                                            h('textarea', {
+                                              className: 'qa-mono',
+                                              rows: 3,
+                                              value: step.postScript ?? '',
+                                              placeholder: "例如：console.log('status=', response.status);",
+                                              onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => updateStep(index, { postScript: e.target.value }),
+                                            }),
+                                          ),
+                                          h(
+                                            'div',
+                                            { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                            h(
+                                              'label',
+                                              { className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                                              h('input', {
+                                                type: 'checkbox',
+                                                checked: Boolean(step.postScriptAlways),
+                                                onChange: (e: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { postScriptAlways: e.target.checked }),
+                                              }),
+                                              h('span', { className: 'qa-hint' }, '请求失败也执行后置脚本'),
+                                            ),
+                                            h(
+                                              'div',
+                                              { className: 'qa-row', style: { gap: 6 } },
+                                              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: !(step.preScript ?? '').trim(), onClick: () => { void testStepScript(index, 'pre', step.preScript ?? '') } }, '试跑前置'),
+                                              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: !(step.postScript ?? '').trim(), onClick: () => { void testStepScript(index, 'post', step.postScript ?? '') } }, '试跑后置'),
+                                            ),
+                                          ),
+                                          scriptTestOut[index]
+                                            ? h(
+                                                'div',
+                                                { className: scriptTestOut[index].ok ? 'qa-hint' : 'qa-field-err' },
+                                                scriptTestOut[index].ok
+                                                  ? `试跑通过；日志：${scriptTestOut[index].logs.join(' | ') || '（无输出）'}`
+                                                  : `试跑失败：${scriptTestOut[index].error ?? '未知错误'}`,
+                                              )
+                                            : null,
+                                        ),
                                       ),
                                     )
                                   : null,

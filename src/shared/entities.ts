@@ -464,6 +464,10 @@ export const scenarioStepSchema = z.object({
   assertions: z.array(assertionSchema).max(20).default([]),
   extracts: z.array(extractRuleSchema).max(20).default([]),
   retry: retryPolicySchema.optional(),
+  /** 步骤级前后置 JS 脚本（#163）。 */
+  preScript: z.string().max(20_000).optional(),
+  postScript: z.string().max(20_000).optional(),
+  postScriptAlways: z.boolean().optional(),
 })
 
 export const scenarioSchema = z.object({
@@ -520,6 +524,7 @@ export const runStepSchema = z.object({
     .nullable()
     .optional(),
   attempts: z.array(runStepAttemptSchema).max(10).optional(),
+  scriptLogs: z.array(z.string().max(500)).max(200).optional(),
   error: z.string().nullable().default(null),
 })
 

@@ -35,11 +35,26 @@ export interface StepDraft {
   assertions: AssertionDraft[]
   /** 步骤级变量提取；为空时沿用接口定义。 */
   extracts: ExtractDraft[]
+  /** 前置 / 后置 JS 脚本（#163）。 */
+  preScript?: string
+  postScript?: string
+  postScriptAlways?: boolean
 }
 
 export const WAIT_MAX_MS = 10_000
 
-export const emptyStepDraft = (): StepDraft => ({ kind: 'request', interfaceId: '', name: '', waitMs: '0', body: '', assertions: [], extracts: [] })
+export const emptyStepDraft = (): StepDraft => ({
+  kind: 'request',
+  interfaceId: '',
+  name: '',
+  waitMs: '0',
+  body: '',
+  assertions: [],
+  extracts: [],
+  preScript: '',
+  postScript: '',
+  postScriptAlways: false,
+})
 
 export const clampWaitMs = (text: string): number => {
   const value = Number(text)
@@ -56,6 +71,9 @@ export const stepDraftOf = (step: {
   body?: string | null
   assertions?: unknown
   extracts?: unknown
+  preScript?: string | null
+  postScript?: string | null
+  postScriptAlways?: boolean | null
 }): StepDraft => ({
   kind: step.kind === 'wait' ? 'wait' : 'request',
   interfaceId: step.interfaceId ?? '',
@@ -64,6 +82,9 @@ export const stepDraftOf = (step: {
   body: step.body ?? '',
   assertions: assertionDraftsOf(step.assertions),
   extracts: extractDraftsOf(step.extracts),
+  preScript: step.preScript ?? '',
+  postScript: step.postScript ?? '',
+  postScriptAlways: Boolean(step.postScriptAlways),
 })
 
 export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
@@ -80,6 +101,9 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
     const validated = validateRules({ assertions: step.assertions ?? [], extracts: step.extracts ?? [] })
     payload.assertions = validated.values.assertions
     payload.extracts = validated.values.extracts
+    if (step.preScript?.trim()) payload.preScript = step.preScript
+    if (step.postScript?.trim()) payload.postScript = step.postScript
+    if (step.postScriptAlways) payload.postScriptAlways = true
   }
   return payload
 }
