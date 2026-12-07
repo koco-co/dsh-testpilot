@@ -7,7 +7,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -234,7 +234,11 @@ const ctx = {
     },
     spawn(spec) {
       webSpawns.push(spec)
-      const job = JSON.parse(readFileSync(spec.argv[2], 'utf8'))
+      const jobText = readFileSync(spec.argv[2], 'utf8')
+      const jobMode = statSync(spec.argv[2]).mode & 0o777
+      const job = JSON.parse(jobText)
+      if (jobMode !== 0o600) throw new Error(`job.json 权限应为 0o600，实际 ${jobMode.toString(8)}`)
+      if ('variables' in job) throw new Error('job.json 不应包含 variables 明文')
       mkdirSync(join(job.outDir, 'screenshots'), { recursive: true })
       writeFileSync(join(job.outDir, 'screenshots', 'final.png'), PNG_BYTES)
       writeFileSync(join(job.outDir, 'trace.zip'), Buffer.from('PK-fake-trace'))
@@ -1301,7 +1305,7 @@ expect(
     webRun.body.result.browser === 'fake-chrome/1.0',
   `Web 执行失败：${JSON.stringify(webRun.body)}`,
 )
-expect(webSpawns.length === 1 && webSpawns[0].argv.length === 3, `runner 未按预期 spawn：${JSON.stringify(webSpawns)}`)
+expect(webSpawns.length === 1 && webSpawns[0].argv.length === 4, `runner 未按预期 spawn：${JSON.stringify(webSpawns)}`)
 const webRunId = webRun.body.run.id
 const wsAfter = await api('/qa/api/webscripts/WEB-001')
 expect(wsAfter.body.item.lastRunId === webRunId, 'lastRunId 未回填')
@@ -3438,6 +3442,25 @@ expect(
   `SSE 异步场景流事件异常：${JSON.stringify(sseLiveEvents.map((e) => e.event))}`,
 )
 console.log(`- sse: 鉴权=401 缺失=404 终态=${sseDoneEvents.map((e) => e.event).join('→')} 异步=${sseLiveEvents.map((e) => e.event).join('→')}`)
+
+// #152：Web 脚本 VM 沙箱隔离（禁止 child_process / fs / new Function 逃逸）
+const { loadSandboxedScript } = await import('../dist/runner/web.cjs')
+let blockedCp = false
+try {
+  loadSandboxedScript(`const cp = require('child_process'); export default async function() {}`)
+} catch (err) {
+  blockedCp = String(err?.message ?? '').includes('沙箱权限拒绝')
+}
+expect(blockedCp, 'Web 沙箱应禁止 require("child_process")')
+
+let blockedEval = false
+try {
+  loadSandboxedScript(`const fn = new Function('return process'); export default async function() { fn() }`)
+} catch {
+  blockedEval = true
+}
+expect(blockedEval, 'Web 沙箱应禁止 new Function / eval 逃逸')
+console.log('- #152: 沙箱禁require/eval=ok secret不落盘=ok job权限=600')
 
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })

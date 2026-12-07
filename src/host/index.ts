@@ -80,7 +80,7 @@ import { runPerf } from "./perf.js"
 import { SENSITIVE_HEADERS, redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
 import { executeScenario } from "./scenario.js"
 import { QA_TOOL_NAMES, registerQaTools } from "./tools.js"
-import { artifactsRoot, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog, type WebSpawnFn } from "./web.js"
+import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog, type WebSpawnFn } from "./web.js"
 import { cronNext } from "./core/cron.js"
 import {
   DEFAULT_PROJECT_ID,
@@ -1254,6 +1254,7 @@ export function apply(ctx: {
       await ensureDefaultProject(domain)
       await migrateRenamedData(domain, ctx.credentials)
       await startScheduler()
+      void cleanupStaleWebJobs().catch(() => {})
       void runConsistencyAudit('startup').catch(() => {})
       consistencyTimer = setInterval(() => {
         void runConsistencyAudit('scheduled').catch(() => {})

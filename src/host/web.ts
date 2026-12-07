@@ -5,7 +5,8 @@
  * 证据落盘到 artifactsRoot()/runs/<runId>/，由 /qa/api/artifacts 路由按只读方式提供。
  */
 
-import { cp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { createCipheriv, randomBytes } from 'node:crypto'
+import { chmod, cp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
@@ -155,31 +156,71 @@ export function resolveArtifact(runId: string, pathPart: string, roots: string[]
   return null
 }
 
+/** 清理宿主崩溃/强杀后残留的 jobs 临时目录（#152）。 */
+export async function cleanupStaleWebJobs(roots: string[] = [artifactsRoot()]): Promise<number> {
+  let removed = 0
+  for (const root of new Set(roots.filter(Boolean))) {
+    const jobsDir = join(root, 'jobs')
+    if (!existsSync(jobsDir)) continue
+    try {
+      const entries = await readdir(jobsDir)
+      for (const entry of entries) {
+        if (!entry.startsWith('job-')) continue
+        await rm(join(jobsDir, entry), { recursive: true, force: true }).catch(() => undefined)
+        removed += 1
+      }
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+  return removed
+}
+
 /** 执行一个 Web 脚本任务；失败也会返回结构化结果（不抛错）。 */
 export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> {
   const startedAt = Date.now()
   const root = options.artifactsRoot || artifactsRoot()
   const jobDir = join(root, 'jobs', `job-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
-  await mkdir(jobDir, { recursive: true })
+  await mkdir(jobDir, { recursive: true, mode: 0o700 })
+  await chmod(jobDir, 0o700).catch(() => undefined)
   const jobPath = join(jobDir, 'job.json')
+  // job.json 不包含任何环境变量/secret 明文；仅存 0o600
   await writeFile(
     jobPath,
     JSON.stringify({
       script: options.script,
       baseUrl: options.baseUrl,
-      variables: options.variables,
       headless: options.headless,
       timeoutMs: options.timeoutMs,
       outDir: jobDir,
     }),
-    'utf8',
+    { encoding: 'utf8', mode: 0o600 },
   )
+  await chmod(jobPath, 0o600).catch(() => undefined)
+
+  // 变量（含 secret）用一次性随机 AES-256-GCM 密钥加密落盘（0o600），密钥仅通过 argv 传给子进程，磁盘不留明文
+  const varsKey = randomBytes(32)
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', varsKey, iv)
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(options.variables ?? {}), 'utf8'), cipher.final()])
+  const authTag = cipher.getAuthTag()
+  const varsPath = join(jobDir, 'vars.enc')
+  await writeFile(
+    varsPath,
+    JSON.stringify({
+      iv: iv.toString('hex'),
+      tag: authTag.toString('hex'),
+      data: encrypted.toString('hex'),
+    }),
+    { encoding: 'utf8', mode: 0o600 },
+  )
+  await chmod(varsPath, 0o600).catch(() => undefined)
 
   try {
     const nodeExe = await options.resolveExecutable('node')
     const handle = options.spawn({
       signal: options.signal,
-      argv: [nodeExe, runnerPath(), jobPath],
+      argv: [nodeExe, runnerPath(), jobPath, varsKey.toString('hex')],
       cwd: pluginRoot(),
       stdio: {
         stdin: 'ignore',

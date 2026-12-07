@@ -12,10 +12,13 @@
  *   }
  */
 
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { createDecipheriv } from 'node:crypto'
+import { mkdirSync, writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import vm from 'node:vm'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { transformSync } from 'esbuild'
+import { redactText } from '../shared/redact.js'
 
 export interface WebRunnerJob {
   script: string
@@ -48,9 +51,59 @@ function ensureDir(dir: string): void {
   mkdirSync(dir, { recursive: true })
 }
 
-function toMessage(error: unknown): string {
-  if (error instanceof Error) return error.message.slice(0, 4000)
-  return String(error).slice(0, 4000)
+function toMessage(error: unknown, secrets: string[] = []): string {
+  const raw = error instanceof Error ? error.message.slice(0, 4000) : String(error).slice(0, 4000)
+  return redactText(raw, secrets) ?? raw
+}
+
+/** 在受限 VM 沙箱中编译并加载用户/AI Web 脚本，禁止 child_process、fs、process.env 与代码生成逃逸。 */
+export function loadSandboxedScript(source: string): (api: unknown) => Promise<void> {
+  const compiled = transformSync(source, { loader: 'ts', format: 'cjs', target: 'node20' })
+  const mod: { exports: Record<string, unknown> } = { exports: {} }
+  const blockedRequire = (id: string): never => {
+    throw new Error(`沙箱权限拒绝：禁止加载受限模块 "${id}"（仅允许使用 page/context/baseUrl/variables/step/assert）`)
+  }
+  const safeProcess = Object.freeze({
+    env: Object.freeze({}),
+    version: process.version,
+    platform: process.platform,
+    arch: process.arch,
+  })
+  const sandbox: Record<string, unknown> = {
+    module: mod,
+    exports: mod.exports,
+    require: blockedRequire,
+    process: safeProcess,
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    URL,
+    URLSearchParams,
+    TextEncoder,
+    TextDecoder,
+    AbortController,
+    AbortSignal,
+  }
+  sandbox.globalThis = sandbox
+  const ctx = vm.createContext(sandbox, {
+    name: 'testpilot-web-sandbox',
+    codeGeneration: { strings: false, wasm: false },
+  })
+  const wrapped = `(function(exports, require, module) {\n${compiled.code}\n})`
+  const script = new vm.Script(wrapped, { filename: 'web-script-sandbox.cjs' })
+  const fn = script.runInContext(ctx, { timeout: 5_000 }) as (
+    exports: Record<string, unknown>,
+    require: (id: string) => never,
+    module: { exports: Record<string, unknown> },
+  ) => void
+  fn(mod.exports, blockedRequire, mod)
+  const entry = mod.exports.default ?? mod.exports
+  if (typeof entry !== 'function') {
+    throw new Error('脚本必须是 default 导出的函数：export default async function ({ page, baseUrl, step, assert }) {…}')
+  }
+  return entry as (api: unknown) => Promise<void>
 }
 
 async function capture(page: Page | null, outDir: string, name: string): Promise<string | null> {
@@ -77,6 +130,8 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
 
   ensureDir(job.outDir)
 
+  const secrets = Object.values(job.variables ?? {}).filter((v) => typeof v === 'string' && v.length >= 4)
+
   const step: StepFn = async (name, fn) => {
     const stepStartedAt = Date.now()
     try {
@@ -84,7 +139,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       steps.push({ name, status: 'passed', ms: Date.now() - stepStartedAt, error: null })
       return value
     } catch (error) {
-      steps.push({ name, status: 'failed', ms: Date.now() - stepStartedAt, error: toMessage(error) })
+      steps.push({ name, status: 'failed', ms: Date.now() - stepStartedAt, error: toMessage(error, secrets) })
       throw error
     }
   }
@@ -97,6 +152,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
   let timer: NodeJS.Timeout | null = null
 
   const run = async (): Promise<WebRunnerResult> => {
+    const entry = loadSandboxedScript(job.script)
     const launched = await chromium.launch({ channel: 'chrome', headless: job.headless })
     browser = launched
     context = await browser.newContext()
@@ -105,16 +161,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     await context.tracing.start({ screenshots: true, snapshots: true, sources: false })
     tracingStarted = true
 
-    const compiled = transformSync(job.script, { loader: 'ts', format: 'cjs', target: 'node20' })
-    const scriptPath = join(job.outDir, 'script.cjs')
-    writeFileSync(scriptPath, compiled.code, 'utf8')
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const loaded = require(scriptPath) as { default?: unknown }
-    const entry = loaded.default ?? loaded
-    if (typeof entry !== 'function') {
-      throw new Error('脚本必须是 default 导出的函数：export default async function ({ page, baseUrl, step, assert }) {…}')
-    }
-    await (entry as (api: unknown) => Promise<void>)({
+    await entry({
       page,
       context,
       baseUrl: job.baseUrl,
@@ -143,9 +190,9 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     }
     return await finish(
       {
-        status: /超时/.test(toMessage(error)) ? 'error' : 'failed',
+        status: /超时/.test(toMessage(error, secrets)) ? 'error' : 'failed',
         steps,
-        error: toMessage(error),
+        error: toMessage(error, secrets),
         artifacts,
         durationMs: Date.now() - startedAt,
         browser: browser ? (browser as Browser).version() : 'unknown',
@@ -188,12 +235,27 @@ async function finish(
 
 async function main(): Promise<void> {
   const jobPath = process.argv[2]
+  const varsKeyHex = process.argv[3]
   if (!jobPath) {
-    process.stderr.write('usage: node web.js <job.json>\n')
+    process.stderr.write('usage: node web.js <job.json> [varsKeyHex]\n')
     process.exitCode = 2
     return
   }
   const job = JSON.parse(readFileSync(jobPath, 'utf8')) as WebRunnerJob
+  const varsPath = join(dirname(jobPath), 'vars.enc')
+  if (varsKeyHex && existsSync(varsPath)) {
+    try {
+      const payload = JSON.parse(readFileSync(varsPath, 'utf8')) as { iv: string; tag: string; data: string }
+      const key = Buffer.from(varsKeyHex, 'hex')
+      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(payload.iv, 'hex'))
+      decipher.setAuthTag(Buffer.from(payload.tag, 'hex'))
+      const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.data, 'hex')), decipher.final()])
+      job.variables = JSON.parse(decrypted.toString('utf8')) as Record<string, string>
+    } finally {
+      try { unlinkSync(varsPath) } catch { /* ignore */ }
+    }
+  }
+  try { unlinkSync(jobPath) } catch { /* ignore */ }
   const result = await runWebJob(job)
   process.exitCode = result.status === 'passed' ? 0 : 1
 }

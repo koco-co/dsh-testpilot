@@ -409,6 +409,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
           }
           await runs.put(runId, finalRun)
           await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
+          await writeAudit('web.execute', script.id, `沙箱模式=vm-isolated 状态=${status} 运行=${runId}`).catch(() => undefined)
           await writeRunLog(webArtifactRoot, runId, finalRun).catch(() => undefined)
           emitRunEvent(runId, { type: 'done', run: finalRun, at: finishedAt })
         } catch (error) {
