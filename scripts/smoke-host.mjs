@@ -935,7 +935,7 @@ expect(
   `取消运行失败：${JSON.stringify(canceled.body)}`,
 )
 const canceledAgain = await api(`/qa/api/runs/${cancelTarget.body.run.id}/cancel`, { method: 'POST' })
-expect(canceledAgain.status === 422, `重复取消应 422，实际 ${canceledAgain.status}`)
+expect(canceledAgain.status === 200 && canceledAgain.body.alreadyCanceled === true && canceledAgain.body.item.status === 'canceled', `重复取消应幂等返回 200，实际 ${canceledAgain.status}`)
 const canceledList = await api('/qa/api/runs?status=canceled&limit=10')
 expect(
   canceledList.body.items.some((item) => item.id === cancelTarget.body.run.id),
@@ -3493,6 +3493,48 @@ try {
 }
 expect(blockedEval, 'Web 沙箱应禁止 new Function / eval 逃逸')
 console.log('- #152: 沙箱禁require/eval=ok secret不落盘=ok job权限=600')
+
+// #154：取消幂等性 + 一致性巡检对悬挂运行的对账回收
+const cancelAgain = await api(`/qa/api/runs/${canceled.body.item.id}/cancel`, { method: 'POST' })
+expect(
+  cancelAgain.status === 200 && cancelAgain.body.alreadyCanceled === true && cancelAgain.body.item.status === 'canceled',
+  `重复取消应幂等返回 200：${JSON.stringify(cancelAgain.body)}`,
+)
+const staleRunId = 'RUN-998'
+await domain.table('runs').put(staleRunId, {
+  id: staleRunId,
+  projectId: 'PROJ-001',
+  kind: 'scenario',
+  interfaceId: null,
+  environmentId: null,
+  request: { method: 'GET', url: 'scenario://SCN-001', headers: {}, body: null },
+  response: null,
+  assertions: [],
+  extracted: {},
+  steps: [],
+  artifacts: [],
+  defectId: null,
+  analysis: null,
+  status: 'running',
+  error: null,
+  heartbeatAt: new Date(Date.now() - 120_000).toISOString(),
+  workerId: 'dead-worker',
+  startedAt: new Date(Date.now() - 120_000).toISOString(),
+  finishedAt: new Date(Date.now() - 120_000).toISOString(),
+  createdAt: new Date(Date.now() - 120_000).toISOString(),
+  updatedAt: new Date(Date.now() - 120_000).toISOString(),
+  createdBy: 'human',
+})
+const auditReconcile = await api('/qa/api/maintenance/consistency', { method: 'POST' })
+const reconciledStale = await api(`/qa/api/runs/${staleRunId}`)
+expect(
+  auditReconcile.status === 200 &&
+    auditReconcile.body.report.reconciledRuns >= 1 &&
+    reconciledStale.body.item.status === 'error' &&
+    reconciledStale.body.item.interruptedReason === 'lease_expired',
+  `悬挂运行对账失败：${JSON.stringify({ audit: auditReconcile.body, run: reconciledStale.body })}`,
+)
+console.log('- #154: 取消幂等=ok 悬挂运行对账回收=ok')
 
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })

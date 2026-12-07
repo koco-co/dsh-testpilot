@@ -39,7 +39,11 @@ export interface RunRecord {
   id: string
   kind: string
   status: string
+  heartbeatAt?: string | null
+  workerId?: string | null
+  interruptedReason?: string | null
   startedAt: string
+  updatedAt?: string
   finishedAt?: string | null
   interfaceId: string | null
   environmentId: string | null

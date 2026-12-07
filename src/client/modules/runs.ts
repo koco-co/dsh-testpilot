@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
-import { RUN_STATUS_FILTERS, isDefectModuleVisible, runStatusLabel } from '../workbench-config.js'
+import { RUN_STATUS_FILTERS, isDefectModuleVisible, isRunActive, runStatusLabel } from '../workbench-config.js'
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
 
@@ -330,7 +330,16 @@ export function createRunsSection(kit: ClientKit) {
                     ),
                     h('td', { className: 'qa-mono' }, item.id),
                     h('td', { className: 'qa-hint' }, item.interfaceId ?? item.request.url),
-                    h('td', null, h(Badge, { status: item.status }), isDefectModuleVisible() && item.defectId ? h('button', { className: 'qa-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null),
+                    h(
+                      'td',
+                      null,
+                      h(Badge, { status: item.status }),
+                      isRunActive(item.status) && Date.now() - Date.parse(item.heartbeatAt || item.updatedAt || item.startedAt) > 45_000
+                        ? h('span', { className: 'qa-hint', style: { marginLeft: 4, color: '#b45309' } }, '疑似失联')
+                        : null,
+                      item.interruptedReason ? h('span', { className: 'qa-hint', style: { marginLeft: 4 } }, '已中断') : null,
+                      isDefectModuleVisible() && item.defectId ? h('button', { className: 'qa-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null,
+                    ),
                     h('td', { className: 'qa-mono' }, item.response?.status ?? '—'),
                     h('td', { className: 'qa-mono' }, item.response ? `${item.response.ms}ms` : '—'),
                     h('td', { className: 'qa-hint' }, nowText(item.startedAt)),

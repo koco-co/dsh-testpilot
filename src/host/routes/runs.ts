@@ -310,6 +310,15 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const id = cancelMatch[1]
     const item = await runs.get(id)
     if (!item) throw new HttpError(404, `运行记录不存在：${id}`)
+    if (item.status === 'canceled') {
+      const controller = activeRuns.get(id)
+      if (controller) {
+        activeRuns.delete(id)
+        controller.abort()
+      }
+      send(res, 200, { ok: true, item, canceled: true, alreadyCanceled: true })
+      return true
+    }
     if (item.status !== 'queued' && item.status !== 'running') {
       throw new HttpError(422, `运行已结束（${item.status}），无法取消`)
     }

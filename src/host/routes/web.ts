@@ -145,6 +145,7 @@ import { humanizeHostError } from "../errors.js"
 import { artifactsRoot, probeWritableDir, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
+import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
 
 export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, token, activeProjectId, domain, store, ctx, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS, idMatch, tableOf } = rc
@@ -357,6 +358,8 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         analysis: null,
         status: 'queued',
         error: null,
+        heartbeatAt: createdAt,
+        workerId: RUN_WORKER_ID,
         startedAt: createdAt,
         finishedAt: createdAt,
         createdAt,
@@ -368,9 +371,10 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       send(res, 202, { ok: true, run: stub, async: true })
       void (async () => {
         const startedAt = nowIso()
+        const stopHeartbeat = startRunHeartbeat(runs, runId, activeRuns)
         try {
-          const runningRun: Run = { ...stub, status: 'running', startedAt, updatedAt: startedAt }
-          await runs.put(runId, runningRun)
+          const runningRun: Run = { ...stub, status: 'running', heartbeatAt: startedAt, workerId: RUN_WORKER_ID, startedAt, updatedAt: startedAt }
+          await putRunIfNotTerminal(runs, runningRun)
           emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
           const outcome = await runWebScript({
             script: script.source,
@@ -407,11 +411,11 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             finishedAt,
             updatedAt: finishedAt,
           }
-          await runs.put(runId, finalRun)
+          const persisted = await putRunIfNotTerminal(runs, finalRun)
           await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
-          await writeAudit('web.execute', script.id, `沙箱模式=vm-isolated 状态=${status} 运行=${runId}`).catch(() => undefined)
-          await writeRunLog(webArtifactRoot, runId, finalRun).catch(() => undefined)
-          emitRunEvent(runId, { type: 'done', run: finalRun, at: finishedAt })
+          await writeAudit('web.execute', script.id, `沙箱模式=vm-isolated 状态=${persisted.status} 运行=${runId}`).catch(() => undefined)
+          await writeRunLog(webArtifactRoot, runId, persisted).catch(() => undefined)
+          emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
           const finishedAt = nowIso()
           const errMsg = controller.signal.aborted ? '执行已取消' : redactText(humanizeHostError(error, { fallback: 'Web 脚本执行异常' }), webSecrets)
@@ -419,14 +423,17 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             ...stub,
             status: controller.signal.aborted ? 'canceled' : 'error',
             error: errMsg,
+            heartbeatAt: finishedAt,
+            workerId: RUN_WORKER_ID,
             startedAt,
             finishedAt,
             updatedAt: finishedAt,
           }
-          await runs.put(runId, failedRun)
-          await writeRunLog(webArtifactRoot, runId, failedRun).catch(() => undefined)
-          emitRunEvent(runId, { type: 'done', run: failedRun, at: finishedAt })
+          const persisted = await putRunIfNotTerminal(runs, failedRun)
+          await writeRunLog(webArtifactRoot, runId, persisted).catch(() => undefined)
+          emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } finally {
+          stopHeartbeat()
           activeRuns.delete(runId)
         }
       })()

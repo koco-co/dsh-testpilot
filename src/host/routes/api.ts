@@ -156,6 +156,7 @@ import { executeScenario } from "../scenario.js"
 import { artifactsRoot, prepareArtifactDir, writeRunLog } from "../web.js"
 import { normalizeScenarioSteps } from "../core/storage.js"
 import { emitRunEvent } from "../core/run-events.js"
+import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
 
 export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, token, activeProjectId, domain, store, ctx, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS, idMatch, tableOf } = rc
@@ -1006,6 +1007,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         analysis: null,
         status: 'queued',
         error: null,
+        heartbeatAt: createdAt,
+        workerId: RUN_WORKER_ID,
         startedAt: createdAt,
         finishedAt: createdAt,
         createdAt,
@@ -1017,9 +1020,10 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       send(res, 202, { ok: true, run: stub, async: true })
       void (async () => {
         const startedAt = nowIso()
+        const stopHeartbeat = startRunHeartbeat(runs, runId, activeRuns)
         try {
-          const runningRun: Run = { ...stub, status: 'running', startedAt, updatedAt: startedAt }
-          await runs.put(runId, runningRun)
+          const runningRun: Run = { ...stub, status: 'running', heartbeatAt: startedAt, workerId: RUN_WORKER_ID, startedAt, updatedAt: startedAt }
+          await putRunIfNotTerminal(runs, runningRun)
           emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
           const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, activeProjectId)
           const prefixCount = effective.steps.length - scenario.steps.length
@@ -1048,13 +1052,15 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             error: redactText(outcome.error, envSecrets),
             extracted: redactExtracted(outcome.extracted, envSecrets),
             steps: redactRunSteps(outcome.steps, envSecrets),
+            heartbeatAt: finishedAt,
+            workerId: RUN_WORKER_ID,
             startedAt,
             finishedAt,
             updatedAt: finishedAt,
           }
-          await runs.put(runId, finalRun)
-          await writeRunLog(scenarioArtifactRoot, runId, finalRun).catch(() => undefined)
-          emitRunEvent(runId, { type: 'done', run: finalRun, at: finishedAt })
+          const persisted = await putRunIfNotTerminal(runs, finalRun)
+          await writeRunLog(scenarioArtifactRoot, runId, persisted).catch(() => undefined)
+          emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
           const finishedAt = nowIso()
           const failedRun: Run = {
@@ -1063,14 +1069,17 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             error: controller.signal.aborted
               ? '执行已取消'
               : redactText(humanizeHostError(error, { fallback: '节点流执行异常' }), envSecrets),
+            heartbeatAt: finishedAt,
+            workerId: RUN_WORKER_ID,
             startedAt,
             finishedAt,
             updatedAt: finishedAt,
           }
-          await runs.put(runId, failedRun)
-          await writeRunLog(scenarioArtifactRoot, runId, failedRun).catch(() => undefined)
-          emitRunEvent(runId, { type: 'done', run: failedRun, at: finishedAt })
+          const persisted = await putRunIfNotTerminal(runs, failedRun)
+          await writeRunLog(scenarioArtifactRoot, runId, persisted).catch(() => undefined)
+          emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } finally {
+          stopHeartbeat()
           activeRuns.delete(runId)
         }
       })()

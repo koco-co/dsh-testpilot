@@ -82,6 +82,7 @@ import { executeScenario } from "./scenario.js"
 import { QA_TOOL_NAMES, registerQaTools } from "./tools.js"
 import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog, type WebSpawnFn } from "./web.js"
 import { cronNext } from "./core/cron.js"
+import { RUN_LEASE_MS, isRunTerminalStatus } from "./core/run-lifecycle.js"
 import {
   DEFAULT_PROJECT_ID,
   HttpError,
@@ -719,12 +720,14 @@ export function apply(ctx: {
     disabledPlans: number
     checkedSuites: number
     checkedPlans: number
+    reconciledRuns: number
   }
 
   let lastConsistencyReport: ConsistencyReport | null = null
 
   /**
-   * 一致性巡检：清理悬空依赖映射，并修剪套件/计划中指向已删除资产的引用。
+   * 一致性巡检：清理悬空依赖映射，并修剪套件/计划中指向已删除资产的引用，
+   * 同时对悬挂的 queued/running 运行记录执行对账回收（#154）。
    * 手动触发与启动/每 6 小时定时执行共用同一实现。
    */
   const runConsistencyAudit = async (trigger: ConsistencyReport['trigger']): Promise<ConsistencyReport> => {
@@ -738,6 +741,7 @@ export function apply(ctx: {
       disabledPlans: 0,
       checkedSuites: 0,
       checkedPlans: 0,
+      reconciledRuns: 0,
     }
     const interfaces = tableOf<Interface>('interfaces')
     const mappingTable = tableOf<DependencyMappingRecord>('dependencymaps')
@@ -794,6 +798,32 @@ export function apply(ctx: {
           : `关联测试环境不存在：${plan.environmentId}`,
         updatedAt: at,
       })
+    }
+
+    const runsTable = tableOf<Run>('runs')
+    const nowMs = Date.now()
+    for (const run of await collect(runsTable)) {
+      if (run.status === 'queued' || run.status === 'running') {
+        if (activeRuns.has(run.id)) continue
+        const lastBeatMs = Date.parse(run.heartbeatAt || run.updatedAt || run.startedAt || run.createdAt)
+        const expired = trigger === 'startup' || !Number.isFinite(lastBeatMs) || nowMs - lastBeatMs > RUN_LEASE_MS
+        if (!expired) continue
+        await runsTable.put(run.id, {
+          ...run,
+          status: 'error',
+          error: '宿主重启导致中断',
+          interruptedReason: trigger === 'startup' ? 'host_restart' : 'lease_expired',
+          finishedAt: at,
+          updatedAt: at,
+        })
+        report.reconciledRuns += 1
+      } else if (isRunTerminalStatus(run.status) && !run.finishedAt) {
+        await runsTable.put(run.id, {
+          ...run,
+          finishedAt: run.updatedAt || at,
+        })
+        report.reconciledRuns += 1
+      }
     }
 
     lastConsistencyReport = report
