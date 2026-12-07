@@ -126,7 +126,8 @@ export function createDataSection(kit: ClientKit) {
         const counts = Object.entries((data?.counts ?? {}) as Record<string, number>)
           .map(([key, value]) => `${key} ${value}`)
           .join('、')
-        setMessage(`已恢复备份：${counts}`)
+        const snapshotTip = data?.snapshotName ? `（已自动生成恢复前快照 ${String(data.snapshotName)}）` : ''
+        setMessage(`已恢复备份：${counts}${snapshotTip}`)
         setRestoreText('')
         setConfirmText('')
         backup.reload()

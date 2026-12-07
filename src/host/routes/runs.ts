@@ -141,7 +141,8 @@ import {
 import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
-import { readFile, rm } from "node:fs/promises"
+import { createHash } from "node:crypto"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { domainSpec } from "../domain.js"
 import { redactText, sanitizeRun } from "../redact.js"
@@ -460,50 +461,190 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
 
 
-  /* ---------------- 项目设置与数据（v1.3）：备份 / 恢复 ---------------- */
+  /* ---------------- 项目设置与数据（v1.3）：备份 / 恢复（#153 原子化、Zod 校验、恢复前快照） ---------------- */
+
+  const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings'])
+  const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config'])
+  const computeBackupChecksum = (tables: Record<string, Record<string, unknown>>): string => {
+    const sorted: Record<string, Record<string, unknown>> = {}
+    for (const name of Object.keys(tables).sort()) {
+      const inner: Record<string, unknown> = {}
+      const rows = tables[name] ?? {}
+      for (const k of Object.keys(rows).sort()) inner[k] = rows[k]
+      sorted[name] = inner
+    }
+    return createHash('sha256').update(JSON.stringify(sorted)).digest('hex')
+  }
 
   if (method === 'GET' && path === '/qa/api/backup') {
     const tables: Record<string, Record<string, unknown>> = {}
+    const counts: Record<string, number> = {}
     for (const name of Object.keys(domainSpec.tables)) {
       const table = store.table<Record<string, unknown>>(name)
       const rows: Record<string, unknown> = {}
-      for await (const [key, value] of table.entries()) rows[key] = value as Record<string, unknown>
+      let count = 0
+      for await (const [key, value] of table.entries()) {
+        rows[key] = value as Record<string, unknown>
+        count += 1
+      }
       tables[name] = rows
+      counts[name] = count
     }
-    send(res, 200, { ok: true, exportedAt: nowIso(), formatVersion: 1, tables })
+    const checksum = computeBackupChecksum(tables)
+    send(res, 200, { ok: true, exportedAt: nowIso(), formatVersion: 1, workspaceId: activeProjectId, counts, checksum, tables })
+    return true
+  }
+
+  if (method === 'GET' && path.startsWith('/qa/api/backup/snapshots/')) {
+    const rawName = decodeURIComponent(path.slice('/qa/api/backup/snapshots/'.length))
+    if (!/^snapshot-[A-Za-z0-9_-]+\.json$/.test(rawName)) {
+      throw new HttpError(422, '快照文件名不合法')
+    }
+    const snapshotFile = join(artifactsRoot(), 'backups', rawName)
+    let text = ''
+    try {
+      text = await readFile(snapshotFile, 'utf8')
+    } catch {
+      throw new HttpError(404, `快照不存在：${rawName}`)
+    }
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'content-disposition': `attachment; filename="${rawName}"`,
+    })
+    res.end(text)
     return true
   }
 
   if (method === 'POST' && path === '/qa/api/backup/restore') {
-    const body = (await readJson(req)) as { backup?: unknown; confirm?: unknown }
+    const startedAtMs = Date.now()
+    const body = (await readJson(req)) as { backup?: unknown; confirm?: unknown; restoreGlobal?: unknown }
     if (body.confirm !== 'RESTORE') throw new HttpError(400, '恢复备份需要输入 RESTORE 确认')
-    const backup = body.backup as { tables?: Record<string, unknown> } | undefined
-    if (!backup || typeof backup !== 'object' || !backup.tables || typeof backup.tables !== 'object') {
+    const backup = body.backup as { formatVersion?: unknown; checksum?: unknown; tables?: Record<string, unknown> } | undefined
+    if (!backup || typeof backup !== 'object' || !backup.tables || typeof backup.tables !== 'object' || Array.isArray(backup.tables)) {
       throw new HttpError(422, '备份数据格式不正确：缺少 tables')
+    }
+    if (backup.formatVersion !== undefined && backup.formatVersion !== 1) {
+      throw new HttpError(422, `不支持的备份格式版本：${String(backup.formatVersion)}`)
     }
     const known = new Set(Object.keys(domainSpec.tables))
     for (const name of Object.keys(backup.tables)) {
       if (!known.has(name)) throw new HttpError(422, `备份包含未知数据表：${name}`)
     }
-    const counts: Record<string, number> = {}
+
+    // 1. 全量只读校验（Zod schema + 校验和），任何异常在写入前拒绝
+    const normalizedTables: Record<string, Record<string, unknown>> = {}
     for (const name of Object.keys(domainSpec.tables)) {
-      const table = store.table<Record<string, unknown>>(name)
-      const rows = (backup.tables[name] ?? {}) as Record<string, unknown>
-      const keys: string[] = []
-      for await (const [key] of table.entries()) keys.push(key)
-      for (const key of keys) await table.delete?.(key)
-      let written = 0
+      const rawRows = backup.tables[name]
+      if (rawRows === undefined) continue
+      if (!rawRows || typeof rawRows !== 'object' || Array.isArray(rawRows)) {
+        throw new HttpError(422, `备份表 ${name} 格式不正确：应为键值对象`)
+      }
+      const rows = rawRows as Record<string, unknown>
+      const tableSpec = (domainSpec.tables as Record<string, { valueSchema?: { safeParse: (v: unknown) => { success: boolean; error?: { issues?: Array<{ message?: string; path?: Array<string | number> }> } } } }>)[name]
+      const validatedRows: Record<string, unknown> = {}
       for (const [key, value] of Object.entries(rows)) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) {
           throw new HttpError(422, `备份表 ${name} 的记录 ${key} 不是对象`)
         }
-        await table.put(key, value as Record<string, unknown>)
-        written += 1
+        if (tableSpec?.valueSchema) {
+          const parsed = tableSpec.valueSchema.safeParse(value)
+          if (!parsed.success) {
+            const firstIssue = parsed.error?.issues?.[0]
+            const fieldPath = firstIssue?.path?.length ? `(${firstIssue.path.join('.')}) ` : ''
+            throw new HttpError(422, `备份表 ${name} 的记录 ${key} 校验失败：${fieldPath}${firstIssue?.message ?? 'schema 不匹配'}`)
+          }
+        }
+        validatedRows[key] = value
       }
-      counts[name] = written
+      normalizedTables[name] = validatedRows
     }
-    await ensureDefaultProject(domain)
-    send(res, 200, { ok: true, restoredAt: nowIso(), counts })
+    if (typeof backup.checksum === 'string' && backup.checksum) {
+      const fullInputTables: Record<string, Record<string, unknown>> = {}
+      for (const name of Object.keys(domainSpec.tables)) {
+        fullInputTables[name] = normalizedTables[name] ?? {}
+      }
+      const actualChecksum = computeBackupChecksum(fullInputTables)
+      if (actualChecksum !== backup.checksum) {
+        throw new HttpError(422, '备份校验和（checksum）不匹配，文件可能已损坏或被篡改')
+      }
+    }
+
+    // 2. 确定恢复范围：默认仅恢复当前工作区实体表，全局表需显式 restoreGlobal === true
+    const restoreGlobal = body.restoreGlobal === true
+    const targetTableNames = Object.keys(domainSpec.tables).filter((name) => restoreGlobal || !GLOBAL_BACKUP_TABLES.has(name))
+
+    // 3. 恢复前自动生成当前数据快照（内存 + 落盘）
+    const snapshotTables: Record<string, Record<string, unknown>> = {}
+    for (const name of targetTableNames) {
+      const table = store.table<Record<string, unknown>>(name)
+      const rows: Record<string, unknown> = {}
+      for await (const [key, value] of table.entries()) rows[key] = value as Record<string, unknown>
+      snapshotTables[name] = rows
+    }
+    const snapshotName = `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`
+    const backupsDir = join(artifactsRoot(), 'backups')
+    const snapshotPath = join(backupsDir, snapshotName)
+    await mkdir(backupsDir, { recursive: true, mode: 0o700 })
+    await writeFile(
+      snapshotPath,
+      JSON.stringify({
+        formatVersion: 1,
+        exportedAt: nowIso(),
+        workspaceId: activeProjectId,
+        checksum: computeBackupChecksum(snapshotTables),
+        tables: snapshotTables,
+      }, null, 2),
+      { encoding: 'utf8', mode: 0o600 },
+    )
+
+    // 4. 逐表写入，中途任何失败自动从内存快照完整回滚
+    const counts: Record<string, number> = {}
+    const touchedTables: string[] = []
+    try {
+      for (const name of targetTableNames) {
+        touchedTables.push(name)
+        const table = store.table<Record<string, unknown>>(name)
+        const rows = normalizedTables[name] ?? {}
+        const keys: string[] = []
+        for await (const [key] of table.entries()) keys.push(key)
+        for (const key of keys) {
+          if (name === 'settings' && PROTECTED_SETTING_KEYS.has(key)) continue
+          await table.delete?.(key)
+        }
+        let written = 0
+        for (const [key, value] of Object.entries(rows)) {
+          if (name === 'settings' && PROTECTED_SETTING_KEYS.has(key)) continue
+          await table.put(key, value as Record<string, unknown>)
+          written += 1
+        }
+        counts[name] = written
+      }
+      await ensureDefaultProject(domain)
+    } catch (error) {
+      for (const name of touchedTables) {
+        try {
+          const table = store.table<Record<string, unknown>>(name)
+          const currentKeys: string[] = []
+          for await (const [key] of table.entries()) currentKeys.push(key)
+          for (const key of currentKeys) {
+            if (name === 'settings' && PROTECTED_SETTING_KEYS.has(key)) continue
+            await table.delete?.(key)
+          }
+          for (const [key, value] of Object.entries(snapshotTables[name] ?? {})) {
+            if (name === 'settings' && PROTECTED_SETTING_KEYS.has(key)) continue
+            await table.put(key, value as Record<string, unknown>)
+          }
+        } catch {
+          // 尽量回滚全部已触及表
+        }
+      }
+      await writeAudit('backup.restore_failed', activeProjectId, `恢复失败已回滚，耗时=${Date.now() - startedAtMs}ms，快照=${snapshotName}`).catch(() => undefined)
+      throw error
+    }
+
+    const totalWritten = Object.values(counts).reduce((a, b) => a + b, 0)
+    await writeAudit('backup.restore', activeProjectId, `恢复表=${targetTableNames.length} 记录=${totalWritten} 耗时=${Date.now() - startedAtMs}ms 快照=${snapshotName}`).catch(() => undefined)
+    send(res, 200, { ok: true, restoredAt: nowIso(), counts, snapshotName, snapshotPath, snapshotDownloadUrl: `/qa/api/backup/snapshots/${snapshotName}` })
     return true
   }
 

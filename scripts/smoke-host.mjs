@@ -2243,11 +2243,43 @@ const unknownTable = await api('/qa/api/backup/restore', {
   body: JSON.stringify({ backup: { tables: { not_a_table: {} } }, confirm: 'RESTORE' }),
 })
 expect(unknownTable.status === 422, `未知表应 422，实际 ${unknownTable.status}`)
+const badRecordBackup = await api('/qa/api/backup/restore', {
+  method: 'POST',
+  body: JSON.stringify({
+    backup: {
+      tables: {
+        docs: {
+          'DOC-BAD': { id: 'DOC-BAD', title: 123 },
+        },
+      },
+    },
+    confirm: 'RESTORE',
+  }),
+})
+expect(badRecordBackup.status === 422, `非法记录备份应 422 拒绝，实际 ${badRecordBackup.status}`)
+const docsStillIntact = await api('/qa/api/docs')
+expect(
+  docsStillIntact.body.items.some((item) => item.id === extraDoc.body.item.id),
+  '校验失败不应删除现有数据',
+)
 const restored = await api('/qa/api/backup/restore', {
   method: 'POST',
   body: JSON.stringify({ backup: backup.body, confirm: 'RESTORE' }),
 })
-expect(restored.status === 200 && restored.body.counts.docs === docsBefore, `恢复失败：${JSON.stringify(restored.body).slice(0, 200)}`)
+expect(
+  restored.status === 200 &&
+    restored.body.counts.docs === docsBefore &&
+    typeof restored.body.snapshotName === 'string' &&
+    restored.body.snapshotName.startsWith('snapshot-'),
+  `恢复失败或缺少快照：${JSON.stringify(restored.body).slice(0, 200)}`,
+)
+const snapRes = await fetch(`${base}${restored.body.snapshotDownloadUrl}`, { headers: { 'x-qa-token': token } })
+expect(snapRes.status === 200, `恢复前快照应可下载，实际 ${snapRes.status}`)
+const snapJson = await snapRes.json()
+expect(
+  snapJson.tables?.docs && Object.keys(snapJson.tables.docs).some((k) => k === extraDoc.body.item.id),
+  '恢复前快照应保留操作前新增文档',
+)
 const docsAfterRestore = await api('/qa/api/docs')
 expect(
   docsAfterRestore.body.items.length === docsBefore &&
