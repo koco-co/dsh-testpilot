@@ -113,6 +113,35 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     }
   }
 
+  /** 构造从功能用例生成 Web Playwright 脚本的 AI 任务（#187）。 */
+  function buildWebScriptFromCaseAiTask(item: {
+    id: string
+    title: string
+    steps?: string[]
+    moduleId?: string | null
+    rebind?: boolean
+  }): AiSessionTask {
+    const stepsText = (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') || '（暂无步骤，请按用例标题补充关键操作与断言）'
+    return {
+      title: `请为功能用例 ${item.id} 生成 Web 自动化（Playwright）脚本：`,
+      skill: 'qa-web-automation',
+      instruction: [
+        '请依据 `qa-web-automation` 技能完成脚本编写并建立双向关联：',
+        '',
+        `1. **保存并关联**：调用 \`qa_create_web_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
+        '2. **脚本质量**：优先使用语义化定位器并补充断言，确保可独立回放。',
+        '3. **运行验证**：保存后可提示用户在功能用例页或 Web 自动化页一键回放验证。',
+      ].join('\n'),
+      context: [
+        `- 来源用例：${item.id} ${item.title}`,
+        item.moduleId ? `- 所属模块：${item.moduleId}` : '',
+        `- 用例步骤：\n${stepsText}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    }
+  }
+
   /** 构造 AI 生成 Web Playwright 脚本任务上下文。 */
   function buildWebScriptAiTask(existingCount: number): AiSessionTask {
     return {
@@ -430,6 +459,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     buildDbSqlAiTask,
     buildPerfScenarioAiTask,
     buildWebScriptAiTask,
+    buildWebScriptFromCaseAiTask,
     buildInterfaceAiTask,
     buildScenarioAiTask,
     buildSourceAiTask,

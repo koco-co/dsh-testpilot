@@ -1391,7 +1391,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
     },
     {
       name: 'qa_create_web_case',
-      description: '保存一条新的 Web 自动化 Playwright 脚本草稿。',
+      description: '保存一条新的 Web 自动化 Playwright 脚本草稿；传入 sourceCaseId 可与功能用例双向关联。',
       parameters: {
         type: 'object',
         properties: {
@@ -1399,6 +1399,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
           description: { type: 'string', description: '测试目标与覆盖路径说明' },
           source: { type: 'string', description: 'Playwright 脚本代码' },
           headless: { type: 'boolean', description: '是否无头执行，默认 true' },
+          sourceCaseId: { type: 'string', description: '可选：来源功能用例编号（CASE-###）' },
+          rebind: { type: 'boolean', description: '可选：用例已关联脚本时是否改绑为新脚本' },
         },
         required: ['name', 'source'],
         additionalProperties: false,
@@ -1409,6 +1411,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
+        const sourceCaseId = readOptionalString(args.sourceCaseId)
         const body = await request('/qa/api/webscripts', {
           method: 'POST',
           body: JSON.stringify({
@@ -1416,6 +1419,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
             description: readOptionalString(args.description) ?? '',
             source: readString(args.source, 'source'),
             headless: typeof args.headless === 'boolean' ? args.headless : true,
+            ...(sourceCaseId ? { sourceCaseId } : {}),
+            ...(typeof args.rebind === 'boolean' ? { rebind: args.rebind } : {}),
           }),
         })
         return { ok: true, item: body.item }

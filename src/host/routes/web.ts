@@ -245,6 +245,16 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/qa/api/webscripts') {
     const input = webScriptCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const sourceCaseId = input.data.sourceCaseId ?? null
+    const casesTable = tableOf<import('../../shared/entities.js').TestCase>('cases')
+    let existingCase: import('../../shared/entities.js').TestCase | undefined
+    if (sourceCaseId) {
+      existingCase = await casesTable.get(sourceCaseId)
+      if (!existingCase) throw new HttpError(404, `来源用例不存在：${sourceCaseId}`)
+      if (existingCase.webScriptId && !input.data.rebind) {
+        throw new HttpError(409, `用例 ${sourceCaseId} 已关联脚本 ${existingCase.webScriptId}，如需改绑请传 rebind=true`)
+      }
+    }
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'web')
     const at = nowIso()
     const item: WebScript = {
@@ -255,11 +265,15 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       source: input.data.source,
       headless: input.data.headless ?? true,
       lastRunId: null,
+      sourceCaseId,
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',
     }
     await webscripts.put(id, item)
+    if (existingCase && sourceCaseId) {
+      await casesTable.put(sourceCaseId, { ...existingCase, webScriptId: id, updatedAt: at })
+    }
     await recordGenerated('webscript', [id])
     send(res, 201, { ok: true, item })
     return true
@@ -349,6 +363,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         artifactsDir: webArtifactRoot,
         interfaceId: null,
         environmentId,
+        sourceCaseId: script.sourceCaseId ?? null,
         request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
         response: null,
         assertions: [],
@@ -470,6 +485,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       artifactsDir: webArtifactRoot,
       interfaceId: null,
       environmentId,
+      sourceCaseId: script.sourceCaseId ?? null,
       request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
       response: null,
       assertions: [],

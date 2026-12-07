@@ -189,6 +189,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'GET' && path === '/qa/api/runs') {
     const kind = url.searchParams.get('kind')
     const status = url.searchParams.get('status')
+    const caseId = url.searchParams.get('caseId')?.trim() ?? ''
     const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
     const from = url.searchParams.get('from')?.trim() ?? ''
     const to = url.searchParams.get('to')?.trim() ?? ''
@@ -196,6 +197,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       (await collect(runs))
         .filter((item) => !kind || item.kind === kind)
         .filter((item) => !status || item.status === status)
+        .filter((item) => !caseId || item.sourceCaseId === caseId)
         .filter((item) => !from || item.startedAt >= from)
         .filter((item) => !to || item.startedAt <= to)
         .filter((item) => {

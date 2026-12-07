@@ -123,6 +123,8 @@ export const projectSchema = z.object({
 export const docSchema = z.object({
   id: z.string().regex(/^DOC-\d{3,}$/),
   projectId: z.string(),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(200_000),
   format: DOC_FORMAT,
@@ -153,6 +155,8 @@ export const testPointSchema = z.object({
   docId: z.string().nullable(),
   /** 关联功能模块（v1.8 覆盖率口径用）。 */
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   category: TP_CATEGORY,
   priority: TP_PRIORITY,
@@ -182,6 +186,8 @@ export const testCaseSchema = z.object({
   caseSpecVersion: z.number().int().nonnegative().default(0),
   /** 生成用例时团队规范实际覆盖的字段键（CASE_SPEC_FIELD_KEYS 子集）；空数组表示未应用团队规范或全部回退内置规范（v1.19 #112）。 */
   caseSpecCoveredFields: z.array(z.enum(CASE_SPEC_FIELD_KEYS)).max(CASE_SPEC_FIELD_KEYS.length).default([]),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   kind: CASE_KIND,
   priority: CASE_PRIORITY,
@@ -209,6 +215,8 @@ export const businessRuleSchema = z.object({
   id: z.string().regex(/^BR-\d{3,}$/),
   projectId: z.string(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(4000).default(''),
   status: z.enum(['draft', 'confirmed']).default('draft'),
@@ -522,6 +530,8 @@ export const webScriptSchema = z.object({
   source: z.string().min(1).max(200_000),
   headless: z.boolean().default(true),
   lastRunId: z.string().nullable().default(null),
+  /** 来源功能用例（CASE-###，#187）。 */
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
   ...meta,
 })
 
@@ -530,6 +540,8 @@ export const webScriptCreate = z.object({
   description: z.string().max(2000).optional(),
   source: z.string().min(1).max(200_000),
   headless: z.boolean().optional(),
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  rebind: z.boolean().optional(),
 })
 
 export const webScriptPatch = z.object({
@@ -562,6 +574,8 @@ export const defectSchema = z.object({
   id: z.string().regex(/^BUG-\d{3,}$/),
   projectId: z.string(),
   runId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   severity: DEFECT_SEVERITY.default('normal'),
   status: DEFECT_STATUS.default('open'),
@@ -850,6 +864,8 @@ export const runSchema = z.object({
   kind: z.enum(['debug', 'interface', 'scenario', 'web', 'perf']),
   interfaceId: z.string().nullable(),
   environmentId: z.string().nullable(),
+  /** 来源功能用例快照（CASE-###，#187）。 */
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
   dataRow: z
     .object({ name: z.string().max(120), index: z.number().int().min(1) })
     .nullable()
@@ -1781,6 +1797,8 @@ export const clarificationSchema = z.object({
   id: z.string().regex(/^CLAR-\d{3,}$/),
   projectId: z.string(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable(),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).default(''),
   status: CLARIFICATION_STATUS.default('open'),
@@ -1789,6 +1807,8 @@ export const clarificationSchema = z.object({
 
 export const clarificationCreate = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
+  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).optional(),
 })

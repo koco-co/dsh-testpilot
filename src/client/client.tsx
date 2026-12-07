@@ -1124,6 +1124,7 @@ window.__ModuleLoader__.load({
       buildDbSqlAiTask,
       buildPerfScenarioAiTask,
       buildWebScriptAiTask,
+      buildWebScriptFromCaseAiTask,
       buildInterfaceAiTask,
       buildScenarioAiTask,
       buildSourceAiTask,
@@ -2013,6 +2014,7 @@ window.__ModuleLoader__.load({
       DefectSection,
       ReportExportSection,
       buildWebScriptAiTask,
+      buildWebScriptFromCaseAiTask,
     })
 
     const {
@@ -2088,6 +2090,7 @@ window.__ModuleLoader__.load({
       buildRequirementOrganizeTask,
       buildFailureTriageAiTask,
       buildSourceAiTask,
+      buildWebScriptFromCaseAiTask,
     })
 
     const PAGE_RENDERERS: Record<string, () => JSX.Element> = {

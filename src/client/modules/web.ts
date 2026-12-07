@@ -105,6 +105,7 @@ export function createWebModule(kit: ClientKit) {
     source: string
     headless: boolean
     lastRunId: string | null
+    sourceCaseId?: string | null
     createdAt: string
     updatedAt: string
   }
@@ -129,7 +130,7 @@ export function createWebModule(kit: ClientKit) {
     browser: string
   }
 
-  type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[] }
+  type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[]; sourceCaseId?: string | null }
 
   const WEB_DEFAULT_BASE_URL = 'http://127.0.0.1:4173'
   /** 「插入示例」填充的契约示例：与 host 执行器支持的 page/step/assert 约定一致。 */
@@ -696,6 +697,9 @@ export function createWebModule(kit: ClientKit) {
                         'div',
                         { className: 'qa-web-meta' },
                         h('span', null, `最近执行：${lastRun ? `${lastRun.id} · ${nowText(lastRun.startedAt)}` : '未执行'}`),
+                        script.sourceCaseId
+                          ? h('button', { type: 'button', className: 'qa-link', onClick: () => navigateWorkbench('testsuite', 'cases') }, `来源用例：${script.sourceCaseId}`)
+                          : null,
                         h('span', null, `更新时间：${nowText(script.updatedAt)}`),
                         h('span', null, script.headless ? 'Headless' : '有头模式'),
                       ),
@@ -1245,7 +1249,7 @@ export function createWebModule(kit: ClientKit) {
                     'tr',
                     { key: run.id },
                     h('td', null, '脚本回放'),
-                    h('td', null, h('div', null, h('div', null, scriptName(run)), h('div', { className: 'qa-mono qa-hint' }, run.id))),
+                    h('td', null, h('div', null, h('div', null, scriptName(run)), h('div', { className: 'qa-mono qa-hint' }, run.id, (run as WebRun).sourceCaseId ? ` · 来源 ${(run as WebRun).sourceCaseId}` : ''))),
                     h('td', null, h('span', { className: statusMeta(run.status).className }, statusMeta(run.status).label)),
                     h('td', { className: 'qa-mono' }, nowText(run.startedAt)),
                     h('td', { className: 'qa-mono' }, durationText(run)),

@@ -3834,6 +3834,27 @@ const searchDefectWhenDisabled = await api('/qa/api/search?q=BUG-')
 expect(searchDefectWhenDisabled.status === 200 && !searchDefectWhenDisabled.body.items.some((i) => i.type === 'defect'), '#162 关闭缺陷模块后不应返回 defect')
 console.log(`- #162: search(API-001)=${searchApi.body.items.length} search(RUN)=${searchRun.body.items.length} 脱敏/模块隔离=ok`)
 
+// #187：功能用例 <-> Web 脚本双向关联 + rebind + runs?caseId
+const webLink1 = await api('/qa/api/webscripts', {
+  method: 'POST',
+  body: JSON.stringify({ name: '关联用例脚本1', source: 'await page.goto("http://127.0.0.1:4173")', sourceCaseId: funcCase.body.item.id }),
+})
+expect(webLink1.status === 201 && webLink1.body.item.sourceCaseId === funcCase.body.item.id, '#187 应建立 sourceCaseId 关联')
+const webLinkConflict = await api('/qa/api/webscripts', {
+  method: 'POST',
+  body: JSON.stringify({ name: '冲突脚本', source: 'await page.goto("http://127.0.0.1:4173")', sourceCaseId: funcCase.body.item.id }),
+})
+expect(webLinkConflict.status === 409, '#187 未传 rebind 时应返回 409')
+const webLinkRebind = await api('/qa/api/webscripts', {
+  method: 'POST',
+  body: JSON.stringify({ name: '改绑脚本2', source: 'await page.goto("http://127.0.0.1:4173")', sourceCaseId: funcCase.body.item.id, rebind: true }),
+})
+expect(webLinkRebind.status === 201 && webLinkRebind.body.item.id !== webLink1.body.item.id, '#187 rebind=true 应新建并改绑')
+const caseAfterRebind = await api('/qa/api/cases')
+const reboundCase = caseAfterRebind.body.items.find((c) => c.id === funcCase.body.item.id)
+expect(reboundCase?.webScriptId === webLinkRebind.body.item.id, '#187 用例应指向新脚本')
+console.log(`- #187: link=${webLink1.body.item.id} conflict=409 rebind=${webLinkRebind.body.item.id}`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

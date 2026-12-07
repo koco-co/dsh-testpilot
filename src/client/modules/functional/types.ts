@@ -123,6 +123,8 @@ export interface CaseItem {
   testPointId?: string | null
   interfaceId?: string | null
   scenarioId?: string | null
+  webScriptId?: string | null
+  appScriptId?: string | null
   review: string
   updatedAt: string
 }

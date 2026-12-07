@@ -48,6 +48,7 @@ export interface RunRecord {
   finishedAt?: string | null
   interfaceId: string | null
   environmentId: string | null
+  sourceCaseId?: string | null
   request: { method: string; url: string; headers?: Record<string, string>; body?: string | null }
   response: { status: number | null; ms: number; bodyPreview: string } | null
   assertions: RunAssertion[]
