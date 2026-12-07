@@ -3823,6 +3823,17 @@ const viewDel = await api(`/qa/api/views/${viewCreate.body.item.id}`, { method: 
 expect(viewDel.status === 200, '#177 删除视图应返回 200')
 console.log(`- #177: sort=id:asc view=${viewCreate.body.item.id} crud=ok`)
 
+// #162：跨资产全局搜索与敏感字段排除、禁用模块排除
+const searchApi = await api('/qa/api/search?q=API-001')
+expect(searchApi.status === 200 && searchApi.body.items.some((i) => i.type === 'interface' && i.id === 'API-001'), '#162 搜索应命中 API-001')
+const searchRun = await api('/qa/api/search?q=RUN-')
+expect(searchRun.status === 200 && searchRun.body.items.some((i) => i.type === 'run'), '#162 搜索应命中运行记录')
+const searchJson = JSON.stringify(searchRun.body)
+expect(!searchJson.includes('secret-header-value') && !searchJson.includes('authorization'), '#162 搜索结果不得泄露敏感请求头')
+const searchDefectWhenDisabled = await api('/qa/api/search?q=BUG-')
+expect(searchDefectWhenDisabled.status === 200 && !searchDefectWhenDisabled.body.items.some((i) => i.type === 'defect'), '#162 关闭缺陷模块后不应返回 defect')
+console.log(`- #162: search(API-001)=${searchApi.body.items.length} search(RUN)=${searchRun.body.items.length} 脱敏/模块隔离=ok`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

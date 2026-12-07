@@ -1735,5 +1735,196 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
+  /* ---------------- 跨资产全局搜索（#162） ---------------- */
+  if (method === 'GET' && path === '/qa/api/search') {
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const rawLimit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10)
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20
+    const rawTypes = (url.searchParams.get('types') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+    const settings = await getWorkspaceSettings(domain)
+    const defectEnabled = settings.modules?.defect === true
+    const allAllowed = ['interface', 'scenario', 'case', 'webscript', 'run', 'defect', 'doc', 'testpoint'] as const
+    const wanted = new Set(
+      (rawTypes.length > 0 ? rawTypes : allAllowed).filter((t) => t !== 'defect' || defectEnabled),
+    )
+
+    if (!q) {
+      send(res, 200, { ok: true, items: [], counts: {}, total: 0 })
+      return true
+    }
+
+    interface SearchHit {
+      type: string
+      id: string
+      title: string
+      subtitle: string
+      module: string
+      updatedAt: string
+      score: number
+      route: { moduleId: string; pageId: string; action?: string; payload?: Record<string, unknown> }
+    }
+
+    const scoreOf = (id: string, title: string, extra: string): number => {
+      const lid = id.toLowerCase()
+      const lt = title.toLowerCase()
+      if (lid === q) return 4
+      if (lid.startsWith(q) || lt.startsWith(q)) return 3
+      if (lid.includes(q) || lt.includes(q)) return 2
+      if (extra.toLowerCase().includes(q)) return 1
+      return 0
+    }
+
+    const hits: SearchHit[] = []
+    const counts: Record<string, number> = {}
+    const pushHit = (hit: SearchHit): void => {
+      counts[hit.type] = (counts[hit.type] ?? 0) + 1
+      hits.push(hit)
+    }
+
+    if (wanted.has('interface')) {
+      for await (const [, item] of tableOf<any>('interfaces').entries()) {
+        const extra = `${item.method ?? ''} ${item.path ?? ''} ${item.module ?? ''}`
+        const s = scoreOf(item.id, item.name ?? '', extra)
+        if (s > 0) {
+          pushHit({
+            type: 'interface',
+            id: item.id,
+            title: item.name ?? item.id,
+            subtitle: `${item.method ?? 'GET'} ${item.path ?? ''}`,
+            module: item.module ?? '接口自动化',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'api', pageId: 'interfaces', action: 'api:open-interface', payload: { interfaceId: item.id } },
+          })
+        }
+      }
+    }
+    if (wanted.has('scenario')) {
+      for await (const [, item] of tableOf<any>('scenarios').entries()) {
+        const s = scoreOf(item.id, item.name ?? '', item.description ?? '')
+        if (s > 0) {
+          pushHit({
+            type: 'scenario',
+            id: item.id,
+            title: item.name ?? item.id,
+            subtitle: `${Array.isArray(item.steps) ? item.steps.length : 0} 个步骤`,
+            module: '接口自动化',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'api', pageId: 'cases' },
+          })
+        }
+      }
+    }
+    if (wanted.has('case')) {
+      for await (const [, item] of tableOf<any>('cases').entries()) {
+        const s = scoreOf(item.id, item.title ?? '', `${item.priority ?? ''} ${item.status ?? ''}`)
+        if (s > 0) {
+          pushHit({
+            type: 'case',
+            id: item.id,
+            title: item.title ?? item.id,
+            subtitle: `${item.priority ?? 'P2'} · ${item.status ?? 'draft'}`,
+            module: '功能测试',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'testsuite', pageId: 'cases' },
+          })
+        }
+      }
+    }
+    if (wanted.has('webscript')) {
+      for await (const [, item] of tableOf<any>('webscripts').entries()) {
+        const s = scoreOf(item.id, item.name ?? '', item.targetUrl ?? '')
+        if (s > 0) {
+          pushHit({
+            type: 'webscript',
+            id: item.id,
+            title: item.name ?? item.id,
+            subtitle: item.targetUrl ?? 'Web 脚本',
+            module: 'Web 自动化',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'web', pageId: 'cases' },
+          })
+        }
+      }
+    }
+    if (wanted.has('run')) {
+      for await (const [, item] of tableOf<any>('runs').entries()) {
+        // 仅索引编号、状态、类型与请求 URL，严禁索引请求头/响应体/凭证
+        const urlStr = typeof item.request?.url === 'string' ? item.request.url : ''
+        const s = scoreOf(item.id, `${item.kind ?? ''} ${item.status ?? ''}`, urlStr)
+        if (s > 0) {
+          pushHit({
+            type: 'run',
+            id: item.id,
+            title: `${item.id} · ${item.status ?? ''}`,
+            subtitle: urlStr || String(item.kind ?? 'run'),
+            module: item.kind === 'web' ? 'Web 自动化' : item.kind === 'app' ? 'APP 自动化' : '接口自动化',
+            updatedAt: item.startedAt ?? '',
+            score: s,
+            route: { moduleId: item.kind === 'web' ? 'web' : item.kind === 'app' ? 'app' : 'api', pageId: 'reports' },
+          })
+        }
+      }
+    }
+    if (wanted.has('defect')) {
+      for await (const [, item] of tableOf<any>('defects').entries()) {
+        const s = scoreOf(item.id, item.title ?? '', `${item.severity ?? ''} ${item.status ?? ''} ${item.assignee ?? ''}`)
+        if (s > 0) {
+          pushHit({
+            type: 'defect',
+            id: item.id,
+            title: item.title ?? item.id,
+            subtitle: `${item.severity ?? 'normal'} · ${item.status ?? 'open'}`,
+            module: '缺陷管理',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'defect', pageId: 'list' },
+          })
+        }
+      }
+    }
+    if (wanted.has('doc')) {
+      for await (const [, item] of tableOf<any>('docs').entries()) {
+        const s = scoreOf(item.id, item.title ?? '', item.fileName ?? '')
+        if (s > 0) {
+          pushHit({
+            type: 'doc',
+            id: item.id,
+            title: item.title ?? item.id,
+            subtitle: item.fileName ?? '项目文档',
+            module: '功能测试',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'testsuite', pageId: 'docs' },
+          })
+        }
+      }
+    }
+    if (wanted.has('testpoint')) {
+      for await (const [, item] of tableOf<any>('testpoints').entries()) {
+        const s = scoreOf(item.id, item.title ?? '', '')
+        if (s > 0) {
+          pushHit({
+            type: 'testpoint',
+            id: item.id,
+            title: item.title ?? item.id,
+            subtitle: `${item.priority ?? 'P2'} · 测试点`,
+            module: '功能测试',
+            updatedAt: item.updatedAt ?? '',
+            score: s,
+            route: { moduleId: 'testsuite', pageId: 'testpoints' },
+          })
+        }
+      }
+    }
+
+    hits.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, items: hits.slice(0, limit), counts, total: hits.length })
+    return true
+  }
+
   return false
 }

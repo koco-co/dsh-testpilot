@@ -25,7 +25,7 @@ import { createFunctionalModule } from './modules/functional.js'
 import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunsSection } from './modules/runs.js'
 import type { RunAnalysis, RunAssertion, RunRecord, RunStepResult } from './modules/run-types.js'
-import { createCommandPalette, type CommandPaletteItem } from './ui/command-palette.js'
+import { createCommandPalette, recordRecentAsset, clearRecentAssets, type CommandPaletteItem, type RecentAssetEntry } from './ui/command-palette.js'
 import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
@@ -2543,6 +2543,14 @@ window.__ModuleLoader__.load({
               onSelect: launchContextAi,
             },
             {
+              id: 'action:clear-recent-assets',
+              group: 'action',
+              label: '清除当前工作区最近访问资产',
+              subtitle: '清空命令面板中记录的最近访问资产历史',
+              keywords: 'recent clear 清除 最近',
+              onSelect: () => clearRecentAssets(hostWorkspaces.activeId),
+            },
+            {
               id: 'ai:req',
               group: 'ai',
               label: 'AI 整理需求文档与测试点',
@@ -2797,7 +2805,44 @@ window.__ModuleLoader__.load({
           onDragLeave: handlePanelDragLeave,
           onDrop: handlePanelDrop,
         },
-        h(CommandPalette, { open: cmdkOpen, items: cmdkItems, onClose: () => setCmdkOpen(false) }),
+        h(CommandPalette, {
+          open: cmdkOpen,
+          items: cmdkItems,
+          workspaceId: hostWorkspaces.activeId,
+          onOpenRecentAsset: (entry: RecentAssetEntry) => {
+            navigateWorkbench(entry.route.moduleId, entry.route.pageId)
+            if (entry.route.action) {
+              window.setTimeout(() => requestPageAction(entry.route.moduleId, entry.route.pageId, entry.route.action!, entry.route.payload), 60)
+            }
+          },
+          onSearchAssets: async (q: string) => {
+            const data = await call(`/qa/api/search?q=${encodeURIComponent(q)}&limit=20`)
+            const rows = Array.isArray(data?.items) ? data.items : []
+            return rows.map((r: any) => ({
+              id: `asset:${r.type}:${r.id}`,
+              group: 'asset' as const,
+              label: `${r.id} ${r.title}`,
+              subtitle: `${r.module}${r.subtitle ? ` · ${r.subtitle}` : ''}`,
+              badge: r.type,
+              onSelect: () => {
+                recordRecentAsset(hostWorkspaces.activeId, {
+                  id: r.id,
+                  type: r.type,
+                  title: r.title,
+                  subtitle: r.subtitle,
+                  module: r.module,
+                  route: r.route,
+                  at: Date.now(),
+                })
+                navigateWorkbench(r.route.moduleId, r.route.pageId)
+                if (r.route.action) {
+                  window.setTimeout(() => requestPageAction(r.route.moduleId, r.route.pageId, r.route.action, r.route.payload), 60)
+                }
+              },
+            }))
+          },
+          onClose: () => setCmdkOpen(false),
+        }),
         aiReviewOpen ? h(AiReviewDrawer, { onClose: () => setAiReviewOpen(false) }) : null,
         h(QaToastHost),
         h(QaConfirmHost),
