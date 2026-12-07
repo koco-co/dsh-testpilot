@@ -25,13 +25,11 @@ import { createFunctionalModule } from './modules/functional.js'
 import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunsSection } from './modules/runs.js'
 import type { RunAnalysis, RunAssertion, RunRecord, RunStepResult } from './modules/run-types.js'
-import { createCommandPalette, recordRecentAsset, clearRecentAssets, type CommandPaletteItem, type RecentAssetEntry } from './ui/command-palette.js'
-import { parseHashRoute, buildHashRoute, copyHashLink } from './ui/hash-route.js'
+import { parseHashRoute, buildHashRoute } from './ui/hash-route.js'
 import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
-import { createAiReviewDrawer } from './ui/ai-review-drawer.js'
 import { createUiPrimitives, type QaRowAction } from './ui/primitives.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
@@ -1083,7 +1081,6 @@ window.__ModuleLoader__.load({
       return aiSessionBridge(task)
     }
 
-    const { CommandPalette } = createCommandPalette({ React, h, useState, useEffect })
     const { qaToast, QaToastHost } = createToastSystem({ h, useState, useEffect })
     const reportClientError = (payload: ErrorReportPayload): void => {
       void call('/qa/api/client-errors', {
@@ -2173,19 +2170,6 @@ window.__ModuleLoader__.load({
       'perf:plans': PerfPlansPage,
     }
 
-    const { AiReviewDrawer } = createAiReviewDrawer({
-      React,
-      h,
-      useState,
-      call,
-      useLoad,
-      nowText,
-      Drawer,
-      DrawerSection,
-      Badge,
-      ErrorBanner,
-      Empty,
-    })
     const { WorkbenchSettingsPage, SystemSettingsSection } = createSettingsSection({
       React,
       h,
@@ -2533,19 +2517,6 @@ window.__ModuleLoader__.load({
       // 选择器入口高 44px，保证触控目标；当前模块名与当前子页面名始终可见。
       const compactNav = moduleWidth > 0 && moduleWidth < 706
       const tightTop = !compactNav && moduleWidth > 0 && moduleWidth < 760
-      const [cmdkOpen, setCmdkOpen] = useState(false)
-      const [aiReviewOpen, setAiReviewOpen] = useState(false)
-
-      useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent): void => {
-          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-            event.preventDefault()
-            setCmdkOpen((prev) => !prev)
-          }
-        }
-        window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-      }, [])
 
       const launchContextAi = (): void => {
         const runTask = async () => {
@@ -2584,169 +2555,6 @@ window.__ModuleLoader__.load({
         void runTask()
       }
 
-      const cmdkItems: CommandPaletteItem[] = cmdkOpen
-        ? [
-            {
-              id: 'ai:context',
-              group: 'ai',
-              label: `在「${t(module.labelKey)}」启动 AI 副驾`,
-              subtitle: '根据当前模块上下文自动注入技能与资产摘要',
-              keywords: 'ai copilot 副驾 智能',
-              badge: '当前上下文',
-              onSelect: launchContextAi,
-            },
-            {
-              id: 'action:clear-recent-assets',
-              group: 'action',
-              label: '清除当前工作区最近访问资产',
-              subtitle: '清空命令面板中记录的最近访问资产历史',
-              keywords: 'recent clear 清除 最近',
-              onSelect: () => clearRecentAssets(hostWorkspaces.activeId),
-            },
-            {
-              id: 'ai:req',
-              group: 'ai',
-              label: 'AI 整理需求文档与测试点',
-              subtitle: 'qa-requirement-design · 拆解业务规则、测试点与待澄清',
-              keywords: '需求 规则 测试点 requirement',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void buildRequirementOrganizeTask().then((task) => startTestModeAiTask(task))
-              },
-            },
-            {
-              id: 'ai:coverage',
-              group: 'ai',
-              label: 'AI 补全覆盖缺口（规则 / 测试点 / 用例）',
-              subtitle: 'qa-requirement-design · 扫描未覆盖项并按团队规范生成草稿',
-              keywords: '覆盖 缺口 用例 coverage gap',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void buildCoverageGapAiTask().then((task) => startTestModeAiTask(task))
-              },
-            },
-            {
-              id: 'ai:api',
-              group: 'ai',
-              label: 'AI 生成接口测试与节点流编排',
-              subtitle: 'qa-api-case-orchestration · 串联接口依赖、提取变量与断言',
-              keywords: '接口 节点流 api scenario',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void buildScenarioAiTask('请结合当前工作区接口资产编排节点流与断言草稿').then((task) => startTestModeAiTask(task))
-              },
-            },
-            {
-              id: 'ai:web',
-              group: 'ai',
-              label: 'AI 编写或修复 Playwright Web 脚本',
-              subtitle: 'qa-web-automation · 生成可执行脚本草稿并验证',
-              keywords: 'web playwright 脚本 自动化',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void startTestModeAiTask(buildWebScriptAiTask(0))
-              },
-            },
-            {
-              id: 'ai:sql',
-              group: 'ai',
-              label: 'AI 编写只读 SQL 查询',
-              subtitle: 'qa-db-sql-assistant · 结合表结构生成只读 SQL 模板',
-              keywords: 'sql db 数据库 查询',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void startTestModeAiTask(buildDbSqlAiTask(null, ''))
-              },
-            },
-            {
-              id: 'ai:review-center',
-              group: 'ai',
-              label: '打开 AI 生成统一审阅中心',
-              subtitle: '集中审阅 10 类资产的 AI 生成批次，支持采纳、废弃与撤销',
-              keywords: '审阅 采纳 ai review generation draft',
-              badge: '审阅闭环',
-              onSelect: () => setAiReviewOpen(true),
-            },
-            {
-              id: 'ai:perf',
-              group: 'ai',
-              label: 'AI 设计压测方案与性能分析',
-              subtitle: 'qa-perf-analysis · 评估 TPS/P95/SLA 阈值',
-              keywords: '性能 压测 perf sla',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void buildPerfAiTask().then((task) => startTestModeAiTask(task))
-              },
-            },
-            {
-              id: 'ai:triage',
-              group: 'ai',
-              label: 'AI 排查运行失败',
-              subtitle: 'qa-failure-triage · 定位运行失败根因、断言差异与缺陷草稿',
-              keywords: '失败 归因 排查 缺陷 triage run error',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void startTestModeAiTask({
-                  skill: 'qa-failure-triage',
-                  title: '排查最近一次失败运行',
-                  context: `当前工作区：${hostWorkspaces.activeId || 'default'}；当前页面：${module.id}/${currentPage?.id ?? 'unknown'}`,
-                  instruction: '先调用 qa_list_runs 与 qa_get_run 读取最近失败记录的请求、响应与断言明细，再定位根因并给出修复建议。',
-                })
-              },
-            },
-            {
-              id: 'ai:case-spec',
-              group: 'ai',
-              label: 'AI 提炼用例规范',
-              subtitle: 'qa-case-spec · 从团队样例提炼可执行用例规范草案',
-              keywords: '用例 规范 模板 spec case',
-              badge: 'AI 技能',
-              onSelect: () => {
-                void startTestModeAiTask({
-                  skill: 'qa-case-spec',
-                  title: '提炼团队用例规范草案',
-                  context: `当前工作区：${hostWorkspaces.activeId || 'default'}；当前页面：${module.id}/${currentPage?.id ?? 'unknown'}`,
-                  instruction: '调用 qa_list_case_specs 查看现有规范，并基于当前工作区或用户提供的样例用例提炼十字段规范草案。',
-                })
-              },
-            },
-            ...topModules.flatMap((mod) =>
-              mod.groups.flatMap((grp) =>
-                grp.items
-                  .filter((p) => submenuVisible(settings, mod.id, p.id))
-                  .map((p) => ({
-                    id: `page:${mod.id}:${p.id}`,
-                    group: 'page' as const,
-                    label: t(p.labelKey),
-                    subtitle: `${t(mod.labelKey)}${grp.title ? ` / ${grp.title}` : ''}`,
-                    keywords: `${mod.id} ${p.id} ${t(mod.labelKey)} ${grp.title ?? ''}`,
-                    badge: t(mod.labelKey),
-                    onSelect: () => navigateWorkbench(mod.id, p.id),
-                  })),
-              ),
-            ),
-            ...hostWorkspaces.items.map((ws) => ({
-              id: `ws:${ws.workspaceId}`,
-              group: 'workspace' as const,
-              label: ws.title,
-              subtitle: ws.path || ws.workspaceId,
-              keywords: `workspace 工作区 ${ws.title}`,
-              badge: ws.workspaceId === hostWorkspaces.activeId ? '当前' : '切换',
-              onSelect: () => {
-                setActiveWorkspaceId(ws.workspaceId)
-                qaToast.info(`已切换工作区：${ws.title}`)
-              },
-            })),
-            {
-              id: 'act:sidebar',
-              group: 'action',
-              label: subnavCollapsed ? '展开左侧子菜单' : '收起左侧子菜单',
-              subtitle: '切换侧边栏与紧凑图标栏',
-              keywords: 'sidebar 侧边栏 折叠 展开',
-              onSelect: toggleSubnav,
-            },
-          ]
-        : []
 
       const [mobileNavOpen, setMobileNavOpen] = useState<'module' | 'page' | null>(null)
       const [apkDragOverlay, setApkDragOverlay] = useState<{ title: string; desc: string; reject: boolean } | null>(null)
@@ -2858,45 +2666,6 @@ window.__ModuleLoader__.load({
           onDragLeave: handlePanelDragLeave,
           onDrop: handlePanelDrop,
         },
-        h(CommandPalette, {
-          open: cmdkOpen,
-          items: cmdkItems,
-          workspaceId: hostWorkspaces.activeId,
-          onOpenRecentAsset: (entry: RecentAssetEntry) => {
-            navigateWorkbench(entry.route.moduleId, entry.route.pageId)
-            if (entry.route.action) {
-              window.setTimeout(() => requestPageAction(entry.route.moduleId, entry.route.pageId, entry.route.action!, entry.route.payload), 60)
-            }
-          },
-          onSearchAssets: async (q: string) => {
-            const data = await call(`/qa/api/search?q=${encodeURIComponent(q)}&limit=20`)
-            const rows = Array.isArray(data?.items) ? data.items : []
-            return rows.map((r: any) => ({
-              id: `asset:${r.type}:${r.id}`,
-              group: 'asset' as const,
-              label: `${r.id} ${r.title}`,
-              subtitle: `${r.module}${r.subtitle ? ` · ${r.subtitle}` : ''}`,
-              badge: r.type,
-              onSelect: () => {
-                recordRecentAsset(hostWorkspaces.activeId, {
-                  id: r.id,
-                  type: r.type,
-                  title: r.title,
-                  subtitle: r.subtitle,
-                  module: r.module,
-                  route: r.route,
-                  at: Date.now(),
-                })
-                navigateWorkbench(r.route.moduleId, r.route.pageId)
-                if (r.route.action) {
-                  window.setTimeout(() => requestPageAction(r.route.moduleId, r.route.pageId, r.route.action, r.route.payload), 60)
-                }
-              },
-            }))
-          },
-          onClose: () => setCmdkOpen(false),
-        }),
-        aiReviewOpen ? h(AiReviewDrawer, { onClose: () => setAiReviewOpen(false) }) : null,
         h(QaToastHost),
         h(QaConfirmHost),
         apkDragOverlay
@@ -2991,53 +2760,6 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'qa-workbench-top-right' },
-            !compactNav && !tightTop && (moduleWidth === 0 || moduleWidth >= 900)
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'qa-btn qa-btn-sm',
-                    onClick: () => {
-                      if (currentPage) {
-                        const targetHash = buildHashRoute(module.id, currentPage.id)
-                        if (typeof window !== 'undefined') window.history.replaceState(null, '', targetHash)
-                        copyHashLink(module.id, currentPage.id)
-                        qaToast.success('已复制当前页面深链')
-                      }
-                    },
-                    title: '复制当前页面直达链接',
-                    style: { marginRight: 6 },
-                  },
-                  '复制链接',
-                )
-              : null,
-            !compactNav && !tightTop && (moduleWidth === 0 || moduleWidth >= 900)
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'qa-btn qa-btn-sm',
-                    onClick: () => setAiReviewOpen(true),
-                    title: '打开 AI 生成统一审阅中心',
-                    style: { marginRight: 6 },
-                  },
-                  'AI 审阅',
-                )
-              : null,
-            !compactNav && !tightTop && (moduleWidth === 0 || moduleWidth >= 900)
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'qa-cmdk-trigger',
-                    onClick: () => setCmdkOpen(true),
-                    title: '打开命令面板（⌘K / Ctrl+K）',
-                    'aria-label': '打开命令面板',
-                  },
-                  '命令',
-                  h('kbd', { className: 'qa-kbd' }, '⌘K'),
-                )
-              : null,
             h(
               'a',
               {

@@ -13,7 +13,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 │  ├─ storageDomain (testpilot v22) │ ◄──────► │  ├─ 单入口「TestPilot」主面板     │
 │  ├─ 127.0.0.1 /qa/api/* + Token  │ loopback │  ├─ 系统设置「TestPilot」菜单配置 │
 │  ├─ 48 个 qa_* 宿主工具           │          │  ├─ 工作区切换与数据隔离请求头     │
-│  ├─ 接口/节点流/压测/DB 执行器    │          │  ├─ ⌘K 命令面板与全局浮动 Toast   │
+│  ├─ 接口/节点流/压测/DB 执行器    │          │  ├─ 全局浮动 Toast                │
 │  ├─ SSE 实时运行事件流            │          │  └─ 测试模式新会话桥接             │
 │  └─ 子进程 Web Runner 调度        │          └──────────────────────────────────┘
 │                                  │

@@ -33,13 +33,3 @@ export function buildHashRoute(moduleId: string, pageId: string, entityId?: stri
   return entityId ? `${base}?id=${encodeURIComponent(entityId)}` : base
 }
 
-export function copyHashLink(moduleId: string, pageId: string, entityId?: string | null): boolean {
-  try {
-    if (typeof window === 'undefined' || !navigator?.clipboard?.writeText) return false
-    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${buildHashRoute(moduleId, pageId, entityId)}`
-    void navigator.clipboard.writeText(url)
-    return true
-  } catch {
-    return false
-  }
-}

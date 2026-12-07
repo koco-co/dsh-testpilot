@@ -192,7 +192,7 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
           { className: 'qa-error-card-desc' },
           isApp
             ? '您可以点击「重试」恢复当前视图，或复制脱敏后的错误详情反馈给研发人员。'
-            : '其余模块、侧栏导航与命令面板仍可正常使用。您可以重试当前页面，或返回默认首页继续工作。',
+            : '其余模块与侧栏导航仍可正常使用。您可以重试当前页面，或返回默认首页继续工作。',
         ),
         h(
           'div',
