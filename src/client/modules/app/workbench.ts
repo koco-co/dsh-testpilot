@@ -4,9 +4,11 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { createAndroidPhoneComponents } from './phone-frame.js'
+import { buildRecordedAppScriptSource, createRecordedStep, type RecordedAppStep } from './recording.js'
 import {
   DEVICE_STATE_CLASS,
   DEVICE_STATUS_LABEL,
+  focusField,
   type AndroidEvidenceItem,
   type AndroidScreenFrameView,
   type AndroidScreenView,
@@ -86,6 +88,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const [inputText, setInputText] = useState('')
     const [evidence, setEvidence] = useState<AndroidEvidenceItem[]>([])
     const [drag, setDrag] = useState<{ startX: number; startY: number; pointerId: number } | null>(null)
+    // #186：录制人工操作序列并导出为 APP 自动化用例。
+    const [recording, setRecording] = useState(false)
+    const [recordedSteps, setRecordedSteps] = useState<RecordedAppStep[]>([])
+    const [exportOpen, setExportOpen] = useState(false)
+    const [exportName, setExportName] = useState('')
+    const [exportDesc, setExportDesc] = useState('')
+    const [exportNameError, setExportNameError] = useState('')
+    const [exportBusy, setExportBusy] = useState(false)
+    const [exportClearAfter, setExportClearAfter] = useState(true)
+    const [exportedScript, setExportedScript] = useState<{ id: string; name: string } | null>(null)
 
     // 设备管理页点「在工作台使用」后跳转到这里，并携带 deviceId 选中对应设备；模拟器则携带 emulatorSerial。
     usePageAction<WorkbenchDevicePayload>('select-device', (payload) => {
@@ -538,6 +550,12 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       }
     }
 
+    const activeFrameSize = screen?.available === true
+      ? { width: screen.width, height: screen.height }
+      : streamReady
+        ? (streamSize ?? { width: 720, height: 1280 })
+        : null
+
     const sendInput = async (payload: Record<string, unknown>, label: string): Promise<boolean> => {
       if (!screenSerial) {
         setError('请先选择运行中的模拟器或在线设备。')
@@ -548,6 +566,10 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       setNotice(null)
       try {
         await call('/qa/api/android/input', { method: 'POST', body: JSON.stringify({ serial: screenSerial, ...payload }) })
+        if (recording) {
+          const step = createRecordedStep(payload, label, activeFrameSize)
+          if (step) setRecordedSteps((prev) => [...prev, step])
+        }
         const evidenceError = await captureEvidence(label)
         setNotice(label + '已下发。' + (evidenceError ? '留证截图失败：' + evidenceError : '已自动保存证据截图。'))
         return true
@@ -584,11 +606,49 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       if (await sendInput({ action: 'text', text }, '输入文本「' + text.slice(0, 20) + '」')) setInputText('')
     }
 
-    const activeFrameSize = screen?.available === true
-      ? { width: screen.width, height: screen.height }
-      : streamReady
-        ? (streamSize ?? { width: 720, height: 1280 })
-        : null
+    const openExportModal = (): void => {
+      const deviceTitle = selectedEmulator?.name ?? selected?.name ?? screenSerial ?? 'Android'
+      setExportName(`${deviceTitle} 录制用例`)
+      setExportDesc(`由设备工作台录制，共 ${recordedSteps.length} 步操作`)
+      setExportNameError('')
+      setExportOpen(true)
+    }
+
+    const generatedSource = buildRecordedAppScriptSource(recordedSteps, {
+      serial: screenSerial,
+      deviceName: selectedEmulator?.name ?? selected?.name ?? null,
+    })
+
+    const submitExport = async (event: React.FormEvent): Promise<void> => {
+      event.preventDefault()
+      setError(null)
+      if (!exportName.trim()) {
+        setExportNameError('请填写自动化用例名称')
+        focusField('qa-workbench-export-name')
+        return
+      }
+      setExportBusy(true)
+      try {
+        const created = (await call('/qa/api/appscripts', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: exportName.trim(),
+            platform: 'android',
+            description: exportDesc.trim(),
+            source: generatedSource,
+          }),
+        })) as { item?: { id: string; name: string }; id?: string; name?: string }
+        const item = created.item ?? { id: created.id ?? '', name: exportName.trim() }
+        setExportedScript({ id: item.id, name: item.name })
+        setExportOpen(false)
+        if (exportClearAfter) setRecordedSteps([])
+        setNotice(`已导出为 APP 自动化用例「${item.name}」${item.id ? `（${item.id}）` : ''}。`)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause))
+      } finally {
+        setExportBusy(false)
+      }
+    }
 
     const onScreenPointerDown = (event: React.PointerEvent<HTMLElement>): void => {
       if (actionBusy || activeFrameSize === null) return
@@ -643,6 +703,80 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           : null,
     )
 
+    const recordingBar = h(
+      'div',
+      { className: 'qa-card qa-stack', style: { gap: 10 } },
+      h(
+        'div',
+        { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+        h(
+          'div',
+          { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': recording,
+              'aria-label': '录制为 APP 自动化脚本',
+              className: 'qa-switch' + (recording ? ' qa-switch-on' : ''),
+              onClick: () => setRecording((prev) => !prev),
+            },
+            h('span', { className: 'qa-switch-thumb' }),
+          ),
+          h('span', { style: { fontWeight: 500 } }, '录制为 APP 自动化脚本'),
+          h(
+            'span',
+            { className: 'qa-badge ' + (recording ? 'qa-badge-running' : 'qa-badge-draft') },
+            recording ? `录制中 · ${recordedSteps.length} 步` : `已录制 ${recordedSteps.length} 步`,
+          ),
+        ),
+        h(
+          'div',
+          { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+          recordedSteps.length > 0
+            ? h(QaButton, { size: 'sm', variant: 'primary', disabled: actionBusy, onClick: openExportModal }, '导出到自动化用例')
+            : null,
+          recordedSteps.length > 0
+            ? h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => setRecordedSteps([]) }, '清空录制')
+            : null,
+          exportedScript
+            ? h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, `前往自动化用例（${exportedScript.id || exportedScript.name}）`)
+            : null,
+        ),
+      ),
+      recording && recordedSteps.length === 0
+        ? h('p', { className: 'qa-hint', style: { margin: 0 } }, '录制已开启：在下方执行点击、滑动、输入文本、按键或旋转屏幕，操作会自动记录为脚本步骤。')
+        : null,
+      recordedSteps.length > 0
+        ? h(
+            'div',
+            { className: 'qa-stack', style: { gap: 6, maxHeight: 160, overflowY: 'auto', paddingTop: 4 } },
+            recordedSteps.map((step, index) =>
+              h(
+                'div',
+                {
+                  key: step.id,
+                  className: 'qa-row',
+                  style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1,#fafafa)' },
+                },
+                h('span', { className: 'qa-hint', style: { minWidth: 0, wordBreak: 'break-word' } }, `${index + 1}. ${step.label}`),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'qa-btn qa-btn-sm',
+                    'aria-label': `移除步骤 ${index + 1}`,
+                    onClick: () => setRecordedSteps((prev) => prev.filter((item) => item.id !== step.id)),
+                  },
+                  '移除',
+                ),
+              ),
+            ),
+          )
+        : null,
+    )
+
     const screenReady = useScrcpyStream ? streamReady : screen !== null && screen.available === true
 
     const manualTab = screenSerial === null
@@ -675,6 +809,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               'div',
               { className: 'qa-stack' },
               streamControls,
+              recordingBar,
               h(
                 'div',
                 { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
@@ -873,6 +1008,70 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               detectPanel,
               operationPanel,
             ),
+      exportOpen
+        ? h(
+            QaModal,
+            {
+              title: '导出为 APP 自动化用例',
+              description: '将工作台录制的操作序列生成 WebdriverIO / Appium 脚本并保存到「自动化用例」。',
+              onClose: () => setExportOpen(false),
+            },
+            h(
+              'form',
+              { className: 'qa-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void submitExport(event) } },
+              h('label', null, '用例名称',
+                h('input', {
+                  id: 'qa-workbench-export-name',
+                  className: exportNameError ? 'qa-input-err' : undefined,
+                  value: exportName,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setExportName(event.target.value); if (exportNameError) setExportNameError('') },
+                  placeholder: '例如 首页滑动与设置打开',
+                }),
+                exportNameError ? h('div', { className: 'qa-field-err' }, exportNameError) : null,
+              ),
+              h('label', null, '说明（可选）',
+                h('input', {
+                  value: exportDesc,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setExportDesc(event.target.value),
+                  placeholder: '描述录制的业务场景',
+                }),
+              ),
+              h('label', null, `生成的脚本预览（${recordedSteps.length} 步）`,
+                h('pre', {
+                  className: 'qa-mono',
+                  style: {
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-all',
+                    background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
+                    border: '0.5px solid var(--dsw-alias-border-l2,#dedede)',
+                    borderRadius: 10,
+                    padding: 10,
+                    maxHeight: 220,
+                    overflow: 'auto',
+                    margin: 0,
+                    fontSize: 12,
+                  },
+                }, generatedSource),
+              ),
+              h(
+                'label',
+                { className: 'qa-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+                h('input', {
+                  type: 'checkbox',
+                  checked: exportClearAfter,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setExportClearAfter(event.target.checked),
+                }),
+                h('span', null, '导出后清空当前录制步骤'),
+              ),
+              h(
+                'div',
+                { className: 'qa-form-actions' },
+                h('button', { type: 'button', className: 'qa-btn', onClick: () => setExportOpen(false) }, '取消'),
+                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: exportBusy }, exportBusy ? '导出中…' : '保存为自动化用例'),
+              ),
+            ),
+          )
+        : null,
     )
   }
 
