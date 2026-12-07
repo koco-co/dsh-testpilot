@@ -129,6 +129,7 @@ import {
   type RunAnalysis,
   type AiGeneration,
   type AiGenerationKind,
+  type AiInvocation,
   type RunStep,
   type Scenario,
   type ScenarioStep,
@@ -1127,6 +1128,96 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+
+  if (method === 'POST' && path === '/qa/api/ai/invocations') {
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const invTable = tableOf<AiInvocation>('aiinvocations')
+    const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'aicall')
+    const at = nowIso()
+    const rawSummary = typeof raw?.paramsSummary === 'string' ? raw.paramsSummary : ''
+    const safeSummary = (redactText(rawSummary) ?? rawSummary).slice(0, 500)
+    const inv: AiInvocation = {
+      id,
+      projectId: activeProjectId,
+      sessionId: typeof raw?.sessionId === 'string' ? raw.sessionId.slice(0, 120) : String(req.headers['x-qa-session'] ?? '').slice(0, 120),
+      source: raw?.source === 'session' || raw?.source === 'route' ? raw.source : 'tool',
+      ...(typeof raw?.toolName === 'string' ? { toolName: raw.toolName.slice(0, 120) } : {}),
+      ...(typeof raw?.route === 'string' ? { route: raw.route.slice(0, 240) } : {}),
+      ...(typeof raw?.skill === 'string' ? { skill: raw.skill.slice(0, 120) } : {}),
+      ...(raw?.model && typeof raw.model === 'object'
+        ? {
+            model: {
+              provider: String((raw.model as Record<string, unknown>).provider ?? '').slice(0, 80),
+              model: String((raw.model as Record<string, unknown>).model ?? '').slice(0, 120),
+            },
+          }
+        : {}),
+      promptVersion: typeof raw?.promptVersion === 'string' ? raw.promptVersion.slice(0, 120) : '',
+      paramsSummary: safeSummary,
+      ...(raw?.resultSummary && typeof raw.resultSummary === 'object'
+        ? {
+            resultSummary: {
+              createdIds: Array.isArray((raw.resultSummary as Record<string, unknown>).createdIds)
+                ? ((raw.resultSummary as Record<string, unknown>).createdIds as unknown[]).map(String).slice(0, 50)
+                : [],
+              count: Number((raw.resultSummary as Record<string, unknown>).count ?? 0) || 0,
+              status: String((raw.resultSummary as Record<string, unknown>).status ?? 'ok').slice(0, 40),
+            },
+          }
+        : {}),
+      ...(raw?.tokens && typeof raw.tokens === 'object'
+        ? {
+            tokens: {
+              input: Number((raw.tokens as Record<string, unknown>).input ?? 0) || 0,
+              output: Number((raw.tokens as Record<string, unknown>).output ?? 0) || 0,
+              total: Number((raw.tokens as Record<string, unknown>).total ?? 0) || 0,
+            },
+          }
+        : {}),
+      ms: Math.max(0, Number(raw?.ms ?? 0) || 0),
+      status: raw?.status === 'failed' || raw?.status === 'canceled' ? raw.status : 'success',
+      ...(typeof raw?.errorCode === 'string' ? { errorCode: raw.errorCode.slice(0, 80) } : {}),
+      at,
+    }
+    await invTable.put(id, inv)
+    if (raw?.isWrite === true) {
+      await writeAudit('ai.tool_write', inv.toolName ?? inv.route ?? id, `session=${inv.sessionId || 'unknown'} status=${inv.status}`).catch(() => undefined)
+    }
+    send(res, 201, { ok: true, item: inv })
+    return true
+  }
+
+  if (method === 'GET' && path === '/qa/api/ai/invocations') {
+    const invTable = tableOf<AiInvocation>('aiinvocations')
+    const skillFilter = url.searchParams.get('skill')
+    const statusFilter = url.searchParams.get('status')
+    const sourceFilter = url.searchParams.get('source')
+    const items = (await collect(invTable))
+      .filter((item) => !skillFilter || item.skill === skillFilter)
+      .filter((item) => !statusFilter || item.status === statusFilter)
+      .filter((item) => !sourceFilter || item.source === sourceFilter)
+      .sort((a, b) => b.at.localeCompare(a.at))
+    send(res, 200, { ok: true, ...paginateItems(items, url.searchParams, 50, 200) })
+    return true
+  }
+
+  if (method === 'POST' && path === '/qa/api/ai/invocations/prune') {
+    const body = (await readJson(req)) as { retentionDays?: unknown }
+    const days = Math.min(Math.max(Number(body?.retentionDays ?? 90) || 90, 1), 3650)
+    const cutoffMs = Date.now() - days * 86_400_000
+    const invTable = tableOf<AiInvocation>('aiinvocations')
+    let removed = 0
+    for (const item of await collect(invTable)) {
+      const ts = Date.parse(item.at)
+      if (Number.isFinite(ts) && ts < cutoffMs) {
+        await invTable.delete?.(item.id)
+        removed += 1
+      }
+    }
+    await writeAudit('ai.invocations_prune', activeProjectId, `清理 ${days} 天前记录共 ${removed} 条`).catch(() => undefined)
+    send(res, 200, { ok: true, removed, retentionDays: days })
+    return true
+  }
 
   if (method === 'GET' && path === '/qa/api/ai/generations') {
     const aiGensTable = tableOf<AiGeneration>('aigenerations')

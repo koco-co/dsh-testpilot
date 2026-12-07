@@ -41,6 +41,7 @@ export function createAiReviewDrawer(
   const { React, h, useState, call, useLoad, nowText, Drawer, DrawerSection, Badge, ErrorBanner, Empty } = kit
 
   function AiReviewDrawer(props: { onClose: () => void; onChanged?: () => void }): JSX.Element {
+    const [tab, setTab] = useState<'generations' | 'invocations'>('generations')
     const [kindFilter, setKindFilter] = useState('')
     const [busyId, setBusyId] = useState<string | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
@@ -48,6 +49,10 @@ export function createAiReviewDrawer(
     const list = useLoad<{ items: AiGenBatch[]; total?: number }>(
       () => call(`/qa/api/ai/generations${kindFilter ? `?kind=${encodeURIComponent(kindFilter)}` : ''}`),
       [kindFilter],
+    )
+    const invList = useLoad<{ items: Array<{ id: string; source: string; toolName?: string; skill?: string; model?: { provider?: string; model?: string }; ms: number; status: string; paramsSummary: string; at: string }> }>(
+      () => call('/qa/api/ai/invocations?limit=50'),
+      [tab],
     )
 
     const reviewBatch = async (id: string, op: 'accept' | 'reject' | 'undo', assetIds?: string[]): Promise<void> => {
@@ -86,26 +91,66 @@ export function createAiReviewDrawer(
       },
       h(
         DrawerSection,
-        { title: '筛选类型' },
+        { title: '视图与筛选' },
         h(
           'div',
-          { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+          { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
           h(
-            'select',
-            {
-              value: kindFilter,
-              onChange: (e: ReactType.ChangeEvent<HTMLSelectElement>) => setKindFilter(e.target.value),
-              style: { minWidth: 160 },
-            },
-            h('option', { value: '' }, '全部资产类型'),
-            Object.entries(KIND_ZH).map(([k, label]) => h('option', { key: k, value: k }, label)),
+            'button',
+            { type: 'button', className: `qa-btn qa-btn-sm${tab === 'generations' ? ' qa-btn-primary' : ''}`, onClick: () => setTab('generations') },
+            '生成审阅',
           ),
-          h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => list.reload() }, '刷新'),
+          h(
+            'button',
+            { type: 'button', className: `qa-btn qa-btn-sm${tab === 'invocations' ? ' qa-btn-primary' : ''}`, onClick: () => setTab('invocations') },
+            'AI 调用追溯',
+          ),
         ),
+        tab === 'generations'
+          ? h(
+              'div',
+              { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+              h(
+                'select',
+                {
+                  value: kindFilter,
+                  onChange: (e: ReactType.ChangeEvent<HTMLSelectElement>) => setKindFilter(e.target.value),
+                  style: { minWidth: 160 },
+                },
+                h('option', { value: '' }, '全部资产类型'),
+                Object.entries(KIND_ZH).map(([k, label]) => h('option', { key: k, value: k }, label)),
+              ),
+              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => list.reload() }, '刷新'),
+            )
+          : h(
+              'div',
+              { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => invList.reload() }, '刷新调用记录'),
+            ),
       ),
-      h(ErrorBanner, { error: list.error ?? actionError }),
+      h(ErrorBanner, { error: (tab === 'generations' ? list.error : invList.error) ?? actionError }),
       tip ? h('div', { className: 'qa-hint', style: { marginBottom: 10 } }, tip) : null,
-      batches.length > 0
+      tab === 'invocations'
+        ? (invList.data?.items ?? []).length > 0
+          ? h(
+              'div',
+              { className: 'qa-stack', style: { gap: 8 } },
+              (invList.data?.items ?? []).map((inv) =>
+                h(
+                  'div',
+                  { key: inv.id, className: 'qa-card', style: { padding: 10 } },
+                  h(
+                    'div',
+                    { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 } },
+                    h('span', null, h('strong', { className: 'qa-mono' }, inv.id), ' · ', inv.toolName || inv.source),
+                    h('span', { className: 'qa-hint' }, `${inv.ms}ms · ${inv.status} · ${nowText(inv.at)}`),
+                  ),
+                  inv.paramsSummary ? h('div', { className: 'qa-hint', style: { marginTop: 4, wordBreak: 'break-all' } }, inv.paramsSummary) : null,
+                ),
+              ),
+            )
+          : h(Empty, { text: '暂无 AI 调用追溯记录。' })
+        : batches.length > 0
         ? h(
             'div',
             { className: 'qa-stack', style: { gap: 12 } },

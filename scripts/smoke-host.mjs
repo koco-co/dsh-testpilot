@@ -3780,6 +3780,35 @@ expect(
 )
 console.log(`- #169: aigenerations=${targetBatch.id} 采纳=confirmed 撤销=draft`)
 
+// #170：AI 调用 provenance 采集、参数脱敏与 ai.tool_write 审计
+const invRes = await api('/qa/api/ai/invocations', {
+  method: 'POST',
+  body: JSON.stringify({
+    source: 'tool',
+    toolName: 'qa_create_test_points',
+    sessionId: 'sess-170-test',
+    paramsSummary: JSON.stringify({ token: 'secret-token-170', count: 3 }),
+    resultSummary: { createdIds: ['TP-001'], count: 1, status: 'success' },
+    ms: 42,
+    status: 'success',
+    isWrite: true,
+  }),
+})
+expect(
+  invRes.status === 201 &&
+    !invRes.body.item.paramsSummary.includes('secret-token-170') &&
+    invRes.body.item.paramsSummary.includes('***'),
+  `AI provenance 应脱敏：${JSON.stringify(invRes.body)}`,
+)
+const invList = await api('/qa/api/ai/invocations?status=success')
+expect(invList.status === 200 && invList.body.items.some((i) => i.id === invRes.body.item.id), 'AI invocations 查询失败')
+const auditList170 = await api('/qa/api/audit')
+expect(
+  auditList170.body.items.some((a) => a.action === 'ai.tool_write' && a.target === 'qa_create_test_points'),
+  'AI 写操作应写入 ai.tool_write 审计日志',
+)
+console.log(`- #170: provenance=${invRes.body.item.id} 脱敏=ok 审计=ai.tool_write`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

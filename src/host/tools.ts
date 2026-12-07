@@ -8,6 +8,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { coveredCaseSpecFields } from './core/storage.js'
+import { redactText } from '../shared/redact.js'
 
 export interface QaToolWorkspace {
   id: string
@@ -1724,7 +1725,10 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
   ]
 
   // 每次工具执行前解析会话所属测试工作区，并通过 AsyncLocalStorage 传给 request()，
-  // 确保全部 qa_* 读写落在当前工作区，而不是默认工作区。
+  // 确保全部 qa_* 读写落在当前工作区，而不是默认工作区，同时采集 AI 调用 provenance（#170）。
+  const isWriteTool = (toolName: string): boolean =>
+    /^qa_(create|update|save|set|import|generate|run|analyze)_/.test(toolName)
+
   return definitions.map((definition) => ({
     ...definition,
     execute: async (args, exec) => {
@@ -1735,7 +1739,48 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         workspace = null
       }
       const sessionId = readSessionId(exec)
-      return workspaceScope.run(workspace, () => sessionScope.run(sessionId, () => definition.execute(args, exec)))
+      const startedMs = Date.now()
+      return workspaceScope.run(workspace, () =>
+        sessionScope.run(sessionId, async () => {
+          let status: 'success' | 'failed' = 'success'
+          let errorCode: string | undefined
+          let resultCount = 0
+          let createdIds: string[] = []
+          try {
+            const result = await definition.execute(args, exec)
+            const rec = asRecord(result)
+            if (Array.isArray(rec.items)) {
+              resultCount = rec.items.length
+              createdIds = rec.items.map((x) => String(asRecord(x).id ?? '')).filter(Boolean).slice(0, 20)
+            } else if (asRecord(rec.item).id) {
+              resultCount = 1
+              createdIds = [String(asRecord(rec.item).id)]
+            }
+            return result
+          } catch (error) {
+            status = 'failed'
+            errorCode = error instanceof ToolError ? error.code : 'TOOL_ERROR'
+            throw error
+          } finally {
+            const rawSummary = JSON.stringify(args ?? {}).slice(0, 300)
+            const paramsSummary = redactText(rawSummary) ?? rawSummary
+            void request('/qa/api/ai/invocations', {
+              method: 'POST',
+              body: JSON.stringify({
+                source: 'tool',
+                toolName: definition.name,
+                sessionId,
+                paramsSummary,
+                resultSummary: { createdIds, count: resultCount, status },
+                ms: Date.now() - startedMs,
+                status,
+                ...(errorCode ? { errorCode } : {}),
+                isWrite: isWriteTool(definition.name),
+              }),
+            }).catch(() => undefined)
+          }
+        }),
+      )
     },
   }))
 }
