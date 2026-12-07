@@ -886,6 +886,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       name: input.data.name,
       description: input.data.description ?? '',
       fixtureId,
+      ...(typeof input.data.timeoutMs === 'number' ? { timeoutMs: input.data.timeoutMs } : {}),
       steps,
       status: 'draft',
       createdAt: at,

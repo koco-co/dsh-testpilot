@@ -74,7 +74,7 @@ import {
 } from "../shared/entities.js"
 import { domainSpec } from "./domain.js"
 import { humanizeHostError } from "./errors.js"
-import { executeApi } from "./executor.js"
+import { executeApi, executeWithRetry } from "./executor.js"
 import { joinUrl, substitutePathParams } from "./http-util.js"
 import { runPerf } from "./perf.js"
 import { SENSITIVE_HEADERS, redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
@@ -1889,17 +1889,20 @@ export function apply(ctx: {
         throw new HttpError(422, error instanceof Error ? error.message : String(error))
       }
       const startedAt = nowIso()
-      const outcome = await executeApi({
-        method,
-        url: urlText,
-        headers,
-        body,
-        contentType,
-        formData,
-        assertions,
-        extracts,
-        timeoutMs: data.timeoutMs,
-      })
+      const { outcome } = await executeWithRetry(
+        {
+          method,
+          url: urlText,
+          headers,
+          body,
+          contentType,
+          formData,
+          assertions,
+          extracts,
+          timeoutMs: data.timeoutMs,
+        },
+        iface?.retry,
+      )
       const finishedAt = nowIso()
       const runId = await nextEntityId(store, DEFAULT_PROJECT_ID, 'run')
       const runStatus: Run['status'] = outcome.ok ? 'passed' : outcome.error && outcome.status === null ? 'error' : 'failed'

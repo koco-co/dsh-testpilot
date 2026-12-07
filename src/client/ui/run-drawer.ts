@@ -333,7 +333,18 @@ export function createRunDrawerSection(kit: ClientKit) {
                           h('td', null, h(Badge, { status: step.status })),
                           h('td', { className: 'qa-mono' }, step.statusCode === null ? '—' : String(step.statusCode)),
                           h('td', { className: 'qa-mono' }, `${step.ms}ms`),
-                          h('td', null, step.error ?? '—'),
+                          h(
+                            'td',
+                            null,
+                            step.error ?? '—',
+                            step.attempts && step.attempts.length > 1
+                              ? h(
+                                  'div',
+                                  { className: 'qa-hint', style: { marginTop: 4 } },
+                                  `共尝试 ${step.attempts.length} 次：${step.attempts.map((a) => `#${a.attempt}(${a.statusCode ?? a.status}/${a.ms}ms)`).join(' → ')}`,
+                                )
+                              : null,
+                          ),
                         ),
                       ),
                     ),

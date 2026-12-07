@@ -520,6 +520,7 @@ export async function normalizeScenarioSteps(
       ...(input.continueOnError ? { continueOnError: true } : {}),
       assertions: input.assertions ?? [],
       extracts: input.extracts ?? [],
+      ...(input.kind === 'request' && input.retry ? { retry: input.retry } : {}),
     })
   }
   return steps

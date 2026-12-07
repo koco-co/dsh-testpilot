@@ -31,6 +31,7 @@ export interface RunStepResult {
   ms: number
   assertions?: RunAssertion[]
   extracted?: Record<string, string>
+  attempts?: Array<{ attempt: number; status: string; statusCode: number | null; ms: number; error: string | null; at: string }>
   error: string | null
 }
 

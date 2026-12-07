@@ -3594,6 +3594,110 @@ while (true) {
 expect(seenRunIds.size === expectedTotal, `分页遍历总数应等于 total (${expectedTotal})，实际 ${seenRunIds.size}`)
 console.log(`- #157: 服务端分页遍历=${seenRunIds.size}/${expectedTotal} hasMore/offset=ok`)
 
+// #156：失败重试、指数退避与场景级超时
+let flakyHits = 0
+const flakyServer = createServer((req, res) => {
+  if (req.url === '/flaky500') {
+    flakyHits += 1
+    if (flakyHits < 3) {
+      res.writeHead(500, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: false, hit: flakyHits }))
+      return
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, hit: flakyHits }))
+    return
+  }
+  if (req.url === '/bad400') {
+    flakyHits += 1
+    res.writeHead(400, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: false }))
+    return
+  }
+  res.writeHead(200)
+  res.end('ok')
+})
+await new Promise((resolve) => flakyServer.listen(0, '127.0.0.1', resolve))
+const flakyPort = flakyServer.address().port
+const flakyEnv = await api('/qa/api/environments', {
+  method: 'POST',
+  body: JSON.stringify({ name: '重试测试环境', baseUrl: `http://127.0.0.1:${flakyPort}` }),
+})
+const flakyApi = await api('/qa/api/interfaces', {
+  method: 'POST',
+  body: JSON.stringify({ name: 'Flaky500', method: 'GET', path: '/flaky500' }),
+})
+const bad400Api = await api('/qa/api/interfaces', {
+  method: 'POST',
+  body: JSON.stringify({ name: 'Bad400', method: 'GET', path: '/bad400' }),
+})
+const retryScn = await api('/qa/api/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '重试场景',
+    steps: [
+      {
+        kind: 'request',
+        interfaceId: flakyApi.body.item.id,
+        retry: { maxAttempts: 3, backoffMs: 100, backoffFactor: 1, maxBackoffMs: 200 },
+      },
+    ],
+  }),
+})
+const retryRun = await api(`/qa/api/scenarios/${retryScn.body.item.id}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
+})
+expect(
+  retryRun.status === 200 &&
+    retryRun.body.run.status === 'passed' &&
+    retryRun.body.run.steps[0].attempts?.length === 3,
+  `500 重试 3 次应通过：${JSON.stringify(retryRun.body)}`,
+)
+const hitsBefore400 = flakyHits
+const noRetry400Scn = await api('/qa/api/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '400不重试场景',
+    steps: [
+      {
+        kind: 'request',
+        interfaceId: bad400Api.body.item.id,
+        retry: { maxAttempts: 3, backoffMs: 100, backoffFactor: 1, maxBackoffMs: 200 },
+      },
+    ],
+  }),
+})
+const noRetry400Run = await api(`/qa/api/scenarios/${noRetry400Scn.body.item.id}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
+})
+expect(
+  noRetry400Run.body.run.status === 'failed' && flakyHits - hitsBefore400 === 1,
+  `4xx 默认不应重试：hits=${flakyHits - hitsBefore400}`,
+)
+const timeoutScn = await api('/qa/api/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '超时场景',
+    timeoutMs: 1000,
+    steps: [
+      { kind: 'wait', waitMs: 2000 },
+      { kind: 'request', interfaceId: flakyApi.body.item.id },
+    ],
+  }),
+})
+const timeoutRun = await api(`/qa/api/scenarios/${timeoutScn.body.item.id}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
+})
+expect(
+  timeoutRun.body.run.status === 'error' && String(timeoutRun.body.run.error).includes('场景超时'),
+  `场景级超时应中止并标记场景超时：${JSON.stringify(timeoutRun.body.run)}`,
+)
+flakyServer.close()
+console.log('- #156: 500重试3次通过=ok 400默认不重试=ok 场景超时中止=ok')
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

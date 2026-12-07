@@ -8,7 +8,7 @@
 import Ajv from 'ajv'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
-import type { Assertion, ExtractRule, FormField } from '../shared/entities.js'
+import type { Assertion, ExtractRule, FormField, RetryPolicy, RunStepAttempt } from '../shared/entities.js'
 import { humanizeHostError } from './errors.js'
 
 export interface ExecRequest {
@@ -517,5 +517,69 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
     extracted,
     error,
     binary,
+  }
+}
+
+function shouldRetryOutcome(outcome: ExecOutcome, policy: RetryPolicy): boolean {
+  if (outcome.ok) return false
+  const cond = policy.retryOn ?? { networkError: true, status5xx: true, statusCodes: [], assertionFailed: false }
+  if (outcome.status === null) return cond.networkError !== false
+  if (Array.isArray(cond.statusCodes) && cond.statusCodes.includes(outcome.status)) return true
+  if (outcome.status >= 500 && outcome.status <= 599 && cond.status5xx !== false) return true
+  if (outcome.status >= 400 && outcome.status < 500) return false
+  if (cond.assertionFailed && outcome.assertions.some((a) => !a.ok)) return true
+  return false
+}
+
+function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/** 带重试与指数退避的统一执行包装（#156）。未配置或 maxAttempts<=1 时等价于 executeApi。 */
+export async function executeWithRetry(
+  spec: ExecRequest,
+  policy?: RetryPolicy | null,
+  signal?: AbortSignal,
+): Promise<{ outcome: ExecOutcome; attempts: RunStepAttempt[] }> {
+  const maxAttempts = Math.min(Math.max(policy?.maxAttempts ?? 1, 1), 5)
+  const backoffMs = Math.min(Math.max(policy?.backoffMs ?? 500, 100), 30_000)
+  const backoffFactor = Math.min(Math.max(policy?.backoffFactor ?? 2, 1), 4)
+  const maxBackoffMs = Math.min(Math.max(policy?.maxBackoffMs ?? 10_000, 100), 60_000)
+  const attempts: RunStepAttempt[] = []
+  let lastOutcome: ExecOutcome | null = null
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (signal?.aborted) break
+    const outcome = await executeApi(spec, signal)
+    lastOutcome = outcome
+    attempts.push({
+      attempt,
+      status: outcome.ok ? 'passed' : outcome.status === null ? 'error' : 'failed',
+      statusCode: outcome.status,
+      ms: outcome.ms,
+      error: outcome.error,
+      at: new Date().toISOString(),
+    })
+    if (outcome.ok || attempt >= maxAttempts || !policy || !shouldRetryOutcome(outcome, policy) || signal?.aborted) {
+      break
+    }
+    const delay = Math.min(Math.round(backoffMs * Math.pow(backoffFactor, attempt - 1)), maxBackoffMs)
+    await sleepWithAbort(delay, signal)
+  }
+
+  return {
+    outcome: lastOutcome ?? (await executeApi(spec, signal)),
+    attempts,
   }
 }

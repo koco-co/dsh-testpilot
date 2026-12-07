@@ -10,7 +10,7 @@
  */
 
 import type { Environment, ExtractRule, Interface, RunStep, Scenario, ScenarioStep } from '../shared/entities.js'
-import { executeApi } from './executor.js'
+import { executeWithRetry } from './executor.js'
 import { joinUrl, substitutePathParams, substituteVars } from './http-util.js'
 
 export interface ScenarioOutcome {
@@ -75,20 +75,41 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
   let error: string | null = null
   let totalMs = 0
 
+  const scenarioTimeoutMs = typeof scenario.timeoutMs === 'number' && scenario.timeoutMs >= 1000 ? scenario.timeoutMs : null
+  const timeoutController = new AbortController()
+  let scenarioTimedOut = false
+  let timeoutHandle: NodeJS.Timeout | null = null
+  const onExternalAbort = (): void => {
+    timeoutController.abort()
+  }
+  if (signal) {
+    if (signal.aborted) timeoutController.abort()
+    else signal.addEventListener('abort', onExternalAbort, { once: true })
+  }
+  if (scenarioTimeoutMs !== null) {
+    timeoutHandle = setTimeout(() => {
+      scenarioTimedOut = true
+      timeoutController.abort()
+    }, scenarioTimeoutMs)
+  }
+  const effectiveSignal = timeoutController.signal
+
   const mainLimit =
     typeof spec.stopAfterStep === 'number' && spec.stopAfterStep >= 0
       ? Math.min(scenario.steps.length, spec.stopAfterStep + 1)
       : scenario.steps.length
 
   const runSingleStep = async (step: ScenarioStep, index: number, isTeardown: boolean): Promise<{ ok: boolean; stepStatus: RunStep['status']; errMsg: string | null; aborted: boolean }> => {
-    if (!isTeardown && signal?.aborted) {
-      return { ok: false, stepStatus: 'error', errMsg: '执行已取消', aborted: true }
+    if (!isTeardown && effectiveSignal.aborted) {
+      const msg = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
+      return { ok: false, stepStatus: 'error', errMsg: msg, aborted: true }
     }
     if (step.kind === 'wait') {
       const waitMs = Math.min(step.waitMs, 10_000)
-      await sleep(waitMs, isTeardown ? undefined : signal)
-      if (!isTeardown && signal?.aborted) {
-        return { ok: false, stepStatus: 'error', errMsg: '执行已取消', aborted: true }
+      await sleep(waitMs, isTeardown ? undefined : effectiveSignal)
+      if (!isTeardown && effectiveSignal.aborted) {
+        const msg = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
+        return { ok: false, stepStatus: 'error', errMsg: msg, aborted: true }
       }
       totalMs += waitMs
       steps.push({
@@ -157,23 +178,29 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       headers,
       body,
     }
-    const outcome = await executeApi({
-      method: stepRequest.method,
-      url: stepRequest.url,
-      headers: stepRequest.headers,
-      body: stepRequest.body,
-      contentType: iface.contentType,
-      formData: iface.formData,
-      assertions: step.assertions.length > 0 ? step.assertions : iface.assertions,
-      extracts: mergeExtracts(iface.extracts, step.extracts),
-      timeoutMs: spec.timeoutMs,
-    }, isTeardown ? undefined : signal)
+    const retryPolicy = step.retry ?? iface.retry
+    const { outcome, attempts } = await executeWithRetry(
+      {
+        method: stepRequest.method,
+        url: stepRequest.url,
+        headers: stepRequest.headers,
+        body: stepRequest.body,
+        contentType: iface.contentType,
+        formData: iface.formData,
+        assertions: step.assertions.length > 0 ? step.assertions : iface.assertions,
+        extracts: mergeExtracts(iface.extracts, step.extracts),
+        timeoutMs: spec.timeoutMs,
+      },
+      retryPolicy,
+      isTeardown ? undefined : effectiveSignal,
+    )
     const stepResponse = {
       status: outcome.status,
       headers: outcome.responseHeaders,
       bodyPreview: outcome.bodyPreview,
     }
-    if (!isTeardown && signal?.aborted) {
+    if (!isTeardown && effectiveSignal.aborted) {
+      const msg = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
       steps.push({
         index,
         nodeId: step.nodeId,
@@ -186,9 +213,10 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
         extracted: outcome.extracted,
         request: stepRequest,
         response: stepResponse,
-        error: '执行已取消',
+        attempts: attempts.length > 1 ? attempts : undefined,
+        error: msg,
       })
-      return { ok: false, stepStatus: 'error', errMsg: '执行已取消', aborted: true }
+      return { ok: false, stepStatus: 'error', errMsg: msg, aborted: true }
     }
     totalMs += outcome.ms
     for (const [key, value] of Object.entries(outcome.extracted)) variables[key] = value
@@ -207,6 +235,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       extracted: outcome.extracted,
       request: stepRequest,
       response: stepResponse,
+      attempts: attempts.length > 1 ? attempts : undefined,
       error: outcome.error,
     }
     steps.push(recordedStep)
@@ -228,8 +257,8 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       const step = scenario.steps[index]
       const res = await runSingleStep(step, index, false)
       if (res.aborted) {
-        status = 'canceled'
-        error = '执行已取消'
+        status = scenarioTimedOut ? 'error' : 'canceled'
+        error = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
         break
       }
       if (!res.ok) {
@@ -239,6 +268,8 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       }
     }
   } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle)
+    signal?.removeEventListener('abort', onExternalAbort)
     const teardown = spec.teardownSteps ?? []
     for (let i = 0; i < teardown.length; i += 1) {
       const step = teardown[i]

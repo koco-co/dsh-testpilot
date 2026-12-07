@@ -355,6 +355,23 @@ export const formFieldSchema = z.object({
 /** 表单字段定义（运行期以本机文件路径填充文件字段）。 */
 export type FormField = z.infer<typeof formFieldSchema>
 
+/** 失败重试策略（#156，默认 maxAttempts=1 即不重试）。 */
+export const retryPolicySchema = z.object({
+  maxAttempts: z.number().int().min(1).max(5).default(1),
+  backoffMs: z.number().int().min(100).max(30_000).default(500),
+  backoffFactor: z.number().min(1).max(4).default(2),
+  maxBackoffMs: z.number().int().min(100).max(60_000).default(10_000),
+  retryOn: z
+    .object({
+      networkError: z.boolean().default(true),
+      status5xx: z.boolean().default(true),
+      statusCodes: z.array(z.number().int().min(100).max(599)).max(10).default([]),
+      assertionFailed: z.boolean().default(false),
+    })
+    .default({ networkError: true, status5xx: true, statusCodes: [], assertionFailed: false }),
+})
+export type RetryPolicy = z.infer<typeof retryPolicySchema>
+
 export const interfaceSchema = z.object({
   id: z.string().regex(/^API-\d{3,}$/),
   projectId: z.string(),
@@ -382,6 +399,8 @@ export const interfaceSchema = z.object({
   contentType: z.string().max(120).default('application/json'),
   /** 表单字段（multipart / urlencoded）；JSON 请求体为空。 */
   formData: z.array(formFieldSchema).max(50).default([]),
+  /** 失败重试策略（#156，默认不重试）。 */
+  retry: retryPolicySchema.nullable().optional(),
   source: INTERFACE_SOURCE,
   status: z.enum(['draft', 'confirmed']),
   ...meta,
@@ -405,6 +424,16 @@ export const environmentSchema = z.object({
   ...meta,
 })
 
+export const runStepAttemptSchema = z.object({
+  attempt: z.number().int().min(1),
+  status: RUN_STATUS,
+  statusCode: z.number().int().nullable(),
+  ms: z.number(),
+  error: z.string().nullable(),
+  at: z.string(),
+})
+export type RunStepAttempt = z.infer<typeof runStepAttemptSchema>
+
 /** 节点流（用例编排）步骤：request 调接口，wait 等待。 */
 export const SCENARIO_STEP_KIND = z.enum(['request', 'wait'])
 
@@ -422,6 +451,7 @@ export const scenarioStepSchema = z.object({
   continueOnError: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).default([]),
   extracts: z.array(extractRuleSchema).max(20).default([]),
+  retry: retryPolicySchema.optional(),
 })
 
 export const scenarioSchema = z.object({
@@ -431,6 +461,8 @@ export const scenarioSchema = z.object({
   description: z.string().max(2000).default(''),
   /** 测试夹具（FIX-###）：执行时先跑夹具步骤，再跑本节点流步骤（v1.2.5）。 */
   fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().default(null),
+  /** 场景级整体超时（ms，#156）。 */
+  timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
   steps: z.array(scenarioStepSchema).max(30).default([]),
   status: z.enum(['draft', 'confirmed']).default('draft'),
   ...meta,
@@ -475,6 +507,7 @@ export const runStepSchema = z.object({
     })
     .nullable()
     .optional(),
+  attempts: z.array(runStepAttemptSchema).max(10).optional(),
   error: z.string().nullable().default(null),
 })
 
@@ -985,6 +1018,7 @@ export const interfaceCreate = z.object({
   errorCodes: z.array(errorCodeSchema).max(50).optional(),
   contentType: z.string().trim().min(1).max(120).optional(),
   formData: z.array(formFieldSchema).max(50).optional(),
+  retry: retryPolicySchema.optional(),
 })
 
 export const interfacePatch = z.object({
@@ -1004,6 +1038,7 @@ export const interfacePatch = z.object({
   errorCodes: z.array(errorCodeSchema).max(50).optional(),
   contentType: z.string().trim().min(1).max(120).optional(),
   formData: z.array(formFieldSchema).max(50).optional(),
+  retry: retryPolicySchema.nullable().optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
 })
 
@@ -1198,12 +1233,14 @@ export const scenarioStepInput = z.object({
   continueOnError: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).optional(),
   extracts: z.array(extractRuleSchema).max(20).optional(),
+  retry: retryPolicySchema.optional(),
 })
 
 export const scenarioCreate = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).optional(),
   fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
+  timeoutMs: z.number().int().min(1000).max(600_000).optional(),
   steps: z.array(scenarioStepInput).max(30).optional(),
 })
 
@@ -1211,6 +1248,7 @@ export const scenarioPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(2000).optional(),
   fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
+  timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
   steps: z.array(scenarioStepInput).max(30).optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
 })
