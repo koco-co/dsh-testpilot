@@ -61,9 +61,46 @@ const readLimit = (value: unknown, fallback = 20): number => {
   return Math.min(Math.max(Math.trunc(n), 1), 100)
 }
 
+export class ToolError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly recoverable = true,
+    readonly hint?: string,
+  ) {
+    super(message)
+  }
+  toJSON() {
+    return {
+      ok: false,
+      code: this.code,
+      message: this.message,
+      recoverable: this.recoverable,
+      ...(this.hint ? { hint: this.hint } : {}),
+    }
+  }
+}
+
 const textView = (value: unknown): { type: 'text'; text: string }[] => [
   { type: 'text', text: JSON.stringify(value, null, 2) },
 ]
+
+/** 超过 10 条的批量返回只输出摘要与前 3 条示例，避免撑爆模型上下文（#172）。 */
+const summaryView = (value: unknown): { type: 'text'; text: string }[] => {
+  const rec = asRecord(value)
+  const items = Array.isArray(rec.items) ? rec.items : null
+  if (!items || items.length <= 10) return textView(value)
+  const ids = items.map((item) => (asRecord(item).id ? String(asRecord(item).id) : '')).filter(Boolean)
+  return textView({
+    ok: rec.ok ?? true,
+    count: items.length,
+    ...(rec.idempotentReplay !== undefined ? { idempotentReplay: rec.idempotentReplay } : {}),
+    ...(rec.dryRun !== undefined ? { dryRun: rec.dryRun } : {}),
+    ids,
+    sample: items.slice(0, 3),
+    note: `共 ${items.length} 条记录，已省略其余 ${items.length - 3} 条完整正文；可通过对应 qa_list_* 按需读取。`,
+  })
+}
 
 const okSchema = {
   type: 'object',
@@ -125,7 +162,13 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     })
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
-    if (!res.ok) throw new Error(`QA API ${res.status}：${String(body.error ?? res.statusText)}`)
+    if (!res.ok) {
+      const code = typeof body.code === 'string' ? body.code : `HTTP_${res.status}`
+      const msg = String(body.error ?? body.message ?? res.statusText)
+      const recoverable = typeof body.recoverable === 'boolean' ? body.recoverable : res.status >= 400 && res.status < 500
+      const hint = typeof body.hint === 'string' ? body.hint : undefined
+      throw new ToolError(code, `QA API ${res.status} [${code}]：${msg}${hint ? `（提示：${hint}）` : ''}`, recoverable, hint)
+    }
     return body
   }
 
@@ -216,6 +259,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         properties: {
           docId: { type: 'string', description: '关联的需求文档编号' },
           moduleId: { type: 'string', description: '所属功能模块编号（MOD-001），用于业务分析与覆盖审计' },
+          clientRequestId: { type: 'string', description: '可选幂等请求标识（15 分钟内重复调用不重复写入）' },
+          dryRun: { type: 'boolean', description: '设为 true 时仅执行全量校验，不写入存储' },
           points: {
             type: 'array',
             description: '1–20 个测试点',
@@ -238,30 +283,37 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       output: {
         schema: listSchema('items'),
-        render: (_args, value) => textView(value),
+        render: (_args, value) => summaryView(value),
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const points = readArray(args.points, 'points').slice(0, 20)
         const docId = readOptionalString(args.docId)
         const moduleId = readOptionalString(args.moduleId)
-        const created: unknown[] = []
-        for (const raw of points) {
+        const clientRequestId = readOptionalString(args.clientRequestId)
+        const dryRun = args.dryRun === true
+        const items = points.map((raw) => {
           const point = asRecord(raw)
-          const body = await request('/qa/api/testpoints', {
-            method: 'POST',
-            body: JSON.stringify({
-              docId: docId ?? null,
-              moduleId: readOptionalString(point.moduleId) ?? moduleId ?? null,
-              title: readString(point.title, 'title'),
-              category: readOptionalString(point.category),
-              priority: readOptionalString(point.priority),
-              description: readOptionalString(point.description) ?? '',
-            }),
-          })
-          created.push(body.item)
+          return {
+            docId: docId ?? null,
+            moduleId: readOptionalString(point.moduleId) ?? moduleId ?? null,
+            title: readString(point.title, 'title'),
+            category: readOptionalString(point.category),
+            priority: readOptionalString(point.priority),
+            description: readOptionalString(point.description) ?? '',
+          }
+        })
+        const body = await request('/qa/api/testpoints/batch', {
+          method: 'POST',
+          body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
+        })
+        return {
+          ok: body.ok !== false,
+          count: Number(body.count ?? 0),
+          items: Array.isArray(body.items) ? body.items : [],
+          ...(body.idempotentReplay ? { idempotentReplay: true } : {}),
+          ...(body.dryRun ? { dryRun: true, results: body.results } : {}),
         }
-        return { ok: true, count: created.length, items: created }
       },
     },
     {
@@ -300,6 +352,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
           interfaceId: { type: 'string', description: '关联接口编号（API-001），接口用例填写；不填则用例不归属任何接口' },
           scenarioId: { type: 'string', description: '关联节点流编号（SCN-001），编排用例填写' },
           caseSpecId: { type: 'string', description: '应用的团队用例规范编号（CSPEC-001）；不传时使用当前工作区已确认的最新版本' },
+          clientRequestId: { type: 'string', description: '可选幂等请求标识（15 分钟内重复调用不重复写入）' },
+          dryRun: { type: 'boolean', description: '设为 true 时仅执行全量校验，不写入存储' },
           cases: {
             type: 'array',
             description: '1–20 个用例',
@@ -324,7 +378,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       output: {
         schema: listSchema('items'),
-        render: (_args, value) => textView(value),
+        render: (_args, value) => summaryView(value),
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
@@ -332,6 +386,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const testPointId = readOptionalString(args.testPointId)
         const interfaceId = readOptionalString(args.interfaceId)
         const scenarioId = readOptionalString(args.scenarioId)
+        const clientRequestId = readOptionalString(args.clientRequestId)
+        const dryRun = args.dryRun === true
         // #102：生成用例默认应用当前工作区已确认的最新团队规范；显式指定时校验并锁定版本。
         let caseSpecId: string | null = null
         let caseSpecVersion = 0
@@ -341,7 +397,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
           const one = (await request(`/qa/api/case-specs/${encodeURIComponent(explicitSpecId)}`)) as {
             item?: { status?: string; version?: number; fields?: unknown }
           }
-          if (one?.item?.status !== 'confirmed') throw new Error(`用例规范 ${explicitSpecId} 尚未确认，不能用于生成`)
+          if (one?.item?.status !== 'confirmed') throw new ToolError('CASE_SPEC_UNCONFIRMED', `用例规范 ${explicitSpecId} 尚未确认，不能用于生成`, true, '请先在页面确认该用例规范')
           caseSpecId = explicitSpecId
           caseSpecVersion = Number(one.item?.version) || 0
           caseSpecCoveredFields = coveredCaseSpecFields(one.item?.fields)
@@ -356,31 +412,36 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
             caseSpecCoveredFields = coveredCaseSpecFields(latest.fields)
           }
         }
-        const created: unknown[] = []
-        for (const raw of cases) {
+        const items = cases.map((raw) => {
           const item = asRecord(raw)
           const steps = Array.isArray(item.steps)
             ? item.steps.filter((step): step is string => typeof step === 'string').slice(0, 30)
             : []
-          const body = await request('/qa/api/cases', {
-            method: 'POST',
-            body: JSON.stringify({
-              testPointId: testPointId ?? null,
-              moduleId: readOptionalString(item.moduleId) ?? null,
-              interfaceId: readOptionalString(item.interfaceId) ?? interfaceId ?? null,
-              scenarioId: readOptionalString(item.scenarioId) ?? scenarioId ?? null,
-              title: readString(item.title, 'title'),
-              kind: readOptionalString(item.kind),
-              priority: readOptionalString(item.priority),
-              steps,
-              caseSpecId,
-              caseSpecVersion,
-              caseSpecCoveredFields,
-            }),
-          })
-          created.push(body.item)
+          return {
+            testPointId: testPointId ?? null,
+            moduleId: readOptionalString(item.moduleId) ?? null,
+            interfaceId: readOptionalString(item.interfaceId) ?? interfaceId ?? null,
+            scenarioId: readOptionalString(item.scenarioId) ?? scenarioId ?? null,
+            title: readString(item.title, 'title'),
+            kind: readOptionalString(item.kind),
+            priority: readOptionalString(item.priority),
+            steps,
+            caseSpecId,
+            caseSpecVersion,
+            caseSpecCoveredFields,
+          }
+        })
+        const body = await request('/qa/api/cases/batch', {
+          method: 'POST',
+          body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
+        })
+        return {
+          ok: body.ok !== false,
+          count: Number(body.count ?? 0),
+          items: Array.isArray(body.items) ? body.items : [],
+          ...(body.idempotentReplay ? { idempotentReplay: true } : {}),
+          ...(body.dryRun ? { dryRun: true, results: body.results } : {}),
         }
-        return { ok: true, count: created.length, items: created }
       },
     },
     {
@@ -767,6 +828,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         type: 'object',
         properties: {
           moduleId: { type: 'string', description: '所属功能模块编号，例如 MOD-001' },
+          clientRequestId: { type: 'string', description: '可选幂等请求标识' },
+          dryRun: { type: 'boolean', description: '设为 true 时仅校验不写入' },
           rules: {
             type: 'array',
             description: '1–20 条业务规则',
@@ -786,26 +849,33 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       output: {
         schema: listSchema('items'),
-        render: (_args, value) => textView(value),
+        render: (_args, value) => summaryView(value),
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const moduleId = readOptionalString(args.moduleId) ?? null
         const rules = readArray(args.rules, 'rules').slice(0, 20)
-        const created: unknown[] = []
-        for (const raw of rules) {
+        const clientRequestId = readOptionalString(args.clientRequestId)
+        const dryRun = args.dryRun === true
+        const items = rules.map((raw) => {
           const item = asRecord(raw)
-          const body = await request('/qa/api/business-rules', {
-            method: 'POST',
-            body: JSON.stringify({
-              moduleId,
-              title: readString(item.title, 'title'),
-              content: readOptionalString(item.content) ?? '',
-            }),
-          })
-          created.push(body.item)
+          return {
+            moduleId,
+            title: readString(item.title, 'title'),
+            content: readOptionalString(item.content) ?? '',
+          }
+        })
+        const body = await request('/qa/api/business-rules/batch', {
+          method: 'POST',
+          body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
+        })
+        return {
+          ok: body.ok !== false,
+          count: Number(body.count ?? 0),
+          items: Array.isArray(body.items) ? body.items : [],
+          ...(body.idempotentReplay ? { idempotentReplay: true } : {}),
+          ...(body.dryRun ? { dryRun: true, results: body.results } : {}),
         }
-        return { ok: true, count: created.length, items: created }
       },
     },
     {
@@ -838,6 +908,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         type: 'object',
         properties: {
           moduleId: { type: 'string', description: '所属功能模块编号（可选）' },
+          clientRequestId: { type: 'string', description: '可选幂等请求标识' },
+          dryRun: { type: 'boolean', description: '设为 true 时仅校验不写入' },
           items: {
             type: 'array',
             description: '1–5 条待澄清事项',
@@ -855,25 +927,31 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         required: ['items'],
         additionalProperties: false,
       },
-      output: { schema: listSchema('items'), render: (_args, value) => textView(value) },
+      output: { schema: listSchema('items'), render: (_args, value) => summaryView(value) },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const moduleId = readOptionalString(args.moduleId) ?? null
-        const items = readArray(args.items, 'items').slice(0, 5)
-        const created: unknown[] = []
-        for (const raw of items) {
+        const items = readArray(args.items, 'items').slice(0, 5).map((raw) => {
           const item = asRecord(raw)
-          const body = await request('/qa/api/clarifications', {
-            method: 'POST',
-            body: JSON.stringify({
-              moduleId,
-              title: readString(item.title, 'title'),
-              detail: readOptionalString(item.detail) ?? '',
-            }),
-          })
-          created.push(body.item)
+          return {
+            moduleId,
+            title: readString(item.title, 'title'),
+            detail: readOptionalString(item.detail) ?? '',
+          }
+        })
+        const clientRequestId = readOptionalString(args.clientRequestId)
+        const dryRun = args.dryRun === true
+        const body = await request('/qa/api/clarifications/batch', {
+          method: 'POST',
+          body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
+        })
+        return {
+          ok: body.ok !== false,
+          count: Number(body.count ?? 0),
+          items: Array.isArray(body.items) ? body.items : [],
+          ...(body.idempotentReplay ? { idempotentReplay: true } : {}),
+          ...(body.dryRun ? { dryRun: true, results: body.results } : {}),
         }
-        return { ok: true, count: created.length, items: created }
       },
     },
     {

@@ -3698,6 +3698,49 @@ expect(
 flakyServer.close()
 console.log('- #156: 500重试3次通过=ok 400默认不重试=ok 场景超时中止=ok')
 
+// #172：批量写入原子化、幂等重放、dryRun 与结构化错误码
+const tpBeforeBatch = (await api('/qa/api/testpoints')).body.total
+const badBatchItems = Array.from({ length: 20 }, (_, i) => ({
+  title: i === 9 ? '' : `批量原子测试点-${i + 1}`,
+}))
+const badBatchRes = await api('/qa/api/testpoints/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: badBatchItems }),
+})
+expect(
+  badBatchRes.status === 422 &&
+    badBatchRes.body.code === 'VALIDATION_FAILED' &&
+    badBatchRes.body.failed?.[0]?.index === 9,
+  `第10条非法应返回 VALIDATION_FAILED：${JSON.stringify(badBatchRes.body)}`,
+)
+const tpAfterFail = (await api('/qa/api/testpoints')).body.total
+expect(tpAfterFail === tpBeforeBatch, `批量校验失败不应有任何写入：before=${tpBeforeBatch} after=${tpAfterFail}`)
+
+const dryBatchRes = await api('/qa/api/testpoints/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: [{ title: 'DryRun测试点' }], dryRun: true }),
+})
+expect(dryBatchRes.status === 200 && dryBatchRes.body.dryRun === true && dryBatchRes.body.ok === true, 'dryRun 应返回 200')
+expect((await api('/qa/api/testpoints')).body.total === tpBeforeBatch, 'dryRun 不应写入存储')
+
+const reqId = `req-${Date.now()}`
+const firstBatch = await api('/qa/api/testpoints/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: [{ title: '幂等测试点1' }, { title: '幂等测试点2' }], clientRequestId: reqId }),
+})
+const replayBatch = await api('/qa/api/testpoints/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: [{ title: '幂等测试点1' }, { title: '幂等测试点2' }], clientRequestId: reqId }),
+})
+expect(
+  firstBatch.status === 201 &&
+    replayBatch.status === 200 &&
+    replayBatch.body.idempotentReplay === true &&
+    replayBatch.body.items?.[0]?.id === firstBatch.body.items?.[0]?.id,
+  `幂等重放异常：${JSON.stringify({ first: firstBatch.body, replay: replayBatch.body })}`,
+)
+console.log('- #172: 批量原子0残留=ok dryRun=ok 幂等重放=ok 结构化错误码=ok')
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')
