@@ -3536,6 +3536,52 @@ expect(
 )
 console.log('- #154: 取消幂等=ok 悬挂运行对账回收=ok')
 
+// #157：列表分页协议契约（验证超过 50 条记录时 total/hasMore/offset/limit 完整遍历无重复无遗漏）
+const pageTestIds = []
+for (let i = 1; i <= 65; i++) {
+  const id = `RUN-${String(1000 + i)}`
+  pageTestIds.push(id)
+  await domain.table('runs').put(id, {
+    id,
+    projectId: 'PROJ-001',
+    kind: 'debug',
+    interfaceId: null,
+    environmentId: null,
+    request: { method: 'GET', url: `http://127.0.0.1:4173/p/${i}`, headers: {}, body: null },
+    response: { status: 200, ms: 5, bodyPreview: 'ok' },
+    assertions: [],
+    extracted: {},
+    steps: [],
+    artifacts: [],
+    defectId: null,
+    analysis: null,
+    status: 'passed',
+    error: null,
+    startedAt: new Date(Date.now() - i * 1000).toISOString(),
+    finishedAt: new Date(Date.now() - i * 1000).toISOString(),
+    createdAt: new Date(Date.now() - i * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - i * 1000).toISOString(),
+    createdBy: 'human',
+  })
+}
+const seenRunIds = new Set()
+let pagedOffset = 0
+let expectedTotal = 0
+while (true) {
+  const pageRes = await api(`/qa/api/runs?limit=20&offset=${pagedOffset}`)
+  expect(pageRes.status === 200 && typeof pageRes.body.total === 'number', `分页返回异常：${JSON.stringify(pageRes.body)}`)
+  if (pagedOffset === 0) expectedTotal = pageRes.body.total
+  expect(pageRes.body.total === expectedTotal && expectedTotal >= 65, `total 应 >= 65，实际 ${pageRes.body.total}`)
+  for (const row of pageRes.body.items) {
+    expect(!seenRunIds.has(row.id), `分页出现重复记录：${row.id}`)
+    seenRunIds.add(row.id)
+  }
+  if (!pageRes.body.hasMore) break
+  pagedOffset += pageRes.body.items.length
+}
+expect(seenRunIds.size === expectedTotal, `分页遍历总数应等于 total (${expectedTotal})，实际 ${seenRunIds.size}`)
+console.log(`- #157: 服务端分页遍历=${seenRunIds.size}/${expectedTotal} hasMore/offset=ok`)
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

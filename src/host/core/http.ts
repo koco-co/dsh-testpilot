@@ -104,6 +104,37 @@ export async function sendFile(res: ServerResponse, file: string): Promise<void>
   res.end(await readFile(file))
 }
 
+export interface PaginatedResult<T> {
+  items: T[]
+  total: number
+  hasMore: boolean
+  offset: number
+  limit: number
+}
+
+/** 统一服务端列表分页辅助：解析 limit/offset，返回真实 total 与 hasMore（#157）。 */
+export function paginateItems<T>(
+  all: T[],
+  searchParams: URLSearchParams,
+  defaultLimit = 50,
+  maxLimit = 200,
+): PaginatedResult<T> {
+  const rawLimit = searchParams.get('limit')
+  const parsedLimit = rawLimit ? Number.parseInt(rawLimit, 10) : defaultLimit
+  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, maxLimit) : defaultLimit
+  const rawOffset = searchParams.get('offset')
+  const parsedOffset = rawOffset ? Number.parseInt(rawOffset, 10) : 0
+  const offset = Number.isFinite(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0
+  const items = all.slice(offset, offset + limit)
+  return {
+    items,
+    total: all.length,
+    hasMore: offset + items.length < all.length,
+    offset,
+    limit,
+  }
+}
+
 export const readJson = async (req: IncomingMessage, limit = 1_000_000): Promise<unknown> => {
   const chunks: Buffer[] = []
   let total = 0

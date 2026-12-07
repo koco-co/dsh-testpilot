@@ -689,6 +689,7 @@ window.__ModuleLoader__.load({
     function QaPager(props: { page: number; total: number; pageSize?: number; onPage: (page: number) => void }): JSX.Element | null {
       const pageSize = props.pageSize ?? 20
       const pageCount = Math.max(1, Math.ceil(props.total / pageSize))
+      const [jumpInput, setJumpInput] = React.useState('')
       if (props.total <= pageSize) return null
       const page = Math.min(Math.max(1, props.page), pageCount)
       return h(
@@ -697,6 +698,33 @@ window.__ModuleLoader__.load({
         h('span', { className: 'qa-hint' }, `第 ${page} / ${pageCount} 页 · 共 ${props.total} 条`),
         h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: page <= 1, onClick: () => props.onPage(page - 1) }, '上一页'),
         h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: page >= pageCount, onClick: () => props.onPage(page + 1) }, '下一页'),
+        pageCount > 10
+          ? h(
+              'form',
+              {
+                className: 'qa-pager-jump',
+                style: { display: 'inline-flex', alignItems: 'center', gap: 4 },
+                onSubmit: (e: React.FormEvent) => {
+                  e.preventDefault()
+                  const num = Number.parseInt(jumpInput, 10)
+                  if (Number.isFinite(num) && num >= 1 && num <= pageCount) {
+                    props.onPage(num)
+                    setJumpInput('')
+                  }
+                },
+              },
+              h('input', {
+                type: 'number',
+                min: 1,
+                max: pageCount,
+                placeholder: '页码',
+                value: jumpInput,
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setJumpInput(e.target.value),
+                style: { width: 56, padding: '2px 6px', fontSize: 12 },
+              }),
+              h('button', { type: 'submit', className: 'qa-btn qa-btn-sm' }, '跳转'),
+            )
+          : null,
       )
     }
 

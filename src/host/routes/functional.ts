@@ -138,7 +138,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { randomUUID } from "node:crypto"
@@ -274,9 +274,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'GET' && path === '/qa/api/experiences') {
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 100)
-    const items = (await collect(tableOf<ExperienceRecord>('experiences'))).sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt)).slice(0, limit)
-    send(res, 200, { ok: true, items })
+    const all = (await collect(tableOf<ExperienceRecord>('experiences'))).sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt))
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
 
@@ -384,9 +383,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'GET' && path === '/qa/api/audit') {
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 100)
-    const items = (await collect(tableOf<AuditLogRecord>('auditlogs'))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
-    send(res, 200, { ok: true, items, count: items.length })
+    const all = (await collect(tableOf<AuditLogRecord>('auditlogs'))).sort((a, b) => b.at.localeCompare(a.at))
+    const paged = paginateItems(all, url.searchParams, 50, 200)
+    send(res, 200, { ok: true, ...paged, count: paged.items.length })
     return true
   }
 
@@ -1215,7 +1214,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'GET' && path === '/qa/api/testpoints') {
-    send(res, 200, { ok: true, items: (await collect(testpoints)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) })
+    const all = (await collect(testpoints)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 200, 500) })
     return true
   }
 
@@ -1281,7 +1281,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
 
   if (method === 'GET' && path === '/qa/api/cases') {
     const all = (await collect(cases)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    send(res, 200, { ok: true, items: all, total: all.length })
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 200, 500) })
     return true
   }
 

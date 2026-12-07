@@ -14,9 +14,12 @@ export function createRunsSection(kit: ClientKit) {
 
   function RunsTab(): JSX.Element {
     const [statusFilter, setStatusFilter] = useState('')
-    const list = useLoad<{ items: RunItem[] }>(
-      () => call(`/qa/api/runs?limit=50${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}`),
-      [statusFilter],
+    const [page, setPage] = useState(1)
+    const pageSize = 20
+    const offset = (page - 1) * pageSize
+    const list = useLoad<{ items: RunItem[]; total?: number; hasMore?: boolean }>(
+      () => call(`/qa/api/runs?limit=${pageSize}&offset=${offset}${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}`),
+      [statusFilter, page],
     )
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/qa/api/interfaces'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
@@ -116,10 +119,10 @@ export function createRunsSection(kit: ClientKit) {
     }
 
     const items = (list.data?.items ?? []).map((item) => runOverrides[item.id] ?? item)
-    const pagedRuns = usePaged(items)
+    const totalRuns = typeof list.data?.total === 'number' ? list.data.total : items.length
     const deletableIdsSet = new Set(items.filter((item) => !isRunActive(item.status)).map((item) => item.id))
     const validSelectedIds = selectedIds.filter((id) => deletableIdsSet.has(id))
-    const pageDeletableIds: string[] = (pagedRuns.items as RunItem[]).filter((item) => !isRunActive(item.status)).map((item) => item.id)
+    const pageDeletableIds: string[] = items.filter((item) => !isRunActive(item.status)).map((item) => item.id)
     const allPageSelected = pageDeletableIds.length > 0 && pageDeletableIds.every((id: string) => validSelectedIds.includes(id))
     const toggleRowSelect = (id: string, checked: boolean): void => {
       setSelectedIds((prev) => (checked ? Array.from(new Set([...prev, id])) : prev.filter((item) => item !== id)))
@@ -239,7 +242,10 @@ export function createRunsSection(kit: ClientKit) {
               {
                 className: 'qa-select',
                 value: statusFilter,
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                  setStatusFilter(event.target.value)
+                  setPage(1)
+                },
                 'aria-label': '按运行状态筛选',
               },
               RUN_STATUS_FILTERS.map((option) => h('option', { key: option.value, value: option.value }, option.label)),
@@ -313,7 +319,7 @@ export function createRunsSection(kit: ClientKit) {
               h(
                 'tbody',
                 null,
-                pagedRuns.items.map((item: RunItem) =>
+                items.map((item: RunItem) =>
                   h(
                     'tr',
                     { key: item.id },
@@ -359,7 +365,7 @@ export function createRunsSection(kit: ClientKit) {
                 ),
               ),
               ),
-              h(QaPager, { page: pagedRuns.page, total: items.length, onPage: pagedRuns.setPage }),
+              h(QaPager, { page, total: totalRuns, pageSize, onPage: setPage }),
             )
           : h(Empty, { text: statusFilter ? `没有状态为「${runStatusLabel(statusFilter)}」的运行记录。` : '暂无运行记录：选择接口与环境执行一次。' }),
       ),

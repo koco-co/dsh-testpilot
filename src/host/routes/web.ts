@@ -138,7 +138,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
@@ -237,9 +237,8 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------- M3：Web 自动化脚本与执行 ---------- */
 
   if (method === 'GET' && path === '/qa/api/webscripts') {
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 100)
-    const items = (await collect(webscripts)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit)
-    send(res, 200, { ok: true, items })
+    const all = (await collect(webscripts)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
 

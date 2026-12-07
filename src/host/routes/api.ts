@@ -138,7 +138,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -279,10 +279,11 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'GET' && path === '/qa/api/interfaces') {
     const moduleFilter = url.searchParams.get('module')
     const statusFilter = url.searchParams.get('status')
-    const items = (await collect(interfaces))
+    const filtered = (await collect(interfaces))
       .filter((item) => (!moduleFilter || item.module === moduleFilter) && (!statusFilter || item.status === statusFilter))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    send(res, 200, { ok: true, items })
+    const paged = paginateItems(filtered, url.searchParams, 200, 500)
+    send(res, 200, { ok: true, ...paged })
     return true
   }
 
@@ -469,10 +470,9 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/qa/api/imports') {
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 100)
     // 同一毫秒内连续导入两次时 createdAt 相同，按时间排序无法区分先后；记录本身按写入顺序存储，倒序即为最新在前。
-    const items = (await collect(importRecords)).reverse().slice(0, limit)
-    send(res, 200, { ok: true, items })
+    const all = (await collect(importRecords)).reverse()
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 30, 200) })
     return true
   }
 
@@ -864,11 +864,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------- M3：用例编排（节点流） ---------- */
 
   if (method === 'GET' && path === '/qa/api/scenarios') {
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 100)
-    const items = (await collect(scenarios))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, limit)
-    send(res, 200, { ok: true, items })
+    const all = (await collect(scenarios)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
 

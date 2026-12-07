@@ -138,7 +138,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { createHash } from "node:crypto"
@@ -186,14 +186,26 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'GET' && path === '/qa/api/runs') {
     const kind = url.searchParams.get('kind')
     const status = url.searchParams.get('status')
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 20) || 20, 1), 100)
-    const items = (await collect(runs))
+    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
+    const from = url.searchParams.get('from')?.trim() ?? ''
+    const to = url.searchParams.get('to')?.trim() ?? ''
+    const filtered = (await collect(runs))
       .filter((item) => !kind || item.kind === kind)
       .filter((item) => !status || item.status === status)
+      .filter((item) => !from || item.startedAt >= from)
+      .filter((item) => !to || item.startedAt <= to)
+      .filter((item) => {
+        if (!q) return true
+        return (
+          item.id.toLowerCase().includes(q) ||
+          (item.interfaceId ?? '').toLowerCase().includes(q) ||
+          item.request.url.toLowerCase().includes(q)
+        )
+      })
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-      .slice(0, limit)
       .map((item) => sanitizeRun(item))
-    send(res, 200, { ok: true, items })
+    const paged = paginateItems(filtered, url.searchParams, 20, 100)
+    send(res, 200, { ok: true, ...paged })
     return true
   }
 
@@ -1018,17 +1030,17 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'GET' && path === '/qa/api/defects') {
     const status = url.searchParams.get('status')
     const assignee = url.searchParams.get('assignee')?.trim() ?? ''
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 100)
     const all = await collect(defects)
     const filtered = all
       .filter((item) => !status || item.status === status)
       .filter((item) => !assignee || item.assignee === assignee)
-    const items = filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const paged = paginateItems(filtered, url.searchParams, 50, 200)
     const byStatus: Record<Defect['status'], number> = { open: 0, in_progress: 0, resolved: 0, closed: 0 }
     for (const item of filtered) byStatus[item.status] += 1
     send(res, 200, {
       ok: true,
-      items,
+      ...paged,
       counts: {
         total: filtered.length,
         open: filtered.filter((item) => item.status !== 'closed').length,
