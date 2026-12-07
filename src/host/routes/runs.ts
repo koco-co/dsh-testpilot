@@ -144,7 +144,7 @@ import type { RouteContext } from "../core/route-context.js"
 import { readFile, rm } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { domainSpec } from "../domain.js"
-import { sanitizeRun } from "../redact.js"
+import { redactText, sanitizeRun } from "../redact.js"
 import { artifactsRoot, resolveArtifact } from "../web.js"
 import { cronNext } from "../core/cron.js"
 import { ensureDefaultProject, normalizeScenarioSteps } from "../core/storage.js"
@@ -962,6 +962,20 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+
+  if (method === 'POST' && path === '/qa/api/client-errors') {
+    const raw = (await readJson(req)) as Record<string, unknown>
+    const code = typeof raw?.code === 'string' && raw.code.trim() ? raw.code.trim().slice(0, 32) : 'ERR-CLIENT'
+    const scope = typeof raw?.scope === 'string' ? raw.scope.trim().slice(0, 16) : 'module'
+    const moduleId = typeof raw?.moduleId === 'string' ? raw.moduleId.trim().slice(0, 32) : ''
+    const pageId = typeof raw?.pageId === 'string' ? raw.pageId.trim().slice(0, 48) : ''
+    const rawMsg = typeof raw?.message === 'string' ? raw.message : '客户端未知异常'
+    const safeMsg = (redactText(rawMsg) ?? rawMsg).slice(0, 240)
+    const target = [scope, moduleId, pageId].filter(Boolean).join('/') || 'workbench'
+    await writeAudit('client.error', target, `${code} ${safeMsg}`)
+    send(res, 200, { ok: true, code })
+    return true
+  }
 
   return false
 }

@@ -27,6 +27,7 @@ import { createRunsSection } from './modules/runs.js'
 import type { RunAnalysis, RunAssertion, RunRecord, RunStepResult } from './modules/run-types.js'
 import { createCommandPalette, type CommandPaletteItem } from './ui/command-palette.js'
 import { createToastSystem } from './ui/toast.js'
+import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
 import { createUiPrimitives, type QaRowAction } from './ui/primitives.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
@@ -1040,6 +1041,25 @@ window.__ModuleLoader__.load({
 
     const { CommandPalette } = createCommandPalette({ React, h, useState, useEffect })
     const { qaToast, QaToastHost } = createToastSystem({ h, useState, useEffect })
+    const reportClientError = (payload: ErrorReportPayload): void => {
+      void call('/qa/api/client-errors', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: payload.code,
+          scope: payload.scope,
+          moduleId: payload.moduleId,
+          pageId: payload.pageId,
+          message: payload.message,
+        }),
+      }).catch(() => undefined)
+    }
+    const { QaErrorBoundary } = createErrorBoundaries({
+      React,
+      h,
+      onReportError: reportClientError,
+      onCopySuccess: () => qaToast.info('已复制脱敏错误详情'),
+      onCopyError: () => qaToast.error('复制失败，请手动记录错误编号'),
+    })
 
     /** Shimmer 骨架屏：用于图表与面板加载态，避免显示空态时钟图标；保留屏幕阅读器「加载中…」文本。 */
     function QaSkeleton(props: { rows?: number; label?: string }): JSX.Element {
@@ -2115,6 +2135,25 @@ window.__ModuleLoader__.load({
       settingsListeners,
     })
 
+    function QaCrashProbe(props: { crashKey: string; cleared: boolean; moduleId: string; pageId?: string }): null {
+      if (typeof window !== 'undefined' && !props.cleared) {
+        let crashTarget = typeof window.location?.search === 'string'
+          ? new URLSearchParams(window.location.search).get('qa-crash')
+          : null
+        if (!crashTarget) {
+          try {
+            crashTarget = window.sessionStorage?.getItem('qa-crash') ?? null
+          } catch {
+            crashTarget = null
+          }
+        }
+        if (crashTarget && (crashTarget === props.pageId || crashTarget === `${props.moduleId}:${props.pageId ?? ''}` || crashTarget === props.moduleId)) {
+          throw new Error(`Simulated page crash for ${crashTarget}`)
+        }
+      }
+      return null
+    }
+
     /** 主面板：单一平台入口，顶部菜单 + 左侧子菜单 + 内容区。 */
     function WorkbenchPanel(props: { t: (key: string) => string; initialView?: WorkbenchInitialView }): JSX.Element {
       const t = props.t
@@ -2167,6 +2206,38 @@ window.__ModuleLoader__.load({
       const module = MODULES.find((item) => item.id === effectiveModuleId) as WorkbenchModuleDef
       // 与渲染同步，供运行详情、功能总览等跨模块入口判断是否展示缺陷相关操作。
       setDefectModuleVisible(settings.modules.defect === true)
+      const [crashCleared, setCrashCleared] = useState<Record<string, boolean>>({})
+
+      useEffect(() => {
+        if (typeof window === 'undefined') return
+        const recent = new Map<string, number>()
+        const handleGlobalError = (rawMessage: unknown): void => {
+          const safe = redactErrorMessage(rawMessage).slice(0, 160)
+          const now = Date.now()
+          const last = recent.get(safe) ?? 0
+          if (now - last < 10_000) return
+          recent.set(safe, now)
+          const code = generateErrorCode()
+          qaToast.error(`操作异常（${code}）：${safe}`)
+          reportClientError({
+            code,
+            scope: 'async',
+            message: safe,
+          })
+        }
+        const onWindowError = (event: ErrorEvent): void => {
+          handleGlobalError(event.error ?? event.message ?? '页面脚本执行异常')
+        }
+        const onUnhandledRejection = (event: PromiseRejectionEvent): void => {
+          handleGlobalError(event.reason ?? '异步请求未捕获异常')
+        }
+        window.addEventListener('error', onWindowError)
+        window.addEventListener('unhandledrejection', onUnhandledRejection)
+        return () => {
+          window.removeEventListener('error', onWindowError)
+          window.removeEventListener('unhandledrejection', onUnhandledRejection)
+        }
+      }, [])
 
       useEffect(() => {
         if (activeModuleId !== effectiveModuleId) setActiveModuleId(effectiveModuleId)
@@ -2899,62 +2970,90 @@ window.__ModuleLoader__.load({
           h(
             'section',
             { className: `qa-content${module.blank ? ' qa-content-blank' : ''}`, ref: contentRef },
-            module.settings
-              ? h(
-                  React.Fragment,
-                  null,
-                  h(
-                    'div',
-                    { className: 'qa-content-head' },
+            h(
+              QaErrorBoundary,
+              {
+                key: workspacePageKey,
+                scope: 'module',
+                moduleId: module.id,
+                pageId: currentPage?.id,
+                workspaceId: hostWorkspaces.activeId || 'default',
+                onReset: () => {
+                  try {
+                    window.sessionStorage?.removeItem('qa-crash')
+                  } catch {
+                    // ignore
+                  }
+                  setCrashCleared((prev) => ({ ...prev, [workspacePageKey]: true }))
+                },
+                onNavigateDefault: () => {
+                  setActiveModuleId('testsuite')
+                  setActivePageByModule((prev) => ({ ...prev, testsuite: 'quickstart' }))
+                },
+              },
+              h(QaCrashProbe, {
+                crashKey: workspacePageKey,
+                cleared: Boolean(crashCleared[workspacePageKey]),
+                moduleId: module.id,
+                pageId: currentPage?.id,
+              }),
+              module.settings
+                ? h(
+                    React.Fragment,
+                    null,
                     h(
                       'div',
-                      null,
-                      h('h1', { className: 'qa-content-title' }, t('navSettings')),
+                      { className: 'qa-content-head' },
                       h(
-                        'p',
-                        { className: 'qa-content-sub' },
-                        h('span', { className: 'qa-content-sub-text' }, '管理顶部模块与左侧子菜单显示'),
-                        h(QaInfoTip, { text: '修改立即保存，关闭的菜单不会出现在主面板。' }),
+                        'div',
+                        null,
+                        h('h1', { className: 'qa-content-title' }, t('navSettings')),
+                        h(
+                          'p',
+                          { className: 'qa-content-sub' },
+                          h('span', { className: 'qa-content-sub-text' }, '管理顶部模块与左侧子菜单显示'),
+                          h(QaInfoTip, { text: '修改立即保存，关闭的菜单不会出现在主面板。' }),
+                        ),
                       ),
                     ),
-                  ),
-                  h(WorkbenchSettingsPage, {
-                    flash: settingsFlash, t, settings, error: settingsError, onToggleModule: toggleModule, onToggleSubmenu: toggleSubmenu,
-                  }),
-                )
-              : module.blank
-                ? h(DefectPage, { key: `${hostWorkspaces.activeId || 'default'}:defect` })
-                : currentPage && PageComponent
-                  ? h(
-                      React.Fragment,
-                      { key: workspacePageKey },
-                      currentPage.ownHead
-                        ? null
-                        : h(
-                            'div',
-                            { className: 'qa-content-head' },
-                            h(
+                    h(WorkbenchSettingsPage, {
+                      flash: settingsFlash, t, settings, error: settingsError, onToggleModule: toggleModule, onToggleSubmenu: toggleSubmenu,
+                    }),
+                  )
+                : module.blank
+                  ? h(DefectPage, { key: `${hostWorkspaces.activeId || 'default'}:defect` })
+                  : currentPage && PageComponent
+                    ? h(
+                        React.Fragment,
+                        { key: workspacePageKey },
+                        currentPage.ownHead
+                          ? null
+                          : h(
                               'div',
-                              null,
+                              { className: 'qa-content-head' },
                               h(
-                                'h1',
-                                { className: 'qa-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
-                                t(currentPage.labelKey),
-                                h('span', { className: 'qa-exp-badge' }, '实验性'),
+                                'div',
+                                null,
+                                h(
+                                  'h1',
+                                  { className: 'qa-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                                  t(currentPage.labelKey),
+                                  h('span', { className: 'qa-exp-badge' }, '实验性'),
+                                ),
+                                pageSubtitleText
+                                  ? h(
+                                      'p',
+                                      { className: 'qa-content-sub' },
+                                      h('span', { className: 'qa-content-sub-text' }, pageSubtitleText),
+                                      pageSubtitleText.length > 26 ? h(QaInfoTip, { text: pageSubtitleText }) : null,
+                                    )
+                                  : null,
                               ),
-                              pageSubtitleText
-                                ? h(
-                                    'p',
-                                    { className: 'qa-content-sub' },
-                                    h('span', { className: 'qa-content-sub-text' }, pageSubtitleText),
-                                    pageSubtitleText.length > 26 ? h(QaInfoTip, { text: pageSubtitleText }) : null,
-                                  )
-                                : null,
                             ),
-                          ),
-                      h(PageComponent, { key: workspacePageKey }),
-                    )
-                  : h(Empty, { text: '该模块下没有可见的子菜单，请在系统设置「TestPilot」中开启。' }),
+                        h(PageComponent, { key: workspacePageKey }),
+                      )
+                    : h(Empty, { text: '该模块下没有可见的子菜单，请在系统设置「TestPilot」中开启。' }),
+            ),
           ),
           compactNav && mobileNavOpen === 'module'
             ? h(
@@ -3147,7 +3246,11 @@ window.__ModuleLoader__.load({
             }
             // main 插槽允许宿主传入 initialView（SSR 冒烟 / 深链预置）：不影响真实运行时的默认视图。
             const MainPanel = (slotProps?: { initialView?: WorkbenchInitialView }): JSX.Element =>
-              h(WorkbenchPanel, { t, initialView: slotProps?.initialView })
+              h(
+                QaErrorBoundary,
+                { scope: 'app' },
+                h(WorkbenchPanel, { t, initialView: slotProps?.initialView }),
+              )
             // 槽位由父 entry 的 children 表声明（main 由 client-ui-layout 在 root 声明，
             // sidebar.panellist 同理）。插件条目是 immediately 激活的，不能在 apply 里直接
             // register：声明尚未建立会抛 "slot is not declared" 并拖垮整条 boot 链。

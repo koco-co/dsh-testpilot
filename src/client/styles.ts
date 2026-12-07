@@ -1732,5 +1732,27 @@ pre.qa-mono.qa-doc-editor { font-family:ui-monospace, SFMono-Regular, Menlo, mon
   .qa-device-preview-card { flex-direction:column; align-items:stretch; }
   .qa-phone-bezel.is-compact { align-self:center; }
 }
+.qa-error-card {
+  max-width: 560px; margin: 24px auto; padding: 20px;
+  border: 1px solid #fecaca; border-radius: 10px; background: #fffafa;
+  color: #1f2937; box-sizing: border-box;
+}
+.qa-error-card-app { margin: 40px auto; }
+.qa-error-card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.qa-error-card-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: 999px; background: #fee2e2; color: #991b1b;
+  font-size: 12px; font-weight: 600;
+}
+.qa-error-card-code {
+  font-size: 12px; color: #6b7280; background: #f3f4f6;
+  padding: 2px 8px; border-radius: 6px; word-break: break-all;
+}
+.qa-error-card-title { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: #111827; }
+.qa-error-card-desc { margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: #4b5563; }
+.qa-error-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 `
 

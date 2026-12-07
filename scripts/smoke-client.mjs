@@ -934,6 +934,9 @@ for (const expected of [
 }
 assert(!clientBundleText.includes('qa-ai-pill'), 'removed topbar AI copilot pill class should not appear in client bundle')
 assert(!mainHtml.includes('AI 副驾'), 'removed topbar AI copilot button should not render in main shell')
+for (const expected of ['qa-error-card', 'unhandledrejection', '/qa/api/client-errors', '当前页面渲染遇到异常']) {
+  assert(clientBundleText.includes(expected), `error-boundary feature missing ${JSON.stringify(expected)}`)
+}
 
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
