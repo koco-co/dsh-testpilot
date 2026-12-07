@@ -472,7 +472,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           ? h(Empty, {
               text: '还没有 APP 自动化用例',
               hint: '把 Appium / WebdriverIO 脚本登记为资产，后续真机执行接入后可直接复用。',
-              action: h(QaButton, { variant: 'primary', onClick: openCreate }, '新建脚本'),
+              action: h(QaButton, { onClick: openCreate }, '新建脚本'),
             })
           : h(
               'table',
@@ -521,11 +521,18 @@ export function createAppAssetsSection(kit: ClientKit) {
             {
               title: editing ? `编辑 ${editing}` : '新建 APP 自动化用例',
               description: '用于沉淀和管理移动端脚本资产；真机自动执行处于实验阶段。',
+              wide: true,
               onClose: () => setFormOpen(false),
+              footer: h(
+                'div',
+                { className: 'qa-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                h('button', { type: 'button', className: 'qa-btn', onClick: () => setFormOpen(false) }, '取消'),
+                h('button', { type: 'button', className: 'qa-btn qa-btn-primary', disabled: busy, onClick: () => { const form = document.getElementById('qa-appscript-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editing ? '保存修改' : '创建脚本'),
+              ),
             },
             h(
               'form',
-              { className: 'qa-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void save(event) } },
+              { id: 'qa-appscript-form', className: 'qa-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void save(event) } },
               h('label', null, '名称',
                 h('input', {
                   id: 'qa-appscript-name',
@@ -552,12 +559,6 @@ export function createAppAssetsSection(kit: ClientKit) {
                   placeholder: '// 沙箱提供 driver/deviceId/variables/step/assert/log，不支持顶层 await\n// 可用：driver.$("~login").click()、setValue()、getText()、isDisplayed()、waitForDisplayed()、back()、activateApp(appId)、terminateApp(appId)、takeScreenshot()\nexport default async function ({ driver, step, assert }) {\n  await step("打开登录页", () => driver.activateApp("com.example.app"))\n  await step("输入账号", () => driver.$("~username").setValue("demo"))\n  await step("点击登录", () => driver.$("~login").click())\n  assert.ok(await driver.$("~home").isDisplayed(), "登录后应进入首页")\n}',
                 }),
                 h('span', { className: 'qa-hint' }, '函数必须通过 export default 导出；不支持 require 与顶层 await；Appium 所需 driver 方法由沙箱注入。'),
-              ),
-              h(
-                'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => setFormOpen(false) }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : editing ? '保存修改' : '创建脚本'),
               ),
             ),
           )

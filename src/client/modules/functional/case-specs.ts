@@ -538,7 +538,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         : null,
       h(
         'div',
-        { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } },
+        { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 } },
         h('label', { className: 'qa-btn qa-btn-primary', htmlFor: 'qa-casespec-upload', role: 'button', style: { cursor: 'pointer' } }, '上传样例用例'),
         h(QaButton, { onClick: openAiSession }, '在测试模式中继续完善'),
         h(QaButton, { onClick: () => { setImportOpen(true); setImportError(null) } }, '导入 AI 回复'),
@@ -586,7 +586,6 @@ export function createCaseSpecsSection(kit: ClientKit) {
               action: h(
                 'div',
                 { style: { display: 'flex', gap: 8, justifyContent: 'center' } },
-                h('label', { className: 'qa-btn qa-btn-primary', htmlFor: 'qa-casespec-upload', role: 'button', style: { cursor: 'pointer' } }, '上传样例用例'),
                 h(QaButton, { onClick: () => setUsingBuiltin(true) }, '先使用内置规范'),
               ),
             })

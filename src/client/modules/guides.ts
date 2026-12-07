@@ -181,7 +181,7 @@ export function createGuidesSection(kit: ClientKit) {
           { title: '执行 SQL 与沉淀模板', tag: 'AI 辅助', desc: '运行只读 SQL 或用自然语言生成查询，常用语句一键另存为公共 SQL。', cta: '进入 SQL 查询 →', onClick: () => navigateWorkbench('db', 'sql-query') },
         ],
       }),
-      h('h2', { className: 'qa-section-heading' }, '测试概览'),
+      h('h2', { className: 'qa-section-heading' }, '数据资产概览'),
       h(
         'div',
         { className: 'qa-grid' },
@@ -207,7 +207,7 @@ export function createGuidesSection(kit: ClientKit) {
         subtitle: '快速登记缺陷、从失败记录排查提单，或在下方查看当前缺陷处理进度。',
         actions: [
           h(QaButton, { key: 'refresh', size: 'sm', onClick: () => defects.reload() }, '刷新'),
-          h(QaButton, { key: 'list', size: 'sm', variant: 'primary', onClick: () => navigateWorkbench('defect', 'defects') }, '查看缺陷列表'),
+          h(QaButton, { key: 'list', size: 'sm', onClick: () => navigateWorkbench('defect', 'defects') }, '查看缺陷列表'),
         ],
       }),
       h(QuickStartGrid, {
@@ -216,7 +216,7 @@ export function createGuidesSection(kit: ClientKit) {
           { title: '跟踪修复与复测闭环', tag: '测试模式', desc: '追踪状态流转并结合测试模式分析高风险模块与待回归清单。', cta: 'AI 分析缺陷 →', onClick: () => { void startTestModeAiTask({ title: '请汇总并分析当前工作区的未关闭缺陷：', skill: 'qa-failure-triage', instruction: '请依据 `qa-failure-triage` 技能的缺陷分析流程输出建议，具体要求如下：\n\n1. **风险分级**：按严重程度与所属模块梳理当前未关闭的高风险问题。\n2. **回归建议**：给出优先修复顺序及后续复测回归清单。', context: `- 缺陷总数：${items.length} 个（待处理 ${openCount} 个，处理中 ${progressCount} 个）` }) } },
         ],
       }),
-      h('h2', { className: 'qa-section-heading' }, '测试概览'),
+      h('h2', { className: 'qa-section-heading' }, '数据资产概览'),
       h(
         'div',
         { className: 'qa-grid' },

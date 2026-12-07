@@ -287,7 +287,6 @@ export function createDataSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'qa-stack' },
-      h(ErrorBanner, { error: overview.error }),
       h(QaQuickLinks, {
         hint: '源码与版本页负责登记分析目录与基线；具体业务影响分析请到「变更影响」「业务分析」。',
         links: [
@@ -299,7 +298,7 @@ export function createDataSection(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '源码与版本'), h('span', { className: 'qa-hint' }, '登记被测仓库目录并设置分析基线；留空时使用当前测试工作区路径')),
+        h('div', { className: 'qa-panel-head' }, h('h3', null, '仓库配置与提交概览'), h('span', { className: 'qa-hint' }, '登记被测仓库目录并设置分析基线；留空时使用当前测试工作区路径')),
         h(
           'div',
           { className: 'qa-stack', style: { padding: '0 16px 14px' } },
@@ -318,7 +317,7 @@ export function createDataSection(kit: ClientKit) {
           ),
           h('div', { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
             h('button', { className: 'qa-btn', disabled: configBusy, onClick: () => { void saveDir() } }, configBusy ? '保存中…' : '保存目录'),
-            h('button', { className: 'qa-btn', disabled: configBusy, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
+            h('button', { className: 'qa-btn', disabled: configBusy || !overview.data, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
             h('span', { className: 'qa-hint' }, '「保存当前版本」把当前 HEAD 记为基线，后续只分析新增提交。'),
           ),
           configMsg ? h('div', { className: 'qa-success' }, configMsg) : null,

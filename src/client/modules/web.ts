@@ -722,12 +722,12 @@ export function createWebModule(kit: ClientKit) {
                     ),
                     h(
                       'div',
-                      { className: 'qa-web-actions' },
+                      { className: 'qa-table-actions', style: { flexWrap: 'nowrap' } },
                       h(
                         'button',
                         {
                           type: 'button',
-                          className: 'qa-link',
+                          className: 'qa-btn qa-btn-sm',
                           onClick: () => setEditor({ scriptId: script.id, readOnly: true }),
                         },
                         '查看',
@@ -736,14 +736,14 @@ export function createWebModule(kit: ClientKit) {
                         'button',
                         {
                           type: 'button',
-                          className: 'qa-link',
+                          className: 'qa-btn qa-btn-sm',
                           onClick: () => setEditor({ scriptId: script.id, readOnly: false }),
                         },
                         '编辑',
                       ),
                       h(
                         'button',
-                        { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => setExecScript(script) },
+                        { type: 'button', className: 'qa-btn qa-btn-sm qa-btn-primary', onClick: () => setExecScript(script) },
                         '执行',
                       ),
                     ),

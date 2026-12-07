@@ -44,9 +44,10 @@ export function createOverviewSection(kit: ClientKit) {
     const [rangeDays, setRangeDays] = useState(7)
     const [envFilter, setEnvFilter] = useState('')
     const [showFlow, setShowFlow] = useState(true)
+    const [showAllEnvs, setShowAllEnvs] = useState(false)
     const counts = overview.data?.counts
-    // 接口自动化概览只统计接口/节点流/Web 运行，APP 运行归 APP 模块，避免跨模块串数据。
-    const items = (runs.data?.items ?? []).filter((run) => run.kind !== 'app')
+    // 接口自动化概览只统计接口调试与节点流运行，Web / APP 运行归各自模块，避免跨模块串数据。
+    const items = (runs.data?.items ?? []).filter((run) => run.kind !== 'app' && run.kind !== 'web')
     const envItems = envs.data?.items ?? []
     // 排队中/执行中还没有最终结果、已取消没有结论，都不参与通过率、趋势与环形图的统计。
     const finished = items.filter((item) => !isRunActive(item.status))
@@ -303,7 +304,14 @@ export function createOverviewSection(kit: ClientKit) {
             'div',
             { className: 'qa-panel-head' },
             h('h3', null, '环境表现'),
-            h('span', { className: 'qa-hint' }, '按最近运行统计，仅包含已结束的调试/节点流/Web 运行'),
+            h(
+              'div',
+              { className: 'qa-row', style: { gap: 8, alignItems: 'center' } },
+              h('span', { className: 'qa-hint' }, '按最近运行统计，仅包含已结束的接口调试/节点流运行'),
+              envStats.length > 6
+                ? h(QaButton, { size: 'sm', onClick: () => setShowAllEnvs((v) => !v) }, showAllEnvs ? '收起' : `查看全部 (${envStats.length})`)
+                : null,
+            ),
           ),
           envStats.length === 0
             ? h(Empty, { text: '暂无环境执行数据：选择环境执行一次接口调试。' })
@@ -314,7 +322,7 @@ export function createOverviewSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  envStats.map((stat) =>
+                  (showAllEnvs ? envStats : envStats.slice(0, 6)).map((stat) =>
                     h(
                       'tr',
                       { key: stat.envId },

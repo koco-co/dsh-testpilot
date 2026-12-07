@@ -380,11 +380,11 @@ export function createDbSchemaPage(kit: ClientKit) {
                           placeholder: '字段等于…',
                           style: { width: 220 },
                         }),
-                        h(QaButton, { size: 'sm', onClick: () => { setPage(1); setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() }) } }, '筛选'),
+                        h(QaButton, { size: 'sm', disabled: detail.loading || !detail.data, onClick: () => { setPage(1); setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() }) } }, '筛选'),
                         appliedFilter.val
                           ? h(QaButton, { size: 'sm', onClick: () => { setFilterInput(''); setAppliedFilter({ col: '', val: '' }); setPage(1) } }, '重置')
                           : null,
-                        h(QaButton, { size: 'sm', onClick: () => detail.reload() }, '刷新数据'),
+                        h(QaButton, { size: 'sm', disabled: detail.loading || Boolean(tables.error), onClick: () => detail.reload() }, '刷新数据'),
                       ),
                       detail.loading
                         ? h(Empty, { text: '加载数据中…' })

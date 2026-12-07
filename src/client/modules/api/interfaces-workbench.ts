@@ -695,7 +695,6 @@ export function createInterfacesWorkbenchSection(
                 h('span', { 'aria-hidden': 'true' }, '/'),
                 h('span', { className: 'qa-mono', style: { color: 'var(--dsw-alias-label-primary,#161616)' } }, `${item.method} ${item.path}`),
               ),
-              h(QaButton, { size: 'sm', onClick: props.onClose }, '← 返回接口列表'),
             ),
             execNotice ? h('div', { className: 'qa-toast qa-toast-error qa-toast-right', role: 'alert' }, execNotice) : null,
             h(

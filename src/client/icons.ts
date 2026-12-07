@@ -80,6 +80,18 @@ export function createIconHelpers(h: typeof React.createElement) {
   const renderSubmenuIcon = (pageId: string): JSX.Element => {
     const common = { className: 'qa-nav-ico', width: 13.5, height: 13.5, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' } as const
     switch (pageId) {
+      case 'quickstart':
+        // 火箭快速开始
+        return h('svg', common, h('path', { d: 'M9.8 2.4c1.9 0 3.6 1.7 3.8 3.6-1.2 1.8-2.9 3.5-4.7 4.7l-2.1-.6-1.5-1.5-.6-2.1C6 4.7 7.7 3 9.8 2.4z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }), h('path', { d: 'M5.2 10.8l-2 2M6.8 12.4l-1.4 1.4', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
+      case 'overview':
+        // 仪表概览
+        return h('svg', common, h('rect', { x: 2.3, y: 2.3, width: 5, height: 5, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.25 }), h('rect', { x: 8.7, y: 2.3, width: 5, height: 3.4, rx: 1.1, stroke: 'currentColor', strokeWidth: 1.25 }), h('rect', { x: 8.7, y: 7.2, width: 5, height: 6.5, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.25 }), h('rect', { x: 2.3, y: 8.8, width: 5, height: 4.9, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.25 }))
+      case 'case-specs':
+        // 规范清单尺标
+        return h('svg', common, h('rect', { x: 2.6, y: 2.4, width: 10.8, height: 11.2, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M5.2 6h5.6M5.2 8.5h4.2M5.2 11h2.8', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
+      case 'settings':
+        // 齿轮设置
+        return h('svg', common, h('circle', { cx: 8, cy: 8, r: 2.2, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
       // 项目知识库
       case 'knowledge':
         // 翻开的书

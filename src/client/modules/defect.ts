@@ -373,16 +373,25 @@ export function createDefectModule(kit: ClientKit) {
                       h(
                         'div',
                         { className: 'qa-kanban-actions', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-                        h('button', { className: 'qa-btn qa-btn-sm', onClick: () => setSelectedId(item.id) }, '详情'),
-                        h('button', { className: 'qa-btn qa-btn-sm', onClick: () => openEdit(item) }, '编辑'),
-                        h('button', { className: 'qa-btn qa-btn-sm qa-btn-danger', disabled: busy, onClick: () => void removeDefect(item) }, '删除'),
-                        ...DEFECT_ACTIONS[item.status].map((action) =>
-                          h(
-                            'button',
-                            { key: action.next, className: 'qa-btn qa-btn-sm', disabled: busy, onClick: () => void patchStatus(item.id, action.next) },
-                            action.label,
-                          ),
-                        ),
+                        h(QaRowActions, {
+                          direct: DEFECT_ACTIONS[item.status].slice(0, 1).map((action) => ({
+                            key: action.next,
+                            label: action.label,
+                            disabled: busy,
+                            onClick: () => void patchStatus(item.id, action.next),
+                          })),
+                          overflow: [
+                            { key: 'detail', label: '查看详情', onClick: () => setSelectedId(item.id) },
+                            { key: 'edit', label: '编辑', onClick: () => openEdit(item) },
+                            ...(DEFECT_ACTIONS[item.status].slice(1).map((action) => ({
+                              key: action.next,
+                              label: action.label,
+                              disabled: busy,
+                              onClick: () => void patchStatus(item.id, action.next),
+                            }))),
+                            { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => void removeDefect(item) },
+                          ],
+                        }),
                       ),
                     ),
                   ),

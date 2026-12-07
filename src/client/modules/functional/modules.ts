@@ -129,7 +129,7 @@ export function createModulesSection(kit: ClientKit) {
             'div',
             { className: 'qa-row qa-panel-head-actions', style: { alignItems: 'center' } },
             h('input', { className: 'qa-input qa-filter-search', value: query, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value), placeholder: '按名称搜索功能模块', 'aria-label': '搜索功能模块' }),
-            h('button', { className: 'qa-btn qa-btn-primary', onClick: openCreate }, '+ 新建功能模块'),
+            h('button', { className: 'qa-btn qa-btn-primary', onClick: openCreate }, '新建功能模块'),
           ),
         ),
         items.length === 0
@@ -293,7 +293,7 @@ export function createModulesSection(kit: ClientKit) {
               h('input', { type: 'checkbox', checked: draftOnly, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraftOnly(event.target.checked) }),
               h('span', null, '只看待确认'),
             ),
-            h('button', { className: `qa-btn${formOpen ? '' : ' qa-btn-primary'}`, onClick: () => { setFormOpen((value) => !value); setMessage(null) } }, formOpen ? '收起' : '+ 新建业务规则'),
+            h('button', { className: `qa-btn${formOpen ? '' : ' qa-btn-primary'}`, onClick: () => { setFormOpen((value) => !value); setMessage(null) } }, formOpen ? '收起' : '新建业务规则'),
           ),
         ),
         items.length === 0
@@ -525,7 +525,7 @@ export function createModulesSection(kit: ClientKit) {
           'div',
           { className: 'qa-panel-head' },
           h('h3', null, `用例（${filtered.length}/${items.length}）`),
-          h('button', { className: `qa-btn${formOpen ? '' : ' qa-btn-primary'}`, onClick: () => setFormOpen((value) => !value) }, formOpen ? '收起' : '+ 新建用例'),
+          h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setFormOpen(true) }, '新建用例'),
         ),
         h(
           QaFilterBar,
@@ -621,11 +621,14 @@ export function createModulesSection(kit: ClientKit) {
                 ),
               ),
         h(QaPager, { page: pagedCases.page, total: filtered.length, onPage: pagedCases.setPage }),
-        formOpen
-          ? h(
+      ),
+      formOpen
+        ? h(
+            Drawer,
+            { title: '新建用例', subtitle: '保存为草稿后可继续评审或关联测试点', wide: true, onClose: () => setFormOpen(false) },
+            h(
               'form',
               { className: 'qa-form', onSubmit: submit },
-              h('div', { className: 'qa-hint' }, '新建用例'),
               h(Field, { label: '用例标题' }, h('input', { value: title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value), placeholder: '例如：错误密码登录返回 401 且不泄露账号存在性', required: true })),
               h(
                 'div',
@@ -654,13 +657,24 @@ export function createModulesSection(kit: ClientKit) {
                 h('button', { type: 'button', className: 'qa-btn', onClick: () => setFormOpen(false) }, '取消'),
                 h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
               ),
-            )
-          : null,
-      ),
+            ),
+          )
+        : null,
       detail
         ? h(
             Drawer,
-            { title: detail.title, subtitle: detail.id + ' · ' + detail.priority, wide: true, onClose: () => setDetailId(null) },
+            {
+              title: detail.title,
+              subtitle: detail.id + ' · ' + detail.priority,
+              wide: true,
+              onClose: () => setDetailId(null),
+              footer: h(
+                'div',
+                { className: 'qa-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                h('button', { className: 'qa-btn qa-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
+                h('button', { className: 'qa-btn qa-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
+              ),
+            },
             h('div', { className: 'qa-row', style: { gap: 8 } }, h(Badge, { status: detail.status }), h(ReviewBadge, { review: detail.review })),
             h(
               'dl',
@@ -671,12 +685,6 @@ export function createModulesSection(kit: ClientKit) {
               h('dd', null, testPointLabel(detail.testPointId)),
               h('dt', null, '步骤'),
               h('dd', null, detail.steps.length > 0 ? h('ol', { className: 'qa-defect-steps' }, detail.steps.map((step, index) => h('li', { key: index }, step))) : h('span', { className: 'qa-hint' }, '暂无步骤')),
-            ),
-            h(
-              'div',
-              { className: 'qa-form-actions' },
-              h('button', { className: 'qa-btn qa-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
-              h('button', { className: 'qa-btn qa-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
             ),
           )
         : null,

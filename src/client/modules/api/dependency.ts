@@ -556,6 +556,7 @@ export function createDependencySection(kit: ClientKit) {
     const [mapParam, setMapParam] = useState('')
     const [mapIn, setMapIn] = useState('body')
     const [mapBusy, setMapBusy] = useState(false)
+    const [mapOpen, setMapOpen] = useState(false)
     const [mapMessage, setMapMessage] = useState<string | null>(null)
     /** 手工映射的轻提示自动消失，避免切换筛选或 tab 后残留过期反馈。 */
     React.useEffect(() => {
@@ -788,37 +789,46 @@ export function createDependencySection(kit: ClientKit) {
           'div',
           { className: 'qa-panel-head' },
           h('h3', null, '手工映射', h(QaInfoTip, { text: '字段名推断不准时手工补充；手工映射视为人工确认，可随时删除。' })),
-          h('button', { type: 'button', className: 'qa-btn qa-btn-primary qa-btn-sm', disabled: mapBusy, onClick: () => { void createMapping() } }, mapBusy ? '保存中…' : '新增映射'),
-        ),
-        h(
-          'div',
-          { style: { padding: '16px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 12, alignItems: 'end' } },
           h(
-            Field,
-            { label: '源接口' },
-            h(QaSelect, { value: mapSource, 'aria-label': '源接口', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapSource(event.target.value) },
-              h('option', { value: '' }, '选择源接口…'),
-              nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
-            ),
-          ),
-          h(Field, { label: '源字段' }, h('input', { className: 'qa-input', value: mapField, placeholder: '例如 data.token', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapField(event.target.value) })),
-          h(
-            Field,
-            { label: '目标接口' },
-            h(QaSelect, { value: mapTarget, 'aria-label': '目标接口', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapTarget(event.target.value) },
-              h('option', { value: '' }, '选择目标接口…'),
-              nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
-            ),
-          ),
-          h(Field, { label: '目标参数' }, h('input', { className: 'qa-input', value: mapParam, placeholder: '例如 product_id', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapParam(event.target.value) })),
-          h(
-            Field,
-            { label: '参数位置' },
-            h(QaSelect, { value: mapIn, 'aria-label': '参数位置', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapIn(event.target.value) },
-              ['path', 'query', 'header', 'body'].map((value) => h('option', { key: value, value }, value)),
-            ),
+            'div',
+            { className: 'qa-row', style: { gap: 8 } },
+            mapOpen
+              ? h('button', { type: 'button', className: 'qa-btn qa-btn-primary qa-btn-sm', disabled: mapBusy, onClick: () => { void createMapping() } }, mapBusy ? '保存中…' : '保存映射')
+              : null,
+            h('button', { type: 'button', className: `qa-btn qa-btn-sm${mapOpen ? '' : ' qa-btn-primary'}`, onClick: () => setMapOpen((v) => !v) }, mapOpen ? '收起' : '新增映射'),
           ),
         ),
+        mapOpen
+          ? h(
+              'div',
+              { style: { padding: '16px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 12, alignItems: 'end' } },
+              h(
+                Field,
+                { label: '源接口' },
+                h(QaSelect, { value: mapSource, 'aria-label': '源接口', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapSource(event.target.value) },
+                  h('option', { value: '' }, '选择源接口…'),
+                  nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
+                ),
+              ),
+              h(Field, { label: '源字段' }, h('input', { className: 'qa-input', value: mapField, placeholder: '例如 data.token', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapField(event.target.value) })),
+              h(
+                Field,
+                { label: '目标接口' },
+                h(QaSelect, { value: mapTarget, 'aria-label': '目标接口', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapTarget(event.target.value) },
+                  h('option', { value: '' }, '选择目标接口…'),
+                  nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
+                ),
+              ),
+              h(Field, { label: '目标参数' }, h('input', { className: 'qa-input', value: mapParam, placeholder: '例如 product_id', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapParam(event.target.value) })),
+              h(
+                Field,
+                { label: '参数位置' },
+                h(QaSelect, { value: mapIn, 'aria-label': '参数位置', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapIn(event.target.value) },
+                  ['path', 'query', 'header', 'body'].map((value) => h('option', { key: value, value }, value)),
+                ),
+              ),
+            )
+          : null,
         mapMessage ? h('div', { className: 'qa-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
       ),
       h(
@@ -851,7 +861,6 @@ export function createDependencySection(kit: ClientKit) {
               ),
             ),
           ),
-          h('div', { className: 'qa-hint', style: { padding: '8px 16px 0' } }, '参数流向 / 全局拓扑 / 映射清单三个视图。', h(QaInfoTip, { text: '参数流向：以选中接口为中心展示上游产出与下游消费；全局拓扑：接口与模块的整体关系（节点多时先用左侧目录与筛选）；映射清单：手工维护的字段映射关系。' })),
           tab === 'topology'
             ? h(DependencyTopology, {
                 nodes: visibleNodes,

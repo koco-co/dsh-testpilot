@@ -214,7 +214,7 @@ export function createOverviewSection(kit: ClientKit) {
       aiSessionId ? h('div', { className: 'qa-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
       h(QuickStartGrid, {
         title: '推荐路径',
-        subtitle: '推荐路径，可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
+        subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
         cards: [
           {
             title: '接入需求',
@@ -466,6 +466,7 @@ export function createOverviewSection(kit: ClientKit) {
             {
               title: '需求整理记录',
               description: '最近的需求文档与整理结果；业务规则、测试点、待澄清分别记录在对应资产页。',
+              wide: true,
               onClose: () => setRecordsOpen(false),
               footer: [
                 h(QaButton, { key: 'close', onClick: () => setRecordsOpen(false) }, '关闭'),

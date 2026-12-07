@@ -575,7 +575,7 @@ export function createPerfModule(kit: ClientKit) {
         { className: 'qa-panel' },
         h('div', { className: 'qa-panel-head' }, h('h3', null, '压测场景'), h('span', { className: 'qa-hint' }, items.length + ' 个场景')),
         items.length === 0
-          ? h(Empty, { text: '还没有压测场景', hint: '定义目标 URL、并发与时长；绑定数据集后可按不同参数轮换压测。', action: h(QaButton, { variant: 'primary', onClick: openCreate }, '新建场景') })
+          ? h(Empty, { text: '还没有压测场景', hint: '定义目标 URL、并发与时长；绑定数据集后可按不同参数轮换压测。', action: h(QaButton, { onClick: openCreate }, '新建场景') })
           : h(
               QaTableFrame,
               {
@@ -888,7 +888,7 @@ export function createPerfModule(kit: ClientKit) {
         { className: 'qa-panel' },
         h('div', { className: 'qa-panel-head' }, h('h3', null, '压测数据集'), h('span', { className: 'qa-hint' }, items.length + ' 个数据集')),
         items.length === 0
-          ? h(Empty, { text: '还没有压测数据集', hint: '录入用户名/密码/关键词等参数，让压测按不同数据轮换请求。', action: h(QaButton, { variant: 'primary', onClick: openCreate }, '新建数据集') })
+          ? h(Empty, { text: '还没有压测数据集', hint: '录入用户名/密码/关键词等参数，让压测按不同数据轮换请求。', action: h(QaButton, { onClick: openCreate }, '新建数据集') })
           : h(
               'table',
               { className: 'qa-table' },
@@ -1540,8 +1540,8 @@ export function createPerfModule(kit: ClientKit) {
         actions: [
           h('button', { key: 'new', type: 'button', className: 'qa-btn qa-btn-primary qa-btn-sm', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario'), title: '打开新建压测场景', 'aria-label': '打开新建压测场景', 'data-testid': 'perf-quick-new-scenario' }, '新建场景'),
           h('button', { key: 'ai', type: 'button', className: 'qa-btn qa-btn-sm', disabled: aiBusy, onClick: () => { void launchAi() }, title: '新开测试模式会话并预填压测上下文，确认后分析性能瓶颈', 'aria-label': '使用 AI 分析压测瓶颈', 'data-testid': 'perf-quick-ai-analysis' }, aiBusy ? '准备中…' : 'AI 分析瓶颈'),
-          h('button', { key: 'datasets', type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => navigateWorkbench('perf', 'datasets'), 'aria-label': '打开压测数据集', 'data-testid': 'perf-quick-datasets' }, '数据集'),
-          h('button', { key: 'plans', type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => navigateWorkbench('perf', 'plans'), 'aria-label': '打开压测计划', 'data-testid': 'perf-quick-plans' }, '计划'),
+          h('button', { key: 'datasets', type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => navigateWorkbench('perf', 'datasets'), 'aria-label': '打开压测数据集', 'data-testid': 'perf-quick-datasets' }, '压测数据集'),
+          h('button', { key: 'plans', type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => navigateWorkbench('perf', 'plans'), 'aria-label': '打开压测计划', 'data-testid': 'perf-quick-plans' }, '压测计划'),
           h('button', { key: 'refresh', type: 'button', className: 'qa-btn qa-btn-sm', onClick: refresh, title: '重新拉取场景、数据集、计划、运行与环境', 'aria-label': '刷新压测概览' }, '刷新'),
         ],
       }),
@@ -1557,7 +1557,7 @@ export function createPerfModule(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-kpis qa-kpis-5' },
-        h(StatCard, { label: '压测环境', value: envs.data?.items.length ?? 0, hint: '复用接口测试环境（baseUrl + 变量）' }),
+        h(StatCard, { label: '压测环境', value: envs.data?.items.length ?? 0, hint: '复用接口测试环境' }),
         h(StatCard, { label: '压测数据集', value: datasets.data?.items.length ?? 0, hint: '数据驱动压测的数据行集合' }),
         h(StatCard, { label: '压测场景', value: scenarios.data?.items.length ?? 0, hint: '内置 HTTP 引擎场景' }),
         h(StatCard, { label: '压测计划', value: plans.data?.items.length ?? 0, hint: '按 cron 定时执行场景' }),
@@ -1643,7 +1643,7 @@ export function createPerfModule(kit: ClientKit) {
       ),
       opened
         ? h(Drawer, { title: '压测报告', subtitle: opened.id, wide: true, onClose: () => setReportId(null) },
-            opened.perf ? h(PerfResultPanel, { result: opened.perf as PerfResultData, runId: opened.id }) : h(Empty, { text: '这条运行没有压测数据。' }),
+            opened.perf ? h(PerfResultPanel, { title: '性能指标与 SLA 判定', result: opened.perf as PerfResultData, runId: opened.id }) : h(Empty, { text: '这条运行没有压测数据。' }),
           )
         : null,
     )

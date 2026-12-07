@@ -370,11 +370,6 @@ export function createAppOverviewSection(kit: ClientKit) {
           },
         ],
       }),
-      h('div', { className: 'qa-qs-aux' },
-        h('span', { className: 'qa-hint' }, '更多配置与统计：'),
-        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'coverage' }, '查看功能覆盖'),
-        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'workbench' }, '打开设备工作台'),
-      ),
       h('h2', { className: 'qa-section-heading' }, '测试概览'),
       h(
         'div',
@@ -383,6 +378,11 @@ export function createAppOverviewSection(kit: ClientKit) {
         h(StatCard, { label: 'APP 脚本资产', value: scriptItems.length, hint: '已登记的移动端自动化脚本' }),
         h(StatCard, { label: '公共流程', value: flowItems.length, hint: '可复用的移动端步骤片段' }),
         h(StatCard, { label: '串行套件', value: suiteItems.length, hint: '已创建的 APP 串行套件总数' }),
+      ),
+      h('div', { className: 'qa-qs-aux', style: { marginTop: 4 } },
+        h('span', { className: 'qa-hint' }, '更多配置与统计：'),
+        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'coverage' }, '查看功能覆盖'),
+        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'workbench' }, '打开设备工作台'),
       ),
     )
   }

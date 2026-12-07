@@ -1471,8 +1471,10 @@ window.__ModuleLoader__.load({
       Field,
       ErrorBanner,
       Empty,
-      RunCancelButton,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
       RunDrawer,
+      RunCancelButton,
       QaModal,
       QaTableFrame,
       QaPager,
@@ -1687,10 +1689,12 @@ window.__ModuleLoader__.load({
       QaFilterBar,
       AssertionsTable,
       CsvImportButton,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      RunDrawer,
       RunCancelButton,
       RunTrendPanel,
       ResultDonutPanel,
-      RunDrawer,
       buildInterfaceAiTask,
       buildScenarioAiTask,
       QaTableFrame,
@@ -1743,6 +1747,9 @@ window.__ModuleLoader__.load({
       Empty,
       Field,
       AssertionsTable,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      RunDrawer,
       RunCancelButton,
       CsvImportButton,
       GenerateCasesDrawer,
@@ -1898,6 +1905,9 @@ window.__ModuleLoader__.load({
       Field,
       StatCard,
       CsvImportButton,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      RunDrawer,
       RunCancelButton,
       isRunActive,
       buildPerfScenarioAiTask,
@@ -1953,6 +1963,9 @@ window.__ModuleLoader__.load({
       Empty,
       Field,
       StatCard,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      RunDrawer,
       RunCancelButton,
     })
 
@@ -2007,10 +2020,12 @@ window.__ModuleLoader__.load({
       Empty,
       Field,
       StatCard,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      RunDrawer,
       RunCancelButton,
       RunTrendPanel,
       ResultDonutPanel,
-      RunDrawer,
       AnalysisSection,
       DefectSection,
       ReportExportSection,
@@ -2084,6 +2099,8 @@ window.__ModuleLoader__.load({
       Field,
       StatCard,
       ProgressRow,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
       RunDrawer,
       QaTableFrame,
       QaPager,
@@ -2466,6 +2483,9 @@ window.__ModuleLoader__.load({
       // 内容区宽度分档：以 .qa-content 的实测宽度（而非视口宽度）驱动窄屏样式。
       // 宿主侧边栏展开时 1024 视口只有约 515px 可用，按视口判断的 media 查询会漏判。
       const contentRef = React.useRef<HTMLElement | null>(null)
+      useEffect(() => {
+        if (contentRef.current) contentRef.current.scrollTop = 0
+      }, [effectiveModuleId, currentPage.id])
       useEffect(() => {
         const node = contentRef.current
         if (!node) return
