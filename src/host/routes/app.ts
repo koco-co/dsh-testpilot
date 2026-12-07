@@ -687,6 +687,15 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/qa/api/appscripts') {
     const input = appScriptCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const sourceCaseId = input.data.sourceCaseId ?? null
+    let existingCase: TestCase | null = null
+    if (sourceCaseId) {
+      existingCase = (await cases.get(sourceCaseId)) ?? null
+      if (!existingCase) throw new HttpError(404, `来源功能用例不存在：${sourceCaseId}`)
+      if (existingCase.appScriptId && !input.data.rebind) {
+        throw new HttpError(409, `用例 ${sourceCaseId} 已关联 APP 脚本 ${existingCase.appScriptId}，如需改绑请传 rebind=true`)
+      }
+    }
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'app')
     const at = nowIso()
     const item: AppScript = {
@@ -695,10 +704,14 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       platform: input.data.platform ?? 'android',
       description: input.data.description ?? '',
       source: input.data.source ?? '',
+      sourceCaseId,
       lastRunId: null,
       meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
     }
     await tableOf<AppScript>('appscripts').put(id, item)
+    if (existingCase && sourceCaseId) {
+      await cases.put(sourceCaseId, { ...existingCase, appScriptId: id, updatedAt: at })
+    }
     send(res, 201, { ok: true, item })
     return true
   }
@@ -813,7 +826,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         artifactsDir: appArtifactRoot,
         interfaceId: null,
         environmentId: null,
-        sourceCaseId: null,
+        sourceCaseId: existing.sourceCaseId ?? null,
         app: {
           deviceId,
           appiumUrl,

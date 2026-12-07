@@ -467,7 +467,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           : h(
               'table',
               { className: 'qa-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '平台'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
+              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '平台'), h('th', null, '来源用例'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
               h(
                 'tbody',
                 null,
@@ -478,6 +478,13 @@ export function createAppAssetsSection(kit: ClientKit) {
                     h('td', { className: 'qa-mono' }, item.id),
                     h('td', { className: 'qa-ellipsis', title: item.name }, item.name),
                     h('td', null, h('span', { className: 'qa-badge qa-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android')),
+                    h(
+                      'td',
+                      { className: 'qa-mono' },
+                      item.sourceCaseId
+                        ? h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('testsuite', 'cases') }, item.sourceCaseId)
+                        : h('span', { className: 'qa-hint' }, '—'),
+                    ),
                     h('td', { className: 'qa-hint' }, item.description || '—'),
                     h('td', { className: 'qa-mono' }, String(item.source.length)),
                     h('td', { className: 'qa-hint' }, nowText(item.meta.updatedAt)),
@@ -534,7 +541,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       viewing
         ? h(
             Drawer,
-            { title: `${viewing.id} · ${viewing.name}`, subtitle: `${viewing.platform === 'ios' ? 'iOS' : 'Android'} · ${viewing.source.length} 字符`, wide: true, onClose: () => setViewing(null) },
+            { title: `${viewing.id} · ${viewing.name}`, subtitle: `${viewing.platform === 'ios' ? 'iOS' : 'Android'} · ${viewing.source.length} 字符${viewing.sourceCaseId ? ` · 来源用例 ${viewing.sourceCaseId}` : ''}`, wide: true, onClose: () => setViewing(null) },
             h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'qa-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--dsw-alias-bg-layer-1,#fafafa)', border: '0.5px solid var(--dsw-alias-border-l2,#dedede)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
             h('div', { className: 'qa-row' }, h(QaButton, { onClick: () => { void navigator.clipboard?.writeText(viewing.source) } }, '复制脚本'), h(QaButton, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
           )

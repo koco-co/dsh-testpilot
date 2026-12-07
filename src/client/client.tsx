@@ -1126,6 +1126,7 @@ window.__ModuleLoader__.load({
       buildPerfScenarioAiTask,
       buildWebScriptAiTask,
       buildWebScriptFromCaseAiTask,
+      buildAppScriptFromCaseAiTask,
       buildBatchWebScriptsAiTask,
       buildInterfaceAiTask,
       buildScenarioAiTask,
@@ -2017,6 +2018,7 @@ window.__ModuleLoader__.load({
       ReportExportSection,
       buildWebScriptAiTask,
       buildWebScriptFromCaseAiTask,
+      buildAppScriptFromCaseAiTask,
     })
 
     const {
@@ -2093,6 +2095,7 @@ window.__ModuleLoader__.load({
       buildFailureTriageAiTask,
       buildSourceAiTask,
       buildWebScriptFromCaseAiTask,
+      buildAppScriptFromCaseAiTask,
       buildBatchWebScriptsAiTask,
     })
 

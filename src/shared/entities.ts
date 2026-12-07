@@ -129,6 +129,8 @@ export const docSchema = z.object({
   projectId: z.string(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(200_000),
   format: DOC_FORMAT,
@@ -161,6 +163,8 @@ export const testPointSchema = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   category: TP_CATEGORY,
   priority: TP_PRIORITY,
@@ -192,6 +196,8 @@ export const testCaseSchema = z.object({
   caseSpecCoveredFields: z.array(z.enum(CASE_SPEC_FIELD_KEYS)).max(CASE_SPEC_FIELD_KEYS.length).default([]),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   kind: CASE_KIND,
   priority: CASE_PRIORITY,
@@ -221,6 +227,8 @@ export const businessRuleSchema = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(4000).default(''),
   status: z.enum(['draft', 'confirmed']).default('draft'),
@@ -592,6 +600,8 @@ export const defectSchema = z.object({
   runId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   severity: DEFECT_SEVERITY.default('normal'),
   status: DEFECT_STATUS.default('open'),
@@ -842,6 +852,8 @@ export const appScriptSchema = z.object({
   platform: DEVICE_PLATFORM.default('android'),
   description: z.string().max(500).default(''),
   source: z.string().max(200_000).default(''),
+  /** 来源功能用例（CASE-###，#189）。 */
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
   lastRunId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
   meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human') }),
 })
@@ -850,6 +862,8 @@ export const appScriptCreate = z.object({
   platform: DEVICE_PLATFORM.optional(),
   description: z.string().max(500).optional(),
   source: z.string().max(200_000).optional(),
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  rebind: z.boolean().optional(),
 })
 export const appScriptPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -1830,6 +1844,8 @@ export const clarificationSchema = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).default(''),
   status: CLARIFICATION_STATUS.default('open'),
@@ -1840,6 +1856,8 @@ export const clarificationCreate = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  /** 关联的 APP 自动化脚本（APP-###，#189）。 */
+  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).optional(),
 })

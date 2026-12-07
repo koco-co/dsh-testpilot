@@ -578,7 +578,7 @@ const notFound = await api('/qa/api/docs/NOPE')
 expect(notFound.status === 404, '未知文档应 404')
 
 // qa.* tools：工具注册 + 经 HTTP 调回 /qa/api 的闭环
-expect(registeredTools.size === 47, `应有 47 个 qa.* 工具，实际 ${registeredTools.size}`)
+expect(registeredTools.size === 48, `应有 48 个 qa.* 工具，实际 ${registeredTools.size}`)
 // preset-agent：只注入测试模式提示词；6 个测试技能改由 skill-filesystem 在 preset 作用域加载
 const presetMod = await import('../dist/host/preset-agent.js')
 const promptSections = []
@@ -2115,7 +2115,7 @@ expect(
 const health2 = await api('/qa/api/health')
 expect(
   health2.body.version === packageVersion &&
-    health2.body.tools.count === 47 &&
+    health2.body.tools.count === 48 &&
     health2.body.preset.state === 'ok' &&
     health2.body.storage.tables.webScripts >= 1 &&
     health2.body.storage.tables.runs >= 2 &&
@@ -4009,6 +4009,39 @@ expect(capply.status === 200 && Boolean(capply.body.sessionId), '#166 apply 应�
 const crollback = await api(`/qa/api/contracts/imports/${capply.body.sessionId}/rollback`, { method: 'POST' })
 expect(crollback.status === 200 && crollback.body.revertedCount === 1, '#166 回滚应恢复 1 个字段')
 console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.sessionId} preview/apply/rollback=ok`)
+
+// #189：功能用例 <-> APP 自动化脚本双向关联 + qa_create_app_case 工具
+{
+  const appCase = await api('/qa/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'APP 联动验证用例', kind: 'manual', priority: 'P1', steps: ['启动 App', '点击登录'] }),
+  })
+  expect(appCase.status === 201, `#189 创建功能用例失败：${appCase.status}`)
+  const caseId189 = appCase.body.item.id
+  const toolRes189 = await registeredTools.get('qa_create_app_case').execute({
+    name: '联动生成的 APP 脚本',
+    platform: 'android',
+    sourceCaseId: caseId189,
+    source: 'export default async function ({ driver }) { await driver.$("~login").click() }',
+  })
+  const appScriptId1 = toolRes189.item.id
+  expect(toolRes189.item.sourceCaseId === caseId189, '#189 AppScript 应记录 sourceCaseId')
+  const caseAfter1 = (await api('/qa/api/cases')).body.items.find((c) => c.id === caseId189)
+  expect(caseAfter1?.appScriptId === appScriptId1, '#189 TestCase 应回填 appScriptId')
+  const conflict189 = await api('/qa/api/appscripts', {
+    method: 'POST',
+    body: JSON.stringify({ name: '冲突脚本', source: '// conflict', sourceCaseId: caseId189 }),
+  })
+  expect(conflict189.status === 409, `#189 未传 rebind 应 409，实际 ${conflict189.status}`)
+  const rebind189 = await api('/qa/api/appscripts', {
+    method: 'POST',
+    body: JSON.stringify({ name: '改绑脚本', source: '// rebind', sourceCaseId: caseId189, rebind: true }),
+  })
+  expect(rebind189.status === 201 && rebind189.body.item.id !== appScriptId1, '#189 rebind 应创建新脚本')
+  const caseAfter2 = (await api('/qa/api/cases')).body.items.find((c) => c.id === caseId189)
+  expect(caseAfter2?.appScriptId === rebind189.body.item.id, '#189 TestCase 应改绑为新 APP 脚本')
+  console.log(`- #189: link=${appScriptId1} conflict=409 rebind=${rebind189.body.item.id}`)
+}
 
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })

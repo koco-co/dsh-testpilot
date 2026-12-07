@@ -1430,6 +1430,44 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
+      name: 'qa_create_app_case',
+      description: '保存一条新的 APP 自动化 Appium/WebdriverIO 脚本；传入 sourceCaseId 可与功能用例双向关联。',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: '脚本名称' },
+          platform: { type: 'string', enum: ['android', 'ios'], description: '目标平台，默认 android' },
+          description: { type: 'string', description: '测试目标与覆盖路径说明' },
+          source: { type: 'string', description: 'Appium / WebdriverIO 脚本代码' },
+          sourceCaseId: { type: 'string', description: '可选：来源功能用例编号（CASE-###）' },
+          rebind: { type: 'boolean', description: '可选：用例已关联脚本时是否改绑为新脚本' },
+        },
+        required: ['name', 'source'],
+        additionalProperties: false,
+      },
+      output: {
+        schema: okSchema,
+        render: (_args, value) => textView(value),
+      },
+      execute: async (rawArgs) => {
+        const args = asRecord(rawArgs)
+        const sourceCaseId = readOptionalString(args.sourceCaseId)
+        const platform = readOptionalString(args.platform)
+        const body = await request('/qa/api/appscripts', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: readString(args.name, 'name'),
+            platform: platform === 'ios' ? 'ios' : 'android',
+            description: readOptionalString(args.description) ?? '',
+            source: readString(args.source, 'source'),
+            ...(sourceCaseId ? { sourceCaseId } : {}),
+            ...(typeof args.rebind === 'boolean' ? { rebind: args.rebind } : {}),
+          }),
+        })
+        return { ok: true, item: body.item }
+      },
+    },
+    {
       name: 'qa_update_web_case',
       description: '更新已有 Playwright Web 自动化脚本（用于修复失败定位器、补充断言或调整步骤）。',
       parameters: {
@@ -1832,6 +1870,7 @@ export const QA_TOOL_NAMES = [
   'qa_create_perf_scenario',
   'qa_list_web_cases',
   'qa_create_web_case',
+  'qa_create_app_case',
   'qa_update_web_case',
   'qa_run_web_case',
   'qa_list_scenarios',

@@ -32,6 +32,7 @@ export function createCasesSection(kit: ClientKit) {
     qaConfirm,
     startTestModeAiTask,
     buildWebScriptFromCaseAiTask,
+    buildAppScriptFromCaseAiTask,
     buildBatchWebScriptsAiTask,
     navigateWorkbench,
     nowText,
@@ -69,8 +70,16 @@ export function createCasesSection(kit: ClientKit) {
       () => call('/qa/api/webscripts?limit=200'),
       [],
     )
+    const appScripts = useLoad<{ items: Array<{ id: string; name: string; sourceCaseId?: string | null; lastRunId?: string | null }> }>(
+      () => call('/qa/api/appscripts'),
+      [],
+    )
     const webRuns = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; sourceCaseId?: string | null; request?: { url?: string } }> }>(
       () => call('/qa/api/runs?kind=web&limit=200'),
+      [],
+    )
+    const appRuns = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; sourceCaseId?: string | null }> }>(
+      () => call('/qa/api/runs?kind=app&limit=200'),
       [],
     )
     const detailRuns = useLoad<{ items: Array<{ id: string; kind: string; status: string; startedAt: string; durationMs?: number }> }>(
@@ -140,12 +149,20 @@ export function createCasesSection(kit: ClientKit) {
     }
 
     const scriptById = new Map((webScripts.data?.items ?? []).map((s) => [s.id, s]))
+    const appScriptById = new Map((appScripts.data?.items ?? []).map((s) => [s.id, s]))
     const latestRunByCase = new Map<string, { id: string; status: string; startedAt: string }>()
     for (const r of webRuns.data?.items ?? []) {
       const cid = r.sourceCaseId
       if (!cid) continue
       const prev = latestRunByCase.get(cid)
       if (!prev || r.startedAt > prev.startedAt) latestRunByCase.set(cid, r)
+    }
+    const latestAppRunByCase = new Map<string, { id: string; status: string; startedAt: string }>()
+    for (const r of appRuns.data?.items ?? []) {
+      const cid = r.sourceCaseId
+      if (!cid) continue
+      const prev = latestAppRunByCase.get(cid)
+      if (!prev || r.startedAt > prev.startedAt) latestAppRunByCase.set(cid, r)
     }
 
     const generateWebForCase = async (item: CaseItem): Promise<void> => {
@@ -159,6 +176,19 @@ export function createCasesSection(kit: ClientKit) {
         if (!ok) return
       }
       await startTestModeAiTask(buildWebScriptFromCaseAiTask({ ...item, rebind }))
+    }
+
+    const generateAppForCase = async (item: CaseItem): Promise<void> => {
+      if (item.status !== 'confirmed') return
+      const rebind = Boolean(item.appScriptId)
+      if (rebind) {
+        const ok = await qaConfirm(
+          `用例 ${item.id} 已关联 APP 脚本 ${item.appScriptId}。重新生成将创建新脚本并改绑，旧脚本与历史运行记录保留。继续吗？`,
+          { title: '重新生成 APP 自动化脚本', confirmLabel: '继续生成' },
+        )
+        if (!ok) return
+      }
+      await startTestModeAiTask(buildAppScriptFromCaseAiTask({ ...item, rebind }))
     }
 
     const rawItems = list.data?.items ?? []
@@ -211,6 +241,7 @@ export function createCasesSection(kit: ClientKit) {
     )
     const detailCase = detailCaseId ? rawItems.find((c) => c.id === detailCaseId) ?? null : null
     const detailScript = detailCase?.webScriptId ? scriptById.get(detailCase.webScriptId) ?? null : null
+    const detailAppScript = detailCase?.appScriptId ? appScriptById.get(detailCase.appScriptId) ?? null : null
     return h(
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
@@ -301,14 +332,30 @@ export function createCasesSection(kit: ClientKit) {
                     h(
                       'td',
                       null,
-                      item.webScriptId
+                      item.webScriptId || item.appScriptId
                         ? h(
                             'div',
-                            { className: 'qa-hint' },
-                            `Web · ${item.webScriptId}`,
-                            latestRunByCase.get(item.id)
-                              ? ` · ${runStatusLabel(latestRunByCase.get(item.id)!.status)}`
-                              : '',
+                            { className: 'qa-stack', style: { gap: 2 } },
+                            item.webScriptId
+                              ? h(
+                                  'div',
+                                  { className: 'qa-hint' },
+                                  `Web · ${item.webScriptId}`,
+                                  latestRunByCase.get(item.id)
+                                    ? ` · ${runStatusLabel(latestRunByCase.get(item.id)!.status)}`
+                                    : '',
+                                )
+                              : null,
+                            item.appScriptId
+                              ? h(
+                                  'div',
+                                  { className: 'qa-hint' },
+                                  `APP · ${item.appScriptId}`,
+                                  latestAppRunByCase.get(item.id)
+                                    ? ` · ${runStatusLabel(latestAppRunByCase.get(item.id)!.status)}`
+                                    : '',
+                                )
+                              : null,
                           )
                         : h('span', { className: 'qa-hint' }, '未关联'),
                     ),
@@ -330,7 +377,18 @@ export function createCasesSection(kit: ClientKit) {
                             title: item.status !== 'confirmed' ? '先确认用例' : '生成 Web 自动化脚本',
                             onClick: () => { void generateWebForCase(item) },
                           },
-                          item.webScriptId ? '重新生成' : '生成 Web',
+                          item.webScriptId ? '重新生成 Web' : '生成 Web',
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'qa-btn qa-btn-sm',
+                            disabled: item.status !== 'confirmed',
+                            title: item.status !== 'confirmed' ? '先确认用例' : '生成 APP 自动化脚本',
+                            onClick: () => { void generateAppForCase(item) },
+                          },
+                          item.appScriptId ? '重新生成 APP' : '生成 APP',
                         ),
                       ),
                     ),
@@ -375,11 +433,24 @@ export function createCasesSection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'qa-row' },
-                      h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('web', 'cases') }, '查看脚本'),
-                      h(QaButton, { size: 'sm', disabled: detailCase.status !== 'confirmed', onClick: () => { void generateWebForCase(detailCase) } }, '重新生成'),
+                      h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('web', 'cases') }, '查看 Web 脚本'),
+                      h(QaButton, { size: 'sm', disabled: detailCase.status !== 'confirmed', onClick: () => { void generateWebForCase(detailCase) } }, '重新生成 Web'),
                     ),
                   )
                 : h('div', { className: 'qa-hint' }, '尚未关联 Web 自动化脚本。'),
+              detailCase.appScriptId
+                ? h(
+                    'div',
+                    { className: 'qa-stack', style: { marginTop: 8 } },
+                    h('dl', { className: 'qa-kv' }, h(Kv, { label: 'APP 脚本' }, `${detailCase.appScriptId}${detailAppScript ? ` · ${detailAppScript.name}` : ''}`)),
+                    h(
+                      'div',
+                      { className: 'qa-row' },
+                      h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, '查看 APP 脚本'),
+                      h(QaButton, { size: 'sm', disabled: detailCase.status !== 'confirmed', onClick: () => { void generateAppForCase(detailCase) } }, '重新生成 APP'),
+                    ),
+                  )
+                : h('div', { className: 'qa-hint', style: { marginTop: 6 } }, '尚未关联 APP 自动化脚本。'),
             ),
             h(
               DrawerSection,
