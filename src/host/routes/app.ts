@@ -853,7 +853,13 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         },
         request: { method: 'POST', url: `app://${existing.id}`, headers: {}, body: null },
         response: null,
-        assertions: [],
+        assertions: (outcome.assertions ?? []).slice(0, 30).map((a) => ({
+          type: 'exists' as const,
+          expected: a.expected,
+          actual: a.actual,
+          ok: a.passed,
+          message: a.message,
+        })),
         extracted: {},
         steps: outcome.steps.map((step, index) => ({
           index,

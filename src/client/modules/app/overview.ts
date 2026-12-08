@@ -174,9 +174,10 @@ export function createAppOverviewSection(kit: ClientKit) {
           : h(
               'table',
               { className: 'qa-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(QaInfoTip, { text: '接入 Appium 执行能力后，这里将显示每次运行的通过或失败状态；未执行前显示 —。' })))),
+              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(QaInfoTip, { text: '显示每个 APP 脚本最近一次运行的通过或失败状态；未执行时显示「未执行」。' })))),
               h('tbody', null, scriptItems.map((script) => {
                 const inSuites = suiteItems.filter((suite) => suite.appScriptIds.includes(script.id)).map((suite) => suite.id)
+                const latestRun = runItems.find((r) => r.request?.url === `app://${script.id}`) ?? null
                 return h(
                   'tr',
                   { key: script.id },
@@ -184,7 +185,18 @@ export function createAppOverviewSection(kit: ClientKit) {
                   h('td', { className: 'qa-ellipsis', title: script.name }, script.name),
                   h('td', null, script.platform === 'ios' ? 'iOS' : 'Android'),
                   h('td', { className: 'qa-hint' }, inSuites.join('、') || '—'),
-                  h('td', { className: 'qa-hint' }, '—'),
+                  h(
+                    'td',
+                    null,
+                    latestRun
+                      ? h(
+                          'div',
+                          { className: 'qa-row', style: { gap: 6, alignItems: 'center' } },
+                          h(Badge, { status: latestRun.status }),
+                          h('button', { type: 'button', className: 'qa-link qa-mono', onClick: () => setOpenRunId(latestRun.id) }, latestRun.id),
+                        )
+                      : h('span', { className: 'qa-hint' }, '未执行'),
+                  ),
                 )
               })),
             ),

@@ -29,9 +29,18 @@ export interface AppStepResult {
   error: string | null
 }
 
+export interface AppAssertionResult {
+  type: string
+  expected?: unknown
+  actual?: unknown
+  passed: boolean
+  message: string
+}
+
 export interface AppRunnerResult {
   status: 'passed' | 'failed' | 'error'
   steps: AppStepResult[]
+  assertions: AppAssertionResult[]
   error: string | null
   artifacts: string[]
   durationMs: number
@@ -232,6 +241,7 @@ export function loadSandboxedAppScript(source: string): (api: unknown) => Promis
 async function runJob(job: AppRunnerJob): Promise<AppRunnerResult> {
   const startedAt = Date.now()
   const steps: AppStepResult[] = []
+  const assertions: AppAssertionResult[] = []
   const artifacts: string[] = []
   const secretValues = Object.values(job.variables ?? {}).filter((v) => typeof v === 'string' && v.length > 0)
   ensureDir(job.outDir)
@@ -275,13 +285,19 @@ async function runJob(job: AppRunnerJob): Promise<AppRunnerResult> {
       }
     }
     const assert = Object.assign((cond: unknown, msg = '断言失败'): void => {
-      if (!cond) throw new Error(msg)
+      const passed = Boolean(cond)
+      assertions.push({ type: 'ok', expected: true, actual: passed, passed, message: msg })
+      if (!passed) throw new Error(msg)
     }, {
       ok: (cond: unknown, msg = '断言失败'): void => {
-        if (!cond) throw new Error(msg)
+        const passed = Boolean(cond)
+        assertions.push({ type: 'ok', expected: true, actual: passed, passed, message: msg })
+        if (!passed) throw new Error(msg)
       },
       equal: (actual: unknown, expected: unknown, msg = '断言失败'): void => {
-        if (actual !== expected) throw new Error(`${msg}：期望 ${String(expected)}，实际 ${String(actual)}`)
+        const passed = actual === expected
+        assertions.push({ type: 'equal', expected, actual, passed, message: msg })
+        if (!passed) throw new Error(`${msg}：期望 ${String(expected)}，实际 ${String(actual)}`)
       },
     })
 
@@ -332,6 +348,7 @@ async function runJob(job: AppRunnerJob): Promise<AppRunnerResult> {
   return {
     status,
     steps,
+    assertions,
     error: topError,
     artifacts,
     durationMs: Date.now() - startedAt,

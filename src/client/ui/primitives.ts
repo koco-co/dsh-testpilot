@@ -192,7 +192,10 @@ export function createUiPrimitives(deps: {
     const [focusIdx, setFocusIdx] = useState(-1)
     const wrapRef = React.useRef<HTMLDivElement | null>(null)
     const currentValue = props.value !== undefined ? String(props.value) : props.defaultValue !== undefined ? String(props.defaultValue) : ''
-    const selected = options.find((opt) => opt.value === currentValue) ?? options[0] ?? null
+    const selected =
+      options.find((opt) => opt.value === currentValue) ??
+      (props.value === undefined && props.defaultValue === undefined ? options[0] : null) ??
+      null
 
     const showSearch = props.searchable ?? options.length > 8
     const keyword = query.trim().toLowerCase()

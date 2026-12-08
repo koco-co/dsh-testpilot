@@ -283,13 +283,14 @@ export function createRunDrawerSection(kit: ClientKit) {
     const runSteps = run?.steps ?? []
     const stepAssertions = runSteps.flatMap((step) => (step.assertions ?? []).map((assertion) => ({ ...assertion, message: `[${step.nodeId}] ${assertion.message ?? ''}` })))
     const allAssertions = (run?.assertions ?? []).length > 0 ? run?.assertions ?? [] : stepAssertions
-    const kindLabel = run?.kind === 'scenario' ? '节点流' : run?.kind === 'web' ? 'Web 用例' : run?.kind === 'perf' ? '性能压测' : '接口调试'
+    const kindLabel = run?.kind === 'scenario' ? '节点流' : run?.kind === 'web' ? 'Web 用例' : run?.kind === 'app' ? 'APP 用例' : run?.kind === 'perf' ? '性能压测' : '接口调试'
+    const appScriptId = run?.kind === 'app' ? run.request.url.replace(/^app:\/\//, '') : ''
     const token = getCachedToken() ?? ''
     return h(
       Drawer,
       {
         title: run ? `运行详情 ${run.id}` : `运行详情 ${props.runId}`,
-        subtitle: run ? `${run.request.method} ${run.request.url}` : undefined,
+        subtitle: run ? (run.kind === 'app' ? `APP 脚本 · ${appScriptId}` : `${run.request.method} ${run.request.url}`) : undefined,
         wide: true,
         headerExtra: run ? h(Badge, { status: run.status }) : null,
         onClose: props.onClose,
@@ -302,16 +303,23 @@ export function createRunDrawerSection(kit: ClientKit) {
             null,
             h(
               DrawerSection,
-              { title: '请求信息' },
-              h(
-                'dl',
-                { className: 'qa-kv' },
-                h(Kv, { label: '类型' }, kindLabel),
-                h(Kv, { label: '方法' }, h('span', { className: 'qa-mono' }, run.request.method)),
-                h(Kv, { label: '请求地址' }, h('span', { className: 'qa-mono qa-break' }, run.request.url)),
-                h(Kv, { label: '请求头' }, h('pre', { className: 'qa-code' }, JSON.stringify(run.request.headers ?? {}, null, 2))),
-                h(Kv, { label: '请求体' }, run.request.body ? h('pre', { className: 'qa-code' }, run.request.body) : '无'),
-              ),
+              { title: run.kind === 'app' ? '执行概览' : '请求信息' },
+              run.kind === 'app'
+                ? h(
+                    'dl',
+                    { className: 'qa-kv' },
+                    h(Kv, { label: '类型' }, kindLabel),
+                    h(Kv, { label: '目标脚本' }, h('span', { className: 'qa-mono' }, appScriptId)),
+                  )
+                : h(
+                    'dl',
+                    { className: 'qa-kv' },
+                    h(Kv, { label: '类型' }, kindLabel),
+                    h(Kv, { label: '方法' }, h('span', { className: 'qa-mono' }, run.request.method)),
+                    h(Kv, { label: '请求地址' }, h('span', { className: 'qa-mono qa-break' }, run.request.url)),
+                    h(Kv, { label: '请求头' }, h('pre', { className: 'qa-code' }, JSON.stringify(run.request.headers ?? {}, null, 2))),
+                    h(Kv, { label: '请求体' }, run.request.body ? h('pre', { className: 'qa-code' }, run.request.body) : '无'),
+                  ),
             ),
             runSteps.length > 0
               ? h(
@@ -330,7 +338,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                           { key: `${step.index}-${step.nodeId}` },
                           h('td', { className: 'qa-mono' }, step.nodeId),
                           h('td', null, step.name),
-                          h('td', null, step.kind === 'web' ? 'Web 动作' : step.kind === 'wait' ? '等待' : '接口调用'),
+                          h('td', null, step.kind === 'web' ? 'Web 动作' : step.kind === 'app' ? 'APP 动作' : step.kind === 'wait' ? '等待' : '接口调用'),
                           h('td', null, h(Badge, { status: step.status })),
                           h('td', { className: 'qa-mono' }, step.statusCode === null ? '—' : String(step.statusCode)),
                           h('td', { className: 'qa-mono' }, `${step.ms}ms`),

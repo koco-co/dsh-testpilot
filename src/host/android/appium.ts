@@ -12,7 +12,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { artifactsRoot, pluginRoot, prepareArtifactDir } from '../web.js'
-import type { AppRunnerResult, AppStepResult } from '../../runner/app-runner.js'
+import type { AppAssertionResult, AppRunnerResult, AppStepResult } from '../../runner/app-runner.js'
 
 export interface AppiumInstallJob {
   status: 'idle' | 'installing' | 'ready' | 'error'
@@ -306,6 +306,7 @@ export interface RunAppOptions {
 export interface AppOutcome {
   status: 'passed' | 'failed' | 'error'
   steps: AppStepResult[]
+  assertions: AppAssertionResult[]
   error: string | null
   artifacts: string[]
   durationMs: number
@@ -358,6 +359,7 @@ export async function runAppScriptProcess(options: RunAppOptions): Promise<AppOu
     return {
       status: 'error',
       steps: [],
+      assertions: [],
       error: `缺少 APP 执行器产物 ${resolve(runner)}，请先执行 pnpm build`,
       artifacts: [],
       durationMs: Date.now() - startedAt,
@@ -380,6 +382,7 @@ export async function runAppScriptProcess(options: RunAppOptions): Promise<AppOu
       return {
         status: 'error',
         steps: [],
+        assertions: [],
         error: `APP 执行器未写出 result.json（退出码 ${exit.exitCode ?? 'unknown'}）${stderr ? `：${stderr}` : ''}`,
         artifacts: [],
         durationMs: Date.now() - startedAt,
@@ -390,6 +393,7 @@ export async function runAppScriptProcess(options: RunAppOptions): Promise<AppOu
     return {
       status: parsed.status,
       steps: parsed.steps ?? [],
+      assertions: parsed.assertions ?? [],
       error: parsed.error ?? null,
       artifacts,
       durationMs: parsed.durationMs ?? Date.now() - startedAt,
