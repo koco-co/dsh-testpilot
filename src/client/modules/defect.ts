@@ -595,9 +595,7 @@ export function createDefectModule(kit: ClientKit) {
                 QaTableFrame,
                 {
                   tableId: 'defect-list',
-                  className: 'qa-table',
-                  // 缺陷列表每一列都参与分派与复验判断，窄屏不折叠，只保留首列吸附与横向滚动。
-                  noFold: true,
+                  className: 'qa-table qa-table-fixed qa-table-cols-fixed',
                   sort,
                   onSortChange: setSort,
                   columns: [
@@ -605,10 +603,10 @@ export function createDefectModule(kit: ClientKit) {
                     { label: '标题', width: '26%', sortable: true, sortKey: 'title' },
                     { label: '严重级', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'severity' },
                     { label: '状态', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
-                    { label: '指派', width: '10%', sortable: true, sortKey: 'assignee' },
-                    { label: '关联运行', width: '11%', compact: true, align: 'center' },
-                    { label: '更新时间', width: '14%', compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
-                    { label: '操作', width: '11%', align: 'center' },
+                    { label: '指派', width: '10%', optional: true, sortable: true, sortKey: 'assignee' },
+                    { label: '关联运行', width: '11%', optional: true, compact: true, align: 'center' },
+                    { label: '更新时间', width: '14%', optional: true, compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
+                    { label: '操作', width: '12%', align: 'center' },
                   ],
                 },
                 h(
@@ -619,7 +617,7 @@ export function createDefectModule(kit: ClientKit) {
                       'tr',
                       { key: item.id },
                       h('td', { className: 'qa-mono qa-defect-id' }, item.id),
-                      h('td', null, item.title),
+                      h('td', { className: 'qa-col-title' }, h('div', { className: 'qa-clamp-2', title: item.title }, item.title)),
                       h('td', null, h(DefectSeverityBadge, { severity: item.severity })),
                       h('td', null, h(DefectStatusBadge, { status: item.status })),
                       h('td', null, item.assignee || '未指派'),

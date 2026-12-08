@@ -176,7 +176,7 @@ export function createDbSchemaPage(kit: ClientKit) {
     return h(
       'div',
       { className: 'qa-stack' },
-      h(ErrorBanner, { error: connections.error ?? tables.error ?? detail.error }),
+      h(ErrorBanner, { error: connections.error ?? detail.error }),
       h(
         'div',
         { className: 'qa-toolbar' },
@@ -212,6 +212,17 @@ export function createDbSchemaPage(kit: ClientKit) {
             hint: '请先在「数据库连接」新建 MySQL / PostgreSQL / SQLite 连接。',
             action: h(QaButton, { variant: 'primary', onClick: () => navigateWorkbench('db', 'connections') }, '去配置连接'),
           })
+        : tables.error
+          ? h(Empty, {
+              text: '无法读取数据库表结构',
+              hint: tables.error,
+              action: h(
+                'div',
+                { className: 'qa-row', style: { gap: 8 } },
+                h(QaButton, { variant: 'primary', onClick: () => { tables.reload(); detail.reload() } }, '重试'),
+                h(QaButton, { onClick: () => navigateWorkbench('db', 'connections') }, '检查连接'),
+              ),
+            })
         : h(
             'div',
             { className: 'qa-db-explorer' },

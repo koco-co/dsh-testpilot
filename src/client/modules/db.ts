@@ -35,6 +35,7 @@ export function createDbModule(kit: ClientKit) {
     QaInfoTip,
     QaNavButton,
     QaRowActions,
+    QaTableFrame,
     PageHead,
     ErrorBanner,
     Drawer,
@@ -215,64 +216,59 @@ export function createDbModule(kit: ClientKit) {
                   : h(QaButton, { onClick: () => { setQuery(''); setFilterConnection('') } }, '清空筛选'),
             })
           : h(
-              'div',
-              { style: { overflowX: 'auto' } },
+              QaTableFrame,
+              {
+                className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                tableId: 'db-shared-sql',
+                columns: [
+                  { label: '编号', width: '11%', compact: true },
+                  { label: '名称', width: '31%' },
+                  { label: '适用连接', width: '18%', optional: true },
+                  { label: '参数', width: '12%', optional: true },
+                  { label: '更新时间', width: '12%', optional: true, compact: true, align: 'right' },
+                  { label: '操作', width: '16%', align: 'center' },
+                ],
+              },
               h(
-                'table',
-                { className: 'qa-table' },
-                h(
-                  'thead',
-                  null,
-                  h(
+                'tbody',
+                null,
+                visible.map((item) => {
+                  const paramNames = sqlParamNames(item.sql)
+                  const connection = item.connectionId ? connectionsById.get(item.connectionId) : undefined
+                  return h(
                     'tr',
-                    null,
-                    h('th', null, '编号'),
-                    h('th', null, '名称'),
-                    h('th', null, '适用连接'),
-                    h('th', null, '参数'),
-                    h('th', null, '更新时间'),
-                    h('th', null, '操作'),
-                  ),
-                ),
-                h(
-                  'tbody',
-                  null,
-                  visible.map((item) => {
-                    const paramNames = sqlParamNames(item.sql)
-                    const connection = item.connectionId ? connectionsById.get(item.connectionId) : undefined
-                    return h(
-                      'tr',
-                      { key: item.id },
-                      h('td', { className: 'qa-nowrap qa-mono' }, item.id),
-                      h(
-                        'td',
-                        { className: 'qa-col-title' },
-                        h('div', { className: 'qa-ellipsis', title: item.name }, item.name),
-                        h('div', { className: 'qa-hint qa-ellipsis', title: item.sql }, item.description || item.sql.slice(0, 90)),
-                      ),
-                      h('td', { className: 'qa-nowrap' }, connection ? `${connection.id} · ${connection.name}` : h('span', { className: 'qa-hint' }, '未绑定')),
-                      h(
-                        'td',
-                        null,
-                        paramNames.length === 0
-                          ? h('span', { className: 'qa-hint' }, '—')
-                          : paramNames.map((name) => h('span', { key: name, className: 'qa-tag' }, `{{${name}}}`)),
-                      ),
-                      h('td', { className: 'qa-nowrap qa-hint' }, nowText(item.meta.updatedAt)),
-                      h(
-                        'td',
-                        { className: 'qa-nowrap' },
-                        h(
-                          'div',
-                          { className: 'qa-table-actions' },
-                          h(QaButton, { size: 'sm', onClick: () => run(item), title: item.connectionId ? '在 SQL 查询页带参运行' : '先编辑并绑定数据库连接' }, '运行'),
-                          h(QaButton, { size: 'sm', onClick: () => openEdit(item) }, '编辑'),
-                          h(QaButton, { size: 'sm', variant: 'danger', onClick: () => { void remove(item) } }, '删除'),
-                        ),
-                      ),
-                    )
-                  }),
-                ),
+                    { key: item.id },
+                    h('td', { className: 'qa-nowrap qa-mono' }, item.id),
+                    h(
+                      'td',
+                      { className: 'qa-col-title' },
+                      h('div', { className: 'qa-ellipsis', title: item.name }, item.name),
+                      h('div', { className: 'qa-hint qa-ellipsis', title: item.sql }, item.description || item.sql.slice(0, 90)),
+                    ),
+                    h('td', { className: 'qa-nowrap qa-ellipsis' }, connection ? `${connection.id} · ${connection.name}` : h('span', { className: 'qa-hint' }, '未绑定')),
+                    h(
+                      'td',
+                      null,
+                      paramNames.length === 0
+                        ? h('span', { className: 'qa-hint' }, '—')
+                        : paramNames.map((name) => h('span', { key: name, className: 'qa-tag' }, `{{${name}}}`)),
+                    ),
+                    h('td', { className: 'qa-nowrap qa-hint' }, nowText(item.meta.updatedAt)),
+                    h(
+                      'td',
+                      { className: 'qa-table-actions' },
+                      h(QaRowActions, {
+                        direct: [
+                          { label: '运行', onClick: () => run(item), title: item.connectionId ? '在 SQL 查询页带参运行' : '先编辑并绑定数据库连接' },
+                          { label: '编辑', onClick: () => openEdit(item) },
+                        ],
+                        overflow: [
+                          { label: '删除', danger: true, onClick: () => { void remove(item) } },
+                        ],
+                      }),
+                    ),
+                  )
+                }),
               ),
             ),
       ),
@@ -582,13 +578,19 @@ export function createDbModule(kit: ClientKit) {
                 hint: allItems.length === 0 ? '点击右上角「新建连接」，按测试环境配置 MySQL / PostgreSQL / SQLite 连接。' : '换个关键词或清除类型筛选试试。',
               })
             : h(
-                'table',
-                { className: 'qa-table' },
-                h(
-                  'thead',
-                  null,
-                  h('tr', null, h('th', null, '连接别名'), h('th', null, '类型'), h('th', null, '所属环境'), h('th', null, '连接目标'), h('th', null, '备注'), h('th', null, '操作')),
-                ),
+                QaTableFrame,
+                {
+                  className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                  tableId: 'db-connections',
+                  columns: [
+                    { label: '连接别名', width: '24%' },
+                    { label: '类型', width: '12%', compact: true, align: 'center' },
+                    { label: '所属环境', width: '14%', optional: true },
+                    { label: '连接目标', width: '22%', optional: true },
+                    { label: '备注', width: '12%', optional: true },
+                    { label: '操作', width: '16%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,
@@ -596,11 +598,11 @@ export function createDbModule(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', null, h('strong', null, item.name), h('div', { className: 'qa-mono', style: { fontSize: 11 } }, item.id)),
-                      h('td', null, h('span', { className: 'qa-badge qa-badge-confirmed' }, kindLabel(item.kind))),
-                      h('td', null, item.environmentId ? envNameMap.get(item.environmentId) ?? item.environmentId : '默认环境'),
+                      h('td', { className: 'qa-col-title' }, h('strong', { className: 'qa-ellipsis', style: { display: 'block' }, title: item.name }, item.name), h('div', { className: 'qa-mono', style: { fontSize: 11 } }, item.id)),
+                      h('td', { className: 'qa-nowrap' }, h('span', { className: 'qa-badge qa-badge-confirmed' }, kindLabel(item.kind))),
+                      h('td', { className: 'qa-ellipsis' }, item.environmentId ? envNameMap.get(item.environmentId) ?? item.environmentId : '默认环境'),
                       h('td', { className: 'qa-mono qa-ellipsis', title: connectionSummary(item) }, connectionSummary(item)),
-                      h('td', null, item.note || '—'),
+                      h('td', { className: 'qa-ellipsis' }, item.note || '—'),
                       h(
                         'td',
                         { className: 'qa-table-actions' },
