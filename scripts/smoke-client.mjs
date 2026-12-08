@@ -763,7 +763,7 @@ assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined va
 // v1.2 模块资产页：测试规范 / 业务流程 / 夹具 / 套件 / 计划
 const pageCases = [
   ['api', 'standards', ['测试规范', '断言约定', '命名与结构']],
-  ['api', 'business-flows', ['业务流程', '由「测试用例 → 节点流」自动汇总']],
+  ['api', 'business-flows', ['业务流程', '由「测试用例」→「节点流」自动汇总']],
   ['api', 'fixtures', ['测试夹具', '新建夹具']],
   ['api', 'suites', ['测试套件', '新建套件']],
   ['api', 'plans', ['执行计划', '新建计划', '下次执行', '绑定节点流套件或 Web 套件与执行环境']],

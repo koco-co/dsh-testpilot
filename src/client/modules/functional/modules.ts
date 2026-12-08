@@ -672,7 +672,7 @@ export function createModulesSection(kit: ClientKit) {
             : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有测试用例', hint: '新建一条把功能模块、优先级与步骤记下来，评审通过后即可纳入执行。', action: h(QaButton, { variant: 'primary', onClick: () => setFormOpen(true) }, '新建用例') })
+          ? h(Empty, { text: '还没有测试用例', hint: '新建一条把功能模块、优先级与步骤记下来，评审通过后即可纳入执行。', action: h(QaButton, { onClick: () => setFormOpen(true) }, '新建用例') })
           : filtered.length === 0
             ? h(Empty, { text: '没有匹配的用例，试试调整筛选条件。' })
             : h(

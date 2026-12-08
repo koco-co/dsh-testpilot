@@ -1114,7 +1114,7 @@ export function createPerfModule(kit: ClientKit) {
         { className: 'qa-panel' },
         h('div', { className: 'qa-panel-head' }, h('h3', null, '压测计划'), h('span', { className: 'qa-hint' }, items.length + ' 个计划')),
         items.length === 0
-          ? h(Empty, { text: '还没有压测计划', hint: '把常用压测场景按 cron 定时执行，例如每个工作日 9 点跑一次基线压测。', action: h(QaButton, { variant: 'primary', onClick: openCreate }, '新建计划') })
+          ? h(Empty, { text: '还没有压测计划', hint: '把常用压测场景按 cron 定时执行，例如每个工作日 9 点跑一次基线压测。', action: h(QaButton, { onClick: openCreate }, '新建计划') })
           : h(
               'table',
               { className: 'qa-table' },
@@ -1989,9 +1989,11 @@ export function createPerfModule(kit: ClientKit) {
                 }),
                 fieldErrors.expr ? h('div', { className: 'qa-field-err' }, fieldErrors.expr) : null,
               ),
-              h('div', { className: 'qa-row' },
+              h(Field, { label: '面板名称（保存时默认取表达式）' },
+                h('input', { className: 'qa-input', placeholder: '输入面板名称…', value: panelName, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPanelName(event.target.value), style: { maxWidth: 320 } }),
+              ),
+              h('div', { className: 'qa-row', style: { gap: 8 } },
                 h(QaButton, { variant: 'primary', onClick: () => { if (selected) void runQuery(selected) }, disabled: busy }, busy ? '查询中…' : '运行查询'),
-                h('input', { className: 'qa-input', placeholder: '面板名称（默认取表达式）', value: panelName, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPanelName(event.target.value), style: { maxWidth: 260 } }),
                 h(QaButton, { onClick: () => { void savePanel() }, disabled: busy || !result }, '保存为面板'),
               ),
             ),

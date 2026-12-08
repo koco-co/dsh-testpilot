@@ -44,7 +44,7 @@ export function createAutomationSection(kit: ClientKit) {
           'div',
           { className: 'qa-panel-head' },
           h('h3', null, `业务流程（${items.length}）`),
-          h('span', { className: 'qa-hint' }, '由「测试用例 → 节点流」自动汇总，编辑请到节点流页面'),
+          h('span', { className: 'qa-hint' }, '由「测试用例」→「节点流」自动汇总，编辑请到节点流页面'),
         ),
         items.length === 0
           ? h(Empty, { text: '还没有业务流程', hint: '先在「测试用例」创建节点流（选择接口 + 断言），保存后会自动汇总到这里。', action: h(QaNavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })

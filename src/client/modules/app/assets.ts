@@ -749,7 +749,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             ? h(Empty, {
                 text: '还没有 APP 公共流程',
                 hint: '把登录、加购、下单等可复用的步骤片段登记为公共流程。',
-                action: h(QaButton, { variant: 'primary', onClick: openCreate }, '新建公共流程'),
+                action: h(QaButton, { onClick: openCreate }, '新建公共流程'),
               })
             : h(
                 'table',

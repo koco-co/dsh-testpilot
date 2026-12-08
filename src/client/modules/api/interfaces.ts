@@ -616,7 +616,7 @@ export function createInterfacesSection(kit: ClientKit) {
             h('option', { value: '' }, '全部来源'),
             sources.map((source) => h('option', { key: source, value: source }, SOURCE_LABEL[source] ?? source)),
           ),
-          hasFilter ? h('button', { className: 'qa-btn', onClick: resetFilters }, '清空筛选') : null,
+          hasFilter ? h('button', { className: 'qa-btn', onClick: resetFilters }, '重置列筛选') : null,
         ),
         items.length === 0
           ? h(Empty, {
@@ -625,12 +625,15 @@ export function createInterfacesSection(kit: ClientKit) {
               action: h(
                 'div',
                 { className: 'qa-row', style: { justifyContent: 'center', gap: 8 } },
-                h(QaButton, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建接口'),
+                h(QaButton, { onClick: () => setCreateOpen(true) }, '新建接口'),
                 h(QaButton, { onClick: () => setShowImport(true) }, '导入接口'),
               ),
             })
           : filtered.length === 0
-            ? h(Empty, { text: '没有匹配的接口，试试调整搜索或筛选条件。' })
+            ? h(Empty, {
+                text: '没有匹配的接口，试试调整搜索或筛选条件。',
+                action: h(QaButton, { onClick: () => { resetFilters(); setConditions([]); setSort(null) } }, '清除搜索与筛选'),
+              })
             : h(
                 QaTableFrame,
                 {
