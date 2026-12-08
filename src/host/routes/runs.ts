@@ -148,6 +148,7 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { domainSpec } from "../domain.js"
+import { redactSessionId } from "../../shared/redact.js"
 import { redactText, sanitizeRun } from "../redact.js"
 import { artifactsRoot, resolveArtifact } from "../web.js"
 import { cronNext } from "../core/cron.js"
@@ -514,7 +515,14 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       const rows: Record<string, unknown> = {}
       let count = 0
       for await (const [key, value] of table.entries()) {
-        rows[key] = value as Record<string, unknown>
+        if (name === 'runs' && value && typeof value === 'object') {
+          rows[key] = sanitizeRun(value as unknown as Run) as unknown as Record<string, unknown>
+        } else if (name === 'aiinvocations' && value && typeof value === 'object') {
+          const rec = value as Record<string, unknown>
+          rows[key] = { ...rec, sessionId: redactSessionId(typeof rec.sessionId === 'string' ? rec.sessionId : '') }
+        } else {
+          rows[key] = value as Record<string, unknown>
+        }
         count += 1
       }
       tables[name] = rows
@@ -1223,9 +1231,9 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     }
     await invTable.put(id, inv)
     if (raw?.isWrite === true) {
-      await writeAudit('ai.tool_write', inv.toolName ?? inv.route ?? id, `session=${inv.sessionId || 'unknown'} status=${inv.status}`).catch(() => undefined)
+      await writeAudit('ai.tool_write', inv.toolName ?? inv.route ?? id, `session=${redactSessionId(inv.sessionId) || 'unknown'} status=${inv.status}`).catch(() => undefined)
     }
-    send(res, 201, { ok: true, item: inv })
+    send(res, 201, { ok: true, item: { ...inv, sessionId: redactSessionId(inv.sessionId) } })
     return true
   }
 
@@ -1239,6 +1247,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       .filter((item) => !statusFilter || item.status === statusFilter)
       .filter((item) => !sourceFilter || item.source === sourceFilter)
       .sort((a, b) => b.at.localeCompare(a.at))
+      .map((item) => ({ ...item, sessionId: redactSessionId(item.sessionId) }))
     send(res, 200, { ok: true, ...paginateItems(items, url.searchParams, 50, 200) })
     return true
   }

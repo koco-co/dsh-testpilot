@@ -105,6 +105,19 @@ export function createDataSection(kit: ClientKit) {
         setBusy(false)
       }
     }
+    async function sanitizeTraces(): Promise<void> {
+      setBusy(true)
+      setLocalError(null)
+      setMessage(null)
+      try {
+        const res = (await call('/qa/api/artifacts/sanitize-traces', { method: 'POST' })) as { scanned?: number; sanitized?: number }
+        setMessage(`历史 trace 扫描完成：共扫描 ${res.scanned ?? 0} 个，已脱敏更新 ${res.sanitized ?? 0} 个。`)
+      } catch (err) {
+        setLocalError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setBusy(false)
+      }
+    }
     function download(): void {
       if (!backup.data) return
       downloadFile(
@@ -156,8 +169,10 @@ export function createDataSection(kit: ClientKit) {
           { className: 'qa-row' },
           h('button', { type: 'button', className: 'qa-btn', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
           h('button', { type: 'button', className: 'qa-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
+          h('button', { type: 'button', className: 'qa-btn qa-btn-ghost', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
           h('button', { type: 'button', className: 'qa-btn qa-btn-ghost', onClick: () => backup.reload() }, '刷新统计'),
         ),
+        h('div', { className: 'qa-hint' }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）做脱敏处理。'),
         names.length === 0
           ? h(Empty, { text: '还没有可备份的数据。' })
           : h(

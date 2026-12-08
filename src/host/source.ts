@@ -24,7 +24,13 @@ export interface GitOverview {
 const GIT_TIMEOUT_MS = 5000
 
 function git(cwd: string, args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: GIT_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 })
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    timeout: GIT_TIMEOUT_MS,
+    maxBuffer: 4 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
 }
 
 /** 读取仓库分支、工作区状态与最近提交；不是 Git 仓库时抛错。 */
@@ -33,7 +39,7 @@ export function readGitOverview(cwd: string): GitOverview {
     const inside = git(cwd, ['rev-parse', '--is-inside-work-tree']).trim()
     if (inside !== 'true') throw new Error('not a git repo')
   } catch {
-    throw new Error(`当前目录不是 Git 仓库：${cwd}`)
+    throw new Error('当前工作区不是 Git 仓库或未登记源码目录')
   }
   const branch = git(cwd, ['branch', '--show-current']).trim() || '(detached)'
   const status = git(cwd, ['status', '--porcelain'])

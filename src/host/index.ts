@@ -12,8 +12,9 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, realpath, stat, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { sanitizeTraceZipBuffer } from "../shared/zip-redact.js"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import {
   ANDROID_TOOLCHAIN_SETTINGS_KEY,
@@ -1745,7 +1746,51 @@ export function apply(ctx: {
         throw new HttpError(404, '证据文件不存在')
       }
       if (!file) throw new HttpError(404, '证据文件不存在')
+      if (file.endsWith('trace.zip')) {
+        const rawZip = await readFile(file)
+        const cleanZip = sanitizeTraceZipBuffer(rawZip)
+        res.writeHead(200, {
+          'content-type': 'application/zip',
+          'content-length': String(cleanZip.length),
+          'cache-control': 'no-store',
+        })
+        res.end(cleanZip)
+        return
+      }
       await sendFile(res, file)
+      return
+    }
+
+    if (method === 'POST' && path === '/qa/api/artifacts/sanitize-traces') {
+      if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
+      const provided = String(req.headers['x-qa-token'] ?? '')
+      if (provided !== token) throw new HttpError(401, '缺少或无效的本机令牌')
+      await ready
+      const requestProject = resolveActiveProjectId(req, url)
+      const paths = await resolveArtifactPaths(requestProject)
+      const runsDir = join(paths.root, 'runs')
+      let scanned = 0
+      let sanitized = 0
+      if (existsSync(runsDir)) {
+        const entries = await readdir(runsDir, { withFileTypes: true })
+        for (const entry of entries) {
+          if (!entry.isDirectory()) continue
+          const traceFile = join(runsDir, entry.name, 'trace.zip')
+          if (!existsSync(traceFile)) continue
+          scanned += 1
+          try {
+            const rawZip = await readFile(traceFile)
+            const cleanZip = sanitizeTraceZipBuffer(rawZip)
+            if (cleanZip !== rawZip) {
+              await writeFile(traceFile, cleanZip)
+              sanitized += 1
+            }
+          } catch {
+            /* 单个损坏 trace 不阻塞批量处理 */
+          }
+        }
+      }
+      send(res, 200, { ok: true, scanned, sanitized })
       return
     }
 
@@ -2284,6 +2329,7 @@ export function apply(ctx: {
         send(res, status, {
           ok: false,
           error: error instanceof HttpError ? error.message : humanizeHostError(error, { fallback: '服务内部异常，请稍后重试' }),
+          ...(error instanceof HttpError && error.code ? { code: error.code } : {}),
         })
       }
     },

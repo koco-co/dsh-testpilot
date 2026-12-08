@@ -263,7 +263,7 @@ export function createWebModule(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-hint' },
-        '截图与 trace.zip 等证据由执行器生成；图片直接内联预览，trace 等文件点击下载。',
+        '截图与 trace.zip 等证据由执行器生成；trace.zip 下载前已对 Authorization/Cookie/JWT 等凭据做脱敏处理，但仍可能含被测系统响应数据，请妥善保管。',
       ),
     )
   }

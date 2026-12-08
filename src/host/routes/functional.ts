@@ -148,6 +148,7 @@ import { stringify as toYaml } from "yaml"
 import { extractDocxText, isDocxFileName } from "../docx.js"
 import { extractPdfText, isPdfFileName, PdfError } from "../pdf.js"
 import { readGitDiff, readGitOverview, readHeadRef } from "../source.js"
+import { redactHeaders, redactText, redactUnknown } from "../redact.js"
 import { artifactsRoot } from "../web.js"
 import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, caseSpecPromptLines, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
 import { extractJsonObject } from "../core/http.js"
@@ -192,8 +193,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
         baselineAt: config.sourceBaselineAt,
         range: config.sourceBaseline ? `${config.sourceBaseline}..HEAD` : 'HEAD',
       })
-    } catch (error) {
-      throw new HttpError(503, error instanceof Error ? error.message : String(error))
+    } catch {
+      throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
     }
     return true
   }
@@ -225,8 +226,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     let ref: string
     try {
       ref = readHeadRef(sourceDir)
-    } catch (error) {
-      throw new HttpError(503, error instanceof Error ? error.message : String(error))
+    } catch {
+      throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
     }
     const current = await readSourceConfig()
     const saved = await saveSourceConfig({ ...current, sourceBaseline: ref, sourceBaselineAt: nowIso() })
@@ -245,8 +246,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     let diff: { stat: string; diff: string; range: string }
     try {
       diff = readGitDiff(sourceDir, 60_000, config.sourceBaseline || undefined)
-    } catch (error) {
-      throw new HttpError(503, error instanceof Error ? error.message : String(error))
+    } catch {
+      throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
     }
     const system =
       '你是资深测试负责人。根据给出的 Git 提交摘要与代码 diff，评估本次变更对测试的影响。' +
@@ -1725,7 +1726,32 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const payload: Record<string, unknown> = {}
     for (const name of tables) {
       const rows: unknown[] = []
-      for await (const [, value] of tableOf<Record<string, unknown>>(name as never).entries()) rows.push(value)
+      for await (const [, value] of tableOf<Record<string, unknown>>(name as never).entries()) {
+        if (name === 'interfaces' && value && typeof value === 'object') {
+          const item = value as Record<string, unknown>
+          const headers = item.headers && typeof item.headers === 'object' ? redactHeaders(item.headers as Record<string, string>) : item.headers
+          const body = typeof item.body === 'string' ? (redactText(item.body) ?? item.body) : item.body
+          rows.push({ ...item, headers, body })
+        } else if (name === 'environments' && value && typeof value === 'object') {
+          const item = value as Record<string, unknown>
+          const variables = item.variables && typeof item.variables === 'object' ? redactUnknown(item.variables) : item.variables
+          rows.push({ ...item, variables })
+        } else if (name === 'scenarios' && value && typeof value === 'object') {
+          const item = value as Record<string, unknown>
+          const steps = Array.isArray(item.steps)
+            ? item.steps.map((s) => {
+                if (!s || typeof s !== 'object') return s
+                const step = s as Record<string, unknown>
+                const headers = step.headers && typeof step.headers === 'object' ? redactHeaders(step.headers as Record<string, string>) : step.headers
+                const body = typeof step.body === 'string' ? (redactText(step.body) ?? step.body) : step.body
+                return { ...step, headers, body }
+              })
+            : item.steps
+          rows.push({ ...item, steps })
+        } else {
+          rows.push(value)
+        }
+      }
       payload[name] = rows
     }
     const exportedAt = nowIso()

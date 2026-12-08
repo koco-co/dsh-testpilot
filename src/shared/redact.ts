@@ -93,6 +93,17 @@ function redactJsonValue(value: unknown, secrets: string[]): unknown {
   return value
 }
 
+/** 对会话 ID 做保留首尾特征的脱敏，避免接口返回完整 sessionId。 */
+export function redactSessionId(sessionId: string | null | undefined): string {
+  const raw = typeof sessionId === 'string' ? sessionId.trim() : ''
+  if (!raw) return ''
+  if (raw.includes('****')) return raw
+  if (raw.length <= 8) return '****'
+  const prefix = raw.startsWith('session-') ? 'sess-' : `${raw.slice(0, 4)}-`
+  const tail = raw.slice(-5)
+  return `${prefix}****${tail}`
+}
+
 export function redactText(value: string | null | undefined, secrets: string[] = []): string | null {
   if (value === null || value === undefined) return null
   const trimmed = value.trim()

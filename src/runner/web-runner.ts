@@ -19,6 +19,7 @@ import vm from 'node:vm'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { transformSync } from 'esbuild'
 import { ensureDir, toMessage } from './shared.js'
+import { sanitizeTraceZipBuffer } from '../shared/zip-redact.js'
 
 export interface WebRunnerJob {
   script: string
@@ -210,6 +211,14 @@ async function finish(
     try {
       const tracePath = join(job.outDir, 'trace.zip')
       await context.tracing.stop({ path: tracePath })
+      try {
+        const secrets = Object.values(job.variables ?? {}).filter(Boolean)
+        const rawZip = readFileSync(tracePath)
+        const cleanZip = sanitizeTraceZipBuffer(rawZip, secrets)
+        if (cleanZip !== rawZip) writeFileSync(tracePath, cleanZip)
+      } catch {
+        /* trace 脱敏失败不阻塞主流程 */
+      }
       artifacts.push('trace.zip')
     } catch {
       /* trace 失败不影响主结果 */

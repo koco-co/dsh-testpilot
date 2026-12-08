@@ -394,6 +394,9 @@ export function createRunDrawerSection(kit: ClientKit) {
                     ),
                   )
                 : h('div', { className: 'qa-hint', style: { margin: 0 } }, '本次运行没有截图或响应产物，运行日志见上方目录。'),
+              run.artifacts?.some((a) => a.endsWith('trace.zip'))
+                ? h('div', { className: 'qa-hint', style: { margin: 0 } }, 'trace.zip 已对 Authorization/Cookie/JWT 等凭据脱敏，但仍可能含被测系统响应数据，请妥善保管。')
+                : null,
             ),
             run.perf
               ? h(
