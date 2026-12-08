@@ -41,7 +41,9 @@ entryPoints:
 ## 编写规范
 
 - **定位器优先级**：`getByRole` > `getByLabel` / `getByPlaceholder` > `getByText` > `getByTestId` > 稳定语义 CSS；避免脆弱的深层绝对 XPath 或动态哈希 class。
+- **幂等遮罩与弹窗清理**：首次访问全新无头会话常出现欢迎弹窗、引导层或 Cookie 同意条。务必**先关闭模态/全屏欢迎弹窗并等待遮罩层（如 `.cdk-overlay-backdrop`）消失**，再处理底部 Cookie/同意条，且对可选弹窗使用 `.isVisible().catch(() => false)` 判断，避免被遮罩拦截导致 30s 超时。
 - **显式等待与断言**：依赖 Playwright 自动等待与可见性/文本断言，避免无意义的固定 `waitForTimeout`。
+- **真实回放与如实描述**：严禁在未调用 `qa_run_web_case` 完成全新上下文回放前，在脚本 `description` 中自称「已实测通过/全绿」；未回放的脚本应标注为草稿待验证。
 - **数据隔离**：尽量使用独立测试数据或执行后恢复状态，避免用例间相互污染。
 
 ## 标准工作流

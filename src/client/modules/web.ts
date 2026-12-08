@@ -106,6 +106,7 @@ export function createWebModule(kit: ClientKit) {
     headless: boolean
     lastRunId: string | null
     sourceCaseId?: string | null
+    createdBy?: 'human' | 'ai'
     createdAt: string
     updatedAt: string
   }
@@ -705,7 +706,10 @@ export function createWebModule(kit: ClientKit) {
                         h('span', { className: 'qa-web-name' }, script.name),
                         lastRun
                           ? h(Badge, { status: lastRun.status })
-                          : h('span', { className: 'qa-badge qa-badge-deprecated' }, '未执行'),
+                          : h('span', { className: 'qa-badge qa-badge-deprecated' }, script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行'),
+                        lastRun && (lastRun.status === 'failed' || lastRun.status === 'error') && script.createdBy === 'ai'
+                          ? h('span', { className: 'qa-hint', style: { color: 'var(--qa-danger, #c93b2b)' } }, '平台回放失败，需排查后使用')
+                          : null,
                         h('span', { className: 'qa-mono' }, script.id),
                       ),
                       script.description ? h('div', { className: 'qa-web-desc' }, script.description) : null,
@@ -1230,7 +1234,7 @@ export function createWebModule(kit: ClientKit) {
             'aria-label': '按测试环境筛选',
           }, h('option', { value: '' }, '全部测试环境'), envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' ' + env.name))),
           h(QaButton, { key: 'refresh', size: 'sm', onClick: refresh, title: '重新拉取脚本、运行与环境' }, '刷新'),
-          h(QaButton, { key: 'new', size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script'), title: '打开新建 Web 自动化脚本' }, '新建用例'),
+          h(QaButton, { key: 'new', size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script'), title: '打开新建 Web 自动化脚本' }, '新建脚本'),
         ],
       }),
       h(QuickStartGrid, {
@@ -1244,7 +1248,7 @@ export function createWebModule(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-grid' },
-        h(StatCard, { label: '自动化用例', value: scriptItems.length, hint: 'Playwright 脚本资产（可执行回放）' }),
+        h(StatCard, { label: 'Web 脚本', value: scriptItems.length, hint: '已登记的 Playwright 脚本（可执行回放）' }),
         h(StatCard, { label: '回放执行', value: settled.length, hint: '最近 ' + rangeDays + ' 天已判定运行' }),
         h(StatCard, { label: '回放通过率', value: passRate, hint: settled.length > 0 ? passed + ' 次通过 / ' + settled.length + ' 次已判定' : '暂无执行记录' }),
         h(StatCard, { label: '探索测试点', value: '—', hint: '视觉探索测试（实验性）' }),
@@ -1274,7 +1278,7 @@ export function createWebModule(kit: ClientKit) {
         { className: 'qa-panel' },
         h('div', { className: 'qa-panel-head' }, h('h3', null, '最近测试活动'), h('span', { className: 'qa-hint' }, pickedEnv ? '环境：' + pickedEnv.name : '全部环境 · 执行方式为脚本回放')),
         recent.length === 0
-          ? h(Empty, { text: '还没有 Web 执行记录。', hint: '新建 Playwright 脚本并执行后，这里会出现回放记录与证据。', action: h(QaButton, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建用例') })
+          ? h(Empty, { text: '还没有 Web 执行记录。', hint: '新建 Playwright 脚本并执行后，这里会出现回放记录与证据。', action: h(QaButton, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
           : h(
               'table',
               { className: 'qa-table' },

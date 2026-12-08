@@ -664,7 +664,7 @@ assert(!webReportHtml.includes('undefined'), 'web:report leaked undefined values
 
 // Web 模块概览/环境/覆盖率/推迟页（v1.2.2）。
 const webOverviewHtml = renderView('overview')
-for (const expected of ['测试概览', '自动化用例', '回放执行', '回放通过率', '最近测试活动', '近 7 天', '新建用例']) {
+for (const expected of ['测试概览', 'Web 脚本', '回放执行', '回放通过率', '最近测试活动', '近 7 天', '新建脚本']) {
   assert(webOverviewHtml.includes(expected), `web:overview render is missing ${JSON.stringify(expected)}`)
 }
 assert(!webOverviewHtml.includes('这个页面还没有实现'), 'web:overview must render a real page')

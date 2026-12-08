@@ -256,7 +256,7 @@ export const MODULES: WorkbenchModuleDef[] = [
         eyebrow: 'WORKSPACE',
         title: '工作台',
         items: [
-          { id: 'overview', labelKey: 'pageWebOverview', subtitle: 'Web 自动化执行总览：脚本资产、回放趋势、通过率与最近活动。', ownHead: true },
+          { id: 'overview', labelKey: 'pageWebOverview', subtitle: 'Web 自动化执行总览：Web 脚本、回放趋势、通过率与最近活动。', ownHead: true },
           { id: 'explore', labelKey: 'pageWebExplore', subtitle: '基于视觉理解的页面自动探索测试。', experimental: true },
           { id: 'env', labelKey: 'pageWebEnv', subtitle: '维护 Web 执行环境地址与变量；浏览器由宿主默认参数启动，无头模式按脚本配置。' },
         ],
@@ -266,7 +266,7 @@ export const MODULES: WorkbenchModuleDef[] = [
         title: '测试资产',
         items: [
           { id: 'cases', labelKey: 'pageWebCases', subtitleKey: 'pageWebCasesSub' },
-          { id: 'suite', labelKey: 'pageWebSuites', subtitle: '把 Web 脚本编成套件，供执行计划按 cron 触发。' },
+          { id: 'suite', labelKey: 'pageWebSuites', subtitle: '把 Web 脚本编成套件，支持顺序回放；如需按 cron 定时触发，可前往「接口自动化 → 执行计划」配置。' },
           { id: 'flow', labelKey: 'pageWebFlows', subtitle: '沉淀可复用的公共步骤与页面状态。' },
         ],
       },
