@@ -20,6 +20,9 @@ export function createDataSection(kit: ClientKit) {
     Badge,
     QaButton,
     QaQuickLinks,
+    QaRowActions,
+    Drawer,
+    DrawerSection,
     ErrorBanner,
     Empty,
     Field,
@@ -367,6 +370,9 @@ export function createDataSection(kit: ClientKit) {
   /** 经验沉淀（EXP-###，项目知识库）。 */
   function ExperiencePage(): JSX.Element {
     const list = useLoad<{ items: ExperienceItem[] }>(() => call('/qa/api/experiences'), [])
+    const [query, setQuery] = useState('')
+    const [createOpen, setCreateOpen] = useState(false)
+    const [detailId, setDetailId] = useState<string | null>(null)
     const [title, setTitle] = useState('')
     const [content, setContent] = useState('')
     const [tags, setTags] = useState('')
@@ -381,6 +387,7 @@ export function createDataSection(kit: ClientKit) {
         setTitle('')
         setContent('')
         setTags('')
+        setCreateOpen(false)
         list.reload()
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -391,12 +398,18 @@ export function createDataSection(kit: ClientKit) {
     const remove = async (id: string): Promise<void> => {
       try {
         await call(`/qa/api/experiences/${id}`, { method: 'DELETE' })
+        if (detailId === id) setDetailId(null)
         list.reload()
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
       }
     }
     const items = list.data?.items ?? []
+    const kw = query.trim().toLowerCase()
+    const visible = kw
+      ? items.filter((item) => [item.id, item.title, item.content, ...item.tags].join(' ').toLowerCase().includes(kw))
+      : items
+    const detailItem = detailId ? items.find((item) => item.id === detailId) ?? null : null
     return h(
       'div',
       { className: 'qa-stack' },
@@ -404,38 +417,130 @@ export function createDataSection(kit: ClientKit) {
       h(
         'div',
         { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, `经验沉淀（${items.length}）`), h('span', { className: 'qa-hint' }, '把可复用的测试经验沉淀成条目，供 AI 会话与团队回看')),
-        h('div', { className: 'qa-analysis-muted' }, '填写标题与内容后点「保存经验」；标签用逗号分隔，便于 AI 会话与团队检索。'),
         h(
-          'form',
-          { className: 'qa-form', onSubmit: submit },
-          h(Field, { label: '标题' }, h('input', { value: title, required: true, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) })),
-          h(Field, { label: '标签（逗号分隔）' }, h('input', { value: tags, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTags(event.target.value) })),
-          h(Field, { label: '内容' }, h('textarea', { rows: 4, value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value) })),
+          'div',
+          { className: 'qa-panel-head' },
+          h('h3', null, `经验沉淀（${visible.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-form-actions' },
-            h(QaButton, { disabled: busy, onClick: () => { setTitle(''); setTags(''); setContent(''); setError(null) } }, '取消'),
-            h(QaButton, { variant: 'primary', type: 'submit', disabled: busy }, busy ? '保存中…' : '保存经验'),
+            { className: 'qa-row', style: { gap: 8 } },
+            h('input', {
+              className: 'qa-input',
+              style: { width: 220 },
+              value: query,
+              placeholder: '搜索标题、标签或正文…',
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            }),
+            h(QaButton, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建经验'),
           ),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有经验沉淀。' })
-          : h(
-              'div',
-              { className: 'qa-stack' },
-              items.map((item) =>
-                h(
-                  'div',
-                  { key: item.id, className: 'qa-panel qa-stack', style: { padding: '14px 16px', gap: 8 } },
-                  h('div', { className: 'qa-row', style: { justifyContent: 'space-between' } }, h('strong', null, `${item.id} ${item.title}`), h('button', { className: 'qa-btn qa-btn-danger qa-btn-sm', onClick: () => { void qaConfirm('删除经验 ' + item.id + '？删除后不可恢复。', { title: '删除经验沉淀' }).then((ok) => { if (ok) void remove(item.id) }) } }, '删除')),
-                  item.tags.length > 0 ? h('div', { className: 'qa-hint' }, item.tags.join(' · ')) : null,
-                  item.content ? h('pre', { className: 'qa-doc-editor' }, item.content) : null,
-                  h('div', { className: 'qa-hint' }, '更新于 ' + nowText(item.meta.updatedAt)),
+          ? h(Empty, { text: '还没有经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复看。', action: h(QaButton, { onClick: () => setCreateOpen(true) }, '新建经验') })
+          : visible.length === 0
+            ? h(Empty, { text: '没有匹配的经验条目', action: h(QaButton, { onClick: () => setQuery('') }, '清除搜索') })
+            : h(
+                'div',
+                { className: 'qa-stack', style: { padding: '0 16px 16px', gap: 10 } },
+                visible.map((item) =>
+                  h(
+                    'div',
+                    { key: item.id, className: 'qa-exp-card' },
+                    h(
+                      'div',
+                      { className: 'qa-exp-card-head' },
+                      h(
+                        'button',
+                        { type: 'button', className: 'qa-exp-card-title', onClick: () => setDetailId(item.id) },
+                        h('span', { className: 'qa-mono', style: { marginRight: 8, color: 'var(--qa-text-tertiary)', fontWeight: 500 } }, item.id),
+                        item.title,
+                      ),
+                      h(QaRowActions, {
+                        direct: [{ label: '查看详情', onClick: () => setDetailId(item.id) }],
+                        overflow: [
+                          {
+                            label: '删除',
+                            danger: true,
+                            onClick: () => {
+                              void qaConfirm(`删除经验 ${item.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
+                                if (ok) void remove(item.id)
+                              })
+                            },
+                          },
+                        ],
+                      }),
+                    ),
+                    item.tags.length > 0
+                      ? h('div', { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } }, item.tags.map((tag) => h('span', { key: tag, className: 'qa-tag' }, tag)))
+                      : null,
+                    item.content
+                      ? h('div', { className: 'qa-clamp-3 qa-hint', style: { lineHeight: 1.6 } }, item.content)
+                      : null,
+                    h('div', { className: 'qa-hint', style: { fontSize: 'var(--qa-fs-xs)' } }, '更新于 ' + nowText(item.meta.updatedAt)),
+                  ),
                 ),
               ),
-            ),
       ),
+      createOpen
+        ? h(
+            Drawer,
+            { title: '新建经验沉淀', subtitle: '沉淀测试方法、环境踩坑或接口编排经验，供团队与 AI 会话检索。', wide: true, onClose: () => setCreateOpen(false) },
+            h(
+              'form',
+              { className: 'qa-form', onSubmit: submit },
+              h(Field, { label: '标题' }, h('input', { value: title, required: true, placeholder: '例如：Petstore v3 接口 path 需带 /api/v3 前缀', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) })),
+              h(Field, { label: '标签（逗号分隔）' }, h('input', { value: tags, placeholder: '接口编排, 节点流, 环境配置', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTags(event.target.value) })),
+              h(Field, { label: '内容' }, h('textarea', { rows: 8, value: content, placeholder: '记录背景、根因、实测结论或注意事项…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value) })),
+              h(
+                'div',
+                { className: 'qa-form-actions' },
+                h(QaButton, { disabled: busy, onClick: () => setCreateOpen(false) }, '取消'),
+                h(QaButton, { variant: 'primary', type: 'submit', disabled: busy }, busy ? '保存中…' : '保存经验'),
+              ),
+            ),
+          )
+        : null,
+      detailItem
+        ? h(
+            Drawer,
+            {
+              title: detailItem.title,
+              subtitle: `${detailItem.id} · 更新于 ${nowText(detailItem.meta.updatedAt)}`,
+              wide: true,
+              onClose: () => setDetailId(null),
+              footer: h(
+                'div',
+                { className: 'qa-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                h(
+                  QaButton,
+                  {
+                    variant: 'danger',
+                    onClick: () => {
+                      void qaConfirm(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
+                        if (ok) void remove(detailItem.id)
+                      })
+                    },
+                  },
+                  '删除',
+                ),
+                h(QaButton, { onClick: () => setDetailId(null) }, '关闭'),
+              ),
+            },
+            detailItem.tags.length > 0
+              ? h(
+                  DrawerSection,
+                  { title: '标签' },
+                  h('div', { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'qa-tag' }, tag))),
+                )
+              : null,
+            h(
+              DrawerSection,
+              { title: '经验正文' },
+              detailItem.content
+                ? h('pre', { className: 'qa-doc-editor', style: { padding: '12px 14px', borderRadius: 8, background: 'var(--qa-bg-layer-1)', border: '0.5px solid var(--qa-border-1)' } }, detailItem.content)
+                : h('div', { className: 'qa-hint' }, '暂无正文内容'),
+            ),
+          )
+        : null,
     )
   }
 

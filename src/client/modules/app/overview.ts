@@ -227,7 +227,7 @@ export function createAppOverviewSection(kit: ClientKit) {
       h(ErrorBanner, { error: scripts.error ?? suites.error }),
       h(PageHead, {
         title: '功能覆盖',
-        subtitle: '按平台统计 APP 脚本资产与套件编排覆盖；真机执行覆盖待 Appium 接入后补全。',
+        subtitle: '按平台统计 APP 脚本资产与套件编排覆盖，以及最近回放情况。',
         actions: h('div', { className: 'qa-table-actions' }, h(QaButton, { onClick: () => { scripts.reload(); suites.reload(); flows.reload() } }, '刷新'), h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例')),
       }),
       h(

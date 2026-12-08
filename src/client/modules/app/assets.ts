@@ -725,7 +725,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(ErrorBanner, { error: list.error ?? error }),
       h(PageHead, {
         title: '公共流程',
-        subtitle: '统一沉淀可复用的 APP 步骤片段；用例与套件引用、真机执行待 Appium 接入后开放。',
+        subtitle: '统一沉淀可复用的 APP 步骤片段，供用例与串行套件引用。',
         actions: h(
           'div',
           { className: 'qa-table-actions' },
@@ -972,7 +972,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(ErrorBanner, { error: suites.error ?? error }),
       h(PageHead, {
         title: '串行套件',
-        subtitle: '按顺序编排 APP 脚本资产；真机执行依赖 Appium 与设备，当前只做资产编排。',
+        subtitle: '按顺序编排多个 APP 脚本并支持通过 Appium 顺序执行。',
         actions: h(
           'div',
           { className: 'qa-table-actions' },

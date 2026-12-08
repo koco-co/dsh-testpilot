@@ -892,25 +892,22 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** 页面级头部：自带标题 + 实验性标签 + 简洁副标题（长说明自动收敛为 i Tooltip）+ 右侧快捷按钮组。 */
+    /** 页面级头部：标题 + 实验性标签 + 悬浮提示图标 + 右侧快捷按钮组。 */
     function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode }): JSX.Element {
-      const rawSub = props.subtitle ?? ''
-      const tipText = props.tooltip ?? ''
+      const tipText = [props.subtitle, props.tooltip].map((s) => (s ?? '').trim()).filter(Boolean).join('\n')
       return h(
         'div',
         { className: 'qa-content-head qa-page-head' },
         h(
           'div',
           { className: 'qa-page-head-text' },
-          h('h1', { className: 'qa-major-heading' }, props.title, h('span', { className: 'qa-exp-badge' }, '实验性')),
-          rawSub
-            ? h(
-                'p',
-                { className: 'qa-content-sub' },
-                h('span', { className: 'qa-content-sub-text' }, rawSub),
-                tipText ? h(QaInfoTip, { text: tipText }) : null,
-              )
-            : null,
+          h(
+            'h1',
+            { className: 'qa-major-heading' },
+            props.title,
+            h('span', { className: 'qa-exp-badge' }, '实验性'),
+            tipText ? h(QaInfoTip, { text: tipText }) : null,
+          ),
         ),
         props.actions ? h('div', { className: 'qa-page-actions' }, props.actions) : null,
       )
@@ -964,9 +961,13 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'qa-qs-step-body' },
-                      h('div', { className: 'qa-qs-step-title' }, card.title),
+                      h(
+                        'div',
+                        { className: 'qa-qs-step-head' },
+                        h('div', { className: 'qa-qs-step-title' }, card.title),
+                        card.status ? h('span', { className: 'qa-qs-step-status' }, card.status) : null,
+                      ),
                       h('div', { className: 'qa-qs-step-desc' }, card.desc),
-                      card.status ? h('div', { className: 'qa-qs-step-status' }, card.status) : null,
                       h(
                         'div',
                         { className: 'qa-qs-step-actions' },
@@ -974,18 +975,11 @@ window.__ModuleLoader__.load({
                           ? h(QaButton, { size: 'sm', variant: 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
                           : h('button', { type: 'button', className: 'qa-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
                         card.extraAction
-                          ? h('button', { type: 'button', className: 'qa-qs-step-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
+                          ? h('button', { type: 'button', className: 'qa-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
                           : null,
                       ),
                     ),
                   ),
-                  idx < props.cards.length - 1
-                    ? h(
-                        'svg',
-                        { className: 'qa-qs-step-chevron', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                        h('path', { d: 'M6 4l4 4-4 4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-                      )
-                    : null,
                 ),
               ),
             )
@@ -2992,12 +2986,11 @@ window.__ModuleLoader__.load({
                       h(
                         'div',
                         null,
-                        h('h1', { className: 'qa-content-title' }, t('navSettings')),
                         h(
-                          'p',
-                          { className: 'qa-content-sub' },
-                          h('span', { className: 'qa-content-sub-text' }, '管理顶部模块与左侧子菜单显示'),
-                          h(QaInfoTip, { text: '修改立即保存，关闭的菜单不会出现在主面板。' }),
+                          'h1',
+                          { className: 'qa-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                          t('navSettings'),
+                          h(QaInfoTip, { text: '管理顶部模块与左侧子菜单显示；修改立即保存，关闭的菜单不会出现在主面板。' }),
                         ),
                       ),
                     ),
@@ -3042,15 +3035,8 @@ window.__ModuleLoader__.load({
                                   { className: 'qa-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                                   t(currentPage.labelKey),
                                   h('span', { className: 'qa-exp-badge' }, '实验性'),
+                                  pageSubtitleText ? h(QaInfoTip, { text: pageSubtitleText }) : null,
                                 ),
-                                pageSubtitleText
-                                  ? h(
-                                      'p',
-                                      { className: 'qa-content-sub' },
-                                      h('span', { className: 'qa-content-sub-text' }, pageSubtitleText),
-                                      pageSubtitleText.length > 26 ? h(QaInfoTip, { text: pageSubtitleText }) : null,
-                                    )
-                                  : null,
                               ),
                             ),
                         h(PageComponent, { key: workspacePageKey }),

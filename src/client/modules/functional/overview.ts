@@ -234,12 +234,11 @@ export function createOverviewSection(kit: ClientKit) {
             onClick: () => { void organize() },
           },
           {
-            title: '校准用例规范（推荐，可跳过）',
+            title: '校准用例规范',
             tag: '用例规范',
-            desc: '上传团队高质量样例用例，AI 提取字段级规范，确认后作为后续生成用例的依据。',
-            status: '上传样例用例，由 AI 提炼规范草案',
-            cta: '上传样例，解析规范 →',
-            extraAction: { label: '查看用例规范', onClick: () => navigateWorkbench('testsuite', 'case-specs') },
+            desc: '上传团队样例用例，由 AI 提炼字段级规范草案作为生成依据。',
+            status: '推荐 · 可跳过',
+            cta: '配置用例规范 →',
             onClick: () => navigateWorkbench('testsuite', 'case-specs'),
           },
           {
@@ -258,7 +257,6 @@ export function createOverviewSection(kit: ClientKit) {
         h('span', { className: 'qa-qs-aux-label' }, '辅助分析（可选）'),
         h('button', { type: 'button', className: 'qa-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
         h('button', { type: 'button', className: 'qa-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'regression') }, '整理回归清单'),
-        h('span', { className: 'qa-qs-aux-hint' }, '代码分析不进入主引导，按需使用。'),
       ),
       h('h2', { className: 'qa-section-heading' }, '测试概览'),
       h(
@@ -459,7 +457,6 @@ export function createOverviewSection(kit: ClientKit) {
             )
           : null,
       ),
-      h('div', { className: 'qa-hint' }, 'AI 生成的规则、测试点与用例默认以草稿保存，确认后才生效；敏感密钥加密托管，执行日志自动脱敏。'),
       recordsOpen
         ? h(
             QaModal,
