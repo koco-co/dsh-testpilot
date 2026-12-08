@@ -2039,7 +2039,6 @@ window.__ModuleLoader__.load({
       DocsTab,
       TestPointsTab,
       CaseSpecsPage,
-      CasesTab,
       ReviewBadge,
       FunctionModulesPage,
       BusinessRulesPage,

@@ -7,7 +7,6 @@ import type { ClientKit } from '../kit.js'
 import { createOverviewSection } from './functional/overview.js'
 import { createDocsSection } from './functional/docs.js'
 import { createTestpointsSection } from './functional/testpoints.js'
-import { createCasesSection } from './functional/cases.js'
 import { createModulesSection } from './functional/modules.js'
 import { createQualitySection } from './functional/quality.js'
 import { createDataSection } from './functional/data.js'
@@ -19,7 +18,6 @@ export function createFunctionalModule(kit: ClientKit) {
     ...createOverviewSection(kit),
     ...createDocsSection(kit),
     ...createTestpointsSection(kit),
-    ...createCasesSection(kit),
     ...createModulesSection(kit),
     ...createQualitySection(kit),
     ...createDataSection(kit),
