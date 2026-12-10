@@ -29,33 +29,33 @@ export function createRunDetailSection(kit: RunDetailKit) {
     const causeLabel = cause === 'case' ? '用例问题' : cause === 'env' ? '环境问题' : '产品缺陷'
     return h(
       'div',
-      { className: 'qa-analysis-panel' },
-      h('div', { className: 'qa-analysis-title' }, '失败归因'),
-      h('div', { className: 'qa-analysis-cause' }, '归类：', h('span', { className: `qa-cause qa-cause-${cause}` }, causeLabel)),
-      analysis.summary ? h('p', { className: 'qa-analysis-summary' }, analysis.summary) : null,
+      { className: 'tp-analysis-panel' },
+      h('div', { className: 'tp-analysis-title' }, '失败归因'),
+      h('div', { className: 'tp-analysis-cause' }, '归类：', h('span', { className: `tp-cause tp-cause-${cause}` }, causeLabel)),
+      analysis.summary ? h('p', { className: 'tp-analysis-summary' }, analysis.summary) : null,
       h(
         'div',
-        { className: 'qa-analysis-block' },
+        { className: 'tp-analysis-block' },
         h('h5', null, '根因'),
-        h('p', { className: 'qa-analysis-text' }, analysis.rootCause || '证据不足'),
+        h('p', { className: 'tp-analysis-text' }, analysis.rootCause || '证据不足'),
       ),
       h(
         'div',
-        { className: 'qa-analysis-block' },
+        { className: 'tp-analysis-block' },
         h('h5', null, '证据'),
         evidence.length > 0
-          ? h('ul', { className: 'qa-analysis-list' }, evidence.map((item, index) => h('li', { key: index }, item)))
-          : h('div', { className: 'qa-analysis-muted' }, '没有可引用的证据。'),
+          ? h('ul', { className: 'tp-analysis-list' }, evidence.map((item, index) => h('li', { key: index }, item)))
+          : h('div', { className: 'tp-analysis-muted' }, '没有可引用的证据。'),
       ),
       h(
         'div',
-        { className: 'qa-analysis-block' },
+        { className: 'tp-analysis-block' },
         h('h5', null, '建议'),
         suggestions.length > 0
-          ? h('ul', { className: 'qa-analysis-list' }, suggestions.map((item, index) => h('li', { key: index }, item)))
-          : h('div', { className: 'qa-analysis-muted' }, '暂无排查建议。'),
+          ? h('ul', { className: 'tp-analysis-list' }, suggestions.map((item, index) => h('li', { key: index }, item)))
+          : h('div', { className: 'tp-analysis-muted' }, '暂无排查建议。'),
       ),
-      h('div', { className: 'qa-analysis-foot' }, `由 ${analysis.model} 生成，仅基于执行证据`),
+      h('div', { className: 'tp-analysis-foot' }, `由 ${analysis.model} 生成，仅基于执行证据`),
     )
   }
 
@@ -67,14 +67,14 @@ export function createRunDetailSection(kit: RunDetailKit) {
     const analysis = run.analysis ?? null
 
     if (run.status === 'passed') {
-      return h(DrawerSection, { title: 'AI 失败归因' }, h('div', { className: 'qa-analysis-muted' }, '通过的运行无需归因'))
+      return h(DrawerSection, { title: 'AI 失败归因' }, h('div', { className: 'tp-analysis-muted' }, '通过的运行无需归因'))
     }
 
     const analyze = async (): Promise<void> => {
       setBusy(true)
       setError(null)
       try {
-        const data = await call(`/qa/api/runs/${encodeURIComponent(run.id)}/analyze`, { method: 'POST' })
+        const data = await call(`/tp/api/runs/${encodeURIComponent(run.id)}/analyze`, { method: 'POST' })
         // host 返回的 run 已带 analysis，优先整体替换本地缓存。
         props.onChange((data.run as RunRecord | undefined) ?? { ...run, analysis: data.analysis as RunAnalysis })
       } catch (err) {
@@ -89,16 +89,16 @@ export function createRunDetailSection(kit: RunDetailKit) {
       { title: 'AI 失败归因' },
       h(
         'div',
-        { className: 'qa-analysis-actions' },
+        { className: 'tp-analysis-actions' },
         h(
           'button',
-          { className: 'qa-btn qa-btn-primary', disabled: busy, onClick: analyze },
+          { className: 'tp-btn tp-btn-primary', disabled: busy, onClick: analyze },
           busy ? '分析中…' : analysis ? '重新分析' : '快速归因',
         ),
         h(
           'button',
           {
-            className: 'qa-btn',
+            className: 'tp-btn',
             disabled: busy,
             onClick: () => {
               setError(null)
@@ -110,12 +110,12 @@ export function createRunDetailSection(kit: RunDetailKit) {
           },
           '在测试模式排查',
         ),
-        h('span', { className: 'qa-hint' }, '只读执行证据，不改动用例与断言'),
+        h('span', { className: 'tp-hint' }, '只读执行证据，不改动用例与断言'),
       ),
       h(ErrorBanner, { error }),
       analysis
         ? h(AnalysisPanel, { analysis })
-        : h('div', { className: 'qa-analysis-muted' }, '尚未分析：可让 AI 基于本次执行证据给出失败归因。'),
+        : h('div', { className: 'tp-analysis-muted' }, '尚未分析：可让 AI 基于本次执行证据给出失败归因。'),
     )
   }
 
@@ -133,7 +133,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
       setBusy(format)
       setError(null)
       try {
-        const data = await call(`/qa/api/runs/${encodeURIComponent(run.id)}/report?format=${format}`)
+        const data = await call(`/tp/api/runs/${encodeURIComponent(run.id)}/report?format=${format}`)
         if (format === 'pdf') {
           const binary = window.atob(String(data.contentBase64 ?? ''))
           const bytes = new Uint8Array(binary.length)
@@ -153,16 +153,16 @@ export function createRunDetailSection(kit: RunDetailKit) {
       { title: '导出报告' },
       h(
         'div',
-        { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
         formats.map((item) =>
           h(
             'button',
-            { key: item.value, className: 'qa-btn', disabled: busy !== null, onClick: () => exportAs(item.value) },
+            { key: item.value, className: 'tp-btn', disabled: busy !== null, onClick: () => exportAs(item.value) },
             busy === item.value ? '生成中…' : item.label,
           ),
         ),
       ),
-      h('div', { className: 'qa-hint' }, run.kind === 'web'
+      h('div', { className: 'tp-hint' }, run.kind === 'web'
         ? '报告包含执行步骤、失败原因、截图与 trace 证据；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'
         : '报告包含请求/响应、断言明细、执行步骤与 AI 归因；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'),
       h(ErrorBanner, { error }),

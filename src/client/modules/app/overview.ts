@@ -24,16 +24,16 @@ export function createAppOverviewSection(kit: ClientKit) {
     requestPageAction,
     navigateWorkbench,
     startTestModeAiTask,
-    qaConfirm,
+    confirmDialog,
     nowText,
     formatMs,
     Badge,
-    QaButton,
-    QaSeg,
-    QaSelect,
-    QaModal,
-    QaInfoTip,
-    QaNavButton,
+    Button,
+    Seg,
+    Select,
+    Modal,
+    InfoTip,
+    NavButton,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -48,9 +48,9 @@ export function createAppOverviewSection(kit: ClientKit) {
 
   /** APP 批量回归（v1.14）：从串行套件与设备派生只读回归批次，不伪造执行结果。 */
   function AppRegressionsPage(): JSX.Element {
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
-    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
-    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
+    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
+    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
     const suiteItems = suites.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
     const deviceItems = devices.data?.items ?? []
@@ -63,34 +63,34 @@ export function createAppOverviewSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: suites.error ?? devices.error }),
       h(PageHead, {
         title: '批量回归',
         subtitle: '按 APP 串行套件汇成回归批次；执行需 Appium 与在线设备，当前给出批次与依赖状态。',
-        actions: h('div', { className: 'qa-table-actions' }, h(QaButton, { onClick: () => { suites.reload(); devices.reload() } }, '刷新'), h(QaNavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件')),
+        actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { suites.reload(); devices.reload() } }, '刷新'), h(NavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件')),
       }),
       h(
         'div',
-        { className: 'qa-kpis' },
+        { className: 'tp-kpis' },
         h(StatCard, { label: '回归批次', value: String(batches.length), hint: '来自 APP 串行套件' }),
         h(StatCard, { label: '可编排批次', value: String(ready), hint: '脚本齐全、无缺失引用' }),
         h(StatCard, { label: '在线设备', value: String(onlineDevices), hint: '状态为在线的已登记设备' }),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '回归批次'), h('span', { className: 'qa-hint' }, '真机批量执行将在接入 Appium 后开放')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '回归批次'), h('span', { className: 'tp-hint' }, '真机批量执行将在接入 Appium 后开放')),
         batches.length === 0
           ? h(Empty, {
               text: '还没有可回归的 APP 批次',
               hint: '先到「串行套件」把多个 APP 脚本编排成一个批次。',
-              action: h(QaNavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件'),
+              action: h(NavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件'),
             })
           : h(
               'table',
-              { className: 'qa-table' },
-              h('thead', null, h('tr', null, h('th', null, '批次'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '在线设备'), h('th', null, '状态', h(QaInfoTip, { text: '接入 Appium 执行能力后，将在此回传批次状态（待执行 / 执行中 / 通过 / 失败 / 已取消）；未执行前显示 —。' })), h('th', null, '操作'))),
+              { className: 'tp-table' },
+              h('thead', null, h('tr', null, h('th', null, '批次'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '在线设备'), h('th', null, '状态', h(InfoTip, { text: '接入 Appium 执行能力后，将在此回传批次状态（待执行 / 执行中 / 通过 / 失败 / 已取消）；未执行前显示 —。' })), h('th', null, '操作'))),
               h(
                 'tbody',
                 null,
@@ -98,26 +98,26 @@ export function createAppOverviewSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.suite.id },
-                    h('td', { className: 'qa-mono' }, item.suite.id),
-                    h('td', { className: 'qa-ellipsis', title: item.suite.name }, item.suite.name),
-                    h('td', { className: 'qa-mono' }, item.missing > 0 ? `${item.total}（缺失 ${item.missing}）` : String(item.total)),
-                    h('td', { className: 'qa-mono' }, String(onlineDevices)),
-                    h('td', { className: 'qa-hint' }, '—'),
-                    h('td', null, h('div', { className: 'qa-table-actions' }, h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'serial-suites' }, '查看套件'))),
+                    h('td', { className: 'tp-mono' }, item.suite.id),
+                    h('td', { className: 'tp-ellipsis', title: item.suite.name }, item.suite.name),
+                    h('td', { className: 'tp-mono' }, item.missing > 0 ? `${item.total}（缺失 ${item.missing}）` : String(item.total)),
+                    h('td', { className: 'tp-mono' }, String(onlineDevices)),
+                    h('td', { className: 'tp-hint' }, '—'),
+                    h('td', null, h('div', { className: 'tp-table-actions' }, h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'serial-suites' }, '查看套件'))),
                   ),
                 ),
               ),
             ),
       ),
-      h('p', { className: 'qa-hint' }, '接入 Appium 与在线设备后，这里将展示各批次的实际执行结果与通过率。'),
+      h('p', { className: 'tp-hint' }, '接入 Appium 与在线设备后，这里将展示各批次的实际执行结果与通过率。'),
     )
   }
 
   /** APP 测试报告（v1.14）：诚实空态 + 资产就绪度；无 APP 运行数据时不伪造报告。 */
   function AppReportsPage(): JSX.Element {
-    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
-    const runs = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; request?: { url?: string } }> }>(() => call('/qa/api/runs?kind=app&limit=100'), [])
+    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
+    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
+    const runs = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; request?: { url?: string } }> }>(() => call('/tp/api/runs?kind=app&limit=100'), [])
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const scriptItems = scripts.data?.items ?? []
     const suiteItems = suites.data?.items ?? []
@@ -126,76 +126,76 @@ export function createAppOverviewSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: scripts.error ?? suites.error }),
       h(PageHead, {
         title: '测试报告',
         subtitle: 'APP 运行记录与报告；真机执行接入 Appium 后，每次运行都会在这里留下证据。',
-        actions: h('div', { className: 'qa-table-actions' }, h(QaButton, { onClick: () => { scripts.reload(); suites.reload() } }, '刷新')),
+        actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { scripts.reload(); suites.reload() } }, '刷新')),
       }),
       h(
         'div',
-        { className: 'qa-kpis' },
+        { className: 'tp-kpis' },
         h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length), hint: '已登记脚本资产' }),
         h(StatCard, { label: '串行套件', value: String(suiteItems.length), hint: '可编排执行批次' }),
         h(StatCard, { label: '执行记录', value: String(runItems.length), hint: 'APP 脚本与套件运行记录' }),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, `运行记录（${runItems.length}）`), h('span', { className: 'qa-hint' }, '按开始时间倒序，展示 APP 脚本与套件运行')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, `运行记录（${runItems.length}）`), h('span', { className: 'tp-hint' }, '按开始时间倒序，展示 APP 脚本与套件运行')),
         runItems.length === 0
           ? h(Empty, {
               text: 'APP 尚无执行记录',
               hint: '在「自动化用例」或「业务流程」中执行脚本/套件后，运行记录与截图证据会出现在这里。',
-              action: h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例'),
+              action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例'),
             })
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '运行'), h('th', null, '状态'), h('th', null, '开始时间'), h('th', null, '操作'))),
               h('tbody', null, runItems.slice(0, 50).map((run) => h(
                 'tr',
                 { key: run.id },
-                h('td', { className: 'qa-mono' }, run.id),
+                h('td', { className: 'tp-mono' }, run.id),
                 h('td', null, h(Badge, { status: run.status })),
-                h('td', { className: 'qa-hint' }, nowText(run.startedAt)),
-                h('td', null, h(QaButton, { size: 'sm', onClick: () => setOpenRunId(run.id) }, '查看')),
+                h('td', { className: 'tp-hint' }, nowText(run.startedAt)),
+                h('td', null, h(Button, { size: 'sm', onClick: () => setOpenRunId(run.id) }, '查看')),
               ))),
             ),
       ),
       openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null) }) : null,
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '资产就绪度'), h('span', { className: 'qa-hint' }, `${covered}/${scriptItems.length} 个脚本已纳入套件`)),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '资产就绪度'), h('span', { className: 'tp-hint' }, `${covered}/${scriptItems.length} 个脚本已纳入套件`)),
         scriptItems.length === 0
-          ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记 Appium / WebdriverIO 脚本。', action: h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
+          ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记 Appium / WebdriverIO 脚本。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
           : h(
               'table',
-              { className: 'qa-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(QaInfoTip, { text: '显示每个 APP 脚本最近一次运行的通过或失败状态；未执行时显示「未执行」。' })))),
+              { className: 'tp-table' },
+              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(InfoTip, { text: '显示每个 APP 脚本最近一次运行的通过或失败状态；未执行时显示「未执行」。' })))),
               h('tbody', null, scriptItems.map((script) => {
                 const inSuites = suiteItems.filter((suite) => suite.appScriptIds.includes(script.id)).map((suite) => suite.id)
                 const latestRun = runItems.find((r) => r.request?.url === `app://${script.id}`) ?? null
                 return h(
                   'tr',
                   { key: script.id },
-                  h('td', { className: 'qa-mono' }, script.id),
-                  h('td', { className: 'qa-ellipsis', title: script.name }, script.name),
+                  h('td', { className: 'tp-mono' }, script.id),
+                  h('td', { className: 'tp-ellipsis', title: script.name }, script.name),
                   h('td', null, script.platform === 'ios' ? 'iOS' : 'Android'),
-                  h('td', { className: 'qa-hint' }, inSuites.join('、') || '—'),
+                  h('td', { className: 'tp-hint' }, inSuites.join('、') || '—'),
                   h(
                     'td',
                     null,
                     latestRun
                       ? h(
                           'div',
-                          { className: 'qa-row', style: { gap: 6, alignItems: 'center' } },
+                          { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
                           h(Badge, { status: latestRun.status }),
-                          h('button', { type: 'button', className: 'qa-link qa-mono', onClick: () => setOpenRunId(latestRun.id) }, latestRun.id),
+                          h('button', { type: 'button', className: 'tp-link tp-mono', onClick: () => setOpenRunId(latestRun.id) }, latestRun.id),
                         )
-                      : h('span', { className: 'qa-hint' }, '未执行'),
+                      : h('span', { className: 'tp-hint' }, '未执行'),
                   ),
                 )
               })),
@@ -206,10 +206,10 @@ export function createAppOverviewSection(kit: ClientKit) {
 
   /** APP 功能覆盖（v1.14）：按平台统计脚本资产覆盖，执行覆盖待 Appium 接入。 */
   function AppCoveragePage(): JSX.Element {
-    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
-    const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/qa/api/appflows'), [])
-    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
+    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
+    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
+    const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/tp/api/appflows'), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
     const scriptItems = scripts.data?.items ?? []
     const suiteItems = suites.data?.items ?? []
     const flowItems = flows.data?.items ?? []
@@ -223,16 +223,16 @@ export function createAppOverviewSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: scripts.error ?? suites.error }),
       h(PageHead, {
         title: '功能覆盖',
         subtitle: '按平台统计 APP 脚本资产与套件编排覆盖，以及最近回放情况。',
-        actions: h('div', { className: 'qa-table-actions' }, h(QaButton, { onClick: () => { scripts.reload(); suites.reload(); flows.reload() } }, '刷新'), h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例')),
+        actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { scripts.reload(); suites.reload(); flows.reload() } }, '刷新'), h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例')),
       }),
       h(
         'div',
-        { className: 'qa-kpis' },
+        { className: 'tp-kpis' },
         h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length), hint: '已登记脚本资产' }),
         h(StatCard, { label: '公共流程', value: String(flowItems.length), hint: '可复用步骤片段' }),
         h(StatCard, { label: '串行套件', value: String(suiteItems.length), hint: '脚本编排批次' }),
@@ -240,39 +240,39 @@ export function createAppOverviewSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '平台覆盖'), h('span', { className: 'qa-hint' }, '按已登记脚本统计')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '平台覆盖'), h('span', { className: 'tp-hint' }, '按已登记脚本统计')),
         scriptItems.length === 0
-          ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记脚本，才能统计平台覆盖。', action: h(QaNavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
+          ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记脚本，才能统计平台覆盖。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '平台'), h('th', null, '脚本'), h('th', null, '已纳入套件'), h('th', null, '覆盖率'), h('th', null, '说明'))),
               h('tbody', null, platforms.map((row) =>
                 h(
                   'tr',
                   { key: row.platform },
                   h('td', null, row.platform === 'ios' ? 'iOS' : 'Android'),
-                  h('td', { className: 'qa-mono' }, String(row.total)),
-                  h('td', { className: 'qa-mono' }, String(row.referenced)),
-                  h('td', null, h('span', { className: 'qa-badge ' + (row.percent >= 80 ? 'qa-badge-confirmed' : row.percent > 0 ? 'qa-badge-draft' : 'qa-badge-deprecated') }, row.percent + '%')),
-                  h('td', { className: 'qa-hint' }, row.total === 0 ? '平台暂无脚本' : row.percent >= 100 ? '全部脚本已纳入套件' : '仍有脚本未纳入串行套件'),
+                  h('td', { className: 'tp-mono' }, String(row.total)),
+                  h('td', { className: 'tp-mono' }, String(row.referenced)),
+                  h('td', null, h('span', { className: 'tp-badge ' + (row.percent >= 80 ? 'tp-badge-confirmed' : row.percent > 0 ? 'tp-badge-draft' : 'tp-badge-deprecated') }, row.percent + '%')),
+                  h('td', { className: 'tp-hint' }, row.total === 0 ? '平台暂无脚本' : row.percent >= 100 ? '全部脚本已纳入套件' : '仍有脚本未纳入串行套件'),
                 ),
               )),
             ),
       ),
-      h('p', { className: 'qa-hint' }, '当前展示脚本资产被套件编排的比例；真机控件级覆盖统计处于实验阶段。'),
+      h('p', { className: 'tp-hint' }, '当前展示脚本资产被套件编排的比例；真机控件级覆盖统计处于实验阶段。'),
     )
   }
 
   function AppQuickstartPage(): JSX.Element {
-    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
-    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/qa/api/appscripts'), [])
-    const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/qa/api/appflows'), [])
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites?kind=app'), [])
-    const toolchain = useLoad<{ toolchain: AndroidToolchainView } | null>(() => call('/qa/api/android/toolchain').catch(() => null), [])
-    const avds = useLoad<{ avds: AndroidAvdsCatalogView } | null>(() => call('/qa/api/android/avds').catch(() => null), [])
-    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(() => call('/qa/api/android/sessions').catch(() => null), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
+    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
+    const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/tp/api/appflows'), [])
+    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
+    const toolchain = useLoad<{ toolchain: AndroidToolchainView } | null>(() => call('/tp/api/android/toolchain').catch(() => null), [])
+    const avds = useLoad<{ avds: AndroidAvdsCatalogView } | null>(() => call('/tp/api/android/avds').catch(() => null), [])
+    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(() => call('/tp/api/android/sessions').catch(() => null), [])
 
     const refresh = (): void => {
       devices.reload()
@@ -308,15 +308,15 @@ export function createAppOverviewSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: devices.error ?? scripts.error ?? flows.error ?? suites.error }),
       h(PageHead, {
         title: '快速开始',
         subtitle: '总览 APP 自动化的环境准备、设备调试、脚本编排与回归报告全链路配置。',
         actions: [
-          h(QaButton, { key: 'refresh', size: 'sm', onClick: refresh }, '刷新'),
-          h(QaButton, { key: 'env', size: 'sm', onClick: () => navigateWorkbench('app', 'env-simulator') }, '环境与模拟'),
-          h(QaButton, { key: 'new', size: 'sm', variant: 'primary', onClick: () => navigateWorkbench('app', 'devices') }, '登记设备'),
+          h(Button, { key: 'refresh', size: 'sm', onClick: refresh }, '刷新'),
+          h(Button, { key: 'env', size: 'sm', onClick: () => navigateWorkbench('app', 'env-simulator') }, '环境与模拟'),
+          h(Button, { key: 'new', size: 'sm', variant: 'primary', onClick: () => navigateWorkbench('app', 'devices') }, '登记设备'),
         ],
       }),
       h(QuickStartGrid, {
@@ -365,8 +365,8 @@ export function createAppOverviewSection(kit: ClientKit) {
             onClick: () => {
               void startTestModeAiTask({
                 title: '请协助梳理移动端 APP 的测试场景与回归用例草稿：',
-                skill: 'qa-requirement-design',
-                instruction: '请依据 `qa-requirement-design` 技能的用例设计流程完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点保存为草稿，等待人工评审。',
+                skill: 'requirement-design',
+                instruction: '请依据 `requirement-design` 技能的用例设计流程完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点保存为草稿，等待人工评审。',
                 context: `- 已登记设备：${deviceItems.length} 台（在线 ${onlineDeviceCount} 台）\n- 本机 AVD：${avdList.length} 个（运行中 ${runningSessionCount} 台）\n- 已有 APP 脚本：${scriptItems.length} 条`,
               })
             },
@@ -382,19 +382,19 @@ export function createAppOverviewSection(kit: ClientKit) {
           },
         ],
       }),
-      h('h2', { className: 'qa-section-heading' }, '测试概览'),
+      h('h2', { className: 'tp-section-heading' }, '测试概览'),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '已登记设备', value: deviceItems.length, hint: `其中 ${onlineDeviceCount} 台当前在线` }),
         h(StatCard, { label: 'APP 脚本资产', value: scriptItems.length, hint: '已登记的移动端自动化脚本' }),
         h(StatCard, { label: '公共流程', value: flowItems.length, hint: '可复用的移动端步骤片段' }),
         h(StatCard, { label: '串行套件', value: suiteItems.length, hint: '已创建的 APP 串行套件总数' }),
       ),
-      h('div', { className: 'qa-qs-aux', style: { marginTop: 4 } },
-        h('span', { className: 'qa-hint' }, '更多配置与统计：'),
-        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'coverage' }, '查看功能覆盖'),
-        h(QaNavButton, { size: 'sm', moduleId: 'app', pageId: 'workbench' }, '打开设备工作台'),
+      h('div', { className: 'tp-qs-aux', style: { marginTop: 4 } },
+        h('span', { className: 'tp-hint' }, '更多配置与统计：'),
+        h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'coverage' }, '查看功能覆盖'),
+        h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'workbench' }, '打开设备工作台'),
       ),
     )
   }

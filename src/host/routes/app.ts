@@ -199,19 +199,19 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- APP 自动化：Appium 托管安装与服务（#165） ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/app/appium/status') {
+  if (method === 'GET' && path === '/tp/api/app/appium/status') {
     const status = await getAppiumStatus()
     send(res, 200, { ok: true, status })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/app/appium/install') {
+  if (method === 'POST' && path === '/tp/api/app/appium/install') {
     const job = await startAppiumInstall()
     send(res, 202, { ok: true, job })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/app/appium/start') {
+  if (method === 'POST' && path === '/tp/api/app/appium/start') {
     const body = (await readJson(req).catch(() => ({}))) as { port?: unknown }
     const port = typeof body.port === 'number' && body.port >= 1024 && body.port <= 65535 ? Math.floor(body.port) : 4723
     try {
@@ -224,7 +224,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     }
   }
 
-  if (method === 'POST' && path === '/qa/api/app/appium/stop') {
+  if (method === 'POST' && path === '/tp/api/app/appium/stop') {
     const status = await stopAppiumServer()
     send(res, 200, { ok: true, status })
     return true
@@ -232,13 +232,13 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- APP 自动化：Android 运行环境（#108） ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/android/toolchain') {
+  if (method === 'GET' && path === '/tp/api/android/toolchain') {
     const toolchain = await withAndroidToolchain(() => getAndroidToolchain().probe())
     send(res, 200, { ok: true, toolchain })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/android/toolchain/preferences') {
+  if (method === 'POST' && path === '/tp/api/android/toolchain/preferences') {
     const body = (await readJson(req)) as Record<string, unknown>
     const input: AndroidToolchainPreferencesInput = {}
     if (body && typeof body === 'object') {
@@ -258,7 +258,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/android/sdk/bootstrap') {
+  if (method === 'POST' && path === '/tp/api/android/sdk/bootstrap') {
     const body = (await readJson(req)) as Record<string, unknown>
     if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
     const acceptLicense = body.acceptLicense === true
@@ -275,14 +275,14 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/android/images') {
+  if (method === 'GET' && path === '/tp/api/android/images') {
     const force = url.searchParams.get('refresh') === '1'
     const catalog = await withAndroidToolchain(() => getAndroidImages().listCatalog(force))
     send(res, 200, { ok: true, images: catalog })
     return true
   }
 
-  const androidImageInstall = /^\/qa\/api\/android\/images\/([^/]+)\/install$/.exec(path)
+  const androidImageInstall = /^\/tp\/api\/android\/images\/([^/]+)\/install$/.exec(path)
   if (androidImageInstall && method === 'POST') {
     const imageId = decodeURIComponent(androidImageInstall[1])
     const job = await withAndroidToolchain(() => getAndroidImages().install(imageId))
@@ -290,7 +290,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const androidImageMatch = /^\/qa\/api\/android\/images\/([^/]+)$/.exec(path)
+  const androidImageMatch = /^\/tp\/api\/android\/images\/([^/]+)$/.exec(path)
   if (androidImageMatch && method === 'DELETE') {
     const imageId = decodeURIComponent(androidImageMatch[1])
     const result = await withAndroidToolchain(() => getAndroidImages().remove(imageId))
@@ -298,7 +298,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/android/avds') {
+  if (method === 'GET' && path === '/tp/api/android/avds') {
     const projectId = resolveActiveProjectId(req, url)
     const catalog = await withAndroidToolchain(() => getAndroidAvds().list())
     const defaultAvd = await readAndroidDefaultAvd(projectId)
@@ -306,7 +306,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     send(res, 200, { ok: true, avds: { ...catalog, avds, defaultAvd, projectId } })
     return true
   }
-  if (method === 'POST' && path === '/qa/api/android/avds') {
+  if (method === 'POST' && path === '/tp/api/android/avds') {
     const body = (await readJson(req)) as {
       name?: unknown
       imageId?: unknown
@@ -318,7 +318,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     send(res, 201, { ok: true, avd })
     return true
   }
-  const androidAvdDefaultMatch = /^\/qa\/api\/android\/avds\/([^/]+)\/default$/.exec(path)
+  const androidAvdDefaultMatch = /^\/tp\/api\/android\/avds\/([^/]+)\/default$/.exec(path)
   if (androidAvdDefaultMatch && method === 'POST') {
     const name = decodeURIComponent(androidAvdDefaultMatch[1])
     const catalog = await withAndroidToolchain(() => getAndroidAvds().list())
@@ -330,7 +330,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     send(res, 200, { ok: true, defaultAvd: name, projectId })
     return true
   }
-  const androidAvdMatch = /^\/qa\/api\/android\/avds\/([^/]+)$/.exec(path)
+  const androidAvdMatch = /^\/tp\/api\/android\/avds\/([^/]+)$/.exec(path)
   if (androidAvdMatch && method === 'PATCH') {
     const name = decodeURIComponent(androidAvdMatch[1])
     const body = (await readJson(req)) as { name?: unknown }
@@ -351,25 +351,25 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     send(res, 200, { ok: true, result })
     return true
   }
-  if (method === 'GET' && path === '/qa/api/android/device-profiles') {
+  if (method === 'GET' && path === '/tp/api/android/device-profiles') {
     const result = await withAndroidToolchain(() => getAndroidAvds().devices())
     send(res, 200, { ok: true, sdkReady: result.sdkReady, profiles: result.profiles })
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/android/sessions') {
+  if (method === 'GET' && path === '/tp/api/android/sessions') {
     const sessions = await withAndroidToolchain(() => getAndroidSessions().sessions())
     send(res, 200, { ok: true, sessions })
     return true
   }
-  const androidSessionLogMatch = /^\/qa\/api\/android\/sessions\/([^/]+)\/log$/.exec(path)
+  const androidSessionLogMatch = /^\/tp\/api\/android\/sessions\/([^/]+)\/log$/.exec(path)
   if (androidSessionLogMatch && method === 'GET') {
     const name = decodeURIComponent(androidSessionLogMatch[1])
     const result = await withAndroidToolchain(() => getAndroidSessions().readLog(name))
     send(res, 200, { ok: true, ...result })
     return true
   }
-  const androidAvdActionMatch = /^\/qa\/api\/android\/avds\/([^/]+)\/(start|stop)$/.exec(path)
+  const androidAvdActionMatch = /^\/tp\/api\/android\/avds\/([^/]+)\/(start|stop)$/.exec(path)
   if (androidAvdActionMatch && method === 'POST') {
     const name = decodeURIComponent(androidAvdActionMatch[1])
     if (androidAvdActionMatch[2] === 'start') {
@@ -391,20 +391,20 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- Android 设备投屏、触控与截图（#43） ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/android/stream/status') {
+  if (method === 'GET' && path === '/tp/api/android/stream/status') {
     const status = await withAndroidToolchain(() => getAndroidStream().capability())
     send(res, 200, { ok: true, ...status })
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/android/stream') {
+  if (method === 'GET' && path === '/tp/api/android/stream') {
     const serial = (url.searchParams.get('serial') ?? '').trim()
     if (!serial) throw new HttpError(422, '缺少设备序列号 serial。')
     await getAndroidStream().stream(serial, req, res)
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/android/screen') {
+  if (method === 'GET' && path === '/tp/api/android/screen') {
     const serial = (url.searchParams.get('serial') ?? '').trim()
     if (!serial) throw new HttpError(422, '缺少设备序列号 serial。')
     const screen = await withAndroidToolchain(() => getAndroidRemote().screen(serial))
@@ -412,7 +412,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/android/input') {
+  if (method === 'POST' && path === '/tp/api/android/input') {
     const body = (await readJson(req)) as Record<string, unknown>
     if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
     const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
@@ -447,7 +447,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/android/screenshot') {
+  if (method === 'POST' && path === '/tp/api/android/screenshot') {
     const body = (await readJson(req)) as Record<string, unknown>
     if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
     const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
@@ -461,7 +461,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- Android APK 安装与卸载（#147） ---------------- */
 
-  if (method === 'POST' && path === '/qa/api/android/apps/install') {
+  if (method === 'POST' && path === '/tp/api/android/apps/install') {
     const body = (await readJson(req)) as Record<string, unknown>
     if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
     const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
@@ -485,7 +485,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/android/apps/uninstall') {
+  if (method === 'POST' && path === '/tp/api/android/apps/uninstall') {
     const body = (await readJson(req)) as Record<string, unknown>
     if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
     const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
@@ -495,7 +495,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const androidJobMatch = /^\/qa\/api\/android\/jobs\/([^/]+)(\/cancel)?$/.exec(path)
+  const androidJobMatch = /^\/tp\/api\/android\/jobs\/([^/]+)(\/cancel)?$/.exec(path)
   if (androidJobMatch) {
     const jobId = decodeURIComponent(androidJobMatch[1])
     if (androidJobMatch[2] && method === 'POST') {
@@ -529,12 +529,12 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/devices') {
+  if (method === 'GET' && path === '/tp/api/devices') {
     send(res, 200, { ok: true, items: await listDevices() })
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/devices/detect') {
+  if (method === 'GET' && path === '/tp/api/devices/detect') {
     let adbPath: string | null = null
     let detectError: string | null = null
     let adbEnv: NodeJS.ProcessEnv | undefined
@@ -625,7 +625,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/devices') {
+  if (method === 'POST' && path === '/tp/api/devices') {
     const input = deviceCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'device')
@@ -646,7 +646,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const deviceMatch = /^\/qa\/api\/devices\/([^/]+)$/.exec(path)
+    const deviceMatch = /^\/tp\/api\/devices\/([^/]+)$/.exec(path)
     if (deviceMatch) {
       const deviceId = decodeURIComponent(deviceMatch[1])
       const table = tableOf<DeviceRecord>('devices')
@@ -687,12 +687,12 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/appscripts') {
+  if (method === 'GET' && path === '/tp/api/appscripts') {
     send(res, 200, { ok: true, items: await listAppScripts() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/appscripts') {
+  if (method === 'POST' && path === '/tp/api/appscripts') {
     const input = appScriptCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const sourceCaseId = input.data.sourceCaseId ?? null
@@ -725,7 +725,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const appMatch = /^\/qa\/api\/appscripts\/([^/]+)$/.exec(path)
+    const appMatch = /^\/tp\/api\/appscripts\/([^/]+)$/.exec(path)
     if (appMatch) {
       const scriptId = decodeURIComponent(appMatch[1])
       const table = tableOf<AppScript>('appscripts')
@@ -760,7 +760,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const appRunMatch = /^\/qa\/api\/appscripts\/([^/]+)\/run$/.exec(path)
+    const appRunMatch = /^\/tp\/api\/appscripts\/([^/]+)\/run$/.exec(path)
     if (appRunMatch && method === 'POST') {
       const scriptId = decodeURIComponent(appRunMatch[1])
       const table = tableOf<AppScript>('appscripts')
@@ -901,12 +901,12 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/appflows') {
+  if (method === 'GET' && path === '/tp/api/appflows') {
     send(res, 200, { ok: true, items: await listAppFlows() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/appflows') {
+  if (method === 'POST' && path === '/tp/api/appflows') {
     const input = appFlowCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'aflow')
@@ -924,7 +924,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const appFlowMatch = /^\/qa\/api\/appflows\/([^/]+)$/.exec(path)
+    const appFlowMatch = /^\/tp\/api\/appflows\/([^/]+)$/.exec(path)
     if (appFlowMatch) {
       const flowId = decodeURIComponent(appFlowMatch[1])
       const table = tableOf<AppFlow>('appflows')

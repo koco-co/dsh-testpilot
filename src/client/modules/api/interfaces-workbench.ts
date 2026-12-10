@@ -30,15 +30,15 @@ export function createInterfacesWorkbenchSection(
     useEffect,
     call,
     useLoad,
-    qaConfirm,
+    confirmDialog,
     navigateWorkbench,
     nowText,
     methodClass,
     jsonText,
     Badge,
-    QaButton,
-    QaSelect,
-    QaModal,
+    Button,
+    Select,
+    Modal,
     ErrorBanner,
     Drawer,
     DrawerSection,
@@ -61,8 +61,8 @@ export function createInterfacesWorkbenchSection(
     onEdit?: (item: ApiItem) => void
     onDeleted?: (item: ApiItem) => void
   }): JSX.Element {
-    const detail = useLoad<{ item: ApiItem }>(() => call(`/qa/api/interfaces/${props.apiId}`), [props.apiId, props.refreshKey ?? 0])
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
+    const detail = useLoad<{ item: ApiItem }>(() => call(`/tp/api/interfaces/${props.apiId}`), [props.apiId, props.refreshKey ?? 0])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [environmentId, setEnvironmentId] = useState('')
     const [running, setRunning] = useState(false)
     const [confirming, setConfirming] = useState(false)
@@ -92,10 +92,10 @@ export function createInterfacesWorkbenchSection(
       rows: Array<{ index: number; name: string; runId: string; status: string; statusCode: number | null; ms: number; error: string | null }>
     } | null>(null)
     const [tab, setTab] = useState<'doc' | 'debug' | 'cases'>('doc')
-    const cases = useLoad<{ items: Array<{ id: string; title: string; priority: string; status: string; updatedAt: string; interfaceId?: string | null }> }>(() => call('/qa/api/cases'), [props.apiId])
+    const cases = useLoad<{ items: Array<{ id: string; title: string; priority: string; status: string; updatedAt: string; interfaceId?: string | null }> }>(() => call('/tp/api/cases'), [props.apiId])
     const linkedCases = (cases.data?.items ?? []).filter((entry) => entry.interfaceId === props.apiId)
     /** 引用本接口的节点流，供「按场景生成用例」选择场景。 */
-    const scenarios = useLoad<{ items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null }> }> }>(() => call('/qa/api/scenarios'), [])
+    const scenarios = useLoad<{ items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null }> }> }>(() => call('/tp/api/scenarios'), [])
     const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) => (entry.steps ?? []).some((step) => step.interfaceId === props.apiId))
     /** 调试请求覆盖项：请求头 / 请求体 / 变量以文本编辑，执行时覆盖接口定义。 */
     const [headersText, setHeadersText] = useState('{}')
@@ -229,7 +229,7 @@ export function createInterfacesWorkbenchSection(
           })
         }
         if (dataRows.length === 0) throw new Error('至少需要一行数据')
-        const startData = await call('/qa/api/execute/data-driven', {
+        const startData = await call('/tp/api/execute/data-driven', {
           method: 'POST',
           body: JSON.stringify({ interfaceId: props.apiId, environmentId, dataRows }),
         })
@@ -242,7 +242,7 @@ export function createInterfacesWorkbenchSection(
         let finished = false
         for (let tick = 0; tick < 400; tick += 1) {
           await new Promise((r) => window.setTimeout(r, 800))
-          const polled = await call(`/qa/api/runs/${encodeURIComponent(runId)}`)
+          const polled = await call(`/tp/api/runs/${encodeURIComponent(runId)}`)
           const run = polled?.item
           if (!run) break
           setDataResult(runToDataResult(run, totalRows))
@@ -263,7 +263,7 @@ export function createInterfacesWorkbenchSection(
     const stopDataDriven = async (): Promise<void> => {
       if (!dataRunId) return
       try {
-        await call(`/qa/api/runs/${encodeURIComponent(dataRunId)}/cancel`, { method: 'POST' })
+        await call(`/tp/api/runs/${encodeURIComponent(dataRunId)}/cancel`, { method: 'POST' })
       } catch (err) {
         setActionError(err instanceof Error ? err.message : String(err))
       } finally {
@@ -278,7 +278,7 @@ export function createInterfacesWorkbenchSection(
       setConfirming(true)
       setActionError(null)
       try {
-        await call(`/qa/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         detail.reload()
         props.onChanged()
       } catch (err) {
@@ -371,7 +371,7 @@ export function createInterfacesWorkbenchSection(
       try {
         const headers = parseOverrideObject(headersText, '请求头')
         const variables = parseOverrideObject(variablesText, '变量')
-        const data = await call('/qa/api/execute', {
+        const data = await call('/tp/api/execute', {
           method: 'POST',
           body: JSON.stringify({
             interfaceId: props.apiId,
@@ -427,7 +427,7 @@ export function createInterfacesWorkbenchSection(
       setSavingBody(true)
       setActionError(null)
       try {
-        await call(`/qa/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ body: bodyText.trim() }) })
+        await call(`/tp/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ body: bodyText.trim() }) })
         detail.reload()
         props.onChanged()
       } catch (err) {
@@ -485,7 +485,7 @@ export function createInterfacesWorkbenchSection(
           ...(item.assertions ?? []),
           { type: 'jsonpath' as const, path, expected: value },
         ]
-        await call(`/qa/api/interfaces/${props.apiId}`, {
+        await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ assertions: nextAssertions }),
         })
@@ -516,7 +516,7 @@ export function createInterfacesWorkbenchSection(
           ...(item.extracts ?? []),
           { name: finalName, from: 'jsonpath' as const, expr: path },
         ]
-        await call(`/qa/api/interfaces/${props.apiId}`, {
+        await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ extracts: nextExtracts }),
         })
@@ -539,7 +539,7 @@ export function createInterfacesWorkbenchSection(
       setRulesSaving(true)
       setActionError(null)
       try {
-        await call(`/qa/api/interfaces/${props.apiId}`, {
+        await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ assertions: validation.values.assertions, extracts: validation.values.extracts }),
         })
@@ -571,7 +571,7 @@ export function createInterfacesWorkbenchSection(
       setHeadersSaving(true)
       setActionError(null)
       try {
-        await call(`/qa/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ headers }) })
+        await call(`/tp/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ headers }) })
         setHeadersMessage('请求头已保存')
         detail.reload()
         props.onChanged()
@@ -611,7 +611,7 @@ export function createInterfacesWorkbenchSection(
     const removeInterface = async (): Promise<void> => {
       if (!item) return
       setMoreOpen(false)
-      const confirmed = await qaConfirm(`删除接口「${item.name}」？删除后其请求定义与错误码一并移除，已生成的用例与节点流不会被级联删除；若仍有用例或节点流引用它，会提示你先处理。`, {
+      const confirmed = await confirmDialog(`删除接口「${item.name}」？删除后其请求定义与错误码一并移除，已生成的用例与节点流不会被级联删除；若仍有用例或节点流引用它，会提示你先处理。`, {
         title: '删除接口',
         confirmLabel: '删除接口',
         danger: true,
@@ -619,7 +619,7 @@ export function createInterfacesWorkbenchSection(
       if (!confirmed) return
       setActionError(null)
       try {
-        await call(`/qa/api/interfaces/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/interfaces/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         props.onDeleted?.(item)
         props.onClose()
       } catch (err) {
@@ -647,7 +647,7 @@ export function createInterfacesWorkbenchSection(
     }
 
     const confirmButton = isDraft
-      ? h('button', { className: 'qa-btn qa-btn-primary', disabled: confirming, onClick: confirmItem }, confirming ? '确认中…' : '确认')
+      ? h('button', { className: 'tp-btn tp-btn-primary', disabled: confirming, onClick: confirmItem }, confirming ? '确认中…' : '确认')
       : null
     const assertions = item?.assertions ?? []
     const extracts = item?.extracts ?? []
@@ -678,7 +678,7 @@ export function createInterfacesWorkbenchSection(
             null,
             h(
               'div',
-              { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               h(
                 'nav',
                 {
@@ -693,41 +693,41 @@ export function createInterfacesWorkbenchSection(
                 h('span', { 'aria-hidden': 'true' }, '/'),
                 h('span', null, item.module || '默认'),
                 h('span', { 'aria-hidden': 'true' }, '/'),
-                h('span', { className: 'qa-mono', style: { color: 'var(--dsw-alias-label-primary,#161616)' } }, `${item.method} ${item.path}`),
+                h('span', { className: 'tp-mono', style: { color: 'var(--dsw-alias-label-primary,#161616)' } }, `${item.method} ${item.path}`),
               ),
             ),
-            execNotice ? h('div', { className: 'qa-toast qa-toast-error qa-toast-right', role: 'alert' }, execNotice) : null,
+            execNotice ? h('div', { className: 'tp-toast tp-toast-error tp-toast-right', role: 'alert' }, execNotice) : null,
             h(
               'div',
-              { className: 'qa-panel', style: { padding: '12px 14px', marginTop: 4 } },
+              { className: 'tp-panel', style: { padding: '12px 14px', marginTop: 4 } },
               h(
                 'div',
-                { className: 'qa-row', style: { alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-                h('span', { className: `qa-method qa-method-${methodClass(item.method)}` }, item.method),
-                h('span', { className: 'qa-mono', style: { fontSize: 14, fontWeight: 600, wordBreak: 'break-all' } }, item.path),
+                { className: 'tp-row', style: { alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+                h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method),
+                h('span', { className: 'tp-mono', style: { fontSize: 14, fontWeight: 600, wordBreak: 'break-all' } }, item.path),
                 h('span', { style: { fontSize: 14, fontWeight: 600 } }, item.name),
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' } },
-                h('span', { className: 'qa-hint', style: { margin: 0 } }, `所属模块：${item.module || '默认'}`),
-                h('span', { className: 'qa-hint', style: { margin: 0 } }, `来源：${item.source ? SOURCE_LABEL[item.source] ?? item.source : '—'}`),
-                h('span', { className: 'qa-hint', style: { margin: 0 } }, `更新时间：${nowText(item.updatedAt)}`),
+                { className: 'tp-row', style: { alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' } },
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `所属模块：${item.module || '默认'}`),
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `来源：${item.source ? SOURCE_LABEL[item.source] ?? item.source : '—'}`),
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `更新时间：${nowText(item.updatedAt)}`),
                 h(Badge, { status: item.status }),
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, flexWrap: 'wrap' } },
+                { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, flexWrap: 'wrap' } },
                 h(
                   'div',
-                  { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
-                  h(QaButton, { variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
-                  h(QaButton, { onClick: openScenarioGenerate }, '按场景生成用例'),
-                  props.onEdit ? h(QaButton, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
+                  { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                  h(Button, { variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
+                  h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
+                  props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
                   h(
                     'div',
                     { ref: moreRef, style: { position: 'relative' } },
-                    h(QaButton, { onClick: () => setMoreOpen((open) => !open), title: '更多操作' }, '更多 ▾'),
+                    h(Button, { onClick: () => setMoreOpen((open) => !open), title: '更多操作' }, '更多 ▾'),
                     moreOpen
                       ? h(
                           'div',
@@ -754,25 +754,25 @@ export function createInterfacesWorkbenchSection(
                 ),
                 h(
                   'div',
-                  { className: 'qa-row', style: { alignItems: 'center', gap: 8 }, ref: envRowRef },
-                  h('span', { className: 'qa-hint', style: { margin: 0 } }, '运行环境'),
+                  { className: 'tp-row', style: { alignItems: 'center', gap: 8 }, ref: envRowRef },
+                  h('span', { className: 'tp-hint', style: { margin: 0 } }, '运行环境'),
                   h(
-                    QaSelect,
-                    { className: 'qa-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setEnvironmentId(event.target.value); if (execFieldError?.field === 'env') setExecFieldError(null) }, 'aria-label': '运行环境' },
+                    Select,
+                    { className: 'tp-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setEnvironmentId(event.target.value); if (execFieldError?.field === 'env') setExecFieldError(null) }, 'aria-label': '运行环境' },
                     h('option', { value: '' }, '不使用环境'),
                     (envs.data?.items ?? []).map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
                   ),
                 ),
-                execFieldError?.field === 'env' ? h('div', { className: 'qa-field-err', style: { marginTop: 6 } }, execFieldError.message) : null,
+                execFieldError?.field === 'env' ? h('div', { className: 'tp-field-err', style: { marginTop: 6 } }, execFieldError.message) : null,
               ),
-              actionMessage ? h('div', { className: 'qa-hint', style: { marginTop: 8 } }, actionMessage) : null,
+              actionMessage ? h('div', { className: 'tp-hint', style: { marginTop: 8 } }, actionMessage) : null,
             ),
             h(
               'div',
-              { className: 'qa-tabs', role: 'tablist', 'aria-label': '接口详情视图' },
-              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'doc', className: `qa-seg-item${tab === 'doc' ? ' qa-seg-item-active' : ''}`, onClick: () => setTab('doc') }, '文档'),
-              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'debug', className: `qa-seg-item${tab === 'debug' ? ' qa-seg-item-active' : ''}`, onClick: () => setTab('debug') }, '调试'),
-              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'cases', className: `qa-seg-item${tab === 'cases' ? ' qa-seg-item-active' : ''}`, onClick: () => setTab('cases') }, `用例（${linkedCases.length}）`),
+              { className: 'tp-tabs', role: 'tablist', 'aria-label': '接口详情视图' },
+              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'doc', className: `tp-seg-item${tab === 'doc' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('doc') }, '文档'),
+              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'debug', className: `tp-seg-item${tab === 'debug' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('debug') }, '调试'),
+              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'cases', className: `tp-seg-item${tab === 'cases' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('cases') }, `用例（${linkedCases.length}）`),
             ),
             h(
               'div',
@@ -782,10 +782,10 @@ export function createInterfacesWorkbenchSection(
                 { title: '基本信息' },
               h(
                 'dl',
-                { className: 'qa-kv' },
-                h(Kv, { label: '编号' }, h('span', { className: 'qa-mono' }, item.id)),
+                { className: 'tp-kv' },
+                h(Kv, { label: '编号' }, h('span', { className: 'tp-mono' }, item.id)),
                 h(Kv, { label: '名称' }, item.name),
-                h(Kv, { label: '方法 / 路径' }, h('span', { className: 'qa-mono' }, `${item.method} ${item.path}`)),
+                h(Kv, { label: '方法 / 路径' }, h('span', { className: 'tp-mono' }, `${item.method} ${item.path}`)),
                 h(Kv, { label: '模块' }, item.module || '—'),
                 h(Kv, { label: '来源' }, item.source ? (SOURCE_LABEL[item.source] ?? item.source) : '—'),
                 h(Kv, { label: '状态' }, h(Badge, { status: item.status })),
@@ -802,7 +802,7 @@ export function createInterfacesWorkbenchSection(
                 h('textarea', {
                   value: headersText,
                   rows: 3,
-                  className: headersError ? 'qa-input-err' : undefined,
+                  className: headersError ? 'tp-input-err' : undefined,
                   onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
                     setHeadersText(event.target.value)
                     setHeadersError(null)
@@ -810,26 +810,26 @@ export function createInterfacesWorkbenchSection(
                   },
                   placeholder: '{"Authorization":"Bearer {{token}}"}',
                 }),
-                headersError ? h('div', { className: 'qa-field-err' }, headersError) : null,
+                headersError ? h('div', { className: 'tp-field-err' }, headersError) : null,
                 h(
                   'div',
-                  { className: 'qa-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
-                  h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: headersSaving, onClick: () => { void saveHeaders() } }, headersSaving ? '保存中…' : '保存请求头'),
-                  h('span', { className: 'qa-hint' }, '支持 {{变量}}，如 Authorization: Bearer {{token}}。'),
-                  headersMessage ? h('span', { className: 'qa-success' }, headersMessage) : null,
+                  { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: headersSaving, onClick: () => { void saveHeaders() } }, headersSaving ? '保存中…' : '保存请求头'),
+                  h('span', { className: 'tp-hint' }, '支持 {{变量}}，如 Authorization: Bearer {{token}}。'),
+                  headersMessage ? h('span', { className: 'tp-success' }, headersMessage) : null,
                 ),
               ),
-              h('div', { className: 'qa-hint', style: { marginTop: 6 } }, '请求体'),
+              h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '请求体'),
               h(
                 'dl',
-                { className: 'qa-kv', style: { marginTop: 4 } },
-                h(Kv, { label: '内容类型' }, h('span', { className: 'qa-mono' }, item.contentType ?? 'application/json')),
+                { className: 'tp-kv', style: { marginTop: 4 } },
+                h(Kv, { label: '内容类型' }, h('span', { className: 'tp-mono' }, item.contentType ?? 'application/json')),
               ),
               (item.formData ?? []).length > 0
                 ? h(
                     'div',
                     { style: { marginTop: 6 } },
-                    h('div', { className: 'qa-hint' }, '表单字段'),
+                    h('div', { className: 'tp-hint' }, '表单字段'),
                     h(
                       'ul',
                       { style: { margin: '4px 0 0 18px', padding: 0 } },
@@ -837,7 +837,7 @@ export function createInterfacesWorkbenchSection(
                         h(
                           'li',
                           { key: field.name },
-                          h('span', { className: 'qa-mono' }, field.name),
+                          h('span', { className: 'tp-mono' }, field.name),
                           field.type === 'file' ? '（文件）' : '（文本）',
                           field.required ? '必填' : '可选',
                         ),
@@ -846,13 +846,13 @@ export function createInterfacesWorkbenchSection(
                   )
                 : null,
               item.body && item.body.trim()
-                ? h('pre', { className: 'qa-code' }, item.body)
-                : h('div', { className: 'qa-hint' }, '该接口未配置请求体；可在「调试」标签编辑后保存为接口请求体，节点流执行时会自动发送。'),
+                ? h('pre', { className: 'tp-code' }, item.body)
+                : h('div', { className: 'tp-hint' }, '该接口未配置请求体；可在「调试」标签编辑后保存为接口请求体，节点流执行时会自动发送。'),
               (item.contentType ?? '').includes('multipart/form-data')
-                ? h('div', { className: 'qa-hint', style: { marginTop: 6 } }, '文件字段的值在调试请求体中填写本机绝对路径（单个文件不超过 5MB），例如 {"file":"/tmp/avatar.png"}；执行时按 multipart/form-data 上传，路径不会入库。')
+                ? h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '文件字段的值在调试请求体中填写本机绝对路径（单个文件不超过 5MB），例如 {"file":"/tmp/avatar.png"}；执行时按 multipart/form-data 上传，路径不会入库。')
                 : null,
               (item.contentType ?? '').includes('x-www-form-urlencoded')
-                ? h('div', { className: 'qa-hint', style: { marginTop: 6 } }, '表单字段在调试请求体中按 JSON 对象填写，例如 {"username":"demo","password":"pass"}，执行时按 application/x-www-form-urlencoded 发送。')
+                ? h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '表单字段在调试请求体中按 JSON 对象填写，例如 {"username":"demo","password":"pass"}，执行时按 application/x-www-form-urlencoded 发送。')
                 : null,
               h(
                 'div',
@@ -870,11 +870,11 @@ export function createInterfacesWorkbenchSection(
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { marginTop: 10, alignItems: 'center' } },
-                h('button', { type: 'button', className: 'qa-btn qa-btn-primary', disabled: rulesSaving, onClick: () => { void saveRules() } }, rulesSaving ? '保存中…' : '保存断言与提取'),
-                rulesMessage ? h('span', { className: 'qa-success' }, rulesMessage) : null,
+                { className: 'tp-row', style: { marginTop: 10, alignItems: 'center' } },
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: rulesSaving, onClick: () => { void saveRules() } }, rulesSaving ? '保存中…' : '保存断言与提取'),
+                rulesMessage ? h('span', { className: 'tp-success' }, rulesMessage) : null,
               ),
-              h('div', { className: 'qa-hint', style: { marginTop: 6 } }, '保存后对接口调试、批量执行与节点流执行生效；节点流步骤未单独配置时沿用此处的断言与提取规则。'),
+              h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '保存后对接口调试、批量执行与节点流执行生效；节点流步骤未单独配置时沿用此处的断言与提取规则。'),
             ),
             ),
             h(
@@ -886,16 +886,16 @@ export function createInterfacesWorkbenchSection(
                 item.docSource
                   ? h(
                       'dl',
-                      { className: 'qa-kv' },
+                      { className: 'tp-kv' },
                       h(Kv, { label: '来源文档' }, item.docSource.title),
                       item.docSource.version ? h(Kv, { label: '文档版本' }, item.docSource.version) : null,
-                      item.docSource.fileName ? h(Kv, { label: '文件名' }, h('span', { className: 'qa-mono' }, item.docSource.fileName)) : null,
-                      (item.docSource as any).sourceId ? h(Kv, { label: '契约来源' }, h('span', { className: 'qa-mono' }, (item.docSource as any).sourceId)) : null,
+                      item.docSource.fileName ? h(Kv, { label: '文件名' }, h('span', { className: 'tp-mono' }, item.docSource.fileName)) : null,
+                      (item.docSource as any).sourceId ? h(Kv, { label: '契约来源' }, h('span', { className: 'tp-mono' }, (item.docSource as any).sourceId)) : null,
                       (item.docSource as any).lastImportedAt ? h(Kv, { label: '上次同步' }, nowText((item.docSource as any).lastImportedAt)) : null,
-                      (item.docSource as any).reviewRequired ? h(Kv, { label: '契约状态' }, h('span', { className: 'qa-badge qa-badge-draft' }, '契约已变更，相关用例待复核')) : null,
+                      (item.docSource as any).reviewRequired ? h(Kv, { label: '契约状态' }, h('span', { className: 'tp-badge tp-badge-draft' }, '契约已变更，相关用例待复核')) : null,
                     )
-                  : h('div', { className: 'qa-hint' }, '手工登记的接口没有来源文档信息。'),
-                h('div', { className: 'qa-hint', style: { marginTop: 10 } }, '请求参数（路径 / 查询 / 请求头）'),
+                  : h('div', { className: 'tp-hint' }, '手工登记的接口没有来源文档信息。'),
+                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '请求参数（路径 / 查询 / 请求头）'),
                 requestParams.length > 0
                   ? h(
                       'ul',
@@ -904,30 +904,30 @@ export function createInterfacesWorkbenchSection(
                         h(
                           'li',
                           { key: `${param.in}:${param.name}` },
-                          h('span', { className: 'qa-mono' }, param.name),
+                          h('span', { className: 'tp-mono' }, param.name),
                           `（${param.in === 'path' ? '路径' : param.in === 'query' ? '查询' : '请求头'}）`,
                           param.required ? '必填' : '可选',
                           param.type ? `，类型 ${param.type}` : '',
                         ),
                       ),
                     )
-                  : h('div', { className: 'qa-hint' }, item.source === 'manual' ? '手工接口未登记参数。' : '文档未解析到路径 / 查询 / 请求头参数。'),
-                h('div', { className: 'qa-hint', style: { marginTop: 10 } }, '响应字段'),
+                  : h('div', { className: 'tp-hint' }, item.source === 'manual' ? '手工接口未登记参数。' : '文档未解析到路径 / 查询 / 请求头参数。'),
+                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '响应字段'),
                 responseFields.length > 0
-                  ? h('div', { className: 'qa-hint' }, responseFields.slice(0, 40).join('、') + (responseFields.length > 40 ? ' 等' : ''))
-                  : h('div', { className: 'qa-hint' }, '文档未解析到响应字段。'),
-                h('div', { className: 'qa-hint', style: { marginTop: 10 } }, '响应示例'),
+                  ? h('div', { className: 'tp-hint' }, responseFields.slice(0, 40).join('、') + (responseFields.length > 40 ? ' 等' : ''))
+                  : h('div', { className: 'tp-hint' }, '文档未解析到响应字段。'),
+                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '响应示例'),
                 responseExamples.length > 0
                   ? responseExamples.map((example, index) =>
                       h(
                         'div',
                         { key: `example-${index}`, style: { marginTop: 6 } },
-                        h('div', { className: 'qa-hint' }, `示例 ${index + 1}`),
-                        h('pre', { className: 'qa-code' }, example),
+                        h('div', { className: 'tp-hint' }, `示例 ${index + 1}`),
+                        h('pre', { className: 'tp-code' }, example),
                       ),
                     )
-                  : h('div', { className: 'qa-hint' }, '文档未提供 2xx 响应示例；可切到「调试」查看真实响应。'),
-                h('div', { className: 'qa-hint', style: { marginTop: 10 } }, '错误码'),
+                  : h('div', { className: 'tp-hint' }, '文档未提供 2xx 响应示例；可切到「调试」查看真实响应。'),
+                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '错误码'),
                 errorCodes.length > 0
                   ? h(
                       'ul',
@@ -936,20 +936,20 @@ export function createInterfacesWorkbenchSection(
                         h(
                           'li',
                           { key: `${entry.code ?? entry.status ?? index}` },
-                          h('span', { className: 'qa-mono' }, entry.status && entry.code && String(entry.code) !== String(entry.status) ? `${entry.status} · ${entry.code}` : String(entry.status ?? entry.code ?? '—')),
+                          h('span', { className: 'tp-mono' }, entry.status && entry.code && String(entry.code) !== String(entry.status) ? `${entry.status} · ${entry.code}` : String(entry.status ?? entry.code ?? '—')),
                           entry.description || entry.message || entry.reason ? `：${entry.description ?? entry.message ?? entry.reason}` : '',
                         ),
                       ),
                     )
                   : h(
                       'div',
-                      { className: 'qa-hint' },
+                      { className: 'tp-hint' },
                       item.source === 'manual'
                         ? '手工登记的接口暂未提供错误码定义；可在「调试」中执行异常用例后查看真实状态码。'
                         : '接口文档未解析到错误码定义；可参考响应示例与「调试」返回的状态码。',
                     ),
-                h('div', { className: 'qa-hint', style: { marginTop: 10 } }, `当前配置：断言 ${assertions.length} 条，变量提取 ${extracts.length} 条。`),
-                h('div', { className: 'qa-hint' }, '断言与变量提取在上方「请求定义」中配置并保存；运行详情会展示每条断言的预期值与实际值，以及本次提取到的变量。'),
+                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, `当前配置：断言 ${assertions.length} 条，变量提取 ${extracts.length} 条。`),
+                h('div', { className: 'tp-hint' }, '断言与变量提取在上方「请求定义」中配置并保存；运行详情会展示每条断言的预期值与实际值，以及本次提取到的变量。'),
               ),
             ),
             h(
@@ -960,24 +960,24 @@ export function createInterfacesWorkbenchSection(
                 { title: '调试工作台' },
               h(
                 'div',
-                { className: 'qa-split-workbench' },
+                { className: 'tp-split-workbench' },
                 h(
                   'div',
-                  { className: 'qa-split-pane' },
+                  { className: 'tp-split-pane' },
               h(
                 'div',
-                { className: 'qa-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+                { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
                 h(
                   'span',
-                  { className: 'qa-hint', style: { margin: 0 } },
+                  { className: 'tp-hint', style: { margin: 0 } },
                   `运行环境：${environmentId ? (envs.data?.items ?? []).find((env) => env.id === environmentId)?.name ?? environmentId : '未选择（使用接口相对路径）'}`,
                 ),
-                h('button', { className: 'qa-btn qa-btn-primary', disabled: running || Boolean(bodyError), onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
+                h('button', { className: 'tp-btn tp-btn-primary', disabled: running || Boolean(bodyError), onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
               ),
-              execFieldError && execFieldError.field !== 'env' ? h('div', { className: 'qa-field-err' }, execFieldError.message) : null,
-              running ? h('div', { className: 'qa-hint', style: { margin: 0 } }, '正在发送请求，完成后会自动定位到结果区…') : null,
-              h('div', { className: 'qa-hint' }, '运行环境在详情顶部统一选择；切换后调试与数据驱动执行都会使用该环境。'),
-              h('div', { className: 'qa-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；路径参数 {name} 可用同名变量填充；执行结果写入运行记录。'),
+              execFieldError && execFieldError.field !== 'env' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
+              running ? h('div', { className: 'tp-hint', style: { margin: 0 } }, '正在发送请求，完成后会自动定位到结果区…') : null,
+              h('div', { className: 'tp-hint' }, '运行环境在详情顶部统一选择；切换后调试与数据驱动执行都会使用该环境。'),
+              h('div', { className: 'tp-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；路径参数 {name} 可用同名变量填充；执行结果写入运行记录。'),
               h(
                 Field,
                 { label: '请求头（JSON，覆盖接口定义）' },
@@ -985,12 +985,12 @@ export function createInterfacesWorkbenchSection(
                   value: headersText,
                   rows: 3,
                   ref: headersAreaRef,
-                  className: execFieldError?.field === 'headers' ? 'qa-input-err' : undefined,
+                  className: execFieldError?.field === 'headers' ? 'tp-input-err' : undefined,
                   onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setHeadersText(event.target.value); if (execFieldError?.field === 'headers') setExecFieldError(null) },
                   placeholder: '{"token":"demo"}',
                 }),
-                execFieldError?.field === 'headers' ? h('div', { className: 'qa-field-err' }, execFieldError.message) : null,
-                h('div', { className: 'qa-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
+                execFieldError?.field === 'headers' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
+                h('div', { className: 'tp-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
               ),
               h(
                 Field,
@@ -999,25 +999,25 @@ export function createInterfacesWorkbenchSection(
                   value: bodyText,
                   rows: 4,
                   ref: bodyAreaRef,
-                  className: bodyError ? 'qa-input-err' : undefined,
+                  className: bodyError ? 'tp-input-err' : undefined,
                   onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
                     setBodyText(event.target.value)
                     setBodyError(validateBodyText(event.target.value))
                   },
                   placeholder: '{"product_id":"P-1001","quantity":1}',
                 }),
-                bodyError ? h('div', { className: 'qa-field-err' }, bodyError) : null,
+                bodyError ? h('div', { className: 'tp-field-err' }, bodyError) : null,
                 bodyFields.length > 0
                   ? h(
                       'div',
-                      { className: 'qa-hint' },
+                      { className: 'tp-hint' },
                       `接口字段：${bodyFields
                         .slice(0, 12)
                         .map((param) => `${param.name}${param.required ? '（必填）' : ''}${param.type ? `：${param.type}` : ''}`)
                         .join('、')}${bodyFields.length > 12 ? ' 等' : ''}`,
                     )
                   : null,
-                bodyWarnings.length > 0 ? h('div', { className: 'qa-field-warn' }, bodyWarnings.join('；')) : null,
+                bodyWarnings.length > 0 ? h('div', { className: 'tp-field-warn' }, bodyWarnings.join('；')) : null,
               ),
               h(
                 Field,
@@ -1026,47 +1026,47 @@ export function createInterfacesWorkbenchSection(
                   value: variablesText,
                   rows: 2,
                   ref: variablesAreaRef,
-                  className: execFieldError?.field === 'variables' ? 'qa-input-err' : undefined,
+                  className: execFieldError?.field === 'variables' ? 'tp-input-err' : undefined,
                   onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setVariablesText(event.target.value); if (execFieldError?.field === 'variables') setExecFieldError(null) },
                   placeholder: '{"username":"demo"}',
                 }),
-                execFieldError?.field === 'variables' ? h('div', { className: 'qa-field-err' }, execFieldError.message) : null,
+                execFieldError?.field === 'variables' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                h('span', { className: 'qa-hint' }, '调试请求体默认带出接口定义；修改后可保存回接口，批量运行与节点流执行都会复用。'),
+                { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                h('span', { className: 'tp-hint' }, '调试请求体默认带出接口定义；修改后可保存回接口，批量运行与节点流执行都会复用。'),
                 h(
                   'div',
-                  { className: 'qa-row', style: { gap: 8 } },
+                  { className: 'tp-row', style: { gap: 8 } },
                   h(
                     'button',
-                    { type: 'button', className: 'qa-btn qa-btn-sm', disabled: !bodyText.trim(), onClick: formatBodyText },
+                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !bodyText.trim(), onClick: formatBodyText },
                     '格式化 JSON',
                   ),
                   h(
                     'button',
-                    { type: 'button', className: 'qa-btn qa-btn-sm', disabled: savingBody || Boolean(bodyError), onClick: () => { void saveInterfaceBody() } },
+                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled: savingBody || Boolean(bodyError), onClick: () => { void saveInterfaceBody() } },
                     savingBody ? '保存中…' : '保存为接口请求体',
                   ),
                 ),
               ),
-              requestError ? h('div', { className: 'qa-error' }, requestError) : null,
-              h('div', { className: 'qa-hint' }, '请求体按原始文本发送（JSON 建议格式化）；请求头 / 变量为空时沿用接口定义与环境变量。'),
+              requestError ? h('div', { className: 'tp-error' }, requestError) : null,
+              h('div', { className: 'tp-hint' }, '请求体按原始文本发送（JSON 建议格式化）；请求头 / 变量为空时沿用接口定义与环境变量。'),
               (item?.contentType ?? '').includes('multipart/form-data')
-                ? h('div', { className: 'qa-hint' }, '当前接口为 multipart/form-data：请求体填 JSON 对象，文件字段值为本机绝对路径（≤5MB），例如 {"file":"/tmp/a.png","note":"hello"}。')
+                ? h('div', { className: 'tp-hint' }, '当前接口为 multipart/form-data：请求体填 JSON 对象，文件字段值为本机绝对路径（≤5MB），例如 {"file":"/tmp/a.png","note":"hello"}。')
                 : null,
               (item?.contentType ?? '').includes('x-www-form-urlencoded')
-                ? h('div', { className: 'qa-hint' }, '当前接口为 x-www-form-urlencoded：请求体填 JSON 对象，执行时按表单字段发送。')
+                ? h('div', { className: 'tp-hint' }, '当前接口为 x-www-form-urlencoded：请求体填 JSON 对象，执行时按表单字段发送。')
                 : null,
-              h('div', { className: 'qa-hint' }, '数据驱动：每行对象的键名作为 {{变量}} 值，逐行执行同一接口，每行各记一条运行记录。'),
+              h('div', { className: 'tp-hint' }, '数据驱动：每行对象的键名作为 {{变量}} 值，逐行执行同一接口，每行各记一条运行记录。'),
               h(
                 Field,
                 { label: '数据行（JSON 数组，可导入 CSV）' },
                 h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                  h('span', { className: 'qa-hint' }, 'CSV 第一行是表头，每行生成一组 {{变量}}；导入后可继续手工编辑 JSON。'),
+                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                  h('span', { className: 'tp-hint' }, 'CSV 第一行是表头，每行生成一组 {{变量}}；导入后可继续手工编辑 JSON。'),
                   h(CsvImportButton, {
                     disabled: dataBusy,
                     onRows: (rows: Array<Record<string, string>>) => setDataRowsText(JSON.stringify(rows, null, 2)),
@@ -1081,23 +1081,23 @@ export function createInterfacesWorkbenchSection(
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
                 h(
                   'button',
-                  { type: 'button', className: 'qa-btn', disabled: dataBusy || environmentId === '', onClick: () => { void executeDataDriven() } },
+                  { type: 'button', className: 'tp-btn', disabled: dataBusy || environmentId === '', onClick: () => { void executeDataDriven() } },
                   dataBusy ? '异步执行中…' : '数据驱动执行',
                 ),
                 dataBusy && dataRunId
                   ? h(
                       'button',
-                      { type: 'button', className: 'qa-btn qa-btn-danger', onClick: () => setDataConfirmStop(true) },
+                      { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => setDataConfirmStop(true) },
                       '停止',
                     )
                   : null,
               ),
               dataConfirmStop
                 ? h(
-                    QaModal,
+                    Modal,
                     {
                       title: '停止数据驱动执行',
                       description: '将在当前行完成后终止后续行，已执行的结果会保留。',
@@ -1105,8 +1105,8 @@ export function createInterfacesWorkbenchSection(
                       footer: h(
                         React.Fragment,
                         null,
-                        h('button', { type: 'button', className: 'qa-btn', onClick: () => setDataConfirmStop(false) }, '继续执行'),
-                        h('button', { type: 'button', className: 'qa-btn qa-btn-danger', onClick: () => { void stopDataDriven() } }, '确认停止'),
+                        h('button', { type: 'button', className: 'tp-btn', onClick: () => setDataConfirmStop(false) }, '继续执行'),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void stopDataDriven() } }, '确认停止'),
                       ),
                     },
                   )
@@ -1114,18 +1114,18 @@ export function createInterfacesWorkbenchSection(
               dataResult
                 ? h(
                     'div',
-                    { className: 'qa-exec-box' },
+                    { className: 'tp-exec-box' },
                     h(
                       'div',
-                      { className: 'qa-hint' },
+                      { className: 'tp-hint' },
                       `进度 ${dataResult.rows.length}/${dataResult.summary.total} 行 · 通过 ${dataResult.summary.passed} · 失败 ${dataResult.summary.failed}${dataResult.summary.skipped ? ` · 跳过 ${dataResult.summary.skipped}` : ''}`,
                     ),
                     h(
                       'div',
-                      { className: 'qa-table-scroll' },
+                      { className: 'tp-table-scroll' },
                       h(
                         'table',
-                        { className: 'qa-table' },
+                        { className: 'tp-table' },
                         h('thead', null, h('tr', null, h('th', null, '行'), h('th', null, '数据'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '步骤'))),
                         h(
                           'tbody',
@@ -1137,9 +1137,9 @@ export function createInterfacesWorkbenchSection(
                               h('td', null, String(row.index)),
                               h('td', null, row.name),
                               h('td', null, h(Badge, { status: row.status })),
-                              h('td', { className: 'qa-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
-                              h('td', { className: 'qa-mono' }, `${row.ms}ms`),
-                              h('td', { className: 'qa-mono' }, row.runId),
+                              h('td', { className: 'tp-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
+                              h('td', { className: 'tp-mono' }, `${row.ms}ms`),
+                              h('td', { className: 'tp-mono' }, row.runId),
                             ),
                           ),
                         ),
@@ -1150,22 +1150,22 @@ export function createInterfacesWorkbenchSection(
                 ),
                 h(
                   'div',
-                  { className: 'qa-split-pane qa-split-pane-resp' },
+                  { className: 'tp-split-pane tp-split-pane-resp' },
               running
-                ? h('div', { className: 'qa-exec-box qa-exec-running', ref: resultAnchorRef }, h('span', { className: 'qa-hint', style: { margin: 0 } }, '正在执行请求…'))
+                ? h('div', { className: 'tp-exec-box tp-exec-running', ref: resultAnchorRef }, h('span', { className: 'tp-hint', style: { margin: 0 } }, '正在执行请求…'))
                 : null,
               requestError
                 ? h(
                     'div',
-                    { className: `qa-exec-box qa-exec-failed${execFlash ? ' qa-exec-flash' : ''}`, ref: resultAnchorRef },
+                    { className: `tp-exec-box tp-exec-failed${execFlash ? ' tp-exec-flash' : ''}`, ref: resultAnchorRef },
                     h(
                       'div',
-                      { className: 'qa-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+                      { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
                       h('span', null, '执行失败'),
-                      h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
+                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
                     ),
-                    h('div', { className: 'qa-error' }, requestError),
-                    h('div', { className: 'qa-hint' }, '可先确认运行环境地址与请求头 / 变量是否符合接口要求，再重新执行。'),
+                    h('div', { className: 'tp-error' }, requestError),
+                    h('div', { className: 'tp-hint' }, '可先确认运行环境地址与请求头 / 变量是否符合接口要求，再重新执行。'),
                   )
                 : null,
               !running && execResult
@@ -1173,60 +1173,60 @@ export function createInterfacesWorkbenchSection(
                     const leaves = extractJsonLeaves(execResult.response?.bodyPreview)
                     return h(
                       'div',
-                      { className: `qa-exec-box${execResult.status === 'passed' ? ' qa-exec-passed' : ' qa-exec-failed'}${execFlash ? ' qa-exec-flash' : ''}`, ref: resultAnchorRef },
+                      { className: `tp-exec-box${execResult.status === 'passed' ? ' tp-exec-passed' : ' tp-exec-failed'}${execFlash ? ' tp-exec-flash' : ''}`, ref: resultAnchorRef },
                       h(
                         'div',
-                        { className: 'qa-row', style: { alignItems: 'center', gap: 8, justifyContent: 'space-between' } },
+                        { className: 'tp-row', style: { alignItems: 'center', gap: 8, justifyContent: 'space-between' } },
                         h(
                           'div',
-                          { className: 'qa-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                          h('span', { className: 'qa-mono' }, `${execResult.request.method} ${execResult.request.url}`),
-                          h('span', { className: 'qa-mono' }, `${execResult.response?.status ?? '—'} · ${execResult.response?.ms ?? 0}ms`),
+                          { className: 'tp-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                          h('span', { className: 'tp-mono' }, `${execResult.request.method} ${execResult.request.url}`),
+                          h('span', { className: 'tp-mono' }, `${execResult.response?.status ?? '—'} · ${execResult.response?.ms ?? 0}ms`),
                           h(Badge, { status: execResult.status }),
                         ),
                         execResult.status === 'passed'
                           ? null
-                          : h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
+                          : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
                       ),
-                      execResult.error ? h('div', { className: 'qa-error' }, execResult.error) : null,
-                      adoptNotice ? h('div', { className: 'qa-hint', style: { color: 'var(--dsw-alias-state-success-primary, #16a34a)' } }, adoptNotice) : null,
+                      execResult.error ? h('div', { className: 'tp-error' }, execResult.error) : null,
+                      adoptNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-success-primary, #16a34a)' } }, adoptNotice) : null,
                       h(AssertionsTable, { items: execResult.assertions ?? [] }),
                       h(
                         'div',
-                        { className: 'qa-hint' },
+                        { className: 'tp-hint' },
                         `提取变量：${Object.keys(execResult.extracted ?? {}).length > 0 ? Object.entries(execResult.extracted ?? {}).map(([key, value]) => `${key}=${value}`).join('，') : '无'}`,
                       ),
                       leaves.length > 0
                         ? h(
                             'div',
-                            { className: 'qa-resp-picks' },
+                            { className: 'tp-resp-picks' },
                             h(
                               'div',
-                              { className: 'qa-resp-picks-head' },
+                              { className: 'tp-resp-picks-head' },
                               h('span', null, `响应字段速采（${leaves.length}）`),
-                              h('span', { className: 'qa-hint', style: { margin: 0, fontSize: 11 } }, '一键写入接口断言或变量提取'),
+                              h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 11 } }, '一键写入接口断言或变量提取'),
                             ),
                             h(
                               'div',
-                              { className: 'qa-resp-picks-list' },
+                              { className: 'tp-resp-picks-list' },
                               leaves.map((leaf) =>
                                 h(
                                   'div',
-                                  { key: leaf.path, className: 'qa-resp-pick-row' },
+                                  { key: leaf.path, className: 'tp-resp-pick-row' },
                                   h(
                                     'div',
-                                    { className: 'qa-resp-pick-meta', title: `${leaf.path} = ${leaf.display}` },
-                                    h('span', { className: 'qa-resp-pick-path' }, leaf.path),
-                                    h('span', { className: 'qa-resp-pick-val' }, leaf.display),
+                                    { className: 'tp-resp-pick-meta', title: `${leaf.path} = ${leaf.display}` },
+                                    h('span', { className: 'tp-resp-pick-path' }, leaf.path),
+                                    h('span', { className: 'tp-resp-pick-val' }, leaf.display),
                                   ),
                                   h(
                                     'div',
-                                    { className: 'qa-resp-pick-actions' },
+                                    { className: 'tp-resp-pick-actions' },
                                     h(
                                       'button',
                                       {
                                         type: 'button',
-                                        className: 'qa-btn qa-btn-sm',
+                                        className: 'tp-btn tp-btn-sm',
                                         disabled: adoptingKey !== null,
                                         title: `添加断言 ${leaf.path} == ${leaf.display}`,
                                         onClick: () => { void adoptAssertionFromResponse(leaf.path, leaf.value) },
@@ -1237,7 +1237,7 @@ export function createInterfacesWorkbenchSection(
                                       'button',
                                       {
                                         type: 'button',
-                                        className: 'qa-btn qa-btn-sm',
+                                        className: 'tp-btn tp-btn-sm',
                                         disabled: adoptingKey !== null,
                                         title: `提取为变量 {{${leaf.varName}}}`,
                                         onClick: () => { void adoptExtractFromResponse(leaf.path, leaf.varName) },
@@ -1250,12 +1250,12 @@ export function createInterfacesWorkbenchSection(
                             ),
                           )
                         : null,
-                      h('pre', { className: 'qa-code' }, execResult.response?.bodyPreview ? execResult.response.bodyPreview.slice(0, 4000) : '（空响应体）'),
+                      h('pre', { className: 'tp-code' }, execResult.response?.bodyPreview ? execResult.response.bodyPreview.slice(0, 4000) : '（空响应体）'),
                     )
                   })()
                 : null,
               !running && !execResult && !requestError
-                ? h('div', { className: 'qa-exec-box', ref: resultAnchorRef }, h('div', { className: 'qa-hint', style: { margin: 0 } }, '在左侧配置请求并点击「执行」，响应体、断言结果与一键字段采纳会实时显示在这里。'))
+                ? h('div', { className: 'tp-exec-box', ref: resultAnchorRef }, h('div', { className: 'tp-hint', style: { margin: 0 } }, '在左侧配置请求并点击「执行」，响应体、断言结果与一键字段采纳会实时显示在这里。'))
                 : null,
                 ),
               ),
@@ -1269,14 +1269,14 @@ export function createInterfacesWorkbenchSection(
                 { title: `关联用例（${linkedCases.length}）` },
                 h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' } },
-                  h('span', { className: 'qa-hint', style: { margin: 0 } }, '用例由 AI 生成或手工新建后与本接口关联，可在「测试用例」页统一维护。'),
+                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' } },
+                  h('span', { className: 'tp-hint', style: { margin: 0 } }, '用例由 AI 生成或手工新建后与本接口关联，可在「测试用例」页统一维护。'),
                   h(
                     'div',
-                    { className: 'qa-row', style: { gap: 8 } },
-                    h(QaButton, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
+                    { className: 'tp-row', style: { gap: 8 } },
+                    h(Button, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                     h(
-                      QaButton,
+                      Button,
                       {
                         size: 'sm',
                         onClick: () => {
@@ -1291,11 +1291,11 @@ export function createInterfacesWorkbenchSection(
                 linkedCases.length === 0
                   ? h(Empty, {
                       text: '还没有关联用例，回接口列表点「生成用例」，或在「测试用例」页手工新建后关联本接口。',
-                      action: h(QaButton, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
+                      action: h(Button, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                     })
                   : h(
                       'table',
-                      { className: 'qa-table' },
+                      { className: 'tp-table' },
                       h('thead', null, h('tr', null, h('th', null, '用例编号'), h('th', null, '标题'), h('th', null, '优先级'), h('th', null, '状态'), h('th', null, '操作'))),
                       h(
                         'tbody',
@@ -1304,9 +1304,9 @@ export function createInterfacesWorkbenchSection(
                           h(
                             'tr',
                             { key: entry.id },
-                            h('td', { className: 'qa-mono' }, entry.id),
+                            h('td', { className: 'tp-mono' }, entry.id),
                             h('td', null, entry.title),
-                            h('td', { className: 'qa-mono' }, entry.priority),
+                            h('td', { className: 'tp-mono' }, entry.priority),
                             h('td', null, h(Badge, { status: entry.status })),
                             h(
                               'td',
@@ -1315,7 +1315,7 @@ export function createInterfacesWorkbenchSection(
                                 'button',
                                 {
                                   type: 'button',
-                                  className: 'qa-btn qa-btn-sm',
+                                  className: 'tp-btn tp-btn-sm',
                                   onClick: () => {
                                     props.onClose()
                                     navigateWorkbench('testsuite', 'cases')
@@ -1355,29 +1355,29 @@ export function createInterfacesWorkbenchSection(
         : null,
       scenarioPickerOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '选择生成用例的节点流',
               description: `${item ? `${item.method} ${item.path}` : props.apiId} 被以下节点流引用，选择后进入生成用例流程。`,
               onClose: () => setScenarioPickerOpen(false),
               footer: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'flex-end' } },
-                h(QaButton, { onClick: () => setScenarioPickerOpen(false) }, '取消'),
+                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                h(Button, { onClick: () => setScenarioPickerOpen(false) }, '取消'),
               ),
             },
             relatedScenarios.length === 0
               ? h(Empty, { text: '没有引用本接口的节点流。' })
               : h(
                   'div',
-                  { className: 'qa-stack', style: { gap: 8 } },
+                  { className: 'tp-stack', style: { gap: 8 } },
                   relatedScenarios.map((entry) =>
                     h(
                       'button',
                       {
                         key: entry.id,
                         type: 'button',
-                        className: 'qa-card',
+                        className: 'tp-card',
                         style: { textAlign: 'left', cursor: 'pointer', padding: '10px 12px' },
                         onClick: () => {
                           setScenarioPickerOpen(false)
@@ -1385,7 +1385,7 @@ export function createInterfacesWorkbenchSection(
                         },
                       },
                       h('div', { style: { fontWeight: 600 } }, entry.name),
-                      h('div', { className: 'qa-hint' }, entry.id),
+                      h('div', { className: 'tp-hint' }, entry.id),
                     ),
                   ),
                 ),

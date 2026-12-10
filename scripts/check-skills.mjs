@@ -7,13 +7,13 @@ const skillsDir = path.join(root, 'skills')
 const toolsFile = fs.readFileSync(path.join(root, 'src/host/tools.ts'), 'utf8')
 const wbConfigFile = fs.readFileSync(path.join(root, 'src/client/workbench-config.ts'), 'utf8')
 
-// 1. 解析 QA_TOOL_NAMES
-const toolMatch = toolsFile.match(/export const QA_TOOL_NAMES = \[([\s\S]*?)\] as const/)
+// 1. 解析 TOOL_NAMES
+const toolMatch = toolsFile.match(/export const TOOL_NAMES = \[([\s\S]*?)\] as const/)
 if (!toolMatch) {
-  console.error('无法从 src/host/tools.ts 解析 QA_TOOL_NAMES')
+  console.error('无法从 src/host/tools.ts 解析 TOOL_NAMES')
   process.exit(1)
 }
-const validTools = new Set([...toolMatch[1].matchAll(/'(qa_[a-z0-9_]+)'/g)].map((m) => m[1]))
+const validTools = new Set([...toolMatch[1].matchAll(/'([a-z][a-z0-9_]+)'/g)].map((m) => m[1]))
 
 // 2. 解析页面入口 moduleId:pageId
 const validPageIds = new Set([...wbConfigFile.matchAll(/\{\s*id:\s*'([a-z0-9-]+)'\s*,\s*labelKey:/g)].map((m) => m[1]))
@@ -116,4 +116,4 @@ if (errors > 0) {
   console.error(`\n技能校验失败，共 ${errors} 处错误。`)
   process.exit(1)
 }
-console.log(`✓ check-skills 通过：${entries.length} 个技能校验全部合格（对照 ${validTools.size} 个 qa_* 工具与 ${validPageIds.size} 个页面入口）。`)
+console.log(`✓ check-skills 通过：${entries.length} 个技能校验全部合格（对照 ${validTools.size} 个 TestPilot 工具与 ${validPageIds.size} 个页面入口）。`)

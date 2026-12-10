@@ -12,14 +12,14 @@ export function createAutomationSection(kit: ClientKit) {
     h,
     useState,
     call,
-    qaConfirm,
+    confirmDialog,
     useLoad,
     nowText,
     Badge,
-    QaSelect,
-    QaTableFrame,
-    QaNavButton,
-    QaQuickLinks,
+    Select,
+    TableFrame,
+    NavButton,
+    QuickLinks,
     ErrorBanner,
     Drawer,
     Empty,
@@ -27,32 +27,32 @@ export function createAutomationSection(kit: ClientKit) {
   } = kit
 
   function BusinessFlowsPage(): JSX.Element {
-    const list = useLoad<{ items: ScenarioRecord[] }>(() => call('/qa/api/scenarios'), [])
+    const list = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
     const items = list.data?.items ?? []
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error }),
-      h(QaQuickLinks, {
+      h(QuickLinks, {
         hint: '业务流程由节点流派生：在「测试用例」页新建节点流后自动出现在这里。',
         links: [{ label: '去测试用例', moduleId: 'api', pageId: 'cases' }],
       }),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `业务流程（${items.length}）`),
-          h('span', { className: 'qa-hint' }, '由「测试用例」→「节点流」自动汇总，编辑请到节点流页面'),
+          h('span', { className: 'tp-hint' }, '由「测试用例」→「节点流」自动汇总，编辑请到节点流页面'),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有业务流程', hint: '先在「测试用例」创建节点流（选择接口 + 断言），保存后会自动汇总到这里。', action: h(QaNavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })
+          ? h(Empty, { text: '还没有业务流程', hint: '先在「测试用例」创建节点流（选择接口 + 断言），保存后会自动汇总到这里。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })
           : h(
-              QaTableFrame,
+              TableFrame,
               {
                 tableId: 'api-business-flows',
-                className: 'qa-table',
+                className: 'tp-table',
                 columns: [
                   { label: '编号', compact: true },
                   { label: '名称' },
@@ -68,11 +68,11 @@ export function createAutomationSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', { className: 'qa-mono' }, item.id),
+                    h('td', { className: 'tp-mono' }, item.id),
                     h('td', null, item.name),
-                    h('td', { className: 'qa-hint' }, item.steps.map((step) => step.name).join(' → ')),
+                    h('td', { className: 'tp-hint' }, item.steps.map((step) => step.name).join(' → ')),
                     h('td', null, h(Badge, { status: item.status })),
-                    h('td', { className: 'qa-hint' }, nowText(item.updatedAt)),
+                    h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
                   ),
                 ),
               ),
@@ -82,8 +82,8 @@ export function createAutomationSection(kit: ClientKit) {
   }
 
   function FixturesPage(): JSX.Element {
-    const list = useLoad<{ items: FixtureItem[] }>(() => call('/qa/api/fixtures'), [])
-    const apis = useLoad<{ items: ApiItem[] }>(() => call('/qa/api/interfaces'), [])
+    const list = useLoad<{ items: FixtureItem[] }>(() => call('/tp/api/fixtures'), [])
+    const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<FixtureItem | null>(null)
     const [name, setName] = useState('')
@@ -130,10 +130,10 @@ export function createAutomationSection(kit: ClientKit) {
         return next
       })
     const removeFixture = async (item: FixtureItem): Promise<void> => {
-      const confirmed = await qaConfirm(`确定删除测试夹具「${item.name}」吗？删除后不可恢复。`, { title: '删除测试夹具' })
+      const confirmed = await confirmDialog(`确定删除测试夹具「${item.name}」吗？删除后不可恢复。`, { title: '删除测试夹具' })
       if (!confirmed) return
       try {
-        await call(`/qa/api/fixtures/${item.id}`, { method: 'DELETE' })
+        await call(`/tp/api/fixtures/${item.id}`, { method: 'DELETE' })
         await list.reload()
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -151,8 +151,8 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       try {
         const body = JSON.stringify({ name: name.trim(), description, before, after, steps: steps.map(stepDraftPayload) })
-        if (editing) await call(`/qa/api/fixtures/${editing.id}`, { method: 'PATCH', body })
-        else await call('/qa/api/fixtures', { method: 'POST', body })
+        if (editing) await call(`/tp/api/fixtures/${editing.id}`, { method: 'PATCH', body })
+        else await call('/tp/api/fixtures', { method: 'POST', body })
         setOpen(false)
         await list.reload()
       } catch (err) {
@@ -163,21 +163,21 @@ export function createAutomationSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(
         'div',
-        { className: 'qa-toolbar' },
-        h('div', { className: 'qa-toolbar-info' }, h('strong', null, `测试夹具（${items.length}）`), h('span', { className: 'qa-hint' }, '配置可执行夹具步骤；节点流绑定夹具后先跑夹具步骤再跑节点流步骤')),
-        h('button', { className: 'qa-btn qa-btn-primary', onClick: openCreate }, '新建夹具'),
+        { className: 'tp-toolbar' },
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试夹具（${items.length}）`), h('span', { className: 'tp-hint' }, '配置可执行夹具步骤；节点流绑定夹具后先跑夹具步骤再跑节点流步骤')),
+        h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
       ),
       items.length === 0
         ? h(Empty, { text: '还没有测试夹具。' })
         : h(
-            QaTableFrame,
+            TableFrame,
             {
               tableId: 'api-fixtures',
-              className: 'qa-table',
+              className: 'tp-table',
               columns: [
                 { label: '编号', compact: true },
                 { label: '名称' },
@@ -194,14 +194,14 @@ export function createAutomationSection(kit: ClientKit) {
                 h(
                   'tr',
                   { key: item.id },
-                  h('td', { className: 'qa-mono' }, item.id),
-                  h('td', null, item.name, h('div', { className: 'qa-hint' }, item.description)),
-                  h('td', { className: 'qa-hint' }, `${(item.steps ?? []).length} 步`),
-                  h('td', { className: 'qa-hint', style: { whiteSpace: 'pre-wrap' } }, item.before || '—'),
-                  h('td', { className: 'qa-hint', style: { whiteSpace: 'pre-wrap' } }, item.after || '—'),
-                  h('td', null, h('div', { className: 'qa-row', style: { gap: 6 } },
-                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => openEdit(item) }, '编辑'),
-                    h('button', { className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => { void removeFixture(item) } }, '删除'),
+                  h('td', { className: 'tp-mono' }, item.id),
+                  h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
+                  h('td', { className: 'tp-hint' }, `${(item.steps ?? []).length} 步`),
+                  h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.before || '—'),
+                  h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.after || '—'),
+                  h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => openEdit(item) }, '编辑'),
+                    h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeFixture(item) } }, '删除'),
                   )),
                 ),
               ),
@@ -214,27 +214,27 @@ export function createAutomationSection(kit: ClientKit) {
             h(
               'form',
               { onSubmit: submit },
-              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'qa-input' })),
-              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'qa-input' })),
+              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
+              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
               h(
                 'div',
-                { className: 'qa-stack', style: { marginBottom: 12 } },
-                h('div', { className: 'qa-hint' }, `可执行夹具步骤（${steps.length}/15）：节点流选择该夹具后，会先按 N1、N2… 串行执行这些步骤。`),
+                { className: 'tp-stack', style: { marginBottom: 12 } },
+                h('div', { className: 'tp-hint' }, `可执行夹具步骤（${steps.length}/15）：节点流选择该夹具后，会先按 N1、N2… 串行执行这些步骤。`),
                 steps.length === 0
-                  ? h('div', { className: 'qa-hint' }, '还没有可执行步骤（仍可作为说明型夹具）。')
+                  ? h('div', { className: 'tp-hint' }, '还没有可执行步骤（仍可作为说明型夹具）。')
                   : h(
                       'div',
-                      { className: 'qa-stack' },
+                      { className: 'tp-stack' },
                       steps.map((step, index) =>
                         h(
                           'div',
-                          { key: index, className: 'qa-step-editor' },
+                          { key: index, className: 'tp-step-editor' },
                           h(
                             'div',
-                            { className: 'qa-step-editor-head' },
-                            h('span', { className: 'qa-flow-node' }, `F${index + 1}`),
+                            { className: 'tp-step-editor-head' },
+                            h('span', { className: 'tp-flow-node' }, `F${index + 1}`),
                             h(
-                              QaSelect,
+                              Select,
                               {
                                 value: step.kind,
                                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
@@ -246,21 +246,21 @@ export function createAutomationSection(kit: ClientKit) {
                             ),
                             h(
                               'div',
-                              { className: 'qa-flow-actions' },
-                              h('button', { type: 'button', className: 'qa-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
-                              h('button', { type: 'button', className: 'qa-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
-                              h('button', { type: 'button', className: 'qa-btn', onClick: () => removeStep(index) }, '删除'),
+                              { className: 'tp-flow-actions' },
+                              h('button', { type: 'button', className: 'tp-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
+                              h('button', { type: 'button', className: 'tp-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
+                              h('button', { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) }, '删除'),
                             ),
                           ),
                           step.kind === 'request'
                             ? h(
                                 'div',
-                                { className: 'qa-step-grid' },
+                                { className: 'tp-step-grid' },
                                 h(
                                   Field,
                                   { label: '接口' },
                                   h(
-                                    QaSelect,
+                                    Select,
                                     {
                                       value: step.interfaceId,
                                       onChange: (event: React.ChangeEvent<HTMLSelectElement>) => updateStep(index, { interfaceId: event.target.value }),
@@ -295,13 +295,13 @@ export function createAutomationSection(kit: ClientKit) {
                     ),
                 h(
                   'div',
-                  { className: 'qa-row' },
-                  h('button', { type: 'button', className: 'qa-btn', disabled: steps.length >= 15, onClick: addStep }, '添加夹具步骤'),
+                  { className: 'tp-row' },
+                  h('button', { type: 'button', className: 'tp-btn', disabled: steps.length >= 15, onClick: addStep }, '添加夹具步骤'),
                 ),
               ),
-              h(Field, { label: '前置步骤（每行一条）' }, h('textarea', { value: before, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setBefore(e.target.value), rows: 4, className: 'qa-input' })),
-              h(Field, { label: '后置步骤（每行一条）' }, h('textarea', { value: after, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAfter(e.target.value), rows: 4, className: 'qa-input' })),
-              h('div', { className: 'qa-form-actions' }, h('button', { className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
+              h(Field, { label: '前置步骤（每行一条）' }, h('textarea', { value: before, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setBefore(e.target.value), rows: 4, className: 'tp-input' })),
+              h(Field, { label: '后置步骤（每行一条）' }, h('textarea', { value: after, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAfter(e.target.value), rows: 4, className: 'tp-input' })),
+              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,
@@ -309,11 +309,11 @@ export function createAutomationSection(kit: ClientKit) {
   }
 
   function SuitesPage(): JSX.Element {
-    const list = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites'), [])
-    const scenarios = useLoad<{ items: ScenarioRecord[] }>(() => call('/qa/api/scenarios'), [])
-    const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/webscripts'), [])
-    const appScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/appscripts'), [])
-    const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/qa/api/environments'), [])
+    const list = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
+    const scenarios = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
+    const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts'), [])
+    const appScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/appscripts'), [])
+    const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/tp/api/environments'), [])
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<SuiteItem | null>(null)
     const [name, setName] = useState('')
@@ -375,8 +375,8 @@ export function createAutomationSection(kit: ClientKit) {
         const kind = editing ? kindOf(editing) : 'scenario'
         const ids = kind === 'web' ? { webScriptIds: pickedWeb } : kind === 'app' ? { appScriptIds: pickedApp } : { scenarioIds: picked }
         const body = JSON.stringify({ name: name.trim(), description, kind, ...ids })
-        if (editing) await call(`/qa/api/suites/${editing.id}`, { method: 'PATCH', body })
-        else await call('/qa/api/suites', { method: 'POST', body })
+        if (editing) await call(`/tp/api/suites/${editing.id}`, { method: 'PATCH', body })
+        else await call('/tp/api/suites', { method: 'POST', body })
         setOpen(false)
         await list.reload()
       } catch (err) {
@@ -400,7 +400,7 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       setResult(null)
       try {
-        const res: { results: Array<{ scenarioId: string; runId: string; status: string }> } = await call(`/qa/api/suites/${item.id}/run`, {
+        const res: { results: Array<{ scenarioId: string; runId: string; status: string }> } = await call(`/tp/api/suites/${item.id}/run`, {
           method: 'POST',
           body: JSON.stringify({ environmentId }),
         })
@@ -415,30 +415,30 @@ export function createAutomationSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(
         'div',
-        { className: 'qa-toolbar' },
-        h('div', { className: 'qa-toolbar-info' }, h('strong', null, `测试套件（${items.length}）`), h('span', { className: 'qa-hint' }, '把节点流组合成回归套件，按顺序执行')),
+        { className: 'tp-toolbar' },
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${items.length}）`), h('span', { className: 'tp-hint' }, '把节点流组合成回归套件，按顺序执行')),
         h(
           'div',
-          { className: 'qa-toolbar-actions' },
-          h(QaSelect, { className: 'qa-select', value: envId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvId(e.target.value), 'aria-label': '执行环境' },
+          { className: 'tp-toolbar-actions' },
+          h(Select, { className: 'tp-select', value: envId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvId(e.target.value), 'aria-label': '执行环境' },
             h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
             ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
           ),
-          h('button', { className: 'qa-btn qa-btn-primary', onClick: openCreate }, '新建套件'),
+          h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建套件'),
         ),
       ),
-      result ? h('div', { className: 'qa-success' }, result) : null,
+      result ? h('div', { className: 'tp-success' }, result) : null,
       items.length === 0
         ? h(Empty, { text: '还没有测试套件：新建后选择节点流组合执行。' })
         : h(
-            QaTableFrame,
+            TableFrame,
             {
               tableId: 'api-suites',
-              className: 'qa-table',
+              className: 'tp-table',
               columns: [
                 { label: '编号', compact: true },
                 { label: '名称' },
@@ -454,16 +454,16 @@ export function createAutomationSection(kit: ClientKit) {
                 h(
                   'tr',
                   { key: item.id },
-                  h('td', { className: 'qa-mono' }, item.id),
-                  h('td', null, item.name, h('div', { className: 'qa-hint' }, item.description)),
-                  h('td', null, h('span', { className: 'qa-pill qa-pill-gray' }, kindLabel(kindOf(item)))),
-                  h('td', { className: 'qa-hint' }, contentOf(item)),
+                  h('td', { className: 'tp-mono' }, item.id),
+                  h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
+                  h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, kindLabel(kindOf(item)))),
+                  h('td', { className: 'tp-hint' }, contentOf(item)),
                   h(
                     'td',
                     null,
-                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => runSuite(item), disabled: busy || kindOf(item) === 'app', title: kindOf(item) === 'app' ? 'APP 串行套件自动执行需接入 Appium 与真机/模拟器' : undefined }, busy ? '执行中…' : '执行'),
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => runSuite(item), disabled: busy || kindOf(item) === 'app', title: kindOf(item) === 'app' ? 'APP 串行套件自动执行需接入 Appium 与真机/模拟器' : undefined }, busy ? '执行中…' : '执行'),
                     ' ',
-                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => openEdit(item) }, '编辑'),
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => openEdit(item) }, '编辑'),
                   ),
                 ),
               ),
@@ -476,19 +476,19 @@ export function createAutomationSection(kit: ClientKit) {
             h(
               'form',
               { onSubmit: submit },
-              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'qa-input' })),
-              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'qa-input' })),
+              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
+              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
               h(
                 Field,
                 { label: drawerKindLabel() + '（按勾选顺序执行）' },
                 h(
                   'div',
-                  { className: 'qa-check-list' },
+                  { className: 'tp-check-list' },
                   ...(drawerKindLabel() === 'Web 套件'
                     ? webScriptItems.map((script) =>
                         h(
                           'label',
-                          { key: script.id, className: 'qa-check-item' },
+                          { key: script.id, className: 'tp-check-item' },
                           h('input', {
                             type: 'checkbox',
                             checked: pickedWeb.includes(script.id),
@@ -502,7 +502,7 @@ export function createAutomationSection(kit: ClientKit) {
                     ? appScriptItems.map((script) =>
                         h(
                           'label',
-                          { key: script.id, className: 'qa-check-item' },
+                          { key: script.id, className: 'tp-check-item' },
                           h('input', {
                             type: 'checkbox',
                             checked: pickedApp.includes(script.id),
@@ -515,7 +515,7 @@ export function createAutomationSection(kit: ClientKit) {
                     : scenarioItems.map((scenario) =>
                     h(
                       'label',
-                      { key: scenario.id, className: 'qa-check-item' },
+                      { key: scenario.id, className: 'tp-check-item' },
                       h('input', {
                         type: 'checkbox',
                         checked: picked.includes(scenario.id),
@@ -526,15 +526,15 @@ export function createAutomationSection(kit: ClientKit) {
                     ),
                   )),
                   drawerKindLabel() === 'Web 套件' && webScriptItems.length === 0
-                    ? h('span', { className: 'qa-hint' }, '还没有 Web 自动化用例，请先在「Web 自动化」创建。')
+                    ? h('span', { className: 'tp-hint' }, '还没有 Web 自动化用例，请先在「Web 自动化」创建。')
                     : drawerKindLabel() === 'APP 套件' && appScriptItems.length === 0
-                    ? h('span', { className: 'qa-hint' }, '还没有 APP 自动化用例，请先在「APP 自动化」创建。')
+                    ? h('span', { className: 'tp-hint' }, '还没有 APP 自动化用例，请先在「APP 自动化」创建。')
                     : drawerKindLabel() === '节点流套件' && scenarioItems.length === 0
-                    ? h('span', { className: 'qa-hint' }, '还没有节点流，请先在「测试用例」创建。')
+                    ? h('span', { className: 'tp-hint' }, '还没有节点流，请先在「测试用例」创建。')
                     : null,
                 ),
               ),
-              h('div', { className: 'qa-form-actions' }, h('button', { className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
+              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,
@@ -542,9 +542,9 @@ export function createAutomationSection(kit: ClientKit) {
   }
 
   function PlansPage(): JSX.Element {
-    const list = useLoad<{ items: PlanItem[] }>(() => call('/qa/api/plans'), [])
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/qa/api/suites'), [])
-    const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/environments'), [])
+    const list = useLoad<{ items: PlanItem[] }>(() => call('/tp/api/plans'), [])
+    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
+    const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/environments'), [])
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<PlanItem | null>(null)
     const [name, setName] = useState('')
@@ -605,8 +605,8 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       try {
         const body = JSON.stringify({ name: name.trim(), suiteId, environmentId: scheduleEnv || null, cron: cron.trim(), enabled })
-        if (editing) await call('/qa/api/plans/' + editing.id, { method: 'PATCH', body })
-        else await call('/qa/api/plans', { method: 'POST', body })
+        if (editing) await call('/tp/api/plans/' + editing.id, { method: 'PATCH', body })
+        else await call('/tp/api/plans', { method: 'POST', body })
         setOpen(false)
         setMessage(editing ? '执行计划已更新' : '执行计划已创建')
         resetForm()
@@ -627,7 +627,7 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        const res: { results: Array<{ runId: string; status: string }> } = await call('/qa/api/plans/' + item.id + '/run', {
+        const res: { results: Array<{ runId: string; status: string }> } = await call('/tp/api/plans/' + item.id + '/run', {
           method: 'POST',
           body: JSON.stringify({ environmentId }),
         })
@@ -646,7 +646,7 @@ export function createAutomationSection(kit: ClientKit) {
     const toggle = async (item: PlanItem): Promise<void> => {
       setError(null)
       try {
-        await call('/qa/api/plans/' + item.id, {
+        await call('/tp/api/plans/' + item.id, {
           method: 'PATCH',
           body: JSON.stringify({ enabled: !item.enabled, environmentId: item.environmentId ?? (runEnv || null) }),
         })
@@ -656,11 +656,11 @@ export function createAutomationSection(kit: ClientKit) {
       }
     }
     const removePlan = async (item: PlanItem): Promise<void> => {
-      const ok = await qaConfirm('删除执行计划「' + item.name + '」？删除后将不再按 cron 调度。', { title: '删除执行计划' })
+      const ok = await confirmDialog('删除执行计划「' + item.name + '」？删除后将不再按 cron 调度。', { title: '删除执行计划' })
       if (!ok) return
       setError(null)
       try {
-        await call('/qa/api/plans/' + item.id, { method: 'DELETE' })
+        await call('/tp/api/plans/' + item.id, { method: 'DELETE' })
         setMessage('执行计划已删除')
         await list.reload()
       } catch (err) {
@@ -669,30 +669,30 @@ export function createAutomationSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(
         'div',
-        { className: 'qa-toolbar' },
-        h('div', { className: 'qa-toolbar-info' }, h('strong', null, '执行计划（' + items.length + '）'), h('span', { className: 'qa-hint' }, '绑定节点流套件或 Web 套件与执行环境后按 cron 定时执行（插件存活期间生效），也可立即执行；工具栏选择的环境优先于计划绑定环境')),
+        { className: 'tp-toolbar' },
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, '执行计划（' + items.length + '）'), h('span', { className: 'tp-hint' }, '绑定节点流套件或 Web 套件与执行环境后按 cron 定时执行（插件存活期间生效），也可立即执行；工具栏选择的环境优先于计划绑定环境')),
         h(
           'div',
-          { className: 'qa-toolbar-actions' },
-          h(QaSelect, { className: 'qa-select', value: runEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value), 'aria-label': '立即执行环境' },
+          { className: 'tp-toolbar-actions' },
+          h(Select, { className: 'tp-select', value: runEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value), 'aria-label': '立即执行环境' },
             h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
             ...envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name)),
           ),
-          h('button', { className: 'qa-btn qa-btn-primary', onClick: openCreate }, '新建计划'),
+          h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建计划'),
         ),
       ),
-      message ? h('div', { className: 'qa-success' }, message) : null,
+      message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0
         ? h(Empty, { text: '还没有执行计划。启用后按 cron 定时执行，列表会显示下次执行时间。' })
         : h(
-            QaTableFrame,
+            TableFrame,
             {
               tableId: 'api-plans',
-              className: 'qa-table',
+              className: 'tp-table',
               columns: [
                 { label: '编号', compact: true },
                 { label: '名称' },
@@ -711,26 +711,26 @@ export function createAutomationSection(kit: ClientKit) {
                 h(
                   'tr',
                   { key: item.id },
-                  h('td', { className: 'qa-mono' }, item.id),
+                  h('td', { className: 'tp-mono' }, item.id),
                   h('td', null, item.name),
-                  h('td', { className: 'qa-mono' }, item.suiteId || '—'),
-                  h('td', { className: 'qa-mono' }, item.environmentId || '—'),
-                  h('td', { className: 'qa-mono' }, item.cron),
-                  h('td', { className: 'qa-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
+                  h('td', { className: 'tp-mono' }, item.suiteId || '—'),
+                  h('td', { className: 'tp-mono' }, item.environmentId || '—'),
+                  h('td', { className: 'tp-mono' }, item.cron),
+                  h('td', { className: 'tp-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
                   h('td', null,
-                    item.enabled ? h('span', { className: 'qa-pill qa-pill-green' }, '已启用') : h('span', { className: 'qa-pill qa-pill-gray' }, '未启用'),
-                    item.lastError ? h('div', { className: 'qa-hint', title: item.lastError }, '上次失败：' + item.lastError.slice(0, 60)) : null,
+                    item.enabled ? h('span', { className: 'tp-pill tp-pill-green' }, '已启用') : h('span', { className: 'tp-pill tp-pill-gray' }, '未启用'),
+                    item.lastError ? h('div', { className: 'tp-hint', title: item.lastError }, '上次失败：' + item.lastError.slice(0, 60)) : null,
                   ),
                   h(
                     'td',
                     null,
-                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => runPlan(item), disabled: busy }, '立即执行'),
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => runPlan(item), disabled: busy }, '立即执行'),
                     ' ',
-                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => toggle(item) }, item.enabled ? '停用' : '启用'),
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => toggle(item) }, item.enabled ? '停用' : '启用'),
                     ' ',
-                    h('button', { className: 'qa-btn qa-btn-sm', onClick: () => openEdit(item) }, '编辑'),
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => openEdit(item) }, '编辑'),
                     ' ',
-                    h('button', { className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => removePlan(item) }, '删除'),
+                    h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => removePlan(item) }, '删除'),
                   ),
                 ),
               ),
@@ -744,29 +744,29 @@ export function createAutomationSection(kit: ClientKit) {
               'form',
               { onSubmit: submit },
               h(Field, { label: '名称' },
-                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'qa-input' + (errs.name ? ' qa-input-err' : '') }),
-                errs.name ? h('div', { className: 'qa-field-err' }, errs.name) : null,
+                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' + (errs.name ? ' tp-input-err' : '') }),
+                errs.name ? h('div', { className: 'tp-field-err' }, errs.name) : null,
               ),
               h(Field, { label: '测试套件' },
-                h(QaSelect, { value: suiteId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setSuiteId(e.target.value), className: 'qa-select' },
+                h(Select, { value: suiteId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setSuiteId(e.target.value), className: 'tp-select' },
                   h('option', { value: '' }, '选择测试套件'),
                   ...suiteItems.map((suite) => h('option', { key: suite.id, value: suite.id }, suite.id + ' · ' + suite.name + '（' + kindLabel(kindOf(suite)) + '）')),
                 ),
-                errs.suiteId ? h('div', { className: 'qa-field-err' }, errs.suiteId) : null,
+                errs.suiteId ? h('div', { className: 'tp-field-err' }, errs.suiteId) : null,
               ),
               h(Field, { label: '执行环境（定时执行必选）' },
-                h(QaSelect, { value: scheduleEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setScheduleEnv(e.target.value), className: 'qa-select' },
+                h(Select, { value: scheduleEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setScheduleEnv(e.target.value), className: 'tp-select' },
                   h('option', { value: '' }, '选择执行环境'),
                   ...envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name)),
                 ),
-                errs.scheduleEnv ? h('div', { className: 'qa-field-err' }, errs.scheduleEnv) : null,
+                errs.scheduleEnv ? h('div', { className: 'tp-field-err' }, errs.scheduleEnv) : null,
               ),
               h(Field, { label: '执行时间（5 段 cron，如 0 9 * * 1-5）' },
-                h('input', { value: cron, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCron(e.target.value), className: 'qa-input' + (errs.cron ? ' qa-input-err' : '') }),
-                errs.cron ? h('div', { className: 'qa-field-err' }, errs.cron) : null,
+                h('input', { value: cron, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCron(e.target.value), className: 'tp-input' + (errs.cron ? ' tp-input-err' : '') }),
+                errs.cron ? h('div', { className: 'tp-field-err' }, errs.cron) : null,
               ),
               h(Field, { label: '启用' }, h('input', { type: 'checkbox', checked: enabled, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked) })),
-              h('div', { className: 'qa-form-actions' }, h('button', { className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
+              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,

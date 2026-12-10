@@ -34,13 +34,13 @@ export function createToastSystem(deps: {
     }
   }
 
-  const qaToast = {
+  const showToast = {
     success: (text: string) => push('success', text),
     error: (text: string) => push('error', text, 4000),
     info: (text: string) => push('info', text),
   }
 
-  function QaToastHost(): JSX.Element | null {
+  function ToastHost(): JSX.Element | null {
     const [list, setList] = useState<ToastItem[]>(items)
     useEffect(() => {
       const sync = () => setList(items)
@@ -52,18 +52,18 @@ export function createToastSystem(deps: {
     if (list.length === 0) return null
     return h(
       'div',
-      { className: 'qa-toast-host', role: 'status', 'aria-live': 'polite' },
+      { className: 'tp-toast-host', role: 'status', 'aria-live': 'polite' },
       list.map((item) =>
         h(
           'div',
-          { key: item.id, className: `qa-toast-item qa-toast-item-${item.kind}` },
-          h('span', { className: 'qa-toast-dot', 'aria-hidden': 'true' }),
-          h('span', { className: 'qa-toast-text' }, item.text),
+          { key: item.id, className: `tp-toast-item tp-toast-item-${item.kind}` },
+          h('span', { className: 'tp-toast-dot', 'aria-hidden': 'true' }),
+          h('span', { className: 'tp-toast-text' }, item.text),
           h(
             'button',
             {
               type: 'button',
-              className: 'qa-toast-close',
+              className: 'tp-toast-close',
               'aria-label': '关闭提示',
               onClick: () => dismiss(item.id),
             },
@@ -74,5 +74,5 @@ export function createToastSystem(deps: {
     )
   }
 
-  return { qaToast, QaToastHost }
+  return { showToast, ToastHost }
 }

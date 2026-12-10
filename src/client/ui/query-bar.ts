@@ -2,7 +2,7 @@
  * 统一列表查询条（QueryBar）与保存视图（ListViews）组件（#177）。
  */
 import type React from 'react'
-import type { QaSortState } from '../table.js'
+import type { SortState } from '../table.js'
 
 export interface QueryFieldDef {
   key: string
@@ -31,25 +31,25 @@ export function createQueryBar(deps: {
   useState: typeof React.useState
   useEffect: typeof React.useEffect
   call: (path: string, init?: RequestInit) => Promise<any>
-  QaButton: (props: any) => JSX.Element
-  QaSelect: (props: any) => JSX.Element
-  QaModal: (props: any) => JSX.Element
+  Button: (props: any) => JSX.Element
+  Select: (props: any) => JSX.Element
+  Modal: (props: any) => JSX.Element
 }) {
-  const { React, h, useState, useEffect, call, QaButton, QaSelect, QaModal } = deps
+  const { React, h, useState, useEffect, call, Button, Select, Modal } = deps
 
-  function readSessionState(pageKey: string): { search?: string; conditions?: QueryCondition[]; sort?: QaSortState | null } {
+  function readSessionState(pageKey: string): { search?: string; conditions?: QueryCondition[]; sort?: SortState | null } {
     try {
       if (typeof sessionStorage === 'undefined') return {}
-      const raw = sessionStorage.getItem(`qa_query_${pageKey}`)
+      const raw = sessionStorage.getItem(`query_${pageKey}`)
       return raw ? JSON.parse(raw) : {}
     } catch {
       return {}
     }
   }
 
-  function writeSessionState(pageKey: string, state: { search: string; conditions: QueryCondition[]; sort: QaSortState | null }): void {
+  function writeSessionState(pageKey: string, state: { search: string; conditions: QueryCondition[]; sort: SortState | null }): void {
     try {
-      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(`qa_query_${pageKey}`, JSON.stringify(state))
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(`query_${pageKey}`, JSON.stringify(state))
     } catch {
       // ignore
     }
@@ -63,8 +63,8 @@ export function createQueryBar(deps: {
     fields: QueryFieldDef[]
     conditions: QueryCondition[]
     onConditionsChange: (next: QueryCondition[]) => void
-    sort: QaSortState | null
-    onSortChange: (next: QaSortState | null) => void
+    sort: SortState | null
+    onSortChange: (next: SortState | null) => void
     totalCount: number
     onClearAll: () => void
     extra?: React.ReactNode
@@ -82,7 +82,7 @@ export function createQueryBar(deps: {
 
     const loadViews = async (): Promise<void> => {
       try {
-        const res = await call(`/qa/api/views?pageKey=${encodeURIComponent(props.pageKey)}`)
+        const res = await call(`/tp/api/views?pageKey=${encodeURIComponent(props.pageKey)}`)
         const list = Array.isArray(res?.items) ? (res.items as SavedListView[]) : []
         setViews(list)
         return
@@ -135,7 +135,7 @@ export function createQueryBar(deps: {
       setSaving(true)
       try {
         const sortStr = props.sort ? `${props.sort.key}:${props.sort.dir}` : ''
-        const res = await call('/qa/api/views', {
+        const res = await call('/tp/api/views', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -160,7 +160,7 @@ export function createQueryBar(deps: {
 
     const deleteActiveView = async (): Promise<void> => {
       if (!activeViewId) return
-      await call(`/qa/api/views/${encodeURIComponent(activeViewId)}`, { method: 'DELETE' })
+      await call(`/tp/api/views/${encodeURIComponent(activeViewId)}`, { method: 'DELETE' })
       setActiveViewId('')
       await loadViews()
     }
@@ -170,24 +170,24 @@ export function createQueryBar(deps: {
 
     return h(
       'div',
-      { className: 'qa-query-bar' },
+      { className: 'tp-query-bar' },
       h(
         'div',
-        { className: 'qa-query-row' },
+        { className: 'tp-query-row' },
         h('input', {
-          className: 'qa-input qa-filter-search',
+          className: 'tp-input tp-filter-search',
           value: props.search,
           placeholder: props.searchPlaceholder ?? '搜索关键字…',
           'aria-label': '搜索关键字',
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => props.onSearchChange(e.target.value),
         }),
         props.fields.length > 0
-          ? h(QaButton, { size: 'sm', onClick: () => setAddOpen((v: boolean) => !v) }, addOpen ? '收起条件' : '添加条件')
+          ? h(Button, { size: 'sm', onClick: () => setAddOpen((v: boolean) => !v) }, addOpen ? '收起条件' : '添加条件')
           : null,
         h(
-          QaSelect,
+          Select,
           {
-            className: 'qa-select',
+            className: 'tp-select',
             value: activeViewId,
             'aria-label': '保存视图',
             onChange: (e: React.ChangeEvent<HTMLSelectElement>) => applyView(e.target.value),
@@ -195,22 +195,22 @@ export function createQueryBar(deps: {
           h('option', { value: '' }, '全部视图'),
           views.map((v) => h('option', { key: v.id, value: v.id }, v.isDefault ? `${v.name}（默认）` : v.name)),
         ),
-        h(QaButton, { size: 'sm', onClick: () => setSaveOpen(true) }, '保存视图'),
-        activeViewId ? h(QaButton, { size: 'sm', variant: 'danger', onClick: () => { void deleteActiveView() } }, '删视图') : null,
+        h(Button, { size: 'sm', onClick: () => setSaveOpen(true) }, '保存视图'),
+        activeViewId ? h(Button, { size: 'sm', variant: 'danger', onClick: () => { void deleteActiveView() } }, '删视图') : null,
         hasActiveFilters
-          ? h(QaButton, { size: 'sm', onClick: () => { setActiveViewId(''); props.onClearAll() } }, '清空筛选')
+          ? h(Button, { size: 'sm', onClick: () => { setActiveViewId(''); props.onClearAll() } }, '清空筛选')
           : null,
         props.extra ?? null,
-        h('span', { className: 'qa-hint', style: { marginLeft: 'auto' } }, `共 ${props.totalCount} 条`),
+        h('span', { className: 'tp-hint', style: { marginLeft: 'auto' } }, `共 ${props.totalCount} 条`),
       ),
       addOpen && currentFieldDef
         ? h(
             'div',
-            { className: 'qa-query-row' },
+            { className: 'tp-query-row' },
             h(
-              QaSelect,
+              Select,
               {
-                className: 'qa-select',
+                className: 'tp-select',
                 value: currentFieldDef.key,
                 'aria-label': '筛选字段',
                 onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setDraftField(e.target.value); setDraftVal('') },
@@ -218,9 +218,9 @@ export function createQueryBar(deps: {
               props.fields.map((f) => h('option', { key: f.key, value: f.key }, f.label)),
             ),
             h(
-              QaSelect,
+              Select,
               {
-                className: 'qa-select',
+                className: 'tp-select',
                 value: draftOp,
                 'aria-label': '筛选操作符',
                 onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDraftOp(e.target.value === 'contains' ? 'contains' : 'eq'),
@@ -230,9 +230,9 @@ export function createQueryBar(deps: {
             ),
             currentFieldDef.options && draftOp === 'eq'
               ? h(
-                  QaSelect,
+                  Select,
                   {
-                    className: 'qa-select',
+                    className: 'tp-select',
                     value: draftVal,
                     'aria-label': '筛选值',
                     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDraftVal(e.target.value),
@@ -241,14 +241,14 @@ export function createQueryBar(deps: {
                   currentFieldDef.options.map((opt) => h('option', { key: opt.value, value: opt.value }, opt.label)),
                 )
               : h('input', {
-                  className: 'qa-input',
+                  className: 'tp-input',
                   value: draftVal,
                   placeholder: '输入条件值…',
                   'aria-label': '筛选值',
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setDraftVal(e.target.value),
                 }),
             h(
-              QaButton,
+              Button,
               {
                 size: 'sm',
                 variant: 'primary',
@@ -267,19 +267,19 @@ export function createQueryBar(deps: {
       props.conditions.length > 0
         ? h(
             'div',
-            { className: 'qa-query-chips' },
+            { className: 'tp-query-chips' },
             props.conditions.map((cond, idx) => {
               const fDef = props.fields.find((f) => f.key === cond.field)
               const optLabel = fDef?.options?.find((o) => o.value === cond.value)?.label ?? cond.value
               return h(
                 'span',
-                { key: `${cond.field}:${idx}`, className: 'qa-query-chip' },
+                { key: `${cond.field}:${idx}`, className: 'tp-query-chip' },
                 `${fDef?.label ?? cond.field} ${cond.op === 'eq' ? '=' : '包含'} ${optLabel}`,
                 h(
                   'button',
                   {
                     type: 'button',
-                    className: 'qa-query-chip-del',
+                    className: 'tp-query-chip-del',
                     'aria-label': '移除条件',
                     onClick: () => props.onConditionsChange(props.conditions.filter((_, i) => i !== idx)),
                   },
@@ -291,7 +291,7 @@ export function createQueryBar(deps: {
         : null,
       saveOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '保存筛选视图',
               description: '将当前关键字、组合条件与排序方式保存为快捷视图。',
@@ -299,16 +299,16 @@ export function createQueryBar(deps: {
               footer: h(
                 React.Fragment,
                 null,
-                h(QaButton, { onClick: () => setSaveOpen(false) }, '取消'),
-                h(QaButton, { variant: 'primary', disabled: !viewName.trim() || saving, onClick: () => { void saveView() } }, saving ? '保存中…' : '保存'),
+                h(Button, { onClick: () => setSaveOpen(false) }, '取消'),
+                h(Button, { variant: 'primary', disabled: !viewName.trim() || saving, onClick: () => { void saveView() } }, saving ? '保存中…' : '保存'),
               ),
             },
             h(
               'div',
-              { className: 'qa-field' },
+              { className: 'tp-field' },
               h('label', null, '视图名称'),
               h('input', {
-                className: 'qa-input',
+                className: 'tp-input',
                 value: viewName,
                 placeholder: '例如：高优先级待处理',
                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => setViewName(e.target.value),
@@ -316,9 +316,9 @@ export function createQueryBar(deps: {
             ),
             h(
               'label',
-              { className: 'qa-row', style: { gap: 6, alignItems: 'center', marginTop: 8, cursor: 'pointer' } },
+              { className: 'tp-row', style: { gap: 6, alignItems: 'center', marginTop: 8, cursor: 'pointer' } },
               h('input', { type: 'checkbox', checked: viewDefault, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setViewDefault(e.target.checked) }),
-              h('span', { className: 'qa-hint' }, '设为本页默认视图'),
+              h('span', { className: 'tp-hint' }, '设为本页默认视图'),
             ),
           )
         : null,
@@ -341,7 +341,7 @@ export function matchesQueryConditions<T extends Record<string, any>>(item: T, c
   return true
 }
 
-export function sortClientItems<T extends Record<string, any>>(items: T[], sort: QaSortState | null): T[] {
+export function sortClientItems<T extends Record<string, any>>(items: T[], sort: SortState | null): T[] {
   if (!sort) return items
   const factor = sort.dir === 'asc' ? 1 : -1
   return [...items].sort((a, b) => {

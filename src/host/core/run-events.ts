@@ -1,4 +1,4 @@
-/** 运行实时事件总线：支撑 GET /qa/api/runs/:id/events（SSE），替代前端定时轮询。 */
+/** 运行实时事件总线：支撑 GET /tp/api/runs/:id/events（SSE），替代前端定时轮询。 */
 
 import type { PerfResult, Run, RunStep } from '../../shared/entities.js'
 

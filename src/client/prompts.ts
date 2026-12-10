@@ -25,11 +25,11 @@ export function aiTaskPrompt(task: AiSessionTask): string {
 }
 
 export const DEFAULT_IMPORT_PROMPT = [
-  '请依据 `qa-api-case-orchestration` 技能的导入流程处理上述文档，并在当前工作区完成接口登记，具体要求如下：',
+  '请依据 `api-case-orchestration` 技能的导入流程处理上述文档，并在当前工作区完成接口登记，具体要求如下：',
   '',
-  '1. **优先直接解析**：OpenAPI 3 与 Postman Collection 先调用 `qa_import_interfaces`（传入文档绝对路径）直接解析入库，以保留请求参数的必填与类型、响应字段、鉴权请求头占位与请求体示例。',
-  '2. **增量补全**：仅对工具无法解析或文档中缺失的部分，再用 `qa_create_interfaces` 补登记；补登记时必须同时传入 body、params 与 responseFields，不要只登记名称与路径。',
-  '3. **字段保留与安全**：不覆盖已人工编辑的字段；鉴权信息统一使用 {{QA_TOKEN}}、{{QA_API_KEY}} 等占位符，严禁写入真实令牌、口令或 Cookie。',
+  '1. **优先直接解析**：OpenAPI 3 与 Postman Collection 先调用 `import_interfaces`（传入文档绝对路径）直接解析入库，以保留请求参数的必填与类型、响应字段、鉴权请求头占位与请求体示例。',
+  '2. **增量补全**：仅对工具无法解析或文档中缺失的部分，再用 `create_interfaces` 补登记；补登记时必须同时传入 body、params 与 responseFields，不要只登记名称与路径。',
+  '3. **字段保留与安全**：不覆盖已人工编辑的字段；鉴权信息统一使用 {{TP_TOKEN}}、{{TP_API_KEY}} 等占位符，严禁写入真实令牌、口令或 Cookie。',
   '4. **结果汇总**：登记完成后分类汇总新增、跳过与待确认的接口，并列出文档中缺失示例或需人工确认的字段，由我决定后续处理方式。',
 ].join('\n')
 
@@ -60,9 +60,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     ].filter(Boolean)
     return {
       title: `请分析以下运行失败记录（${run.id}），定位故障根因：`,
-      skill: 'qa-failure-triage',
+      skill: 'failure-triage',
       instruction: [
-        '请依据 `qa-failure-triage` 技能的失败排查流程处理上述记录，具体要求如下：',
+        '请依据 `failure-triage` 技能的失败排查流程处理上述记录，具体要求如下：',
         '',
         '1. **证据读取**：调取本次运行的完整请求、响应、断言及日志明细。',
         '2. **根因归类**：判断失败原因属于环境凭据、前置数据、用例断言或系统缺陷，并给出复现步骤与修复建议。',
@@ -76,9 +76,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   function buildDbSqlAiTask(connection: { id: string; name: string } | null, currentSql: string): AiSessionTask {
     return {
       title: '请根据查询需求编写并验证只读 SQL：',
-      skill: 'qa-db-sql-assistant',
+      skill: 'db-sql-assistant',
       instruction: [
-        '请依据 `qa-db-sql-assistant` 技能的数据查询流程完成编写，具体要求如下：',
+        '请依据 `db-sql-assistant` 技能的数据查询流程完成编写，具体要求如下：',
         '',
         '1. **结构核对**：先查看当前数据库的表结构与字段定义，确保表名及字段准确无误。',
         '2. **只读执行**：编写只读 SQL 语句并执行验证，严禁执行任何写入或变更操作。',
@@ -99,9 +99,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   function buildPerfScenarioAiTask(existingCount: number): AiSessionTask {
     return {
       title: '请结合当前工作区资产设计性能压测场景草稿：',
-      skill: 'qa-perf-analysis',
+      skill: 'perf-analysis',
       instruction: [
-        '请依据 `qa-perf-analysis` 技能的压测设计流程完成规划，具体要求如下：',
+        '请依据 `perf-analysis` 技能的压测设计流程完成规划，具体要求如下：',
         '',
         '1. **资产梳理**：结合已有接口、测试环境与现有压测场景制定合理方案。',
         '2. **参数设定**：明确并发用户数、持续时长及 SLA 阈值（P95、P99、错误率）。',
@@ -126,11 +126,11 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       .join('\n')
     return {
       title: `请为批次 ${batch.id}（${batch.name}）顺序生成 ${cases.length} 条 Web 自动化（Playwright）脚本：`,
-      skill: 'qa-web-automation',
+      skill: 'web-automation',
       instruction: [
-        '请依据 `qa-web-automation` 技能按顺序逐条处理以下用例（不要并发，依次生成并保存）：',
+        '请依据 `web-automation` 技能按顺序逐条处理以下用例（不要并发，依次生成并保存）：',
         '',
-        `1. **保存与批次关联**：每条用例调用 \`qa_create_web_case\` 时务必传入 \`sourceCaseId\` 与 \`batchId: "${batch.id}"\`（若用例已有旧脚本则同时传 \`rebind: true\`）。`,
+        `1. **保存与批次关联**：每条用例调用 \`create_web_case\` 时务必传入 \`sourceCaseId\` 与 \`batchId: "${batch.id}"\`（若用例已有旧脚本则同时传 \`rebind: true\`）。`,
         '2. **顺序执行**：将按顺序逐条生成，用例较多时预计耗时较长；若某条缺少目标 URL 等关键信息，请明确标注并继续下一条。',
       ].join('\n'),
       context: [
@@ -154,13 +154,13 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     const stepsText = (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') || '（暂无步骤，请按用例标题补充关键操作与断言）'
     return {
       title: `请为功能用例 ${item.id} 生成 Web 自动化（Playwright）脚本：`,
-      skill: 'qa-web-automation',
+      skill: 'web-automation',
       instruction: [
-        '请依据 `qa-web-automation` 技能完成脚本编写并建立双向关联：',
+        '请依据 `web-automation` 技能完成脚本编写并建立双向关联：',
         '',
-        `1. **保存并关联**：调用 \`qa_create_web_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
+        `1. **保存并关联**：调用 \`create_web_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
         '2. **脚本质量**：优先使用语义化定位器并补充断言；若有欢迎弹窗/Cookie 条等遮罩，务必先关闭全屏模态层并等待遮罩消失，再处理底部提示条。',
-        '3. **运行验证**：可通过 `qa_run_web_case` 在平台无头上下文中实际回放验证；未实际调用平台回放通过前，禁止在 description 中声称「已实测通过/全绿」。',
+        '3. **运行验证**：可通过 `run_web_case` 在平台无头上下文中实际回放验证；未实际调用平台回放通过前，禁止在 description 中声称「已实测通过/全绿」。',
       ].join('\n'),
       context: [
         `- 来源用例：${item.id} ${item.title}`,
@@ -183,11 +183,11 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     const stepsText = (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') || '（暂无步骤，请按用例标题补充关键操作与断言）'
     return {
       title: `请为功能用例 ${item.id} 生成 APP 自动化（Appium）脚本：`,
-      skill: 'qa-app-automation',
+      skill: 'tp-app-automation',
       instruction: [
-        '请依据 `qa-app-automation` 技能完成脚本编写并建立双向关联：',
+        '请依据 `tp-app-automation` 技能完成脚本编写并建立双向关联：',
         '',
-        `1. **保存并关联**：调用 \`qa_create_app_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
+        `1. **保存并关联**：调用 \`create_app_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
         '2. **脚本契约**：通过 `export default async function ({ driver, step, assert }) { ... }` 导出执行函数，优先使用 accessibility id (`~id`) 或 resource-id。',
         '3. **运行验证**：保存后可提示用户在功能用例页或 APP 自动化页通过 Appium 回放验证。',
       ].join('\n'),
@@ -205,13 +205,13 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   function buildWebScriptAiTask(existingCount: number): AiSessionTask {
     return {
       title: '请为目标页面流程编写 Web 自动化（Playwright）脚本草稿：',
-      skill: 'qa-web-automation',
+      skill: 'web-automation',
       instruction: [
-        '请依据 `qa-web-automation` 技能的脚本编写规范完成设计，具体要求如下：',
+        '请依据 `web-automation` 技能的脚本编写规范完成设计，具体要求如下：',
         '',
         '1. **资产参考**：结合当前工作区已有 Web 脚本与测试点，避免重复编写。',
         '2. **脚本质量**：优先采用语义化定位器并补充清晰断言；若有欢迎弹窗/Cookie 条等遮罩，务必先关闭模态层并等待遮罩消失，确保全新无头会话稳定可回放。',
-        '3. **真实验证与保存**：可通过 `qa_run_web_case` 实际回放验证；未通过平台实际回放前，禁止在脚本描述中自称「已实测全绿」。',
+        '3. **真实验证与保存**：可通过 `run_web_case` 实际回放验证；未通过平台实际回放前，禁止在脚本描述中自称「已实测全绿」。',
         '',
         '目标页面与操作步骤：（请补充页面地址及需验证的核心交互路径）',
       ].join('\n'),
@@ -236,7 +236,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   /** #102：读取当前工作区已确认的最新团队用例规范，生成「团队优先、内置兜底」的字段级要求。 */
   async function loadTeamCaseSpec(): Promise<{ id: string; version: number; title: string; lines: string[] } | null> {
     try {
-      const data = await call('/qa/api/case-specs?status=confirmed')
+      const data = await call('/tp/api/case-specs?status=confirmed')
       const first = Array.isArray(data?.items) ? (data.items as Array<Record<string, any>>)[0] : null
       if (!first) return null
       const fields = (first.fields ?? {}) as Record<string, { required?: boolean; rule?: string; sample?: string }>
@@ -255,9 +255,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
 
   async function buildInterfaceAiTask(interfaceId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
-    const detail = await call(`/qa/api/interfaces/${encodeURIComponent(interfaceId)}`)
+    const detail = await call(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`)
     const item = (detail?.item ?? {}) as Record<string, any>
-    const cases = await call('/qa/api/cases')
+    const cases = await call('/tp/api/cases')
     const linked = ((cases?.items ?? []) as Array<Record<string, any>>).filter((entry) => entry.interfaceId === interfaceId)
     const idText = String(item.id ?? interfaceId)
     const nameText = String(item.name ?? name ?? '').trim()
@@ -274,15 +274,15 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     ].filter(Boolean)
     return {
       title: `请为接口 ${idText}${nameText ? `（${nameText}，${methodPath}）` : `（${methodPath}）`}生成测试用例草稿：`,
-      skill: 'qa-api-case-orchestration',
+      skill: 'api-case-orchestration',
       instruction: [
-        '请依据 `qa-api-case-orchestration` 技能的用例设计流程完成生成，具体要求如下：',
+        '请依据 `api-case-orchestration` 技能的用例设计流程完成生成，具体要求如下：',
         '',
         '1. **场景覆盖**：系统覆盖正常、边界、异常及安全场景，避免与已有关联用例重复。',
         `2. **草稿写入**：以草稿状态写入用例并关联至 ${idText}，不修改既有接口定义，亦不直接确认草稿。`,
         '3. **结果汇总**：完成后汇总本次新增的用例编号及核心覆盖点。',
         spec
-          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；调用 qa_create_test_cases 时传入 caseSpecId: "${spec.id}"。`
+          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；调用 create_test_cases 时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
       ].join('\n'),
       context: [...contextLines, spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）'].join('\n'),
@@ -292,7 +292,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   /** 构造节点流生成用例的上下文：只保留步骤摘要。 */
   async function buildScenarioAiTask(scenarioId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
-    const detail = await call(`/qa/api/scenarios/${encodeURIComponent(scenarioId)}`)
+    const detail = await call(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}`)
     const item = (detail?.item ?? {}) as Record<string, any>
     const steps = Array.isArray(item.steps) ? (item.steps as Array<Record<string, any>>) : []
     const idText = String(item.id ?? scenarioId)
@@ -304,15 +304,15 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     })
     return {
       title: `请为节点流 ${idText}${nameText ? `（${nameText}，共 ${steps.length} 步）` : `（共 ${steps.length} 步）`}生成端到端测试用例草稿：`,
-      skill: 'qa-api-case-orchestration',
+      skill: 'api-case-orchestration',
       instruction: [
-        '请依据 `qa-api-case-orchestration` 技能的场景编排流程完成设计，具体要求如下：',
+        '请依据 `api-case-orchestration` 技能的场景编排流程完成设计，具体要求如下：',
         '',
         '1. **场景覆盖**：完整覆盖主流程、失败中断及关键边界条件。',
         `2. **草稿写入**：以草稿状态写入用例并关联至 ${idText}，不修改既有节点流定义，亦不直接确认草稿。`,
         '3. **结果汇总**：完成后汇总本次新增的用例编号及验证重点。',
         spec
-          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；调用 qa_create_test_cases 时传入 caseSpecId: "${spec.id}"。`
+          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；调用 create_test_cases 时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
       ].join('\n'),
       context: [...stepLines, spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）'].join('\n'),
@@ -321,7 +321,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
 
   /** 构造源码变更分析的上下文：仓库、分支与最近提交摘要。 */
   async function buildSourceAiTask(): Promise<AiSessionTask> {
-    const data = await call('/qa/api/source/overview')
+    const data = await call('/tp/api/source/overview')
     const commits = Array.isArray(data?.commits) ? (data.commits as Array<Record<string, any>>) : []
     const changedFiles = Array.isArray(data?.status) ? (data.status as string[]).length : 0
     const contextLines = [
@@ -333,9 +333,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     ].filter(Boolean)
     return {
       title: '请分析当前代码变更的测试影响范围：',
-      skill: 'qa-requirement-design',
+      skill: 'requirement-design',
       instruction: [
-        '请依据 `qa-requirement-design` 技能的变更影响分析流程开展评估，具体要求如下：',
+        '请依据 `requirement-design` 技能的变更影响分析流程开展评估，具体要求如下：',
         '',
         '1. **影响评估**：结合仓库提交与变更差异，识别受影响的功能模块及重点回归范围。',
         '2. **草稿补充**：将需补充的业务规则或测试点保存为草稿，不修改源码，亦不直接确认草稿。',
@@ -348,11 +348,11 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   /** 构造「整理需求」的上下文：文档索引与现有资产统计。 */
   async function buildRequirementOrganizeTask(): Promise<AiSessionTask> {
     const [docData, moduleData, ruleData, tpData, clarData] = await Promise.all([
-      call('/qa/api/docs'),
-      call('/qa/api/function-modules'),
-      call('/qa/api/business-rules'),
-      call('/qa/api/testpoints'),
-      call('/qa/api/clarifications'),
+      call('/tp/api/docs'),
+      call('/tp/api/function-modules'),
+      call('/tp/api/business-rules'),
+      call('/tp/api/testpoints'),
+      call('/tp/api/clarifications'),
     ])
     const docs = (docData?.items ?? []) as Array<Record<string, any>>
     const modules = (moduleData?.items ?? []) as Array<Record<string, any>>
@@ -370,9 +370,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     ]
     return {
       title: '请整理当前项目的需求文档，拆解业务规则与测试点草稿：',
-      skill: 'qa-requirement-design',
+      skill: 'requirement-design',
       instruction: [
-        '请依据 `qa-requirement-design` 技能的需求分析流程处理上述文档，具体要求如下：',
+        '请依据 `requirement-design` 技能的需求分析流程处理上述文档，具体要求如下：',
         '',
         '1. **全文解析**：读取需求文档全文，按功能模块拆解业务规则与测试点。',
         '2. **去重入库**：以草稿形式补充规则与测试点，避免与已有条目重复，不修改已确认条目。',
@@ -384,7 +384,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
 
   /** 构造性能分析的上下文：压测场景与最近压测结果摘要。 */
   async function buildPerfAiTask(): Promise<AiSessionTask> {
-    const [scenarioData, runData] = await Promise.all([call('/qa/api/perf/scenarios'), call('/qa/api/runs?limit=100')])
+    const [scenarioData, runData] = await Promise.all([call('/tp/api/perf/scenarios'), call('/tp/api/runs?limit=100')])
     const scenarios = (scenarioData?.items ?? []) as Array<Record<string, any>>
     const perfRuns = ((runData?.items ?? []) as Array<Record<string, any>>).filter((run) => run.kind === 'perf').slice(0, 6)
     const contextLines = [
@@ -403,9 +403,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     ]
     return {
       title: '请分析当前性能压测结果，并提出下一轮压测建议：',
-      skill: 'qa-perf-analysis',
+      skill: 'perf-analysis',
       instruction: [
-        '请依据 `qa-perf-analysis` 技能的结果分析流程输出报告，具体要求如下：',
+        '请依据 `perf-analysis` 技能的结果分析流程输出报告，具体要求如下：',
         '',
         '1. **瓶颈诊断**：结合现有压测场景与历史数据，评估当前性能表现并定位潜在瓶颈。',
         '2. **阈值与梯度**：给出建议的 SLA 阈值（P95、P99、错误率）以及下一轮压测的负载梯度方案。',
@@ -425,18 +425,18 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       summary.moduleName ? `- 目标模块：${summary.moduleName}` : '- 范围：当前工作区全部未覆盖项',
       summary.uncoveredRules && summary.uncoveredRules.length > 0
         ? `- 缺少测试点的业务规则（${summary.uncoveredRules.length} 条）：${summary.uncoveredRules.slice(0, 12).join('；')}`
-        : '- 业务规则缺口：请先调用 qa_list_business_rules 与 qa_list_test_points 核对',
+        : '- 业务规则缺口：请先调用 list_business_rules 与 list_test_points 核对',
       summary.uncoveredTestPoints && summary.uncoveredTestPoints.length > 0
         ? `- 缺少用例的测试点（${summary.uncoveredTestPoints.length} 条）：${summary.uncoveredTestPoints.slice(0, 12).join('；')}`
         : '- 测试点缺口：请核对未关联用例的已确认测试点',
     ]
     return {
       title: '请补全当前项目的测试覆盖缺口（生成测试点与用例草稿）：',
-      skill: 'qa-requirement-design',
+      skill: 'requirement-design',
       instruction: [
-        '请依据 `qa-requirement-design` 技能补全上述覆盖缺口：',
+        '请依据 `requirement-design` 技能补全上述覆盖缺口：',
         '',
-        '1. **对齐规范**：先调用 `qa_list_case_specs` 与现有测试点/用例列表，避免重复并遵循团队用例规范。',
+        '1. **对齐规范**：先调用 `list_case_specs` 与现有测试点/用例列表，避免重复并遵循团队用例规范。',
         '2. **补齐缺口**：为缺少测试点的业务规则补充测试点草稿，为缺少用例的测试点补充用例草稿（全部保持 draft）。',
         '3. **总结覆盖**：列出新增的编号清单及仍需人工澄清的边界条件。',
       ].join('\n'),
@@ -460,15 +460,15 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       title: failedStep
         ? `请排查节点流 ${String(scenario.id ?? '')} 第 ${String(failedStep.nodeId ?? '')} 步失败原因并给出修复方案：`
         : `请审查并优化节点流 ${String(scenario.id ?? '')} 的步骤断言与变量提取：`,
-      skill: failedStep ? 'qa-failure-triage' : 'qa-api-case-orchestration',
+      skill: failedStep ? 'failure-triage' : 'api-case-orchestration',
       instruction: [
         failedStep
-          ? '请依据 `qa-failure-triage` 技能结合真实请求与响应证据定位失败原因：'
-          : '请依据 `qa-api-case-orchestration` 技能优化该节点流编排：',
+          ? '请依据 `failure-triage` 技能结合真实请求与响应证据定位失败原因：'
+          : '请依据 `api-case-orchestration` 技能优化该节点流编排：',
         '',
         '1. **诊断定位**：检查前置变量提取、请求参数/请求体与断言期望是否匹配。',
-        '2. **直接修正建议**：若为编排/断言问题，可调用 `qa_update_scenario` 优化草稿；若为产品缺陷，可起草缺陷单。',
-        '3. **闭环验证**：获得确认后可调用 `qa_run_scenario` 复测验证。',
+        '2. **直接修正建议**：若为编排/断言问题，可调用 `update_scenario` 优化草稿；若为产品缺陷，可起草缺陷单。',
+        '3. **闭环验证**：获得确认后可调用 `run_scenario` 复测验证。',
       ].join('\n'),
       context: contextLines.join('\n'),
     }
@@ -478,12 +478,12 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   async function buildDependencyToScenarioAiTask(chainSummary: string): Promise<AiSessionTask> {
     return {
       title: '请根据以下接口依赖链路自动编排一条可执行节点流草稿：',
-      skill: 'qa-api-case-orchestration',
+      skill: 'api-case-orchestration',
       instruction: [
-        '请依据 `qa-api-case-orchestration` 技能完成节点流编排：',
+        '请依据 `api-case-orchestration` 技能完成节点流编排：',
         '',
-        '1. **核对接口**：调用 `qa_list_interfaces` 与 `qa_list_dependencies` 确认链路中每个接口的入参、响应字段与提取路径。',
-        '2. **生成节点流**：调用 `qa_create_scenario` 创建草稿，自动串联各步的 `extracts` 与 `{{变量}}` 注入，并补充核心断言。',
+        '1. **核对接口**：调用 `list_interfaces` 与 `list_dependencies` 确认链路中每个接口的入参、响应字段与提取路径。',
+        '2. **生成节点流**：调用 `create_scenario` 创建草稿，自动串联各步的 `extracts` 与 `{{变量}}` 注入，并补充核心断言。',
         '3. **给出说明**：汇报节点流编号、变量传递路径与建议的测试数据。',
       ].join('\n'),
       context: chainSummary,
@@ -501,11 +501,11 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     ].filter(Boolean)
     return {
       title: `请分析缺陷 ${String(defect.id ?? '')} 的根因线索并生成回归验证建议：`,
-      skill: 'qa-failure-triage',
+      skill: 'failure-triage',
       instruction: [
-        '请依据 `qa-failure-triage` 技能分析上述缺陷：',
+        '请依据 `failure-triage` 技能分析上述缺陷：',
         '',
-        '1. **证据核查**：若关联了运行记录，请先调用 `qa_get_run` 读取完整请求、响应与步骤日志。',
+        '1. **证据核查**：若关联了运行记录，请先调用 `get_run` 读取完整请求、响应与步骤日志。',
         '2. **根因与影响面**：结合仓库源码分析可能触发该问题的代码路径与关联功能模块。',
         '3. **回归补充**：给出最小复现步骤与建议补充的回归测试用例草稿。',
       ].join('\n'),

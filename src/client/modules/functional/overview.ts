@@ -18,9 +18,9 @@ export function createOverviewSection(kit: ClientKit) {
     startTestModeAiTask,
     nowText,
     Badge,
-    QaButton,
-    QaModal,
-    QaNavButton,
+    Button,
+    Modal,
+    NavButton,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -57,12 +57,12 @@ export function createOverviewSection(kit: ClientKit) {
     const peakText = `峰值 ${peak.date.slice(5)}：通过 ${peak.passed} · 失败 ${peak.failed}`
     return h(
       'div',
-      { className: 'qa-trend-chart' },
+      { className: 'tp-trend-chart' },
       h(
         'div',
-        { className: 'qa-legend' },
-        h('span', { className: 'qa-legend-item' }, h('span', { className: 'qa-legend-dot qa-legend-dot-pass' }), `通过 ${totalPassed}`),
-        h('span', { className: 'qa-legend-item' }, h('span', { className: 'qa-legend-dot qa-legend-dot-fail' }), `失败 ${totalFailed}`),
+        { className: 'tp-legend' },
+        h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${totalPassed}`),
+        h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${totalFailed}`),
       ),
       h(
         'svg',
@@ -115,9 +115,9 @@ export function createOverviewSection(kit: ClientKit) {
   }
 
   function OverviewTab(): JSX.Element {
-    const overview = useLoad<OverviewData>(() => call('/qa/api/overview'), [])
-    const docs = useLoad<{ items: DocItem[] }>(() => call('/qa/api/docs'), [])
-    const clarifications = useLoad<{ items: Array<{ id: string; moduleId: string | null; status: string }> }>(() => call('/qa/api/clarifications'), [])
+    const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [])
+    const docs = useLoad<{ items: DocItem[] }>(() => call('/tp/api/docs'), [])
+    const clarifications = useLoad<{ items: Array<{ id: string; moduleId: string | null; status: string }> }>(() => call('/tp/api/clarifications'), [])
     const [recordsOpen, setRecordsOpen] = useState(false)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
@@ -139,7 +139,7 @@ export function createOverviewSection(kit: ClientKit) {
       clarificationByModule.set(item.moduleId, (clarificationByModule.get(item.moduleId) ?? 0) + 1)
     }
     const card = (label: string, value: number | undefined, hint: string): JSX.Element =>
-      h('div', { className: 'qa-card' }, h('h3', null, label), h('div', { className: 'qa-num' }, value === undefined ? '—' : value), h('div', { className: 'qa-hint' }, hint))
+      h('div', { className: 'tp-card' }, h('h3', null, label), h('div', { className: 'tp-num' }, value === undefined ? '—' : value), h('div', { className: 'tp-hint' }, hint))
     const refreshAll = (): void => {
       overview.reload()
       docs.reload()
@@ -169,9 +169,9 @@ export function createOverviewSection(kit: ClientKit) {
           ? buildFailureTriageAiTask(latestFailed)
           : {
               title: '请结合当前工作区测试资产协助完成以下测试任务：',
-              skill: 'qa-requirement-design',
+              skill: 'requirement-design',
               instruction: [
-                '请依据 `qa-requirement-design` 技能的工作流协助处理，具体要求如下：',
+                '请依据 `requirement-design` 技能的工作流协助处理，具体要求如下：',
                 '',
                 '1. **资产复用**：优先结合当前工作区已有的文档、规则、测试点与接口资产进行分析。',
                 '2. **草稿沉淀**：涉及新增规则、测试点或用例时，统一以草稿形式写入，等待人工确认。',
@@ -192,26 +192,26 @@ export function createOverviewSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-grid', style: { gridTemplateColumns: '1fr' } },
+      { className: 'tp-grid', style: { gridTemplateColumns: '1fr' } },
       h(ErrorBanner, { error: overview.error ?? aiError }),
       h(PageHead, {
         title: '快速开始',
         subtitle: '聚焦功能测试全流程：从需求文档拆解业务规则、测试点与功能用例，并在下方查看当前设计进度。',
         actions: [
-          h(QaButton, { key: 'refresh', size: 'sm', onClick: refreshAll, title: '重新拉取功能测试资产与文档' }, '刷新'),
-          h(QaButton, {
+          h(Button, { key: 'refresh', size: 'sm', onClick: refreshAll, title: '重新拉取功能测试资产与文档' }, '刷新'),
+          h(Button, {
             key: 'organize',
             size: 'sm',
             onClick: () => { void organize() },
             disabled: aiBusy,
             title: '新开测试模式会话并预填提示词，把需求文档拆解为业务规则与测试点草稿',
           }, aiBusy ? '准备中…' : '整理需求'),
-          h(QaButton, { key: 'records', size: 'sm', onClick: () => setRecordsOpen(true), title: '查看最近的需求文档与整理结果' }, '需求整理记录'),
-          h(QaNavButton, { key: 'knowledge', moduleId: 'testsuite', pageId: 'knowledge', size: 'sm' }, '知识库'),
-          h(QaNavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm', variant: 'primary' }, '查看测试点'),
+          h(Button, { key: 'records', size: 'sm', onClick: () => setRecordsOpen(true), title: '查看最近的需求文档与整理结果' }, '需求整理记录'),
+          h(NavButton, { key: 'knowledge', moduleId: 'testsuite', pageId: 'knowledge', size: 'sm' }, '知识库'),
+          h(NavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm', variant: 'primary' }, '查看测试点'),
         ],
       }),
-      aiSessionId ? h('div', { className: 'qa-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
+      aiSessionId ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
       h(QuickStartGrid, {
         title: '推荐路径',
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
@@ -253,15 +253,15 @@ export function createOverviewSection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-qs-aux' },
-        h('span', { className: 'qa-qs-aux-label' }, '辅助分析（可选）'),
-        h('button', { type: 'button', className: 'qa-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
-        h('button', { type: 'button', className: 'qa-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'regression') }, '整理回归清单'),
+        { className: 'tp-qs-aux' },
+        h('span', { className: 'tp-qs-aux-label' }, '辅助分析（可选）'),
+        h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
+        h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'regression') }, '整理回归清单'),
       ),
-      h('h2', { className: 'qa-section-heading' }, '测试概览'),
+      h('h2', { className: 'tp-section-heading' }, '测试概览'),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         card('来源文档', counts?.docs, '项目文档中的 PRD / 接口说明'),
         card('功能模块', counts?.functionModules, '按业务域拆分的功能模块'),
         card('业务规则', counts?.businessRules, '按模块维护的核心业务规则'),
@@ -269,14 +269,14 @@ export function createOverviewSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-dash-grid' },
+        { className: 'tp-dash-grid' },
         h(
           'div',
-          { className: 'qa-panel' },
-          h('div', { className: 'qa-panel-head' }, h('h3', null, '测试设计进度')),
+          { className: 'tp-panel' },
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '测试设计进度')),
           h(
             'div',
-            { className: 'qa-progress-body' },
+            { className: 'tp-progress-body' },
             progress
               ? [
                   h(ProgressRow, { key: 'rules', label: '已确认业务规则', current: progress.rules.confirmed, total: progress.rules.total }),
@@ -288,12 +288,12 @@ export function createOverviewSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-panel' },
+          { className: 'tp-panel' },
           h(
             'div',
-            { className: 'qa-panel-head qa-followup-panel-head' },
+            { className: 'tp-panel-head tp-followup-panel-head' },
             h('h3', null, '需要跟进'),
-            h(QaNavButton, { moduleId: 'api', pageId: 'reports', size: 'sm' }, '查看测试报告'),
+            h(NavButton, { moduleId: 'api', pageId: 'reports', size: 'sm' }, '查看测试报告'),
           ),
           h(
             'div',
@@ -352,14 +352,14 @@ export function createOverviewSection(kit: ClientKit) {
                           fontSize: 12.5,
                         },
                       },
-                      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'qa-mono' }, run.id), h('span', { className: 'qa-hint' }, run.kind), h(Badge, { status: run.status })),
-                      h('span', { className: 'qa-hint' }, nowText(run.startedAt)),
+                      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'tp-mono' }, run.id), h('span', { className: 'tp-hint' }, run.kind), h(Badge, { status: run.status })),
+                      h('span', { className: 'tp-hint' }, nowText(run.startedAt)),
                     ),
                   ),
                 )
               : h(
                   'div',
-                  { className: 'qa-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
+                  { className: 'tp-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
                   trendFailed > 0
                     ? `近 7 天失败 ${trendFailed} 次；最近 3 条运行已无失败。`
                     : isDefectModuleVisible()
@@ -371,17 +371,17 @@ export function createOverviewSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '功能需求进度（' + modules.length + '）'),
-          h('span', { className: 'qa-hint' }, '规则 / 测试点 / 待澄清按功能模块统计'),
+          h('span', { className: 'tp-hint' }, '规则 / 测试点 / 待澄清按功能模块统计'),
         ),
         modules.length > 0
           ? h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试点'), h('th', null, '待澄清'), h('th', null, '状态'), h('th', null, '操作'))),
               h(
                 'tbody',
@@ -390,12 +390,12 @@ export function createOverviewSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: module.id },
-                    h('td', null, h('div', null, module.name), h('div', { className: 'qa-mono qa-hint' }, module.id)),
-                    h('td', { className: 'qa-mono' }, String(module.ruleCount)),
-                    h('td', { className: 'qa-mono' }, String(module.testpointCount ?? 0)),
-                    h('td', { className: 'qa-mono' }, String(clarificationByModule.get(module.id) ?? 0)),
+                    h('td', null, h('div', null, module.name), h('div', { className: 'tp-mono tp-hint' }, module.id)),
+                    h('td', { className: 'tp-mono' }, String(module.ruleCount)),
+                    h('td', { className: 'tp-mono' }, String(module.testpointCount ?? 0)),
+                    h('td', { className: 'tp-mono' }, String(clarificationByModule.get(module.id) ?? 0)),
                     h('td', null, h(Badge, { status: module.status })),
-                    h('td', null, h(QaNavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点')),
+                    h('td', null, h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点')),
                   ),
                 ),
               ),
@@ -405,19 +405,19 @@ export function createOverviewSection(kit: ClientKit) {
               hint: '在「项目文档」粘贴 PRD，或先新建功能模块；再用右上角「整理需求」让 AI 生成规则与测试点草稿。',
               action: h(
                 'div',
-                { className: 'qa-row' },
-                h(QaNavButton, { moduleId: 'testsuite', pageId: 'docs', variant: 'primary', size: 'sm' }, '去项目文档'),
-                h(QaNavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '新建功能模块'),
+                { className: 'tp-row' },
+                h(NavButton, { moduleId: 'testsuite', pageId: 'docs', variant: 'primary', size: 'sm' }, '去项目文档'),
+                h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '新建功能模块'),
               ),
             }),
       ),
       h(
         'div',
-        { className: 'qa-dash-grid' },
+        { className: 'tp-dash-grid' },
         h(
           'div',
-          { className: 'qa-panel' },
-          h('div', { className: 'qa-panel-head' }, h('h3', null, '近 7 天运行趋势'), h('span', { className: 'qa-hint' }, '按天统计通过 / 失败')),
+          { className: 'tp-panel' },
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '近 7 天运行趋势'), h('span', { className: 'tp-hint' }, '按天统计通过 / 失败')),
           (() => {
             const trend = overview.data?.runsTrend ?? []
             const totals = trend.reduce((sum: number, day: any) => sum + day.passed + day.failed, 0)
@@ -428,8 +428,8 @@ export function createOverviewSection(kit: ClientKit) {
         isDefectModuleVisible()
           ? h(
               'div',
-              { className: 'qa-panel' },
-              h('div', { className: 'qa-panel-head' }, h('h3', null, '缺陷严重级分布'), h('span', { className: 'qa-hint' }, '未关闭与已关闭合计')),
+              { className: 'tp-panel' },
+              h('div', { className: 'tp-panel-head' }, h('h3', null, '缺陷严重级分布'), h('span', { className: 'tp-hint' }, '未关闭与已关闭合计')),
               (() => {
                 const severity = overview.data?.defectSeverity ?? {}
                 const rows = [
@@ -442,14 +442,14 @@ export function createOverviewSection(kit: ClientKit) {
                 if (total === 0) return h(Empty, { text: '还没有缺陷记录。' })
                 return h(
                   'div',
-                  { className: 'qa-sev-list' },
+                  { className: 'tp-sev-list' },
                   rows.map((row) =>
                     h(
                       'div',
-                      { key: row.key, className: 'qa-sev-row' },
-                      h('span', { className: 'qa-sev-name' }, row.label),
-                      h('div', { className: 'qa-sev-bar' }, h('div', { style: { width: String(Math.round(((severity[row.key] ?? 0) / total) * 100)) + '%', background: row.color } })),
-                      h('span', { className: 'qa-sev-num' }, String(severity[row.key] ?? 0)),
+                      { key: row.key, className: 'tp-sev-row' },
+                      h('span', { className: 'tp-sev-name' }, row.label),
+                      h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: String(Math.round(((severity[row.key] ?? 0) / total) * 100)) + '%', background: row.color } })),
+                      h('span', { className: 'tp-sev-num' }, String(severity[row.key] ?? 0)),
                     ),
                   ),
                 )
@@ -459,22 +459,22 @@ export function createOverviewSection(kit: ClientKit) {
       ),
       recordsOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '需求整理记录',
               description: '最近的需求文档与整理结果；业务规则、测试点、待澄清分别记录在对应资产页。',
               wide: true,
               onClose: () => setRecordsOpen(false),
               footer: [
-                h(QaButton, { key: 'close', onClick: () => setRecordsOpen(false) }, '关闭'),
-                h(QaNavButton, { key: 'docs', moduleId: 'testsuite', pageId: 'docs', variant: 'primary' }, '去项目文档'),
+                h(Button, { key: 'close', onClick: () => setRecordsOpen(false) }, '关闭'),
+                h(NavButton, { key: 'docs', moduleId: 'testsuite', pageId: 'docs', variant: 'primary' }, '去项目文档'),
               ],
             },
             docItems.length === 0
               ? h(Empty, { text: '还没有需求文档。', hint: '先在「项目文档」粘贴 PRD 或上传文档，再用「整理需求」生成草稿。' })
               : h(
                   'table',
-                  { className: 'qa-table' },
+                  { className: 'tp-table' },
                   h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '标题'), h('th', null, '格式'), h('th', null, '状态'), h('th', null, '更新时间'))),
                   h(
                     'tbody',
@@ -483,11 +483,11 @@ export function createOverviewSection(kit: ClientKit) {
                       h(
                         'tr',
                         { key: doc.id },
-                        h('td', { className: 'qa-mono' }, doc.id),
+                        h('td', { className: 'tp-mono' }, doc.id),
                         h('td', null, doc.title),
-                        h('td', { className: 'qa-hint' }, doc.format),
+                        h('td', { className: 'tp-hint' }, doc.format),
                         h('td', null, h(Badge, { status: doc.status })),
-                        h('td', { className: 'qa-hint' }, nowText(doc.updatedAt)),
+                        h('td', { className: 'tp-hint' }, nowText(doc.updatedAt)),
                       ),
                     ),
                   ),

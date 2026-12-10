@@ -932,7 +932,7 @@ export const runSchema = z.object({
   extracted: z.record(z.string(), z.string()),
   /** 节点流执行时逐节点结果；接口调试为空数组。 */
   steps: z.array(runStepSchema).max(60).default([]),
-  /** Web 执行证据相对路径（截图 / trace.zip），由 /qa/api/artifacts 提供。 */
+  /** Web 执行证据相对路径（截图 / trace.zip），由 /tp/api/artifacts 提供。 */
   artifacts: z.array(z.string().max(500)).max(50).default([]),
   /**
    * 本次运行实际使用的产物根目录（绝对路径，#122 返修）。
@@ -1518,7 +1518,7 @@ export const sourceConfigPatch = z.object({
 
 /**
  * 运行产物根目录（#122）：空字符串表示跟随当前测试工作区根目录下的 `artifacts/`；
- * 填写后作为全局根目录（`QA_ARTIFACTS_DIR` 环境变量仍优先），运行证据统一写入 `<根>/runs/<runId>/`。
+ * 填写后作为全局根目录（`TP_ARTIFACTS_DIR` 环境变量仍优先），运行证据统一写入 `<根>/runs/<runId>/`。
  */
 export const runsConfig = z.object({
   artifactsDir: z.string().trim().max(1000).default(''),

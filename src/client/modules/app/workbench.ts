@@ -34,16 +34,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     requestPageAction,
     navigateWorkbench,
     startTestModeAiTask,
-    qaConfirm,
+    confirmDialog,
     nowText,
     formatMs,
     Badge,
-    QaButton,
-    QaSeg,
-    QaSelect,
-    QaModal,
-    QaInfoTip,
-    QaNavButton,
+    Button,
+    Seg,
+    Select,
+    Modal,
+    InfoTip,
+    NavButton,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -61,9 +61,9 @@ export function createAppWorkbenchSection(kit: ClientKit) {
    * #43 起在「人工操作」中经 adb 截图轮询展示设备画面，支持点击、滑动、文本输入、按键与截图留证。
    */
   function AppDeviceWorkbenchPage(): JSX.Element {
-    const list = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
+    const list = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
     const devices = list.data?.items ?? []
-    const sessions = useLoad<{ sessions: AndroidSessionView[] }>(() => call('/qa/api/android/sessions'), [])
+    const sessions = useLoad<{ sessions: AndroidSessionView[] }>(() => call('/tp/api/android/sessions'), [])
     const sessionItems = sessions.data?.sessions ?? []
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [selectedSerial, setSelectedSerial] = useState<string | null>(null)
@@ -73,7 +73,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const [notice, setNotice] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     // #43 / #150：scrcpy 高帧率流 + adb 轮询降级、输入与截图证据。
-    const streamCapLoad = useLoad<{ available: boolean; reason: string | null }>(() => call('/qa/api/android/stream/status').catch(() => ({ available: false, reason: '无法探测投屏流能力，已使用 adb 轮询模式。' })), [])
+    const streamCapLoad = useLoad<{ available: boolean; reason: string | null }>(() => call('/tp/api/android/stream/status').catch(() => ({ available: false, reason: '无法探测投屏流能力，已使用 adb 轮询模式。' })), [])
     const streamCap = streamCapLoad.data
     const [streamMode, setStreamMode] = useState<'auto' | 'adb'>('auto')
     const [streamFallbackReason, setStreamFallbackReason] = useState<string | null>(null)
@@ -209,14 +209,14 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           })
           decoder.configure({ codec: 'avc1.42001f', optimizeForLatency: true })
 
-          const res = await fetchRaw('/qa/api/android/stream?serial=' + encodeURIComponent(screenSerial), { signal: controller.signal })
+          const res = await fetchRaw('/tp/api/android/stream?serial=' + encodeURIComponent(screenSerial), { signal: controller.signal })
           if (!res.ok || !res.body) {
             const payload = await res.json().catch(() => ({} as { error?: string }))
             if (!cancelled) setStreamFallbackReason(payload.error ?? `高帧率流不可用（HTTP ${res.status}），已自动降级为 adb 轮询。`)
             return
           }
-          const w = Number(res.headers.get('x-qa-device-width') ?? '')
-          const hVal = Number(res.headers.get('x-qa-device-height') ?? '')
+          const w = Number(res.headers.get('x-tp-device-width') ?? '')
+          const hVal = Number(res.headers.get('x-tp-device-height') ?? '')
           if (Number.isFinite(w) && w > 0 && Number.isFinite(hVal) && hVal > 0 && !cancelled) {
             setStreamSize({ width: w, height: hVal })
           }
@@ -303,7 +303,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       const tick = async (): Promise<void> => {
         if (cancelled) return
         try {
-          const data = (await call('/qa/api/android/screen?serial=' + encodeURIComponent(screenSerial))) as { screen: AndroidScreenView }
+          const data = (await call('/tp/api/android/screen?serial=' + encodeURIComponent(screenSerial))) as { screen: AndroidScreenView }
           if (!cancelled) {
             setScreen(data.screen)
             setScreenError(null)
@@ -325,7 +325,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        setDetect((await call('/qa/api/devices/detect')) as DeviceDetectResult)
+        setDetect((await call('/tp/api/devices/detect')) as DeviceDetectResult)
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
       } finally {
@@ -339,7 +339,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       setError(null)
       setNotice(null)
       try {
-        await call('/qa/api/devices/' + selected.id, { method: 'PATCH', body: JSON.stringify({ status }) })
+        await call('/tp/api/devices/' + selected.id, { method: 'PATCH', body: JSON.stringify({ status }) })
         setNotice(
           status === 'online'
             ? `已将「${selected.name}」的登记状态同步为在线；选中后「人工操作」会按该序列号经 adb 尝试取画面。`
@@ -356,7 +356,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const tabButton = (id: 'manual' | 'target' | 'evidence', label: string): JSX.Element =>
       h(
         'button',
-        { key: id, type: 'button', role: 'tab', 'aria-selected': tab === id, className: `qa-tab${tab === id ? ' qa-tab-active' : ''}`, onClick: () => setTab(id) },
+        { key: id, type: 'button', role: 'tab', 'aria-selected': tab === id, className: `tp-tab${tab === id ? ' tp-tab-active' : ''}`, onClick: () => setTab(id) },
         label,
       )
 
@@ -367,7 +367,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       setError(null)
       setNotice(null)
       try {
-        await call('/qa/api/devices', { method: 'POST', body: JSON.stringify({ name, platform: 'android', serial, note }) })
+        await call('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name, platform: 'android', serial, note }) })
         setNotice(`已将模拟器「${name}」登记为平台设备资产。`)
         list.reload()
         sessions.reload()
@@ -380,16 +380,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
 
     const statusPanel = selectedEmulator
       ? selectedEmulator.state === 'online'
-        ? h('div', { className: 'qa-success' }, '模拟器已在线，adb 已连接；可在「人工操作」中查看实时画面、点击、滑动、输入文本与截屏留证。')
+        ? h('div', { className: 'tp-success' }, '模拟器已在线，adb 已连接；可在「人工操作」中查看实时画面、点击、滑动、输入文本与截屏留证。')
         : h(
             'div',
-            { className: 'qa-alert-bar' },
+            { className: 'tp-alert-bar' },
             h(
               'div',
-              { className: 'qa-alert-main' },
+              { className: 'tp-alert-main' },
               h(
                 'span',
-                { className: 'qa-alert-text' },
+                { className: 'tp-alert-text' },
                 selectedEmulator.state === 'orphan'
                   ? '模拟器进程存活但 adb 无记录，属于孤儿进程；可回到「环境与模拟 → 模拟器运行会话」强制结束，或重新启动模拟器。'
                   : '模拟器正在启动，等待系统开机完成（sys.boot_completed=1）后会自动变为「已连接」。',
@@ -398,16 +398,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           )
       : selected
       ? selected.status === 'online'
-        ? h('div', { className: 'qa-success' }, '设备登记为在线；「人工操作」会按该序列号经 adb 取画面，若设备实际未连接会给出具体原因。')
+        ? h('div', { className: 'tp-success' }, '设备登记为在线；「人工操作」会按该序列号经 adb 取画面，若设备实际未连接会给出具体原因。')
         : h(
             'div',
-            { className: 'qa-alert-bar' },
+            { className: 'tp-alert-bar' },
             h(
               'div',
-              { className: 'qa-alert-main' },
+              { className: 'tp-alert-main' },
               h(
                 'span',
-                { className: 'qa-alert-text' },
+                { className: 'tp-alert-text' },
                 selected.status === 'unauthorized'
                   ? `设备当前状态为「${selectedStatusLabel}」：手机尚未授权 USB 调试。请在设备上允许调试，回到「设备管理」重新检测后再使用工作台。`
                   : `设备当前状态为「${selectedStatusLabel}」。「人工操作」只会按序列号尝试 adb 画面，不会伪造设备状态或证据；可点击「连接设备」同步登记状态后重试。`,
@@ -419,58 +419,58 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const infoPanel = selectedEmulator
       ? h(
           'div',
-          { className: 'qa-panel' },
+          { className: 'tp-panel' },
           h(
             'div',
-            { className: 'qa-panel-head' },
+            { className: 'tp-panel-head' },
             h('h3', null, '模拟器信息'),
-            h('span', { className: 'qa-badge ' + (selectedEmulator.state === 'online' ? 'qa-badge-confirmed' : selectedEmulator.state === 'orphan' ? 'qa-badge-failed' : 'qa-badge-running') }, sessionLabel(selectedEmulator)),
+            h('span', { className: 'tp-badge ' + (selectedEmulator.state === 'online' ? 'tp-badge-confirmed' : selectedEmulator.state === 'orphan' ? 'tp-badge-failed' : 'tp-badge-running') }, sessionLabel(selectedEmulator)),
           ),
           h(
             'div',
             { style: { padding: '12px 16px' } },
-            h('div', { className: 'qa-kv' }, h('span', null, '虚拟设备'), h('span', null, selectedEmulator.name)),
-            h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, selectedEmulator.serial ?? '—')),
-            h('div', { className: 'qa-kv' }, h('span', null, '来源'), h('span', null, '模拟器（临时设备，未计入设备资产）')),
-            h('div', { className: 'qa-kv' }, h('span', null, '状态'), h('span', { className: 'qa-hint' }, sessionLabel(selectedEmulator) + (selectedEmulator.warning ? ' · ' + selectedEmulator.warning : ''))),
-            h('div', { className: 'qa-kv' }, h('span', null, '运行时长'), h('span', { className: 'qa-hint' }, Math.max(0, Math.round((selectedEmulator.elapsedMs ?? 0) / 1000)) + ' 秒')),
-            h('div', { className: 'qa-kv' }, h('span', null, '启动日志'), h('code', { className: 'qa-mono qa-ellipsis', title: selectedEmulator.logPath }, selectedEmulator.logPath || '—')),
+            h('div', { className: 'tp-kv' }, h('span', null, '虚拟设备'), h('span', null, selectedEmulator.name)),
+            h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, selectedEmulator.serial ?? '—')),
+            h('div', { className: 'tp-kv' }, h('span', null, '来源'), h('span', null, '模拟器（临时设备，未计入设备资产）')),
+            h('div', { className: 'tp-kv' }, h('span', null, '状态'), h('span', { className: 'tp-hint' }, sessionLabel(selectedEmulator) + (selectedEmulator.warning ? ' · ' + selectedEmulator.warning : ''))),
+            h('div', { className: 'tp-kv' }, h('span', null, '运行时长'), h('span', { className: 'tp-hint' }, Math.max(0, Math.round((selectedEmulator.elapsedMs ?? 0) / 1000)) + ' 秒')),
+            h('div', { className: 'tp-kv' }, h('span', null, '启动日志'), h('code', { className: 'tp-mono tp-ellipsis', title: selectedEmulator.logPath }, selectedEmulator.logPath || '—')),
             h(
               'div',
-              { className: 'qa-row', style: { justifyContent: 'flex-end', paddingTop: 8 } },
+              { className: 'tp-row', style: { justifyContent: 'flex-end', paddingTop: 8 } },
               devices.some((item) => item.serial && item.serial === selectedEmulator.serial)
-                ? h('span', { className: 'qa-hint' }, '该模拟器序列号已登记为平台设备资产。')
-                : h(QaButton, { size: 'sm', disabled: busy || !selectedEmulator.serial, onClick: () => { void registerEmulator(selectedEmulator.name, selectedEmulator.serial ?? '', '本机模拟器 · ' + sessionLabel(selectedEmulator)) } }, busy ? '登记中…' : '登记为资产'),
+                ? h('span', { className: 'tp-hint' }, '该模拟器序列号已登记为平台设备资产。')
+                : h(Button, { size: 'sm', disabled: busy || !selectedEmulator.serial, onClick: () => { void registerEmulator(selectedEmulator.name, selectedEmulator.serial ?? '', '本机模拟器 · ' + sessionLabel(selectedEmulator)) } }, busy ? '登记中…' : '登记为资产'),
             ),
           ),
         )
       : selected
       ? h(
           'div',
-          { className: 'qa-panel' },
+          { className: 'tp-panel' },
           h(
             'div',
-            { className: 'qa-panel-head' },
+            { className: 'tp-panel-head' },
             h('h3', null, '设备信息'),
-            h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[selected.status] ?? 'qa-badge-draft') }, selectedStatusLabel),
+            h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[selected.status] ?? 'tp-badge-draft') }, selectedStatusLabel),
           ),
           h(
             'div',
             { style: { padding: '12px 16px' } },
-            h('div', { className: 'qa-kv' }, h('span', null, '设备名称'), h('span', null, selected.name)),
-            h('div', { className: 'qa-kv' }, h('span', null, '设备编号'), h('span', { className: 'qa-mono' }, selected.id)),
-            h('div', { className: 'qa-kv' }, h('span', null, '平台'), h('span', null, selected.platform === 'ios' ? 'iOS' : 'Android')),
-            h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, selected.serial || '—')),
-            h('div', { className: 'qa-kv' }, h('span', null, '来源'), h('span', null, selected.source === 'adb' ? 'adb 探测' : '手动登记')),
-            selected.note ? h('div', { className: 'qa-kv' }, h('span', null, '备注'), h('span', { className: 'qa-hint' }, selected.note)) : null,
-            h('div', { className: 'qa-kv' }, h('span', null, '更新时间'), h('span', { className: 'qa-hint' }, nowText(selected.meta.updatedAt))),
+            h('div', { className: 'tp-kv' }, h('span', null, '设备名称'), h('span', null, selected.name)),
+            h('div', { className: 'tp-kv' }, h('span', null, '设备编号'), h('span', { className: 'tp-mono' }, selected.id)),
+            h('div', { className: 'tp-kv' }, h('span', null, '平台'), h('span', null, selected.platform === 'ios' ? 'iOS' : 'Android')),
+            h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, selected.serial || '—')),
+            h('div', { className: 'tp-kv' }, h('span', null, '来源'), h('span', null, selected.source === 'adb' ? 'adb 探测' : '手动登记')),
+            selected.note ? h('div', { className: 'tp-kv' }, h('span', null, '备注'), h('span', { className: 'tp-hint' }, selected.note)) : null,
+            h('div', { className: 'tp-kv' }, h('span', null, '更新时间'), h('span', { className: 'tp-hint' }, nowText(selected.meta.updatedAt))),
             h(
               'div',
-              { className: 'qa-kv' },
+              { className: 'tp-kv' },
               h('span', null, 'adb 识别'),
               h(
                 'span',
-                { className: 'qa-hint' },
+                { className: 'tp-hint' },
                 detect
                   ? detected.some((device) => device.serial && device.serial === selected.serial)
                     ? '已识别到相同的设备序列号'
@@ -485,49 +485,49 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const detectPanel = detect
       ? h(
           'div',
-          { className: 'qa-panel' },
+          { className: 'tp-panel' },
           h(
             'div',
-            { className: 'qa-panel-head' },
+            { className: 'tp-panel-head' },
             h('h3', null, 'adb 环境检查'),
-            h('span', { className: 'qa-hint' }, detect.adb.available ? 'adb：' + (detect.adb.path ?? '已找到') : '未找到 adb'),
+            h('span', { className: 'tp-hint' }, detect.adb.available ? 'adb：' + (detect.adb.path ?? '已找到') : '未找到 adb'),
           ),
           h(
             'p',
-            { className: 'qa-hint', style: { padding: '0 16px' } },
+            { className: 'tp-hint', style: { padding: '0 16px' } },
             detect.adb.available
               ? detected.length === 0
                 ? '已找到 adb，但当前没有已连接且授权调试的设备。连接设备、开启 USB 调试或先启动本机模拟器后可再次检测。'
                 : `检测到 ${detected.length} 台设备${detected.some((device) => device.source === 'emulator') ? '（含本机模拟器）' : ''}；设备管理页可把识别到的设备登记为平台资产。`
               : detect.hint ?? '未检测到本机 adb，请到「环境与模拟」点「安装运行环境」完成一键安装。',
           ),
-          detect.error ? h('p', { className: 'qa-error', style: { padding: '0 24px' } }, detect.error) : null,
+          detect.error ? h('p', { className: 'tp-error', style: { padding: '0 24px' } }, detect.error) : null,
           detected.length === 0
             ? null
             : h(
                 'div',
-                { className: 'qa-grid', style: { padding: '12px 16px' } },
+                { className: 'tp-grid', style: { padding: '12px 16px' } },
                 detected.map((device) =>
                   h(
                     'div',
-                    { key: device.serial, className: 'qa-card qa-stack' },
+                    { key: device.serial, className: 'tp-card tp-stack' },
                     h(
                       'div',
-                      { className: 'qa-row', style: { justifyContent: 'space-between', gap: 6 } },
+                      { className: 'tp-row', style: { justifyContent: 'space-between', gap: 6 } },
                       h('strong', null, device.model || device.serial),
-                      h('div', { className: 'qa-row', style: { gap: 6 } },
-                        h('span', { className: 'qa-badge ' + (device.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, device.source === 'emulator' ? '模拟器' : '真机'),
-                        h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'qa-badge-draft') }, device.state),
+                      h('div', { className: 'tp-row', style: { gap: 6 } },
+                        h('span', { className: 'tp-badge ' + (device.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, device.source === 'emulator' ? '模拟器' : '真机'),
+                        h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'tp-badge-draft') }, device.state),
                       ),
                     ),
-                    h('div', { className: 'qa-kv' }, h('span', null, '序列号'), h('code', { className: 'qa-mono' }, device.serial)),
-                    h('div', { className: 'qa-kv' }, h('span', null, '系统'), h('span', null, device.os || '—')),
+                    h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, device.serial)),
+                    h('div', { className: 'tp-kv' }, h('span', null, '系统'), h('span', null, device.os || '—')),
                     devices.some((item) => item.serial && item.serial === device.serial)
-                      ? h('div', { className: 'qa-hint' }, '该序列号已登记为平台设备资产。')
+                      ? h('div', { className: 'tp-hint' }, '该序列号已登记为平台设备资产。')
                       : device.source === 'emulator'
-                        ? h('div', { className: 'qa-row', style: { justifyContent: 'space-between', gap: 6 } },
-                            h('span', { className: 'qa-hint' }, '来自本机模拟器，属临时设备。'),
-                            h(QaButton, { size: 'sm', disabled: busy, onClick: () => { void registerEmulator(device.model || device.serial, device.serial, '本机模拟器 · ' + (device.os || 'Android')) } }, '登记为资产'),
+                        ? h('div', { className: 'tp-row', style: { justifyContent: 'space-between', gap: 6 } },
+                            h('span', { className: 'tp-hint' }, '来自本机模拟器，属临时设备。'),
+                            h(Button, { size: 'sm', disabled: busy, onClick: () => { void registerEmulator(device.model || device.serial, device.serial, '本机模拟器 · ' + (device.os || 'Android')) } }, '登记为资产'),
                           )
                         : null,
                   ),
@@ -547,7 +547,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const captureEvidence = async (label: string): Promise<string | null> => {
       if (!screenSerial) return '未选择设备'
       try {
-        const data = (await call('/qa/api/android/screenshot', { method: 'POST', body: JSON.stringify({ serial: screenSerial }) })) as { screenshot: AndroidScreenshotView }
+        const data = (await call('/tp/api/android/screenshot', { method: 'POST', body: JSON.stringify({ serial: screenSerial }) })) as { screenshot: AndroidScreenshotView }
         setEvidence((items) => [{ ...data.screenshot, label }, ...items].slice(0, 30))
         return null
       } catch (cause) {
@@ -570,7 +570,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       setError(null)
       setNotice(null)
       try {
-        await call('/qa/api/android/input', { method: 'POST', body: JSON.stringify({ serial: screenSerial, ...payload }) })
+        await call('/tp/api/android/input', { method: 'POST', body: JSON.stringify({ serial: screenSerial, ...payload }) })
         if (recording) {
           const step = createRecordedStep(payload, label, activeFrameSize)
           if (step) setRecordedSteps((prev) => [...prev, step])
@@ -629,12 +629,12 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       setError(null)
       if (!exportName.trim()) {
         setExportNameError('请填写自动化用例名称')
-        focusField('qa-workbench-export-name')
+        focusField('tp-workbench-export-name')
         return
       }
       setExportBusy(true)
       try {
-        const created = (await call('/qa/api/appscripts', {
+        const created = (await call('/tp/api/appscripts', {
           method: 'POST',
           body: JSON.stringify({
             name: exportName.trim(),
@@ -686,8 +686,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
 
     const streamControls = h(
       'div',
-      { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
-      h(QaSeg, {
+      { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+      h(Seg, {
         value: streamMode,
         items: [
           { value: 'auto', label: streamCap?.available ? 'scrcpy 高帧率' : 'scrcpy（不可用）' },
@@ -699,24 +699,24 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         },
       }),
       streamFallbackReason !== null
-        ? h('div', { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
-            h('span', { className: 'qa-hint' }, streamFallbackReason),
-            h(QaButton, { size: 'sm', onClick: () => { setStreamFallbackReason(null); setStreamMode('auto') } }, '重试 scrcpy'),
+        ? h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+            h('span', { className: 'tp-hint' }, streamFallbackReason),
+            h(Button, { size: 'sm', onClick: () => { setStreamFallbackReason(null); setStreamMode('auto') } }, '重试 scrcpy'),
           )
         : !streamCap?.available && streamCap?.reason
-          ? h('span', { className: 'qa-hint' }, streamCap.reason)
+          ? h('span', { className: 'tp-hint' }, streamCap.reason)
           : null,
     )
 
     const recordingBar = h(
       'div',
-      { className: 'qa-card qa-stack', style: { gap: 10 } },
+      { className: 'tp-card tp-stack', style: { gap: 10 } },
       h(
         'div',
-        { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+        { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
         h(
           'div',
-          { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+          { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
           h(
             'button',
             {
@@ -724,53 +724,53 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               role: 'switch',
               'aria-checked': recording,
               'aria-label': '录制为 APP 自动化脚本',
-              className: 'qa-switch' + (recording ? ' qa-switch-on' : ''),
+              className: 'tp-switch' + (recording ? ' tp-switch-on' : ''),
               onClick: () => setRecording((prev) => !prev),
             },
-            h('span', { className: 'qa-switch-thumb' }),
+            h('span', { className: 'tp-switch-thumb' }),
           ),
           h('span', { style: { fontWeight: 500 } }, '录制为 APP 自动化脚本'),
           h(
             'span',
-            { className: 'qa-badge ' + (recording ? 'qa-badge-running' : 'qa-badge-draft') },
+            { className: 'tp-badge ' + (recording ? 'tp-badge-running' : 'tp-badge-draft') },
             recording ? `录制中 · ${recordedSteps.length} 步` : `已录制 ${recordedSteps.length} 步`,
           ),
         ),
         h(
           'div',
-          { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
+          { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
           recordedSteps.length > 0
-            ? h(QaButton, { size: 'sm', variant: 'primary', disabled: actionBusy, onClick: openExportModal }, '导出到自动化用例')
+            ? h(Button, { size: 'sm', variant: 'primary', disabled: actionBusy, onClick: openExportModal }, '导出到自动化用例')
             : null,
           recordedSteps.length > 0
-            ? h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => setRecordedSteps([]) }, '清空录制')
+            ? h(Button, { size: 'sm', disabled: actionBusy, onClick: () => setRecordedSteps([]) }, '清空录制')
             : null,
           exportedScript
-            ? h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, `前往自动化用例（${exportedScript.id || exportedScript.name}）`)
+            ? h(Button, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, `前往自动化用例（${exportedScript.id || exportedScript.name}）`)
             : null,
         ),
       ),
       recording && recordedSteps.length === 0
-        ? h('p', { className: 'qa-hint', style: { margin: 0 } }, '录制已开启：在下方执行点击、滑动、输入文本、按键或旋转屏幕，操作会自动记录为脚本步骤。')
+        ? h('p', { className: 'tp-hint', style: { margin: 0 } }, '录制已开启：在下方执行点击、滑动、输入文本、按键或旋转屏幕，操作会自动记录为脚本步骤。')
         : null,
       recordedSteps.length > 0
         ? h(
             'div',
-            { className: 'qa-stack', style: { gap: 6, maxHeight: 160, overflowY: 'auto', paddingTop: 4 } },
+            { className: 'tp-stack', style: { gap: 6, maxHeight: 160, overflowY: 'auto', paddingTop: 4 } },
             recordedSteps.map((step, index) =>
               h(
                 'div',
                 {
                   key: step.id,
-                  className: 'qa-row',
+                  className: 'tp-row',
                   style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1,#fafafa)' },
                 },
-                h('span', { className: 'qa-hint', style: { minWidth: 0, wordBreak: 'break-word' } }, `${index + 1}. ${step.label}`),
+                h('span', { className: 'tp-hint', style: { minWidth: 0, wordBreak: 'break-word' } }, `${index + 1}. ${step.label}`),
                 h(
                   'button',
                   {
                     type: 'button',
-                    className: 'qa-btn qa-btn-sm',
+                    className: 'tp-btn tp-btn-sm',
                     'aria-label': `移除步骤 ${index + 1}`,
                     onClick: () => setRecordedSteps((prev) => prev.filter((item) => item.id !== step.id)),
                   },
@@ -788,10 +788,10 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       ? h(Empty, {
           text: '当前设备没有可用的画面序列号',
           hint: '请选择运行中的模拟器或已登记且平台为 Android 的在线设备；iOS 设备暂不支持 adb 投屏。',
-          action: h(QaNavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
+          action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
         })
       : !screenReady && !useScrcpyStream && screen === null
-        ? h('div', { className: 'qa-stack' },
+        ? h('div', { className: 'tp-stack' },
             streamControls,
             h(Empty, {
               text: '正在连接设备画面…',
@@ -801,25 +801,25 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         : !useScrcpyStream && screen !== null && screen.available === false
           ? h(
               'div',
-              { className: 'qa-stack' },
+              { className: 'tp-stack' },
               streamControls,
               h(
                 'div',
-                { className: 'qa-alert-bar' },
-                h('div', { className: 'qa-alert-main' }, h('span', { className: 'qa-alert-text' }, screen.reason)),
+                { className: 'tp-alert-bar' },
+                h('div', { className: 'tp-alert-main' }, h('span', { className: 'tp-alert-text' }, screen.reason)),
               ),
-              h('p', { className: 'qa-hint' }, '画面每 1.5 秒自动重试；也可点击上方「刷新设备」重新加载模拟器会话。'),
+              h('p', { className: 'tp-hint' }, '画面每 1.5 秒自动重试；也可点击上方「刷新设备」重新加载模拟器会话。'),
             )
           : h(
               'div',
-              { className: 'qa-stack' },
+              { className: 'tp-stack' },
               streamControls,
               recordingBar,
               h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
-                h('span', { className: 'qa-hint' }, screenMeta),
-                h('span', { className: 'qa-badge ' + (useScrcpyStream || screen?.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, useScrcpyStream ? (streamReady ? 'scrcpy · ' + streamFps + ' fps' : 'scrcpy 连接中…') : (screenSourceLabel ?? '设备')),
+                { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+                h('span', { className: 'tp-hint' }, screenMeta),
+                h('span', { className: 'tp-badge ' + (useScrcpyStream || screen?.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, useScrcpyStream ? (streamReady ? 'scrcpy · ' + streamFps + ' fps' : 'scrcpy 连接中…') : (screenSourceLabel ?? '设备')),
               ),
               h(AndroidPhoneBezel, {
                 frame: useScrcpyStream ? null : (screen?.available === true ? screen : null),
@@ -832,10 +832,10 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 onPointerUp: onScreenPointerUp,
                 onPointerCancel: () => setDrag(null),
               }),
-              h('p', { className: 'qa-hint' }, '在画面上单击 = 点击，按住拖动 = 滑动；坐标按设备原始分辨率换算。每次操作后会自动落盘一张截图到「逐步证据」。'),
+              h('p', { className: 'tp-hint' }, '在画面上单击 = 点击，按住拖动 = 滑动；坐标按设备原始分辨率换算。每次操作后会自动落盘一张截图到「逐步证据」。'),
               h(
                 'div',
-                { className: 'qa-row', style: { flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8 } },
                 h('input', {
                   value: inputText,
                   placeholder: '输入 ASCII 文本，回车发送（中文需设备安装 ADBKeyboard）',
@@ -845,25 +845,25 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing) void sendText()
                   },
                 }),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendText() } }, '发送文本'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendText() } }, '发送文本'),
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { flexWrap: 'wrap', gap: 8 } },
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'back' }, '按键「设备返回键」') } }, '设备返回键'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'home' }, '按键「设备主页键」') } }, '设备主页键'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'recents' }, '按键「最近任务」') } }, '最近任务'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'enter' }, '按键「回车」') } }, '回车'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'delete' }, '按键「退格」') } }, '退格'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void takeScreenshot() } }, actionBusy ? '处理中…' : '截屏留证'),
+                { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8 } },
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'back' }, '按键「设备返回键」') } }, '设备返回键'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'home' }, '按键「设备主页键」') } }, '设备主页键'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'recents' }, '按键「最近任务」') } }, '最近任务'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'enter' }, '按键「回车」') } }, '回车'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'delete' }, '按键「退格」') } }, '退格'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void takeScreenshot() } }, actionBusy ? '处理中…' : '截屏留证'),
               ),
               h(
                 'div',
-                { className: 'qa-row', style: { flexWrap: 'wrap', gap: 8 } },
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_up' }, '按键「音量 +」') } }, '音量 +'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_down' }, '按键「音量 -」') } }, '音量 -'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'power' }, '按键「电源」') } }, '电源'),
-                h(QaButton, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'rotate' }, '切换「横竖屏」') } }, '旋转屏幕'),
+                { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8 } },
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_up' }, '按键「音量 +」') } }, '音量 +'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_down' }, '按键「音量 -」') } }, '音量 -'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'power' }, '按键「电源」') } }, '电源'),
+                h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'rotate' }, '切换「横竖屏」') } }, '旋转屏幕'),
               ),
             )
 
@@ -871,42 +871,42 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       ? h(Empty, { text: '暂无逐步证据', hint: '在「人工操作」中点击、滑动、输入或截屏后，系统会自动保存设备截图并在此展示路径与时间。' })
       : h(
           'div',
-          { className: 'qa-stack' },
+          { className: 'tp-stack' },
           evidence.map((item) => h(
             'div',
-            { key: item.path, className: 'qa-card qa-stack' },
+            { key: item.path, className: 'tp-card tp-stack' },
             h(
               'div',
-              { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+              { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
               h('strong', null, item.label),
               h(
                 'div',
-                { className: 'qa-row', style: { gap: 6 } },
-                h('span', { className: 'qa-badge ' + (item.source === 'emulator' ? 'qa-badge-running' : 'qa-badge-draft') }, item.source === 'emulator' ? '模拟器' : '真机'),
-                h('span', { className: 'qa-hint' }, item.width + ' × ' + item.height + ' · ' + nowText(item.capturedAt)),
+                { className: 'tp-row', style: { gap: 6 } },
+                h('span', { className: 'tp-badge ' + (item.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, item.source === 'emulator' ? '模拟器' : '真机'),
+                h('span', { className: 'tp-hint' }, item.width + ' × ' + item.height + ' · ' + nowText(item.capturedAt)),
               ),
             ),
-            h('div', { className: 'qa-hint' }, '序列号 ' + item.serial),
-            h('code', { className: 'qa-mono', style: { wordBreak: 'break-all' } }, item.path),
+            h('div', { className: 'tp-hint' }, '序列号 ' + item.serial),
+            h('code', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, item.path),
           )),
-          h('p', { className: 'qa-hint' }, '证据截图保存在本机插件数据目录，可在宿主文件系统中直接查看；仅记录操作与画面，不包含设备内应用数据。'),
+          h('p', { className: 'tp-hint' }, '证据截图保存在本机插件数据目录，可在宿主文件系统中直接查看；仅记录操作与画面，不包含设备内应用数据。'),
         )
 
     const operationPanel = h(
       'div',
-      { className: 'qa-panel' },
+      { className: 'tp-panel' },
       h(
         'div',
-        { className: 'qa-panel-head' },
+        { className: 'tp-panel-head' },
         h('h3', null, '操作区域'),
-        h('span', { className: 'qa-hint' }, '实验性 · adb 截图轮询预览（约 1.5 秒一帧）'),
+        h('span', { className: 'tp-hint' }, '实验性 · adb 截图轮询预览（约 1.5 秒一帧）'),
       ),
       h(
         'div',
         { style: { padding: '12px 16px 0' } },
         h(
           'div',
-          { className: 'qa-tabs', role: 'tablist' },
+          { className: 'tp-tabs', role: 'tablist' },
           tabButton('manual', '人工操作'),
           tabButton('target', '目标执行'),
           tabButton('evidence', '逐步证据'),
@@ -928,18 +928,18 @@ export function createAppWorkbenchSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: error ?? list.error }),
-      notice ? h('div', { className: 'qa-success' }, notice) : null,
+      notice ? h('div', { className: 'tp-success' }, notice) : null,
       h(PageHead, {
         title: '设备工作台',
         subtitle: '选择已登记设备或运行中的模拟器查看状态；「人工操作」提供 adb 截图轮询的设备画面、点击/滑动/文本输入与截图留证。',
         actions: h(
           'div',
-          { className: 'qa-table-actions' },
-          h(QaButton, { variant: 'primary', onClick: () => { list.reload(); sessions.reload() } }, '刷新设备'),
-          h(QaButton, { onClick: () => { void runDetect() }, disabled: busy }, busy ? '检测中…' : '检测 adb 环境'),
-          h(QaNavButton, { moduleId: 'app', pageId: 'devices' }, '← 返回设备管理'),
+          { className: 'tp-table-actions' },
+          h(Button, { variant: 'primary', onClick: () => { list.reload(); sessions.reload() } }, '刷新设备'),
+          h(Button, { onClick: () => { void runDetect() }, disabled: busy }, busy ? '检测中…' : '检测 adb 环境'),
+          h(NavButton, { moduleId: 'app', pageId: 'devices' }, '← 返回设备管理'),
         ),
       }),
       list.loading && sessions.loading
@@ -948,26 +948,26 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           ? h(Empty, {
               text: '还没有可用设备',
               hint: '先到「环境与模拟」启动一台 Android 模拟器，或到设备管理检测 adb、手动登记设备，再回到工作台选择使用。',
-              action: h(QaNavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
+              action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
             })
           : h(
               'div',
-              { className: 'qa-stack' },
+              { className: 'tp-stack' },
               h(
                 'div',
-                { className: 'qa-panel' },
+                { className: 'tp-panel' },
                 h(
                   'div',
-                  { className: 'qa-panel-head' },
+                  { className: 'tp-panel-head' },
                   h('h3', null, '工作台设备'),
-                  h('span', { className: 'qa-hint' }, `${devices.length} 台已登记 · ${sessionItems.length} 台模拟器运行中`),
+                  h('span', { className: 'tp-hint' }, `${devices.length} 台已登记 · ${sessionItems.length} 台模拟器运行中`),
                 ),
                 h(
                   'div',
-                  { className: 'qa-row', style: { padding: '12px 16px', alignItems: 'center' } },
-                  h('span', { className: 'qa-hint' }, '选择设备'),
+                  { className: 'tp-row', style: { padding: '12px 16px', alignItems: 'center' } },
+                  h('span', { className: 'tp-hint' }, '选择设备'),
                   h(
-                    QaSelect,
+                    Select,
                     {
                       value: selectedEmulator !== null ? 'emu:' + (selectedEmulator.serial ?? '') : 'device:' + (selected?.id ?? ''),
                       'aria-label': '选择工作台设备',
@@ -992,19 +992,19 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                     ),
                   ),
                   h(
-                    QaButton,
+                    Button,
                     { size: 'sm', disabled: busy || selectedEmulator !== null || !selected || selected.status === 'online', onClick: () => { void changeStatus('online') } },
                     '连接设备',
                   ),
                   h(
-                    QaButton,
+                    Button,
                     { size: 'sm', variant: 'danger', disabled: busy || selectedEmulator !== null || !selected || selected.status === 'offline', onClick: () => { void changeStatus('offline') } },
                     '断开设备',
                   ),
                 ),
                 h(
                   'p',
-                  { className: 'qa-hint', style: { padding: '0 16px 14px' } },
+                  { className: 'tp-hint', style: { padding: '0 16px 14px' } },
                   '运行中的模拟器会以「模拟器 · 名称」出现在选择器中，属临时设备，可直接使用或「登记为资产」长期复用；选中模拟器或在线设备后，「人工操作」会经插件自管 adb 轮询设备画面（约 1.5 秒一帧），支持点击、滑动、文本与按键，并在每次操作后自动截图留证。「连接设备 / 断开设备」只同步已登记设备的平台状态。',
                 ),
               ),
@@ -1015,7 +1015,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             ),
       exportOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '导出为 APP 自动化用例',
               description: '将工作台录制的操作序列生成 WebdriverIO / Appium 脚本并保存到「自动化用例」。',
@@ -1023,16 +1023,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             },
             h(
               'form',
-              { className: 'qa-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void submitExport(event) } },
+              { className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void submitExport(event) } },
               h('label', null, '用例名称',
                 h('input', {
-                  id: 'qa-workbench-export-name',
-                  className: exportNameError ? 'qa-input-err' : undefined,
+                  id: 'tp-workbench-export-name',
+                  className: exportNameError ? 'tp-input-err' : undefined,
                   value: exportName,
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setExportName(event.target.value); if (exportNameError) setExportNameError('') },
                   placeholder: '例如 首页滑动与设置打开',
                 }),
-                exportNameError ? h('div', { className: 'qa-field-err' }, exportNameError) : null,
+                exportNameError ? h('div', { className: 'tp-field-err' }, exportNameError) : null,
               ),
               h('label', null, '说明（可选）',
                 h('input', {
@@ -1043,7 +1043,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h('label', null, `生成的脚本预览（${recordedSteps.length} 步）`,
                 h('pre', {
-                  className: 'qa-mono',
+                  className: 'tp-mono',
                   style: {
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-all',
@@ -1060,7 +1060,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h(
                 'label',
-                { className: 'qa-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+                { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
                 h('input', {
                   type: 'checkbox',
                   checked: exportClearAfter,
@@ -1070,9 +1070,9 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => setExportOpen(false) }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: exportBusy }, exportBusy ? '导出中…' : '保存为自动化用例'),
+                { className: 'tp-form-actions' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setExportOpen(false) }, '取消'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: exportBusy }, exportBusy ? '导出中…' : '保存为自动化用例'),
               ),
             ),
           )

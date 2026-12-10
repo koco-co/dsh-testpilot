@@ -37,8 +37,8 @@ export function createRunDrawerSection(kit: ClientKit) {
     Kv,
     Empty,
     Badge,
-    QaButton,
-    QaModal,
+    Button,
+    Modal,
     ErrorBanner,
     AnalysisSection,
     ReportExportSection,
@@ -51,7 +51,7 @@ export function createRunDrawerSection(kit: ClientKit) {
     if (items.length === 0) return h(Empty, { text: '本次运行没有断言。' })
     return h(
       'table',
-      { className: 'qa-table' },
+      { className: 'tp-table' },
       h('thead', null, h('tr', null, h('th', null, '类型'), h('th', null, '预期'), h('th', null, '实际'), h('th', null, '结果'))),
       h(
         'tbody',
@@ -60,10 +60,10 @@ export function createRunDrawerSection(kit: ClientKit) {
           h(
             'tr',
             { key: index },
-            h('td', null, h('span', { className: 'qa-mono' }, item.type), item.message ? h('div', { className: 'qa-hint' }, item.message) : null),
-            h('td', { className: 'qa-mono qa-break' }, jsonText(item.expected)),
-            h('td', { className: 'qa-mono qa-break' }, jsonText(item.actual)),
-            h('td', null, h('span', { className: item.ok ? 'qa-pass' : 'qa-fail' }, item.ok ? '通过' : '失败')),
+            h('td', null, h('span', { className: 'tp-mono' }, item.type), item.message ? h('div', { className: 'tp-hint' }, item.message) : null),
+            h('td', { className: 'tp-mono tp-break' }, jsonText(item.expected)),
+            h('td', { className: 'tp-mono tp-break' }, jsonText(item.actual)),
+            h('td', null, h('span', { className: item.ok ? 'tp-pass' : 'tp-fail' }, item.ok ? '通过' : '失败')),
           ),
         ),
       ),
@@ -87,7 +87,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       let alive = true
       setDefect((prev) => (prev && prev.id === defectId ? prev : null))
       setLoading(true)
-      call('/qa/api/defects?limit=100')
+      call('/tp/api/defects?limit=100')
         .then((data: { items?: DefectRecord[] }) => {
           if (!alive) return
           setDefect((data.items ?? []).find((item) => item.id === defectId) ?? null)
@@ -107,7 +107,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/qa/api/defects', { method: 'POST', body: JSON.stringify({ runId: run.id }) })
+        const data = await call('/tp/api/defects', { method: 'POST', body: JSON.stringify({ runId: run.id }) })
         setDefect(data.item as DefectRecord)
         props.onChange((data.run as RunRecord | undefined) ?? { ...run, defectId: data.item.id as string })
       } catch (err) {
@@ -129,7 +129,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call(`/qa/api/defects/${encodeURIComponent(defect.id)}`, {
+        const data = await call(`/tp/api/defects/${encodeURIComponent(defect.id)}`, {
           method: 'PATCH',
           body: JSON.stringify({ status: next }),
         })
@@ -148,12 +148,12 @@ export function createRunDrawerSection(kit: ClientKit) {
       return h(
         DrawerSection,
         { title: '缺陷' },
-        h('div', { className: 'qa-hint' }, '把本次失败转为缺陷：标题、期望、实际与复现步骤由运行证据自动生成。'),
+        h('div', { className: 'tp-hint' }, '把本次失败转为缺陷：标题、期望、实际与复现步骤由运行证据自动生成。'),
         h(ErrorBanner, { error }),
         h(
           'div',
-          { className: 'qa-defect-actions' },
-          h('button', { className: 'qa-btn qa-btn-primary', disabled: busy, onClick: createDefect }, busy ? '创建中…' : '一键创建缺陷'),
+          { className: 'tp-defect-actions' },
+          h('button', { className: 'tp-btn tp-btn-primary', disabled: busy, onClick: createDefect }, busy ? '创建中…' : '一键创建缺陷'),
         ),
       )
     }
@@ -165,37 +165,37 @@ export function createRunDrawerSection(kit: ClientKit) {
       h(ErrorBanner, { error }),
       h(
         'div',
-        { className: 'qa-defect-head' },
-        h('span', { className: 'qa-defect-id' }, defect?.id ?? defectId),
-        defect ? h(DefectStatusBadge, { status: defect.status }) : h('span', { className: 'qa-hint' }, loading ? '加载中…' : '状态未知'),
+        { className: 'tp-defect-head' },
+        h('span', { className: 'tp-defect-id' }, defect?.id ?? defectId),
+        defect ? h(DefectStatusBadge, { status: defect.status }) : h('span', { className: 'tp-hint' }, loading ? '加载中…' : '状态未知'),
       ),
       defect
         ? h(
             React.Fragment,
             null,
-            h('p', { className: 'qa-defect-title' }, defect.title),
+            h('p', { className: 'tp-defect-title' }, defect.title),
             h(
               'dl',
-              { className: 'qa-defect-fields' },
+              { className: 'tp-defect-fields' },
               h('dt', null, '期望'),
-              h('dd', { className: 'qa-mono qa-break' }, defect.expected || '—'),
+              h('dd', { className: 'tp-mono tp-break' }, defect.expected || '—'),
               h('dt', null, '实际'),
-              h('dd', { className: 'qa-mono qa-break' }, defect.actual || '—'),
+              h('dd', { className: 'tp-mono tp-break' }, defect.actual || '—'),
             ),
             (defect.steps ?? []).length > 0
-              ? h('ol', { className: 'qa-defect-steps' }, (defect.steps ?? []).map((step, index) => h('li', { key: index }, stripStepNumber(step))))
+              ? h('ol', { className: 'tp-defect-steps' }, (defect.steps ?? []).map((step, index) => h('li', { key: index }, stripStepNumber(step))))
               : null,
-            h('div', { className: 'qa-defect-meta' }, `关联运行 ${defect.runId ?? run.id} · 更新于 ${nowText(defect.updatedAt)}`),
+            h('div', { className: 'tp-defect-meta' }, `关联运行 ${defect.runId ?? run.id} · 更新于 ${nowText(defect.updatedAt)}`),
           )
         : null,
       actions.length > 0
         ? h(
             'div',
-            { className: 'qa-defect-actions' },
-            actions.map((action) => h('button', { key: action.next, className: 'qa-btn', disabled: busy, onClick: () => moveDefect(action.next) }, action.label)),
+            { className: 'tp-defect-actions' },
+            actions.map((action) => h('button', { key: action.next, className: 'tp-btn', disabled: busy, onClick: () => moveDefect(action.next) }, action.label)),
           )
         : defect
-          ? h('div', { className: 'qa-analysis-muted' }, '缺陷已关闭，状态不可再变更。')
+          ? h('div', { className: 'tp-analysis-muted' }, '缺陷已关闭，状态不可再变更。')
           : null,
     )
   }
@@ -203,7 +203,7 @@ export function createRunDrawerSection(kit: ClientKit) {
   /** 运行产物目录（#122）：展示本次运行的实际落盘位置，并提供「打开产物目录」。 */
   function RunArtifactsLocation(props: { runId: string }): JSX.Element {
     const info = useLoad<{ dir: string; exists: boolean; legacy: boolean; root: string; pinned?: boolean }>(
-      () => call(`/qa/api/runs/${encodeURIComponent(props.runId)}/artifacts`),
+      () => call(`/tp/api/runs/${encodeURIComponent(props.runId)}/artifacts`),
       [props.runId],
     )
     const [busy, setBusy] = useState(false)
@@ -212,7 +212,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       setBusy(true)
       setMessage(null)
       try {
-        const data = await call(`/qa/api/runs/${encodeURIComponent(props.runId)}/reveal`, { method: 'POST' })
+        const data = await call(`/tp/api/runs/${encodeURIComponent(props.runId)}/reveal`, { method: 'POST' })
         setMessage(`已在文件管理器中打开：${String(data?.dir ?? '')}`)
       } catch (error) {
         setMessage(error instanceof Error ? error.message : String(error))
@@ -229,7 +229,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       dir
         ? h(
             'div',
-            { className: 'qa-hint', style: { margin: 0, wordBreak: 'break-all' } },
+            { className: 'tp-hint', style: { margin: 0, wordBreak: 'break-all' } },
             `产物目录：${dir}`,
             legacy ? '（旧版缓存目录，只读兼容）' : pinned ? '（运行记录中固化的目录）' : '',
           )
@@ -238,7 +238,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         'div',
         { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
         h(
-          QaButton,
+          Button,
           {
             size: 'sm',
             disabled: busy || info.data?.exists === false,
@@ -249,16 +249,16 @@ export function createRunDrawerSection(kit: ClientKit) {
           busy ? '打开中…' : '打开产物目录',
         ),
         info.data && info.data.exists === false
-          ? h('span', { className: 'qa-hint', style: { margin: 0 } }, '该运行还没有产物目录（旧记录未落盘）。')
+          ? h('span', { className: 'tp-hint', style: { margin: 0 } }, '该运行还没有产物目录（旧记录未落盘）。')
           : null,
       ),
-      message ? h('div', { className: 'qa-hint', style: { margin: 0 } }, message) : null,
+      message ? h('div', { className: 'tp-hint', style: { margin: 0 } }, message) : null,
     )
   }
 
   /** 运行记录详情抽屉：请求 / 响应 / 断言明细 / 提取变量 / 错误 + AI 失败归因 + 缺陷闭环。 */
   function RunDrawer(props: { runId: string; onClose: () => void; onRunChange?: () => void }): JSX.Element {
-    const detail = useLoad<{ item: RunRecord }>(() => call(`/qa/api/runs/${props.runId}`), [props.runId])
+    const detail = useLoad<{ item: RunRecord }>(() => call(`/tp/api/runs/${props.runId}`), [props.runId])
     const serverRun = detail.data?.item ?? null
     const [localRun, setLocalRun] = useState<RunRecord | null>(null)
     const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -307,18 +307,18 @@ export function createRunDrawerSection(kit: ClientKit) {
               run.kind === 'app'
                 ? h(
                     'dl',
-                    { className: 'qa-kv' },
+                    { className: 'tp-kv' },
                     h(Kv, { label: '类型' }, kindLabel),
-                    h(Kv, { label: '目标脚本' }, h('span', { className: 'qa-mono' }, appScriptId)),
+                    h(Kv, { label: '目标脚本' }, h('span', { className: 'tp-mono' }, appScriptId)),
                   )
                 : h(
                     'dl',
-                    { className: 'qa-kv' },
+                    { className: 'tp-kv' },
                     h(Kv, { label: '类型' }, kindLabel),
-                    h(Kv, { label: '方法' }, h('span', { className: 'qa-mono' }, run.request.method)),
-                    h(Kv, { label: '请求地址' }, h('span', { className: 'qa-mono qa-break' }, run.request.url)),
-                    h(Kv, { label: '请求头' }, h('pre', { className: 'qa-code' }, JSON.stringify(run.request.headers ?? {}, null, 2))),
-                    h(Kv, { label: '请求体' }, run.request.body ? h('pre', { className: 'qa-code' }, run.request.body) : '无'),
+                    h(Kv, { label: '方法' }, h('span', { className: 'tp-mono' }, run.request.method)),
+                    h(Kv, { label: '请求地址' }, h('span', { className: 'tp-mono tp-break' }, run.request.url)),
+                    h(Kv, { label: '请求头' }, h('pre', { className: 'tp-code' }, JSON.stringify(run.request.headers ?? {}, null, 2))),
+                    h(Kv, { label: '请求体' }, run.request.body ? h('pre', { className: 'tp-code' }, run.request.body) : '无'),
                   ),
             ),
             runSteps.length > 0
@@ -327,7 +327,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                   { title: `执行步骤（${runSteps.length}）` },
                   h(
                     'table',
-                    { className: 'qa-table' },
+                    { className: 'tp-table' },
                     h('thead', null, h('tr', null, h('th', null, '步骤'), h('th', null, '名称'), h('th', null, '类型'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '错误'))),
                     h(
                       'tbody',
@@ -336,12 +336,12 @@ export function createRunDrawerSection(kit: ClientKit) {
                         h(
                           'tr',
                           { key: `${step.index}-${step.nodeId}` },
-                          h('td', { className: 'qa-mono' }, step.nodeId),
+                          h('td', { className: 'tp-mono' }, step.nodeId),
                           h('td', null, step.name),
                           h('td', null, step.kind === 'web' ? 'Web 动作' : step.kind === 'app' ? 'APP 动作' : step.kind === 'wait' ? '等待' : '接口调用'),
                           h('td', null, h(Badge, { status: step.status })),
-                          h('td', { className: 'qa-mono' }, step.statusCode === null ? '—' : String(step.statusCode)),
-                          h('td', { className: 'qa-mono' }, `${step.ms}ms`),
+                          h('td', { className: 'tp-mono' }, step.statusCode === null ? '—' : String(step.statusCode)),
+                          h('td', { className: 'tp-mono' }, `${step.ms}ms`),
                           h(
                             'td',
                             null,
@@ -349,7 +349,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                             step.attempts && step.attempts.length > 1
                               ? h(
                                   'div',
-                                  { className: 'qa-hint', style: { marginTop: 4 } },
+                                  { className: 'tp-hint', style: { marginTop: 4 } },
                                   `共尝试 ${step.attempts.length} 次：${step.attempts.map((a) => `#${a.attempt}(${a.statusCode ?? a.status}/${a.ms}ms)`).join(' → ')}`,
                                 )
                               : null,
@@ -368,11 +368,11 @@ export function createRunDrawerSection(kit: ClientKit) {
                         null,
                         h(
                           'div',
-                          { className: 'qa-row', style: { gap: 18, alignItems: 'center' } },
-                          h('span', { className: 'qa-hint' }, '状态码 ', h('span', { className: 'qa-mono' }, run.response.status ?? '—')),
-                          h('span', { className: 'qa-hint' }, '耗时 ', h('span', { className: 'qa-mono' }, `${run.response.ms}ms`)),
+                          { className: 'tp-row', style: { gap: 18, alignItems: 'center' } },
+                          h('span', { className: 'tp-hint' }, '状态码 ', h('span', { className: 'tp-mono' }, run.response.status ?? '—')),
+                          h('span', { className: 'tp-hint' }, '耗时 ', h('span', { className: 'tp-mono' }, `${run.response.ms}ms`)),
                         ),
-                        h('pre', { className: 'qa-code' }, run.response.bodyPreview ? run.response.bodyPreview.slice(0, 8000) : '（空响应体）'),
+                        h('pre', { className: 'tp-code' }, run.response.bodyPreview ? run.response.bodyPreview.slice(0, 8000) : '（空响应体）'),
                       )
                     : h(Empty, { text: run.perf ? '性能压测不记录单次响应，统计见下方。' : '没有收到响应（请求失败）。' }),
                 ),
@@ -384,13 +384,13 @@ export function createRunDrawerSection(kit: ClientKit) {
                 ? run.artifacts.map((artifact) =>
                     h(
                       'div',
-                      { key: artifact, className: 'qa-row', style: { gap: 10, alignItems: 'center' } },
-                      h('span', { className: 'qa-mono' }, artifact),
+                      { key: artifact, className: 'tp-row', style: { gap: 10, alignItems: 'center' } },
+                      h('span', { className: 'tp-mono' }, artifact),
                       h(
                         'a',
                         {
-                          className: 'qa-link',
-                          href: `/qa/api/artifacts/${encodeURIComponent(run.id)}/${artifact
+                          className: 'tp-link',
+                          href: `/tp/api/artifacts/${encodeURIComponent(run.id)}/${artifact
                             .split('/')
                             .filter((part) => part.length > 0)
                             .map((part) => encodeURIComponent(part))
@@ -401,9 +401,9 @@ export function createRunDrawerSection(kit: ClientKit) {
                       ),
                     ),
                   )
-                : h('div', { className: 'qa-hint', style: { margin: 0 } }, '本次运行没有截图或响应产物，运行日志见上方目录。'),
+                : h('div', { className: 'tp-hint', style: { margin: 0 } }, '本次运行没有截图或响应产物，运行日志见上方目录。'),
               run.artifacts?.some((a) => a.endsWith('trace.zip'))
-                ? h('div', { className: 'qa-hint', style: { margin: 0 } }, 'trace.zip 已对 Authorization/Cookie/JWT 等凭据脱敏，但仍可能含被测系统响应数据，请妥善保管。')
+                ? h('div', { className: 'tp-hint', style: { margin: 0 } }, 'trace.zip 已对 Authorization/Cookie/JWT 等凭据脱敏，但仍可能含被测系统响应数据，请妥善保管。')
                 : null,
             ),
             run.perf
@@ -412,7 +412,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                   { title: '压测统计' },
                   h(
                     'dl',
-                    { className: 'qa-kv' },
+                    { className: 'tp-kv' },
                     h(Kv, { label: '请求数' }, String(run.perf.total)),
                     h(Kv, { label: '成功率' }, `${run.perf.total > 0 ? (((run.perf.total - run.perf.failed) / run.perf.total) * 100).toFixed(1) : '0.0'}%`),
                     h(Kv, { label: '平均耗时' }, `${run.perf.avgMs}ms`),
@@ -428,12 +428,12 @@ export function createRunDrawerSection(kit: ClientKit) {
               Object.keys(extracted).length > 0
                 ? h(
                     'dl',
-                    { className: 'qa-kv' },
-                    Object.entries(extracted).map(([key, value]) => h(Kv, { key, label: key }, h('span', { className: 'qa-mono' }, value))),
+                    { className: 'tp-kv' },
+                    Object.entries(extracted).map(([key, value]) => h(Kv, { key, label: key }, h('span', { className: 'tp-mono' }, value))),
                   )
-                : h('div', { className: 'qa-hint' }, '本次运行没有提取变量。'),
+                : h('div', { className: 'tp-hint' }, '本次运行没有提取变量。'),
             ),
-            run.error ? h(DrawerSection, { title: '错误信息' }, h('div', { className: 'qa-error' }, run.error)) : null,
+            run.error ? h(DrawerSection, { title: '错误信息' }, h('div', { className: 'tp-error' }, run.error)) : null,
             h(AnalysisSection, { run, onChange: applyRun }),
             h(DefectSection, { run, onChange: applyRun }),
             h(ReportExportSection, { run }),
@@ -442,12 +442,12 @@ export function createRunDrawerSection(kit: ClientKit) {
               { title: '记录维护' },
               h(
                 'div',
-                { className: 'qa-row', style: { gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
+                { className: 'tp-row', style: { gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
                 h(
                   'button',
                   {
                     type: 'button',
-                    className: 'qa-btn qa-btn-danger',
+                    className: 'tp-btn tp-btn-danger',
                     disabled: isRunActive(run.status),
                     title: isRunActive(run.status) ? '运行尚未结束，请先取消后再删除' : '删除当前运行记录',
                     onClick: () => {
@@ -460,7 +460,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                 ),
                 h(
                   'span',
-                  { className: 'qa-hint' },
+                  { className: 'tp-hint' },
                   isRunActive(run.status)
                     ? '运行中记录需先取消后才能删除。'
                     : isDefectModuleVisible()
@@ -469,10 +469,10 @@ export function createRunDrawerSection(kit: ClientKit) {
                 ),
               ),
             ),
-            h('div', { className: 'qa-hint' }, `开始于 ${nowText(run.startedAt)}${run.finishedAt ? ` · 结束于 ${nowText(run.finishedAt)}` : ''}`),
+            h('div', { className: 'tp-hint' }, `开始于 ${nowText(run.startedAt)}${run.finishedAt ? ` · 结束于 ${nowText(run.finishedAt)}` : ''}`),
             deleteModalOpen
               ? h(
-                  QaModal,
+                  Modal,
                   {
                     title: `删除运行记录 ${run.id}`,
                     description: isDefectModuleVisible()
@@ -484,18 +484,18 @@ export function createRunDrawerSection(kit: ClientKit) {
                     footer: h(
                       React.Fragment,
                       null,
-                      h('button', { type: 'button', className: 'qa-btn', disabled: deleteBusy, onClick: () => setDeleteModalOpen(false) }, '取消'),
+                      h('button', { type: 'button', className: 'tp-btn', disabled: deleteBusy, onClick: () => setDeleteModalOpen(false) }, '取消'),
                       h(
                         'button',
                         {
                           type: 'button',
-                          className: 'qa-btn qa-btn-danger',
+                          className: 'tp-btn tp-btn-danger',
                           disabled: deleteBusy,
                           onClick: async () => {
                             setDeleteBusy(true)
                             setDeleteError(null)
                             try {
-                              await call(`/qa/api/runs/${encodeURIComponent(run.id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`, { method: 'DELETE' })
+                              await call(`/tp/api/runs/${encodeURIComponent(run.id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`, { method: 'DELETE' })
                               setDeleteModalOpen(false)
                               props.onRunChange?.()
                               props.onClose()
@@ -513,7 +513,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                   h(ErrorBanner, { error: deleteError }),
                   h(
                     'label',
-                    { className: 'qa-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+                    { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
                     h('input', {
                       type: 'checkbox',
                       checked: deleteArtifacts,

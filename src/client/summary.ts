@@ -32,29 +32,29 @@ export function createSummarySection(kit: ClientKit) {
     const { title, subtitle, metrics, notes, tone = 'info', actions, onClose } = props
     return h(
       'div',
-      { className: `qa-summary qa-summary-${tone}`, role: 'status' },
+      { className: `tp-summary tp-summary-${tone}`, role: 'status' },
       h(
         'div',
-        { className: 'qa-summary-head' },
+        { className: 'tp-summary-head' },
         h(
           'div',
-          { className: 'qa-summary-heading' },
-          h('div', { className: 'qa-summary-title' }, title),
-          subtitle ? h('div', { className: 'qa-summary-sub' }, subtitle) : null,
+          { className: 'tp-summary-heading' },
+          h('div', { className: 'tp-summary-title' }, title),
+          subtitle ? h('div', { className: 'tp-summary-sub' }, subtitle) : null,
         ),
-        onClose ? h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: onClose }, '关闭') : null,
+        onClose ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: onClose }, '关闭') : null,
       ),
       metrics.length > 0
         ? h(
             'div',
-            { className: 'qa-summary-metrics' },
+            { className: 'tp-summary-metrics' },
             metrics.map((metric) =>
               h(
                 'div',
-                { key: metric.label, className: `qa-summary-metric${metric.tone ? ` qa-summary-metric-${metric.tone}` : ''}` },
-                h('div', { className: 'qa-summary-metric-value' }, String(metric.value)),
-                h('div', { className: 'qa-summary-metric-label' }, metric.label),
-                metric.hint ? h('div', { className: 'qa-summary-metric-hint' }, metric.hint) : null,
+                { key: metric.label, className: `tp-summary-metric${metric.tone ? ` tp-summary-metric-${metric.tone}` : ''}` },
+                h('div', { className: 'tp-summary-metric-value' }, String(metric.value)),
+                h('div', { className: 'tp-summary-metric-label' }, metric.label),
+                metric.hint ? h('div', { className: 'tp-summary-metric-hint' }, metric.hint) : null,
               ),
             ),
           )
@@ -62,11 +62,11 @@ export function createSummarySection(kit: ClientKit) {
       notes && notes.length > 0
         ? h(
             'ul',
-            { className: 'qa-summary-notes' },
+            { className: 'tp-summary-notes' },
             notes.map((note, index) => h('li', { key: `${index}-${note}` }, note)),
           )
         : null,
-      actions ? h('div', { className: 'qa-summary-actions' }, actions) : null,
+      actions ? h('div', { className: 'tp-summary-actions' }, actions) : null,
     )
   }
 
@@ -75,22 +75,22 @@ export function createSummarySection(kit: ClientKit) {
     const { title, meta, metrics, extra } = props
     return h(
       'div',
-      { className: 'qa-summary-row' },
+      { className: 'tp-summary-row' },
       h(
         'div',
-        { className: 'qa-summary-row-head' },
-        h('div', { className: 'qa-summary-row-title' }, title),
-        meta ? h('div', { className: 'qa-hint' }, meta) : null,
+        { className: 'tp-summary-row-head' },
+        h('div', { className: 'tp-summary-row-title' }, title),
+        meta ? h('div', { className: 'tp-hint' }, meta) : null,
       ),
       h(
         'div',
-        { className: 'qa-summary-metrics qa-summary-metrics-compact' },
+        { className: 'tp-summary-metrics tp-summary-metrics-compact' },
         metrics.map((metric) =>
           h(
             'div',
-            { key: metric.label, className: 'qa-summary-metric' },
-            h('div', { className: 'qa-summary-metric-value' }, String(metric.value)),
-            h('div', { className: 'qa-summary-metric-label' }, metric.label),
+            { key: metric.label, className: 'tp-summary-metric' },
+            h('div', { className: 'tp-summary-metric-value' }, String(metric.value)),
+            h('div', { className: 'tp-summary-metric-label' }, metric.label),
           ),
         ),
       ),
@@ -153,7 +153,7 @@ export function createGenerationBanner(kit: ClientKit) {
     const [version, setVersion] = useState(0)
     const [busy, setBusy] = useState(false)
     const [feedback, setFeedback] = useState<string | null>(null)
-    const latest = useLoad<GenerationPayload>(() => call('/qa/api/generations/latest'), [version])
+    const latest = useLoad<GenerationPayload>(() => call('/tp/api/generations/latest'), [version])
     const record = latest.data?.record ?? null
     const pending = latest.data?.pending ?? null
     if (!record || !pending || hidden) return null
@@ -167,7 +167,7 @@ export function createGenerationBanner(kit: ClientKit) {
     if (kind !== 'clarification' && record.clarificationIds.length > 0) others.push(`${record.clarificationIds.length} 条待澄清`)
     /** #123：删除这条生成记录，已生成的资产保留，只移除横幅与摘要里的记录。 */
     const remove = async (): Promise<void> => {
-      const confirmed = await kit.qaConfirm(
+      const confirmed = await kit.confirmDialog(
         `删除这条生成记录？本次生成的 ${own} 条${meta.label}会保留在列表中（草稿仍是草稿），只是不再显示「AI 本轮生成」横幅与摘要数字。`,
         { title: '删除生成记录', confirmLabel: '删除', danger: true },
       )
@@ -175,7 +175,7 @@ export function createGenerationBanner(kit: ClientKit) {
       setBusy(true)
       setFeedback(null)
       try {
-        await call(`/qa/api/generations/${encodeURIComponent(record.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/generations/${encodeURIComponent(record.id)}`, { method: 'DELETE' })
         setVersion((value) => value + 1)
         onConfirmed?.()
       } catch (err) {
@@ -188,7 +188,7 @@ export function createGenerationBanner(kit: ClientKit) {
       setBusy(true)
       setFeedback(null)
       try {
-        const result = (await call(`/qa/api/generations/${encodeURIComponent(record.id)}/confirm`, { method: 'POST' })) as { updated: number }
+        const result = (await call(`/tp/api/generations/${encodeURIComponent(record.id)}/confirm`, { method: 'POST' })) as { updated: number }
         setFeedback(result.updated > 0 ? `已批量确认 ${result.updated} 条，剩余草稿 ${Math.max(pendingOfKind - result.updated, 0)} 条。` : '这些资产都已确认，无需重复操作。')
         setVersion((value) => value + 1)
         onConfirmed?.()
@@ -209,10 +209,10 @@ export function createGenerationBanner(kit: ClientKit) {
       ],
       notes: [...(others.length > 0 ? [`同一次生成还产出 ${others.join('、')}，可在对应页面处理。`] : []), ...(feedback ? [feedback] : [])],
       actions: [
-        h('button', { key: 'show', type: 'button', className: 'qa-btn qa-btn-sm', onClick: onShowDrafts, disabled: pendingOfKind === 0 }, pendingOfKind === 0 ? '没有待确认' : '查看待确认'),
-        h('button', { key: 'confirm', type: 'button', className: 'qa-btn qa-btn-sm qa-btn-primary', onClick: confirm, disabled: busy || pendingOfKind === 0 }, busy ? '确认中…' : `批量确认 ${pendingOfKind} 条`),
-        h('button', { key: 'delete', type: 'button', className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => { void remove() }, disabled: busy }, '删除记录'),
-        h('button', { key: 'hide', type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => setHidden(true) }, '收起'),
+        h('button', { key: 'show', type: 'button', className: 'tp-btn tp-btn-sm', onClick: onShowDrafts, disabled: pendingOfKind === 0 }, pendingOfKind === 0 ? '没有待确认' : '查看待确认'),
+        h('button', { key: 'confirm', type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: confirm, disabled: busy || pendingOfKind === 0 }, busy ? '确认中…' : `批量确认 ${pendingOfKind} 条`),
+        h('button', { key: 'delete', type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void remove() }, disabled: busy }, '删除记录'),
+        h('button', { key: 'hide', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setHidden(true) }, '收起'),
       ],
     })
   }

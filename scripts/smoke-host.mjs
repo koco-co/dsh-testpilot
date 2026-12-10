@@ -1,9 +1,9 @@
 /**
- * Host 集成冒烟：用假 ctx + 真实 HTTP 跑通 /qa/api 全链路（不依赖 DSH 宿主）。
+ * Host 集成冒烟：用假 ctx + 真实 HTTP 跑通 /tp/api 全链路（不依赖 DSH 宿主）。
  *
  * 覆盖：bootstrap 令牌、health、文档/测试点/用例创建→确认、overview 计数、
  * 鉴权失败、参数校验失败；M2：OpenAPI 导入去重、环境、接口执行（通过/断言失败/
- * 非回环拒绝）、运行记录、qa.* 接口工具。运行：node scripts/smoke-host.mjs
+ * 非回环拒绝）、运行记录、TestPilot 接口工具。运行：node scripts/smoke-host.mjs
  */
 
 import { execFileSync } from 'node:child_process'
@@ -59,10 +59,10 @@ function tableOf(name) {
 const domain = { table: (name) => tableOf(name), async close() {} }
 
 // Web 执行证据写到临时目录，冒烟结束后删除。
-const artifactsDir = join(tmpdir(), `dsh-qa-smoke-${process.pid}`)
-process.env.QA_ARTIFACTS_DIR = artifactsDir
+const artifactsDir = join(tmpdir(), `dsh-tp-smoke-${process.pid}`)
+process.env.TP_ARTIFACTS_DIR = artifactsDir
 // #126：跨进程共享的编号序号文件同样隔离到临时目录，避免冒烟把开发机的共享序号推高。
-process.env.QA_COUNTER_FILE = join(artifactsDir, 'counters.json')
+process.env.TP_COUNTER_FILE = join(artifactsDir, 'counters.json')
 
 let route
 let disposed = false
@@ -133,7 +133,7 @@ const ctx = {
   // 仅用于回归：会话 cwd 经 DSH 工作区登记反查为测试工作区 id（issue #27）。
   workspaceRegistry: {
     async resolveByPath(path) {
-      if (path === '/tmp/qa-smoke-ws-a') return { id: 'ws-a', title: '冒烟工作区 A' }
+      if (path === '/tmp/tp-smoke-ws-a') return { id: 'ws-a', title: '冒烟工作区 A' }
       return undefined
     },
   },
@@ -277,11 +277,11 @@ const ctx = {
   effect() {},
 }
 
-// 更名迁移（dsh-qa-suite → dsh-testpilot）：预置带旧包名路径与旧凭据键的存量记录，
+// 更名迁移（dsh-tp-suite → dsh-testpilot）：预置带旧包名路径与旧凭据键的存量记录，
 // 启动时应当改写记录内绝对路径、剔除临时目录里的悬空上传引用，并把密钥搬到新凭据键。
-const legacyBundlePath = '/Users/poco/Projects/dsh-plugins/dsh-qa-suite/artifacts'
-const currentBundlePath = legacyBundlePath.replace('dsh-qa-suite', 'dsh-testpilot')
-const deadUploadPath = join(tmpdir(), 'dsh-qa-suite-uploads', 'missing-doc.md')
+const legacyBundlePath = '/Users/poco/Projects/dsh-plugins/dsh-tp-suite/artifacts'
+const currentBundlePath = legacyBundlePath.replace('dsh-tp-suite', 'dsh-testpilot')
+const deadUploadPath = join(tmpdir(), 'dsh-tp-suite-uploads', 'missing-doc.md')
 await tableOf('docs').put('DOC-LEGACY-1', {
   projectId: 'PROJ-LEGACY',
   id: 'DOC-LEGACY-1',
@@ -295,7 +295,7 @@ await tableOf('docs').put('DOC-LEGACY-1', {
 })
 await tableOf('settings').put('migration-probe', {
   key: 'migration-probe',
-  value: { androidSdkRoot: '/Users/poco/.cache/dsh-qa-suite/android-sdk' },
+  value: { androidSdkRoot: '/Users/poco/.cache/dsh-tp-suite/android-sdk' },
 })
 await tableOf('environments').put('ENV-LEGACY-1', {
   projectId: 'PROJ-LEGACY',
@@ -307,12 +307,12 @@ await tableOf('environments').put('ENV-LEGACY-1', {
   updatedAt: '2026-12-01T00:00:00.000Z',
   createdBy: 'human',
 })
-credentials.set('QA_SUITE_ENV_LEGACY_1_TOKEN', 'legacy-secret')
+credentials.set('TP_SUITE_ENV_LEGACY_1_TOKEN', 'legacy-secret')
 
 apply(ctx)
 
 if (name !== 'testpilot') throw new Error(`unexpected host name: ${name}`)
-if (!route || route.kind !== 'prefix' || route.path !== '/qa/api') throw new Error('route not registered correctly')
+if (!route || route.kind !== 'prefix' || route.path !== '/tp/api') throw new Error('route not registered correctly')
 
 const server = createServer((req, res) => {
   try {
@@ -390,7 +390,7 @@ let token = ''
 const api = async (path, init = {}) => {
   const res = await fetch(`${base}${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(init.headers ?? {}), 'x-qa-token': token },
+    headers: { 'content-type': 'application/json', ...(init.headers ?? {}), 'x-tp-token': token },
   })
   return { status: res.status, body: await res.json() }
 }
@@ -399,18 +399,18 @@ const expect = (condition, message) => {
   if (!condition) throw new Error(message)
 }
 
-const boot = await fetch(`${base}/qa/api/bootstrap`).then((r) => r.json())
+const boot = await fetch(`${base}/tp/api/bootstrap`).then((r) => r.json())
 token = boot.token
 expect(typeof token === 'string' && token.length > 20, 'bootstrap 未返回令牌')
 
-const noToken = await fetch(`${base}/qa/api/overview`)
+const noToken = await fetch(`${base}/tp/api/overview`)
 expect(noToken.status === 401, `无令牌应 401，实际 ${noToken.status}`)
 
-const health = await api('/qa/api/health')
+const health = await api('/tp/api/health')
 expect(health.status === 200 && health.body.storage.state === 'open', 'health 异常')
 expect(health.body.storage.tables.projects === 1, '默认项目未创建')
 expect(
-  Array.isArray(health.body.tools?.names) && health.body.tools.names.includes('qa_create_clarifications') && health.body.tools.names.includes('qa_list_clarifications'),
+  Array.isArray(health.body.tools?.names) && health.body.tools.names.includes('create_clarifications') && health.body.tools.names.includes('list_clarifications'),
   `#99 工具未注册：${JSON.stringify(health.body.tools?.names ?? []).slice(0, 200)}`,
 )
 
@@ -427,7 +427,7 @@ expect(
 )
 expect(tables.get('settings').get('migration-rename-testpilot')?.value?.at, '更名迁移标记未写入')
 expect(
-  credentials.get('TESTPILOT_ENV_LEGACY_1_TOKEN') === 'legacy-secret' && !credentials.has('QA_SUITE_ENV_LEGACY_1_TOKEN'),
+  credentials.get('TESTPILOT_ENV_LEGACY_1_TOKEN') === 'legacy-secret' && !credentials.has('TP_SUITE_ENV_LEGACY_1_TOKEN'),
   `凭据键未迁移：${JSON.stringify([...credentials.keys()])}`,
 )
 // 迁移断言完成后清掉种子，避免影响后续工作区计数断言。
@@ -435,83 +435,83 @@ for (const [table, key] of [['docs', 'DOC-LEGACY-1'], ['settings', 'migration-pr
   tables.get(table)?.delete(key)
 }
 
-const doc = await api('/qa/api/docs', { method: 'POST', body: JSON.stringify({ title: '演示 PRD', content: '登录需求…' }) })
+const doc = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '演示 PRD', content: '登录需求…' }) })
 expect(doc.status === 201 && doc.body.item.id === 'DOC-001', `文档创建失败：${JSON.stringify(doc.body)}`)
 expect(doc.body.item.status === 'draft', '新文档应为 draft')
 expect(doc.body.item.sourceType === 'paste' && doc.body.item.version === 0 && doc.body.item.normalizeStatus === 'draft', `文档规范化默认值异常：${JSON.stringify(doc.body.item).slice(0, 300)}`)
 
-const confirmed = await api(`/qa/api/docs/${doc.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+const confirmed = await api(`/tp/api/docs/${doc.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 expect(confirmed.status === 200 && confirmed.body.item.status === 'confirmed', '文档确认失败')
 
-const bad = await api('/qa/api/docs', { method: 'POST', body: JSON.stringify({ title: '' }) })
+const bad = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '' }) })
 expect(bad.status === 422, `空标题应 422，实际 ${bad.status}`)
 
-const tp = await api('/qa/api/testpoints', { method: 'POST', body: JSON.stringify({ title: '错误密码返回 401', category: 'api', priority: 'P0', docId: doc.body.item.id }) })
+const tp = await api('/tp/api/testpoints', { method: 'POST', body: JSON.stringify({ title: '错误密码返回 401', category: 'api', priority: 'P0', docId: doc.body.item.id }) })
 expect(tp.status === 201 && tp.body.item.id === 'TP-001', '测试点创建失败')
 
-const cs = await api('/qa/api/cases', { method: 'POST', body: JSON.stringify({ title: '错误密码登录', kind: 'api', priority: 'P0', steps: ['请求登录', '断言 401'], testPointId: tp.body.item.id }) })
+const cs = await api('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: '错误密码登录', kind: 'api', priority: 'P0', steps: ['请求登录', '断言 401'], testPointId: tp.body.item.id }) })
 expect(cs.status === 201 && cs.body.item.id === 'CASE-001', '用例创建失败')
 
 // v1.19 #98：需求文档规范化（章节+原文引用、草稿确认与版本递增）
-const normSave = await api(`/qa/api/docs/${doc.body.item.id}/normalize`, {
+const normSave = await api(`/tp/api/docs/${doc.body.item.id}/normalize`, {
   method: 'POST',
   body: JSON.stringify({ normalized: { background: { text: '登录需求', refs: ['登录需求…'] }, rules: { text: '账号密码登录' } } }),
 })
 expect(normSave.status === 200 && normSave.body.item.normalizeStatus === 'draft', `规范化保存失败：${JSON.stringify(normSave.body).slice(0, 300)}`)
 expect(normSave.body.item.normalized.background.refs[0] === '登录需求…', '原文片段引用未保留')
-const normBad = await api(`/qa/api/docs/${doc.body.item.id}/normalize`, { method: 'POST', body: JSON.stringify({ normalized: { background: { text: 1 } } }) })
+const normBad = await api(`/tp/api/docs/${doc.body.item.id}/normalize`, { method: 'POST', body: JSON.stringify({ normalized: { background: { text: 1 } } }) })
 expect(normBad.status === 422, `非法规范化内容应 422，实际 ${normBad.status}`)
-const normConfirm1 = await api(`/qa/api/docs/${doc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
+const normConfirm1 = await api(`/tp/api/docs/${doc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
 expect(normConfirm1.status === 200 && normConfirm1.body.item.normalizeStatus === 'confirmed' && normConfirm1.body.item.version === 1, `首次确认失败：${JSON.stringify(normConfirm1.body).slice(0, 300)}`)
-const normConfirmAgain = await api(`/qa/api/docs/${doc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
+const normConfirmAgain = await api(`/tp/api/docs/${doc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
 expect(normConfirmAgain.status === 409, `已确认后重复确认应 409，实际 ${normConfirmAgain.status}`)
-const normEdit = await api(`/qa/api/docs/${doc.body.item.id}/normalize`, {
+const normEdit = await api(`/tp/api/docs/${doc.body.item.id}/normalize`, {
   method: 'POST',
   body: JSON.stringify({ normalized: { background: { text: '登录需求（修订）', refs: [] }, rules: { text: '账号密码 + 短信验证码登录' } } }),
 })
 expect(normEdit.status === 200 && normEdit.body.item.normalizeStatus === 'draft' && normEdit.body.item.version === 1, '修订后应回到草稿且版本不变')
-const normConfirm2 = await api(`/qa/api/docs/${doc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
+const normConfirm2 = await api(`/tp/api/docs/${doc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
 expect(normConfirm2.status === 200 && normConfirm2.body.item.version === 2, `二次确认应升到 v2：${JSON.stringify(normConfirm2.body).slice(0, 300)}`)
-const iterPatch = await api(`/qa/api/docs/${doc.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ isIteration: true }) })
+const iterPatch = await api(`/tp/api/docs/${doc.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ isIteration: true }) })
 expect(iterPatch.status === 200 && iterPatch.body.item.isIteration === true, '迭代需求标记未保存')
-const emptyDoc = await api('/qa/api/docs', { method: 'POST', body: JSON.stringify({ title: '空规范化文档' }) })
-const emptyConfirm = await api(`/qa/api/docs/${emptyDoc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
+const emptyDoc = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '空规范化文档' }) })
+const emptyConfirm = await api(`/tp/api/docs/${emptyDoc.body.item.id}/normalize/confirm`, { method: 'POST', body: '{}' })
 expect(emptyConfirm.status === 422 && String(emptyConfirm.body.error ?? '').includes('规范化结果为空'), `空规范化确认应 422：${JSON.stringify(emptyConfirm.body)}`)
-await api(`/qa/api/docs/${emptyDoc.body.item.id}`, { method: 'DELETE' })
+await api(`/tp/api/docs/${emptyDoc.body.item.id}`, { method: 'DELETE' })
 console.log(`- v1.19 #98: 文档规范化=${doc.body.item.id} 版本=${normConfirm2.body.item.version} 原文引用=ok 迭代标记=ok`)
 
 // #100 团队用例规范：草稿→编辑→确认→版本递增→旧版本保留→已确认不可改→工作区隔离
-const spec = await api('/qa/api/case-specs', { method: 'POST', body: JSON.stringify({ title: '团队用例规范', notes: '来自样例归纳', fields: { title: { required: true, rule: '以「验证」开头', sample: '验证登录成功' } } }) })
+const spec = await api('/tp/api/case-specs', { method: 'POST', body: JSON.stringify({ title: '团队用例规范', notes: '来自样例归纳', fields: { title: { required: true, rule: '以「验证」开头', sample: '验证登录成功' } } }) })
 expect(spec.status === 201 && spec.body.item.id === 'CSPEC-001', `用例规范创建失败：${JSON.stringify(spec.body)}`)
 expect(spec.body.item.status === 'draft' && spec.body.item.version === 1 && spec.body.item.lineage === 'CSPEC-001', '用例规范初始版本错误')
 expect(spec.body.item.fields.title.required === true && spec.body.item.fields.title.rule === '以「验证」开头', '用例规范字段规则未保存')
 expect(spec.body.item.fields.steps.rule === '' && spec.body.item.fields.forbidden.required === false, '用例规范默认字段错误')
-const specPatched = await api('/qa/api/case-specs/CSPEC-001', { method: 'PATCH', body: JSON.stringify({ notes: '补充清理步骤要求', fields: { cleanup: { required: true, rule: '必须清理测试数据' }, expected: { rule: '断言返回 200 与约定字段' } } }) })
+const specPatched = await api('/tp/api/case-specs/CSPEC-001', { method: 'PATCH', body: JSON.stringify({ notes: '补充清理步骤要求', fields: { cleanup: { required: true, rule: '必须清理测试数据' }, expected: { rule: '断言返回 200 与约定字段' } } }) })
 expect(specPatched.status === 200 && specPatched.body.item.fields.cleanup.required === true && specPatched.body.item.fields.expected.rule === '断言返回 200 与约定字段', '用例规范草稿编辑失败')
 expect(specPatched.body.item.fields.title.sample === '验证登录成功', '用例规范编辑丢失既有字段')
-const specConfirmed = await api('/qa/api/case-specs/CSPEC-001/confirm', { method: 'POST', body: '{}' })
+const specConfirmed = await api('/tp/api/case-specs/CSPEC-001/confirm', { method: 'POST', body: '{}' })
 expect(specConfirmed.status === 200 && specConfirmed.body.item.status === 'confirmed', '用例规范确认失败')
-const specEditConfirmed = await api('/qa/api/case-specs/CSPEC-001', { method: 'PATCH', body: JSON.stringify({ notes: '不应生效' }) })
+const specEditConfirmed = await api('/tp/api/case-specs/CSPEC-001', { method: 'PATCH', body: JSON.stringify({ notes: '不应生效' }) })
 expect(specEditConfirmed.status === 409, `已确认规范应拒绝编辑，实际 ${specEditConfirmed.status}`)
-const specV2 = await api('/qa/api/case-specs', { method: 'POST', body: JSON.stringify({ title: '团队用例规范', lineage: 'CSPEC-001' }) })
+const specV2 = await api('/tp/api/case-specs', { method: 'POST', body: JSON.stringify({ title: '团队用例规范', lineage: 'CSPEC-001' }) })
 expect(specV2.status === 201 && specV2.body.item.id === 'CSPEC-002' && specV2.body.item.version === 2, `规范新版本创建失败：${JSON.stringify(specV2.body)}`)
 expect(specV2.body.item.status === 'draft', '规范新版本应为草稿')
-const specV2Patched = await api('/qa/api/case-specs/CSPEC-002', { method: 'PATCH', body: JSON.stringify({ fields: { title: { required: true, rule: '标题需包含业务域与验证点' } } }) })
+const specV2Patched = await api('/tp/api/case-specs/CSPEC-002', { method: 'PATCH', body: JSON.stringify({ fields: { title: { required: true, rule: '标题需包含业务域与验证点' } } }) })
 expect(specV2Patched.status === 200 && specV2Patched.body.item.fields.title.rule === '标题需包含业务域与验证点', `规范新版本草稿编辑失败：${JSON.stringify(specV2Patched.body)}`)
-const specList = await api('/qa/api/case-specs?lineage=CSPEC-001')
+const specList = await api('/tp/api/case-specs?lineage=CSPEC-001')
 expect(specList.status === 200 && specList.body.items.length === 2, '规范版本列表错误')
-const specOld = await api('/qa/api/case-specs/CSPEC-001')
+const specOld = await api('/tp/api/case-specs/CSPEC-001')
 expect(specOld.status === 200 && specOld.body.item.status === 'confirmed' && specOld.body.item.version === 1, '旧版本应保留且可查询')
-const specBadTitle = await api('/qa/api/case-specs', { method: 'POST', body: JSON.stringify({ title: 'x'.repeat(200) }) })
+const specBadTitle = await api('/tp/api/case-specs', { method: 'POST', body: JSON.stringify({ title: 'x'.repeat(200) }) })
 expect(specBadTitle.status === 422, `超长标题应 422，实际 ${specBadTitle.status}`)
-const specBadLineage = await api('/qa/api/case-specs', { method: 'POST', body: JSON.stringify({ title: '示例', lineage: 'CSPEC-999' }) })
+const specBadLineage = await api('/tp/api/case-specs', { method: 'POST', body: JSON.stringify({ title: '示例', lineage: 'CSPEC-999' }) })
 expect(specBadLineage.status === 422, `不存在的谱系应 422，实际 ${specBadLineage.status}`)
-const specOtherWs = await api('/qa/api/case-specs', { headers: { 'x-qa-workspace': 'WS-OTHER-100' } })
+const specOtherWs = await api('/tp/api/case-specs', { headers: { 'x-tp-workspace': 'WS-OTHER-100' } })
 expect(specOtherWs.status === 200 && specOtherWs.body.items.length === 0, '用例规范未按工作区隔离')
-const specNoId = await api('/qa/api/case-specs/CSPEC-999')
+const specNoId = await api('/tp/api/case-specs/CSPEC-999')
 expect(specNoId.status === 404, `不存在的规范应 404，实际 ${specNoId.status}`)
 // #101 AI 解析：样例内容 → 规范草案（不落库），提示词携带字段契约
-const specParse = await api('/qa/api/case-specs/parse', {
+const specParse = await api('/tp/api/case-specs/parse', {
   method: 'POST',
   body: JSON.stringify({
     files: [{ name: 'sample.md', content: '# 团队样例\n验证登录成功\n1. 打开登录页' }],
@@ -523,13 +523,13 @@ expect(specParse.body.draft.fields.title.rule === '用例标题以「验证」�
 expect(Array.isArray(specParse.body.draft.evidence) && specParse.body.draft.evidence.length === 1, '用例规范解析证据缺失')
 expect(specParse.body.model === 'fake/fake-model', '用例规范解析模型标记错误')
 expect(llmCalls[llmCalls.length - 1].system.includes('用例规范'), '用例规范解析提示词缺失')
-const specParseBad = await api('/qa/api/case-specs/parse', { method: 'POST', body: JSON.stringify({ files: [] }) })
+const specParseBad = await api('/tp/api/case-specs/parse', { method: 'POST', body: JSON.stringify({ files: [] }) })
 expect(specParseBad.status === 422, `空文件解析应 422，实际 ${specParseBad.status}`)
 
 
 
 // #102 生成用例应用团队用例规范：工具自动锁定已确认版本并写入用例
-const specCases = await registeredTools.get('qa_create_test_cases').execute(
+const specCases = await registeredTools.get('create_test_cases').execute(
   { caseSpecId: 'CSPEC-001', cases: [{ title: '验证规范来源盖章', priority: 'P2', steps: ['打开登录页', '输入错误密码并提交'] }] },
   undefined,
 )
@@ -542,12 +542,12 @@ expect(
 )
 let draftSpecRejected = false
 try {
-  await registeredTools.get('qa_create_test_cases').execute({ caseSpecId: 'CSPEC-002', cases: [{ title: '验证未确认规范', steps: ['步骤'] }] }, undefined)
+  await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-002', cases: [{ title: '验证未确认规范', steps: ['步骤'] }] }, undefined)
 } catch {
   draftSpecRejected = true
 }
 expect(draftSpecRejected, '未确认规范不应可用于生成用例')
-const specCasesDefault = await registeredTools.get('qa_create_test_cases').execute({ cases: [{ title: '验证默认规范兜底', steps: ['步骤'] }] }, undefined)
+const specCasesDefault = await registeredTools.get('create_test_cases').execute({ cases: [{ title: '验证默认规范兜底', steps: ['步骤'] }] }, undefined)
 expect(
   specCasesDefault.items[0].caseSpecId === 'CSPEC-001' &&
     specCasesDefault.items[0].caseSpecVersion === 1 &&
@@ -558,27 +558,27 @@ console.log(`- #102: 规范生成用例=${specCases.items[0].id} 版本=${specCa
 
 console.log(`- #100: 用例规范=${spec.body.item.id} 版本=${specV2.body.item.version} 工作区隔离=ok`)
 
-const overview = await api('/qa/api/overview')
+const overview = await api('/tp/api/overview')
 expect(overview.status === 200, 'overview 失败')
 expect(overview.body.counts.docs === 1 && overview.body.counts.testpoints === 1 && overview.body.counts.cases === 3, `overview 计数错误：${JSON.stringify(overview.body.counts)}`)
 expect(overview.body.recentDocs.length === 1 && overview.body.recentDocs[0].title === '演示 PRD', 'recentDocs 错误')
 
-const docSearchHit = await api('/qa/api/docs?q=' + encodeURIComponent('登录需求'))
+const docSearchHit = await api('/tp/api/docs?q=' + encodeURIComponent('登录需求'))
 expect(docSearchHit.status === 200 && docSearchHit.body.items.length >= 1, '文档全文检索未命中')
-const docSearchMiss = await api('/qa/api/docs?q=' + encodeURIComponent('不存在的关键字zzz'))
+const docSearchMiss = await api('/tp/api/docs?q=' + encodeURIComponent('不存在的关键字zzz'))
 expect(docSearchMiss.status === 200 && docSearchMiss.body.items.length === 0, '文档全文检索误命中')
-const aiChat = await api('/qa/api/ai/chat', { method: 'POST', body: JSON.stringify({ prompt: '帮我梳理登录测试点' }) })
+const aiChat = await api('/tp/api/ai/chat', { method: 'POST', body: JSON.stringify({ prompt: '帮我梳理登录测试点' }) })
 expect(aiChat.status === 200 && String(aiChat.body.text ?? '').includes('内嵌助手的冒烟回答'), 'AI 对话回答异常')
 expect(aiChat.body.model === 'fake/fake-model', 'AI 对话模型标识异常')
-const aiChatEmpty = await api('/qa/api/ai/chat', { method: 'POST', body: JSON.stringify({ prompt: '' }) })
+const aiChatEmpty = await api('/tp/api/ai/chat', { method: 'POST', body: JSON.stringify({ prompt: '' }) })
 expect(aiChatEmpty.status === 422, `AI 空问题应返回 422，实际 ${aiChatEmpty.status}`)
 console.log(`- v1.8: 文档检索=${docSearchHit.body.items.length} AI对话=ok`)
 
-const notFound = await api('/qa/api/docs/NOPE')
+const notFound = await api('/tp/api/docs/NOPE')
 expect(notFound.status === 404, '未知文档应 404')
 
-// qa.* tools：工具注册 + 经 HTTP 调回 /qa/api 的闭环
-expect(registeredTools.size === 48, `应有 48 个 qa.* 工具，实际 ${registeredTools.size}`)
+// TestPilot tools：工具注册 + 经 HTTP 调回 /tp/api 的闭环
+expect(registeredTools.size === 48, `应有 48 个 TestPilot 工具，实际 ${registeredTools.size}`)
 // preset-agent：只注入测试模式提示词；6 个测试技能改由 skill-filesystem 在 preset 作用域加载
 const presetMod = await import('../dist/host/preset-agent.js')
 const promptSections = []
@@ -594,33 +594,33 @@ expect(
   ),
   'preset-agent 缺少工作区文件落地规范',
 )
-const listed = await registeredTools.get('qa_list_documents').execute({ limit: 10 }, undefined)
-expect(Array.isArray(listed.items) && listed.items.length === 1, 'qa_list_documents 应返回 1 篇文档')
-const read = await registeredTools.get('qa_read_document').execute({ docId: doc.body.item.id }, undefined)
-expect(read.item.content.includes('登录需求'), `qa_read_document 正文错误：${JSON.stringify(read)}`)
-const points = await registeredTools.get('qa_create_test_points').execute(
+const listed = await registeredTools.get('list_documents').execute({ limit: 10 }, undefined)
+expect(Array.isArray(listed.items) && listed.items.length === 1, 'list_documents 应返回 1 篇文档')
+const read = await registeredTools.get('read_document').execute({ docId: doc.body.item.id }, undefined)
+expect(read.item.content.includes('登录需求'), `read_document 正文错误：${JSON.stringify(read)}`)
+const points = await registeredTools.get('create_test_points').execute(
   { docId: doc.body.item.id, points: [{ title: '连续错误密码触发锁定', priority: 'P1' }] },
   undefined,
 )
-expect(points.items.length === 1 && points.items[0].status === 'draft' && points.items[0].id === 'TP-002', 'qa_create_test_points 应创建草稿 TP-002')
-const moved = await registeredTools.get('qa_set_status').execute({ entity: 'testpoint', id: 'TP-002', status: 'confirmed' }, undefined)
-expect(moved.item.status === 'confirmed', 'qa_set_status 未生效')
+expect(points.items.length === 1 && points.items[0].status === 'draft' && points.items[0].id === 'TP-002', 'create_test_points 应创建草稿 TP-002')
+const moved = await registeredTools.get('set_status').execute({ entity: 'testpoint', id: 'TP-002', status: 'confirmed' }, undefined)
+expect(moved.item.status === 'confirmed', 'set_status 未生效')
 // ---------- M2：OpenAPI 导入 / 环境 / 执行 / 运行记录 ----------
 
 const openapiYaml = `openapi: 3.0.0
 info: { title: smoke api, version: '1.0' }
 paths:
-  /qa/api/health:
+  /tp/api/health:
     get: { summary: 健康检查 }
-  /qa/api/overview:
+  /tp/api/overview:
     get: { summary: 概览 }
 `
 
-const imported = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: openapiYaml }) })
+const imported = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: openapiYaml }) })
 expect(imported.status === 200 && imported.body.imported === 2, `导入应新增 2 个接口：${JSON.stringify(imported.body)}`)
 expect(imported.body.items[0].id === 'API-001' && imported.body.items[0].source === 'openapi', '导入接口编号/来源错误')
 
-const again = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: openapiYaml }) })
+const again = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: openapiYaml }) })
 expect(again.body.imported === 0 && again.body.skippedExisting === 2, '重复导入应全部跳过')
 
 // #120：导入结果回流——每次导入落一条记录，数字与响应同口径，可按工作区回看。
@@ -632,70 +632,70 @@ expect(
   again.body.record && again.body.record.imported === 0 && again.body.record.skippedExisting === 2,
   `重复导入的记录应全部记为已存在：${JSON.stringify(again.body.record)}`,
 )
-const importHistory = await api('/qa/api/imports?limit=5')
+const importHistory = await api('/tp/api/imports?limit=5')
 expect(importHistory.status === 200 && importHistory.body.items.length >= 2, '导入历史应可回看')
 expect(importHistory.body.items[0].id === again.body.record.id, '导入历史应按时间倒序，最新记录在前')
 
-const env = await api('/qa/api/environments', { method: 'POST', body: JSON.stringify({ name: '本地冒烟', baseUrl: base }) })
+const env = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '本地冒烟', baseUrl: base }) })
 expect(env.status === 201 && env.body.item.id === 'ENV-001', '环境创建失败')
 
-const badFormatEnv = await api('/qa/api/environments', { method: 'POST', body: JSON.stringify({ name: '非法地址', baseUrl: 'notaurl' }) })
+const badFormatEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '非法地址', baseUrl: 'notaurl' }) })
 expect(
   badFormatEnv.status === 422 && String(badFormatEnv.body.error).includes('格式不正确'),
   `非法 base_url 应返回中文 422：${JSON.stringify(badFormatEnv.body)}`,
 )
 
-const badProtocolEnv = await api('/qa/api/environments', { method: 'POST', body: JSON.stringify({ name: '非法协议', baseUrl: 'ftp://127.0.0.1' }) })
+const badProtocolEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '非法协议', baseUrl: 'ftp://127.0.0.1' }) })
 expect(
   badProtocolEnv.status === 422 && String(badProtocolEnv.body.error).includes('http/https'),
   `非 http(s) base_url 应返回中文 422：${JSON.stringify(badProtocolEnv.body)}`,
 )
 
-const outOfScopeEnv = await api('/qa/api/environments', { method: 'POST', body: JSON.stringify({ name: '外部地址', baseUrl: 'http://example.com' }) })
+const outOfScopeEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '外部地址', baseUrl: 'http://example.com' }) })
 expect(
   outOfScopeEnv.status === 422 && String(outOfScopeEnv.body.error).includes('回环地址'),
   `非回环 base_url 应返回中文 422：${JSON.stringify(outOfScopeEnv.body)}`,
 )
 
-const badPatchEnv = await api('/qa/api/environments/ENV-001', { method: 'PATCH', body: JSON.stringify({ baseUrl: 'ftp://127.0.0.1' }) })
+const badPatchEnv = await api('/tp/api/environments/ENV-001', { method: 'PATCH', body: JSON.stringify({ baseUrl: 'ftp://127.0.0.1' }) })
 expect(
   badPatchEnv.status === 422 && String(badPatchEnv.body.error).includes('http/https'),
   `PATCH 非法 base_url 应返回中文 422：${JSON.stringify(badPatchEnv.body)}`,
 )
 
-const passed = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
+const passed = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
 expect(passed.status === 200 && passed.body.run.status === 'passed' && passed.body.run.response.status === 200, `执行应通过：${JSON.stringify(passed.body)}`)
 expect(passed.body.run.id === 'RUN-001', '运行编号应为 RUN-001')
 
-const withAssert = await api('/qa/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '错误断言', method: 'GET', path: '/qa/api/health', assertions: [{ type: 'status', expected: 201 }] }) })
+const withAssert = await api('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '错误断言', method: 'GET', path: '/tp/api/health', assertions: [{ type: 'status', expected: 201 }] }) })
 expect(withAssert.status === 201 && withAssert.body.item.id === 'API-003', '手建接口失败')
 
-const failed = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-003', environmentId: 'ENV-001' }) })
+const failed = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-003', environmentId: 'ENV-001' }) })
 expect(failed.body.run.status === 'failed', `断言失败应 failed：${JSON.stringify(failed.body)}`)
 expect(failed.body.result.assertions[0].ok === false, '断言结果应为不通过')
 
-const blocked = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ method: 'GET', url: 'http://example.com/' }) })
+const blocked = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ method: 'GET', url: 'http://example.com/' }) })
 expect(blocked.body.result.ok === false && blocked.body.result.error.includes('回环'), `非回环地址应被拒绝：${JSON.stringify(blocked.body)}`)
 
-const runsList = await api('/qa/api/runs')
+const runsList = await api('/tp/api/runs')
 expect(runsList.status === 200 && runsList.body.items.length >= 3, `运行记录应 >=3：${runsList.status}`)
 
-const toolInterfaces = await registeredTools.get('qa_list_interfaces').execute({ limit: 50 }, undefined)
-expect(toolInterfaces.items.length === 3, `qa_list_interfaces 应返回 3 个：${toolInterfaces.items.length}`)
-const createdApis = await registeredTools.get('qa_create_interfaces').execute(
-  { interfaces: [{ name: 'AI 登记接口', method: 'GET', path: '/qa/api/runs' }] },
+const toolInterfaces = await registeredTools.get('list_interfaces').execute({ limit: 50 }, undefined)
+expect(toolInterfaces.items.length === 3, `list_interfaces 应返回 3 个：${toolInterfaces.items.length}`)
+const createdApis = await registeredTools.get('create_interfaces').execute(
+  { interfaces: [{ name: 'AI 登记接口', method: 'GET', path: '/tp/api/runs' }] },
   undefined,
 )
-expect(createdApis.items.length === 1 && createdApis.items[0].id === 'API-004', 'qa_create_interfaces 应创建 API-004')
-const runTool = await registeredTools.get('qa_run_interface').execute({ interfaceId: 'API-001', environmentId: 'ENV-001' }, undefined)
-expect(runTool.ok === true && runTool.result.ok === true, 'qa_run_interface 应执行成功')
+expect(createdApis.items.length === 1 && createdApis.items[0].id === 'API-004', 'create_interfaces 应创建 API-004')
+const runTool = await registeredTools.get('run_interface').execute({ interfaceId: 'API-001', environmentId: 'ENV-001' }, undefined)
+expect(runTool.ok === true && runTool.result.ok === true, 'run_interface 应执行成功')
 
-const jsonpathApi = await api('/qa/api/interfaces', {
+const jsonpathApi = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({
     name: '五种断言 + 提取',
     method: 'GET',
-    path: '/qa/api/health',
+    path: '/tp/api/health',
     assertions: [
       { type: 'status', expected: 200 },
       { type: 'jsonpath', path: '$.storage.state', expected: 'open' },
@@ -707,12 +707,12 @@ const jsonpathApi = await api('/qa/api/interfaces', {
   }),
 })
 expect(jsonpathApi.status === 201 && jsonpathApi.body.item.id === 'API-005', '五种断言接口创建失败')
-const jp = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-005', environmentId: 'ENV-001' }) })
+const jp = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-005', environmentId: 'ENV-001' }) })
 expect(jp.body.run.status === 'passed' && jp.body.result.assertions.every((item) => item.ok), `5 种断言应全部通过：${JSON.stringify(jp.body.result)}`)
 expect(jp.body.run.extracted.domain === 'testpilot' && jp.body.run.extracted.name === 'testpilot', `变量提取错误：${JSON.stringify(jp.body.run.extracted)}`)
 
 const targetSpec = readFileSync(new URL('../examples/target/openapi.json', import.meta.url), 'utf8')
-const targetImport = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: targetSpec }) })
+const targetImport = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: targetSpec }) })
 expect(targetImport.status === 200 && targetImport.body.imported === 20 && targetImport.body.items[0].id === 'API-006', `靶场 OpenAPI 导入失败：${JSON.stringify(targetImport.body)}`)
 expect(
   targetImport.body.items.every((item) => item.params.length > 0 || item.responseFields.length > 0),
@@ -733,18 +733,18 @@ expect(
     importedBodyFields.some((param) => param.name === 'password' && param.type === 'string' && param.required === true),
   `OpenAPI 请求体字段类型/必填未解析：${JSON.stringify(importedBodyFields)}`,
 )
-const reimport = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: targetSpec }) })
+const reimport = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: targetSpec }) })
 expect(reimport.body.imported === 0 && reimport.body.skippedExisting === 20, `重复导入应全部跳过：${JSON.stringify(reimport.body)}`)
-const clearedBody = await api(`/qa/api/interfaces/${importedLogin.id}`, { method: 'PATCH', body: JSON.stringify({ body: '' }) })
+const clearedBody = await api(`/tp/api/interfaces/${importedLogin.id}`, { method: 'PATCH', body: JSON.stringify({ body: '' }) })
 expect(clearedBody.body.item.body === '', '清空请求体失败')
-const refill = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: targetSpec }) })
-const refilledBody = await api(`/qa/api/interfaces/${importedLogin.id}`)
+const refill = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: targetSpec }) })
+const refilledBody = await api(`/tp/api/interfaces/${importedLogin.id}`)
 expect(
   refill.body.imported === 0 && refill.body.enriched >= 1 && refilledBody.body.item.body.includes('"username": "demo"'),
   `重复导入应补全空请求体：${JSON.stringify(refill.body)}`,
 )
 
-const deps = await api('/qa/api/dependencies')
+const deps = await api('/tp/api/dependencies')
 expect(deps.status === 200 && deps.body.ok === true, `依赖图谱接口失败：${deps.status}`)
 const dep = deps.body
 expect(dep.stats.registeredInterfaces === 25, `依赖图谱登记接口数错误：${JSON.stringify(dep.stats)}`)
@@ -765,7 +765,7 @@ expect(
 
 /* ---------- 生成用例（v1.1，ADR-0023） ---------- */
 
-const generate = await api('/qa/api/interfaces/API-006/generate-cases', {
+const generate = await api('/tp/api/interfaces/API-006/generate-cases', {
   method: 'POST',
   body: JSON.stringify({ count: 2, focus: '优先覆盖异常与边界' }),
 })
@@ -793,7 +793,7 @@ expect(
 const generatedIds = generate.body.created.map((item) => item.id)
 expect(generatedIds.every((id) => /^CASE-\d{3,}$/.test(id)), `生成用例编号错误：${generatedIds.join(',')}`)
 
-const scenario = await api('/qa/api/scenarios', {
+const scenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '健康检查节点流',
@@ -812,7 +812,7 @@ expect(
   scenario.body.item.steps.length === 5 && scenario.body.item.steps[0].nodeId === 'N1',
   `节点流步骤规范化错误：${JSON.stringify(scenario.body.item.steps)}`,
 )
-const scenarioRun = await api('/qa/api/scenarios/SCN-001/execute', {
+const scenarioRun = await api('/tp/api/scenarios/SCN-001/execute', {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
@@ -831,7 +831,7 @@ const healthStep = scenarioRun.body.run.steps[0]
 expect(
   healthStep.request &&
     healthStep.request.method === 'GET' &&
-    /^http:\/\/127\.0\.0\.1:\d+\/qa\/api\/health$/.test(healthStep.request.url) &&
+    /^http:\/\/127\.0\.0\.1:\d+\/tp\/api\/health$/.test(healthStep.request.url) &&
     healthStep.request.headers &&
     typeof healthStep.request.headers === 'object' &&
     healthStep.request.body === null,
@@ -851,7 +851,7 @@ expect(
   `等待步骤不应记录 HTTP 请求/响应明细：${JSON.stringify(scenarioRun.body.run.steps[1])}`,
 )
 
-const scenarioGenerate = await api('/qa/api/scenarios/SCN-001/generate-cases', {
+const scenarioGenerate = await api('/tp/api/scenarios/SCN-001/generate-cases', {
   method: 'POST',
   body: JSON.stringify({ count: 2, focus: '覆盖主流程与失败中断' }),
 })
@@ -869,7 +869,7 @@ expect(
   `按场景生成用例失败：${JSON.stringify(scenarioGenerate.body)}`,
 )
 
-const interfaceRun = await api('/qa/api/interfaces/API-001/generate-and-run', {
+const interfaceRun = await api('/tp/api/interfaces/API-001/generate-and-run', {
   method: 'POST',
   body: JSON.stringify({ count: 1, environmentId: 'ENV-001' }),
 })
@@ -883,7 +883,7 @@ expect(
   `接口生成并运行失败：${JSON.stringify(interfaceRun.body)}`,
 )
 
-const scenarioGenerateRun = await api('/qa/api/scenarios/SCN-001/generate-and-run', {
+const scenarioGenerateRun = await api('/tp/api/scenarios/SCN-001/generate-and-run', {
   method: 'POST',
   body: JSON.stringify({ count: 1, environmentId: 'ENV-001', focus: '主流程冒烟' }),
 })
@@ -895,13 +895,13 @@ expect(
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const pollRun = async (runId) => {
   for (let i = 0; i < 50; i += 1) {
-    const got = await api(`/qa/api/runs/${runId}`)
+    const got = await api(`/tp/api/runs/${runId}`)
     if (got.body.item && !['queued', 'running'].includes(got.body.item.status)) return got.body.item
     await sleep(100)
   }
   throw new Error(`运行 ${runId} 轮询超时`)
 }
-const asyncScenario = await api('/qa/api/scenarios/SCN-001/execute?async=1', {
+const asyncScenario = await api('/tp/api/scenarios/SCN-001/execute?async=1', {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
@@ -912,7 +912,7 @@ expect(
 const asyncScenarioDone = await pollRun(asyncScenario.body.run.id)
 expect(asyncScenarioDone.status === 'passed' && asyncScenarioDone.steps.length === 5, `异步节点流未通过：${JSON.stringify(asyncScenarioDone)}`)
 
-const slowScenario = await api('/qa/api/scenarios', {
+const slowScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '可取消节点流',
@@ -924,64 +924,64 @@ const slowScenario = await api('/qa/api/scenarios', {
 })
 expect(slowScenario.status === 200 && /^SCN-\d{3,}$/.test(slowScenario.body.item.id), `可取消节点流创建失败：${JSON.stringify(slowScenario.body)}`)
 const slowScenarioId = slowScenario.body.item.id
-const cancelTarget = await api(`/qa/api/scenarios/${slowScenarioId}/execute?async=1`, {
+const cancelTarget = await api(`/tp/api/scenarios/${slowScenarioId}/execute?async=1`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
 expect(cancelTarget.status === 202, `可取消节点流异步启动失败：${JSON.stringify(cancelTarget.body)}`)
-const canceled = await api(`/qa/api/runs/${cancelTarget.body.run.id}/cancel`, { method: 'POST' })
+const canceled = await api(`/tp/api/runs/${cancelTarget.body.run.id}/cancel`, { method: 'POST' })
 expect(
   canceled.status === 200 && canceled.body.item.status === 'canceled',
   `取消运行失败：${JSON.stringify(canceled.body)}`,
 )
-const canceledAgain = await api(`/qa/api/runs/${cancelTarget.body.run.id}/cancel`, { method: 'POST' })
+const canceledAgain = await api(`/tp/api/runs/${cancelTarget.body.run.id}/cancel`, { method: 'POST' })
 expect(canceledAgain.status === 200 && canceledAgain.body.alreadyCanceled === true && canceledAgain.body.item.status === 'canceled', `重复取消应幂等返回 200，实际 ${canceledAgain.status}`)
-const canceledList = await api('/qa/api/runs?status=canceled&limit=10')
+const canceledList = await api('/tp/api/runs?status=canceled&limit=10')
 expect(
   canceledList.body.items.some((item) => item.id === cancelTarget.body.run.id),
   `按状态筛选未返回取消运行：${JSON.stringify(canceledList.body.items.map((item) => item.id))}`,
 )
-const scenarioList = await api('/qa/api/scenarios?limit=10')
+const scenarioList = await api('/tp/api/scenarios?limit=10')
 expect(
   scenarioList.body.items.length >= 3 &&
     scenarioList.body.items.some((item) => item.id === 'SCN-001') &&
     scenarioList.body.items.some((item) => item.id === slowScenarioId),
   `节点流列表错误：${JSON.stringify(scenarioList.body)}`,
 )
-const badScenario = await api('/qa/api/scenarios', {
+const badScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '坏节点流', steps: [{ kind: 'request' }] }),
 })
 expect(badScenario.status === 422, `缺少 interfaceId 应 422，实际 ${badScenario.status}`)
 
-const fm = await api('/qa/api/function-modules', {
+const fm = await api('/tp/api/function-modules', {
   method: 'POST',
   body: JSON.stringify({ name: '账号认证', description: '注册/登录/找回密码' }),
 })
 expect(fm.status === 201 && fm.body.item.id === 'MOD-001', `功能模块创建失败：${JSON.stringify(fm.body)}`)
-const fmConfirm = await api('/qa/api/function-modules/MOD-001', {
+const fmConfirm = await api('/tp/api/function-modules/MOD-001', {
   method: 'PATCH',
   body: JSON.stringify({ status: 'confirmed' }),
 })
 expect(fmConfirm.status === 200 && fmConfirm.body.item.status === 'confirmed', '功能模块确认失败')
-const br = await api('/qa/api/business-rules', {
+const br = await api('/tp/api/business-rules', {
   method: 'POST',
   body: JSON.stringify({ moduleId: 'MOD-001', title: '密码错误 5 次锁定 15 分钟', content: '错误次数按账号累计' }),
 })
 expect(br.status === 201 && br.body.item.id === 'BR-001' && br.body.item.moduleId === 'MOD-001', `业务规则创建失败：${JSON.stringify(br.body)}`)
-const brList = await api('/qa/api/business-rules?moduleId=MOD-001')
+const brList = await api('/tp/api/business-rules?moduleId=MOD-001')
 expect(brList.body.items.length === 1, `业务规则过滤错误：${JSON.stringify(brList.body)}`)
-const funcCase = await api('/qa/api/cases', {
+const funcCase = await api('/tp/api/cases', {
   method: 'POST',
   body: JSON.stringify({ title: '错误密码 5 次后锁定', moduleId: 'MOD-001', priority: 'P0', steps: ['输入错误密码', '断言锁定提示'] }),
 })
 expect(funcCase.status === 201 && funcCase.body.item.moduleId === 'MOD-001' && funcCase.body.item.review === 'pending', '功能用例创建失败')
-const funcCasePass = await api(`/qa/api/cases/${funcCase.body.item.id}`, {
+const funcCasePass = await api(`/tp/api/cases/${funcCase.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ review: 'passed' }),
 })
 expect(funcCasePass.body.item.review === 'passed', '用例评审状态更新失败')
-const funcCaseLink = await api(`/qa/api/cases/${funcCase.body.item.id}`, {
+const funcCaseLink = await api(`/tp/api/cases/${funcCase.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({
     testPointId: tp.body.item.id,
@@ -991,42 +991,42 @@ const funcCaseLink = await api(`/qa/api/cases/${funcCase.body.item.id}`, {
 })
 expect(funcCaseLink.status === 200 && funcCaseLink.body.item.testPointId === tp.body.item.id, `用例关联测试点失败：${JSON.stringify(funcCaseLink.body)}`)
 expect(funcCaseLink.body.item.steps.length === 3 && funcCaseLink.body.item.title.includes('已补充测试点'), '用例编辑内容未落库')
-const funcCaseUnlink = await api(`/qa/api/cases/${funcCase.body.item.id}`, {
+const funcCaseUnlink = await api(`/tp/api/cases/${funcCase.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ testPointId: null }),
 })
 expect(funcCaseUnlink.body.item.testPointId === null, `用例解除关联测试点失败：${JSON.stringify(funcCaseUnlink.body)}`)
-const funcCaseLinkAgain = await api(`/qa/api/cases/${funcCase.body.item.id}`, {
+const funcCaseLinkAgain = await api(`/tp/api/cases/${funcCase.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ testPointId: tp.body.item.id }),
 })
 expect(funcCaseLinkAgain.body.item.testPointId === tp.body.item.id, '用例重新关联测试点失败')
-const tempCase = await api('/qa/api/cases', {
+const tempCase = await api('/tp/api/cases', {
   method: 'POST',
   body: JSON.stringify({ title: '待删除的功能用例', priority: 'P3' }),
 })
-const tempCaseDel = await api(`/qa/api/cases/${tempCase.body.item.id}`, { method: 'DELETE' })
+const tempCaseDel = await api(`/tp/api/cases/${tempCase.body.item.id}`, { method: 'DELETE' })
 expect(tempCaseDel.status === 200 && tempCaseDel.body.ok === true, `用例删除失败：${JSON.stringify(tempCaseDel.body)}`)
-const tempCaseDelAgain = await api(`/qa/api/cases/${tempCase.body.item.id}`, { method: 'DELETE' })
+const tempCaseDelAgain = await api(`/tp/api/cases/${tempCase.body.item.id}`, { method: 'DELETE' })
 expect(tempCaseDelAgain.status === 404, `重复删除用例应返回 404，实际 ${tempCaseDelAgain.status}`)
-const caseListAfterDelete = await api('/qa/api/cases')
+const caseListAfterDelete = await api('/tp/api/cases')
 expect(caseListAfterDelete.body.items.every((item) => item.id !== tempCase.body.item.id), '已删除用例仍在列表中')
-const fmList = await api('/qa/api/function-modules')
+const fmList = await api('/tp/api/function-modules')
 const fmItem = fmList.body.items.find((item) => item.id === 'MOD-001')
 expect(fmItem && fmItem.ruleCount === 1 && fmItem.caseCount === 1, `功能模块计数错误：${JSON.stringify(fmItem)}`)
 
 // ADR-0017 修订：功能测试与接口自动化锁定开启；缺陷管理暂时下线，默认不展示但可在设置中开启。
-const settingsDefault = await api('/qa/api/settings')
+const settingsDefault = await api('/tp/api/settings')
 const defaultModules = settingsDefault.body.settings.modules
 expect(
   ['functional', 'api', 'web', 'app', 'perf', 'db'].every((key) => defaultModules[key] === true) && defaultModules.defect === false,
   `默认设置错误：${JSON.stringify(settingsDefault.body.settings)}`,
 )
-const settingsEnableDefect = await api('/qa/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: true } }) })
+const settingsEnableDefect = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: true } }) })
 expect(settingsEnableDefect.body.settings.modules.defect === true, `缺陷管理应可在设置中手动开启：${JSON.stringify(settingsEnableDefect.body)}`)
-const settingsDisableDefect = await api('/qa/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: false } }) })
+const settingsDisableDefect = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: false } }) })
 expect(settingsDisableDefect.body.settings.modules.defect === false, `缺陷管理应可在设置中关闭：${JSON.stringify(settingsDisableDefect.body)}`)
-const settingsPatch = await api('/qa/api/settings', {
+const settingsPatch = await api('/tp/api/settings', {
   method: 'PATCH',
   body: JSON.stringify({ modules: { web: true, functional: false }, submenus: { 'testsuite:overview': false } }),
 })
@@ -1037,7 +1037,7 @@ expect(
     settingsPatch.body.settings.submenus['testsuite:overview'] === false,
   `设置更新错误：${JSON.stringify(settingsPatch.body)}`,
 )
-const settingsUnknownSubmenu = await api('/qa/api/settings', {
+const settingsUnknownSubmenu = await api('/tp/api/settings', {
   method: 'PATCH',
   body: JSON.stringify({ submenus: { 'testsuite:quickstart': false } }),
 })
@@ -1047,16 +1047,16 @@ expect(
 )
 
 // 测试工作区登记清单：初始未初始化，PUT 去重落库，空清单被拒，且不随工作区头隔离。
-const registryEmpty = await api('/qa/api/workspace-registry')
+const registryEmpty = await api('/tp/api/workspace-registry')
 expect(registryEmpty.body.initialized === false && registryEmpty.body.workspaceIds.length === 0, `登记清单初始状态错误：${JSON.stringify(registryEmpty.body)}`)
-const registryPut = await api('/qa/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds: ['ws-a', 'ws-b', 'ws-a'] }) })
+const registryPut = await api('/tp/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds: ['ws-a', 'ws-b', 'ws-a'] }) })
 expect(registryPut.status === 200 && registryPut.body.workspaceIds.join(',') === 'ws-a,ws-b', `登记清单保存错误：${JSON.stringify(registryPut.body)}`)
-const registryOther = await api('/qa/api/workspace-registry', { headers: { 'x-qa-workspace': 'ws-other' } })
+const registryOther = await api('/tp/api/workspace-registry', { headers: { 'x-tp-workspace': 'ws-other' } })
 expect(registryOther.body.initialized === true && registryOther.body.workspaceIds.join(',') === 'ws-a,ws-b', `登记清单应全局共享：${JSON.stringify(registryOther.body)}`)
-const registryReject = await api('/qa/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds: [] }) })
+const registryReject = await api('/tp/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds: [] }) })
 expect(registryReject.status === 422, `空清单应被拒绝：${registryReject.status}`)
 
-const failRun = await api('/qa/api/execute', {
+const failRun = await api('/tp/api/execute', {
   method: 'POST',
   body: JSON.stringify({
     interfaceId: 'API-005',
@@ -1066,7 +1066,7 @@ const failRun = await api('/qa/api/execute', {
 })
 expect(failRun.status === 200 && failRun.body.run.status === 'failed', `失败运行构造失败：${JSON.stringify(failRun.body.run)}`)
 const llmBeforeAnalyze = llmCalls.length
-const analysis = await api(`/qa/api/runs/${failRun.body.run.id}/analyze`, { method: 'POST' })
+const analysis = await api(`/tp/api/runs/${failRun.body.run.id}/analyze`, { method: 'POST' })
 expect(
   analysis.status === 200 &&
     analysis.body.analysis.model === 'fake/fake-model' &&
@@ -1075,10 +1075,10 @@ expect(
     llmCalls[llmCalls.length - 1].provider === 'fake',
   `AI 失败归因错误：${JSON.stringify(analysis.body)}`,
 )
-const analyzePassed = await api(`/qa/api/runs/${scenarioRun.body.run.id}/analyze`, { method: 'POST' })
+const analyzePassed = await api(`/tp/api/runs/${scenarioRun.body.run.id}/analyze`, { method: 'POST' })
 expect(analyzePassed.status === 422, `通过的运行不应归因，实际 ${analyzePassed.status}`)
 const sourceLlmBefore = llmCalls.length
-const sourceAnalyze = await api('/qa/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: '冒烟：验证模型输出重试' }) })
+const sourceAnalyze = await api('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: '冒烟：验证模型输出重试' }) })
 expect(
   sourceAnalyze.status === 200 &&
     sourceAnalyze.body.ok === true &&
@@ -1087,7 +1087,7 @@ expect(
   `变更分析重试异常：status=${sourceAnalyze.status} calls=${llmCalls.length - sourceLlmBefore} body=${JSON.stringify(sourceAnalyze.body).slice(0, 300)}`,
 )
 
-const defect = await api('/qa/api/defects', {
+const defect = await api('/tp/api/defects', {
   method: 'POST',
   body: JSON.stringify({ runId: failRun.body.run.id, severity: 'critical', description: '冒烟：状态码断言不一致' }),
 })
@@ -1100,38 +1100,38 @@ expect(
     defect.body.run.defectId === 'BUG-001',
   `缺陷创建错误：${JSON.stringify(defect.body)}`,
 )
-const defectDup = await api('/qa/api/defects', {
+const defectDup = await api('/tp/api/defects', {
   method: 'POST',
   body: JSON.stringify({ runId: failRun.body.run.id }),
 })
 expect(defectDup.status === 409, `重复建缺陷应 409，实际 ${defectDup.status}`)
-const defectList = await api('/qa/api/defects')
+const defectList = await api('/tp/api/defects')
 expect(
   defectList.body.items.length === 1 &&
     defectList.body.counts.open === 1 &&
     defectList.body.items[0].status === 'open',
   `缺陷列表错误：${JSON.stringify(defectList.body)}`,
 )
-const defectInProgress = await api('/qa/api/defects/BUG-001', {
+const defectInProgress = await api('/tp/api/defects/BUG-001', {
   method: 'PATCH',
   body: JSON.stringify({ status: 'in_progress' }),
 })
 expect(defectInProgress.body.item.status === 'in_progress', '缺陷进入处理中失败')
-const defectSkip = await api('/qa/api/defects/BUG-001', {
+const defectSkip = await api('/tp/api/defects/BUG-001', {
   method: 'PATCH',
   body: JSON.stringify({ status: 'closed' }),
 })
 expect(defectSkip.status === 422, `in_progress → closed 应 422，实际 ${defectSkip.status}`)
-const defectResolved = await api('/qa/api/defects/BUG-001', {
+const defectResolved = await api('/tp/api/defects/BUG-001', {
   method: 'PATCH',
   body: JSON.stringify({ status: 'resolved' }),
 })
-const defectClosed = await api('/qa/api/defects/BUG-001', {
+const defectClosed = await api('/tp/api/defects/BUG-001', {
   method: 'PATCH',
   body: JSON.stringify({ status: 'closed' }),
 })
 expect(defectResolved.body.item.status === 'resolved' && defectClosed.body.item.status === 'closed', '缺陷关闭失败')
-const defectEdited = await api('/qa/api/defects/BUG-001', {
+const defectEdited = await api('/tp/api/defects/BUG-001', {
   method: 'PATCH',
   body: JSON.stringify({
     title: '冒烟：缺陷编辑验证',
@@ -1155,11 +1155,11 @@ expect(
     defectEdited.body.item.status === 'closed',
   `缺陷编辑保存错误：${JSON.stringify(defectEdited.body)}`,
 )
-const defectEditEmpty = await api('/qa/api/defects/BUG-001', { method: 'PATCH', body: JSON.stringify({ title: '  ' }) })
+const defectEditEmpty = await api('/tp/api/defects/BUG-001', { method: 'PATCH', body: JSON.stringify({ title: '  ' }) })
 expect(defectEditEmpty.status === 422, `缺陷标题为空应 422，实际 ${defectEditEmpty.status}`)
 
 /* ---------- v1.1：运行报告导出（Markdown / JSON / HTML） ---------- */
-const reportMd = await api(`/qa/api/runs/${failRun.body.run.id}/report?format=md`)
+const reportMd = await api(`/tp/api/runs/${failRun.body.run.id}/report?format=md`)
 expect(
   reportMd.status === 200 &&
     reportMd.body.format === 'md' &&
@@ -1171,7 +1171,7 @@ const reportMdText = String(reportMd.body.content)
 for (const expected of ['# 运行报告', failRun.body.run.id, '## 断言（0/1 通过）', '## AI 失败归因', '## 关联缺陷', 'BUG-001', '## 提取变量']) {
   expect(reportMdText.includes(expected), `Markdown 报告缺少 ${JSON.stringify(expected)}`)
 }
-const reportJson = await api(`/qa/api/runs/${failRun.body.run.id}/report?format=json`)
+const reportJson = await api(`/tp/api/runs/${failRun.body.run.id}/report?format=json`)
 const reportJsonText = String(reportJson.body.content)
 let reportParsed = null
 try {
@@ -1188,7 +1188,7 @@ expect(
     reportParsed.defect.id === 'BUG-001',
   'JSON 报告导出错误',
 )
-const reportHtml = await api(`/qa/api/runs/${failRun.body.run.id}/report?format=html`)
+const reportHtml = await api(`/tp/api/runs/${failRun.body.run.id}/report?format=html`)
 const reportHtmlText = String(reportHtml.body.content)
 expect(
   reportHtml.status === 200 &&
@@ -1199,13 +1199,13 @@ expect(
     !reportHtmlText.includes('undefined'),
   'HTML 报告导出错误',
 )
-const reportDefault = await api(`/qa/api/runs/${failRun.body.run.id}/report?format=docx`)
+const reportDefault = await api(`/tp/api/runs/${failRun.body.run.id}/report?format=docx`)
 expect(reportDefault.status === 200 && reportDefault.body.format === 'md', '非法 format 应回退为 Markdown')
-const reportMissing = await api('/qa/api/runs/RUN-999/report')
+const reportMissing = await api('/tp/api/runs/RUN-999/report')
 expect(reportMissing.status === 404, `不存在的运行导出应 404，实际 ${reportMissing.status}`)
 
 /* ---------- v1.1：运行汇总报告（近 N 天，Markdown/JSON/HTML） ---------- */
-const summaryMd = await api('/qa/api/reports/summary?days=7&format=md')
+const summaryMd = await api('/tp/api/reports/summary?days=7&format=md')
 expect(
   summaryMd.status === 200 && summaryMd.body.format === 'md' && String(summaryMd.body.filename).startsWith('runs-summary-'),
   `汇总报告（md）错误：${JSON.stringify({ status: summaryMd.status })}`,
@@ -1214,7 +1214,7 @@ const summaryText = String(summaryMd.body.content)
 for (const expected of ['# 运行汇总报告（近 7 天）', '## 状态分布', '## 类型分布', '## 每日趋势', '## 失败与取消明细（前 10 条）', '## 通过率'.replace('## ', '')]) {
   expect(summaryText.includes(expected), `汇总报告缺少 ${JSON.stringify(expected)}`)
 }
-const summaryJson = await api('/qa/api/reports/summary?days=30&format=json')
+const summaryJson = await api('/tp/api/reports/summary?days=30&format=json')
 let summaryParsed = null
 try {
   summaryParsed = JSON.parse(String(summaryJson.body.content))
@@ -1231,7 +1231,7 @@ expect(
     summaryParsed.daily.length === 30,
   '汇总报告（JSON）错误',
 )
-const summaryHtml = await api('/qa/api/reports/summary?format=html')
+const summaryHtml = await api('/tp/api/reports/summary?format=html')
 expect(
   summaryHtml.status === 200 &&
     String(summaryHtml.body.content).includes('运行汇总报告') &&
@@ -1239,41 +1239,41 @@ expect(
     !String(summaryHtml.body.content).includes('undefined'),
   '汇总报告（HTML）错误',
 )
-const summaryFallback = await api('/qa/api/reports/summary?format=docx')
+const summaryFallback = await api('/tp/api/reports/summary?format=docx')
 expect(summaryFallback.status === 200 && summaryFallback.body.format === 'md', '汇总报告非法 format 应回退 md')
 
-const toolGenerateScenario = await registeredTools.get('qa_generate_cases_for_scenario').execute({ scenarioId: 'SCN-001', count: 1 }, undefined)
+const toolGenerateScenario = await registeredTools.get('generate_cases_for_scenario').execute({ scenarioId: 'SCN-001', count: 1 }, undefined)
 expect(
   toolGenerateScenario.created.length === 1 && toolGenerateScenario.created[0].scenarioId === 'SCN-001',
-  `qa_generate_cases_for_scenario 失败：${JSON.stringify(toolGenerateScenario)}`,
+  `generate_cases_for_scenario 失败：${JSON.stringify(toolGenerateScenario)}`,
 )
 
 const toolGenerateRun = await registeredTools
-  .get('qa_generate_cases_for_interface')
+  .get('generate_cases_for_interface')
   .execute({ interfaceId: 'API-001', count: 1, environmentId: 'ENV-001' }, undefined)
 expect(
   toolGenerateRun.created.length === 1 && toolGenerateRun.run?.status === 'passed',
   `工具生成并运行失败：${JSON.stringify(toolGenerateRun)}`,
 )
 
-const toolGenerate = await registeredTools.get('qa_generate_cases_for_interface').execute({ interfaceId: 'API-006', count: 1, focus: '冒烟：工具生成' }, undefined)
+const toolGenerate = await registeredTools.get('generate_cases_for_interface').execute({ interfaceId: 'API-006', count: 1, focus: '冒烟：工具生成' }, undefined)
 expect(
   toolGenerate.created.length === 1 && toolGenerate.created[0].interfaceId === 'API-006' && toolGenerate.created[0].status === 'draft',
-  `qa_generate_cases_for_interface 失败：${JSON.stringify(toolGenerate)}`,
+  `generate_cases_for_interface 失败：${JSON.stringify(toolGenerate)}`,
 )
 
-const toolDefect = await registeredTools.get('qa_create_defect').execute({ title: '人工登记缺陷', severity: 'minor' }, undefined)
-expect(toolDefect.item.id === 'BUG-002' && toolDefect.item.runId === null, `qa_create_defect 错误：${JSON.stringify(toolDefect)}`)
-const toolDefectList = await registeredTools.get('qa_list_defects').execute({ limit: 10 }, undefined)
-expect(toolDefectList.items.length === 2, `qa_list_defects 应返回 2 个：${JSON.stringify(toolDefectList)}`)
-const toolDefectMoved = await registeredTools.get('qa_update_defect_status').execute(
+const toolDefect = await registeredTools.get('create_defect').execute({ title: '人工登记缺陷', severity: 'minor' }, undefined)
+expect(toolDefect.item.id === 'BUG-002' && toolDefect.item.runId === null, `create_defect 错误：${JSON.stringify(toolDefect)}`)
+const toolDefectList = await registeredTools.get('list_defects').execute({ limit: 10 }, undefined)
+expect(toolDefectList.items.length === 2, `list_defects 应返回 2 个：${JSON.stringify(toolDefectList)}`)
+const toolDefectMoved = await registeredTools.get('update_defect_status').execute(
   { defectId: 'BUG-002', status: 'resolved' },
   undefined,
 )
-expect(toolDefectMoved.item.status === 'resolved', 'qa_update_defect_status 错误')
+expect(toolDefectMoved.item.status === 'resolved', 'update_defect_status 错误')
 
 /* ---------- M3：Web 自动化（fake runner 子进程） ---------- */
-const ws = await api('/qa/api/webscripts', {
+const ws = await api('/tp/api/webscripts', {
   method: 'POST',
   body: JSON.stringify({
     name: '靶场冒烟',
@@ -1283,16 +1283,16 @@ const ws = await api('/qa/api/webscripts', {
   }),
 })
 expect(ws.status === 201 && ws.body.item.id === 'WEB-001', `Web 脚本创建失败：${JSON.stringify(ws.body)}`)
-const wsList = await api('/qa/api/webscripts')
+const wsList = await api('/tp/api/webscripts')
 expect(wsList.body.items.length === 1, 'Web 脚本列表应 1 条')
-const wsPatched = await api('/qa/api/webscripts/WEB-001', { method: 'PATCH', body: JSON.stringify({ headless: true }) })
+const wsPatched = await api('/tp/api/webscripts/WEB-001', { method: 'PATCH', body: JSON.stringify({ headless: true }) })
 expect(wsPatched.status === 200 && wsPatched.body.item.headless === true, 'Web 脚本 PATCH 失败')
-const webNonLoopback = await api('/qa/api/webscripts/WEB-001/execute', {
+const webNonLoopback = await api('/tp/api/webscripts/WEB-001/execute', {
   method: 'POST',
   body: JSON.stringify({ baseUrl: 'http://example.com' }),
 })
 expect(webNonLoopback.status === 422, `Web 非回环执行应 422，实际 ${webNonLoopback.status}`)
-const webRun = await api('/qa/api/webscripts/WEB-001/execute', {
+const webRun = await api('/tp/api/webscripts/WEB-001/execute', {
   method: 'POST',
   body: JSON.stringify({ baseUrl: 'http://127.0.0.1:4173' }),
 })
@@ -1307,20 +1307,20 @@ expect(
 )
 expect(webSpawns.length === 1 && webSpawns[0].argv.length === 4, `runner 未按预期 spawn：${JSON.stringify(webSpawns)}`)
 const webRunId = webRun.body.run.id
-const wsAfter = await api('/qa/api/webscripts/WEB-001')
+const wsAfter = await api('/tp/api/webscripts/WEB-001')
 expect(wsAfter.body.item.lastRunId === webRunId, 'lastRunId 未回填')
-const artifactPng = await fetch(`${base}/qa/api/artifacts/${webRunId}/screenshots/final.png?token=${encodeURIComponent(token)}`)
+const artifactPng = await fetch(`${base}/tp/api/artifacts/${webRunId}/screenshots/final.png?token=${encodeURIComponent(token)}`)
 expect(
   artifactPng.status === 200 && artifactPng.headers.get('content-type') === 'image/png',
   `证据图片读取失败：${artifactPng.status}`,
 )
 const artifactTraversal = await fetch(
-  `${base}/qa/api/artifacts/${webRunId}/..%2F..%2F..%2Fetc%2Fpasswd?token=${encodeURIComponent(token)}`,
+  `${base}/tp/api/artifacts/${webRunId}/..%2F..%2F..%2Fetc%2Fpasswd?token=${encodeURIComponent(token)}`,
 )
 expect(artifactTraversal.status >= 400, `路径穿越应被拒绝，实际 ${artifactTraversal.status}`)
 
 // Web 失败运行可派生 Web 语义的缺陷（步骤名 / 失败原因，而不是 HTTP 状态码）。
-const wsFail = await api('/qa/api/webscripts', {
+const wsFail = await api('/tp/api/webscripts', {
   method: 'POST',
   body: JSON.stringify({
     name: '失败脚本',
@@ -1330,12 +1330,12 @@ const wsFail = await api('/qa/api/webscripts', {
   }),
 })
 expect(wsFail.status === 201 && wsFail.body.item.id === 'WEB-002', `失败脚本创建失败：${JSON.stringify(wsFail.body)}`)
-const webFailRun = await api('/qa/api/webscripts/WEB-002/execute', {
+const webFailRun = await api('/tp/api/webscripts/WEB-002/execute', {
   method: 'POST',
   body: JSON.stringify({ baseUrl: 'http://127.0.0.1:4173' }),
 })
 expect(webFailRun.status === 200 && webFailRun.body.run.status === 'failed', `失败 Web 执行未失败：${JSON.stringify(webFailRun.body)}`)
-const webDefect = await api('/qa/api/defects', {
+const webDefect = await api('/tp/api/defects', {
   method: 'POST',
   body: JSON.stringify({ runId: webFailRun.body.run.id }),
 })
@@ -1352,7 +1352,7 @@ expect(
   `Web 缺陷复现步骤应包含失败步骤：${JSON.stringify(webDefectItem.steps)}`,
 )
 
-const webAsync = await api('/qa/api/webscripts/WEB-001/execute?async=1', {
+const webAsync = await api('/tp/api/webscripts/WEB-001/execute?async=1', {
   method: 'POST',
   body: JSON.stringify({ baseUrl: 'http://127.0.0.1:4173' }),
 })
@@ -1364,7 +1364,7 @@ expect(
 )
 
 /* ---------- F10：环境密钥、运行记录脱敏、并发上限 ---------- */
-const secretEnv = await api('/qa/api/environments', {
+const secretEnv = await api('/tp/api/environments', {
   method: 'POST',
   body: JSON.stringify({
     name: '密钥环境',
@@ -1381,7 +1381,7 @@ expect(
   secretVar && secretVar.value === '' && JSON.stringify(secretEnv.body.item).includes('sekret-123') === false,
   `密钥明文不应返回：${JSON.stringify(secretEnv.body.item)}`,
 )
-const maskedList = await api('/qa/api/environments')
+const maskedList = await api('/tp/api/environments')
 const maskedVar = maskedList.body.items
   .find((item) => item.id === 'ENV-002')
   .variables.find((item) => item.key === 'secretToken')
@@ -1391,12 +1391,12 @@ expect(
 )
 expect(credentials.get('TESTPILOT_ENV_002_SECRETTOKEN') === 'sekret-123', '密钥未写入 DSH 凭证')
 
-const duplicateEnv = await api('/qa/api/environments', { method: 'POST', body: JSON.stringify({ name: '密钥环境', baseUrl: 'http://127.0.0.1:4173' }) })
+const duplicateEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '密钥环境', baseUrl: 'http://127.0.0.1:4173' }) })
 expect(duplicateEnv.status === 422 && String(duplicateEnv.body.error).includes('同名'), `重名环境应 422：${JSON.stringify(duplicateEnv.body)}`)
-const duplicateRenameEnv = await api('/qa/api/environments/ENV-002', { method: 'PATCH', body: JSON.stringify({ name: '本地冒烟' }) })
+const duplicateRenameEnv = await api('/tp/api/environments/ENV-002', { method: 'PATCH', body: JSON.stringify({ name: '本地冒烟' }) })
 expect(duplicateRenameEnv.status === 422 && String(duplicateRenameEnv.body.error).includes('同名'), `重命名冲突应 422：${JSON.stringify(duplicateRenameEnv.body)}`)
 
-const secretRun = await api('/qa/api/execute', {
+const secretRun = await api('/tp/api/execute', {
   method: 'POST',
   body: JSON.stringify({
     environmentId: 'ENV-002',
@@ -1413,7 +1413,7 @@ expect(
   `密钥执行/脱敏错误：${JSON.stringify(secretRun.body.run)}`,
 )
 credentials.delete('TESTPILOT_ENV_002_SECRETTOKEN')
-const missingSecret = await api('/qa/api/execute', {
+const missingSecret = await api('/tp/api/execute', {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-002', url: 'http://127.0.0.1:4173/health' }),
 })
@@ -1426,13 +1426,13 @@ credentials.set('TESTPILOT_ENV_002_SECRETTOKEN', 'sekret-123')
 /* ---------- 接口请求体：PATCH 保存、调试执行与节点流请求步骤 ---------- */
 
 const definedBody = '{"username":"demo","password":"demo123"}'
-const bodyPatch = await api('/qa/api/interfaces/API-007', { method: 'PATCH', body: JSON.stringify({ body: definedBody }) })
+const bodyPatch = await api('/tp/api/interfaces/API-007', { method: 'PATCH', body: JSON.stringify({ body: definedBody }) })
 expect(bodyPatch.status === 200 && bodyPatch.body.item.body === definedBody, `接口请求体保存失败：${JSON.stringify(bodyPatch.body)}`)
-const bodyRead = await api('/qa/api/interfaces/API-007')
+const bodyRead = await api('/tp/api/interfaces/API-007')
 expect(bodyRead.body.item.body === definedBody, '接口请求体未持久化')
 
 const redactedBody = '{"username":"demo","password":"***"}'
-const bodyRun = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-007', environmentId: 'ENV-002' }) })
+const bodyRun = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-007', environmentId: 'ENV-002' }) })
 expect(
   bodyRun.body.run.status === 'passed' &&
     bodyRun.body.run.request.body === redactedBody &&
@@ -1444,11 +1444,11 @@ expect(
   `调试执行未携带接口请求体或未脱敏：${JSON.stringify(bodyRun.body.run)}`,
 )
 
-const bodyScenario = await api('/qa/api/scenarios', {
+const bodyScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '登录请求体节点流', steps: [{ kind: 'request', interfaceId: 'API-007', name: '登录' }] }),
 })
-const bodyScenarioRun = await api(`/qa/api/scenarios/${bodyScenario.body.item.id}/execute`, {
+const bodyScenarioRun = await api(`/tp/api/scenarios/${bodyScenario.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-002' }),
 })
@@ -1465,7 +1465,7 @@ expect(
 )
 
 const stepBodyOverride = '{"username":"demo","password":"demo123","note":"override"}'
-const overrideScenario = await api('/qa/api/scenarios', {
+const overrideScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '登录请求体步骤覆盖',
@@ -1476,7 +1476,7 @@ expect(
   overrideScenario.body.item.steps[0].body === stepBodyOverride,
   `节点流步骤请求体未保存：${JSON.stringify(overrideScenario.body.item)}`,
 )
-const overrideScenarioRun = await api(`/qa/api/scenarios/${overrideScenario.body.item.id}/execute`, {
+const overrideScenarioRun = await api(`/tp/api/scenarios/${overrideScenario.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-002' }),
 })
@@ -1489,7 +1489,7 @@ expect(
   `节点流步骤请求体未覆盖接口定义：${JSON.stringify(overrideScenarioRun.body.run)}`,
 )
 
-const congestionScenario = await api('/qa/api/scenarios', {
+const congestionScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '并发占位', steps: [{ nodeId: 'N1', name: '等待', waitMs: 1500, kind: 'wait' }] }),
 })
@@ -1497,7 +1497,7 @@ expect(congestionScenario.status === 200, `并发场景创建失败：${JSON.str
 const congestionRuns = []
 for (let index = 0; index < 4; index += 1) {
   congestionRuns.push(
-    await api(`/qa/api/scenarios/${congestionScenario.body.item.id}/execute?async=1`, {
+    await api(`/tp/api/scenarios/${congestionScenario.body.item.id}/execute?async=1`, {
       method: 'POST',
       body: JSON.stringify({ environmentId: 'ENV-001' }),
     }),
@@ -1510,26 +1510,26 @@ expect(
   `并发上限错误：${JSON.stringify(congestionRuns.map((item) => item.status))}`,
 )
 for (const item of congestionRuns.slice(0, 3)) {
-  await api(`/qa/api/runs/${item.body.run.id}/cancel`, { method: 'POST' })
+  await api(`/tp/api/runs/${item.body.run.id}/cancel`, { method: 'POST' })
 }
 for (const item of congestionRuns.slice(0, 3)) await pollRun(item.body.run.id)
 
 // v1.2：测试夹具 / 待澄清事项 / 测试套件 / 执行计划
-const fixture = await api('/qa/api/fixtures', {
+const fixture = await api('/tp/api/fixtures', {
   method: 'POST',
   body: JSON.stringify({ name: '登录前置', description: '复用于需要登录的节点流', before: '调用 /api/auth/login 获取 token', after: '退出登录' }),
 })
 expect(fixture.status === 201, `创建测试夹具失败：${JSON.stringify(fixture.body)}`)
-const fixturePatched = await api(`/qa/api/fixtures/${fixture.body.item.id}`, {
+const fixturePatched = await api(`/tp/api/fixtures/${fixture.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ description: '更新后的说明' }),
 })
 expect(fixturePatched.body.item.description === '更新后的说明', '测试夹具更新失败')
-const fixtureList = await api('/qa/api/fixtures')
+const fixtureList = await api('/tp/api/fixtures')
 expect(fixtureList.body.total === 1 && fixtureList.body.items[0].id === fixture.body.item.id, '测试夹具列表错误')
 
 // v1.2.5：测试夹具接入节点流执行
-const fixtureWithSteps = await api(`/qa/api/fixtures/${fixture.body.item.id}`, {
+const fixtureWithSteps = await api(`/tp/api/fixtures/${fixture.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({
     steps: [
@@ -1543,7 +1543,7 @@ expect(
   fixtureWithSteps.body.item.steps[0].nodeId === 'N1' && fixtureWithSteps.body.item.steps[1].nodeId === 'N2',
   '夹具步骤编号错误',
 )
-const fixtureScenario = await api('/qa/api/scenarios', {
+const fixtureScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '夹具 + 节点流冒烟',
@@ -1552,7 +1552,7 @@ const fixtureScenario = await api('/qa/api/scenarios', {
   }),
 })
 expect(fixtureScenario.status === 200 && fixtureScenario.body.item.fixtureId === fixture.body.item.id, `绑定夹具失败：${JSON.stringify(fixtureScenario.body)}`)
-const fixtureRun = await api(`/qa/api/scenarios/${fixtureScenario.body.item.id}/execute`, {
+const fixtureRun = await api(`/tp/api/scenarios/${fixtureScenario.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
@@ -1563,52 +1563,52 @@ expect(
     fixtureRun.body.run.steps[0].name.startsWith('夹具·'),
   `夹具步骤未参与执行：${JSON.stringify(fixtureRun.body.run.steps)}`,
 )
-const fixtureMissing = await api('/qa/api/scenarios', {
+const fixtureMissing = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '坏夹具', fixtureId: 'FIX-999', steps: [] }),
 })
 expect(fixtureMissing.status === 422, `不存在的夹具应 422：${JSON.stringify(fixtureMissing.body)}`)
 
 // v1.17：夹具删除（被节点流引用时保护，未引用可删除）
-const fixtureUnused = await api('/qa/api/fixtures', { method: 'POST', body: JSON.stringify({ name: '待删除夹具' }) })
-const fixtureBlocked = await api(`/qa/api/fixtures/${fixture.body.item.id}`, { method: 'DELETE' })
+const fixtureUnused = await api('/tp/api/fixtures', { method: 'POST', body: JSON.stringify({ name: '待删除夹具' }) })
+const fixtureBlocked = await api(`/tp/api/fixtures/${fixture.body.item.id}`, { method: 'DELETE' })
 expect(
   fixtureBlocked.status === 409 && String(fixtureBlocked.body.error).includes('正被节点流引用'),
   `被引用的夹具应 409：${JSON.stringify(fixtureBlocked.body)}`,
 )
-const fixtureDeleted = await api(`/qa/api/fixtures/${fixtureUnused.body.item.id}`, { method: 'DELETE' })
+const fixtureDeleted = await api(`/tp/api/fixtures/${fixtureUnused.body.item.id}`, { method: 'DELETE' })
 expect(fixtureDeleted.status === 200, `删除夹具失败：${JSON.stringify(fixtureDeleted.body)}`)
-const fixtureDeletedAgain = await api(`/qa/api/fixtures/${fixtureUnused.body.item.id}`, { method: 'DELETE' })
+const fixtureDeletedAgain = await api(`/tp/api/fixtures/${fixtureUnused.body.item.id}`, { method: 'DELETE' })
 expect(fixtureDeletedAgain.status === 404, `重复删除夹具应 404：${JSON.stringify(fixtureDeletedAgain.body)}`)
-const fixtureListAfterDelete = await api('/qa/api/fixtures')
+const fixtureListAfterDelete = await api('/tp/api/fixtures')
 expect(fixtureListAfterDelete.body.total === 1, '删除后夹具数量错误')
 
-const clarification = await api('/qa/api/clarifications', {
+const clarification = await api('/tp/api/clarifications', {
   method: 'POST',
   body: JSON.stringify({ moduleId: 'MOD-001', title: '密码错误次数上限？', detail: '需求未说明锁定策略' }),
 })
 expect(clarification.status === 201 && clarification.body.item.status === 'open', `创建待澄清失败：${JSON.stringify(clarification.body)}`)
-const clarList = await api('/qa/api/clarifications')
+const clarList = await api('/tp/api/clarifications')
 expect(clarList.body.counts.open === 1 && clarList.body.items.length === 1, '待澄清列表错误')
-const clarResolved = await api(`/qa/api/clarifications/${clarification.body.item.id}`, {
+const clarResolved = await api(`/tp/api/clarifications/${clarification.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ status: 'resolved' }),
 })
 expect(clarResolved.body.item.status === 'resolved', '待澄清关单失败')
-const clarMissingModule = await api('/qa/api/clarifications', {
+const clarMissingModule = await api('/tp/api/clarifications', {
   method: 'POST',
   body: JSON.stringify({ moduleId: 'MOD-999', title: '不存在的模块' }),
 })
 expect(clarMissingModule.status === 404, `待澄清模块校验错误：${JSON.stringify(clarMissingModule.body)}`)
 
-const suite = await api('/qa/api/suites', {
+const suite = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: '冒烟套件', description: '按顺序执行节点流', scenarioIds: [scenario.body.item.id] }),
 })
 expect(suite.status === 201 && suite.body.item.scenarioIds.length === 1, `创建测试套件失败：${JSON.stringify(suite.body)}`)
-const suiteNoEnv = await api(`/qa/api/suites/${suite.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const suiteNoEnv = await api(`/tp/api/suites/${suite.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
 expect(suiteNoEnv.status === 400, `套件缺环境应 400：${JSON.stringify(suiteNoEnv.body)}`)
-const suiteRun = await api(`/qa/api/suites/${suite.body.item.id}/run`, {
+const suiteRun = await api(`/tp/api/suites/${suite.body.item.id}/run`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
@@ -1617,14 +1617,14 @@ expect(
   `套件执行失败：${JSON.stringify(suiteRun.body)}`,
 )
 
-const plan = await api('/qa/api/plans', {
+const plan = await api('/tp/api/plans', {
   method: 'POST',
   body: JSON.stringify({ name: '每日冒烟', suiteId: suite.body.item.id, cron: '0 9 * * 1-5', enabled: false }),
 })
 expect(plan.status === 201 && plan.body.item.suiteId === suite.body.item.id, `创建执行计划失败：${JSON.stringify(plan.body)}`)
-const planNoEnv = await api(`/qa/api/plans/${plan.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const planNoEnv = await api(`/tp/api/plans/${plan.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
 expect(planNoEnv.status === 400, '计划缺环境应 400')
-const planRun = await api(`/qa/api/plans/${plan.body.item.id}/run`, {
+const planRun = await api(`/tp/api/plans/${plan.body.item.id}/run`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
@@ -1632,17 +1632,17 @@ expect(
   planRun.body.results.length === 1 && planRun.body.plan.lastRunId === planRun.body.results[0].runId,
   `计划执行失败：${JSON.stringify(planRun.body)}`,
 )
-const planEnableMissingEnv = await api(`/qa/api/plans/${plan.body.item.id}`, {
+const planEnableMissingEnv = await api(`/tp/api/plans/${plan.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ enabled: true }),
 })
 expect(planEnableMissingEnv.status === 422, `启用缺环境应 422：${JSON.stringify(planEnableMissingEnv.body)}`)
-const planBadCron = await api(`/qa/api/plans/${plan.body.item.id}`, {
+const planBadCron = await api(`/tp/api/plans/${plan.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ cron: 'bad cron' }),
 })
 expect(planBadCron.status === 422, `非法 cron 应 422：${JSON.stringify(planBadCron.body)}`)
-const planEnable = await api(`/qa/api/plans/${plan.body.item.id}`, {
+const planEnable = await api(`/tp/api/plans/${plan.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ enabled: true, environmentId: 'ENV-001' }),
 })
@@ -1650,22 +1650,22 @@ expect(
   planEnable.status === 200 && planEnable.body.item.enabled === true && typeof planEnable.body.item.nextRunAt === 'string',
   `启用计划失败：${JSON.stringify(planEnable.body)}`,
 )
-const planDisable = await api(`/qa/api/plans/${plan.body.item.id}`, {
+const planDisable = await api(`/tp/api/plans/${plan.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ enabled: false }),
 })
 expect(planDisable.body.item.nextRunAt === null, '停用计划后 nextRunAt 应为 null')
-const planList = await api('/qa/api/plans')
+const planList = await api('/tp/api/plans')
 expect(planList.body.items[0].nextRunAt === null, '停用计划不应有 nextRunAt')
-const planDisposable = await api('/qa/api/plans', {
+const planDisposable = await api('/tp/api/plans', {
   method: 'POST',
   body: JSON.stringify({ name: '待删除计划', suiteId: suite.body.item.id, environmentId: 'ENV-001', cron: '0 9 * * 1-5', enabled: false }),
 })
-const planDeleted = await api(`/qa/api/plans/${planDisposable.body.item.id}`, { method: 'DELETE' })
+const planDeleted = await api(`/tp/api/plans/${planDisposable.body.item.id}`, { method: 'DELETE' })
 expect(planDeleted.status === 200 && planDeleted.body.ok === true, `删除计划失败：${JSON.stringify(planDeleted.body)}`)
-const planDeleteAgain = await api(`/qa/api/plans/${planDisposable.body.item.id}`, { method: 'DELETE' })
+const planDeleteAgain = await api(`/tp/api/plans/${planDisposable.body.item.id}`, { method: 'DELETE' })
 expect(planDeleteAgain.status === 404, `重复删除计划应 404：${planDeleteAgain.status}`)
-const planAfterDelete = await api('/qa/api/plans')
+const planAfterDelete = await api('/tp/api/plans')
 expect(!planAfterDelete.body.items.some((entry) => entry.id === planDisposable.body.item.id), '删除后计划不应在计划列表中')
 const cronFrom = new Date(2026, 11, 3, 10, 0, 0)
 const cronNextAt = cronNext('0 9 * * 1-5', cronFrom)
@@ -1678,7 +1678,7 @@ expect(
   `cronNext 结果错误：${cronNextAt.toISOString()}`,
 )
 
-const overviewV12 = await api('/qa/api/overview')
+const overviewV12 = await api('/tp/api/overview')
 expect(
   overviewV12.body.counts.fixtures === 1 &&
     overviewV12.body.counts.suites === 1 &&
@@ -1696,16 +1696,16 @@ expect(
 )
 
 // v1.2.3：Web 测试套件（脚本批量执行）
-const webSuite = await api('/qa/api/suites', {
+const webSuite = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: 'Web 冒烟套件', kind: 'web', webScriptIds: ['WEB-001'] }),
 })
 expect(webSuite.status === 201 && webSuite.body.item.kind === 'web', `创建 Web 套件失败：${JSON.stringify(webSuite.body)}`)
-const webSuiteList = await api('/qa/api/suites?kind=web')
+const webSuiteList = await api('/tp/api/suites?kind=web')
 expect(webSuiteList.body.total === 1, '按 kind=web 过滤套件失败')
-const webSuiteNoEnv = await api(`/qa/api/suites/${webSuite.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const webSuiteNoEnv = await api(`/tp/api/suites/${webSuite.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
 expect(webSuiteNoEnv.status === 400, 'Web 套件缺环境应 400')
-const webSuiteRun = await api(`/qa/api/suites/${webSuite.body.item.id}/run`, {
+const webSuiteRun = await api(`/tp/api/suites/${webSuite.body.item.id}/run`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
@@ -1715,23 +1715,23 @@ expect(
     webSuiteRun.body.results[0].status === 'passed',
   `Web 套件执行失败：${JSON.stringify(webSuiteRun.body)}`,
 )
-const webSuiteEmpty = await api('/qa/api/suites', {
+const webSuiteEmpty = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: '空 Web 套件', kind: 'web' }),
 })
-const webSuiteEmptyRun = await api(`/qa/api/suites/${webSuiteEmpty.body.item.id}/run`, {
+const webSuiteEmptyRun = await api(`/tp/api/suites/${webSuiteEmpty.body.item.id}/run`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
 })
 expect(webSuiteEmptyRun.status === 422, `空 Web 套件应 422：${JSON.stringify(webSuiteEmptyRun.body)}`)
 
 // v1.9：执行计划支持绑定 Web 套件（立即执行走 webScriptIds，不再报「还没有节点流」）
-const webPlan = await api('/qa/api/plans', {
+const webPlan = await api('/tp/api/plans', {
   method: 'POST',
   body: JSON.stringify({ name: 'Web 回归计划', suiteId: webSuite.body.item.id, environmentId: 'ENV-001', cron: '0 9 * * 1-5', enabled: false }),
 })
 expect(webPlan.status === 201, `创建 Web 套件计划失败：${JSON.stringify(webPlan.body)}`)
-const webPlanRun = await api(`/qa/api/plans/${webPlan.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const webPlanRun = await api(`/tp/api/plans/${webPlan.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
 expect(
   webPlanRun.status === 200 &&
     webPlanRun.body.results.length === 1 &&
@@ -1768,7 +1768,7 @@ const postmanCollection = {
     },
   ],
 }
-const postmanImport = await api('/qa/api/interfaces/import', {
+const postmanImport = await api('/tp/api/interfaces/import', {
   method: 'POST',
   body: JSON.stringify({ content: JSON.stringify(postmanCollection) }),
 })
@@ -1781,19 +1781,19 @@ expect(
     postmanImport.body.items[0].params.some((param) => param.name === 'username' && param.in === 'body') &&
     postmanImport.body.items[1].path === '/api/reports/{report_id}' &&
     postmanImport.body.items[1].params.some((param) => param.name === 'report_id' && param.in === 'path') &&
-    postmanImport.body.items[0].headers.Authorization === 'Bearer {{QA_TOKEN}}' &&
+    postmanImport.body.items[0].headers.Authorization === 'Bearer {{TP_TOKEN}}' &&
     postmanImport.body.items[0].headers['Content-Type'] === 'application/json' &&
     !JSON.stringify(postmanImport.body).includes('super-secret-token') &&
     postmanImport.body.items[0].docSource && postmanImport.body.items[0].docSource.title === 'Postman Demo',
   `Postman 导入失败：${JSON.stringify(postmanImport.body)}`,
 )
-const postmanAgain = await api('/qa/api/interfaces/import', {
+const postmanAgain = await api('/tp/api/interfaces/import', {
   method: 'POST',
   body: JSON.stringify({ content: JSON.stringify(postmanCollection) }),
 })
 expect(postmanAgain.body.imported === 0 && postmanAgain.body.skippedExisting === 2, `Postman 重复导入应跳过：${JSON.stringify(postmanAgain.body)}`)
 
-// v1.17.0：导入保真度（参数必填/类型、顶层数组响应展开、鉴权头占位、qa_import_interfaces 工具）
+// v1.17.0：导入保真度（参数必填/类型、顶层数组响应展开、鉴权头占位、import_interfaces 工具）
 const fidelitySpec = {
   openapi: '3.0.3',
   info: { title: '保真度验证', version: '1.0.0' },
@@ -1834,10 +1834,10 @@ const fidelitySpec = {
     },
   },
 }
-const fidelityImport = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(fidelitySpec) }) })
+const fidelityImport = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(fidelitySpec) }) })
 const fidelityApi = fidelityImport.body.items && fidelityImport.body.items[0]
 expect(
-  fidelityImport.status === 200 && fidelityImport.body.imported === 1 && fidelityApi && fidelityApi.headers.Authorization === 'Bearer {{QA_TOKEN}}',
+  fidelityImport.status === 200 && fidelityImport.body.imported === 1 && fidelityApi && fidelityApi.headers.Authorization === 'Bearer {{TP_TOKEN}}',
   '导入落库未保留鉴权头：' + JSON.stringify(fidelityImport.body),
 )
 const traceParam = (fidelityApi.params || []).find((item) => item.name === 'X-Trace-Id')
@@ -1849,11 +1849,11 @@ expect(productParam && productParam.required === true && productParam.type === '
 expect(fidelityApi.responseFields.includes('id') && fidelityApi.responseFields.includes('amount'), '顶层数组响应字段未展开：' + JSON.stringify(fidelityApi.responseFields))
 expect(fidelityApi.docSource && fidelityApi.docSource.title === '保真度验证', '导入未写入来源文档：' + JSON.stringify(fidelityApi.docSource))
 expect(Array.isArray(fidelityApi.responseExamples) && fidelityApi.responseExamples.length === 1 && fidelityApi.responseExamples[0].includes('ord-1') && !fidelityApi.responseExamples[0].includes('should-be-masked'), '响应示例未收集或未脱敏：' + JSON.stringify(fidelityApi.responseExamples))
-const toolImport = await registeredTools.get('qa_import_interfaces').execute(
+const toolImport = await registeredTools.get('import_interfaces').execute(
   { content: JSON.stringify({ openapi: '3.0.0', info: { title: 'tool', version: '1' }, paths: { '/api/tool-imported': { get: { summary: '工具导入' } } } }) },
   undefined,
 )
-expect(toolImport.ok === true && toolImport.imported === 1 && toolImport.items[0].path === '/api/tool-imported', 'qa_import_interfaces 工具导入失败：' + JSON.stringify(toolImport))
+expect(toolImport.ok === true && toolImport.imported === 1 && toolImport.items[0].path === '/api/tool-imported', 'import_interfaces 工具导入失败：' + JSON.stringify(toolImport))
 
 // v1.18.0：multipart 文件上传与二进制响应（OpenAPI / Postman 保留表单字段，执行时文件取本机路径）
 const mediaSpec = {
@@ -1879,7 +1879,7 @@ const mediaSpec = {
     },
   },
 }
-const mediaImport = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(mediaSpec) }) })
+const mediaImport = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(mediaSpec) }) })
 const uploadApi = mediaImport.body.items && mediaImport.body.items[0]
 expect(
   mediaImport.status === 200 &&
@@ -1907,7 +1907,7 @@ const formCollection = {
     },
   }],
 }
-const formImport = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(formCollection) }) })
+const formImport = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(formCollection) }) })
 const formApi = formImport.body.items && formImport.body.items[0]
 expect(
   formImport.status === 200 &&
@@ -1920,7 +1920,7 @@ expect(
 )
 const uploadFile = join(artifactsDir, 'upload.png')
 writeFileSync(uploadFile, PNG_BYTES)
-const uploadRun = await api('/qa/api/execute', {
+const uploadRun = await api('/tp/api/execute', {
   method: 'POST',
   body: JSON.stringify({ interfaceId: uploadApi.id, url: mediaBase + '/echo', body: JSON.stringify({ file: uploadFile, note: 'hello' }) }),
 })
@@ -1931,8 +1931,8 @@ expect(
     uploadRun.body.result.bodyPreview.includes('"note":"hello"'),
   'multipart 文件上传执行失败：' + JSON.stringify(uploadRun.body.result),
 )
-const binaryApi = await api('/qa/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '下载图片', method: 'GET', path: '/binary.png' }) })
-const binaryRun = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: binaryApi.body.item.id, url: mediaBase + '/binary.png' }) })
+const binaryApi = await api('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '下载图片', method: 'GET', path: '/binary.png' }) })
+const binaryRun = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: binaryApi.body.item.id, url: mediaBase + '/binary.png' }) })
 expect(
   binaryRun.status === 200 &&
     binaryRun.body.run.status === 'passed' &&
@@ -1940,7 +1940,7 @@ expect(
     binaryRun.body.run.artifacts.includes('response.bin'),
   '二进制响应未保存为运行产物：' + JSON.stringify(binaryRun.body),
 )
-const binaryArtifact = await fetch(`${base}/qa/api/artifacts/${binaryRun.body.run.id}/response.bin?token=${encodeURIComponent(token)}`)
+const binaryArtifact = await fetch(`${base}/tp/api/artifacts/${binaryRun.body.run.id}/response.bin?token=${encodeURIComponent(token)}`)
 const binaryBytes = Buffer.from(await binaryArtifact.arrayBuffer())
 expect(
   binaryArtifact.status === 200 &&
@@ -1950,7 +1950,7 @@ expect(
 )
 
 // #122 运行产物根目录：环境变量最高优先、只允许工作区内路径、运行记录固化实际目录。
-const runsConfig = await api('/qa/api/runs/config')
+const runsConfig = await api('/tp/api/runs/config')
 expect(
   runsConfig.status === 200 &&
     runsConfig.body.config.artifactsDir === '' &&
@@ -1958,22 +1958,22 @@ expect(
     runsConfig.body.effective.root === artifactsDir,
   '运行产物根目录解析异常：' + JSON.stringify(runsConfig.body),
 )
-const outsideRunsConfig = await api('/qa/api/runs/config', {
+const outsideRunsConfig = await api('/tp/api/runs/config', {
   method: 'PATCH',
-  body: JSON.stringify({ artifactsDir: join(tmpdir(), 'dsh-qa-smoke-outside-artifacts') }),
+  body: JSON.stringify({ artifactsDir: join(tmpdir(), 'dsh-tp-smoke-outside-artifacts') }),
 })
 expect(
   outsideRunsConfig.status === 422 && String(outsideRunsConfig.body.error || '').includes('工作区内'),
   '工作区外的产物根目录未被拦截：' + JSON.stringify(outsideRunsConfig.body),
 )
-const relativeRunsConfig = await api('/qa/api/runs/config', { method: 'PATCH', body: JSON.stringify({ artifactsDir: 'artifacts' }) })
+const relativeRunsConfig = await api('/tp/api/runs/config', { method: 'PATCH', body: JSON.stringify({ artifactsDir: 'artifacts' }) })
 expect(
   relativeRunsConfig.status === 200 && relativeRunsConfig.body.config.artifactsDir === 'artifacts',
   '工作区内相对路径未被接受：' + JSON.stringify(relativeRunsConfig.body),
 )
-const restoredRunsConfig = await api('/qa/api/runs/config', { method: 'PATCH', body: JSON.stringify({ artifactsDir: '' }) })
+const restoredRunsConfig = await api('/tp/api/runs/config', { method: 'PATCH', body: JSON.stringify({ artifactsDir: '' }) })
 expect(restoredRunsConfig.status === 200 && restoredRunsConfig.body.config.artifactsDir === '', '产物根目录未能恢复默认')
-const runArtifacts = await api(`/qa/api/runs/${binaryRun.body.run.id}/artifacts`)
+const runArtifacts = await api(`/tp/api/runs/${binaryRun.body.run.id}/artifacts`)
 expect(
   runArtifacts.status === 200 &&
     runArtifacts.body.exists === true &&
@@ -1986,49 +1986,49 @@ expect(
   binaryRun.body.run.artifactsDir === artifactsDir,
   '运行记录没有固化产物根目录：' + JSON.stringify(binaryRun.body.run.artifactsDir),
 )
-const pinnedDownload = await fetch(`${base}/qa/api/artifacts/${binaryRun.body.run.id}/response.bin?token=${encodeURIComponent(token)}`)
+const pinnedDownload = await fetch(`${base}/tp/api/artifacts/${binaryRun.body.run.id}/response.bin?token=${encodeURIComponent(token)}`)
 expect(pinnedDownload.status === 200, '固化目录下的证据下载失败')
 console.log(`- v1.20: 产物根目录=${runsConfig.body.effective.source} 工作区外=422 记录固化=${runArtifacts.body.pinned ? 'ok' : 'missing'}`)
 
 // #124 删除业务规则与接口：只删实体、引用中的接口返回 409、跨工作区拒绝。
-const tempRule = await api('/qa/api/business-rules', {
+const tempRule = await api('/tp/api/business-rules', {
   method: 'POST',
   body: JSON.stringify({ moduleId: 'MOD-001', title: '待删除的业务规则', content: '仅用于校验删除链路' }),
 })
-const tempRuleDel = await api(`/qa/api/business-rules/${encodeURIComponent(tempRule.body.item.id)}`, { method: 'DELETE' })
+const tempRuleDel = await api(`/tp/api/business-rules/${encodeURIComponent(tempRule.body.item.id)}`, { method: 'DELETE' })
 expect(tempRuleDel.status === 200 && tempRuleDel.body.ok === true, '删除业务规则失败：' + JSON.stringify(tempRuleDel.body))
-const tempRuleDelAgain = await api(`/qa/api/business-rules/${encodeURIComponent(tempRule.body.item.id)}`, { method: 'DELETE' })
+const tempRuleDelAgain = await api(`/tp/api/business-rules/${encodeURIComponent(tempRule.body.item.id)}`, { method: 'DELETE' })
 expect(tempRuleDelAgain.status === 404, '重复删除业务规则应返回 404')
-const aliasRule = await api('/qa/api/business-rules', {
+const aliasRule = await api('/tp/api/business-rules', {
   method: 'POST',
-  body: JSON.stringify({ title: '别名接口删除的规则', content: '验证 /qa/api/rules 别名' }),
+  body: JSON.stringify({ title: '别名接口删除的规则', content: '验证 /tp/api/rules 别名' }),
 })
-const aliasRuleDel = await api(`/qa/api/rules/${encodeURIComponent(aliasRule.body.item.id)}`, { method: 'DELETE' })
-expect(aliasRuleDel.status === 200, 'DELETE /qa/api/rules/<id> 别名不可用：' + JSON.stringify(aliasRuleDel.body))
-const crossRuleDel = await api(`/qa/api/business-rules/${encodeURIComponent(aliasRule.body.item.id)}`, {
+const aliasRuleDel = await api(`/tp/api/rules/${encodeURIComponent(aliasRule.body.item.id)}`, { method: 'DELETE' })
+expect(aliasRuleDel.status === 200, 'DELETE /tp/api/rules/<id> 别名不可用：' + JSON.stringify(aliasRuleDel.body))
+const crossRuleDel = await api(`/tp/api/business-rules/${encodeURIComponent(aliasRule.body.item.id)}`, {
   method: 'DELETE',
-  headers: { 'x-qa-workspace': 'WS-SMOKE-OTHER' },
+  headers: { 'x-tp-workspace': 'WS-SMOKE-OTHER' },
 })
 expect(crossRuleDel.status === 404, '跨工作区删除业务规则应被拒绝')
-const delInterface = await api('/qa/api/interfaces', {
+const delInterface = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({ name: '待删除接口', method: 'GET', path: '/api/to-delete' }),
 })
 const delInterfaceId = delInterface.body.item.id
-const referencingCase = await api('/qa/api/cases', {
+const referencingCase = await api('/tp/api/cases', {
   method: 'POST',
   body: JSON.stringify({ title: '引用待删除接口的用例', interfaceId: delInterfaceId, priority: 'P2' }),
 })
-const blockedInterfaceDel = await api(`/qa/api/interfaces/${encodeURIComponent(delInterfaceId)}`, { method: 'DELETE' })
+const blockedInterfaceDel = await api(`/tp/api/interfaces/${encodeURIComponent(delInterfaceId)}`, { method: 'DELETE' })
 expect(
   blockedInterfaceDel.status === 409 && String(blockedInterfaceDel.body.error || '').includes('条用例引用'),
   '被用例引用的接口未返回 409：' + JSON.stringify(blockedInterfaceDel.body),
 )
-const caseDel = await api(`/qa/api/cases/${encodeURIComponent(referencingCase.body.item.id)}`, { method: 'DELETE' })
+const caseDel = await api(`/tp/api/cases/${encodeURIComponent(referencingCase.body.item.id)}`, { method: 'DELETE' })
 expect(caseDel.status === 200, '删除引用用例失败')
-const interfaceDel = await api(`/qa/api/interfaces/${encodeURIComponent(delInterfaceId)}`, { method: 'DELETE' })
+const interfaceDel = await api(`/tp/api/interfaces/${encodeURIComponent(delInterfaceId)}`, { method: 'DELETE' })
 expect(interfaceDel.status === 200 && interfaceDel.body.ok === true, '删除接口失败：' + JSON.stringify(interfaceDel.body))
-const interfaceDelAgain = await api(`/qa/api/interfaces/${encodeURIComponent(delInterfaceId)}`, { method: 'DELETE' })
+const interfaceDelAgain = await api(`/tp/api/interfaces/${encodeURIComponent(delInterfaceId)}`, { method: 'DELETE' })
 expect(interfaceDelAgain.status === 404, '重复删除接口应返回 404')
 console.log('- v1.22: 删规则=ok 别名=ok 接口被引用=409 删接口=ok 跨工作区=404')
 
@@ -2036,14 +2036,14 @@ console.log('- v1.22: 删规则=ok 别名=ok 接口被引用=409 删接口=ok �
 const concurrentYaml = (tag) => `openapi: 3.0.0
 info: { title: 并发导入 ${tag}, version: '1.0' }
 paths:
-  /qa/api/concurrent-${tag}:
+  /tp/api/concurrent-${tag}:
     get: { summary: 并发导入 ${tag} }
 `
 projectWriteDelayMs = 25
 const [concurrentA, concurrentB, concurrentC] = await Promise.all([
-  api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: concurrentYaml('a') }) }),
-  api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: concurrentYaml('b') }) }),
-  api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: concurrentYaml('c') }) }),
+  api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: concurrentYaml('a') }) }),
+  api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: concurrentYaml('b') }) }),
+  api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: concurrentYaml('c') }) }),
 ])
 for (const [label, result] of [['A', concurrentA], ['B', concurrentB], ['C', concurrentC]]) {
   expect(result.status === 200 && result.body.imported === 1, `并发导入 ${label} 应新增 1 个接口：${JSON.stringify(result.body)}`)
@@ -2052,14 +2052,14 @@ const concurrentIds = [concurrentA, concurrentB, concurrentC].map((result) => re
 expect(new Set(concurrentIds).size === 3, `并发导入拿到重复编号：${concurrentIds.join(',')}`)
 const concurrentRecords = [concurrentA, concurrentB, concurrentC].map((result) => result.body.record.id)
 expect(new Set(concurrentRecords).size === 3, `并发导入记录编号重复：${concurrentRecords.join(',')}`)
-const afterConcurrent = await api('/qa/api/interfaces?limit=100')
-const concurrentPaths = ['/qa/api/concurrent-a', '/qa/api/concurrent-b', '/qa/api/concurrent-c']
+const afterConcurrent = await api('/tp/api/interfaces?limit=100')
+const concurrentPaths = ['/tp/api/concurrent-a', '/tp/api/concurrent-b', '/tp/api/concurrent-c']
 const concurrentRows = afterConcurrent.body.items.filter((item) => concurrentPaths.includes(item.path))
 expect(concurrentRows.length === 3, `并发导入后应有 3 份定义，实际 ${concurrentRows.length}`)
 const allInterfaceIds = afterConcurrent.body.items.map((item) => item.id)
 expect(new Set(allInterfaceIds).size === allInterfaceIds.length, '接口列表存在重复编号')
 for (const row of concurrentRows) {
-  const removed = await api(`/qa/api/interfaces/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
+  const removed = await api(`/tp/api/interfaces/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
   expect(removed.status === 200, `清理并发导入接口失败：${row.id}`)
 }
 projectWriteDelayMs = 0
@@ -2067,21 +2067,21 @@ console.log('- v1.25: 并发导入编号唯一=ok 三份定义都在=ok')
 
 // #126 跨进程计数器回滚：伪装成另一个宿主持有旧计数器副本（内存计数与共享序号文件同时回到 1），
 // 分配时必须按表里已有的最大编号顺延，不能复用 API-0xx 覆盖别人的记录。
-const interfacesBefore = await api('/qa/api/interfaces?limit=100')
+const interfacesBefore = await api('/tp/api/interfaces?limit=100')
 const maxApiNumber = interfacesBefore.body.items.reduce((max, item) => {
   const value = Number(String(item.id).split('-')[1])
   return Number.isFinite(value) && value > max ? value : max
 }, 0)
 staleCounterOnce = true
 mkdirSync(artifactsDir, { recursive: true })
-writeFileSync(process.env.QA_COUNTER_FILE, JSON.stringify({ api: 1 }), 'utf8')
-const rollbackImport = await api('/qa/api/interfaces/import', {
+writeFileSync(process.env.TP_COUNTER_FILE, JSON.stringify({ api: 1 }), 'utf8')
+const rollbackImport = await api('/tp/api/interfaces/import', {
   method: 'POST',
   body: JSON.stringify({
     content: `openapi: 3.0.0
 info: { title: 序号回滚, version: '1.0' }
 paths:
-  /qa/api/counter-rollback:
+  /tp/api/counter-rollback:
     get: { summary: 序号回滚 }
 `,
   }),
@@ -2094,9 +2094,9 @@ expect(
   !interfacesBefore.body.items.some((item) => item.id === rollbackId),
   `顺延后的编号仍与已有记录冲突：${rollbackId}`,
 )
-const counterAfterRollback = JSON.parse(readFileSync(process.env.QA_COUNTER_FILE, 'utf8'))
+const counterAfterRollback = JSON.parse(readFileSync(process.env.TP_COUNTER_FILE, 'utf8'))
 expect(counterAfterRollback.api === rollbackNumber, `共享序号文件未推进到分配值：${JSON.stringify(counterAfterRollback)}`)
-const rollbackRemoved = await api(`/qa/api/interfaces/${encodeURIComponent(rollbackId)}`, { method: 'DELETE' })
+const rollbackRemoved = await api(`/tp/api/interfaces/${encodeURIComponent(rollbackId)}`, { method: 'DELETE' })
 expect(rollbackRemoved.status === 200, `清理序号回滚接口失败：${rollbackId}`)
 console.log('- v1.26: 计数器回滚顺延=ok 编号不覆盖=ok')
 
@@ -2112,7 +2112,7 @@ expect(
     presetPatch.includes("name: '@deepseek-ai/dsh-tool-web'"),
   'cordis.patch.yml 未声明完整的 test-mode preset',
 )
-const health2 = await api('/qa/api/health')
+const health2 = await api('/tp/api/health')
 expect(
   health2.body.version === packageVersion &&
     health2.body.tools.count === 48 &&
@@ -2133,22 +2133,22 @@ expect(
 expect(health2.body.activeRuns === 0, `health.activeRuns 应为 0，实际 ${health2.body.activeRuns}`)
 
 // #123 数据维护：删除导入记录与生成记录，只删记录不动资产。
-const deletedImport = await api(`/qa/api/imports/${encodeURIComponent(again.body.record.id)}`, { method: 'DELETE' })
+const deletedImport = await api(`/tp/api/imports/${encodeURIComponent(again.body.record.id)}`, { method: 'DELETE' })
 expect(deletedImport.status === 200 && deletedImport.body.ok === true, '删除导入记录失败：' + JSON.stringify(deletedImport.body))
-const importListAfterDelete = await api('/qa/api/imports?limit=50')
+const importListAfterDelete = await api('/tp/api/imports?limit=50')
 expect(
   !(importListAfterDelete.body.items ?? []).some((item) => item.id === again.body.record.id),
   '删除后导入记录仍在列表里',
 )
-const missingImportDelete = await api('/qa/api/imports/IMP-NOT-EXIST', { method: 'DELETE' })
+const missingImportDelete = await api('/tp/api/imports/IMP-NOT-EXIST', { method: 'DELETE' })
 expect(missingImportDelete.status === 404, '删除不存在的导入记录应返回 404：' + JSON.stringify(missingImportDelete.body))
-const sessionHeader = { 'x-qa-session': 'SMOKE-DELETE-SESSION' }
-const generatedRule = await api('/qa/api/business-rules', {
+const sessionHeader = { 'x-tp-session': 'SMOKE-DELETE-SESSION' }
+const generatedRule = await api('/tp/api/business-rules', {
   method: 'POST',
   headers: sessionHeader,
   body: JSON.stringify({ moduleId: 'MOD-001', title: '删除记录用规则', content: '仅用于校验删除链路' }),
 })
-const generationLatest = await api('/qa/api/generations/latest', { headers: sessionHeader })
+const generationLatest = await api('/tp/api/generations/latest', { headers: sessionHeader })
 expect(
   generationLatest.status === 200 &&
     generationLatest.body.record &&
@@ -2156,21 +2156,21 @@ expect(
   '生成记录未登记：' + JSON.stringify(generationLatest.body),
 )
 const generationId = generationLatest.body.record.id
-const deletedGeneration = await api(`/qa/api/generations/${encodeURIComponent(generationId)}`, { method: 'DELETE' })
+const deletedGeneration = await api(`/tp/api/generations/${encodeURIComponent(generationId)}`, { method: 'DELETE' })
 expect(deletedGeneration.status === 200 && deletedGeneration.body.ok === true, '删除生成记录失败：' + JSON.stringify(deletedGeneration.body))
-const generationAfterDelete = await api('/qa/api/generations/latest', { headers: sessionHeader })
+const generationAfterDelete = await api('/tp/api/generations/latest', { headers: sessionHeader })
 expect(
   !generationAfterDelete.body.record || generationAfterDelete.body.record.id !== generationId,
   '删除后生成记录仍被读取到',
 )
-const rulesAfterDelete = await api('/qa/api/business-rules?limit=100')
+const rulesAfterDelete = await api('/tp/api/business-rules?limit=100')
 expect(
   (rulesAfterDelete.body.items ?? []).some((item) => item.id === generatedRule.body.item.id),
   '删除生成记录不应删掉已生成资产',
 )
-const crossWorkspaceDelete = await api(`/qa/api/imports/${encodeURIComponent(again.body.record.id)}`, {
+const crossWorkspaceDelete = await api(`/tp/api/imports/${encodeURIComponent(again.body.record.id)}`, {
   method: 'DELETE',
-  headers: { 'x-qa-workspace': 'WS-SMOKE-OTHER' },
+  headers: { 'x-tp-workspace': 'WS-SMOKE-OTHER' },
 })
 expect(crossWorkspaceDelete.status === 404, '跨工作区删除应被拒绝：' + JSON.stringify(crossWorkspaceDelete.body))
 console.log('- v1.21: 删除导入记录=ok 删除生成记录=ok 跨工作区=404')
@@ -2222,7 +2222,7 @@ function makeDocx(paragraphs) {
 }
 
 // v1.3：项目设置与数据（备份 / 恢复）
-const backup = await api('/qa/api/backup')
+const backup = await api('/tp/api/backup')
 expect(
   backup.status === 200 &&
     backup.body.formatVersion === 1 &&
@@ -2231,19 +2231,19 @@ expect(
   `备份导出异常：${JSON.stringify(backup.body).slice(0, 200)}`,
 )
 const docsBefore = Object.keys(backup.body.tables.docs).length
-const extraDoc = await api('/qa/api/docs', { method: 'POST', body: JSON.stringify({ title: '备份恢复测试文档' }) })
+const extraDoc = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '备份恢复测试文档' }) })
 expect(extraDoc.status === 201, '备份前新增文档失败')
-const badConfirm = await api('/qa/api/backup/restore', {
+const badConfirm = await api('/tp/api/backup/restore', {
   method: 'POST',
   body: JSON.stringify({ backup: backup.body, confirm: 'nope' }),
 })
 expect(badConfirm.status === 400, `错误确认口令应 400，实际 ${badConfirm.status}`)
-const unknownTable = await api('/qa/api/backup/restore', {
+const unknownTable = await api('/tp/api/backup/restore', {
   method: 'POST',
   body: JSON.stringify({ backup: { tables: { not_a_table: {} } }, confirm: 'RESTORE' }),
 })
 expect(unknownTable.status === 422, `未知表应 422，实际 ${unknownTable.status}`)
-const badRecordBackup = await api('/qa/api/backup/restore', {
+const badRecordBackup = await api('/tp/api/backup/restore', {
   method: 'POST',
   body: JSON.stringify({
     backup: {
@@ -2257,12 +2257,12 @@ const badRecordBackup = await api('/qa/api/backup/restore', {
   }),
 })
 expect(badRecordBackup.status === 422, `非法记录备份应 422 拒绝，实际 ${badRecordBackup.status}`)
-const docsStillIntact = await api('/qa/api/docs')
+const docsStillIntact = await api('/tp/api/docs')
 expect(
   docsStillIntact.body.items.some((item) => item.id === extraDoc.body.item.id),
   '校验失败不应删除现有数据',
 )
-const restored = await api('/qa/api/backup/restore', {
+const restored = await api('/tp/api/backup/restore', {
   method: 'POST',
   body: JSON.stringify({ backup: backup.body, confirm: 'RESTORE' }),
 })
@@ -2273,14 +2273,14 @@ expect(
     restored.body.snapshotName.startsWith('snapshot-'),
   `恢复失败或缺少快照：${JSON.stringify(restored.body).slice(0, 200)}`,
 )
-const snapRes = await fetch(`${base}${restored.body.snapshotDownloadUrl}`, { headers: { 'x-qa-token': token } })
+const snapRes = await fetch(`${base}${restored.body.snapshotDownloadUrl}`, { headers: { 'x-tp-token': token } })
 expect(snapRes.status === 200, `恢复前快照应可下载，实际 ${snapRes.status}`)
 const snapJson = await snapRes.json()
 expect(
   snapJson.tables?.docs && Object.keys(snapJson.tables.docs).some((k) => k === extraDoc.body.item.id),
   '恢复前快照应保留操作前新增文档',
 )
-const docsAfterRestore = await api('/qa/api/docs')
+const docsAfterRestore = await api('/tp/api/docs')
 expect(
   docsAfterRestore.body.items.length === docsBefore &&
     !docsAfterRestore.body.items.some((item) => item.id === extraDoc.body.item.id),
@@ -2289,13 +2289,13 @@ expect(
 console.log(`- v1.3: 备份表=${Object.keys(backup.body.tables).length} 恢复后文档=${docsAfterRestore.body.items.length}`)
 
 // v1.3：知识库文档导入（txt / docx / 非法 docx）
-const txtImport = await api('/qa/api/docs/import', {
+const txtImport = await api('/tp/api/docs/import', {
   method: 'POST',
   body: JSON.stringify({ fileName: '登录需求说明.txt', base64: Buffer.from('登录支持账号密码与短信验证码。').toString('base64') }),
 })
 expect(txtImport.status === 201 && txtImport.body.item.format === 'txt' && txtImport.body.item.title === '登录需求说明', `txt 导入失败：${JSON.stringify(txtImport.body)}`)
 expect(txtImport.body.item.source === 'file', '导入文档 source 应为 file')
-const docxImport = await api('/qa/api/docs/import', {
+const docxImport = await api('/tp/api/docs/import', {
   method: 'POST',
   body: JSON.stringify({ fileName: '电商需求.docx', base64: makeDocx(['账号认证', '支持注册、登录、找回密码。']).toString('base64') }),
 })
@@ -2303,12 +2303,12 @@ expect(
   docxImport.status === 201 && docxImport.body.item.format === 'docx' && docxImport.body.item.content.includes('账号认证') && docxImport.body.item.content.includes('找回密码'),
   `docx 导入失败：${JSON.stringify(docxImport.body).slice(0, 200)}`,
 )
-const badDocx = await api('/qa/api/docs/import', {
+const badDocx = await api('/tp/api/docs/import', {
   method: 'POST',
   body: JSON.stringify({ fileName: 'broken.docx', base64: Buffer.from('not-a-zip').toString('base64') }),
 })
 expect(badDocx.status === 422 && String(badDocx.body.error ?? '').includes('DOCX'), `非法 docx 应 422：${JSON.stringify(badDocx.body)}`)
-const dupImport = await api('/qa/api/docs/import', {
+const dupImport = await api('/tp/api/docs/import', {
   method: 'POST',
   body: JSON.stringify({ fileName: '登录需求说明.txt', base64: Buffer.from('登录支持账号密码与短信验证码。').toString('base64') }),
 })
@@ -2316,7 +2316,7 @@ expect(
   dupImport.status === 409 && String(dupImport.body.error ?? '').includes(txtImport.body.item.id),
   `重复导入应 409 并指出已有文档：${JSON.stringify(dupImport.body)}`,
 )
-const badExtImport = await api('/qa/api/docs/import', {
+const badExtImport = await api('/tp/api/docs/import', {
   method: 'POST',
   body: JSON.stringify({ fileName: 'payload.exe', base64: Buffer.from('MZ').toString('base64') }),
 })
@@ -2324,19 +2324,19 @@ expect(
   badExtImport.status === 422 && String(badExtImport.body.error ?? '').includes('不支持的文件格式'),
   `非法扩展名应 422：${JSON.stringify(badExtImport.body)}`,
 )
-const delReferencedDoc = await api(`/qa/api/docs/${doc.body.item.id}`, { method: 'DELETE' })
+const delReferencedDoc = await api(`/tp/api/docs/${doc.body.item.id}`, { method: 'DELETE' })
 expect(
   delReferencedDoc.status === 409 && String(delReferencedDoc.body.error ?? '').includes('测试点引用'),
   `被测试点引用的文档删除应 409：${JSON.stringify(delReferencedDoc.body)}`,
 )
-const delDocx = await api(`/qa/api/docs/${docxImport.body.item.id}`, { method: 'DELETE' })
+const delDocx = await api(`/tp/api/docs/${docxImport.body.item.id}`, { method: 'DELETE' })
 expect(delDocx.status === 200, `未被引用的文档应可删除：${JSON.stringify(delDocx.body)}`)
-const delDocxAgain = await api(`/qa/api/docs/${docxImport.body.item.id}`, { method: 'DELETE' })
+const delDocxAgain = await api(`/tp/api/docs/${docxImport.body.item.id}`, { method: 'DELETE' })
 expect(delDocxAgain.status === 404, `重复删除文档应 404：${JSON.stringify(delDocxAgain.body)}`)
 console.log(`- v1.3: 文档导入 txt=${txtImport.body.item.id} docx=${docxImport.body.item.id} 重复导入/非法格式/引用拦截/删除=ok`)
 
 // v1.3 & #155：数据驱动异步执行（202 + 逐行进度 + 轮询终态）
-const dataDriven = await api('/qa/api/execute/data-driven', {
+const dataDriven = await api('/tp/api/execute/data-driven', {
   method: 'POST',
   body: JSON.stringify({
     interfaceId: 'API-001',
@@ -2350,7 +2350,7 @@ expect(
 )
 let dataDrivenRun
 for (let i = 0; i < 30; i++) {
-  const polled = await api(`/qa/api/runs/${dataDriven.body.runId}`)
+  const polled = await api(`/tp/api/runs/${dataDriven.body.runId}`)
   dataDrivenRun = polled.body.item
   if (dataDrivenRun && dataDrivenRun.status !== 'queued' && dataDrivenRun.status !== 'running') break
   await new Promise((r) => setTimeout(r, 50))
@@ -2363,7 +2363,7 @@ expect(
     dataDrivenRun.steps[1].index === 1,
   `数据驱动异步结果异常：${JSON.stringify(dataDrivenRun)}`,
 )
-const dataDrivenEmpty = await api('/qa/api/execute/data-driven', {
+const dataDrivenEmpty = await api('/tp/api/execute/data-driven', {
   method: 'POST',
   body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001', dataRows: [] }),
 })
@@ -2379,23 +2379,23 @@ execFileSync('sqlite3', [
 const notSqliteFile = join(tmpdir(), `testpilot-smoke-not-sqlite-${Date.now()}.bin`)
 writeFileSync(notSqliteFile, 'this is not a sqlite database file, just some text content for the smoke test.')
 
-const dbCreated = await api('/qa/api/db/connections', {
+const dbCreated = await api('/tp/api/db/connections', {
   method: 'POST',
   body: JSON.stringify({ name: '冒烟数据库', path: sqliteFile, note: 'smoke' }),
 })
 expect(dbCreated.status === 201 && dbCreated.body.item.id === 'DB-001', `数据库连接创建失败：${JSON.stringify(dbCreated.body).slice(0, 200)}`)
-const dbList = await api('/qa/api/db/connections')
+const dbList = await api('/tp/api/db/connections')
 expect(dbList.body.items.length === 1 && dbList.body.items[0].path === sqliteFile, '数据库连接列表异常')
-const dbRenamed = await api('/qa/api/db/connections/DB-001', {
+const dbRenamed = await api('/tp/api/db/connections/DB-001', {
   method: 'PATCH',
   body: JSON.stringify({ name: '冒烟数据库（改名）' }),
 })
 expect(dbRenamed.status === 200 && dbRenamed.body.item.name === '冒烟数据库（改名）', `数据库连接改名未生效：${JSON.stringify(dbRenamed.body).slice(0, 200)}`)
-const dbRenameEmpty = await api('/qa/api/db/connections/DB-001', { method: 'PATCH', body: JSON.stringify({ name: '' }) })
+const dbRenameEmpty = await api('/tp/api/db/connections/DB-001', { method: 'PATCH', body: JSON.stringify({ name: '' }) })
 expect(dbRenameEmpty.status === 422, `数据库连接空别名应 422，实际 ${dbRenameEmpty.status}`)
-const dbListRenamed = await api('/qa/api/db/connections')
+const dbListRenamed = await api('/tp/api/db/connections')
 expect(dbListRenamed.body.items[0].name === '冒烟数据库（改名）', '数据库连接改名后列表未更新')
-const dbMapped = await api('/qa/api/db/connections/DB-001', {
+const dbMapped = await api('/tp/api/db/connections/DB-001', {
   method: 'PATCH',
   body: JSON.stringify({ fieldMappings: [{ table: 'users', column: 'name', businessName: '用户名', description: '冒烟字段映射', updatedAt: '2026-01-01T00:00:00.000Z' }] }),
 })
@@ -2403,41 +2403,41 @@ expect(
   dbMapped.status === 200 && dbMapped.body.item.fieldMappings?.length === 1 && dbMapped.body.item.fieldMappings[0].businessName === '用户名',
   `数据库字段映射保存失败：${JSON.stringify(dbMapped.body).slice(0, 200)}`,
 )
-const dbMappingEmpty = await api('/qa/api/db/connections/DB-001', {
+const dbMappingEmpty = await api('/tp/api/db/connections/DB-001', {
   method: 'PATCH',
   body: JSON.stringify({ fieldMappings: [{ table: 'users', column: 'name', businessName: '' }] }),
 })
 expect(dbMappingEmpty.status === 422, `空业务字段名应 422，实际 ${dbMappingEmpty.status}`)
-const dbListMapped = await api('/qa/api/db/connections')
+const dbListMapped = await api('/tp/api/db/connections')
 expect(dbListMapped.body.items[0].fieldMappings?.length === 1, '数据库字段映射未随连接列表返回')
-const dbTables = await api('/qa/api/db/connections/DB-001/tables')
+const dbTables = await api('/tp/api/db/connections/DB-001/tables')
 expect(
   dbTables.status === 200 && dbTables.body.tables.some((t) => t.name === 'users') && dbTables.body.tables.some((t) => t.name === 'orders'),
   `表清单异常：${JSON.stringify(dbTables.body).slice(0, 200)}`,
 )
-const dbTable = await api('/qa/api/db/connections/DB-001/tables/users')
+const dbTable = await api('/tp/api/db/connections/DB-001/tables/users')
 expect(dbTable.status === 200 && dbTable.body.columns.length === 3 && dbTable.body.rows.length === 2 && dbTable.body.rowCount === 2, '表结构/示例数据异常')
-const dbQuery = await api('/qa/api/db/query', {
+const dbQuery = await api('/tp/api/db/query', {
   method: 'POST',
   body: JSON.stringify({ connectionId: 'DB-001', sql: 'SELECT name, role FROM users ORDER BY id', limit: 10 }),
 })
 expect(dbQuery.status === 200 && dbQuery.body.rows.length === 2 && dbQuery.body.rows[0].name === 'alice', `SQL 查询异常：${JSON.stringify(dbQuery.body).slice(0, 200)}`)
-const dbWrite = await api('/qa/api/db/query', {
+const dbWrite = await api('/tp/api/db/query', {
   method: 'POST',
   body: JSON.stringify({ connectionId: 'DB-001', sql: "DELETE FROM users" }),
 })
 expect(dbWrite.status === 422, `写操作应被拒绝，实际 ${dbWrite.status}`)
-const dbMulti = await api('/qa/api/db/query', {
+const dbMulti = await api('/tp/api/db/query', {
   method: 'POST',
   body: JSON.stringify({ connectionId: 'DB-001', sql: 'SELECT 1; SELECT 2' }),
 })
 expect(dbMulti.status === 422, `多语句应被拒绝，实际 ${dbMulti.status}`)
-const dbNotSqlite = await api('/qa/api/db/connections', {
+const dbNotSqlite = await api('/tp/api/db/connections', {
   method: 'POST',
   body: JSON.stringify({ name: '坏文件', path: notSqliteFile }),
 })
 expect(dbNotSqlite.status === 422, `非 SQLite 文件应 422，实际 ${dbNotSqlite.status}`)
-const dbMissing = await api('/qa/api/db/connections', {
+const dbMissing = await api('/tp/api/db/connections', {
   method: 'POST',
   body: JSON.stringify({ name: '不存在', path: '/tmp/testpilot-missing-db.sqlite' }),
 })
@@ -2445,7 +2445,7 @@ expect(dbMissing.status === 422, `不存在的文件应 422，实际 ${dbMissing
 console.log(`- v1.4: 数据库表=${dbTables.body.tables.length} 查询行=${dbQuery.body.rows.length} 写操作拒绝=yes`)
 
 // v1.12：公共 SQL 模板（只读查询复用 + 参数占位）
-const snippetCreated = await api('/qa/api/sqlsnippets', {
+const snippetCreated = await api('/tp/api/sqlsnippets', {
   method: 'POST',
   body: JSON.stringify({
     name: '用户角色分布',
@@ -2456,125 +2456,125 @@ const snippetCreated = await api('/qa/api/sqlsnippets', {
 })
 expect(snippetCreated.status === 201 && snippetCreated.body.item.id === 'SQL-001', `公共 SQL 创建失败：${JSON.stringify(snippetCreated.body).slice(0, 200)}`)
 expect(snippetCreated.body.item.connectionId === 'DB-001' && snippetCreated.body.item.meta.createdBy === 'human', '公共 SQL 初始字段异常')
-const snippetList = await api('/qa/api/sqlsnippets')
+const snippetList = await api('/tp/api/sqlsnippets')
 expect(snippetList.status === 200 && snippetList.body.items.length === 1 && snippetList.body.counts.total === 1, '公共 SQL 列表异常')
 expect(snippetList.body.counts.withConnection === 1 && snippetList.body.counts.withParams === 1, `公共 SQL 统计异常：${JSON.stringify(snippetList.body.counts)}`)
-const snippetSearch = await api('/qa/api/sqlsnippets?q=' + encodeURIComponent('角色'))
+const snippetSearch = await api('/tp/api/sqlsnippets?q=' + encodeURIComponent('角色'))
 expect(snippetSearch.body.items.length === 1, '公共 SQL 关键词过滤失败')
-const snippetMiss = await api('/qa/api/sqlsnippets?connectionId=DB-999')
+const snippetMiss = await api('/tp/api/sqlsnippets?connectionId=DB-999')
 expect(snippetMiss.body.items.length === 0, '公共 SQL 连接过滤失败')
-const snippetBadDb = await api('/qa/api/sqlsnippets', {
+const snippetBadDb = await api('/tp/api/sqlsnippets', {
   method: 'POST',
   body: JSON.stringify({ name: '坏连接', connectionId: 'DB-999', sql: 'SELECT 1' }),
 })
 expect(snippetBadDb.status === 404, `公共 SQL 绑定不存在连接应 404，实际 ${snippetBadDb.status}`)
-const snippetPatched = await api('/qa/api/sqlsnippets/SQL-001', {
+const snippetPatched = await api('/tp/api/sqlsnippets/SQL-001', {
   method: 'PATCH',
   body: JSON.stringify({ name: '用户角色分布（改）', sql: 'SELECT role, COUNT(*) AS total FROM users GROUP BY role' }),
 })
 expect(snippetPatched.status === 200 && snippetPatched.body.item.name === '用户角色分布（改）', '公共 SQL 更新失败')
-const snippetGet = await api('/qa/api/sqlsnippets/SQL-001')
+const snippetGet = await api('/tp/api/sqlsnippets/SQL-001')
 expect(snippetGet.body.item.sql.includes('GROUP BY role') && snippetGet.body.item.meta.createdAt, '公共 SQL 详情异常')
-const snippetAfterPatch = await api('/qa/api/sqlsnippets')
+const snippetAfterPatch = await api('/tp/api/sqlsnippets')
 expect(snippetAfterPatch.body.counts.withParams === 0, '公共 SQL 参数统计未随更新变化')
-const snippetMissing = await api('/qa/api/sqlsnippets/SQL-001', { method: 'PATCH', body: JSON.stringify({ name: '' }) })
+const snippetMissing = await api('/tp/api/sqlsnippets/SQL-001', { method: 'PATCH', body: JSON.stringify({ name: '' }) })
 expect(snippetMissing.status === 422, `空名称应 422，实际 ${snippetMissing.status}`)
-const snippetDeleted = await api('/qa/api/sqlsnippets/SQL-001', { method: 'DELETE' })
+const snippetDeleted = await api('/tp/api/sqlsnippets/SQL-001', { method: 'DELETE' })
 expect(snippetDeleted.status === 200, '公共 SQL 删除失败')
-const snippetAfter = await api('/qa/api/sqlsnippets')
+const snippetAfter = await api('/tp/api/sqlsnippets')
 expect(snippetAfter.body.items.length === 0, '公共 SQL 删除后仍存在')
 console.log('- v1.12: 公共 SQL=SQL-001 参数统计/过滤/更新/删除=ok')
 
-await api('/qa/api/db/connections/DB-001', { method: 'DELETE' })
-const dbListAfter = await api('/qa/api/db/connections')
+await api('/tp/api/db/connections/DB-001', { method: 'DELETE' })
+const dbListAfter = await api('/tp/api/db/connections')
 expect(dbListAfter.body.items.length === 0, '数据库连接删除失败')
 rmSync(sqliteFile, { force: true })
 rmSync(notSqliteFile, { force: true })
 
 // v1.5：Web 公共流程（可复用步骤片段）
-const flowCreated = await api('/qa/api/weflows', {
+const flowCreated = await api('/tp/api/weflows', {
   method: 'POST',
   body: JSON.stringify({ name: '登录准备数据', description: 'smoke', content: '1. 打开 /login\n2. 输入 demo / demo123\n3. 等待跳转' }),
 })
 expect(flowCreated.status === 201 && flowCreated.body.item.id === 'FLOW-001', `公共流程创建失败：${JSON.stringify(flowCreated.body).slice(0, 200)}`)
-const flowList = await api('/qa/api/weflows')
+const flowList = await api('/tp/api/weflows')
 expect(flowList.body.items.length === 1 && flowList.body.items[0].name === '登录准备数据', '公共流程列表异常')
-const flowPatched = await api('/qa/api/weflows/FLOW-001', { method: 'PATCH', body: JSON.stringify({ name: '登录准备数据（改）' }) })
+const flowPatched = await api('/tp/api/weflows/FLOW-001', { method: 'PATCH', body: JSON.stringify({ name: '登录准备数据（改）' }) })
 expect(flowPatched.status === 200 && flowPatched.body.item.name === '登录准备数据（改）', '公共流程更新失败')
-const flowGet = await api('/qa/api/weflows/FLOW-001')
+const flowGet = await api('/tp/api/weflows/FLOW-001')
 expect(flowGet.body.item.content.includes('demo'), '公共流程详情内容丢失')
-await api('/qa/api/weflows/FLOW-001', { method: 'DELETE' })
-const flowAfter = await api('/qa/api/weflows')
+await api('/tp/api/weflows/FLOW-001', { method: 'DELETE' })
+const flowAfter = await api('/tp/api/weflows')
 expect(flowAfter.body.items.length === 0, '公共流程删除失败')
 console.log(`- v1.5: 公共流程=FLOW-001 更新/删除=ok`)
 
 // v1.6：性能测试场景（本机 HTTP 压测）
-const perfCreated = await api('/qa/api/perf/scenarios', {
+const perfCreated = await api('/tp/api/perf/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '健康检查基线', url: 'http://127.0.0.1:4173/health', vus: 2, durationSec: 1, description: 'smoke' }),
 })
 expect(perfCreated.status === 201 && perfCreated.body.item.id === 'PERF-001', `压测场景创建失败：${JSON.stringify(perfCreated.body).slice(0, 200)}`)
-const perfList = await api('/qa/api/perf/scenarios')
+const perfList = await api('/tp/api/perf/scenarios')
 expect(perfList.body.items.length === 1 && perfList.body.items[0].name === '健康检查基线', '压测场景列表异常')
-const perfRun = await api('/qa/api/perf/scenarios/PERF-001/run', { method: 'POST', body: JSON.stringify({}) })
+const perfRun = await api('/tp/api/perf/scenarios/PERF-001/run', { method: 'POST', body: JSON.stringify({}) })
 expect(perfRun.status === 200, `压测执行失败：${JSON.stringify(perfRun.body).slice(0, 300)}`)
 expect(perfRun.body.run.kind === 'perf' && perfRun.body.run.perf.total > 0, '压测结果缺少统计')
 expect(perfRun.body.result.rps > 0 && perfRun.body.run.status === 'passed', `压测统计异常：${JSON.stringify(perfRun.body.result)}`)
-const perfBad = await api('/qa/api/perf/scenarios', {
+const perfBad = await api('/tp/api/perf/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '非回环', url: 'https://example.com', vus: 1, durationSec: 1 }),
 })
 expect(perfBad.status === 422, `非回环压测地址应被拒绝，实际 ${perfBad.status}`)
-const perfPatched = await api('/qa/api/perf/scenarios/PERF-001', { method: 'PATCH', body: JSON.stringify({ vus: 3 }) })
+const perfPatched = await api('/tp/api/perf/scenarios/PERF-001', { method: 'PATCH', body: JSON.stringify({ vus: 3 }) })
 expect(perfPatched.status === 200 && perfPatched.body.item.vus === 3, '压测场景更新失败')
-await api('/qa/api/perf/scenarios/PERF-001', { method: 'DELETE' })
-expect((await api('/qa/api/perf/scenarios')).body.items.length === 0, '压测场景删除失败')
+await api('/tp/api/perf/scenarios/PERF-001', { method: 'DELETE' })
+expect((await api('/tp/api/perf/scenarios')).body.items.length === 0, '压测场景删除失败')
 console.log(`- v1.6: 压测场景=PERF-001 执行=${perfRun.body.run.id} 总请求=${perfRun.body.result.total} RPS=${perfRun.body.result.rps} 非回环拒绝=yes`)
 
 // v1.13：压测数据集 + 数据驱动压测 + 压测计划
-const pdataCreated = await api('/qa/api/perf/datasets', {
+const pdataCreated = await api('/tp/api/perf/datasets', {
   method: 'POST',
   body: JSON.stringify({ name: '搜索关键词', description: 'smoke', rows: [{ q: 'demo' }, { q: 'bad' }] }),
 })
 expect(pdataCreated.status === 201 && pdataCreated.body.item.id === 'PDATA-001', `压测数据集创建失败：${JSON.stringify(pdataCreated.body).slice(0, 200)}`)
-const pdataList = await api('/qa/api/perf/datasets')
+const pdataList = await api('/tp/api/perf/datasets')
 expect(pdataList.body.items.length === 1 && pdataList.body.items[0].rows.length === 2, '压测数据集列表/行数异常')
-const pdataPatched = await api('/qa/api/perf/datasets/PDATA-001', { method: 'PATCH', body: JSON.stringify({ description: 'smoke2' }) })
+const pdataPatched = await api('/tp/api/perf/datasets/PDATA-001', { method: 'PATCH', body: JSON.stringify({ description: 'smoke2' }) })
 expect(pdataPatched.status === 200 && pdataPatched.body.item.description === 'smoke2', '压测数据集更新失败')
-const p13DataScenario = await api('/qa/api/perf/scenarios', {
+const p13DataScenario = await api('/tp/api/perf/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '数据驱动搜索', url: 'http://127.0.0.1:4173/api/search?q={{q}}', vus: 1, durationSec: 1, datasetId: 'PDATA-001' }),
 })
 expect(p13DataScenario.status === 201 && p13DataScenario.body.item.datasetId === 'PDATA-001', `数据驱动场景创建失败：${JSON.stringify(p13DataScenario.body).slice(0, 200)}`)
-const p13DataRun = await api('/qa/api/perf/scenarios/PERF-002/run', { method: 'POST', body: JSON.stringify({}) })
+const p13DataRun = await api('/tp/api/perf/scenarios/PERF-002/run', { method: 'POST', body: JSON.stringify({}) })
 expect(p13DataRun.status === 200 && p13DataRun.body.result.datasetRows === 2 && p13DataRun.body.run.perf.datasetRows === 2, `数据驱动压测未按行轮换：${JSON.stringify(p13DataRun.body).slice(0, 300)}`)
-const p13PlanCreated = await api('/qa/api/perf/plans', {
+const p13PlanCreated = await api('/tp/api/perf/plans', {
   method: 'POST',
   body: JSON.stringify({ name: '夜间基线', scenarioId: 'PERF-002', cron: '0 3 * * *', enabled: true }),
 })
 expect(p13PlanCreated.status === 201 && p13PlanCreated.body.item.id === 'PPLAN-001', `压测计划创建失败：${JSON.stringify(p13PlanCreated.body).slice(0, 200)}`)
-const p13PlanList = await api('/qa/api/perf/plans')
+const p13PlanList = await api('/tp/api/perf/plans')
 expect(p13PlanList.body.items.length === 1 && typeof p13PlanList.body.items[0].nextRunAt === 'string', '压测计划列表/下次执行时间异常')
-const p13PlanBadCron = await api('/qa/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: '坏 cron', scenarioId: 'PERF-002', cron: 'bad' }) })
+const p13PlanBadCron = await api('/tp/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: '坏 cron', scenarioId: 'PERF-002', cron: 'bad' }) })
 expect(p13PlanBadCron.status === 422, `非法 cron 应 422，实际 ${p13PlanBadCron.status}`)
-const p13PlanRun = await api('/qa/api/perf/plans/PPLAN-001/run', { method: 'POST', body: JSON.stringify({}) })
+const p13PlanRun = await api('/tp/api/perf/plans/PPLAN-001/run', { method: 'POST', body: JSON.stringify({}) })
 expect(p13PlanRun.status === 200 && p13PlanRun.body.item.lastRunId === p13PlanRun.body.run.id && p13PlanRun.body.result.datasetRows === 2, `压测计划立即执行失败：${JSON.stringify(p13PlanRun.body).slice(0, 300)}`)
-const p13PlanPatched = await api('/qa/api/perf/plans/PPLAN-001', { method: 'PATCH', body: JSON.stringify({ enabled: true, cron: '0 4 * * *' }) })
+const p13PlanPatched = await api('/tp/api/perf/plans/PPLAN-001', { method: 'PATCH', body: JSON.stringify({ enabled: true, cron: '0 4 * * *' }) })
 expect(p13PlanPatched.status === 200 && p13PlanPatched.body.item.enabled === true, '压测计划更新失败')
-const pdataBusy = await api('/qa/api/perf/datasets/PDATA-001', { method: 'DELETE' })
+const pdataBusy = await api('/tp/api/perf/datasets/PDATA-001', { method: 'DELETE' })
 expect(pdataBusy.status === 409, `被引用数据集删除应 409，实际 ${pdataBusy.status}`)
-const scenarioUnbind = await api('/qa/api/perf/scenarios/PERF-002', { method: 'PATCH', body: JSON.stringify({ datasetId: null }) })
+const scenarioUnbind = await api('/tp/api/perf/scenarios/PERF-002', { method: 'PATCH', body: JSON.stringify({ datasetId: null }) })
 expect(scenarioUnbind.status === 200 && scenarioUnbind.body.item.datasetId === null, '场景解绑数据集失败')
-const pdataDeleted = await api('/qa/api/perf/datasets/PDATA-001', { method: 'DELETE' })
+const pdataDeleted = await api('/tp/api/perf/datasets/PDATA-001', { method: 'DELETE' })
 expect(pdataDeleted.status === 200, '压测数据集删除失败')
-const p13PlanDeleted = await api('/qa/api/perf/plans/PPLAN-001', { method: 'DELETE' })
+const p13PlanDeleted = await api('/tp/api/perf/plans/PPLAN-001', { method: 'DELETE' })
 expect(p13PlanDeleted.status === 200, '压测计划删除失败')
-await api('/qa/api/perf/scenarios/PERF-002', { method: 'DELETE' })
-expect((await api('/qa/api/perf/scenarios')).body.items.length === 0, '压测场景清理失败')
+await api('/tp/api/perf/scenarios/PERF-002', { method: 'DELETE' })
+expect((await api('/tp/api/perf/scenarios')).body.items.length === 0, '压测场景清理失败')
 console.log(`- v1.13: 数据集=PDATA-001 行=2 数据驱动行数=${p13DataRun.body.result.datasetRows} 计划=PPLAN-001 立即执行=${p13PlanRun.body.run.id} 引用保护=409`)
 
 // #113：压测场景自定义请求头、请求体与环境变量注入
-const p113Env = await api('/qa/api/environments', {
+const p113Env = await api('/tp/api/environments', {
   method: 'POST',
   body: JSON.stringify({
     name: '压测鉴权环境',
@@ -2588,7 +2588,7 @@ const p113Env = await api('/qa/api/environments', {
 expect(p113Env.status === 201 && /^ENV-\d{3,}$/.test(p113Env.body.item.id), '#113 环境创建失败：' + JSON.stringify(p113Env.body).slice(0, 200))
 const p113EnvId = p113Env.body.item.id
 expect(p113Env.body.item.variables.find((item) => item.key === 'token').value === '', '#113 密钥变量不应明文返回')
-const p113Created = await api('/qa/api/perf/scenarios', {
+const p113Created = await api('/tp/api/perf/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '鉴权下单压测',
@@ -2604,16 +2604,16 @@ const p113Created = await api('/qa/api/perf/scenarios', {
 expect(p113Created.status === 201, '#113 场景创建失败：' + JSON.stringify(p113Created.body).slice(0, 300))
 const p113ScenarioId = p113Created.body.item.id
 expect(p113Created.body.item.headers.Authorization === 'Bearer {{token}}' && p113Created.body.item.environmentId === p113EnvId, '#113 场景未保存请求头/变量环境')
-const p113Run = await api('/qa/api/perf/scenarios/' + p113ScenarioId + '/run', { method: 'POST', body: JSON.stringify({}) })
+const p113Run = await api('/tp/api/perf/scenarios/' + p113ScenarioId + '/run', { method: 'POST', body: JSON.stringify({}) })
 expect(p113Run.status === 200, '#113 鉴权压测执行失败：' + JSON.stringify(p113Run.body).slice(0, 400))
 expect(p113Run.body.run.status === 'passed' && p113Run.body.result.success > 0, '#113 鉴权压测应通过：' + JSON.stringify(p113Run.body.result).slice(0, 300))
 expect((p113Run.body.result.injectedHeaders ?? []).includes('Authorization'), '#113 报告应记录注入的请求头名称')
 expect(p113Run.body.run.environmentId === p113EnvId, '#113 运行记录应关联变量环境')
 expect(p113Run.body.run.request.headers.Authorization === '***', '#113 运行记录请求头应脱敏：' + JSON.stringify(p113Run.body.run.request.headers))
 expect(authHits > 0 && authLastBody.includes('P-1'), '#113 目标服务未收到解析后的请求体')
-const p113RunDetail = await api('/qa/api/runs/' + p113Run.body.run.id)
+const p113RunDetail = await api('/tp/api/runs/' + p113Run.body.run.id)
 expect(JSON.stringify(p113RunDetail.body).includes('smoke-token-113') === false, '#113 运行详情不应出现明文密钥')
-const p113ScenarioDetail = await api('/qa/api/perf/scenarios/' + p113ScenarioId)
+const p113ScenarioDetail = await api('/tp/api/perf/scenarios/' + p113ScenarioId)
 expect(p113ScenarioDetail.body.item.headers.Authorization === 'Bearer {{token}}', '#113 场景读取应保留变量占位符')
 const p113BadCases = [
   { label: 'GET 带请求体', payload: { method: 'GET', url: authBase + '/health', body: '{"a":1}' } },
@@ -2623,33 +2623,33 @@ const p113BadCases = [
   { label: '环境不存在', payload: { method: 'GET', url: authBase + '/health', environmentId: 'ENV-999' } },
 ]
 for (const p113Bad of p113BadCases) {
-  const p113Rejected = await api('/qa/api/perf/scenarios', { method: 'POST', body: JSON.stringify({ name: '非法场景', vus: 1, durationSec: 1, ...p113Bad.payload }) })
+  const p113Rejected = await api('/tp/api/perf/scenarios', { method: 'POST', body: JSON.stringify({ name: '非法场景', vus: 1, durationSec: 1, ...p113Bad.payload }) })
   expect(p113Rejected.status === 422, '#113 非法场景（' + p113Bad.label + '）应 422，实际 ' + p113Rejected.status + '：' + JSON.stringify(p113Rejected.body).slice(0, 200))
 }
-const p113Unbound = await api('/qa/api/perf/scenarios', {
+const p113Unbound = await api('/tp/api/perf/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '未绑定变量环境', method: 'GET', url: authBase + '/api/cart/{{token}}', vus: 1, durationSec: 1 }),
 })
 expect(p113Unbound.status === 201, '#113 未绑定变量环境场景应可创建：' + JSON.stringify(p113Unbound.body).slice(0, 200))
-const p113UnboundRun = await api('/qa/api/perf/scenarios/' + p113Unbound.body.item.id + '/run', { method: 'POST', body: JSON.stringify({}) })
+const p113UnboundRun = await api('/tp/api/perf/scenarios/' + p113Unbound.body.item.id + '/run', { method: 'POST', body: JSON.stringify({}) })
 expect(p113UnboundRun.status === 422 && JSON.stringify(p113UnboundRun.body).includes('变量未解析'), '#113 未解析占位符应 422：' + JSON.stringify(p113UnboundRun.body).slice(0, 200))
-await api('/qa/api/perf/scenarios/' + p113Unbound.body.item.id, { method: 'DELETE' })
-await api('/qa/api/perf/scenarios/' + p113ScenarioId, { method: 'DELETE' })
-await api('/qa/api/environments/' + p113EnvId, { method: 'DELETE' })
-expect((await api('/qa/api/perf/scenarios')).body.items.length === 0, '#113 压测场景清理失败')
+await api('/tp/api/perf/scenarios/' + p113Unbound.body.item.id, { method: 'DELETE' })
+await api('/tp/api/perf/scenarios/' + p113ScenarioId, { method: 'DELETE' })
+await api('/tp/api/environments/' + p113EnvId, { method: 'DELETE' })
+expect((await api('/tp/api/perf/scenarios')).body.items.length === 0, '#113 压测场景清理失败')
 console.log('- #113: 变量环境=' + p113EnvId + ' 鉴权压测=' + p113Run.body.run.status + ' 请求头=' + (p113Run.body.result.injectedHeaders || []).join('、') + ' 脱敏=ok 非法输入=422')
 
 
-const ledger = await api('/qa/api/defects/export')
+const ledger = await api('/tp/api/defects/export')
 expect(ledger.status === 200 && ledger.body.count >= 1, '缺陷台账导出失败')
 expect(ledger.body.content.includes('| BUG-001 |'), '缺陷台账缺少 BUG-001 行')
 expect(ledger.body.content.includes('## 明细'), '缺陷台账缺少明细段')
-const legacyNumberedDefect = await api('/qa/api/defects', {
+const legacyNumberedDefect = await api('/tp/api/defects', {
   method: 'POST',
   body: JSON.stringify({ title: '台账步骤编号冒烟', severity: 'minor', steps: ['1. 打开接口详情', '2. 点击执行'] }),
 })
 expect(legacyNumberedDefect.status === 201, `带编号步骤缺陷创建失败：${JSON.stringify(legacyNumberedDefect.body)}`)
-const ledgerRenumbered = await api('/qa/api/defects/export')
+const ledgerRenumbered = await api('/tp/api/defects/export')
 expect(
   ledgerRenumbered.body.content.includes('1. 打开接口详情') &&
     !ledgerRenumbered.body.content.includes('1. 1. 打开接口详情'),
@@ -2658,12 +2658,12 @@ expect(
 console.log(`- v1.6: 缺陷台账导出=${ledger.body.count} 条`)
 
 // v1.7：APP 设备登记 + 脚本资产
-const deviceCreated = await api('/qa/api/devices', { method: 'POST', body: JSON.stringify({ name: 'Pixel 模拟器', serial: 'emulator-5554', note: 'smoke' }) })
+const deviceCreated = await api('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name: 'Pixel 模拟器', serial: 'emulator-5554', note: 'smoke' }) })
 expect(deviceCreated.status === 201 && deviceCreated.body.item.id === 'DEV-001', `设备创建失败：${JSON.stringify(deviceCreated.body).slice(0, 200)}`)
-expect((await api('/qa/api/devices')).body.items.length === 1, '设备列表异常')
-const devicePatched = await api('/qa/api/devices/DEV-001', { method: 'PATCH', body: JSON.stringify({ status: 'online' }) })
+expect((await api('/tp/api/devices')).body.items.length === 1, '设备列表异常')
+const devicePatched = await api('/tp/api/devices/DEV-001', { method: 'PATCH', body: JSON.stringify({ status: 'online' }) })
 expect(devicePatched.status === 200 && devicePatched.body.item.status === 'online', '设备状态更新失败')
-const detected = await api('/qa/api/devices/detect')
+const detected = await api('/tp/api/devices/detect')
 expect(detected.status === 200, 'adb 探测接口异常：' + JSON.stringify(detected.body).slice(0, 200))
 expect((detected.body.devices ?? []).every((item) => item.source === 'emulator' || item.source === 'physical'), '#111 adb 探测结果应标注设备来源')
 if (detected.body.adb.available) {
@@ -2671,36 +2671,36 @@ if (detected.body.adb.available) {
 } else {
   expect(typeof detected.body.hint === 'string' && detected.body.hint.includes('未找到 adb'), 'adb 不可用时应给出安装提示')
 }
-const appCreated = await api('/qa/api/appscripts', { method: 'POST', body: JSON.stringify({ name: '登录流程', platform: 'android', source: 'await driver.$("~login").click()' }) })
+const appCreated = await api('/tp/api/appscripts', { method: 'POST', body: JSON.stringify({ name: '登录流程', platform: 'android', source: 'await driver.$("~login").click()' }) })
 expect(appCreated.status === 201 && appCreated.body.item.id === 'APP-001', `APP 脚本创建失败：${JSON.stringify(appCreated.body).slice(0, 200)}`)
-const appPatched = await api('/qa/api/appscripts/APP-001', { method: 'PATCH', body: JSON.stringify({ description: 'smoke 更新' }) })
+const appPatched = await api('/tp/api/appscripts/APP-001', { method: 'PATCH', body: JSON.stringify({ description: 'smoke 更新' }) })
 expect(appPatched.status === 200 && appPatched.body.item.description === 'smoke 更新', 'APP 脚本更新失败')
-await api('/qa/api/appscripts/APP-001', { method: 'DELETE' })
-expect((await api('/qa/api/appscripts')).body.items.length === 0, 'APP 脚本删除失败')
-await api('/qa/api/devices/DEV-001', { method: 'DELETE' })
-expect((await api('/qa/api/devices')).body.items.length === 0, '设备删除失败')
+await api('/tp/api/appscripts/APP-001', { method: 'DELETE' })
+expect((await api('/tp/api/appscripts')).body.items.length === 0, 'APP 脚本删除失败')
+await api('/tp/api/devices/DEV-001', { method: 'DELETE' })
+expect((await api('/tp/api/devices')).body.items.length === 0, '设备删除失败')
 console.log(`- v1.7: 设备=DEV-001 adb可用=${detected.body.adb.available ? 'yes' : 'no'} 脚本=APP-001 更新/删除=ok`)
 
 // #108：Android 工具链探测与 SDK 引导安装
-const androidToolchain = await api('/qa/api/android/toolchain')
+const androidToolchain = await api('/tp/api/android/toolchain')
 expect(androidToolchain.status === 200 && androidToolchain.body.toolchain, '#108 工具链探测失败：' + JSON.stringify(androidToolchain.body).slice(0, 300))
 const androidInfo = androidToolchain.body.toolchain
 expect(typeof androidInfo.platform === 'string' && typeof androidInfo.arch === 'string', '#108 工具链平台信息缺失')
 expect(androidInfo.java && typeof androidInfo.java.compatible === 'boolean' && Array.isArray(androidInfo.javaCandidates), '#108 JDK 探测结构异常')
 expect(androidInfo.sdk && typeof androidInfo.sdk.root === 'string' && androidInfo.sdk.root.length > 0 && typeof androidInfo.sdk.managed === 'boolean', '#108 SDK 探测结构异常')
 expect(Array.isArray(androidInfo.hints) && typeof androidInfo.scrcpy?.available === 'boolean', '#108 工具链提示或投屏探测结构异常')
-const licenseRejected = await api('/qa/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({}) })
+const licenseRejected = await api('/tp/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({}) })
 expect(licenseRejected.status === 422 && JSON.stringify(licenseRejected.body).includes('许可'), '#108 未确认许可应 422：' + JSON.stringify(licenseRejected.body).slice(0, 200))
-const relativeJava = await api('/qa/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true, javaPath: 'relative/java' }) })
+const relativeJava = await api('/tp/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true, javaPath: 'relative/java' }) })
 expect(relativeJava.status === 422 && JSON.stringify(relativeJava.body).includes('绝对路径'), '#108 相对 JDK 路径应 422：' + JSON.stringify(relativeJava.body).slice(0, 200))
-const badJava = await api('/qa/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true, javaPath: '/nonexistent/bin/java' }) })
+const badJava = await api('/tp/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true, javaPath: '/nonexistent/bin/java' }) })
 expect(badJava.status === 422, '#108 不在探测结果的 JDK 应 422，实际 ' + badJava.status)
-const missingJob = await api('/qa/api/android/jobs/AJOB-NOPE')
+const missingJob = await api('/tp/api/android/jobs/AJOB-NOPE')
 expect(missingJob.status === 404, '#108 未知安装任务应 404，实际 ' + missingJob.status)
 console.log('- #108: 平台=' + androidInfo.platform + '/' + androidInfo.arch + ' Java=' + (androidInfo.java.available ? androidInfo.java.version + '(' + (androidInfo.java.compatible ? '兼容' : '过低') + ')' : '缺失') + ' SDK来源=' + androidInfo.sdk.source + ' 许可未确认=422 非法路径=422')
 
 // #109：Android 系统镜像目录（稳定渠道）与下载/删除
-const androidImages = await api('/qa/api/android/images')
+const androidImages = await api('/tp/api/android/images')
 expect(androidImages.status === 200 && androidImages.body.images, '#109 系统镜像目录读取失败：' + JSON.stringify(androidImages.body).slice(0, 300))
 const imageCatalog = androidImages.body.images
 expect(typeof imageCatalog.sdkReady === 'boolean' && typeof imageCatalog.abi === 'string' && typeof imageCatalog.platform === 'string', '#109 镜像目录结构异常')
@@ -2722,20 +2722,20 @@ if (imageCatalog.sdkReady) {
 } else {
   expect(imageCatalog.hints.length > 0, '#109 未就绪 SDK 应给出引导提示')
 }
-const badImageInstall = await api('/qa/api/android/images/not-a-real-image/install', { method: 'POST' })
+const badImageInstall = await api('/tp/api/android/images/not-a-real-image/install', { method: 'POST' })
 expect(badImageInstall.status === 422, '#109 非法镜像标识安装应 422，实际 ' + badImageInstall.status)
-const badImageRemove = await api('/qa/api/android/images/not-a-real-image', { method: 'DELETE' })
+const badImageRemove = await api('/tp/api/android/images/not-a-real-image', { method: 'DELETE' })
 expect(badImageRemove.status === 422, '#109 非法镜像标识删除应 422，实际 ' + badImageRemove.status)
-const missingImageRemove = await api('/qa/api/android/images/' + encodeURIComponent('system-images;android-30;default;' + imageCatalog.abi), { method: 'DELETE' })
+const missingImageRemove = await api('/tp/api/android/images/' + encodeURIComponent('system-images;android-30;default;' + imageCatalog.abi), { method: 'DELETE' })
 expect(missingImageRemove.status === 404, '#109 未安装镜像删除应 404，实际 ' + missingImageRemove.status)
 // AVD 引用保护：伪造 ~/.android/avd 下的设备配置指向该镜像，删除时必须 409 并列出设备名。
 const avdHomeBackup = process.env.ANDROID_AVD_HOME
-const fakeAvdHome = join(tmpdir(), `dsh-qa-smoke-avd-${process.pid}`)
+const fakeAvdHome = join(tmpdir(), `dsh-tp-smoke-avd-${process.pid}`)
 mkdirSync(join(fakeAvdHome, 'smoke-avd.avd'), { recursive: true })
 writeFileSync(join(fakeAvdHome, 'smoke-avd.avd', 'config.ini'), 'image.sysdir.1=system-images;android-34;google_apis;arm64-v8a/\n')
 process.env.ANDROID_AVD_HOME = fakeAvdHome
 try {
-  const referencedRemove = await api('/qa/api/android/images/' + encodeURIComponent('system-images;android-34;google_apis;arm64-v8a'), { method: 'DELETE' })
+  const referencedRemove = await api('/tp/api/android/images/' + encodeURIComponent('system-images;android-34;google_apis;arm64-v8a'), { method: 'DELETE' })
   expect(referencedRemove.status === 409 && JSON.stringify(referencedRemove.body).includes('smoke-avd'), '#109 被 AVD 引用的镜像删除应 409 并列出设备名：' + referencedRemove.status + ' ' + JSON.stringify(referencedRemove.body).slice(0, 200))
 } finally {
   if (avdHomeBackup === undefined) delete process.env.ANDROID_AVD_HOME
@@ -2745,7 +2745,7 @@ try {
 console.log('- #109: 镜像目录=' + (imageCatalog.sdkReady ? '就绪(' + imageCatalog.installed.length + ' 已安装/' + imageCatalog.available.length + ' 可下载)' : '未就绪') + ' abi=' + imageCatalog.abi + ' 非法ID=422 未安装=404 AVD引用=409')
 
 // #110：Android 虚拟设备（AVD）创建 / 改名 / 删除 / 默认选择与来源识别
-const avdsList = await api('/qa/api/android/avds')
+const avdsList = await api('/tp/api/android/avds')
 expect(avdsList.status === 200 && avdsList.body.avds, '#110 虚拟设备列表读取失败：' + JSON.stringify(avdsList.body).slice(0, 300))
 const avdCatalog = avdsList.body.avds
 expect(typeof avdCatalog.sdkReady === 'boolean' && Array.isArray(avdCatalog.avds) && Array.isArray(avdCatalog.hints), '#110 虚拟设备列表结构异常')
@@ -2759,11 +2759,11 @@ expect(
   ),
   '#110 虚拟设备条目字段异常：' + JSON.stringify(avdCatalog.avds[0] ?? null).slice(0, 300),
 )
-const androidProfiles = await api('/qa/api/android/device-profiles')
+const androidProfiles = await api('/tp/api/android/device-profiles')
 expect(androidProfiles.status === 200 && Array.isArray(androidProfiles.body.profiles), '#110 机型档案读取失败：' + JSON.stringify(androidProfiles.body).slice(0, 200))
-const badAvdCreate = await api('/qa/api/android/avds', { method: 'POST', body: JSON.stringify({ name: 'bad/name', imageId: 'system-images;android-34;default;arm64-v8a', deviceProfile: 'medium_phone', ramMb: 4096, diskGb: 4 }) })
+const badAvdCreate = await api('/tp/api/android/avds', { method: 'POST', body: JSON.stringify({ name: 'bad/name', imageId: 'system-images;android-34;default;arm64-v8a', deviceProfile: 'medium_phone', ramMb: 4096, diskGb: 4 }) })
 expect(badAvdCreate.status === 422, '#110 非法虚拟设备名称应 422，实际 ' + badAvdCreate.status)
-const missingAvdRename = await api('/qa/api/android/avds/NO_SUCH_AVD', { method: 'PATCH', body: JSON.stringify({ name: 'NOPE_AVD' }) })
+const missingAvdRename = await api('/tp/api/android/avds/NO_SUCH_AVD', { method: 'PATCH', body: JSON.stringify({ name: 'NOPE_AVD' }) })
 // #116：宿主先判断 SDK 就绪（409）再查设备是否存在（404）；无 SDK 的 CI runner 上应接受 409。
 const expectedMissingAvdRenameStatus = avdCatalog.sdkReady ? 404 : 409
 expect(
@@ -2774,22 +2774,22 @@ if (avdCatalog.sdkReady && imageCatalog.installed.length > 0 && androidProfiles.
   const smokeAvdName = 'smoke_avd_' + process.pid
   const smokeAvdImage = imageCatalog.installed[0].id
   const smokeAvdProfile = androidProfiles.body.profiles[0].id
-  const createdAvd = await api('/qa/api/android/avds', { method: 'POST', body: JSON.stringify({ name: smokeAvdName, imageId: smokeAvdImage, deviceProfile: smokeAvdProfile, ramMb: 4096, diskGb: 4 }) })
+  const createdAvd = await api('/tp/api/android/avds', { method: 'POST', body: JSON.stringify({ name: smokeAvdName, imageId: smokeAvdImage, deviceProfile: smokeAvdProfile, ramMb: 4096, diskGb: 4 }) })
   expect(createdAvd.status === 201 && createdAvd.body.avd && createdAvd.body.avd.name === smokeAvdName, '#110 创建虚拟设备失败：' + createdAvd.status + ' ' + JSON.stringify(createdAvd.body).slice(0, 300))
   expect(createdAvd.body.avd.source === 'plugin' && createdAvd.body.avd.ramMb === 4096 && createdAvd.body.avd.diskGb === 4, '#110 创建结果参数异常：' + JSON.stringify(createdAvd.body.avd).slice(0, 300))
-  const afterCreate = await api('/qa/api/android/avds')
+  const afterCreate = await api('/tp/api/android/avds')
   expect(afterCreate.body.avds.avds.some((item) => item.name === smokeAvdName), '#110 创建后列表未包含新虚拟设备')
-  const duplicatedAvd = await api('/qa/api/android/avds', { method: 'POST', body: JSON.stringify({ name: smokeAvdName, imageId: smokeAvdImage, deviceProfile: smokeAvdProfile, ramMb: 2048, diskGb: 2 }) })
+  const duplicatedAvd = await api('/tp/api/android/avds', { method: 'POST', body: JSON.stringify({ name: smokeAvdName, imageId: smokeAvdImage, deviceProfile: smokeAvdProfile, ramMb: 2048, diskGb: 2 }) })
   expect(duplicatedAvd.status === 422, '#110 重名虚拟设备应 422，实际 ' + duplicatedAvd.status)
-  const renamedAvd = await api('/qa/api/android/avds/' + encodeURIComponent(smokeAvdName), { method: 'PATCH', body: JSON.stringify({ name: smokeAvdName + '_r' }) })
+  const renamedAvd = await api('/tp/api/android/avds/' + encodeURIComponent(smokeAvdName), { method: 'PATCH', body: JSON.stringify({ name: smokeAvdName + '_r' }) })
   expect(renamedAvd.status === 200 && renamedAvd.body.avd.name === smokeAvdName + '_r', '#110 虚拟设备改名失败：' + renamedAvd.status + ' ' + JSON.stringify(renamedAvd.body).slice(0, 300))
-  const defaultSet = await api('/qa/api/android/avds/' + encodeURIComponent(smokeAvdName + '_r') + '/default', { method: 'POST' })
+  const defaultSet = await api('/tp/api/android/avds/' + encodeURIComponent(smokeAvdName + '_r') + '/default', { method: 'POST' })
   expect(defaultSet.status === 200 && defaultSet.body.defaultAvd === smokeAvdName + '_r', '#110 设置默认虚拟设备失败：' + defaultSet.status)
-  const afterDefault = await api('/qa/api/android/avds')
+  const afterDefault = await api('/tp/api/android/avds')
   expect(afterDefault.body.avds.avds.find((item) => item.name === smokeAvdName + '_r').isDefault === true, '#110 默认虚拟设备未在列表中标记')
-  const removedAvd = await api('/qa/api/android/avds/' + encodeURIComponent(smokeAvdName + '_r'), { method: 'DELETE' })
+  const removedAvd = await api('/tp/api/android/avds/' + encodeURIComponent(smokeAvdName + '_r'), { method: 'DELETE' })
   expect(removedAvd.status === 200 && removedAvd.body.result.removed === true, '#110 删除虚拟设备失败：' + removedAvd.status + ' ' + JSON.stringify(removedAvd.body).slice(0, 300))
-  const afterRemove = await api('/qa/api/android/avds')
+  const afterRemove = await api('/tp/api/android/avds')
   expect(!afterRemove.body.avds.avds.some((item) => item.name === smokeAvdName + '_r'), '#110 删除后列表仍包含虚拟设备')
   console.log('- #110: 列表结构=ok 机型档案=' + androidProfiles.body.profiles.length + ' 非法名=422 不存在=' + expectedMissingAvdRenameStatus + ' 重名=422 创建/改名/默认/删除=ok')
 } else {
@@ -2797,7 +2797,7 @@ if (avdCatalog.sdkReady && imageCatalog.installed.length > 0 && androidProfiles.
 }
 
 // #111：Android 模拟器启动 / 停止 / 会话
-const sessionsList = await api('/qa/api/android/sessions')
+const sessionsList = await api('/tp/api/android/sessions')
 expect(sessionsList.status === 200 && Array.isArray(sessionsList.body.sessions), '#111 模拟器会话列表读取失败：' + JSON.stringify(sessionsList.body).slice(0, 300))
 expect(
   sessionsList.body.sessions.every(
@@ -2808,27 +2808,27 @@ expect(
   ),
   '#111 模拟器会话条目字段异常：' + JSON.stringify(sessionsList.body.sessions[0] ?? null).slice(0, 300),
 )
-const badSessionStart = await api('/qa/api/android/avds/NO_SUCH_AVD/start', { method: 'POST' })
+const badSessionStart = await api('/tp/api/android/avds/NO_SUCH_AVD/start', { method: 'POST' })
 expect(badSessionStart.status === 422, '#111 启动不存在的虚拟设备应 422，实际 ' + badSessionStart.status)
-const badSessionStop = await api('/qa/api/android/avds/NO_SUCH_AVD/stop', { method: 'POST' })
+const badSessionStop = await api('/tp/api/android/avds/NO_SUCH_AVD/stop', { method: 'POST' })
 expect(badSessionStop.status === 404, '#111 停止不存在的虚拟设备应 404，实际 ' + badSessionStop.status)
-const missingSessionJob = await api('/qa/api/android/jobs/ASESS-NOPE')
+const missingSessionJob = await api('/tp/api/android/jobs/ASESS-NOPE')
 expect(missingSessionJob.status === 404, '#111 未知模拟器任务应 404，实际 ' + missingSessionJob.status)
 let idleStopChecked = false
 const idleAvd = avdCatalog.avds.find((item) => !item.running && !sessionsList.body.sessions.some((session) => session.name === item.name))
 if (idleAvd && avdCatalog.sdkReady) {
-  const idleStop = await api('/qa/api/android/avds/' + encodeURIComponent(idleAvd.name) + '/stop', { method: 'POST' })
+  const idleStop = await api('/tp/api/android/avds/' + encodeURIComponent(idleAvd.name) + '/stop', { method: 'POST' })
   expect(idleStop.status === 409, '#111 停止未运行的虚拟设备应 409，实际 ' + idleStop.status)
   idleStopChecked = true
 }
 console.log('- #111: 会话列表=ok 未知AVD启动=422 停止=404 未知任务=404' + (idleStopChecked ? ' 未运行停止=409' : ''))
 
 // #43：Android 设备投屏、触控与截图契约（adb 缺失或设备未连接时应返回可轮询空态，不伪造画面）
-const screenMissingSerial = await api('/qa/api/android/screen')
+const screenMissingSerial = await api('/tp/api/android/screen')
 expect(screenMissingSerial.status === 422, '#43 画面接口缺少 serial 应 422，实际 ' + screenMissingSerial.status)
-const screenBadSerial = await api('/qa/api/android/screen?serial=' + encodeURIComponent('bad/serial!'))
+const screenBadSerial = await api('/tp/api/android/screen?serial=' + encodeURIComponent('bad/serial!'))
 expect(screenBadSerial.status === 422, '#43 画面接口非法序列号应 422，实际 ' + screenBadSerial.status)
-const screenUnknown = await api('/qa/api/android/screen?serial=emulator-99999')
+const screenUnknown = await api('/tp/api/android/screen?serial=emulator-99999')
 expect(screenUnknown.status === 200 && screenUnknown.body.screen && screenUnknown.body.screen.available === false, '#43 未知设备画面应返回可轮询空态：' + screenUnknown.status + ' ' + JSON.stringify(screenUnknown.body).slice(0, 300))
 expect(
   typeof screenUnknown.body.screen.reason === 'string'
@@ -2837,55 +2837,55 @@ expect(
     && screenUnknown.body.screen.source === 'emulator',
   '#43 空态缺少中文原因或字段异常：' + JSON.stringify(screenUnknown.body.screen).slice(0, 300),
 )
-const inputMissingSerial = await api('/qa/api/android/input', { method: 'POST', body: JSON.stringify({ action: 'tap', x: 1, y: 1 }) })
+const inputMissingSerial = await api('/tp/api/android/input', { method: 'POST', body: JSON.stringify({ action: 'tap', x: 1, y: 1 }) })
 expect(inputMissingSerial.status === 422, '#43 输入接口缺少 serial 应 422，实际 ' + inputMissingSerial.status)
-const inputBadAction = await api('/qa/api/android/input', { method: 'POST', body: JSON.stringify({ serial: 'emulator-99999', action: 'explode' }) })
+const inputBadAction = await api('/tp/api/android/input', { method: 'POST', body: JSON.stringify({ serial: 'emulator-99999', action: 'explode' }) })
 expect(inputBadAction.status === 422, '#43 不支持的输入操作应 422，实际 ' + inputBadAction.status)
-const screenshotUnknown = await api('/qa/api/android/screenshot', { method: 'POST', body: JSON.stringify({ serial: 'emulator-99999' }) })
+const screenshotUnknown = await api('/tp/api/android/screenshot', { method: 'POST', body: JSON.stringify({ serial: 'emulator-99999' }) })
 expect(screenshotUnknown.status === 409, '#43 未知设备截图应 409，实际 ' + screenshotUnknown.status)
-const screenshotMissingSerial = await api('/qa/api/android/screenshot', { method: 'POST', body: JSON.stringify({}) })
+const screenshotMissingSerial = await api('/tp/api/android/screenshot', { method: 'POST', body: JSON.stringify({}) })
 expect(screenshotMissingSerial.status === 422, '#43 截图接口缺少 serial 应 422，实际 ' + screenshotMissingSerial.status)
 console.log('- #43: 画面缺参/非法序列号=422 未知设备空态=200 输入缺参/非法动作=422 截图未知设备=409 缺参=422')
 
 // v1.14：APP 公共流程 + 串行套件（kind=app 资产编排，执行依赖 Appium 返回 422）
-const aflowCreated = await api('/qa/api/appflows', {
+const aflowCreated = await api('/tp/api/appflows', {
   method: 'POST',
   body: JSON.stringify({ name: '登录并进入首页', description: 'smoke', content: '1. 打开 App\n2. 输入账号密码\n3. 点击登录' }),
 })
 expect(aflowCreated.status === 201 && aflowCreated.body.item.id === 'AFLOW-001', `APP 公共流程创建失败：${JSON.stringify(aflowCreated.body).slice(0, 200)}`)
-const aflowList = await api('/qa/api/appflows')
+const aflowList = await api('/tp/api/appflows')
 expect(aflowList.body.items.length === 1 && aflowList.body.items[0].content.includes('点击登录'), 'APP 公共流程列表/内容异常')
-const aflowPatched = await api('/qa/api/appflows/AFLOW-001', { method: 'PATCH', body: JSON.stringify({ description: 'smoke2' }) })
+const aflowPatched = await api('/tp/api/appflows/AFLOW-001', { method: 'PATCH', body: JSON.stringify({ description: 'smoke2' }) })
 expect(aflowPatched.status === 200 && aflowPatched.body.item.description === 'smoke2', 'APP 公共流程更新失败')
-const appSuiteScript = await api('/qa/api/appscripts', { method: 'POST', body: JSON.stringify({ name: '登录脚本', platform: 'android', source: '// smoke app script' }) })
+const appSuiteScript = await api('/tp/api/appscripts', { method: 'POST', body: JSON.stringify({ name: '登录脚本', platform: 'android', source: '// smoke app script' }) })
 expect(appSuiteScript.status === 201, `APP 套件脚本创建失败：${JSON.stringify(appSuiteScript.body).slice(0, 200)}`)
 const appScriptId = appSuiteScript.body.item.id
-const appSuiteCreated = await api('/qa/api/suites', {
+const appSuiteCreated = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: '登录串行套件', description: 'smoke', kind: 'app', appScriptIds: [appScriptId] }),
 })
 expect(appSuiteCreated.status === 201 && appSuiteCreated.body.item.kind === 'app' && appSuiteCreated.body.item.appScriptIds[0] === appScriptId, `APP 串行套件创建失败：${JSON.stringify(appSuiteCreated.body).slice(0, 300)}`)
-const appSuitePatched = await api(`/qa/api/suites/${appSuiteCreated.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ description: 'smoke2' }) })
+const appSuitePatched = await api(`/tp/api/suites/${appSuiteCreated.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ description: 'smoke2' }) })
 expect(appSuitePatched.status === 200 && appSuitePatched.body.item.description === 'smoke2', 'APP 串行套件更新失败')
-const appSuiteBadScript = await api('/qa/api/suites', {
+const appSuiteBadScript = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: '坏套件', kind: 'app', appScriptIds: ['APP-999'] }),
 })
 expect(appSuiteBadScript.status === 404, `引用不存在脚本应 404，实际 ${appSuiteBadScript.status}`)
-const appSuiteRun = await api(`/qa/api/suites/${appSuiteCreated.body.item.id}/run`, { method: 'POST', body: JSON.stringify({ appiumUrl: 'http://127.0.0.1:47999' }) })
+const appSuiteRun = await api(`/tp/api/suites/${appSuiteCreated.body.item.id}/run`, { method: 'POST', body: JSON.stringify({ appiumUrl: 'http://127.0.0.1:47999' }) })
 expect(appSuiteRun.status === 422 && String(appSuiteRun.body.error).includes('Appium'), `APP 套件执行应 422 并说明 Appium 依赖，实际 ${appSuiteRun.status}`)
-const appSuiteList = await api('/qa/api/suites?kind=app')
+const appSuiteList = await api('/tp/api/suites?kind=app')
 expect(appSuiteList.body.items.length === 1 && appSuiteList.body.items[0].id === appSuiteCreated.body.item.id, 'APP 串行套件列表异常')
-const overviewV14 = await api('/qa/api/overview')
+const overviewV14 = await api('/tp/api/overview')
 expect(overviewV14.body.counts.appFlows === 1, `overview.appFlows 应为 1，实际 ${overviewV14.body.counts.appFlows}`)
-const appFlowDeleted = await api('/qa/api/appflows/AFLOW-001', { method: 'DELETE' })
+const appFlowDeleted = await api('/tp/api/appflows/AFLOW-001', { method: 'DELETE' })
 expect(appFlowDeleted.status === 200, 'APP 公共流程删除失败')
-expect((await api('/qa/api/appflows')).body.items.length === 0, 'APP 公共流程清理失败')
+expect((await api('/tp/api/appflows')).body.items.length === 0, 'APP 公共流程清理失败')
 console.log(`- v1.14: 公共流程=AFLOW-001 串行套件=${appSuiteCreated.body.item.id} 脚本=${appScriptId} 引用校验=404 执行=422(Appium)`)
 
 // #165：Appium 状态查询 + APP 脚本/串行套件端到端执行（本机 W3C WebDriver 桩）
 {
-  const appiumStatus = await api('/qa/api/app/appium/status')
+  const appiumStatus = await api('/tp/api/app/appium/status')
   expect(appiumStatus.status === 200 && Boolean(appiumStatus.body.status?.managedDir), 'Appium 状态查询失败')
   const { createServer } = await import('node:http')
   const mockWd = createServer((req, res) => {
@@ -2923,12 +2923,12 @@ console.log(`- v1.14: 公共流程=AFLOW-001 串行套件=${appSuiteCreated.body
   const mockPort = mockWd.address().port
   const mockAppiumUrl = `http://127.0.0.1:${mockPort}`
   try {
-    const devCreated = await api('/qa/api/devices', {
+    const devCreated = await api('/tp/api/devices', {
       method: 'POST',
       body: JSON.stringify({ name: 'Mock Android', platform: 'android', serial: 'emulator-5554', status: 'online' }),
     })
     expect(devCreated.status === 201, `登记模拟设备失败：${devCreated.status}`)
-    await api(`/qa/api/appscripts/${appScriptId}`, {
+    await api(`/tp/api/appscripts/${appScriptId}`, {
       method: 'PATCH',
       body: JSON.stringify({
         source: `export default async function ({ driver, step, assert }) {
@@ -2937,16 +2937,16 @@ console.log(`- v1.14: 公共流程=AFLOW-001 串行套件=${appSuiteCreated.body
 }`,
       }),
     })
-    const appRunRes = await api(`/qa/api/appscripts/${appScriptId}/run`, {
+    const appRunRes = await api(`/tp/api/appscripts/${appScriptId}/run`, {
       method: 'POST',
       body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: mockAppiumUrl }),
     })
     expect(appRunRes.status === 200 && appRunRes.body.run?.status === 'passed', `APP 脚本执行应通过，实际 ${appRunRes.status} ${JSON.stringify(appRunRes.body)}`)
     const pngArtifact = appRunRes.body.run.artifacts.find((a) => a.endsWith('final.png'))
     expect(appRunRes.body.run.kind === 'app' && Boolean(pngArtifact), 'APP 运行记录应包含截图证据')
-    const shotRes = await fetch(`${base}/qa/api/artifacts/${appRunRes.body.run.id}/${pngArtifact}`, { headers: { 'x-qa-token': token } })
+    const shotRes = await fetch(`${base}/tp/api/artifacts/${appRunRes.body.run.id}/${pngArtifact}`, { headers: { 'x-tp-token': token } })
     expect(shotRes.status === 200, `APP 截图证据读取失败：${shotRes.status}`)
-    const suiteRunRes = await api(`/qa/api/suites/${appSuiteCreated.body.item.id}/run`, {
+    const suiteRunRes = await api(`/tp/api/suites/${appSuiteCreated.body.item.id}/run`, {
       method: 'POST',
       body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: mockAppiumUrl }),
     })
@@ -2958,38 +2958,38 @@ console.log(`- v1.14: 公共流程=AFLOW-001 串行套件=${appSuiteCreated.body
 }
 
 // v1.15：服务器数据采集（Prometheus 兼容 HTTP 数据源，靶场 /metrics 桩）
-const collectorCreate = await api('/qa/api/perf/collectors', {
+const collectorCreate = await api('/tp/api/perf/collectors', {
   method: 'POST',
   body: JSON.stringify({ name: '本机靶场指标', description: 'smoke', baseUrl: 'http://127.0.0.1:4173/metrics' }),
 })
 expect(collectorCreate.status === 201 && /^PCOLL-\d{3,}$/.test(collectorCreate.body.item.id), `采集器创建失败：${JSON.stringify(collectorCreate.body).slice(0, 200)}`)
 const collectorId = collectorCreate.body.item.id
-const collectorList = await api('/qa/api/perf/collectors')
+const collectorList = await api('/tp/api/perf/collectors')
 expect(collectorList.body.items.length === 1 && collectorList.body.items[0].id === collectorId, '采集器列表异常')
-const collectorTest = await api(`/qa/api/perf/collectors/${collectorId}/test`, { method: 'POST' })
+const collectorTest = await api(`/tp/api/perf/collectors/${collectorId}/test`, { method: 'POST' })
 expect(collectorTest.status === 200 && collectorTest.body.ok === true && collectorTest.body.samples > 0 && collectorTest.body.series > 0, `采集器连接测试失败：${JSON.stringify(collectorTest.body).slice(0, 300)}`)
-const collectorQuery = await api(`/qa/api/perf/collectors/${collectorId}/query`, {
+const collectorQuery = await api(`/tp/api/perf/collectors/${collectorId}/query`, {
   method: 'POST',
   body: JSON.stringify({ expr: 'network', rangeSeconds: 300, stepSeconds: 60 }),
 })
 expect(collectorQuery.status === 200 && collectorQuery.body.series.length > 0 && collectorQuery.body.stats.count > 0, `采集器查询失败：${JSON.stringify(collectorQuery.body).slice(0, 300)}`)
-const collectorBadBase = await api('/qa/api/perf/collectors', {
+const collectorBadBase = await api('/tp/api/perf/collectors', {
   method: 'POST',
   body: JSON.stringify({ name: '外部地址', baseUrl: 'http://example.com/metrics' }),
 })
 expect(collectorBadBase.status === 422, `非白名单采集器地址应 422，实际 ${collectorBadBase.status}`)
-const collectorPanel = await api(`/qa/api/perf/collectors/${collectorId}`, {
+const collectorPanel = await api(`/tp/api/perf/collectors/${collectorId}`, {
   method: 'PATCH',
   body: JSON.stringify({ panels: [{ id: 'PANEL-001', name: '网卡流量', expr: 'network', category: 'network', unit: 'MiB/s' }] }),
 })
 expect(collectorPanel.status === 200 && collectorPanel.body.item.panels.length === 1, '采集器面板保存失败')
-const collectorDeleted = await api(`/qa/api/perf/collectors/${collectorId}`, { method: 'DELETE' })
+const collectorDeleted = await api(`/tp/api/perf/collectors/${collectorId}`, { method: 'DELETE' })
 expect(collectorDeleted.status === 200, '采集器删除失败')
-expect((await api('/qa/api/perf/collectors')).body.items.length === 0, '采集器清理失败')
+expect((await api('/tp/api/perf/collectors')).body.items.length === 0, '采集器清理失败')
 console.log(`- v1.15: 采集器=${collectorId} 连接测试=${collectorTest.body.samples} 采样点 查询序列=${collectorQuery.body.series.length} 非白名单=422 面板=PANEL-001`)
 
 /* ---------- v1.8：依赖手工映射 / 批量状态 / newman 导入 / 节点流数据驱动 ---------- */
-const manualMap = await api('/qa/api/dependencies/mappings', {
+const manualMap = await api('/tp/api/dependencies/mappings', {
   method: 'POST',
   body: JSON.stringify({
     sourceInterfaceId: 'API-009',
@@ -3001,28 +3001,28 @@ const manualMap = await api('/qa/api/dependencies/mappings', {
   }),
 })
 expect(manualMap.status === 201 && /^MAP-[A-Z0-9]{4,16}$/.test(manualMap.body.item.id), `手工映射创建失败：${JSON.stringify(manualMap.body)}`)
-const depsManual = await api('/qa/api/dependencies')
+const depsManual = await api('/tp/api/dependencies')
 expect(depsManual.body.stats.verifiedCount === 1, `手工映射计数错误：${JSON.stringify(depsManual.body.stats)}`)
 expect(
   depsManual.body.mappings.some((item) => item.id === manualMap.body.item.id && item.status === 'manual'),
   '图谱中缺少手工映射',
 )
-const delMap = await api(`/qa/api/dependencies/mappings/${manualMap.body.item.id}`, { method: 'DELETE' })
+const delMap = await api(`/tp/api/dependencies/mappings/${manualMap.body.item.id}`, { method: 'DELETE' })
 expect(delMap.status === 200, '删除手工映射失败')
-const depsAfterDelete = await api('/qa/api/dependencies')
+const depsAfterDelete = await api('/tp/api/dependencies')
 expect(depsAfterDelete.body.stats.verifiedCount === 0, '删除手工映射后计数未恢复')
 
-const bulkTp = await api('/qa/api/testpoints/bulk', {
+const bulkTp = await api('/tp/api/testpoints/bulk', {
   method: 'PATCH',
   body: JSON.stringify({ ids: [tp.body.item.id], status: 'confirmed' }),
 })
 expect(bulkTp.status === 200 && bulkTp.body.updated === 1, `批量确认测试点失败：${JSON.stringify(bulkTp.body)}`)
-const bulkCase = await api('/qa/api/cases/bulk', {
+const bulkCase = await api('/tp/api/cases/bulk', {
   method: 'PATCH',
   body: JSON.stringify({ ids: [cs.body.item.id], status: 'published' }),
 })
 expect(bulkCase.status === 422, `非法批量状态应 422：${bulkCase.status}`)
-const bulkCase2 = await api('/qa/api/cases/bulk', {
+const bulkCase2 = await api('/tp/api/cases/bulk', {
   method: 'PATCH',
   body: JSON.stringify({ ids: [cs.body.item.id], status: 'confirmed' }),
 })
@@ -3044,17 +3044,17 @@ const newmanReport = {
     ],
   },
 }
-const newman = await api('/qa/api/newman/import', { method: 'POST', body: JSON.stringify({ fileName: 'newman.json', content: JSON.stringify(newmanReport) }) })
+const newman = await api('/tp/api/newman/import', { method: 'POST', body: JSON.stringify({ fileName: 'newman.json', content: JSON.stringify(newmanReport) }) })
 expect(newman.status === 200 && newman.body.imported === 2 && newman.body.skipped === 0, `newman 导入失败：${JSON.stringify(newman.body)}`)
-const newmanBad = await api('/qa/api/newman/import', { method: 'POST', body: JSON.stringify({ content: 'not json' }) })
+const newmanBad = await api('/tp/api/newman/import', { method: 'POST', body: JSON.stringify({ content: 'not json' }) })
 expect(newmanBad.status === 422, `newman 非法内容应 422：${newmanBad.status}`)
-const newmanRuns = await api('/qa/api/runs?limit=50')
+const newmanRuns = await api('/tp/api/runs?limit=50')
 expect(
   newmanRuns.body.items.filter((item) => item.kind === 'debug' && item.request?.url?.includes('/api/auth/login') && item.status === 'passed').length >= 1,
   'newman 导入的运行未出现在运行中心',
 )
 
-const dataDrivenScenario = await api('/qa/api/scenarios/SCN-001/execute', {
+const dataDrivenScenario = await api('/tp/api/scenarios/SCN-001/execute', {
   method: 'POST',
   body: JSON.stringify({
     environmentId: 'ENV-001',
@@ -3070,80 +3070,80 @@ expect(
 )
 console.log(`- v1.8b: 手工映射=ok 批量=TP/CASE newman=${newman.body.imported} 节点流数据行=${dataDrivenScenario.body.summary?.passed}/${dataDrivenScenario.body.summary?.total}`)
 
-const assetsYaml = await api('/qa/api/assets/export?format=yaml')
+const assetsYaml = await api('/tp/api/assets/export?format=yaml')
 expect(assetsYaml.status === 200 && assetsYaml.body.content.includes('projects:') && assetsYaml.body.content.includes('interfaces:'), '资产 YAML 导出失败')
 expect(assetsYaml.body.filename.endsWith('.yaml'), '资产 YAML 文件名错误')
-const assetsJson = await api('/qa/api/assets/export?format=json')
+const assetsJson = await api('/tp/api/assets/export?format=json')
 expect(assetsJson.status === 200 && JSON.parse(assetsJson.body.content).projects.length >= 1, '资产 JSON 导出失败')
 console.log(`- v1.7: 资产导出=YAML/JSON ok`)
 
 /* v1.8 Wave3：源码与版本、经验沉淀、覆盖率口径、审计、环境变量导入/轮换、缺陷指派 */
 
-const sourceOverview = await api('/qa/api/source/overview')
+const sourceOverview = await api('/tp/api/source/overview')
 expect(sourceOverview.status === 200 && typeof sourceOverview.body.branch === 'string', `源码概览失败：${sourceOverview.status} ${JSON.stringify(sourceOverview.body)}`)
 expect(Array.isArray(sourceOverview.body.commits) && sourceOverview.body.commits.length >= 1, '源码提交列表为空')
 expect(typeof sourceOverview.body.sourceDir === 'string' && sourceOverview.body.sourceDir.length > 0, '源码概览未返回分析目录')
 
 // 保存当前版本作为分析基线，并验证目录登记与非法目录校验（issue #30）
-const sourceBaseline = await api('/qa/api/source/baseline', { method: 'POST' })
+const sourceBaseline = await api('/tp/api/source/baseline', { method: 'POST' })
 expect(sourceBaseline.status === 200 && /^[0-9a-f]{7,40}$/.test(sourceBaseline.body.baseline), `保存源码基线失败：${JSON.stringify(sourceBaseline.body)}`)
-const sourceOverviewAfterBaseline = await api('/qa/api/source/overview')
+const sourceOverviewAfterBaseline = await api('/tp/api/source/overview')
 expect(sourceOverviewAfterBaseline.body.baseline === sourceBaseline.body.baseline && String(sourceOverviewAfterBaseline.body.range).includes('..HEAD'), '源码概览未回显基线范围')
-const sourceConfigBad = await api('/qa/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: '/tmp/testpilot-not-a-repo' }) })
+const sourceConfigBad = await api('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: '/tmp/testpilot-not-a-repo' }) })
 expect(sourceConfigBad.status === 422, `非法源码目录应 422：${sourceConfigBad.status}`)
-const sourceConfigOk = await api('/qa/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: process.cwd() }) })
+const sourceConfigOk = await api('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: process.cwd() }) })
 expect(sourceConfigOk.status === 200 && sourceConfigOk.body.sourceDir === process.cwd(), `保存源码目录失败：${JSON.stringify(sourceConfigOk.body)}`)
-const sourceConfigReset = await api('/qa/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: '' }) })
+const sourceConfigReset = await api('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: '' }) })
 expect(sourceConfigReset.status === 200 && sourceConfigReset.body.sourceDir !== '', '清空源码目录后应回退到当前工作区/插件仓库')
 
-const expCreate = await api('/qa/api/experiences', { method: 'POST', body: JSON.stringify({ title: '登录用例设计经验', content: '先覆盖正常路径，再补边界与异常。', tags: ['登录', '用例设计'] }) })
+const expCreate = await api('/tp/api/experiences', { method: 'POST', body: JSON.stringify({ title: '登录用例设计经验', content: '先覆盖正常路径，再补边界与异常。', tags: ['登录', '用例设计'] }) })
 expect(expCreate.status === 201 && expCreate.body.item.id === 'EXP-001', '经验沉淀创建失败')
-const expList = await api('/qa/api/experiences')
+const expList = await api('/tp/api/experiences')
 expect(expList.status === 200 && expList.body.items.length === 1, '经验沉淀列表错误')
-const expPatch = await api('/qa/api/experiences/EXP-001', { method: 'PATCH', body: JSON.stringify({ title: '登录用例设计经验（修订）' }) })
+const expPatch = await api('/tp/api/experiences/EXP-001', { method: 'PATCH', body: JSON.stringify({ title: '登录用例设计经验（修订）' }) })
 expect(expPatch.status === 200 && expPatch.body.item.title.includes('修订'), '经验沉淀更新失败')
-const expGet = await api('/qa/api/experiences/EXP-001')
+const expGet = await api('/tp/api/experiences/EXP-001')
 expect(expGet.status === 200 && expGet.body.item.tags.length === 2, '经验沉淀详情错误')
-const expMissing = await api('/qa/api/experiences/EXP-999', { method: 'PATCH', body: JSON.stringify({ title: 'x' }) })
+const expMissing = await api('/tp/api/experiences/EXP-999', { method: 'PATCH', body: JSON.stringify({ title: 'x' }) })
 expect(expMissing.status === 404, '不存在的经验记录未返回 404')
 
-const reqCoverage = await api('/qa/api/coverage/requirements')
+const reqCoverage = await api('/tp/api/coverage/requirements')
 expect(reqCoverage.status === 200 && reqCoverage.body.summary && Array.isArray(reqCoverage.body.modules), `需求覆盖口径接口错误：${reqCoverage.status} ${JSON.stringify(reqCoverage.body)}`)
 
-const envImport = await api('/qa/api/environments/import', { method: 'POST', body: JSON.stringify({ environmentId: 'ENV-001', variables: [{ key: 'importedVar', value: 'v1' }] }) })
+const envImport = await api('/tp/api/environments/import', { method: 'POST', body: JSON.stringify({ environmentId: 'ENV-001', variables: [{ key: 'importedVar', value: 'v1' }] }) })
 expect(envImport.status === 200 && envImport.body.item.variables.some((v) => v.key === 'importedVar'), '环境变量批量导入失败')
-const envRotate = await api('/qa/api/environments/ENV-002/rotate-secret', { method: 'POST', body: JSON.stringify({ key: 'secretToken', value: 'rotated-secret' }) })
+const envRotate = await api('/tp/api/environments/ENV-002/rotate-secret', { method: 'POST', body: JSON.stringify({ key: 'secretToken', value: 'rotated-secret' }) })
 expect(envRotate.status === 200, `环境密钥轮换失败：${envRotate.status} ${JSON.stringify(envRotate.body)}`)
 
-const auditList = await api('/qa/api/audit?limit=50')
+const auditList = await api('/tp/api/audit?limit=50')
 expect(auditList.status === 200 && Array.isArray(auditList.body.items) && auditList.body.items.length >= 2, `审计日志接口错误：${auditList.status} ${JSON.stringify(auditList.body)}`)
 
-const expDelete = await api('/qa/api/experiences/EXP-001', { method: 'DELETE' })
+const expDelete = await api('/tp/api/experiences/EXP-001', { method: 'DELETE' })
 expect(expDelete.status === 200, '经验沉淀删除失败')
 
-const bugAssigned = await api('/qa/api/defects', { method: 'POST', body: JSON.stringify({ title: '指派筛选用例', severity: 'minor', assignee: '张三' }) })
+const bugAssigned = await api('/tp/api/defects', { method: 'POST', body: JSON.stringify({ title: '指派筛选用例', severity: 'minor', assignee: '张三' }) })
 expect(bugAssigned.status === 201 && bugAssigned.body.item.assignee === '张三', '缺陷指派字段创建失败')
-const bugByAssignee = await api('/qa/api/defects?assignee=%E5%BC%A0%E4%B8%89')
+const bugByAssignee = await api('/tp/api/defects?assignee=%E5%BC%A0%E4%B8%89')
 expect(bugByAssignee.status === 200 && bugByAssignee.body.items.length === 1, '按指派筛选缺陷失败')
-const bugByNone = await api('/qa/api/defects?assignee=%E6%9D%8E%E5%9B%9B')
+const bugByNone = await api('/tp/api/defects?assignee=%E6%9D%8E%E5%9B%9B')
 expect(bugByNone.status === 200 && bugByNone.body.items.length === 0, '按指派筛选缺陷未生效')
 console.log(`- v1.8c: 源码提交=${sourceOverview.body.commits.length} 经验=EXP-001 需求覆盖=ok 审计=${auditList.body.items.length} 环境导入/轮换=ok 缺陷指派=ok`)
 
 // 手工创建接口时也应接受并返回请求体。
-const bodyCreated = await api('/qa/api/interfaces', {
+const bodyCreated = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({ name: '请求体创建校验', method: 'POST', path: '/api/auth/login', body: '{"username":"demo"}' }),
 })
 expect(bodyCreated.status === 201 && bodyCreated.body.item.body === '{"username":"demo"}', `手工创建接口未保存请求体：${JSON.stringify(bodyCreated.body)}`)
 
 // 无断言失败运行派生的缺陷应带真实状态码证据（不再写「无失败断言 / 断言未通过」）。
-const noAssertIface = await api('/qa/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '无断言 404', method: 'GET', path: '/qa/api/not-found' }) })
-const noAssertRun = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: noAssertIface.body.item.id, environmentId: 'ENV-001' }) })
+const noAssertIface = await api('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '无断言 404', method: 'GET', path: '/tp/api/not-found' }) })
+const noAssertRun = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: noAssertIface.body.item.id, environmentId: 'ENV-001' }) })
 expect(
   noAssertRun.body.run.status === 'failed' && noAssertRun.body.run.assertions.length === 0,
   `无断言失败运行构造失败：${JSON.stringify(noAssertRun.body)}`,
 )
-const derivedDefect = await api('/qa/api/defects', { method: 'POST', body: JSON.stringify({ runId: noAssertRun.body.run.id }) })
+const derivedDefect = await api('/tp/api/defects', { method: 'POST', body: JSON.stringify({ runId: noAssertRun.body.run.id }) })
 expect(
   derivedDefect.status === 201 &&
     derivedDefect.body.item.expected === '接口返回 2xx 状态码' &&
@@ -3154,71 +3154,71 @@ expect(
   `无断言运行派生缺陷内容错误：${JSON.stringify(derivedDefect.body.item)}`,
 )
 
-const removableDefect = await api('/qa/api/defects', { method: 'POST', body: JSON.stringify({ title: '冒烟：可删除缺陷', severity: 'minor' }) })
+const removableDefect = await api('/tp/api/defects', { method: 'POST', body: JSON.stringify({ title: '冒烟：可删除缺陷', severity: 'minor' }) })
 expect(removableDefect.status === 201, '可删除缺陷创建失败')
-const defectDeleted = await api(`/qa/api/defects/${removableDefect.body.item.id}`, { method: 'DELETE' })
+const defectDeleted = await api(`/tp/api/defects/${removableDefect.body.item.id}`, { method: 'DELETE' })
 expect(defectDeleted.status === 200 && defectDeleted.body.id === removableDefect.body.item.id, '缺陷删除失败')
-const defectListAfterDelete = await api('/qa/api/defects?limit=100')
+const defectListAfterDelete = await api('/tp/api/defects?limit=100')
 expect(
   defectListAfterDelete.status === 200 &&
     !defectListAfterDelete.body.items.some((item) => item.id === removableDefect.body.item.id),
   '删除后的缺陷仍出现在列表中',
 )
-const defectDeleteAgain = await api(`/qa/api/defects/${removableDefect.body.item.id}`, { method: 'DELETE' })
+const defectDeleteAgain = await api(`/tp/api/defects/${removableDefect.body.item.id}`, { method: 'DELETE' })
 expect(defectDeleteAgain.status === 404, `重复删除缺陷应 404，实际 ${defectDeleteAgain.status}`)
-const derivedDelete = await api(`/qa/api/defects/${derivedDefect.body.item.id}`, { method: 'DELETE' })
-const runAfterDefectDelete = await api(`/qa/api/runs/${noAssertRun.body.run.id}`)
+const derivedDelete = await api(`/tp/api/defects/${derivedDefect.body.item.id}`, { method: 'DELETE' })
+const runAfterDefectDelete = await api(`/tp/api/runs/${noAssertRun.body.run.id}`)
 expect(
   derivedDelete.status === 200 && runAfterDefectDelete.body.item.defectId === null,
   `删除关联缺陷后运行记录未解除关联：${JSON.stringify(runAfterDefectDelete.body.item && runAfterDefectDelete.body.item.defectId)}`,
 )
 
-// 回归（issue #27）：qa_* 工具按会话 cwd 反查工作区并透传，读写不落默认工作区
-const scopedExec = { agent: { session: { header: { cwd: '/tmp/qa-smoke-ws-a' } } } }
-const scopedInterface = await registeredTools.get('qa_create_interfaces').execute(
-  { interfaces: [{ name: '工作区隔离接口', method: 'GET', path: '/qa/api/health' }] },
+// 回归（issue #27）：TestPilot 工具按会话 cwd 反查工作区并透传，读写不落默认工作区
+const scopedExec = { agent: { session: { header: { cwd: '/tmp/tp-smoke-ws-a' } } } }
+const scopedInterface = await registeredTools.get('create_interfaces').execute(
+  { interfaces: [{ name: '工作区隔离接口', method: 'GET', path: '/tp/api/health' }] },
   scopedExec,
 )
 const scopedInterfaceId = scopedInterface.items[0].id
-const defaultInterfacesAfterScoped = await api('/qa/api/interfaces?limit=100')
+const defaultInterfacesAfterScoped = await api('/tp/api/interfaces?limit=100')
 expect(
   !defaultInterfacesAfterScoped.body.items.some((item) => item.id === scopedInterfaceId),
-  'qa_* 工具不应把数据写入默认工作区',
+  'TestPilot 工具不应把数据写入默认工作区',
 )
-const wsAHeaders = { 'x-qa-workspace': 'ws-a', 'x-qa-workspace-name': encodeURIComponent('冒烟工作区 A') }
-const scopedInterfaces = await api('/qa/api/interfaces?limit=100', { headers: wsAHeaders })
+const wsAHeaders = { 'x-tp-workspace': 'ws-a', 'x-tp-workspace-name': encodeURIComponent('冒烟工作区 A') }
+const scopedInterfaces = await api('/tp/api/interfaces?limit=100', { headers: wsAHeaders })
 expect(
   scopedInterfaces.body.items.some((item) => item.id === scopedInterfaceId),
-  'qa_* 工具未把数据写入会话所属工作区',
+  'TestPilot 工具未把数据写入会话所属工作区',
 )
 
 // 回归（issue #28）：Web 套件批量执行的内部请求按套件工作区透传，不再 404
 const scopedScriptSource =
   "export default async function ({ page, baseUrl, step }) { await step('打开首页', async () => { await page.goto(baseUrl + '/health') }) }"
-const scopedScriptA = await api('/qa/api/webscripts', {
+const scopedScriptA = await api('/tp/api/webscripts', {
   method: 'POST',
   headers: wsAHeaders,
   body: JSON.stringify({ name: '工作区脚本 A', source: scopedScriptSource }),
 })
-const scopedScriptB = await api('/qa/api/webscripts', {
+const scopedScriptB = await api('/tp/api/webscripts', {
   method: 'POST',
   headers: wsAHeaders,
   body: JSON.stringify({ name: '工作区脚本 B', source: scopedScriptSource }),
 })
 expect(scopedScriptA.status === 201 && scopedScriptB.status === 201, '工作区 Web 脚本创建失败')
-const scopedEnv = await api('/qa/api/environments', {
+const scopedEnv = await api('/tp/api/environments', {
   method: 'POST',
   headers: wsAHeaders,
   body: JSON.stringify({ name: '工作区环境', baseUrl: base }),
 })
 expect(scopedEnv.status === 201, '工作区环境创建失败')
-const scopedSuite = await api('/qa/api/suites', {
+const scopedSuite = await api('/tp/api/suites', {
   method: 'POST',
   headers: wsAHeaders,
   body: JSON.stringify({ name: '工作区 Web 套件', kind: 'web', webScriptIds: [scopedScriptB.body.item.id] }),
 })
 expect(scopedSuite.status === 201, '工作区 Web 套件创建失败')
-const scopedSuiteRun = await api(`/qa/api/suites/${scopedSuite.body.item.id}/run`, {
+const scopedSuiteRun = await api(`/tp/api/suites/${scopedSuite.body.item.id}/run`, {
   method: 'POST',
   headers: wsAHeaders,
   body: JSON.stringify({ environmentId: scopedEnv.body.item.id }),
@@ -3228,52 +3228,52 @@ expect(
   `工作区 Web 套件批量执行失败：${JSON.stringify(scopedSuiteRun.body)}`,
 )
 const scopedSuiteRunId = scopedSuiteRun.body.results[0].runId
-const scopedStoredRun = await api(`/qa/api/runs/${scopedSuiteRunId}`, { headers: wsAHeaders })
+const scopedStoredRun = await api(`/tp/api/runs/${scopedSuiteRunId}`, { headers: wsAHeaders })
 expect(scopedStoredRun.status === 200 && scopedStoredRun.body.item.projectId === 'ws-a', `Web 套件运行记录未写入套件工作区：${JSON.stringify(scopedStoredRun.body)}`)
 
 // 计划立即执行同样走内部 Web 套件批量执行，必须沿用套件所属工作区
-const scopedPlan = await api('/qa/api/plans', {
+const scopedPlan = await api('/tp/api/plans', {
   method: 'POST',
   headers: wsAHeaders,
   body: JSON.stringify({ name: '工作区 Web 计划', suiteId: scopedSuite.body.item.id, environmentId: scopedEnv.body.item.id, cron: '0 9 * * 1-5', enabled: false }),
 })
 expect(scopedPlan.status === 201, `工作区 Web 计划创建失败：${JSON.stringify(scopedPlan.body)}`)
-const scopedPlanRun = await api(`/qa/api/plans/${scopedPlan.body.item.id}/run`, { method: 'POST', headers: wsAHeaders, body: JSON.stringify({}) })
+const scopedPlanRun = await api(`/tp/api/plans/${scopedPlan.body.item.id}/run`, { method: 'POST', headers: wsAHeaders, body: JSON.stringify({}) })
 expect(
   scopedPlanRun.status === 200 && scopedPlanRun.body.results[0]?.status === 'passed',
   `工作区 Web 计划立即执行失败：${JSON.stringify(scopedPlanRun.body)}`,
 )
 const scopedPlanRunId = scopedPlanRun.body.results[0].runId
-const scopedPlanStoredRun = await api(`/qa/api/runs/${scopedPlanRunId}`, { headers: wsAHeaders })
+const scopedPlanStoredRun = await api(`/tp/api/runs/${scopedPlanRunId}`, { headers: wsAHeaders })
 expect(scopedPlanStoredRun.status === 200 && scopedPlanStoredRun.body.item.projectId === 'ws-a', `Web 计划运行记录未写入套件工作区：${JSON.stringify(scopedPlanStoredRun.body)}`)
 
 // 一致性巡检：修剪套件失效引用、停用失效计划、清理悬空依赖映射。
-const staleSuite = await api('/qa/api/suites', {
+const staleSuite = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: '巡检套件', kind: 'scenario', scenarioIds: ['SCN-001', 'SCN-999'] }),
 })
 expect(staleSuite.status === 201, `巡检套件创建失败：${JSON.stringify(staleSuite.body)}`)
-const stalePlan = await api('/qa/api/plans', {
+const stalePlan = await api('/tp/api/plans', {
   method: 'POST',
   body: JSON.stringify({ name: '巡检计划', suiteId: 'SUITE-999', enabled: false, cron: '0 9 * * 1-5' }),
 })
 expect(stalePlan.status === 201, `巡检计划创建失败：${JSON.stringify(stalePlan.body)}`)
-const mappingSource = await api('/qa/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '巡检源接口', method: 'GET', path: '/__smoke/audit-source' }) })
-const mappingTarget = await api('/qa/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '巡检目标接口', method: 'GET', path: '/__smoke/audit-target' }) })
-const orphanMapping = await api('/qa/api/dependencies/mappings', {
+const mappingSource = await api('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '巡检源接口', method: 'GET', path: '/__smoke/audit-source' }) })
+const mappingTarget = await api('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: '巡检目标接口', method: 'GET', path: '/__smoke/audit-target' }) })
+const orphanMapping = await api('/tp/api/dependencies/mappings', {
   method: 'POST',
   body: JSON.stringify({ sourceInterfaceId: mappingSource.body.item.id, sourceField: 'id', targetInterfaceId: mappingTarget.body.item.id, targetParam: 'id', note: '巡检悬空映射' }),
 })
 expect(orphanMapping.status === 201, `巡检映射创建失败：${JSON.stringify(orphanMapping.body)}`)
-await api(`/qa/api/interfaces/${mappingTarget.body.item.id}`, { method: 'DELETE' })
-const consistency = await api('/qa/api/maintenance/consistency', { method: 'POST' })
+await api(`/tp/api/interfaces/${mappingTarget.body.item.id}`, { method: 'DELETE' })
+const consistency = await api('/tp/api/maintenance/consistency', { method: 'POST' })
 expect(consistency.status === 200, `一致性巡检失败：${JSON.stringify(consistency.body)}`)
 expect(consistency.body.report.prunedSuiteRefs >= 1, `巡检未修剪套件失效引用：${JSON.stringify(consistency.body.report)}`)
 expect(consistency.body.report.disabledPlans >= 1, `巡检未停用失效计划：${JSON.stringify(consistency.body.report)}`)
-const suitesAfterAudit = await api('/qa/api/suites')
+const suitesAfterAudit = await api('/tp/api/suites')
 const prunedSuite = suitesAfterAudit.body.items.find((item) => item.id === staleSuite.body.item.id)
 expect(prunedSuite?.scenarioIds.join(',') === 'SCN-001', `套件失效引用未清理：${JSON.stringify(prunedSuite?.scenarioIds)}`)
-const plansAfterAudit = await api('/qa/api/plans')
+const plansAfterAudit = await api('/tp/api/plans')
 const disabledPlan = plansAfterAudit.body.items.find((item) => item.id === stalePlan.body.item.id)
 expect(disabledPlan?.enabled === false && disabledPlan?.suiteId === null, `失效计划未停用：${JSON.stringify(disabledPlan)}`)
 
@@ -3290,28 +3290,28 @@ const errorCodeSpec = (code) => JSON.stringify({
     },
   },
 })
-const errorSyncFirst = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: errorCodeSpec('SYNC_401') }) })
+const errorSyncFirst = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: errorCodeSpec('SYNC_401') }) })
 const errorSyncId = errorSyncFirst.body.items?.[0]?.id
 expect(errorSyncFirst.status === 200 && errorSyncFirst.body.imported === 1, `错误码接口首次导入失败：${JSON.stringify(errorSyncFirst.body)}`)
-const errorSyncAgain = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: errorCodeSpec('SYNC_429') }) })
+const errorSyncAgain = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: errorCodeSpec('SYNC_429') }) })
 expect(errorSyncAgain.status === 200 && errorSyncAgain.body.enriched === 1, `错误码接口重复导入未更新：${JSON.stringify(errorSyncAgain.body)}`)
-const errorSyncStored = await api(`/qa/api/interfaces/${errorSyncId}`)
+const errorSyncStored = await api(`/tp/api/interfaces/${errorSyncId}`)
 expect(errorSyncStored.body.item?.errorCodes?.[0]?.code === 'SYNC_429', `重复导入未同步错误码：${JSON.stringify(errorSyncStored.body.item)}`)
 
 // 接口错误码契约与删除：errorCodes 可写入/回读，删除后详情 404。
-const deletable = await api('/qa/api/interfaces', {
+const deletable = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({ name: '待删除接口', method: 'GET', path: '/__smoke/delete-me', errorCodes: [{ code: 'SMOKE_401', status: 401, description: '冒烟错误码' }] }),
 })
 expect(deletable.status === 201 && deletable.body.item.errorCodes?.[0]?.code === 'SMOKE_401', `接口错误码创建失败：${JSON.stringify(deletable.body)}`)
-const deletablePatched = await api(`/qa/api/interfaces/${deletable.body.item.id}`, {
+const deletablePatched = await api(`/tp/api/interfaces/${deletable.body.item.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ errorCodes: [{ code: 'SMOKE_429', status: 429, description: '限流' }] }),
 })
 expect(deletablePatched.status === 200 && deletablePatched.body.item.errorCodes?.[0]?.status === 429, '接口错误码更新失败')
-const deletableDeleted = await api(`/qa/api/interfaces/${deletable.body.item.id}`, { method: 'DELETE' })
+const deletableDeleted = await api(`/tp/api/interfaces/${deletable.body.item.id}`, { method: 'DELETE' })
 expect(deletableDeleted.status === 200 && deletableDeleted.body.id === deletable.body.item.id, `接口删除失败：${JSON.stringify(deletableDeleted.body)}`)
-const deletableGone = await api(`/qa/api/interfaces/${deletable.body.item.id}`)
+const deletableGone = await api(`/tp/api/interfaces/${deletable.body.item.id}`)
 expect(deletableGone.status === 404, `接口删除后仍可读取：${deletableGone.status}`)
 
 // v1.19 #103：需求接入格式扩展（PDF 文本层 / 图片附件 / 外部链接）
@@ -3331,22 +3331,22 @@ trailer << /Root 1 0 R >>
 %%EOF`,
   'latin1',
 ).toString('base64')
-const pdfImported = await api('/qa/api/docs/import', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103.pdf', base64: pdfBase64 }) })
+const pdfImported = await api('/tp/api/docs/import', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103.pdf', base64: pdfBase64 }) })
 expect(pdfImported.status === 201, `PDF 导入失败：${JSON.stringify(pdfImported.body)}`)
 expect(pdfImported.body.item.format === 'pdf' && pdfImported.body.item.sourceType === 'pdf', `PDF 元信息错误：${JSON.stringify(pdfImported.body.item)}`)
 expect(String(pdfImported.body.item.content).includes('Login failure lock policy'), `PDF 文本层提取失败：${JSON.stringify(pdfImported.body.item.content)}`)
 
-const badPdf = await api('/qa/api/docs/import', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103-bad.pdf', base64: Buffer.from('%PDF-1.4\nno text page here').toString('base64') }) })
+const badPdf = await api('/tp/api/docs/import', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103-bad.pdf', base64: Buffer.from('%PDF-1.4\nno text page here').toString('base64') }) })
 expect(badPdf.status === 422 && String(badPdf.body.error).includes('文本层'), `无文本层 PDF 应 422：${JSON.stringify(badPdf.body)}`)
 
-const encryptedPdf = await api('/qa/api/docs/import', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103-locked.pdf', base64: Buffer.from('%PDF-1.4\n/Encrypt 5 0 R\nstream\nBT (x) Tj ET\nendstream').toString('base64') }) })
+const encryptedPdf = await api('/tp/api/docs/import', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103-locked.pdf', base64: Buffer.from('%PDF-1.4\n/Encrypt 5 0 R\nstream\nBT (x) Tj ET\nendstream').toString('base64') }) })
 expect(encryptedPdf.status === 422 && String(encryptedPdf.body.error).includes('加密'), `加密 PDF 应 422：${JSON.stringify(encryptedPdf.body)}`)
 
 const pngBase64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-const uploadedImage = await api('/qa/api/uploads', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103.png', content: pngBase64, encoding: 'base64' }) })
+const uploadedImage = await api('/tp/api/uploads', { method: 'POST', body: JSON.stringify({ fileName: 'smoke-103.png', content: pngBase64, encoding: 'base64' }) })
 expect((uploadedImage.status === 200 || uploadedImage.status === 201) && typeof uploadedImage.body.filePath === 'string', `图片上传失败：${JSON.stringify(uploadedImage.body)}`)
-const imageDoc = await api('/qa/api/docs', {
+const imageDoc = await api('/tp/api/docs', {
   method: 'POST',
   body: JSON.stringify({
     title: '图片来源需求冒烟',
@@ -3358,7 +3358,7 @@ const imageDoc = await api('/qa/api/docs', {
 })
 expect(imageDoc.status === 201 && imageDoc.body.item.sourceType === 'image' && imageDoc.body.item.sourceFiles[0] === uploadedImage.body.filePath, `图片需求登记失败：${JSON.stringify(imageDoc.body)}`)
 
-const linkDoc = await api('/qa/api/docs', {
+const linkDoc = await api('/tp/api/docs', {
   method: 'POST',
   body: JSON.stringify({ title: '外部链接需求冒烟', content: '访问说明：需公司账号登录', format: 'link', sourceType: 'link', sourceFiles: ['https://example.com/smoke-103'] }),
 })
@@ -3367,7 +3367,7 @@ expect(linkDoc.status === 201 && linkDoc.body.item.sourceType === 'link' && link
 console.log(`- #103: pdf=${pdfImported.body.item.id}（${String(pdfImported.body.item.content).length}字符） 图片=${imageDoc.body.item.id} 链接=${linkDoc.body.item.id}`)
 
 // v1.19 #104：设计稿来源登记（链接 + 导出素材 + 关联需求文档）
-const designDoc = await api('/qa/api/docs', {
+const designDoc = await api('/tp/api/docs', {
   method: 'POST',
   body: JSON.stringify({
     title: '设计稿冒烟：登录页 V2',
@@ -3382,11 +3382,11 @@ const designDoc = await api('/qa/api/docs', {
 expect(designDoc.status === 201, `设计稿登记失败：${JSON.stringify(designDoc.body)}`)
 expect(designDoc.body.item.sourceType === 'design' && designDoc.body.item.designPlatform === 'figma', `设计稿元信息错误：${JSON.stringify(designDoc.body.item)}`)
 expect(designDoc.body.item.sourceDocId === doc.body.item.id && designDoc.body.item.sourceFiles.length === 2, `设计稿关联/素材错误：${JSON.stringify(designDoc.body.item)}`)
-const designMissingPlatform = await api('/qa/api/docs', { method: 'POST', body: JSON.stringify({ title: '缺平台设计稿', content: 'x', format: 'design', sourceType: 'design', sourceFiles: ['https://example.com/a'] }) })
+const designMissingPlatform = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '缺平台设计稿', content: 'x', format: 'design', sourceType: 'design', sourceFiles: ['https://example.com/a'] }) })
 expect(designMissingPlatform.status === 422 && String(designMissingPlatform.body.error).includes('设计平台'), `缺设计平台应 422：${JSON.stringify(designMissingPlatform.body)}`)
-const designMissingMaterial = await api('/qa/api/docs', { method: 'POST', body: JSON.stringify({ title: '缺素材设计稿', content: 'x', format: 'design', sourceType: 'design', designPlatform: 'lanhu' }) })
+const designMissingMaterial = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '缺素材设计稿', content: 'x', format: 'design', sourceType: 'design', designPlatform: 'lanhu' }) })
 expect(designMissingMaterial.status === 422 && String(designMissingMaterial.body.error).includes('素材'), `缺导出素材应 422：${JSON.stringify(designMissingMaterial.body)}`)
-const designPatched = await api(`/qa/api/docs/${designDoc.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ designPlatform: 'lanhu' }) })
+const designPatched = await api(`/tp/api/docs/${designDoc.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ designPlatform: 'lanhu' }) })
 expect(designPatched.status === 200 && designPatched.body.item.designPlatform === 'lanhu', `设计平台更新失败：${JSON.stringify(designPatched.body)}`)
 
 console.log(`- #104: 设计稿=${designDoc.body.item.id} 平台=${designDoc.body.item.designPlatform} 关联=${designDoc.body.item.sourceDocId} 素材=${designDoc.body.item.sourceFiles.length}`)
@@ -3394,27 +3394,27 @@ console.log(`- #104: 设计稿=${designDoc.body.item.id} 平台=${designDoc.body
 mediaServer.close()
 authServer.close()
 // #106 规范版本差异与批量重新生成：dryRun 影响、差异建议、幂等、接受/忽略、已确认用例跳过、失败重试
-const specV2Confirmed = await api('/qa/api/case-specs/CSPEC-002/confirm', { method: 'POST', body: '{}' })
+const specV2Confirmed = await api('/tp/api/case-specs/CSPEC-002/confirm', { method: 'POST', body: '{}' })
 expect(specV2Confirmed.status === 200 && specV2Confirmed.body.item.status === 'confirmed', '规范 v2 确认失败')
-const regenCreated = await registeredTools.get('qa_create_test_cases').execute(
+const regenCreated = await registeredTools.get('create_test_cases').execute(
   { caseSpecId: 'CSPEC-001', cases: [{ title: '验证规范版本差异', priority: 'P2', steps: ['打开登录页'] }] },
   undefined,
 )
 const regenCase = regenCreated.items[0]
-const regenDry = await api('/qa/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id], dryRun: true }) })
+const regenDry = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id], dryRun: true }) })
 expect(regenDry.status === 200 && regenDry.body.dryRun === true, `规范重生成预估失败：${JSON.stringify(regenDry.body)}`)
 expect(regenDry.body.impact.considering === 1 && regenDry.body.impact.willCreate === 1, `规范重生成预估数量错误：${JSON.stringify(regenDry.body.impact)}`)
-const regen = await api('/qa/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id] }) })
+const regen = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id] }) })
 expect(regen.status === 200 && regen.body.items.length === 1, `规范重生成失败：${JSON.stringify(regen.body)}`)
 const suggestion = regen.body.items[0]
 expect(suggestion.id === 'CSUG-001' && suggestion.status === 'pending' && suggestion.caseId === regenCase.id, '规范建议初始状态错误')
 expect(suggestion.fromSpecId === 'CSPEC-001' && suggestion.fromVersion === 1 && suggestion.specVersion === 2, '规范建议版本来源错误')
 expect(suggestion.changes.length >= 2 && suggestion.changes.some((c) => c.field === 'title'), '规范建议差异内容错误')
-const regenAgain = await api('/qa/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id] }) })
+const regenAgain = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id] }) })
 expect(regenAgain.status === 200 && regenAgain.body.impact.alreadySuggested === 1, '重复重生成应幂等复用 pending 建议')
-const applied = await api('/qa/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: ['CSUG-001'], action: 'accept' }) })
+const applied = await api('/tp/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: ['CSUG-001'], action: 'accept' }) })
 expect(applied.status === 200 && applied.body.applied.length === 1 && applied.body.failed.length === 0, `规范建议接受失败：${JSON.stringify(applied.body)}`)
-const caseListAfterAccept = await api('/qa/api/cases?limit=100')
+const caseListAfterAccept = await api('/tp/api/cases?limit=100')
 const caseAfterAccept = caseListAfterAccept.body.items.find((item) => item.id === regenCase.id)
 expect(
   regenCase && JSON.stringify(regenCase.caseSpecCoveredFields) === JSON.stringify(['title', 'expected', 'cleanup']),
@@ -3428,40 +3428,40 @@ expect(
   JSON.stringify(caseAfterAccept?.caseSpecCoveredFields) === JSON.stringify(['title']),
   `接受建议后用例覆盖字段未更新：${JSON.stringify(caseAfterAccept?.caseSpecCoveredFields)}`,
 )
-const sugList = await api('/qa/api/case-spec-suggestions?specId=CSPEC-002')
+const sugList = await api('/tp/api/case-spec-suggestions?specId=CSPEC-002')
 expect(sugList.status === 200 && sugList.body.items.some((item) => item.id === 'CSUG-001' && item.status === 'accepted'), '规范建议列表状态错误')
-const ignoreCase = await registeredTools.get('qa_create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证忽略建议用例', steps: ['步骤'] }] }, undefined)
-const regenIgnore = await api('/qa/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [ignoreCase.items[0].id] }) })
+const ignoreCase = await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证忽略建议用例', steps: ['步骤'] }] }, undefined)
+const regenIgnore = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [ignoreCase.items[0].id] }) })
 expect(regenIgnore.status === 200 && regenIgnore.body.items.length === 1, '忽略用例重生成失败')
-const ignored = await api('/qa/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: [regenIgnore.body.items[0].id], action: 'ignore' }) })
+const ignored = await api('/tp/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: [regenIgnore.body.items[0].id], action: 'ignore' }) })
 expect(ignored.status === 200 && ignored.body.applied.length === 1, '规范建议忽略失败')
-const ignoredList = await api('/qa/api/case-spec-suggestions?status=ignored')
+const ignoredList = await api('/tp/api/case-spec-suggestions?status=ignored')
 expect(ignoredList.status === 200 && ignoredList.body.items.some((item) => item.id === regenIgnore.body.items[0].id), '忽略建议状态未落库')
-const confirmedCase = await registeredTools.get('qa_create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证已确认用例跳过', steps: ['步骤'] }] }, undefined)
-await api(`/qa/api/cases/${confirmedCase.items[0].id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
-const regenConfirmed = await api('/qa/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [confirmedCase.items[0].id] }) })
+const confirmedCase = await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证已确认用例跳过', steps: ['步骤'] }] }, undefined)
+await api(`/tp/api/cases/${confirmedCase.items[0].id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+const regenConfirmed = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [confirmedCase.items[0].id] }) })
 expect(regenConfirmed.status === 200 && regenConfirmed.body.impact.skippedConfirmed === 1, '已确认用例应跳过重生成')
-const failedCase = await registeredTools.get('qa_create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证失败重试用例', steps: ['步骤'] }] }, undefined)
-const regenFail = await api('/qa/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [failedCase.items[0].id] }) })
+const failedCase = await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证失败重试用例', steps: ['步骤'] }] }, undefined)
+const regenFail = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [failedCase.items[0].id] }) })
 const failSugId = regenFail.body.items[0].id
-await api(`/qa/api/cases/${failedCase.items[0].id}`, { method: 'DELETE' })
-const applyFail = await api('/qa/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: [failSugId], action: 'accept' }) })
+await api(`/tp/api/cases/${failedCase.items[0].id}`, { method: 'DELETE' })
+const applyFail = await api('/tp/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: [failSugId], action: 'accept' }) })
 expect(applyFail.status === 200 && applyFail.body.failed.length === 1, '用例不存在时应记录失败')
-const retried = await api(`/qa/api/case-spec-suggestions/${failSugId}/retry`, { method: 'POST', body: '{}' })
+const retried = await api(`/tp/api/case-spec-suggestions/${failSugId}/retry`, { method: 'POST', body: '{}' })
 expect(retried.status === 200 && retried.body.item.status === 'pending', '失败建议重试失败')
-const sugOtherWs = await api('/qa/api/case-spec-suggestions', { headers: { 'x-qa-workspace': 'WS-OTHER-106' } })
+const sugOtherWs = await api('/tp/api/case-spec-suggestions', { headers: { 'x-tp-workspace': 'WS-OTHER-106' } })
 expect(sugOtherWs.status === 200 && sugOtherWs.body.items.length === 0, '规范建议未按工作区隔离')
 console.log('- #106: 规范建议=差异检测/幂等/接受/忽略/跳过/重试 工作区隔离=ok')
 
 // #112 用例记录并展示团队规范字段级覆盖来源
-const uncoveredCase = await api('/qa/api/cases', { method: 'POST', body: JSON.stringify({ title: '未应用团队规范的用例', steps: ['步骤'] }) })
+const uncoveredCase = await api('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: '未应用团队规范的用例', steps: ['步骤'] }) })
 expect(
   uncoveredCase.status === 201 && Array.isArray(uncoveredCase.body.item.caseSpecCoveredFields) && uncoveredCase.body.item.caseSpecCoveredFields.length === 0,
   `无团队规范用例的覆盖字段应为空：${JSON.stringify(uncoveredCase.body)}`,
 )
-const badCoveredCase = await api('/qa/api/cases', { method: 'POST', body: JSON.stringify({ title: '非法覆盖字段用例', caseSpecCoveredFields: ['nope'] }) })
+const badCoveredCase = await api('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: '非法覆盖字段用例', caseSpecCoveredFields: ['nope'] }) })
 expect(badCoveredCase.status === 422, `非法覆盖字段应 422，实际 ${badCoveredCase.status}`)
-const explicitCoveredCase = await api('/qa/api/cases', { method: 'POST', body: JSON.stringify({ title: '显式覆盖字段用例', caseSpecCoveredFields: ['title', 'expected'] }) })
+const explicitCoveredCase = await api('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: '显式覆盖字段用例', caseSpecCoveredFields: ['title', 'expected'] }) })
 expect(
   explicitCoveredCase.status === 201 && JSON.stringify(explicitCoveredCase.body.item.caseSpecCoveredFields) === JSON.stringify(['title', 'expected']),
   `显式覆盖字段未按契约保存：${JSON.stringify(explicitCoveredCase.body)}`,
@@ -3469,25 +3469,25 @@ expect(
 console.log('- #112: 覆盖字段=生成/工具/建议/直建 无规范兜底=ok 非法键=422')
 
 // #144 运行记录单条/批量删除与产物目录清理
-const delRunA = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
-const delRunB = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
-const delRunC = await api('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
+const delRunA = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
+const delRunB = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
+const delRunC = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-001', environmentId: 'ENV-001' }) })
 expect(delRunA.status === 200 && delRunB.status === 200 && delRunC.status === 200, '准备待删除运行记录失败')
-const delRunAInfo = await api(`/qa/api/runs/${delRunA.body.run.id}/artifacts`)
-const delRunBInfo = await api(`/qa/api/runs/${delRunB.body.run.id}/artifacts`)
+const delRunAInfo = await api(`/tp/api/runs/${delRunA.body.run.id}/artifacts`)
+const delRunBInfo = await api(`/tp/api/runs/${delRunB.body.run.id}/artifacts`)
 expect(delRunAInfo.body.exists === true && delRunBInfo.body.exists === true, '待删除运行记录应存在产物目录')
 // 1) 默认仅删记录，保留磁盘产物目录
-const delKeep = await api(`/qa/api/runs/${delRunA.body.run.id}`, { method: 'DELETE' })
+const delKeep = await api(`/tp/api/runs/${delRunA.body.run.id}`, { method: 'DELETE' })
 expect(delKeep.status === 200 && delKeep.body.artifactsDeleted === false, `默认删除应保留产物目录：${JSON.stringify(delKeep.body)}`)
 expect(existsSync(delRunAInfo.body.dir), '仅删记录时磁盘产物目录应保留')
-const delKeepGone = await api(`/qa/api/runs/${delRunA.body.run.id}`)
+const delKeepGone = await api(`/tp/api/runs/${delRunA.body.run.id}`)
 expect(delKeepGone.status === 404, '删除后运行记录应返回 404')
 // 2) 显式 deleteArtifacts=1 同步清理磁盘产物目录
-const delPurge = await api(`/qa/api/runs/${delRunB.body.run.id}?deleteArtifacts=1`, { method: 'DELETE' })
+const delPurge = await api(`/tp/api/runs/${delRunB.body.run.id}?deleteArtifacts=1`, { method: 'DELETE' })
 expect(delPurge.status === 200 && delPurge.body.artifactsDeleted === true, `同步清理产物应返回 true：${JSON.stringify(delPurge.body)}`)
 expect(!existsSync(delRunBInfo.body.dir), '同步清理后磁盘产物目录应已删除')
 // 3) 批量删除：含存在与不存在记录，正常删除并回报 skipped
-const batchDel = await api('/qa/api/runs/batch-delete', {
+const batchDel = await api('/tp/api/runs/batch-delete', {
   method: 'POST',
   body: JSON.stringify({ ids: [delRunC.body.run.id, 'RUN-999999'], deleteArtifacts: true }),
 })
@@ -3500,11 +3500,11 @@ expect(
     batchDel.body.artifactsDeletedCount === 1,
   `批量删除结果异常：${JSON.stringify(batchDel.body)}`,
 )
-const batchDelEmpty = await api('/qa/api/runs/batch-delete', { method: 'POST', body: JSON.stringify({ ids: [] }) })
+const batchDelEmpty = await api('/tp/api/runs/batch-delete', { method: 'POST', body: JSON.stringify({ ids: [] }) })
 expect(batchDelEmpty.status === 422, `空批量删除应返回 422，实际 ${batchDelEmpty.status}`)
 console.log('- #144: 运行记录删除=仅删记录/同步清产物/批量删除/404/422=ok')
 
-// SSE 实时事件流（GET /qa/api/runs/:id/events）：鉴权、404、已终态快照+关闭、异步节点流实时推送
+// SSE 实时事件流（GET /tp/api/runs/:id/events）：鉴权、404、已终态快照+关闭、异步节点流实时推送
 const parseSseEvents = (raw) => {
   const events = []
   for (const block of raw.split(/\n\n+/)) {
@@ -3522,11 +3522,11 @@ const parseSseEvents = (raw) => {
   }
   return events
 }
-const sseNoToken = await fetch(`${base}/qa/api/runs/${scenarioRun.body.run.id}/events`)
+const sseNoToken = await fetch(`${base}/tp/api/runs/${scenarioRun.body.run.id}/events`)
 expect(sseNoToken.status === 401, `SSE 无令牌应返回 401，实际 ${sseNoToken.status}`)
-const sseMissing = await fetch(`${base}/qa/api/runs/RUN-999999/events?token=${encodeURIComponent(token)}`)
+const sseMissing = await fetch(`${base}/tp/api/runs/RUN-999999/events?token=${encodeURIComponent(token)}`)
 expect(sseMissing.status === 404, `SSE 不存在的运行应返回 404，实际 ${sseMissing.status}`)
-const sseDoneRes = await fetch(`${base}/qa/api/runs/${scenarioRun.body.run.id}/events?token=${encodeURIComponent(token)}`)
+const sseDoneRes = await fetch(`${base}/tp/api/runs/${scenarioRun.body.run.id}/events?token=${encodeURIComponent(token)}`)
 expect(
   sseDoneRes.status === 200 && String(sseDoneRes.headers.get('content-type') ?? '').includes('text/event-stream'),
   `SSE 终态响应头异常：status=${sseDoneRes.status} ct=${sseDoneRes.headers.get('content-type')}`,
@@ -3537,13 +3537,13 @@ expect(
     sseDoneEvents.some((e) => e.event === 'done' && e.data.run?.status === 'passed'),
   `SSE 终态流应包含 snapshot 与 done：${JSON.stringify(sseDoneEvents.map((e) => e.event))}`,
 )
-const sseAsyncStart = await api(`/qa/api/scenarios/${scenario.body.item.id}/execute?async=1`, {
+const sseAsyncStart = await api(`/tp/api/scenarios/${scenario.body.item.id}/execute?async=1`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: env.body.item.id }),
 })
 expect(sseAsyncStart.status === 202 && sseAsyncStart.body.run?.id, `异步场景触发失败：${JSON.stringify(sseAsyncStart.body)}`)
-const sseLiveRes = await fetch(`${base}/qa/api/runs/${sseAsyncStart.body.run.id}/events`, {
-  headers: { 'x-qa-token': token },
+const sseLiveRes = await fetch(`${base}/tp/api/runs/${sseAsyncStart.body.run.id}/events`, {
+  headers: { 'x-tp-token': token },
 })
 expect(
   sseLiveRes.status === 200 && String(sseLiveRes.headers.get('content-type') ?? '').includes('text/event-stream'),
@@ -3581,7 +3581,7 @@ expect(blockedEval, 'Web 沙箱应禁止 new Function / eval 逃逸')
 console.log('- #152: 沙箱禁require/eval=ok secret不落盘=ok job权限=600')
 
 // #154：取消幂等性 + 一致性巡检对悬挂运行的对账回收
-const cancelAgain = await api(`/qa/api/runs/${canceled.body.item.id}/cancel`, { method: 'POST' })
+const cancelAgain = await api(`/tp/api/runs/${canceled.body.item.id}/cancel`, { method: 'POST' })
 expect(
   cancelAgain.status === 200 && cancelAgain.body.alreadyCanceled === true && cancelAgain.body.item.status === 'canceled',
   `重复取消应幂等返回 200：${JSON.stringify(cancelAgain.body)}`,
@@ -3611,8 +3611,8 @@ await domain.table('runs').put(staleRunId, {
   updatedAt: new Date(Date.now() - 120_000).toISOString(),
   createdBy: 'human',
 })
-const auditReconcile = await api('/qa/api/maintenance/consistency', { method: 'POST' })
-const reconciledStale = await api(`/qa/api/runs/${staleRunId}`)
+const auditReconcile = await api('/tp/api/maintenance/consistency', { method: 'POST' })
+const reconciledStale = await api(`/tp/api/runs/${staleRunId}`)
 expect(
   auditReconcile.status === 200 &&
     auditReconcile.body.report.reconciledRuns >= 1 &&
@@ -3654,7 +3654,7 @@ const seenRunIds = new Set()
 let pagedOffset = 0
 let expectedTotal = 0
 while (true) {
-  const pageRes = await api(`/qa/api/runs?limit=20&offset=${pagedOffset}`)
+  const pageRes = await api(`/tp/api/runs?limit=20&offset=${pagedOffset}`)
   expect(pageRes.status === 200 && typeof pageRes.body.total === 'number', `分页返回异常：${JSON.stringify(pageRes.body)}`)
   if (pagedOffset === 0) expectedTotal = pageRes.body.total
   expect(pageRes.body.total === expectedTotal && expectedTotal >= 65, `total 应 >= 65，实际 ${pageRes.body.total}`)
@@ -3693,19 +3693,19 @@ const flakyServer = createServer((req, res) => {
 })
 await new Promise((resolve) => flakyServer.listen(0, '127.0.0.1', resolve))
 const flakyPort = flakyServer.address().port
-const flakyEnv = await api('/qa/api/environments', {
+const flakyEnv = await api('/tp/api/environments', {
   method: 'POST',
   body: JSON.stringify({ name: '重试测试环境', baseUrl: `http://127.0.0.1:${flakyPort}` }),
 })
-const flakyApi = await api('/qa/api/interfaces', {
+const flakyApi = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({ name: 'Flaky500', method: 'GET', path: '/flaky500' }),
 })
-const bad400Api = await api('/qa/api/interfaces', {
+const bad400Api = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({ name: 'Bad400', method: 'GET', path: '/bad400' }),
 })
-const retryScn = await api('/qa/api/scenarios', {
+const retryScn = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '重试场景',
@@ -3718,7 +3718,7 @@ const retryScn = await api('/qa/api/scenarios', {
     ],
   }),
 })
-const retryRun = await api(`/qa/api/scenarios/${retryScn.body.item.id}/execute`, {
+const retryRun = await api(`/tp/api/scenarios/${retryScn.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
 })
@@ -3729,7 +3729,7 @@ expect(
   `500 重试 3 次应通过：${JSON.stringify(retryRun.body)}`,
 )
 const hitsBefore400 = flakyHits
-const noRetry400Scn = await api('/qa/api/scenarios', {
+const noRetry400Scn = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '400不重试场景',
@@ -3742,7 +3742,7 @@ const noRetry400Scn = await api('/qa/api/scenarios', {
     ],
   }),
 })
-const noRetry400Run = await api(`/qa/api/scenarios/${noRetry400Scn.body.item.id}/execute`, {
+const noRetry400Run = await api(`/tp/api/scenarios/${noRetry400Scn.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
 })
@@ -3750,7 +3750,7 @@ expect(
   noRetry400Run.body.run.status === 'failed' && flakyHits - hitsBefore400 === 1,
   `4xx 默认不应重试：hits=${flakyHits - hitsBefore400}`,
 )
-const timeoutScn = await api('/qa/api/scenarios', {
+const timeoutScn = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({
     name: '超时场景',
@@ -3761,7 +3761,7 @@ const timeoutScn = await api('/qa/api/scenarios', {
     ],
   }),
 })
-const timeoutRun = await api(`/qa/api/scenarios/${timeoutScn.body.item.id}/execute`, {
+const timeoutRun = await api(`/tp/api/scenarios/${timeoutScn.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
 })
@@ -3773,11 +3773,11 @@ flakyServer.close()
 console.log('- #156: 500重试3次通过=ok 400默认不重试=ok 场景超时中止=ok')
 
 // #172：批量写入原子化、幂等重放、dryRun 与结构化错误码
-const tpBeforeBatch = (await api('/qa/api/testpoints')).body.total
+const tpBeforeBatch = (await api('/tp/api/testpoints')).body.total
 const badBatchItems = Array.from({ length: 20 }, (_, i) => ({
   title: i === 9 ? '' : `批量原子测试点-${i + 1}`,
 }))
-const badBatchRes = await api('/qa/api/testpoints/batch', {
+const badBatchRes = await api('/tp/api/testpoints/batch', {
   method: 'POST',
   body: JSON.stringify({ items: badBatchItems }),
 })
@@ -3787,22 +3787,22 @@ expect(
     badBatchRes.body.failed?.[0]?.index === 9,
   `第10条非法应返回 VALIDATION_FAILED：${JSON.stringify(badBatchRes.body)}`,
 )
-const tpAfterFail = (await api('/qa/api/testpoints')).body.total
+const tpAfterFail = (await api('/tp/api/testpoints')).body.total
 expect(tpAfterFail === tpBeforeBatch, `批量校验失败不应有任何写入：before=${tpBeforeBatch} after=${tpAfterFail}`)
 
-const dryBatchRes = await api('/qa/api/testpoints/batch', {
+const dryBatchRes = await api('/tp/api/testpoints/batch', {
   method: 'POST',
   body: JSON.stringify({ items: [{ title: 'DryRun测试点' }], dryRun: true }),
 })
 expect(dryBatchRes.status === 200 && dryBatchRes.body.dryRun === true && dryBatchRes.body.ok === true, 'dryRun 应返回 200')
-expect((await api('/qa/api/testpoints')).body.total === tpBeforeBatch, 'dryRun 不应写入存储')
+expect((await api('/tp/api/testpoints')).body.total === tpBeforeBatch, 'dryRun 不应写入存储')
 
 const reqId = `req-${Date.now()}`
-const firstBatch = await api('/qa/api/testpoints/batch', {
+const firstBatch = await api('/tp/api/testpoints/batch', {
   method: 'POST',
   body: JSON.stringify({ items: [{ title: '幂等测试点1' }, { title: '幂等测试点2' }], clientRequestId: reqId }),
 })
-const replayBatch = await api('/qa/api/testpoints/batch', {
+const replayBatch = await api('/tp/api/testpoints/batch', {
   method: 'POST',
   body: JSON.stringify({ items: [{ title: '幂等测试点1' }, { title: '幂等测试点2' }], clientRequestId: reqId }),
 })
@@ -3816,36 +3816,36 @@ expect(
 console.log('- #172: 批量原子0残留=ok dryRun=ok 幂等重放=ok 结构化错误码=ok')
 
 // #169：AI 生成统一审阅闭环（支持 10 类资产、采纳/废弃/撤销）
-const aiGenCaseRes = await fetch(`${base}/qa/api/cases`, {
+const aiGenCaseRes = await fetch(`${base}/tp/api/cases`, {
   method: 'POST',
   headers: {
     'content-type': 'application/json',
-    'x-qa-token': token,
-    'x-qa-session': 'sess-169-test',
+    'x-tp-token': token,
+    'x-tp-session': 'sess-169-test',
   },
   body: JSON.stringify({ title: 'AI生成审阅用例', kind: 'api', priority: 'P1', steps: ['请求检查'] }),
 })
 expect(aiGenCaseRes.status === 201, 'AI 会话创建用例失败')
 const aiCaseId = (await aiGenCaseRes.json()).item.id
-const aiGensList = await api('/qa/api/ai/generations?kind=testcase')
+const aiGensList = await api('/tp/api/ai/generations?kind=testcase')
 const targetBatch = aiGensList.body.items.find((b) => b.sessionId === 'sess-169-test')
 expect(
   aiGensList.status === 200 && targetBatch && targetBatch.items.some((i) => i.assetId === aiCaseId && i.status === 'draft'),
   `aigenerations 应记录 testcase 批次：${JSON.stringify(aiGensList.body)}`,
 )
-const acceptBatch = await api(`/qa/api/ai/generations/${targetBatch.id}/review`, {
+const acceptBatch = await api(`/tp/api/ai/generations/${targetBatch.id}/review`, {
   method: 'POST',
   body: JSON.stringify({ action: 'accept' }),
 })
-const acceptedCase = await api(`/qa/api/cases`)
+const acceptedCase = await api(`/tp/api/cases`)
 expect(
   acceptBatch.status === 200 &&
     acceptBatch.body.item.items[0].status === 'accepted' &&
     acceptedCase.body.items.find((c) => c.id === aiCaseId)?.status === 'confirmed',
   '审阅采纳应同步将用例设为 confirmed',
 )
-const undoBatch = await api(`/qa/api/ai/generations/${targetBatch.id}/undo`, { method: 'POST', body: '{}' })
-const undoneCase = await api(`/qa/api/cases`)
+const undoBatch = await api(`/tp/api/ai/generations/${targetBatch.id}/undo`, { method: 'POST', body: '{}' })
+const undoneCase = await api(`/tp/api/cases`)
 expect(
   undoBatch.status === 200 &&
     undoBatch.body.item.items[0].status === 'draft' &&
@@ -3855,11 +3855,11 @@ expect(
 console.log(`- #169: aigenerations=${targetBatch.id} 采纳=confirmed 撤销=draft`)
 
 // #170：AI 调用 provenance 采集、参数脱敏与 ai.tool_write 审计
-const invRes = await api('/qa/api/ai/invocations', {
+const invRes = await api('/tp/api/ai/invocations', {
   method: 'POST',
   body: JSON.stringify({
     source: 'tool',
-    toolName: 'qa_create_test_points',
+    toolName: 'create_test_points',
     sessionId: 'sess-170-test',
     paramsSummary: JSON.stringify({ token: 'secret-token-170', count: 3 }),
     resultSummary: { createdIds: ['TP-001'], count: 1, status: 'success' },
@@ -3874,76 +3874,76 @@ expect(
     invRes.body.item.paramsSummary.includes('***'),
   `AI provenance 应脱敏：${JSON.stringify(invRes.body)}`,
 )
-const invList = await api('/qa/api/ai/invocations?status=success')
+const invList = await api('/tp/api/ai/invocations?status=success')
 expect(invList.status === 200 && invList.body.items.some((i) => i.id === invRes.body.item.id), 'AI invocations 查询失败')
-const auditList170 = await api('/qa/api/audit')
+const auditList170 = await api('/tp/api/audit')
 expect(
-  auditList170.body.items.some((a) => a.action === 'ai.tool_write' && a.target === 'qa_create_test_points'),
+  auditList170.body.items.some((a) => a.action === 'ai.tool_write' && a.target === 'create_test_points'),
   'AI 写操作应写入 ai.tool_write 审计日志',
 )
 console.log(`- #170: provenance=${invRes.body.item.id} 脱敏=ok 审计=ai.tool_write`)
 
 // #177：列表排序与保存视图 CRUD
-const sortedRuns = await api('/qa/api/runs?sort=id:asc&limit=5')
+const sortedRuns = await api('/tp/api/runs?sort=id:asc&limit=5')
 expect(sortedRuns.status === 200 && sortedRuns.body.items.length >= 2 && sortedRuns.body.items[0].id <= sortedRuns.body.items[1].id, '#177 runs sort=id:asc 应按编号升序')
-const viewCreate = await api('/qa/api/views', {
+const viewCreate = await api('/tp/api/views', {
   method: 'POST',
   body: JSON.stringify({ pageKey: 'runs', name: '失败运行', query: { search: '', conditions: [{ field: 'status', op: 'eq', value: 'failed' }] }, sort: 'startedAt:desc', isDefault: true }),
 })
 expect(viewCreate.status === 201 && viewCreate.body.item.id.startsWith('VIEW-'), '#177 保存视图应返回 201')
-const viewList = await api('/qa/api/views?pageKey=runs')
+const viewList = await api('/tp/api/views?pageKey=runs')
 expect(viewList.status === 200 && viewList.body.items.some((v) => v.id === viewCreate.body.item.id && v.isDefault === true), '#177 视图列表应含默认视图')
-const viewDel = await api(`/qa/api/views/${viewCreate.body.item.id}`, { method: 'DELETE' })
+const viewDel = await api(`/tp/api/views/${viewCreate.body.item.id}`, { method: 'DELETE' })
 expect(viewDel.status === 200, '#177 删除视图应返回 200')
 console.log(`- #177: sort=id:asc view=${viewCreate.body.item.id} crud=ok`)
 
 // #162：跨资产全局搜索与敏感字段排除、禁用模块排除
-const searchApi = await api('/qa/api/search?q=API-001')
+const searchApi = await api('/tp/api/search?q=API-001')
 expect(searchApi.status === 200 && searchApi.body.items.some((i) => i.type === 'interface' && i.id === 'API-001'), '#162 搜索应命中 API-001')
-const searchRun = await api('/qa/api/search?q=RUN-')
+const searchRun = await api('/tp/api/search?q=RUN-')
 expect(searchRun.status === 200 && searchRun.body.items.some((i) => i.type === 'run'), '#162 搜索应命中运行记录')
 const searchJson = JSON.stringify(searchRun.body)
 expect(!searchJson.includes('secret-header-value') && !searchJson.includes('authorization'), '#162 搜索结果不得泄露敏感请求头')
-const searchDefectWhenDisabled = await api('/qa/api/search?q=BUG-')
+const searchDefectWhenDisabled = await api('/tp/api/search?q=BUG-')
 expect(searchDefectWhenDisabled.status === 200 && !searchDefectWhenDisabled.body.items.some((i) => i.type === 'defect'), '#162 关闭缺陷模块后不应返回 defect')
 console.log(`- #162: search(API-001)=${searchApi.body.items.length} search(RUN)=${searchRun.body.items.length} 脱敏/模块隔离=ok`)
 
 // #187：功能用例 <-> Web 脚本双向关联 + rebind + runs?caseId
-const webLink1 = await api('/qa/api/webscripts', {
+const webLink1 = await api('/tp/api/webscripts', {
   method: 'POST',
   body: JSON.stringify({ name: '关联用例脚本1', source: 'await page.goto("http://127.0.0.1:4173")', sourceCaseId: funcCase.body.item.id }),
 })
 expect(webLink1.status === 201 && webLink1.body.item.sourceCaseId === funcCase.body.item.id, '#187 应建立 sourceCaseId 关联')
-const webLinkConflict = await api('/qa/api/webscripts', {
+const webLinkConflict = await api('/tp/api/webscripts', {
   method: 'POST',
   body: JSON.stringify({ name: '冲突脚本', source: 'await page.goto("http://127.0.0.1:4173")', sourceCaseId: funcCase.body.item.id }),
 })
 expect(webLinkConflict.status === 409, '#187 未传 rebind 时应返回 409')
-const webLinkRebind = await api('/qa/api/webscripts', {
+const webLinkRebind = await api('/tp/api/webscripts', {
   method: 'POST',
   body: JSON.stringify({ name: '改绑脚本2', source: 'await page.goto("http://127.0.0.1:4173")', sourceCaseId: funcCase.body.item.id, rebind: true }),
 })
 expect(webLinkRebind.status === 201 && webLinkRebind.body.item.id !== webLink1.body.item.id, '#187 rebind=true 应新建并改绑')
-const caseAfterRebind = await api('/qa/api/cases')
+const caseAfterRebind = await api('/tp/api/cases')
 const reboundCase = caseAfterRebind.body.items.find((c) => c.id === funcCase.body.item.id)
 expect(reboundCase?.webScriptId === webLinkRebind.body.item.id, '#187 用例应指向新脚本')
 console.log(`- #187: link=${webLink1.body.item.id} conflict=409 rebind=${webLinkRebind.body.item.id}`)
 
 // #188：批量生成 Web 脚本批次、进度判定与结束批次
-const batchCreate = await api('/qa/api/automation-batches', {
+const batchCreate = await api('/tp/api/automation-batches', {
   method: 'POST',
   body: JSON.stringify({ name: '回归批次1', docId: doc.body.item.id, caseIds: [funcCase.body.item.id] }),
 })
 expect(batchCreate.status === 201 && batchCreate.body.item.id.startsWith('ABATCH-'), '#188 应创建批次')
-const batchList1 = await api('/qa/api/automation-batches')
+const batchList1 = await api('/tp/api/automation-batches')
 const batchEntry1 = batchList1.body.items.find((b) => b.id === batchCreate.body.item.id)
 expect(batchEntry1 && batchEntry1.counts.total === 1, '#188 批次计数应准确')
-const batchFinish = await api(`/qa/api/automation-batches/${batchCreate.body.item.id}/finish`, { method: 'POST' })
+const batchFinish = await api(`/tp/api/automation-batches/${batchCreate.body.item.id}/finish`, { method: 'POST' })
 expect(batchFinish.status === 200 && batchFinish.body.item.status === 'finished', '#188 结束批次应返回 finished')
 console.log(`- #188: batch=${batchCreate.body.item.id} generated=${batchEntry1.counts.generated} finish=ok`)
 
 // #163：节点流步骤前后置 JS 脚本沙箱与模板试跑
-const testPreScript = await api('/qa/api/scenarios/test-script', {
+const testPreScript = await api('/tp/api/scenarios/test-script', {
   method: 'POST',
   body: JSON.stringify({
     phase: 'pre',
@@ -3951,12 +3951,12 @@ const testPreScript = await api('/qa/api/scenarios/test-script', {
   }),
 })
 expect(testPreScript.status === 200 && testPreScript.body.result.ok === true && testPreScript.body.result.variables.sig.length === 64, '#163 前置脚本应可执行 HMAC 并写变量')
-const testBlockedScript = await api('/qa/api/scenarios/test-script', {
+const testBlockedScript = await api('/tp/api/scenarios/test-script', {
   method: 'POST',
   body: JSON.stringify({ phase: 'pre', script: "const fs = require('fs');" }),
 })
 expect(testBlockedScript.status === 200 && testBlockedScript.body.result.ok === false, '#163 沙箱应禁止 require')
-const testHugeScript = await api('/qa/api/scenarios/test-script', {
+const testHugeScript = await api('/tp/api/scenarios/test-script', {
   method: 'POST',
   body: JSON.stringify({ phase: 'pre', script: 'a'.repeat(21_000) }),
 })
@@ -3964,19 +3964,19 @@ expect(testHugeScript.status === 422, '#163 超过 20KB 应返回 422')
 console.log(`- #163: hmac=ok requireBlocked=ok oversize=422`)
 
 // #164：性能基线设置、对比与移除
-const p164Scn = await api('/qa/api/perf/scenarios', {
+const p164Scn = await api('/tp/api/perf/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '基线压测场景', method: 'GET', url: 'http://127.0.0.1:4173/health', vus: 2, durationSec: 1, sla: { maxP95Ms: 500, maxP99Ms: 1000, maxErrorRate: 0.05 } }),
 })
-const p164Run = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
-const baseSet = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, {
+const p164Run = await api(`/tp/api/perf/scenarios/${p164Scn.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const baseSet = await api(`/tp/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, {
   method: 'POST',
   body: JSON.stringify({ runId: p164Run.body.run.id, note: '初始基线' }),
 })
 expect(baseSet.status === 201 && baseSet.body.item.id.startsWith('PBASE-'), `#164 设置基线应返回 201: ${JSON.stringify(baseSet.body)}`)
-const baseCompare = await api(`/qa/api/perf/runs/${p164Run.body.run.id}/compare`)
+const baseCompare = await api(`/tp/api/perf/runs/${p164Run.body.run.id}/compare`)
 expect(baseCompare.status === 200 && baseCompare.body.hasBaseline === true && baseCompare.body.diff.p95DeltaMs === 0, '#164 自对比差值应为 0')
-const baseDel = await api(`/qa/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, { method: 'DELETE' })
+const baseDel = await api(`/tp/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, { method: 'DELETE' })
 expect(baseDel.status === 200 && baseDel.body.deleted === 1, '#164 删除基线应返回 200')
 console.log(`- #164: baseline=${baseSet.body.item.id} compare=ok delete=ok`)
 
@@ -3986,39 +3986,39 @@ const oas1 = JSON.stringify({
   info: { title: '契约同步测试', version: '1.0.0' },
   paths: { '/sync/ping': { get: { summary: '初始摘要', responses: { '200': { description: 'ok' } } } } },
 })
-const cimp1 = await api('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: oas1, fileName: 'sync.json' }) })
+const cimp1 = await api('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify({ content: oas1, fileName: 'sync.json' }) })
 expect(cimp1.status === 200 && Boolean(cimp1.body.sourceId), '#166 首次导入应创建 CSRC 来源')
-const csrcList = await api('/qa/api/contracts/sources')
+const csrcList = await api('/tp/api/contracts/sources')
 expect(csrcList.status === 200 && csrcList.body.items.some((s) => s.id === cimp1.body.sourceId), '#166 契约来源列表应包含 CSRC')
 const oas2 = JSON.stringify({
   openapi: '3.0.0',
   info: { title: '契约同步测试', version: '1.1.0' },
   paths: { '/sync/ping': { get: { summary: '更新后摘要', responses: { '200': { description: 'ok' } } } } },
 })
-const cprev = await api('/qa/api/interfaces/import', {
+const cprev = await api('/tp/api/interfaces/import', {
   method: 'POST',
   body: JSON.stringify({ content: oas2, fileName: 'sync.json', sourceId: cimp1.body.sourceId, mode: 'preview' }),
 })
 expect(cprev.status === 200 && cprev.body.updated.length === 1 && cprev.body.updated[0].changes.some((c) => c.field === 'summary'), '#166 preview 应返回 summary 差异')
 const targetApiId = cprev.body.updated[0].interfaceId
-const capply = await api('/qa/api/interfaces/import', {
+const capply = await api('/tp/api/interfaces/import', {
   method: 'POST',
   body: JSON.stringify({ content: oas2, fileName: 'sync.json', sourceId: cimp1.body.sourceId, mode: 'apply', selectedFields: [{ interfaceId: targetApiId, field: 'summary' }] }),
 })
 expect(capply.status === 200 && Boolean(capply.body.sessionId), '#166 apply 应返回 CIMP 会话')
-const crollback = await api(`/qa/api/contracts/imports/${capply.body.sessionId}/rollback`, { method: 'POST' })
+const crollback = await api(`/tp/api/contracts/imports/${capply.body.sessionId}/rollback`, { method: 'POST' })
 expect(crollback.status === 200 && crollback.body.revertedCount === 1, '#166 回滚应恢复 1 个字段')
 console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.sessionId} preview/apply/rollback=ok`)
 
-// #189：功能用例 <-> APP 自动化脚本双向关联 + qa_create_app_case 工具
+// #189：功能用例 <-> APP 自动化脚本双向关联 + create_app_case 工具
 {
-  const appCase = await api('/qa/api/cases', {
+  const appCase = await api('/tp/api/cases', {
     method: 'POST',
     body: JSON.stringify({ title: 'APP 联动验证用例', kind: 'manual', priority: 'P1', steps: ['启动 App', '点击登录'] }),
   })
   expect(appCase.status === 201, `#189 创建功能用例失败：${appCase.status}`)
   const caseId189 = appCase.body.item.id
-  const toolRes189 = await registeredTools.get('qa_create_app_case').execute({
+  const toolRes189 = await registeredTools.get('create_app_case').execute({
     name: '联动生成的 APP 脚本',
     platform: 'android',
     sourceCaseId: caseId189,
@@ -4026,19 +4026,19 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   const appScriptId1 = toolRes189.item.id
   expect(toolRes189.item.sourceCaseId === caseId189, '#189 AppScript 应记录 sourceCaseId')
-  const caseAfter1 = (await api('/qa/api/cases')).body.items.find((c) => c.id === caseId189)
+  const caseAfter1 = (await api('/tp/api/cases')).body.items.find((c) => c.id === caseId189)
   expect(caseAfter1?.appScriptId === appScriptId1, '#189 TestCase 应回填 appScriptId')
-  const conflict189 = await api('/qa/api/appscripts', {
+  const conflict189 = await api('/tp/api/appscripts', {
     method: 'POST',
     body: JSON.stringify({ name: '冲突脚本', source: '// conflict', sourceCaseId: caseId189 }),
   })
   expect(conflict189.status === 409, `#189 未传 rebind 应 409，实际 ${conflict189.status}`)
-  const rebind189 = await api('/qa/api/appscripts', {
+  const rebind189 = await api('/tp/api/appscripts', {
     method: 'POST',
     body: JSON.stringify({ name: '改绑脚本', source: '// rebind', sourceCaseId: caseId189, rebind: true }),
   })
   expect(rebind189.status === 201 && rebind189.body.item.id !== appScriptId1, '#189 rebind 应创建新脚本')
-  const caseAfter2 = (await api('/qa/api/cases')).body.items.find((c) => c.id === caseId189)
+  const caseAfter2 = (await api('/tp/api/cases')).body.items.find((c) => c.id === caseId189)
   expect(caseAfter2?.appScriptId === rebind189.body.item.id, '#189 TestCase 应改绑为新 APP 脚本')
   console.log(`- #189: link=${appScriptId1} conflict=409 rebind=${rebind189.body.item.id}`)
 }
@@ -4053,7 +4053,7 @@ console.log('host smoke ok')
 console.log(`- routes: ${['bootstrap', 'health', 'overview', 'docs', 'testpoints', 'cases', 'smoke', 'dependencies'].length} 组 API 通过`)
 console.log(`- ids: ${doc.body.item.id}, ${tp.body.item.id}, ${cs.body.item.id}`)
 console.log(`- overview: docs=${overview.body.counts.docs} tp=${overview.body.counts.testpoints} cases=${overview.body.counts.cases}`)
-console.log(`- tools: ${registeredTools.size} 个 qa.* 工具；preset test-mode ${preset ? 'ok' : 'missing'}`)
+console.log(`- tools: ${registeredTools.size} 个 TestPilot 工具；preset test-mode ${preset ? 'ok' : 'missing'}`)
 console.log(`- v1.1: 生成用例=${generatedIds.join(',')} 场景生成=${scenarioGenerate.body.created.map((item) => item.id).join(',')} 生成并运行=${interfaceRun.body.run.id}/${scenarioGenerateRun.body.run.id} 工具生成=${toolGenerate.created[0].id}`)
 console.log(`- m4: 功能模块=${fm.body.item.id} 规则=${br.body.item.id} 用例=${funcCase.body.item.id} settings.web=${settingsPatch.body.settings.modules.web}`)
 console.log(`- deps: 接口=${dep.stats.registeredInterfaces} 关联=${dep.stats.linkedInterfaces} 映射=${dep.stats.mappingCount} 待验证=${dep.stats.pendingCount}`)

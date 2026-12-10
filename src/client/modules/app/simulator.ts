@@ -37,16 +37,16 @@ export function createAppSimulatorSection(kit: ClientKit) {
     requestPageAction,
     navigateWorkbench,
     startTestModeAiTask,
-    qaConfirm,
+    confirmDialog,
     nowText,
     formatMs,
     Badge,
-    QaButton,
-    QaSeg,
-    QaSelect,
-    QaModal,
-    QaInfoTip,
-    QaNavButton,
+    Button,
+    Seg,
+    Select,
+    Modal,
+    InfoTip,
+    NavButton,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -65,9 +65,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
   const { SimulatorModals } = createSimulatorModals(kit)
 
   function AppEnvSimulatorPage(): JSX.Element {
-    const envs = useLoad<{ items: EnvironmentItem[] }>(() => call('/qa/api/environments'), [])
-    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/qa/api/devices'), [])
-    const toolchain = useLoad<{ toolchain: AndroidToolchainView }>(() => call('/qa/api/android/toolchain'), [])
+    const envs = useLoad<{ items: EnvironmentItem[] }>(() => call('/tp/api/environments'), [])
+    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
+    const toolchain = useLoad<{ toolchain: AndroidToolchainView }>(() => call('/tp/api/android/toolchain'), [])
     const envItems = envs.data?.items ?? []
     const deviceItems = devices.data?.items ?? []
     const onlineDevices = deviceItems.filter((item) => item.status === 'online').length
@@ -85,7 +85,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const jobTerminal = job !== null && (job.status === 'succeeded' || job.status === 'failed' || job.status === 'canceled')
 
     // #109：Android 系统镜像目录（稳定渠道），下载任务沿用 #108 的 job 模型。
-    const images = useLoad<{ images: AndroidImagesCatalogView }>(() => call('/qa/api/android/images'), [])
+    const images = useLoad<{ images: AndroidImagesCatalogView }>(() => call('/tp/api/android/images'), [])
     const catalog = images.data?.images ?? null
     const imageItems = catalog === null ? [] : catalog.installed.concat(catalog.available)
     const [imageTab, setImageTab] = useState<'available' | 'installed' | 'all'>('available')
@@ -109,7 +109,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const tick = async (): Promise<void> => {
         if (cancelled || finished) return
         try {
-          const next = (await call('/qa/api/android/jobs/' + jobId)) as { job: AndroidImageJobView }
+          const next = (await call('/tp/api/android/jobs/' + jobId)) as { job: AndroidImageJobView }
           if (cancelled) return
           setImageJob(next.job)
           if (next.job.status === 'succeeded') {
@@ -139,7 +139,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const tick = async (): Promise<void> => {
         if (cancelled || finished) return
         try {
-          const next = (await call('/qa/api/android/jobs/' + jobId)) as { job: AndroidJobView }
+          const next = (await call('/tp/api/android/jobs/' + jobId)) as { job: AndroidJobView }
           if (cancelled) return
           setJob(next.job)
           if (next.job.status === 'succeeded') {
@@ -162,7 +162,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
 
     const jobStatusLabel = (status: string): string => status === 'succeeded' ? '已完成' : status === 'failed' ? '安装失败' : status === 'canceled' ? '已取消' : status === 'running' ? '安装中' : '等待开始'
     const stageLabel = (status: string): string => status === 'done' ? '完成' : status === 'active' ? '进行中' : status === 'failed' ? '失败' : '等待'
-    const stageTone = (status: string): string => status === 'done' ? 'qa-badge-confirmed' : status === 'active' ? 'qa-badge-running' : status === 'failed' ? 'qa-badge-failed' : 'qa-badge-draft'
+    const stageTone = (status: string): string => status === 'done' ? 'tp-badge-confirmed' : status === 'active' ? 'tp-badge-running' : status === 'failed' ? 'tp-badge-failed' : 'tp-badge-draft'
     const capabilityLabel = info === null ? (toolchain.loading ? '检测中' : '未接入') : ready ? '已就绪' : javaReady ? '待安装组件' : '待配置 JDK'
     const capabilityHint = ready ? 'cmdline-tools、platform-tools 与 emulator 均已可用' : javaReady ? 'JDK 已就绪，待安装 Android 命令行工具与模拟器' : '需要 JDK 17 及以上版本才能安装 Android 工具链'
 
@@ -180,7 +180,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setInstalling(true)
       setInstallError('')
       try {
-        const created = (await call('/qa/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true }) })) as { job: AndroidJobView }
+        const created = (await call('/tp/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true }) })) as { job: AndroidJobView }
         setJob(created.job)
         setLicenseOpen(false)
         setLicenseChecked(false)
@@ -196,7 +196,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const cancelInstall = async (): Promise<void> => {
       if (!job) return
       try {
-        const next = (await call('/qa/api/android/jobs/' + job.id + '/cancel', { method: 'POST' })) as { job: AndroidJobView }
+        const next = (await call('/tp/api/android/jobs/' + job.id + '/cancel', { method: 'POST' })) as { job: AndroidJobView }
         setJob(next.job)
       } catch (cause) {
         setInstallError(cause instanceof Error ? cause.message : String(cause))
@@ -207,7 +207,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setPrefBusy(candidate.path)
       setInstallError('')
       try {
-        await call('/qa/api/android/toolchain/preferences', { method: 'POST', body: JSON.stringify({ javaPath: candidate.path }) })
+        await call('/tp/api/android/toolchain/preferences', { method: 'POST', body: JSON.stringify({ javaPath: candidate.path }) })
         toolchain.reload()
         setGuideOpen(false)
       } catch (cause) {
@@ -246,7 +246,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setImageStarting(true)
       setImageStartError('')
       try {
-        const created = (await call('/qa/api/android/images/' + encodeURIComponent(imageInstallTarget.id) + '/install', { method: 'POST' })) as { job: AndroidImageJobView }
+        const created = (await call('/tp/api/android/images/' + encodeURIComponent(imageInstallTarget.id) + '/install', { method: 'POST' })) as { job: AndroidImageJobView }
         setImageJob(created.job)
         setImageJobOpen(true)
         setImageInstallTarget(null)
@@ -263,7 +263,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       if (!imageJob) return
       setImageBusy(imageJob.id)
       try {
-        const next = (await call('/qa/api/android/jobs/' + imageJob.id + '/cancel', { method: 'POST' })) as { job: AndroidImageJobView }
+        const next = (await call('/tp/api/android/jobs/' + imageJob.id + '/cancel', { method: 'POST' })) as { job: AndroidImageJobView }
         setImageJob(next.job)
       } catch (cause) {
         setImageError(cause instanceof Error ? cause.message : String(cause))
@@ -272,7 +272,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       }
     }
     const removeImage = async (image: AndroidSystemImageView): Promise<void> => {
-      const confirmed = await qaConfirm(
+      const confirmed = await confirmDialog(
         '删除系统镜像「' + image.displayName + '」' + (image.sizeBytes === null ? '' : '将释放约 ' + formatBytes(image.sizeBytes)) + '，删除后需重新下载，且不可恢复。',
         { title: '删除系统镜像', confirmLabel: '删除', danger: true },
       )
@@ -281,7 +281,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setImageError('')
       setImageNotice('')
       try {
-        const result = (await call('/qa/api/android/images/' + encodeURIComponent(image.id), { method: 'DELETE' })) as { result: { freedBytes: number } }
+        const result = (await call('/tp/api/android/images/' + encodeURIComponent(image.id), { method: 'DELETE' })) as { result: { freedBytes: number } }
         setImageNotice('已删除 ' + image.displayName + '，释放 ' + formatBytes(result.result.freedBytes) + '。')
         setImageDetail(null)
         images.reload()
@@ -293,7 +293,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
 
     // #110：Android 虚拟设备（AVD）创建、改名、删除与默认设备选择。
-    const avds = useLoad<{ avds: AndroidAvdsCatalogView }>(() => call('/qa/api/android/avds'), [])
+    const avds = useLoad<{ avds: AndroidAvdsCatalogView }>(() => call('/tp/api/android/avds'), [])
     const avdCatalog = avds.data?.avds ?? null
     const avdItems = avdCatalog === null ? [] : avdCatalog.avds
     const installedImageItems = catalog === null ? [] : catalog.installed
@@ -316,7 +316,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const [avdRenameName, setAvdRenameName] = useState('')
 
     // #165：Appium 一键下载安装与服务启停。
-    const appium = useLoad<{ status: AppiumStatusView }>(() => call('/qa/api/app/appium/status'), [])
+    const appium = useLoad<{ status: AppiumStatusView }>(() => call('/tp/api/app/appium/status'), [])
     const appiumInfo = appium.data?.status ?? null
     const [appiumBusy, setAppiumBusy] = useState(false)
     const [appiumError, setAppiumError] = useState('')
@@ -329,7 +329,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAppiumError('')
       setAppiumBusy(true)
       try {
-        await call('/qa/api/app/appium/install', { method: 'POST', body: '{}' })
+        await call('/tp/api/app/appium/install', { method: 'POST', body: '{}' })
         appium.reload()
       } catch (err) {
         setAppiumError(err instanceof Error ? err.message : String(err))
@@ -341,7 +341,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAppiumError('')
       setAppiumBusy(true)
       try {
-        const endpoint = appiumInfo?.serverRunning ? '/qa/api/app/appium/stop' : '/qa/api/app/appium/start'
+        const endpoint = appiumInfo?.serverRunning ? '/tp/api/app/appium/stop' : '/tp/api/app/appium/start'
         await call(endpoint, { method: 'POST', body: '{}' })
         appium.reload()
       } catch (err) {
@@ -352,7 +352,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
 
     // #111：AVD 启动/停止会话（任务进度、adb 连接状态、启动日志）。
-    const sessions = useLoad<{ sessions: AndroidSessionView[] }>(() => call('/qa/api/android/sessions'), [])
+    const sessions = useLoad<{ sessions: AndroidSessionView[] }>(() => call('/tp/api/android/sessions'), [])
     const sessionItems = sessions.data?.sessions ?? []
     const [avdJob, setAvdJob] = useState<AndroidSessionJobView | null>(null)
     const [avdJobOpen, setAvdJobOpen] = useState(false)
@@ -367,7 +367,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const tick = async (): Promise<void> => {
         if (cancelled || finished) return
         try {
-          const next = (await call('/qa/api/android/jobs/' + jobId)) as { job: AndroidSessionJobView }
+          const next = (await call('/tp/api/android/jobs/' + jobId)) as { job: AndroidSessionJobView }
           if (cancelled) return
           setAvdJob(next.job)
           if (next.job.status === 'succeeded') {
@@ -434,7 +434,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     useEffect(() => {
       if (typeof window === 'undefined') return
       const current = connectedDevices.find((item) => item.serial === apkSerial) ?? null
-      ;(window as unknown as { __qaSelectedAndroidDevice?: { serial: string; label: string } | null }).__qaSelectedAndroidDevice = current
+      ;(window as unknown as { __tpSelectedAndroidDevice?: { serial: string; label: string } | null }).__tpSelectedAndroidDevice = current
     }, [apkSerial, connectedDevices.map((d) => d.serial + ':' + d.label).join('|')])
 
     useEffect(() => {
@@ -445,7 +445,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const tick = async (): Promise<void> => {
         if (cancelled || finished) return
         try {
-          const next = (await call('/qa/api/android/jobs/' + jobId)) as { job: AndroidAppJobView }
+          const next = (await call('/tp/api/android/jobs/' + jobId)) as { job: AndroidAppJobView }
           if (cancelled) return
           setApkJob(next.job)
           if (next.job.status === 'succeeded') {
@@ -490,7 +490,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setApkInstalling(true)
       try {
         if (override?.base64 && override.fileName) {
-          const res = (await call('/qa/api/android/apps/install', {
+          const res = (await call('/tp/api/android/apps/install', {
             method: 'POST',
             body: JSON.stringify({ serial: targetSerial, fileName: override.fileName, base64: override.base64 }),
           })) as { result: AndroidAppInstallResultView }
@@ -502,7 +502,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         }
         if (override?.apkPath || apkMode === 'local') {
           const pathToUse = (override?.apkPath ?? apkPathInput).trim()
-          const res = (await call('/qa/api/android/apps/install', {
+          const res = (await call('/tp/api/android/apps/install', {
             method: 'POST',
             body: JSON.stringify({ serial: targetSerial, apkPath: pathToUse }),
           })) as { result: AndroidAppInstallResultView }
@@ -512,7 +512,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
           setApkInstalling(false)
           return
         }
-        const res = (await call('/qa/api/android/apps/install', {
+        const res = (await call('/tp/api/android/apps/install', {
           method: 'POST',
           body: JSON.stringify({ serial: targetSerial, url: apkUrlInput.trim() }),
         })) as { job: AndroidAppJobView }
@@ -526,7 +526,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const cancelApkJob = async (): Promise<void> => {
       if (!apkJob) return
       try {
-        const next = (await call('/qa/api/android/jobs/' + apkJob.id + '/cancel', { method: 'POST' })) as { job: AndroidAppJobView }
+        const next = (await call('/tp/api/android/jobs/' + apkJob.id + '/cancel', { method: 'POST' })) as { job: AndroidAppJobView }
         setApkJob(next.job)
         setApkInstalling(false)
         setApkNotice('已取消 APK 下载安装，临时文件已清理。')
@@ -539,7 +539,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const targetSerial = apkSerial.trim()
       const pkg = apkUninstallPkg.trim()
       if (!targetSerial || !pkg) return
-      const confirmed = await qaConfirm(`确定要从设备 ${targetSerial} 卸载应用「${pkg}」吗？`, {
+      const confirmed = await confirmDialog(`确定要从设备 ${targetSerial} 卸载应用「${pkg}」吗？`, {
         title: '卸载应用',
         confirmLabel: '卸载',
         danger: true,
@@ -549,7 +549,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setApkError('')
       setApkNotice('')
       try {
-        const res = (await call('/qa/api/android/apps/uninstall', {
+        const res = (await call('/tp/api/android/apps/uninstall', {
           method: 'POST',
           body: JSON.stringify({ serial: targetSerial, packageName: pkg }),
         })) as { result: { packageName: string; durationMs: number } }
@@ -592,7 +592,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const sessionFor = (name: string): AndroidSessionView | null => sessionItems.find((item) => item.name === name) ?? null
     const avdJobActive = avdJob !== null && (avdJob.status === 'pending' || avdJob.status === 'running')
     const sessionStateLabel = (session: AndroidSessionView): string => session.state === 'online' ? '已连接' : session.state === 'orphan' ? '孤儿进程' : session.state === 'offline' ? '已离线' : '等待开机'
-    const sessionStateTone = (session: AndroidSessionView): string => session.state === 'online' ? 'qa-badge-confirmed' : session.state === 'orphan' ? 'qa-badge-failed' : session.state === 'offline' ? 'qa-badge-draft' : 'qa-badge-running'
+    const sessionStateTone = (session: AndroidSessionView): string => session.state === 'online' ? 'tp-badge-confirmed' : session.state === 'orphan' ? 'tp-badge-failed' : session.state === 'offline' ? 'tp-badge-draft' : 'tp-badge-running'
     const elapsedText = (ms: number | null): string => {
       if (ms === null) return '—'
       if (ms < 60_000) return Math.max(1, Math.round(ms / 1000)) + ' 秒'
@@ -606,9 +606,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
     const avdRuntimeTone = (avd: AndroidAvdView): string => {
       const session = sessionFor(avd.name)
-      if (avdJobActive && avdJob !== null && avdJob.avdName === avd.name) return 'qa-badge-running'
+      if (avdJobActive && avdJob !== null && avdJob.avdName === avd.name) return 'tp-badge-running'
       if (session !== null) return sessionStateTone(session)
-      return avd.running ? 'qa-badge-running' : 'qa-badge-draft'
+      return avd.running ? 'tp-badge-running' : 'tp-badge-draft'
     }
     const avdRunning = (avd: AndroidAvdView): boolean => avd.running || sessionFor(avd.name) !== null
     const avdSessionHint = (name: string): string | null => {
@@ -654,7 +654,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdDisk(4)
       void (async () => {
         try {
-          const result = (await call('/qa/api/android/device-profiles')) as { profiles: AndroidDeviceProfileView[] }
+          const result = (await call('/tp/api/android/device-profiles')) as { profiles: AndroidDeviceProfileView[] }
           setAvdProfiles(result.profiles)
           const preferredProfile = result.profiles.find((profile) => profile.id === 'medium_phone') ?? result.profiles[0]
           setAvdProfile(preferredProfile === undefined ? '' : preferredProfile.id)
@@ -680,7 +680,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdBusy('create')
       setAvdFormError('')
       try {
-        const created = (await call('/qa/api/android/avds', { method: 'POST', body: JSON.stringify({ name: avdName.trim(), imageId: avdImageId, deviceProfile: avdProfile, ramMb: avdRam, diskGb: avdDisk }) })) as { avd: AndroidAvdView }
+        const created = (await call('/tp/api/android/avds', { method: 'POST', body: JSON.stringify({ name: avdName.trim(), imageId: avdImageId, deviceProfile: avdProfile, ramMb: avdRam, diskGb: avdDisk }) })) as { avd: AndroidAvdView }
         setAvdCreateOpen(false)
         setAvdError('')
         setAvdNotice('已创建虚拟设备「' + created.avd.name + '」，可在列表中查看参数或设为当前工作区的默认设备。')
@@ -700,7 +700,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdBusy('rename')
       setAvdError('')
       try {
-        await call('/qa/api/android/avds/' + encodeURIComponent(avdRenameTarget.name), { method: 'PATCH', body: JSON.stringify({ name: avdRenameName.trim() }) })
+        await call('/tp/api/android/avds/' + encodeURIComponent(avdRenameTarget.name), { method: 'PATCH', body: JSON.stringify({ name: avdRenameName.trim() }) })
         setAvdNotice('已将虚拟设备「' + avdRenameTarget.name + '」改名为「' + avdRenameName.trim() + '」。')
         setAvdRenameTarget(null)
         reloadAvdSources()
@@ -711,7 +711,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       }
     }
     const removeAvd = async (avd: AndroidAvdView): Promise<void> => {
-      const confirmed = await qaConfirm(
+      const confirmed = await confirmDialog(
         '删除虚拟设备「' + avd.name + '」会一并删除其数据分区（' + (avd.diskGb === null ? '未知大小' : avd.diskGb + ' GB') + '），删除后不可恢复' + (avd.source === 'android-studio' ? '，且会同时从 Android Studio 的设备列表中移除' : '') + '。',
         { title: '删除虚拟设备', confirmLabel: '删除', danger: true },
       )
@@ -720,7 +720,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdError('')
       setAvdNotice('')
       try {
-        await call('/qa/api/android/avds/' + encodeURIComponent(avd.name), { method: 'DELETE' })
+        await call('/tp/api/android/avds/' + encodeURIComponent(avd.name), { method: 'DELETE' })
         setAvdNotice('已删除虚拟设备「' + avd.name + '」，列表与磁盘目录已同步清理。')
         reloadAvdSources()
       } catch (cause) {
@@ -734,7 +734,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdError('')
       setAvdNotice('')
       try {
-        await call('/qa/api/android/avds/' + encodeURIComponent(avd.name) + '/default', { method: 'POST' })
+        await call('/tp/api/android/avds/' + encodeURIComponent(avd.name) + '/default', { method: 'POST' })
         setAvdNotice('已将「' + avd.name + '」设为当前工作区的默认虚拟设备。')
         avds.reload()
       } catch (cause) {
@@ -753,7 +753,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdError('')
       setAvdNotice('')
       try {
-        const created = (await call('/qa/api/android/avds/' + encodeURIComponent(avd.name) + '/start', {
+        const created = (await call('/tp/api/android/avds/' + encodeURIComponent(avd.name) + '/start', {
           method: 'POST',
           body: JSON.stringify({ headless: headlessLaunch }),
         })) as { job: AndroidSessionJobView }
@@ -767,7 +767,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       }
     }
     const stopAvd = async (name: string): Promise<void> => {
-      const confirmed = await qaConfirm(
+      const confirmed = await confirmDialog(
         '停止虚拟设备「' + name + '」会结束模拟器进程并清理 adb 会话，设备数据分区与已安装应用会保留。',
         { title: '停止虚拟设备', confirmLabel: '停止', danger: true },
       )
@@ -776,7 +776,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdError('')
       setAvdNotice('')
       try {
-        const result = (await call('/qa/api/android/avds/' + encodeURIComponent(name) + '/stop', { method: 'POST' })) as { result: { stopped: boolean; forced: boolean; serial: string | null } }
+        const result = (await call('/tp/api/android/avds/' + encodeURIComponent(name) + '/stop', { method: 'POST' })) as { result: { stopped: boolean; forced: boolean; serial: string | null } }
         setAvdNotice(result.result.forced
           ? '已强制结束虚拟设备「' + name + '」的模拟器进程，adb 会话已清理。'
           : '已停止虚拟设备「' + name + '」，模拟器进程与 adb 会话已清理。')
@@ -793,7 +793,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const openAvdLog = async (name: string): Promise<void> => {
       setAvdLogBusy(name)
       try {
-        const result = (await call('/qa/api/android/sessions/' + encodeURIComponent(name) + '/log')) as { path: string; tail: string }
+        const result = (await call('/tp/api/android/sessions/' + encodeURIComponent(name) + '/log')) as { path: string; tail: string }
         setAvdLogTarget({ name, path: result.path, tail: result.tail })
       } catch (cause) {
         if (avdJob !== null && avdJob.logPath !== null) {
@@ -808,7 +808,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const cancelAvdJob = async (): Promise<void> => {
       if (!avdJob) return
       try {
-        const next = (await call('/qa/api/android/jobs/' + avdJob.id + '/cancel', { method: 'POST' })) as { job: AndroidSessionJobView }
+        const next = (await call('/tp/api/android/jobs/' + avdJob.id + '/cancel', { method: 'POST' })) as { job: AndroidSessionJobView }
         setAvdJob(next.job)
         sessions.reload()
       } catch (cause) {
@@ -817,32 +817,32 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
 
     const rows: Array<{ key: string; label: string; value: string; status: string; tone: string; copy: string | null }> = info === null ? [] : [
-      { key: 'java', label: 'Java 运行环境', value: info.java.available ? info.java.version + ' · ' + info.java.path : '未检测到 Java', status: info.java.available ? (info.java.compatible ? '可用' : '版本过低') : '缺失', tone: info.java.available && info.java.compatible ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: info.java.available ? info.java.path : null },
-      { key: 'sdk', label: 'SDK 根目录', value: info.sdk.root, status: info.sdk.exists ? (info.sdk.managed ? '插件自管' : '复用已有') : '待创建', tone: info.sdk.exists ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: info.sdk.root },
-      { key: 'cmdline-tools', label: 'cmdline-tools', value: info.sdk.sdkmanager ?? '未安装', status: info.sdk.sdkmanager ? '可用' : '缺失', tone: info.sdk.sdkmanager ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
-      { key: 'platform-tools', label: 'platform-tools · adb', value: info.sdk.adb ?? '未安装', status: info.sdk.platformTools ? '可用' : '缺失', tone: info.sdk.platformTools ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
-      { key: 'emulator', label: 'emulator', value: info.sdk.emulator ?? '未安装', status: info.sdk.emulator ? '可用' : '缺失', tone: info.sdk.emulator ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
-      { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ?? '未检测到', status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'qa-badge-confirmed' : 'qa-badge-draft', copy: null },
+      { key: 'java', label: 'Java 运行环境', value: info.java.available ? info.java.version + ' · ' + info.java.path : '未检测到 Java', status: info.java.available ? (info.java.compatible ? '可用' : '版本过低') : '缺失', tone: info.java.available && info.java.compatible ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.java.available ? info.java.path : null },
+      { key: 'sdk', label: 'SDK 根目录', value: info.sdk.root, status: info.sdk.exists ? (info.sdk.managed ? '插件自管' : '复用已有') : '待创建', tone: info.sdk.exists ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.sdk.root },
+      { key: 'cmdline-tools', label: 'cmdline-tools', value: info.sdk.sdkmanager ?? '未安装', status: info.sdk.sdkmanager ? '可用' : '缺失', tone: info.sdk.sdkmanager ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+      { key: 'platform-tools', label: 'platform-tools · adb', value: info.sdk.adb ?? '未安装', status: info.sdk.platformTools ? '可用' : '缺失', tone: info.sdk.platformTools ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+      { key: 'emulator', label: 'emulator', value: info.sdk.emulator ?? '未安装', status: info.sdk.emulator ? '可用' : '缺失', tone: info.sdk.emulator ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+      { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ?? '未检测到', status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
     ]
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: envs.error ?? devices.error ?? toolchain.error ?? (installError || null) }),
       h(PageHead, {
         title: '环境与模拟',
         subtitle: '汇总当前测试环境、已登记设备与 Android 运行环境；可在这里检测 JDK、Android SDK 与模拟器依赖，并一键引导安装官方命令行工具。',
         actions: h(
           'div',
-          { className: 'qa-table-actions' },
-          h(QaButton, { onClick: () => { toolchain.reload(); envs.reload(); devices.reload(); appium.reload() } }, '刷新'),
-          h(QaNavButton, { moduleId: 'api', pageId: 'environments' }, '去环境管理'),
-          h(QaNavButton, { moduleId: 'app', pageId: 'devices' }, '去设备管理'),
+          { className: 'tp-table-actions' },
+          h(Button, { onClick: () => { toolchain.reload(); envs.reload(); devices.reload(); appium.reload() } }, '刷新'),
+          h(NavButton, { moduleId: 'api', pageId: 'environments' }, '去环境管理'),
+          h(NavButton, { moduleId: 'app', pageId: 'devices' }, '去设备管理'),
         ),
       }),
       h(
         'div',
-        { className: 'qa-kpis' },
+        { className: 'tp-kpis' },
         h(StatCard, { label: '测试环境', value: String(envItems.length), hint: '来自接口自动化的环境配置' }),
         h(StatCard, { label: '已登记设备', value: String(deviceItems.length), hint: 'APP 设备清单' }),
         h(StatCard, { label: '在线设备', value: String(onlineDevices), hint: '状态为在线的设备' }),
@@ -850,21 +850,21 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel', 'data-testid': 'apk-install-panel' },
+        { className: 'tp-panel', 'data-testid': 'apk-install-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '安装应用（APK）'),
-          h('span', { className: 'qa-hint' }, '支持本地 APK 路径、HTTPS 下载安装与窗口任意位置拖拽安装'),
+          h('span', { className: 'tp-hint' }, '支持本地 APK 路径、HTTPS 下载安装与窗口任意位置拖拽安装'),
         ),
         h(
           'div',
-          { className: 'qa-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack', style: { padding: '12px 16px' } },
           apkError ? h(ErrorBanner, { error: apkError }) : null,
-          apkNotice ? h('div', { className: 'qa-hint', style: { color: 'var(--dsw-alias-state-success-primary, #1b7f46)' } }, apkNotice) : null,
+          apkNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-success-primary, #1b7f46)' } }, apkNotice) : null,
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' } },
+            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' } },
             h(
               'div',
               { style: { minWidth: 0, flex: '1 1 200px' } },
@@ -872,7 +872,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 Field,
                 { label: '目标设备', hint: connectedDevices.length === 0 ? '未连接设备时无法安装' : undefined },
                 h(
-                  QaSelect,
+                  Select,
                   {
                     value: apkSerial,
                     'aria-label': '选择安装目标设备',
@@ -885,7 +885,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 ),
               ),
             ),
-            h(QaSeg, {
+            h(Seg, {
               value: apkMode,
               items: [
                 { value: 'local', label: '本地 APK 路径' },
@@ -902,7 +902,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   hint: '请输入完整绝对路径（示例：/Users/you/Projects/my-demo-app/app-debug.apk），或直接把 .apk 文件拖入窗口。',
                 },
                 h('input', {
-                  className: 'qa-input',
+                  className: 'tp-input',
                   value: apkPathInput,
                   placeholder: '/path/to/app-debug.apk',
                   disabled: apkInstalling,
@@ -916,7 +916,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   hint: '下载到 ~/.cache/dsh-testpilot/android/apps/ 后自动安装，支持随时取消并清理临时文件。',
                 },
                 h('input', {
-                  className: 'qa-input',
+                  className: 'tp-input',
                   value: apkUrlInput,
                   placeholder: 'https://example.com/releases/app-release.apk',
                   disabled: apkInstalling,
@@ -925,9 +925,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
               ),
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'center' } },
+            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'center' } },
             h(
-              QaButton,
+              Button,
               {
                 variant: 'primary',
                 disabled: connectedDevices.length === 0 || apkInstalling || (apkMode === 'local' ? !apkPathInput.trim() : !apkUrlInput.trim()),
@@ -943,51 +943,51 @@ export function createAppSimulatorSection(kit: ClientKit) {
               apkInstalling ? '安装中…' : '安装应用',
             ),
             apkJob && (apkJob.status === 'pending' || apkJob.status === 'running')
-              ? h(QaButton, { variant: 'danger', size: 'sm', onClick: () => { void cancelApkJob() } }, '取消任务')
+              ? h(Button, { variant: 'danger', size: 'sm', onClick: () => { void cancelApkJob() } }, '取消任务')
               : null,
             connectedDevices.length === 0
-              ? h('span', { className: 'qa-hint' }, '未连接设备：请先在下方启动虚拟设备或到「设备管理」连接真机。')
+              ? h('span', { className: 'tp-hint' }, '未连接设备：请先在下方启动虚拟设备或到「设备管理」连接真机。')
               : null,
           ),
           apkJob
             ? h(
                 'div',
-                { className: 'qa-panel', style: { padding: '10px 12px', marginTop: 4 } },
+                { className: 'tp-panel', style: { padding: '10px 12px', marginTop: 4 } },
                 h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+                  { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
                   h('strong', null, apkJob.stage === 'downloading' ? '正在下载 APK' : apkJob.stage === 'installing' ? '正在安装到设备' : apkJob.message),
-                  h('span', { className: 'qa-mono' }, String(apkJob.percent) + '%'),
+                  h('span', { className: 'tp-mono' }, String(apkJob.percent) + '%'),
                 ),
-                h('div', { className: 'qa-hint', style: { marginTop: 4 } }, apkJob.message),
+                h('div', { className: 'tp-hint', style: { marginTop: 4 } }, apkJob.message),
                 apkJob.logs.length > 0
-                  ? h('pre', { className: 'qa-pre', style: { marginTop: 8, maxHeight: 120, overflow: 'auto' } }, apkJob.logs.slice(-10).join('\n'))
+                  ? h('pre', { className: 'tp-pre', style: { marginTop: 8, maxHeight: 120, overflow: 'auto' } }, apkJob.logs.slice(-10).join('\n'))
                   : null,
               )
             : null,
           apkResult
             ? h(
                 'div',
-                { className: 'qa-panel', style: { padding: '10px 12px', marginTop: 4 } },
+                { className: 'tp-panel', style: { padding: '10px 12px', marginTop: 4 } },
                 h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+                  { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
                   h('strong', null, '安装结果'),
-                  h('span', { className: 'qa-badge qa-badge-confirmed' }, '已安装 · ' + formatMs(apkResult.durationMs)),
+                  h('span', { className: 'tp-badge tp-badge-confirmed' }, '已安装 · ' + formatMs(apkResult.durationMs)),
                 ),
                 h(
                   'div',
-                  { className: 'qa-stack', style: { marginTop: 6, gap: 4 } },
-                  h('div', { className: 'qa-hint', style: { wordBreak: 'break-all' } }, '包名：' + (apkResult.packageName ?? '未识别') + (apkResult.versionName ? ' · 版本 ' + apkResult.versionName : '')),
-                  h('div', { className: 'qa-hint', style: { wordBreak: 'break-all' } }, '文件：' + apkResult.apkPath),
+                  { className: 'tp-stack', style: { marginTop: 6, gap: 4 } },
+                  h('div', { className: 'tp-hint', style: { wordBreak: 'break-all' } }, '包名：' + (apkResult.packageName ?? '未识别') + (apkResult.versionName ? ' · 版本 ' + apkResult.versionName : '')),
+                  h('div', { className: 'tp-hint', style: { wordBreak: 'break-all' } }, '文件：' + apkResult.apkPath),
                 ),
               )
             : null,
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 4 } },
+            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 4 } },
             h('input', {
-              className: 'qa-input',
+              className: 'tp-input',
               style: { flex: '1 1 200px', minWidth: 0 },
               value: apkUninstallPkg,
               placeholder: '输入包名以卸载（如 com.example.app）',
@@ -995,7 +995,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
               onChange: (e: React.ChangeEvent<HTMLInputElement>) => setApkUninstallPkg(e.target.value),
             }),
             h(
-              QaButton,
+              Button,
               {
                 size: 'sm',
                 variant: 'danger',
@@ -1009,40 +1009,40 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel', 'data-testid': 'appium-engine-panel' },
+        { className: 'tp-panel', 'data-testid': 'appium-engine-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, 'Appium 执行引擎'),
-          h('span', { className: 'qa-hint' }, appiumInfo ? `托管目录：${appiumInfo.managedDir} · 服务地址：${appiumInfo.serverUrl}` : '正在探测 Appium 安装与服务状态…'),
+          h('span', { className: 'tp-hint' }, appiumInfo ? `托管目录：${appiumInfo.managedDir} · 服务地址：${appiumInfo.serverUrl}` : '正在探测 Appium 安装与服务状态…'),
         ),
         h(
           'div',
-          { className: 'qa-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack', style: { padding: '12px 16px' } },
           appiumError ? h(ErrorBanner, { error: appiumError }) : null,
           appiumInfo?.installJob.status === 'error' && appiumInfo.installJob.error
             ? h(ErrorBanner, { error: appiumInfo.installJob.error })
             : null,
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'center' } },
+            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'center' } },
             h(
               'span',
-              { className: 'qa-badge ' + (appiumInfo?.installed ? 'qa-badge-confirmed' : 'qa-badge-draft') },
+              { className: 'tp-badge ' + (appiumInfo?.installed ? 'tp-badge-confirmed' : 'tp-badge-draft') },
               appiumInfo?.installed ? 'Appium 已安装' : 'Appium 未安装',
             ),
             h(
               'span',
-              { className: 'qa-badge ' + (appiumInfo?.uiautomator2Installed ? 'qa-badge-confirmed' : 'qa-badge-draft') },
+              { className: 'tp-badge ' + (appiumInfo?.uiautomator2Installed ? 'tp-badge-confirmed' : 'tp-badge-draft') },
               appiumInfo?.uiautomator2Installed ? 'UiAutomator2 已就绪' : 'UiAutomator2 未安装',
             ),
             h(
               'span',
-              { className: 'qa-badge ' + (appiumInfo?.serverRunning ? 'qa-badge-confirmed' : 'qa-badge-draft') },
+              { className: 'tp-badge ' + (appiumInfo?.serverRunning ? 'tp-badge-confirmed' : 'tp-badge-draft') },
               appiumInfo?.serverRunning ? `服务运行中（${appiumInfo.serverUrl}）` : '服务未启动',
             ),
             h(
-              QaButton,
+              Button,
               {
                 size: 'sm',
                 variant: appiumInfo?.installed ? 'secondary' : 'primary',
@@ -1056,7 +1056,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   : '一键安装 Appium',
             ),
             h(
-              QaButton,
+              Button,
               {
                 size: 'sm',
                 variant: appiumInfo?.serverRunning ? 'secondary' : 'primary',
@@ -1069,7 +1069,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
           appiumInfo?.installJob.status === 'installing'
             ? h(
                 'div',
-                { className: 'qa-hint' },
+                { className: 'tp-hint' },
                 appiumInfo.installJob.message + (appiumInfo.installJob.logs.length > 0 ? `（${appiumInfo.installJob.logs[appiumInfo.installJob.logs.length - 1]}）` : ''),
               )
             : null,
@@ -1077,39 +1077,39 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '运行环境能力'),
-          h('span', { className: 'qa-hint' }, info === null ? '正在探测本机 Android 工具链…' : 'SDK 位于 ' + info.sdk.root + ' · 平台 ' + info.platform + '/' + info.arch),
+          h('span', { className: 'tp-hint' }, info === null ? '正在探测本机 Android 工具链…' : 'SDK 位于 ' + info.sdk.root + ' · 平台 ' + info.platform + '/' + info.arch),
         ),
         h(
           'div',
-          { className: 'qa-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack', style: { padding: '12px 16px' } },
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap' } },
-            h(QaButton, { size: 'sm', onClick: () => toolchain.reload() }, '刷新'),
-            h(QaButton, { size: 'sm', variant: 'primary', disabled: ready || installing || (info !== null && !javaReady), title: ready ? 'Android 运行环境已就绪' : info !== null && !javaReady ? '需要先配置 JDK 17 及以上版本，请点「安装指引」' : '下载并安装 cmdline-tools、platform-tools 与 emulator', onClick: openInstall }, installing ? '安装中…' : '安装运行环境'),
-            h(QaButton, { size: 'sm', onClick: () => setGuideOpen(true) }, '安装指引'),
+            { className: 'tp-row', style: { flexWrap: 'wrap' } },
+            h(Button, { size: 'sm', onClick: () => toolchain.reload() }, '刷新'),
+            h(Button, { size: 'sm', variant: 'primary', disabled: ready || installing || (info !== null && !javaReady), title: ready ? 'Android 运行环境已就绪' : info !== null && !javaReady ? '需要先配置 JDK 17 及以上版本，请点「安装指引」' : '下载并安装 cmdline-tools、platform-tools 与 emulator', onClick: openInstall }, installing ? '安装中…' : '安装运行环境'),
+            h(Button, { size: 'sm', onClick: () => setGuideOpen(true) }, '安装指引'),
           ),
           info !== null && !javaReady
-            ? h('div', { className: 'qa-hint' }, '当前 Java 版本不满足 JDK 17 及以上要求，无法安装 Android 工具链；请点「安装指引」选择一个本机可用的 JDK，或安装 openjdk@21。')
+            ? h('div', { className: 'tp-hint' }, '当前 Java 版本不满足 JDK 17 及以上要求，无法安装 Android 工具链；请点「安装指引」选择一个本机可用的 JDK，或安装 openjdk@21。')
             : null,
-          info !== null && info.hints.length > 0 ? h('div', { className: 'qa-hint' }, '待处理：' + info.hints.join('；')) : null,
-          installError && !licenseOpen && !jobOpen ? h('div', { className: 'qa-field-err' }, installError) : null,
+          info !== null && info.hints.length > 0 ? h('div', { className: 'tp-hint' }, '待处理：' + info.hints.join('；')) : null,
+          installError && !licenseOpen && !jobOpen ? h('div', { className: 'tp-field-err' }, installError) : null,
           info === null
             ? h(Empty, { text: toolchain.loading ? '正在探测运行环境…' : '未能获取运行环境信息', hint: '点「刷新」重新探测。' })
             : h(
                 'div',
-                { className: 'qa-table-frame' },
+                { className: 'tp-table-frame' },
                 h(
                   'div',
-                  { className: 'qa-table-scroll' },
+                  { className: 'tp-table-scroll' },
                   h(
                     'table',
-                    { className: 'qa-table' },
+                    { className: 'tp-table' },
                     h('thead', null, h('tr', null, h('th', null, '能力项'), h('th', null, '检测结果'), h('th', null, '状态'))),
                     h(
                       'tbody',
@@ -1119,8 +1119,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           'tr',
                           { key: row.key },
                           h('td', null, row.label),
-                          h('td', { className: 'qa-mono', title: row.copy ? '点击复制路径' : undefined, style: { wordBreak: 'break-all', cursor: row.copy ? 'pointer' : undefined }, onClick: row.copy ? () => copyText(row.copy as string) : undefined }, row.value),
-                          h('td', null, h('span', { className: 'qa-badge ' + row.tone }, row.status)),
+                          h('td', { className: 'tp-mono', title: row.copy ? '点击复制路径' : undefined, style: { wordBreak: 'break-all', cursor: row.copy ? 'pointer' : undefined }, onClick: row.copy ? () => copyText(row.copy as string) : undefined }, row.value),
+                          h('td', null, h('span', { className: 'tp-badge ' + row.tone }, row.status)),
                         ),
                       ),
                     ),
@@ -1131,22 +1131,22 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel', id: 'qa-android-images' },
+        { className: 'tp-panel', id: 'tp-android-images' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, 'Android 系统镜像'),
-          h('span', { className: 'qa-hint' }, catalog === null
+          h('span', { className: 'tp-hint' }, catalog === null
             ? '正在读取镜像目录…'
             : '稳定渠道 · ' + catalog.abi + ' · 磁盘剩余 ' + freeDiskText + ' · 已安装 ' + catalog.installed.length + ' 个'),
         ),
         h(
           'div',
-          { className: 'qa-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack', style: { padding: '12px 16px' } },
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap' } },
-            h(QaSeg, {
+            { className: 'tp-row', style: { flexWrap: 'wrap' } },
+            h(Seg, {
               value: imageTab,
               items: [
                 { value: 'available', label: '可下载' },
@@ -1161,11 +1161,11 @@ export function createAppSimulatorSection(kit: ClientKit) {
               style: { maxWidth: '240px' },
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setImageQuery(event.target.value),
             }),
-            h(QaButton, { size: 'sm', onClick: () => images.reload() }, '刷新'),
+            h(Button, { size: 'sm', onClick: () => images.reload() }, '刷新'),
           ),
-          catalog !== null && catalog.hints.length > 0 ? h('div', { className: 'qa-hint' }, catalog.hints.join('；')) : null,
-          imageNotice !== '' ? h('div', { className: 'qa-hint' }, imageNotice) : null,
-          imageError !== '' ? h('div', { className: 'qa-field-err' }, imageError) : null,
+          catalog !== null && catalog.hints.length > 0 ? h('div', { className: 'tp-hint' }, catalog.hints.join('；')) : null,
+          imageNotice !== '' ? h('div', { className: 'tp-hint' }, imageNotice) : null,
+          imageError !== '' ? h('div', { className: 'tp-field-err' }, imageError) : null,
           images.loading && catalog === null
             ? h(Empty, { text: '正在读取系统镜像目录…' })
             : catalog === null
@@ -1174,7 +1174,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 ? h(Empty, {
                     text: '尚未安装 Android 运行环境',
                     hint: '先安装 cmdline-tools、platform-tools 与 emulator，安装完成后回到本页下载系统镜像。',
-                    action: h(QaButton, { size: 'sm', variant: 'primary', onClick: openInstall }, '先安装运行环境'),
+                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '先安装运行环境'),
                   })
                 : visibleImages.length === 0
                   ? h(Empty, {
@@ -1183,13 +1183,13 @@ export function createAppSimulatorSection(kit: ClientKit) {
                     })
                   : h(
                       'div',
-                      { className: 'qa-table-frame' },
+                      { className: 'tp-table-frame' },
                       h(
                         'div',
-                        { className: 'qa-table-scroll' },
+                        { className: 'tp-table-scroll' },
                         h(
                           'table',
-                          { className: 'qa-table' },
+                          { className: 'tp-table' },
                           h('thead', null, h('tr', null, h('th', null, 'API'), h('th', null, '镜像类型'), h('th', null, 'ABI'), h('th', null, '占用'), h('th', null, '状态'), h('th', null, '操作'))),
                           h(
                             'tbody',
@@ -1201,9 +1201,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
                               return h(
                                 'tr',
                                 { key: image.id },
-                                h('td', { className: 'qa-mono' }, 'API ' + image.apiLevel),
+                                h('td', { className: 'tp-mono' }, 'API ' + image.apiLevel),
                                 h('td', null, imageTagLabel(image.tag)),
-                                h('td', { className: 'qa-mono' }, image.abi),
+                                h('td', { className: 'tp-mono' }, image.abi),
                                 h('td', null, image.installed ? formatBytes(image.sizeBytes) : '按下载包计'),
                                 h(
                                   'td',
@@ -1212,29 +1212,29 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                     ? h(
                                         'div',
                                         { style: { minWidth: '180px' } },
-                                        h('div', { className: 'qa-progress-label' }, h('span', null, imageJob.message || '安装中'), h('span', { className: 'qa-mono' }, imageJob.percent + '%')),
-                                        h('div', { className: 'qa-progress' }, h('div', { className: 'qa-progress-fill', style: { width: Math.max(2, Math.min(100, imageJob.percent)) + '%' } })),
+                                        h('div', { className: 'tp-progress-label' }, h('span', null, imageJob.message || '安装中'), h('span', { className: 'tp-mono' }, imageJob.percent + '%')),
+                                        h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: Math.max(2, Math.min(100, imageJob.percent)) + '%' } })),
                                       )
                                     : rowFailed
-                                      ? h('span', { className: 'qa-field-err' }, '安装失败')
-                                      : h('span', { className: 'qa-badge ' + (image.installed ? 'qa-badge-confirmed' : 'qa-badge-draft') }, image.installed ? '已安装' : '可下载'),
+                                      ? h('span', { className: 'tp-field-err' }, '安装失败')
+                                      : h('span', { className: 'tp-badge ' + (image.installed ? 'tp-badge-confirmed' : 'tp-badge-draft') }, image.installed ? '已安装' : '可下载'),
                                 ),
                                 h(
                                   'td',
                                   null,
                                   h(
                                     'div',
-                                    { className: 'qa-table-actions' },
+                                    { className: 'tp-table-actions' },
                                     rowBusy && imageJob !== null
-                                      ? h(QaButton, { size: 'sm', disabled: imageBusy === imageJob.id, onClick: () => { void cancelImageJob() } }, '取消')
+                                      ? h(Button, { size: 'sm', disabled: imageBusy === imageJob.id, onClick: () => { void cancelImageJob() } }, '取消')
                                       : image.installed
                                         ? h(
                                             'div',
-                                            { className: 'qa-table-actions' },
-                                            h(QaButton, { size: 'sm', onClick: () => setImageDetail(image) }, '详情'),
-                                            h(QaButton, { size: 'sm', variant: 'danger', disabled: imageBusy === image.id || usedBy > 0, title: usedBy > 0 ? '该镜像正被虚拟设备使用，请先删除或改配这些设备：' + image.usedByAvds.join('、') : '删除该镜像并释放磁盘空间', onClick: () => { void removeImage(image) } }, '删除'),
+                                            { className: 'tp-table-actions' },
+                                            h(Button, { size: 'sm', onClick: () => setImageDetail(image) }, '详情'),
+                                            h(Button, { size: 'sm', variant: 'danger', disabled: imageBusy === image.id || usedBy > 0, title: usedBy > 0 ? '该镜像正被虚拟设备使用，请先删除或改配这些设备：' + image.usedByAvds.join('、') : '删除该镜像并释放磁盘空间', onClick: () => { void removeImage(image) } }, '删除'),
                                           )
-                                        : h(QaButton, { size: 'sm', variant: 'primary', onClick: () => openImageInstall(image) }, '下载'),
+                                        : h(Button, { size: 'sm', variant: 'primary', onClick: () => openImageInstall(image) }, '下载'),
                                   ),
                                 ),
                               )
@@ -1247,22 +1247,22 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '虚拟设备'),
-          h('span', { className: 'qa-hint' }, avdCatalog === null
+          h('span', { className: 'tp-hint' }, avdCatalog === null
             ? '正在读取本机虚拟设备…'
             : '本机目录 ' + avdCatalog.avdHome + ' · 共 ' + avdItems.length + ' 个' + (avdCatalog.defaultAvd === null ? '' : ' · 默认 ' + avdCatalog.defaultAvd)),
         ),
         h(
           'div',
-          { className: 'qa-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack', style: { padding: '12px 16px' } },
           h(
             'div',
-            { className: 'qa-row', style: { flexWrap: 'wrap' } },
-            h(QaSeg, {
+            { className: 'tp-row', style: { flexWrap: 'wrap' } },
+            h(Seg, {
               value: avdTab,
               items: [
                 { value: 'all', label: '全部' },
@@ -1277,8 +1277,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
               style: { maxWidth: '240px' },
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAvdQuery(event.target.value),
             }),
-            h(QaButton, { size: 'sm', onClick: reloadAvdSources }, '刷新'),
-            h(QaButton, {
+            h(Button, { size: 'sm', onClick: reloadAvdSources }, '刷新'),
+            h(Button, {
               size: 'sm',
               variant: 'primary',
               disabled: avdCatalog === null || !avdCatalog.sdkReady || installedImageItems.length === 0,
@@ -1286,7 +1286,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
               onClick: openAvdCreate,
             }, '创建虚拟设备'),
             h('label', {
-              className: 'qa-row',
+              className: 'tp-row',
               style: { gap: 6, fontSize: 12, cursor: 'pointer', userSelect: 'none' },
               title: '开启后使用 -no-window 启动模拟器，不在桌面弹出独立窗口，直接在「设备管理」与「设备工作台」内嵌显示',
             },
@@ -1298,9 +1298,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
               h('span', null, '无窗口内嵌启动'),
             ),
           ),
-          avdCatalog !== null && avdCatalog.hints.length > 0 ? h('div', { className: 'qa-hint' }, avdCatalog.hints.join('；')) : null,
-          avdNotice !== '' ? h('div', { className: 'qa-hint' }, avdNotice) : null,
-          avdError !== '' ? h('div', { className: 'qa-field-err' }, avdError) : null,
+          avdCatalog !== null && avdCatalog.hints.length > 0 ? h('div', { className: 'tp-hint' }, avdCatalog.hints.join('；')) : null,
+          avdNotice !== '' ? h('div', { className: 'tp-hint' }, avdNotice) : null,
+          avdError !== '' ? h('div', { className: 'tp-field-err' }, avdError) : null,
           avds.loading && avdCatalog === null
             ? h(Empty, { text: '正在读取本机虚拟设备…' })
             : avdCatalog === null
@@ -1309,16 +1309,16 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 ? h(Empty, {
                     text: '尚未安装 Android 运行环境',
                     hint: '创建虚拟设备需要 avdmanager 与 emulator，请先安装运行环境。',
-                    action: h(QaButton, { size: 'sm', variant: 'primary', onClick: openInstall }, '先安装运行环境'),
+                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '先安装运行环境'),
                   })
                 : installedImageItems.length === 0
                   ? h(Empty, {
                       text: '还没有已安装的系统镜像',
                       hint: '虚拟设备必须基于已下载的系统镜像创建；请先在「Android 系统镜像」面板下载并安装镜像。',
-                      action: h(QaButton, {
+                      action: h(Button, {
                         size: 'sm',
                         variant: 'primary',
-                        onClick: () => document.getElementById('qa-android-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                        onClick: () => document.getElementById('tp-android-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
                       }, '去下载系统镜像'),
                     })
                   : visibleAvds.length === 0
@@ -1328,13 +1328,13 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       })
                     : h(
                         'div',
-                        { className: 'qa-table-frame' },
+                        { className: 'tp-table-frame' },
                         h(
                           'div',
-                          { className: 'qa-table-scroll' },
+                          { className: 'tp-table-scroll' },
                           h(
                             'table',
-                            { className: 'qa-table' },
+                            { className: 'tp-table' },
                             h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, '镜像'), h('th', null, '机型'), h('th', null, '内存 / 磁盘'), h('th', null, '来源'), h('th', null, '状态'), h('th', null, '操作'))),
                             h(
                               'tbody',
@@ -1346,21 +1346,21 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                   h(
                                     'td',
                                     null,
-                                    h('div', { className: 'qa-row', style: { flexWrap: 'wrap' } },
-                                      h('span', { className: 'qa-mono' }, avd.name),
-                                      avd.isDefault ? h('span', { className: 'qa-badge qa-badge-confirmed' }, '默认') : null,
+                                    h('div', { className: 'tp-row', style: { flexWrap: 'wrap' } },
+                                      h('span', { className: 'tp-mono' }, avd.name),
+                                      avd.isDefault ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '默认') : null,
                                     ),
-                                    h('div', { className: 'qa-hint qa-ellipsis', title: avd.path }, avd.path),
-                                    avdSessionHint(avd.name) === null ? null : h('div', { className: 'qa-hint qa-mono' }, avdSessionHint(avd.name)),
+                                    h('div', { className: 'tp-hint tp-ellipsis', title: avd.path }, avd.path),
+                                    avdSessionHint(avd.name) === null ? null : h('div', { className: 'tp-hint tp-mono' }, avdSessionHint(avd.name)),
                                   ),
                                   h('td', { title: avd.imageId ?? undefined }, avdImageLabel(avd)),
-                                  h('td', { className: 'qa-mono' }, avd.deviceProfile ?? '—'),
-                                  h('td', { className: 'qa-mono' }, (avd.ramMb === null ? '—' : avd.ramMb + ' MB') + ' / ' + (avd.diskGb === null ? '—' : avd.diskGb + ' GB')),
-                                  h('td', null, h('span', { className: 'qa-badge ' + (avd.source === 'plugin' ? 'qa-badge-draft' : 'qa-badge-confirmed') }, avdSourceLabel(avd.source))),
+                                  h('td', { className: 'tp-mono' }, avd.deviceProfile ?? '—'),
+                                  h('td', { className: 'tp-mono' }, (avd.ramMb === null ? '—' : avd.ramMb + ' MB') + ' / ' + (avd.diskGb === null ? '—' : avd.diskGb + ' GB')),
+                                  h('td', null, h('span', { className: 'tp-badge ' + (avd.source === 'plugin' ? 'tp-badge-draft' : 'tp-badge-confirmed') }, avdSourceLabel(avd.source))),
                                   h('td', null,
-                                    h('span', { className: 'qa-badge ' + avdRuntimeTone(avd) }, avdRuntimeLabel(avd)),
+                                    h('span', { className: 'tp-badge ' + avdRuntimeTone(avd) }, avdRuntimeLabel(avd)),
                                     avdJobActive && avdJob !== null && avdJob.avdName === avd.name && avdJob.stage === 'booting'
-                                      ? h('div', { className: 'qa-hint qa-mono' }, avdJob.percent + '%')
+                                      ? h('div', { className: 'tp-hint tp-mono' }, avdJob.percent + '%')
                                       : null,
                                   ),
                                   h(
@@ -1368,23 +1368,23 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                     null,
                                     h(
                                       'div',
-                                      { className: 'qa-table-actions' },
+                                      { className: 'tp-table-actions' },
                                       avdRunning(avd)
-                                        ? h(QaButton, {
+                                        ? h(Button, {
                                             size: 'sm',
                                             variant: 'danger',
                                             disabled: avdBusy !== '' || (avdJobActive && avdJob !== null && avdJob.avdName === avd.name),
                                             title: '停止该虚拟设备并清理 adb 会话',
                                             onClick: () => { void stopAvd(avd.name) },
                                           }, '停止')
-                                        : h(QaButton, {
+                                        : h(Button, {
                                             size: 'sm',
                                             variant: 'primary',
                                             disabled: avdBusy !== '' || !ready,
                                             title: ready ? '启动该虚拟设备并等待开机完成' : '请先安装 Android 运行环境',
                                             onClick: () => { void startAvd(avd) },
                                           }, avdJobActive && avdJob !== null && avdJob.avdName === avd.name ? '启动中…' : '启动'),
-                                      h(QaButton, {
+                                      h(Button, {
                                         size: 'sm',
                                         disabled: avdLogBusy === avd.name,
                                         title: '查看该虚拟设备最近一次启动日志',
@@ -1392,14 +1392,14 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                       }, avdLogBusy === avd.name ? '日志…' : '日志'),
                                       avd.isDefault
                                         ? null
-                                        : h(QaButton, { size: 'sm', disabled: avdBusy !== '', onClick: () => { void setAvdDefault(avd) } }, '设为默认'),
-                                      h(QaButton, {
+                                        : h(Button, { size: 'sm', disabled: avdBusy !== '', onClick: () => { void setAvdDefault(avd) } }, '设为默认'),
+                                      h(Button, {
                                         size: 'sm',
                                         disabled: avdRunning(avd) || avdBusy !== '',
                                         title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再改名' : '重命名该虚拟设备',
                                         onClick: () => { setAvdError(''); setAvdRenameName(avd.name); setAvdRenameTarget(avd) },
                                       }, '改名'),
-                                      h(QaButton, {
+                                      h(Button, {
                                         size: 'sm',
                                         variant: 'danger',
                                         disabled: avdRunning(avd) || avdBusy !== '',
@@ -1418,19 +1418,19 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '测试环境'), h('span', { className: 'qa-hint' }, `${envItems.length} 个环境`)),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '测试环境'), h('span', { className: 'tp-hint' }, `${envItems.length} 个环境`)),
         envs.loading
           ? h(Empty, { text: '加载中…' })
           : envItems.length === 0
             ? h(Empty, {
                 text: '还没有配置测试环境',
                 hint: '测试环境由接口自动化模块统一维护；配置 Base URL 与变量后，APP 用例可在该环境上执行。',
-                action: h(QaNavButton, { moduleId: 'api', pageId: 'environments', variant: 'primary' }, '去环境管理'),
+                action: h(NavButton, { moduleId: 'api', pageId: 'environments', variant: 'primary' }, '去环境管理'),
               })
             : h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, 'Base URL'), h('th', null, '变量'), h('th', null, '更新时间'))),
                 h(
                   'tbody',
@@ -1439,11 +1439,11 @@ export function createAppSimulatorSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: env.id },
-                      h('td', { className: 'qa-mono' }, env.id),
-                      h('td', { className: 'qa-ellipsis', title: env.name }, env.name),
-                      h('td', { className: 'qa-mono qa-ellipsis', title: env.baseUrl }, env.baseUrl || '—'),
-                      h('td', { className: 'qa-mono' }, `${env.variables.length} 项`),
-                      h('td', { className: 'qa-hint' }, nowText(env.updatedAt)),
+                      h('td', { className: 'tp-mono' }, env.id),
+                      h('td', { className: 'tp-ellipsis', title: env.name }, env.name),
+                      h('td', { className: 'tp-mono tp-ellipsis', title: env.baseUrl }, env.baseUrl || '—'),
+                      h('td', { className: 'tp-mono' }, `${env.variables.length} 项`),
+                      h('td', { className: 'tp-hint' }, nowText(env.updatedAt)),
                     ),
                   ),
                 ),
@@ -1451,19 +1451,19 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '模拟器与设备'), h('span', { className: 'qa-hint' }, deviceItems.length + ' 台已登记 · ' + sessionItems.length + ' 台模拟器运行中')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '模拟器与设备'), h('span', { className: 'tp-hint' }, deviceItems.length + ' 台已登记 · ' + sessionItems.length + ' 台模拟器运行中')),
         devices.loading && sessionItems.length === 0
           ? h(Empty, { text: '加载中…' })
           : deviceItems.length === 0 && sessionItems.length === 0
             ? h(Empty, {
                 text: '还没有登记移动设备，也没有运行中的模拟器',
                 hint: '先到设备管理检测 adb 环境或手动登记设备；也可以在虚拟设备列表中点「启动」，开机后会自动出现在这里。',
-                action: h(QaNavButton, { moduleId: 'app', pageId: 'devices', variant: 'primary' }, '去设备管理'),
+                action: h(NavButton, { moduleId: 'app', pageId: 'devices', variant: 'primary' }, '去设备管理'),
               })
             : h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, '平台'), h('th', null, '序列号'), h('th', null, '状态'), h('th', null, '操作'))),
                 h(
                   'tbody',
@@ -1472,18 +1472,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: device.id },
-                      h('td', { className: 'qa-ellipsis', title: device.name }, device.name),
+                      h('td', { className: 'tp-ellipsis', title: device.name }, device.name),
                       h('td', null, device.platform === 'ios' ? 'iOS' : 'Android'),
-                      h('td', { className: 'qa-mono' }, device.serial || '—'),
-                      h('td', null, h('span', { className: 'qa-badge ' + (DEVICE_STATE_CLASS[device.status] ?? 'qa-badge-draft') }, DEVICE_STATUS_LABEL[device.status] ?? device.status)),
+                      h('td', { className: 'tp-mono' }, device.serial || '—'),
+                      h('td', null, h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.status] ?? 'tp-badge-draft') }, DEVICE_STATUS_LABEL[device.status] ?? device.status)),
                       h(
                         'td',
                         null,
                         h(
                           'div',
-                          { className: 'qa-table-actions' },
+                          { className: 'tp-table-actions' },
                           h(
-                            QaButton,
+                            Button,
                             { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: device.id }) },
                             '在工作台使用',
                           ),
@@ -1496,23 +1496,23 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       'tr',
                       { key: 'session:' + session.name },
                       h('td', null,
-                        h('div', { className: 'qa-row', style: { flexWrap: 'wrap' } },
+                        h('div', { className: 'tp-row', style: { flexWrap: 'wrap' } },
                           h('span', null, session.name),
-                          h('span', { className: 'qa-badge qa-badge-draft' }, '模拟器'),
+                          h('span', { className: 'tp-badge tp-badge-draft' }, '模拟器'),
                         ),
-                        h('div', { className: 'qa-hint' }, '临时设备 · 未登记'),
+                        h('div', { className: 'tp-hint' }, '临时设备 · 未登记'),
                       ),
                       h('td', null, 'Android'),
-                      h('td', { className: 'qa-mono' }, session.serial ?? '—'),
+                      h('td', { className: 'tp-mono' }, session.serial ?? '—'),
                       h('td', null,
-                        h('span', { className: 'qa-badge ' + sessionStateTone(session) }, '模拟器 · ' + sessionStateLabel(session)),
-                        session.warning === null ? null : h('div', { className: 'qa-hint' }, session.warning),
+                        h('span', { className: 'tp-badge ' + sessionStateTone(session) }, '模拟器 · ' + sessionStateLabel(session)),
+                        session.warning === null ? null : h('div', { className: 'tp-hint' }, session.warning),
                       ),
                       h('td', null,
-                        h('div', { className: 'qa-table-actions' },
-                          h(QaButton, { size: 'sm', disabled: session.serial === null, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
-                          h(QaButton, { size: 'sm', variant: 'danger', disabled: avdBusy !== '', onClick: () => { void stopAvd(session.name) } }, '停止'),
-                          h(QaButton, { size: 'sm', disabled: avdLogBusy === session.name, onClick: () => { void openAvdLog(session.name) } }, '日志'),
+                        h('div', { className: 'tp-table-actions' },
+                          h(Button, { size: 'sm', disabled: session.serial === null, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
+                          h(Button, { size: 'sm', variant: 'danger', disabled: avdBusy !== '', onClick: () => { void stopAvd(session.name) } }, '停止'),
+                          h(Button, { size: 'sm', disabled: avdLogBusy === session.name, onClick: () => { void openAvdLog(session.name) } }, '日志'),
                         ),
                       ),
                     ),
@@ -1522,8 +1522,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '模拟器运行会话'), h('span', { className: 'qa-hint' }, sessionItems.length === 0 ? '暂无运行中的模拟器' : sessionItems.length + ' 台模拟器进程')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '模拟器运行会话'), h('span', { className: 'tp-hint' }, sessionItems.length === 0 ? '暂无运行中的模拟器' : sessionItems.length + ' 台模拟器进程')),
         sessions.loading && sessionItems.length === 0
           ? h(Empty, { text: '加载中…' })
           : sessionItems.length === 0
@@ -1533,7 +1533,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
               })
             : h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, '序列号'), h('th', null, '状态'), h('th', null, '启动耗时'), h('th', null, '操作'))),
                 h(
                   'tbody',
@@ -1543,16 +1543,16 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       'tr',
                       { key: 'live:' + session.name },
                       h('td', null,
-                        h('span', { className: 'qa-mono' }, session.name),
-                        session.warning === null ? null : h('div', { className: 'qa-hint' }, session.warning),
+                        h('span', { className: 'tp-mono' }, session.name),
+                        session.warning === null ? null : h('div', { className: 'tp-hint' }, session.warning),
                       ),
-                      h('td', { className: 'qa-mono' }, session.serial ?? '—'),
-                      h('td', null, h('span', { className: 'qa-badge ' + sessionStateTone(session) }, sessionStateLabel(session))),
-                      h('td', { className: 'qa-mono' }, elapsedText(session.elapsedMs)),
+                      h('td', { className: 'tp-mono' }, session.serial ?? '—'),
+                      h('td', null, h('span', { className: 'tp-badge ' + sessionStateTone(session) }, sessionStateLabel(session))),
+                      h('td', { className: 'tp-mono' }, elapsedText(session.elapsedMs)),
                       h('td', null,
-                        h('div', { className: 'qa-table-actions' },
-                          h(QaButton, { size: 'sm', disabled: avdLogBusy === session.name, onClick: () => { void openAvdLog(session.name) } }, '日志'),
-                          h(QaButton, { size: 'sm', variant: 'danger', disabled: avdBusy !== '', onClick: () => { void stopAvd(session.name) } }, session.state === 'orphan' ? '强制结束' : '停止'),
+                        h('div', { className: 'tp-table-actions' },
+                          h(Button, { size: 'sm', disabled: avdLogBusy === session.name, onClick: () => { void openAvdLog(session.name) } }, '日志'),
+                          h(Button, { size: 'sm', variant: 'danger', disabled: avdBusy !== '', onClick: () => { void stopAvd(session.name) } }, session.state === 'orphan' ? '强制结束' : '停止'),
                         ),
                       ),
                     ),

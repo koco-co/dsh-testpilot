@@ -9,7 +9,7 @@ export function createIconHelpers(h: typeof React.createElement) {
     const text = label.trim()
     if (!text) return null
     const wrap = (path: React.ReactNode): JSX.Element =>
-      h('span', { className: 'qa-btn-icon', 'aria-hidden': 'true' }, h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none' }, path))
+      h('span', { className: 'tp-btn-icon', 'aria-hidden': 'true' }, h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none' }, path))
     if (/^(刷新|重新读取|重新加载)/.test(text)) {
       return wrap([
         h('path', { key: 'a', d: 'M13.2 8a5.2 5.2 0 1 1-1.3-3.45', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round' }),
@@ -56,7 +56,7 @@ export function createIconHelpers(h: typeof React.createElement) {
     )
 
   const renderModuleIcon = (moduleId: string): JSX.Element => {
-    const common = { className: 'qa-nav-ico', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' } as const
+    const common = { className: 'tp-nav-ico', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' } as const
     switch (moduleId) {
       case 'testsuite':
         return h('svg', common, h('rect', { x: 3, y: 2.2, width: 10, height: 11.6, rx: 1.8, stroke: 'currentColor', strokeWidth: 1.3 }), h('path', { d: 'M5.5 6.2h5M5.5 9.2l1.4 1.4 3.2-3.2', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' }))
@@ -78,7 +78,7 @@ export function createIconHelpers(h: typeof React.createElement) {
   }
 
   const renderSubmenuIcon = (pageId: string): JSX.Element => {
-    const common = { className: 'qa-nav-ico', width: 13.5, height: 13.5, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' } as const
+    const common = { className: 'tp-nav-ico', width: 13.5, height: 13.5, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' } as const
     switch (pageId) {
       case 'quickstart':
         // 火箭快速开始

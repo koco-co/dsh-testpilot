@@ -11,9 +11,9 @@ export function createGuidesSection(kit: ClientKit) {
     navigateWorkbench,
     startTestModeAiTask,
     buildDbSqlAiTask,
-    QaInfoTip,
-    QaNavButton,
-    QaButton,
+    InfoTip,
+    NavButton,
+    Button,
     PageHead,
     ErrorBanner,
     QuickStartGrid,
@@ -29,19 +29,19 @@ export function createGuidesSection(kit: ClientKit) {
   }): JSX.Element {
     return h(
       'div',
-      { className: 'qa-stack', style: { gap: 16 } },
+      { className: 'tp-stack', style: { gap: 16 } },
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
-          h('h3', null, props.title, h(QaInfoTip, { text: props.subtitle })),
+          { className: 'tp-panel-head' },
+          h('h3', null, props.title, h(InfoTip, { text: props.subtitle })),
           props.links && props.links.length > 0
             ? h(
                 'div',
-                { className: 'qa-row' },
-                props.links.map((link) => h(QaNavButton, { key: `${link.moduleId}:${link.pageId}`, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
+                { className: 'tp-row' },
+                props.links.map((link) => h(NavButton, { key: `${link.moduleId}:${link.pageId}`, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
               )
             : null,
         ),
@@ -66,7 +66,7 @@ export function createGuidesSection(kit: ClientKit) {
               h(
                 'div',
                 { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-                h('span', { className: 'qa-qs-step-badge' }, String(idx + 1)),
+                h('span', { className: 'tp-qs-step-badge' }, String(idx + 1)),
                 h('h4', { style: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--dsw-alias-label-primary,#161616)' } }, section.heading),
               ),
               h(
@@ -127,35 +127,35 @@ export function createGuidesSection(kit: ClientKit) {
   }): JSX.Element {
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(
         'div',
-        { className: 'qa-panel qa-planned', 'aria-label': props.title + '（实验性）' },
-        h('div', { className: 'qa-planned-head' }, h('span', { className: 'qa-exp-badge' }, '实验性'), h('span', { className: 'qa-planned-kicker' }, props.title + ' · 实验阶段')),
-        h('p', { className: 'qa-planned-reason' }, props.reason),
+        { className: 'tp-panel tp-planned', 'aria-label': props.title + '（实验性）' },
+        h('div', { className: 'tp-planned-head' }, h('span', { className: 'tp-exp-badge' }, '实验性'), h('span', { className: 'tp-planned-kicker' }, props.title + ' · 实验阶段')),
+        h('p', { className: 'tp-planned-reason' }, props.reason),
         h(
           'div',
-          { className: 'qa-planned-now' },
+          { className: 'tp-planned-now' },
           h('strong', null, '当前可以直接使用的能力'),
           h('ul', null, props.now.map((line, index) => h('li', { key: index }, line))),
         ),
         props.links && props.links.length > 0
           ? h(
               'div',
-              { className: 'qa-planned-links' },
+              { className: 'tp-planned-links' },
               props.links.map((link) =>
-                h(QaNavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label),
+                h(NavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label),
               ),
             )
           : null,
-        h('p', { className: 'qa-hint' }, '该能力依赖外部执行环境，当前处于实验阶段，建议优先使用上方已就绪的功能。'),
+        h('p', { className: 'tp-hint' }, '该能力依赖外部执行环境，当前处于实验阶段，建议优先使用上方已就绪的功能。'),
       ),
     )
   }
 
   function DbQuickstartPage(): JSX.Element {
-    const conns = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/db/connections'), [])
-    const snippets = useLoad<{ items: Array<{ id: string }> }>(() => call('/qa/api/sqlsnippets'), [])
+    const conns = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/db/connections'), [])
+    const snippets = useLoad<{ items: Array<{ id: string }> }>(() => call('/tp/api/sqlsnippets'), [])
     const refresh = (): void => {
       conns.reload()
       snippets.reload()
@@ -163,15 +163,15 @@ export function createGuidesSection(kit: ClientKit) {
     const firstConn = conns.data?.items[0] ?? null
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: conns.error ?? snippets.error }),
       h(PageHead, {
         title: '快速开始',
         subtitle: '连接本机数据库、查看表结构或用自然语言生成只读 SQL，下方展示当前数据资产概览。',
         actions: [
-          h(QaButton, { key: 'refresh', size: 'sm', onClick: refresh }, '刷新'),
-          h(QaButton, { key: 'ai', size: 'sm', onClick: () => { void startTestModeAiTask(buildDbSqlAiTask(firstConn, '')) } }, 'AI 生成 SQL'),
-          h(QaButton, { key: 'new', size: 'sm', variant: 'primary', onClick: () => navigateWorkbench('db', 'connections') }, '新建连接'),
+          h(Button, { key: 'refresh', size: 'sm', onClick: refresh }, '刷新'),
+          h(Button, { key: 'ai', size: 'sm', onClick: () => { void startTestModeAiTask(buildDbSqlAiTask(firstConn, '')) } }, 'AI 生成 SQL'),
+          h(Button, { key: 'new', size: 'sm', variant: 'primary', onClick: () => navigateWorkbench('db', 'connections') }, '新建连接'),
         ],
       }),
       h(QuickStartGrid, {
@@ -181,10 +181,10 @@ export function createGuidesSection(kit: ClientKit) {
           { title: '执行 SQL 与沉淀模板', tag: 'AI 辅助', desc: '运行只读 SQL 或用自然语言生成查询，常用语句一键另存为公共 SQL。', cta: '进入 SQL 查询 →', onClick: () => navigateWorkbench('db', 'sql-query') },
         ],
       }),
-      h('h2', { className: 'qa-section-heading' }, '数据资产概览'),
+      h('h2', { className: 'tp-section-heading' }, '数据资产概览'),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '数据库连接', value: conns.data?.items.length ?? 0, hint: '当前可用的只读数据库连接数' }),
         h(StatCard, { label: '公共 SQL 模板', value: snippets.data?.items.length ?? 0, hint: '已沉淀的可复用查询与校验模板' }),
       ),
@@ -193,33 +193,33 @@ export function createGuidesSection(kit: ClientKit) {
 
   /** 缺陷管理「快速开始」：新手引导 + 缺陷状态概览。 */
   function DefectQuickstartPage(): JSX.Element {
-    const defects = useLoad<{ items: Array<{ id: string; status: string; severity?: string }> }>(() => call('/qa/api/defects'), [])
+    const defects = useLoad<{ items: Array<{ id: string; status: string; severity?: string }> }>(() => call('/tp/api/defects'), [])
     const items = defects.data?.items ?? []
     const openCount = items.filter((d) => d.status === 'open').length
     const progressCount = items.filter((d) => d.status === 'in_progress').length
     const doneCount = items.filter((d) => d.status === 'resolved' || d.status === 'closed').length
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: defects.error }),
       h(PageHead, {
         title: '快速开始',
         subtitle: '快速登记缺陷、从失败记录排查提单，或在下方查看当前缺陷处理进度。',
         actions: [
-          h(QaButton, { key: 'refresh', size: 'sm', onClick: () => defects.reload() }, '刷新'),
-          h(QaButton, { key: 'list', size: 'sm', onClick: () => navigateWorkbench('defect', 'defects') }, '查看缺陷列表'),
+          h(Button, { key: 'refresh', size: 'sm', onClick: () => defects.reload() }, '刷新'),
+          h(Button, { key: 'list', size: 'sm', onClick: () => navigateWorkbench('defect', 'defects') }, '查看缺陷列表'),
         ],
       }),
       h(QuickStartGrid, {
         cards: [
           { title: '登记或转提缺陷', tag: '缺陷列表', desc: '手工登记缺陷或从失败运行详情一键提单，支持列表与看板视图。', cta: '进入缺陷列表 →', onClick: () => navigateWorkbench('defect', 'defects') },
-          { title: '跟踪修复与复测闭环', tag: '测试模式', desc: '追踪状态流转并结合测试模式分析高风险模块与待回归清单。', cta: 'AI 分析缺陷 →', onClick: () => { void startTestModeAiTask({ title: '请汇总并分析当前工作区的未关闭缺陷：', skill: 'qa-failure-triage', instruction: '请依据 `qa-failure-triage` 技能的缺陷分析流程输出建议，具体要求如下：\n\n1. **风险分级**：按严重程度与所属模块梳理当前未关闭的高风险问题。\n2. **回归建议**：给出优先修复顺序及后续复测回归清单。', context: `- 缺陷总数：${items.length} 个（待处理 ${openCount} 个，处理中 ${progressCount} 个）` }) } },
+          { title: '跟踪修复与复测闭环', tag: '测试模式', desc: '追踪状态流转并结合测试模式分析高风险模块与待回归清单。', cta: 'AI 分析缺陷 →', onClick: () => { void startTestModeAiTask({ title: '请汇总并分析当前工作区的未关闭缺陷：', skill: 'failure-triage', instruction: '请依据 `failure-triage` 技能的缺陷分析流程输出建议，具体要求如下：\n\n1. **风险分级**：按严重程度与所属模块梳理当前未关闭的高风险问题。\n2. **回归建议**：给出优先修复顺序及后续复测回归清单。', context: `- 缺陷总数：${items.length} 个（待处理 ${openCount} 个，处理中 ${progressCount} 个）` }) } },
         ],
       }),
-      h('h2', { className: 'qa-section-heading' }, '数据资产概览'),
+      h('h2', { className: 'tp-section-heading' }, '数据资产概览'),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '缺陷总数', value: items.length, hint: '当前项目累计登记的缺陷' }),
         h(StatCard, { label: '待处理', value: openCount, hint: '等待定位与认领的缺陷' }),
         h(StatCard, { label: '处理中', value: progressCount, hint: '正在修复或验证中的缺陷' }),

@@ -26,11 +26,11 @@ export function createDbQueryPage(kit: ClientKit) {
     usePageAction,
     requestPageAction,
     startTestModeAiTask,
-    QaButton,
-    QaSelect,
-    QaModal,
-    QaInfoTip,
-    QaNavButton,
+    Button,
+    Select,
+    Modal,
+    InfoTip,
+    NavButton,
     PageHead,
     ErrorBanner,
     Empty,
@@ -129,8 +129,8 @@ export function createDbQueryPage(kit: ClientKit) {
   const SQL_WORD_CHAR_RE = /[A-Za-z0-9_$]/
 
   function DbQueryPage(): JSX.Element {
-    const connections = useLoad<{ items: DbConnectionItem[] }>(() => call('/qa/api/db/connections'), [])
-    const snippets = useLoad<SqlSnippetListData>(() => call('/qa/api/sqlsnippets'), [])
+    const connections = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
+    const snippets = useLoad<SqlSnippetListData>(() => call('/tp/api/sqlsnippets'), [])
     const [connectionId, setConnectionId] = useState('')
     const [sql, setSql] = useState('')
     const [paramsText, setParamsText] = useState('[]')
@@ -171,7 +171,7 @@ export function createDbQueryPage(kit: ClientKit) {
       }
       let alive = true
       setSidebarLoading(true)
-      call(`/qa/api/db/connections/${selectedId}/tables`)
+      call(`/tp/api/db/connections/${selectedId}/tables`)
         .then((data: { tables?: DbTableRow[] } | null) => {
           if (!alive) return
           const rows = Array.isArray(data?.tables) ? data.tables : []
@@ -197,7 +197,7 @@ export function createDbQueryPage(kit: ClientKit) {
       if (!selectedId || tableColumnsMap[key]) return
       try {
         const qs = row.schema ? `?schema=${encodeURIComponent(row.schema)}` : ''
-        const detail = (await call(`/qa/api/db/connections/${selectedId}/tables/${encodeURIComponent(row.name)}${qs}`)) as {
+        const detail = (await call(`/tp/api/db/connections/${selectedId}/tables/${encodeURIComponent(row.name)}${qs}`)) as {
           columns?: Array<{ name: string; type?: string }>
         }
         setTableColumnsMap((prev) => ({ ...prev, [key]: Array.isArray(detail?.columns) ? detail.columns : [] }))
@@ -300,7 +300,7 @@ export function createDbQueryPage(kit: ClientKit) {
       const pending = tableRequestRef.current
       if (pending && pending.connectionId === connectionId) return pending.promise
       let promise: Promise<void>
-      promise = call(`/qa/api/db/connections/${connectionId}/tables`)
+      promise = call(`/tp/api/db/connections/${connectionId}/tables`)
         .then((data: { tables?: DbTableRow[] } | null) => {
           tableCacheRef.current = { connectionId, rows: Array.isArray(data?.tables) ? data.tables : [] }
           setCompletion((prev) => {
@@ -549,7 +549,7 @@ export function createDbQueryPage(kit: ClientKit) {
       try {
         if (!runConnectionId) throw new Error('尚未配置数据库连接，请先新建连接')
         const finalSql = parsedParams.named ? bindSqlParams(runSql, parsedParams.named) : runSql
-        const data = await call('/qa/api/db/query', {
+        const data = await call('/tp/api/db/query', {
           method: 'POST',
           body: JSON.stringify({ connectionId: runConnectionId, sql: finalSql, params: parsedParams.positional, limit: 200 }),
         })
@@ -580,7 +580,7 @@ export function createDbQueryPage(kit: ClientKit) {
       setSaving(true)
       setError(null)
       try {
-        await call('/qa/api/sqlsnippets', {
+        await call('/tp/api/sqlsnippets', {
           method: 'POST',
           body: JSON.stringify({
             name: saveName.trim(),
@@ -636,23 +636,23 @@ export function createDbQueryPage(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: connections.error ?? snippets.error ?? error }),
-      notice ? h('div', { className: 'qa-success' }, notice) : null,
+      notice ? h('div', { className: 'tp-success' }, notice) : null,
       h(
         'div',
-        { className: 'qa-sql-workbench' },
+        { className: 'tp-sql-workbench' },
         h(
           'aside',
-          { className: 'qa-sql-sidebar', 'aria-label': '数据库对象与公共 SQL' },
+          { className: 'tp-sql-sidebar', 'aria-label': '数据库对象与公共 SQL' },
           h(
             'div',
-            { className: 'qa-sql-sidebar-tabs' },
+            { className: 'tp-sql-sidebar-tabs' },
             h(
               'button',
               {
                 type: 'button',
-                className: `qa-sql-sidebar-tab${sidebarTab === 'tables' ? ' is-active' : ''}`,
+                className: `tp-sql-sidebar-tab${sidebarTab === 'tables' ? ' is-active' : ''}`,
                 onClick: () => setSidebarTab('tables'),
               },
               `数据表（${sidebarTables.length}）`,
@@ -661,7 +661,7 @@ export function createDbQueryPage(kit: ClientKit) {
               'button',
               {
                 type: 'button',
-                className: `qa-sql-sidebar-tab${sidebarTab === 'snippets' ? ' is-active' : ''}`,
+                className: `tp-sql-sidebar-tab${sidebarTab === 'snippets' ? ' is-active' : ''}`,
                 onClick: () => setSidebarTab('snippets'),
               },
               `公共 SQL（${(snippets.data?.items ?? []).length}）`,
@@ -672,19 +672,19 @@ export function createDbQueryPage(kit: ClientKit) {
                 React.Fragment,
                 null,
                 h('input', {
-                  className: 'qa-input',
+                  className: 'tp-input',
                   value: tableFilter,
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableFilter(event.target.value),
                   placeholder: '筛选表名…',
                   style: { height: 30, fontSize: 12 },
                 }),
                 sidebarLoading
-                  ? h('div', { className: 'qa-hint', style: { padding: '6px 4px', margin: 0 } }, '正在读取表结构…')
+                  ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, '正在读取表结构…')
                   : filteredSidebarTables.length === 0
-                    ? h('div', { className: 'qa-hint', style: { padding: '6px 4px', margin: 0 } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
+                    ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
                     : h(
                         'div',
-                        { className: 'qa-sql-tree-list' },
+                        { className: 'tp-sql-tree-list' },
                         filteredSidebarTables.map((row) => {
                           const key = `${row.schema ?? ''}.${row.name}`
                           const isOpen = expandedTable === key
@@ -699,17 +699,17 @@ export function createDbQueryPage(kit: ClientKit) {
                                 'button',
                                 {
                                   type: 'button',
-                                  className: `qa-sql-tree-item${isOpen ? ' is-open' : ''}`,
+                                  className: `tp-sql-tree-item${isOpen ? ' is-open' : ''}`,
                                   onClick: () => { void toggleExpandTable(row) },
                                   title: `${row.schema ? `${row.schema}.` : ''}${row.name}`,
                                 },
-                                h('span', { className: 'qa-sql-tree-name' }, `${isOpen ? '▾ ' : '▸ '}${row.name}`),
+                                h('span', { className: 'tp-sql-tree-name' }, `${isOpen ? '▾ ' : '▸ '}${row.name}`),
                               ),
                               h(
                                 'button',
                                 {
                                   type: 'button',
-                                  className: 'qa-btn qa-btn-sm',
+                                  className: 'tp-btn tp-btn-sm',
                                   style: { padding: '2px 6px', fontSize: 11, flexShrink: 0 },
                                   title: `填入 SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`,
                                   onClick: () => {
@@ -723,22 +723,22 @@ export function createDbQueryPage(kit: ClientKit) {
                             isOpen
                               ? h(
                                   'div',
-                                  { className: 'qa-sql-tree-cols' },
+                                  { className: 'tp-sql-tree-cols' },
                                   !cols
-                                    ? h('span', { className: 'qa-hint', style: { margin: 0, fontSize: 11 } }, '加载列…')
+                                    ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 11 } }, '加载列…')
                                     : cols.length === 0
-                                      ? h('span', { className: 'qa-hint', style: { margin: 0, fontSize: 11 } }, '无列信息')
+                                      ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 11 } }, '无列信息')
                                       : cols.map((col) =>
                                           h(
                                             'button',
                                             {
                                               key: col.name,
                                               type: 'button',
-                                              className: 'qa-sql-tree-col',
+                                              className: 'tp-sql-tree-col',
                                               title: `点击插入字段 ${col.name}`,
                                               onClick: () => insertAtCursor(sqlIdentifierText(col.name, activeConn?.kind)),
                                             },
-                                            h('span', { className: 'qa-sql-tree-name' }, col.name),
+                                            h('span', { className: 'tp-sql-tree-name' }, col.name),
                                             col.type ? h('span', { style: { fontSize: 10.5, opacity: 0.6, flexShrink: 0 } }, col.type) : null,
                                           ),
                                         ),
@@ -749,36 +749,36 @@ export function createDbQueryPage(kit: ClientKit) {
                       ),
               )
             : (snippets.data?.items ?? []).length === 0
-              ? h('div', { className: 'qa-hint', style: { padding: '6px 4px', margin: 0 } }, '暂无公共 SQL，可在右侧保存常用查询。')
+              ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, '暂无公共 SQL，可在右侧保存常用查询。')
               : h(
                   'div',
-                  { className: 'qa-sql-tree-list' },
+                  { className: 'tp-sql-tree-list' },
                   (snippets.data?.items ?? []).map((snip) =>
                     h(
                       'button',
                       {
                         key: snip.id,
                         type: 'button',
-                        className: 'qa-sql-tree-item',
+                        className: 'tp-sql-tree-item',
                         onClick: () => loadSnippet(snip.id),
                         title: snip.description || snip.name,
                       },
-                      h('span', { className: 'qa-sql-tree-name' }, `${snip.id} · ${snip.name}`),
+                      h('span', { className: 'tp-sql-tree-name' }, `${snip.id} · ${snip.name}`),
                     ),
                   ),
                 ),
         ),
         h(
           'div',
-          { className: 'qa-sql-main' },
+          { className: 'tp-sql-main' },
       h(
         'div',
-        { className: 'qa-panel', style: { padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14 } },
+        { className: 'tp-panel', style: { padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14 } },
         h(
           'div',
-          { className: 'qa-row', style: { alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+          { className: 'tp-row', style: { alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
           h(
-            QaSelect,
+            Select,
             {
               value: selectedId,
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setConnectionId(event.target.value),
@@ -789,7 +789,7 @@ export function createDbQueryPage(kit: ClientKit) {
               : h('option', { value: '' }, '暂无数据库连接'),
           ),
           h(
-            QaSelect,
+            Select,
             {
               value: '',
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => loadSnippet(event.target.value),
@@ -799,7 +799,7 @@ export function createDbQueryPage(kit: ClientKit) {
             (snippets.data?.items ?? []).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
           ),
           h(
-            QaButton,
+            Button,
             {
               onClick: () => {
                 setError(null)
@@ -811,7 +811,7 @@ export function createDbQueryPage(kit: ClientKit) {
             'AI 生成查询 SQL',
           ),
           h(
-            QaButton,
+            Button,
             {
               disabled: sql.trim() === '' || selectedId === '',
               onClick: () => { setError(null); setSaveOpen(true) },
@@ -821,7 +821,7 @@ export function createDbQueryPage(kit: ClientKit) {
           h(
             'div',
             { style: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 } },
-            h(QaButton, {
+            h(Button, {
               variant: 'primary',
               disabled: busy,
               title: selectedCharCount > 0 ? '仅执行选中的 SQL 片段' : '执行编辑区全部 SQL',
@@ -831,15 +831,15 @@ export function createDbQueryPage(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-field' },
-          h('label', null, 'SQL', h(QaInfoTip, { text: '支持 SELECT / WITH / EXPLAIN / PRAGMA 单条只读语句，最多返回 200 行；写操作会被拒绝。' })),
+          { className: 'tp-field' },
+          h('label', null, 'SQL', h(InfoTip, { text: '支持 SELECT / WITH / EXPLAIN / PRAGMA 单条只读语句，最多返回 200 行；写操作会被拒绝。' })),
           h(
             'div',
-            { className: `qa-sql-editor-wrap${sqlError ? ' qa-input-err' : ''}` },
-            h('div', { className: 'qa-sql-gutter', 'aria-hidden': 'true' }, Array.from({ length: lineCount }, (_, i) => String(i + 1)).join('\n')),
+            { className: `tp-sql-editor-wrap${sqlError ? ' tp-input-err' : ''}` },
+            h('div', { className: 'tp-sql-gutter', 'aria-hidden': 'true' }, Array.from({ length: lineCount }, (_, i) => String(i + 1)).join('\n')),
             h('textarea', {
               ref: textareaRef,
-              className: 'qa-sql-textarea',
+              className: 'tp-sql-textarea',
               value: sql,
               onChange: handleSqlChange,
               onKeyDown: handleSqlKeyDown,
@@ -850,16 +850,16 @@ export function createDbQueryPage(kit: ClientKit) {
               placeholder: 'SELECT * FROM payment ORDER BY id DESC LIMIT 20',
               'aria-autocomplete': 'list',
               'aria-expanded': completion ? 'true' : 'false',
-              'aria-controls': completion ? 'qa-sql-completion' : undefined,
+              'aria-controls': completion ? 'tp-sql-completion' : undefined,
             }),
           ),
           completion
             ? h(
                 'div',
                 {
-                  id: 'qa-sql-completion',
+                  id: 'tp-sql-completion',
                   ref: completionListRef,
-                  className: 'qa-sql-completion',
+                  className: 'tp-sql-completion',
                   role: 'listbox',
                   'aria-label': 'SQL 补全候选',
                   style: {
@@ -927,10 +927,10 @@ export function createDbQueryPage(kit: ClientKit) {
               )
             : null,
           sqlError
-            ? h('div', { className: 'qa-field-err' }, sqlError)
+            ? h('div', { className: 'tp-field-err' }, sqlError)
             : h(
                 'div',
-                { className: 'qa-hint' },
+                { className: 'tp-hint' },
                 selectedCharCount > 0
                   ? `已选中 ${selectedCharCount} 个字符：点击「运行查询」或按 Cmd/Ctrl+Enter 仅执行选中片段。`
                   : 'Ctrl+空格 显示补全（↑/↓ 选择，Enter/Tab 采用，Esc 关闭）；选中文字后可只执行选中片段。',
@@ -938,42 +938,42 @@ export function createDbQueryPage(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '绑定参数'),
           h('input', {
-            className: `qa-input${paramError ? ' qa-input-err' : ''}`,
+            className: `tp-input${paramError ? ' tp-input-err' : ''}`,
             value: paramsText,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setParamsText(event.target.value); setParamError('') },
             placeholder: '[] 或 {"status":"PAID"}',
           }),
           paramError
-            ? h('div', { className: 'qa-field-err' }, paramError)
-            : h('div', { className: 'qa-hint' }, '只读查询，参数用 [] 或 {{name}}。', h(QaInfoTip, { text: '每次执行一条只读查询；位置参数用 []，命名占位符 {{name}} 用 JSON 对象，例如 {"status":"PAID"}。' })),
+            ? h('div', { className: 'tp-field-err' }, paramError)
+            : h('div', { className: 'tp-hint' }, '只读查询，参数用 [] 或 {{name}}。', h(InfoTip, { text: '每次执行一条只读查询；位置参数用 []，命名占位符 {{name}} 用 JSON 对象，例如 {"status":"PAID"}。' })),
         ),
       ),
       result
         ? h(
             'div',
-            { className: 'qa-panel' },
+            { className: 'tp-panel' },
             h(
               'div',
-              { className: 'qa-panel-head' },
+              { className: 'tp-panel-head' },
               h('h3', null, '查询结果'),
               h(
                 'div',
-                { className: 'qa-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                { className: 'tp-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
                 h(
                   'span',
-                  { className: 'qa-hint', style: { margin: 0 } },
+                  { className: 'tp-hint', style: { margin: 0 } },
                   result.rowCount > result.rows.length
                     ? `返回 ${result.rows.length} 行（共 ${result.rowCount} 行，仅展示前 ${result.rows.length} 行） · ${result.ms}ms`
                     : `返回 ${result.rowCount} 行 · ${result.ms}ms`,
                 ),
                 result.rows.length > 0
-                  ? h(QaButton, { size: 'sm', onClick: () => downloadQueryResult('csv') }, '导出 CSV')
+                  ? h(Button, { size: 'sm', onClick: () => downloadQueryResult('csv') }, '导出 CSV')
                   : null,
                 result.rows.length > 0
-                  ? h(QaButton, { size: 'sm', onClick: () => downloadQueryResult('json') }, '导出 JSON')
+                  ? h(Button, { size: 'sm', onClick: () => downloadQueryResult('json') }, '导出 JSON')
                   : null,
               ),
             ),
@@ -981,21 +981,21 @@ export function createDbQueryPage(kit: ClientKit) {
               ? h(Empty, { text: '查询没有返回数据' })
               : h(
                   'table',
-                  { className: 'qa-table' },
+                  { className: 'tp-table' },
                   h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column }, column)))),
-                  h('tbody', null, result.rows.map((row, index) => h('tr', { key: index }, columns.map((column) => h('td', { key: column, className: 'qa-mono' }, renderDbValue(row[column])))))),
+                  h('tbody', null, result.rows.map((row, index) => h('tr', { key: index }, columns.map((column) => h('td', { key: column, className: 'tp-mono' }, renderDbValue(row[column])))))),
                 ),
           )
         : h(
             'div',
-            { className: 'qa-panel', style: { padding: '18px' } },
+            { className: 'tp-panel', style: { padding: '18px' } },
             h(Empty, { text: '尚未执行查询', hint: '可点击左侧数据表的「查前20」或直接输入只读 SQL 后按 Cmd/Ctrl+Enter 运行。' }),
           ),
         ),
       ),
       saveOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '另存为公共 SQL',
               description: '保存到「公共 SQL」，后续可绑定连接并一键复用。',
@@ -1003,9 +1003,9 @@ export function createDbQueryPage(kit: ClientKit) {
               footer: h(
                 React.Fragment,
                 null,
-                h(QaButton, { onClick: () => setSaveOpen(false) }, '取消'),
+                h(Button, { onClick: () => setSaveOpen(false) }, '取消'),
                 h(
-                  QaButton,
+                  Button,
                   { variant: 'primary', disabled: saving || saveName.trim() === '', onClick: () => { void saveSnippet() } },
                   saving ? '保存中…' : '保存',
                 ),
@@ -1013,20 +1013,20 @@ export function createDbQueryPage(kit: ClientKit) {
             },
             h(
               'div',
-              { className: 'qa-form' },
+              { className: 'tp-form' },
               h(Field, { label: '名称' }, h('input', {
-                className: 'qa-input',
+                className: 'tp-input',
                 value: saveName,
                 placeholder: '例如：近 7 天订单数',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveName(event.target.value),
               })),
               h(Field, { label: '说明（可选）' }, h('input', {
-                className: 'qa-input',
+                className: 'tp-input',
                 value: saveDescription,
                 placeholder: '这个 SQL 用来验证什么？',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveDescription(event.target.value),
               })),
-              h('div', { className: 'qa-hint' }, `将保存到当前连接：${selectedId || '未选择'}`),
+              h('div', { className: 'tp-hint' }, `将保存到当前连接：${selectedId || '未选择'}`),
             ),
           )
         : null,

@@ -16,10 +16,10 @@ export function createModulesSection(kit: ClientKit) {
     useLoad,
     nowText,
     Badge,
-    QaButton,
-    QaSelect,
-    QaSeg,
-    QaModal,
+    Button,
+    Select,
+    Seg,
+    Modal,
     ErrorBanner,
     Empty,
     Field,
@@ -28,12 +28,12 @@ export function createModulesSection(kit: ClientKit) {
     DrawerSection,
     Kv,
     RunDrawer,
-    qaConfirm,
-    QaTableFrame,
-    QaRowActions,
-    QaFilterBar,
-    QaInfoTip,
-    QaPager,
+    confirmDialog,
+    TableFrame,
+    RowActions,
+    FilterBar,
+    InfoTip,
+    Pager,
     usePaged,
     startTestModeAiTask,
     buildWebScriptFromCaseAiTask,
@@ -47,13 +47,13 @@ export function createModulesSection(kit: ClientKit) {
   const PRIORITY_OPTIONS = ['P0', 'P1', 'P2', 'P3']
 
   function ReviewBadge({ review }: { review: string }): JSX.Element {
-    const className = review === 'passed' ? 'qa-badge-confirmed' : review === 'rejected' ? 'qa-badge-failed' : 'qa-badge-draft'
-    return h('span', { className: `qa-badge ${className}` }, REVIEW_LABEL[review] ?? review)
+    const className = review === 'passed' ? 'tp-badge-confirmed' : review === 'rejected' ? 'tp-badge-failed' : 'tp-badge-draft'
+    return h('span', { className: `tp-badge ${className}` }, REVIEW_LABEL[review] ?? review)
   }
 
   /** 功能需求：功能模块清单 + 规则/用例汇总。 */
   function FunctionModulesPage(): JSX.Element {
-    const list = useLoad<{ items: FunctionModuleItem[] }>(() => call('/qa/api/function-modules'), [])
+    const list = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [query, setQuery] = useState('')
     const [formOpen, setFormOpen] = useState(false)
     const [editing, setEditing] = useState<FunctionModuleItem | null>(null)
@@ -90,10 +90,10 @@ export function createModulesSection(kit: ClientKit) {
       try {
         const body = JSON.stringify({ name: name.trim(), description: description.trim() })
         if (editing) {
-          await call(`/qa/api/function-modules/${editing.id}`, { method: 'PATCH', body })
+          await call(`/tp/api/function-modules/${editing.id}`, { method: 'PATCH', body })
           setMessage(`已更新功能模块 ${editing.id}`)
         } else {
-          await call('/qa/api/function-modules', { method: 'POST', body })
+          await call('/tp/api/function-modules', { method: 'POST', body })
           setMessage('功能模块已创建为草稿，确认后进入正式清单。')
         }
         setFormOpen(false)
@@ -110,7 +110,7 @@ export function createModulesSection(kit: ClientKit) {
     const confirmItem = async (id: string): Promise<void> => {
       setError(null)
       try {
-        await call(`/qa/api/function-modules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/function-modules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -118,12 +118,12 @@ export function createModulesSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
-      message ? h('div', { className: 'qa-hint' }, message) : null,
+      message ? h('div', { className: 'tp-hint' }, message) : null,
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '功能模块数', value: items.length, hint: '全部功能模块' }),
         h(StatCard, { label: '已确认', value: confirmedCount, hint: '已确认状态' }),
         h(StatCard, { label: '业务规则数', value: ruleTotal, hint: '模块下规则汇总' }),
@@ -131,16 +131,16 @@ export function createModulesSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `功能模块（${filtered.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-row qa-panel-head-actions', style: { alignItems: 'center' } },
-            h('input', { className: 'qa-input qa-filter-search', value: query, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value), placeholder: '按名称搜索功能模块', 'aria-label': '搜索功能模块' }),
-            h('button', { className: 'qa-btn qa-btn-primary', onClick: openCreate }, '新建功能模块'),
+            { className: 'tp-row tp-panel-head-actions', style: { alignItems: 'center' } },
+            h('input', { className: 'tp-input tp-filter-search', value: query, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value), placeholder: '按名称搜索功能模块', 'aria-label': '搜索功能模块' }),
+            h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建功能模块'),
           ),
         ),
         items.length === 0
@@ -149,7 +149,7 @@ export function createModulesSection(kit: ClientKit) {
             ? h(Empty, { text: '没有匹配的功能模块，换个关键词试试。' })
             : h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, ['编号', '功能模块名称', '状态', '业务规则数', '测试用例数', '更新时间', '操作'].map((label) => h('th', { key: label }, label)))),
                 h(
                   'tbody',
@@ -158,17 +158,17 @@ export function createModulesSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', { className: 'qa-mono' }, item.id),
-                      h('td', null, item.name, item.description ? h('div', { className: 'qa-hint' }, item.description.slice(0, 60)) : null),
+                      h('td', { className: 'tp-mono' }, item.id),
+                      h('td', null, item.name, item.description ? h('div', { className: 'tp-hint' }, item.description.slice(0, 60)) : null),
                       h('td', null, h(Badge, { status: item.status })),
-                      h('td', { className: 'qa-mono' }, String(item.ruleCount)),
-                      h('td', { className: 'qa-mono' }, String(item.caseCount)),
-                      h('td', { className: 'qa-hint' }, nowText(item.updatedAt)),
+                      h('td', { className: 'tp-mono' }, String(item.ruleCount)),
+                      h('td', { className: 'tp-mono' }, String(item.caseCount)),
+                      h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
                       h(
                         'td',
-                        { className: 'qa-table-actions' },
-                        item.status === 'draft' ? h('button', { className: 'qa-btn', onClick: () => { void confirmItem(item.id) } }, '确认草稿') : h('span', { className: 'qa-hint' }, '已确认'),
-                        h('button', { className: 'qa-btn', onClick: () => openEdit(item) }, '编辑'),
+                        { className: 'tp-table-actions' },
+                        item.status === 'draft' ? h('button', { className: 'tp-btn', onClick: () => { void confirmItem(item.id) } }, '确认草稿') : h('span', { className: 'tp-hint' }, '已确认'),
+                        h('button', { className: 'tp-btn', onClick: () => openEdit(item) }, '编辑'),
                       ),
                     ),
                   ),
@@ -177,15 +177,15 @@ export function createModulesSection(kit: ClientKit) {
         formOpen
           ? h(
               'form',
-              { className: 'qa-form', onSubmit: submit },
-              h('div', { className: 'qa-hint' }, editing ? `编辑 ${editing.id}` : '新建功能模块'),
+              { className: 'tp-form', onSubmit: submit },
+              h('div', { className: 'tp-hint' }, editing ? `编辑 ${editing.id}` : '新建功能模块'),
               h(Field, { label: '功能模块名称' }, h('input', { value: name, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value), placeholder: '例如：登录鉴权', required: true })),
               h(Field, { label: '说明（可选）' }, h('textarea', { value: description, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value), placeholder: '一句话说明这个功能模块覆盖的业务范围' })),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => { setFormOpen(false); setEditing(null) } }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : editing ? '保存修改' : '创建功能模块'),
+                { className: 'tp-form-actions' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => { setFormOpen(false); setEditing(null) } }, '取消'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editing ? '保存修改' : '创建功能模块'),
               ),
             )
           : null,
@@ -197,8 +197,8 @@ export function createModulesSection(kit: ClientKit) {
   const { GenerationBanner } = createGenerationBanner(kit)
 
   function BusinessRulesPage(): JSX.Element {
-    const list = useLoad<{ items: BusinessRuleItem[] }>(() => call('/qa/api/business-rules'), [])
-    const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/qa/api/function-modules'), [])
+    const list = useLoad<{ items: BusinessRuleItem[] }>(() => call('/tp/api/business-rules'), [])
+    const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [moduleFilter, setModuleFilter] = useState('')
     const [draftOnly, setDraftOnly] = useState(false)
     const [formOpen, setFormOpen] = useState(false)
@@ -223,7 +223,7 @@ export function createModulesSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        await call('/qa/api/business-rules', { method: 'POST', body: JSON.stringify({ moduleId: moduleId || null, title: title.trim(), content: content.trim() }) })
+        await call('/tp/api/business-rules', { method: 'POST', body: JSON.stringify({ moduleId: moduleId || null, title: title.trim(), content: content.trim() }) })
         setMessage('业务规则已创建为草稿，确认后进入正式规则集。')
         setFormOpen(false)
         setTitle('')
@@ -238,7 +238,7 @@ export function createModulesSection(kit: ClientKit) {
     }
     /** #124：删除业务规则。只删规则本身，生成记录与运行产物都不动。 */
     const removeRule = async (item: BusinessRuleItem): Promise<void> => {
-      const confirmed = await qaConfirm(
+      const confirmed = await confirmDialog(
         `删除业务规则「${item.title}」？删除后这条规则会从规则集与统计里消失；已生成的测试点、用例和运行记录都不受影响。`,
         { title: '删除业务规则', confirmLabel: '删除', danger: true },
       )
@@ -246,7 +246,7 @@ export function createModulesSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        await call(`/qa/api/business-rules/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/business-rules/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         setMessage(`已删除业务规则 ${item.id}`)
         list.reload()
       } catch (err) {
@@ -256,7 +256,7 @@ export function createModulesSection(kit: ClientKit) {
     const confirmItem = async (id: string): Promise<void> => {
       setError(null)
       try {
-        await call(`/qa/api/business-rules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/business-rules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -264,7 +264,7 @@ export function createModulesSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? modulesQuery.error ?? error }),
       h(GenerationBanner, {
         kind: 'rule',
@@ -274,37 +274,37 @@ export function createModulesSection(kit: ClientKit) {
         },
         onConfirmed: () => list.reload(),
       }),
-      message ? h('div', { className: 'qa-hint' }, message) : null,
+      message ? h('div', { className: 'tp-hint' }, message) : null,
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '规则数', value: items.length, hint: '全部业务规则' }),
         h(StatCard, { label: '已确认', value: confirmedCount, hint: '已确认状态' }),
         h(StatCard, { label: '覆盖模块数', value: coveredModules, hint: '已关联功能模块' }),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `业务规则（${filtered.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-row', style: { alignItems: 'center' } },
+            { className: 'tp-row', style: { alignItems: 'center' } },
             h(
-              QaSelect,
-              { className: 'qa-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按功能模块筛选' },
+              Select,
+              { className: 'tp-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按功能模块筛选' },
               h('option', { value: '' }, '全部模块'),
               modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.id} ${module.name}`)),
             ),
             h(
               'label',
-              { className: 'qa-check-inline' },
+              { className: 'tp-check-inline' },
               h('input', { type: 'checkbox', checked: draftOnly, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraftOnly(event.target.checked) }),
               h('span', null, '只看待确认'),
             ),
-            h('button', { className: `qa-btn${formOpen ? '' : ' qa-btn-primary'}`, onClick: () => { setFormOpen((value) => !value); setMessage(null) } }, formOpen ? '收起' : '新建业务规则'),
+            h('button', { className: `tp-btn${formOpen ? '' : ' tp-btn-primary'}`, onClick: () => { setFormOpen((value) => !value); setMessage(null) } }, formOpen ? '收起' : '新建业务规则'),
           ),
         ),
         items.length === 0
@@ -313,7 +313,7 @@ export function createModulesSection(kit: ClientKit) {
             ? h(Empty, { text: '该模块还没有业务规则，或换个模块筛选看看。' })
             : h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, ['编号', '所属模块', '规则', '状态', '更新时间', '操作'].map((label) => h('th', { key: label }, label)))),
                 h(
                   'tbody',
@@ -322,16 +322,16 @@ export function createModulesSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', { className: 'qa-mono' }, item.id),
-                      h('td', { className: 'qa-hint' }, moduleName(item.moduleId)),
-                      h('td', null, item.title, item.content ? h('div', { className: 'qa-hint' }, item.content.slice(0, 80)) : null),
+                      h('td', { className: 'tp-mono' }, item.id),
+                      h('td', { className: 'tp-hint' }, moduleName(item.moduleId)),
+                      h('td', null, item.title, item.content ? h('div', { className: 'tp-hint' }, item.content.slice(0, 80)) : null),
                       h('td', null, h(Badge, { status: item.status })),
-                      h('td', { className: 'qa-hint qa-nowrap' }, nowText(item.updatedAt)),
+                      h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
                       h(
                         'td',
-                        { className: 'qa-table-actions' },
-                        item.status === 'draft' ? h('button', { className: 'qa-btn', onClick: () => { void confirmItem(item.id) } }, '确认') : h('span', { className: 'qa-hint' }, '已确认'),
-                        h('button', { className: 'qa-btn qa-btn-danger', onClick: () => { void removeRule(item) } }, '删除'),
+                        { className: 'tp-table-actions' },
+                        item.status === 'draft' ? h('button', { className: 'tp-btn', onClick: () => { void confirmItem(item.id) } }, '确认') : h('span', { className: 'tp-hint' }, '已确认'),
+                        h('button', { className: 'tp-btn tp-btn-danger', onClick: () => { void removeRule(item) } }, '删除'),
                       ),
                     ),
                   ),
@@ -340,16 +340,16 @@ export function createModulesSection(kit: ClientKit) {
         formOpen
           ? h(
               'form',
-              { className: 'qa-form', onSubmit: submit },
-              h('div', { className: 'qa-hint' }, '新建业务规则'),
+              { className: 'tp-form', onSubmit: submit },
+              h('div', { className: 'tp-hint' }, '新建业务规则'),
               h(
                 'div',
-                { className: 'qa-row' },
+                { className: 'tp-row' },
                 h(
                   Field,
                   { label: '所属功能模块' },
                   h(
-                    QaSelect,
+                    Select,
                     { value: moduleId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleId(event.target.value) },
                     h('option', { value: '' }, '未指定模块'),
                     modules.map((module: any) => h('option', { key: module.id, value: module.id }, `${module.id} ${module.name}`)),
@@ -360,9 +360,9 @@ export function createModulesSection(kit: ClientKit) {
               h(Field, { label: '说明（可选）' }, h('textarea', { value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '规则的适用范围、边界条件与验收口径' })),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => setFormOpen(false) }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                { className: 'tp-form-actions' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setFormOpen(false) }, '取消'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
               ),
             )
           : null,
@@ -372,8 +372,8 @@ export function createModulesSection(kit: ClientKit) {
 
   /** 功能测试用例：按功能模块、优先级、状态与评审结论管理。 */
   function FunctionalCasesPage(): JSX.Element {
-    const list = useLoad<{ items: CaseItem[] }>(() => call('/qa/api/cases'), [])
-    const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/qa/api/function-modules'), [])
+    const list = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases'), [])
+    const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [moduleFilter, setModuleFilter] = useState('')
     const [priorityFilter, setPriorityFilter] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
@@ -404,8 +404,8 @@ export function createModulesSection(kit: ClientKit) {
     const [batchRetryPicked, setBatchRetryPicked] = useState<Record<string, boolean>>({})
     const [batchBusy, setBatchBusy] = useState(false)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
-    const testpointsQuery = useLoad<{ items: Array<{ id: string; title: string; docId?: string | null }> }>(() => call('/qa/api/testpoints?limit=500'), [])
-    const docsQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/qa/api/docs'), [])
+    const testpointsQuery = useLoad<{ items: Array<{ id: string; title: string; docId?: string | null }> }>(() => call('/tp/api/testpoints?limit=500'), [])
+    const docsQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/docs'), [])
     const batchesQuery = useLoad<{
       items: Array<{
         id: string
@@ -416,11 +416,11 @@ export function createModulesSection(kit: ClientKit) {
         counts: { total: number; generated: number; pending: number; unlinked: number }
         entries: Array<{ caseId: string; title: string; webScriptId: string | null; state: 'generated' | 'pending' | 'unlinked' }>
       }>
-    }>(() => call('/qa/api/automation-batches'), [])
-    const webScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/webscripts?limit=200'), [])
-    const appScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/qa/api/appscripts'), [])
+    }>(() => call('/tp/api/automation-batches'), [])
+    const webScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts?limit=200'), [])
+    const appScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/appscripts'), [])
     const detailRuns = useLoad<{ items: Array<{ id: string; kind: string; status: string; startedAt: string }> }>(
-      () => (detailId ? call(`/qa/api/runs?caseId=${encodeURIComponent(detailId)}&limit=50`) : Promise.resolve({ items: [] })),
+      () => (detailId ? call(`/tp/api/runs?caseId=${encodeURIComponent(detailId)}&limit=50`) : Promise.resolve({ items: [] })),
       [detailId],
     )
     const tpList = testpointsQuery.data?.items ?? []
@@ -445,7 +445,7 @@ export function createModulesSection(kit: ClientKit) {
     const patch = async (id: string, body: Record<string, unknown>): Promise<void> => {
       setError(null)
       try {
-        await call(`/qa/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+        await call(`/tp/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
         list.reload()
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -457,7 +457,7 @@ export function createModulesSection(kit: ClientKit) {
       setError(null)
       try {
         const steps = stepsText.split('\n').map((line) => line.trim()).filter(Boolean)
-        await call('/qa/api/cases', { method: 'POST', body: JSON.stringify({ title: title.trim(), moduleId: moduleId || null, priority, steps, testPointId: testPointId || null }) })
+        await call('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: title.trim(), moduleId: moduleId || null, priority, steps, testPointId: testPointId || null }) })
         setFormOpen(false)
         setTitle('')
         setStepsText('')
@@ -493,7 +493,7 @@ export function createModulesSection(kit: ClientKit) {
       if (item.status !== 'confirmed') return
       const rebind = Boolean(item.webScriptId)
       if (rebind) {
-        const ok = await qaConfirm(
+        const ok = await confirmDialog(
           `用例 ${item.id} 已关联脚本 ${item.webScriptId}。重新生成将创建新脚本并改绑，旧脚本与历史运行记录保留。继续吗？`,
           { title: '重新生成 Web 自动化脚本', confirmLabel: '继续生成' },
         )
@@ -506,7 +506,7 @@ export function createModulesSection(kit: ClientKit) {
       if (item.status !== 'confirmed') return
       const rebind = Boolean(item.appScriptId)
       if (rebind) {
-        const ok = await qaConfirm(
+        const ok = await confirmDialog(
           `用例 ${item.id} 已关联 APP 脚本 ${item.appScriptId}。重新生成将创建新脚本并改绑，旧脚本与历史运行记录保留。继续吗？`,
           { title: '重新生成 APP 自动化脚本', confirmLabel: '继续生成' },
         )
@@ -520,7 +520,7 @@ export function createModulesSection(kit: ClientKit) {
       setBatchBusy(true)
       setError(null)
       try {
-        const res = await call('/qa/api/automation-batches', {
+        const res = await call('/tp/api/automation-batches', {
           method: 'POST',
           body: JSON.stringify({ name: batchName, docId, caseIds: targetCases.map((c) => c.id) }),
         })
@@ -536,7 +536,7 @@ export function createModulesSection(kit: ClientKit) {
     }
 
     const finishBatch = async (id: string): Promise<void> => {
-      await call(`/qa/api/automation-batches/${encodeURIComponent(id)}/finish`, { method: 'POST' })
+      await call(`/tp/api/automation-batches/${encodeURIComponent(id)}/finish`, { method: 'POST' })
       batchesQuery.reload()
     }
     const openEdit = (item: CaseItem): void => {
@@ -560,7 +560,7 @@ export function createModulesSection(kit: ClientKit) {
       setEditBusy(true)
       setEditError(null)
       try {
-        await call(`/qa/api/cases/${encodeURIComponent(id)}`, {
+        await call(`/tp/api/cases/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: JSON.stringify({
             title: editTitle.trim(),
@@ -583,7 +583,7 @@ export function createModulesSection(kit: ClientKit) {
       }
     }
     const removeCase = async (item: CaseItem): Promise<void> => {
-      const confirmed = await qaConfirm(`确定删除用例「${item.title}」吗？删除后不可恢复。`, {
+      const confirmed = await confirmDialog(`确定删除用例「${item.title}」吗？删除后不可恢复。`, {
         title: '删除测试用例',
         confirmLabel: '确定删除',
         danger: true,
@@ -592,7 +592,7 @@ export function createModulesSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call(`/qa/api/cases/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/cases/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         if (detailId === item.id) setDetailId(null)
         if (editId === item.id) setEditId(null)
         list.reload()
@@ -604,11 +604,11 @@ export function createModulesSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? modulesQuery.error ?? error }),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '用例总数', value: items.length, hint: '全部测试用例' }),
         h(StatCard, { label: '所属模块数', value: ownerCount, hint: '已关联功能模块' }),
         h(StatCard, { label: '有效就绪', value: readyCount, hint: '已确认状态' }),
@@ -616,70 +616,70 @@ export function createModulesSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-analysis-muted' },
+        { className: 'tp-analysis-muted' },
         '用例流程：草稿 → 已确认 → 评审通过；仅已确认用例可被引用。',
-        h(QaInfoTip, { text: '新建（草稿）→ 确认（已确认）→ 评审（评审通过 / 不通过）。只有已确认的用例才能被节点流、套件与执行计划引用；行内按钮置灰表示该步骤已完成，鼠标悬停可看原因。' }),
+        h(InfoTip, { text: '新建（草稿）→ 确认（已确认）→ 评审（评审通过 / 不通过）。只有已确认的用例才能被节点流、套件与执行计划引用；行内按钮置灰表示该步骤已完成，鼠标悬停可看原因。' }),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `用例（${filtered.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-row', style: { gap: 8 } },
-            h('button', { className: 'qa-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成批次（${activeBatchCount} 进行中）` : '生成批次'),
-            h('button', { className: 'qa-btn', onClick: () => setBatchModalOpen(true) }, '批量生成 Web'),
-            h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setFormOpen(true) }, '新建用例'),
+            { className: 'tp-row', style: { gap: 8 } },
+            h('button', { className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成批次（${activeBatchCount} 进行中）` : '生成批次'),
+            h('button', { className: 'tp-btn', onClick: () => setBatchModalOpen(true) }, '批量生成 Web'),
+            h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setFormOpen(true) }, '新建用例'),
           ),
         ),
         h(
-          QaFilterBar,
+          FilterBar,
           // 窄屏收敛：四个筛选下拉收进「筛选」按钮，避免占满一屏纵向空间。
           { activeCount: [moduleFilter, priorityFilter, statusFilter, reviewFilter].filter(Boolean).length },
           h(
-            QaSelect,
-            { className: 'qa-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按功能模块筛选' },
+            Select,
+            { className: 'tp-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按功能模块筛选' },
             h('option', { value: '' }, '全部功能模块'),
             modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.id} ${module.name}`)),
           ),
           h(
-            QaSelect,
-            { className: 'qa-select', value: priorityFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriorityFilter(event.target.value), 'aria-label': '按优先级筛选' },
+            Select,
+            { className: 'tp-select', value: priorityFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriorityFilter(event.target.value), 'aria-label': '按优先级筛选' },
             h('option', { value: '' }, '全部优先级'),
             PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value)),
           ),
           h(
-            QaSelect,
-            { className: 'qa-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value), 'aria-label': '按状态筛选' },
+            Select,
+            { className: 'tp-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value), 'aria-label': '按状态筛选' },
             h('option', { value: '' }, '全部状态'),
             ['draft', 'confirmed'].map((value) => h('option', { key: value, value }, STATUS_LABEL[value] ?? value)),
           ),
           h(
-            QaSelect,
-            { className: 'qa-select', value: reviewFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setReviewFilter(event.target.value), 'aria-label': '按评审结论筛选' },
+            Select,
+            { className: 'tp-select', value: reviewFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setReviewFilter(event.target.value), 'aria-label': '按评审结论筛选' },
             h('option', { value: '' }, '全部评审结论'),
             ['pending', 'passed', 'rejected'].map((value) => h('option', { key: value, value }, REVIEW_LABEL[value] ?? value)),
           ),
           hasFilter
             ? h(
                 'button',
-                { className: 'qa-btn', onClick: () => { setModuleFilter(''); setPriorityFilter(''); setStatusFilter(''); setReviewFilter('') } },
+                { className: 'tp-btn', onClick: () => { setModuleFilter(''); setPriorityFilter(''); setStatusFilter(''); setReviewFilter('') } },
                 '清空筛选',
               )
             : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有测试用例', hint: '新建一条把功能模块、优先级与步骤记下来，评审通过后即可纳入执行。', action: h(QaButton, { onClick: () => setFormOpen(true) }, '新建用例') })
+          ? h(Empty, { text: '还没有测试用例', hint: '新建一条把功能模块、优先级与步骤记下来，评审通过后即可纳入执行。', action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例') })
           : filtered.length === 0
             ? h(Empty, { text: '没有匹配的用例，试试调整筛选条件。' })
             : h(
-                QaTableFrame,
+                TableFrame,
                 // 用例库：窄屏优先保留编号/标题/模块/优先级/状态，收起评审结论与步骤数。
                 {
-                  className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                   tableId: 'functional-cases',
                   columns: [
                     { label: '选', width: '4%', compact: true, align: 'center' },
@@ -706,15 +706,15 @@ export function createModulesSection(kit: ClientKit) {
                         checked: picked[item.id] === true,
                         onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPicked((prev) => ({ ...prev, [item.id]: e.target.checked })),
                       })),
-                      h('td', { className: 'qa-mono' }, item.id),
+                      h('td', { className: 'tp-mono' }, item.id),
                       h(
                         'td',
-                        { className: 'qa-col-title' },
-                        h('div', { className: 'qa-clamp-2', title: item.title }, item.title),
+                        { className: 'tp-col-title' },
+                        h('div', { className: 'tp-clamp-2', title: item.title }, item.title),
                         item.testPointId || item.webScriptId || item.appScriptId
                           ? h(
                               'div',
-                              { className: 'qa-hint', title: testPointLabel(item.testPointId) },
+                              { className: 'tp-hint', title: testPointLabel(item.testPointId) },
                               [
                                 item.testPointId ? `关联 ${item.testPointId}` : '',
                                 item.webScriptId ? `Web ${item.webScriptId}` : '',
@@ -723,15 +723,15 @@ export function createModulesSection(kit: ClientKit) {
                             )
                           : null,
                       ),
-                      h('td', { className: 'qa-hint qa-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
-                      h('td', { className: 'qa-mono qa-nowrap' }, item.priority),
-                      h('td', { className: 'qa-nowrap' }, h(Badge, { status: item.status })),
-                      h('td', { className: 'qa-nowrap' }, h(ReviewBadge, { review: item.review })),
-                      h('td', { className: 'qa-mono qa-nowrap' }, String(item.steps.length)),
+                      h('td', { className: 'tp-hint tp-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
+                      h('td', { className: 'tp-mono tp-nowrap' }, item.priority),
+                      h('td', { className: 'tp-nowrap' }, h(Badge, { status: item.status })),
+                      h('td', { className: 'tp-nowrap' }, h(ReviewBadge, { review: item.review })),
+                      h('td', { className: 'tp-mono tp-nowrap' }, String(item.steps.length)),
                       h(
                         'td',
-                        { className: 'qa-table-actions' },
-                        h(QaRowActions, {
+                        { className: 'tp-table-actions' },
+                        h(RowActions, {
                           direct: [
                             { label: '查看', onClick: () => setDetailId(item.id) },
                             { label: '编辑', onClick: () => openEdit(item) },
@@ -762,7 +762,7 @@ export function createModulesSection(kit: ClientKit) {
                   ),
                 ),
               ),
-        h(QaPager, { page: pagedCases.page, total: filtered.length, onPage: pagedCases.setPage }),
+        h(Pager, { page: pagedCases.page, total: filtered.length, onPage: pagedCases.setPage }),
       ),
       formOpen
         ? h(
@@ -770,16 +770,16 @@ export function createModulesSection(kit: ClientKit) {
             { title: '新建用例', subtitle: '保存为草稿后可继续评审或关联测试点', wide: true, onClose: () => setFormOpen(false) },
             h(
               'form',
-              { className: 'qa-form', onSubmit: submit },
+              { className: 'tp-form', onSubmit: submit },
               h(Field, { label: '用例标题' }, h('input', { value: title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value), placeholder: '例如：错误密码登录返回 401 且不泄露账号存在性', required: true })),
               h(
                 'div',
-                { className: 'qa-row' },
+                { className: 'tp-row' },
                 h(
                   Field,
                   { label: '功能模块' },
                   h(
-                    QaSelect,
+                    Select,
                     { value: moduleId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleId(event.target.value) },
                     h('option', { value: '' }, '未指定模块'),
                     modules.map((module: any) => h('option', { key: module.id, value: module.id }, `${module.id} ${module.name}`)),
@@ -788,16 +788,16 @@ export function createModulesSection(kit: ClientKit) {
                 h(
                   Field,
                   { label: '优先级' },
-                  h(QaSelect, { value: priority, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriority(event.target.value) }, PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
+                  h(Select, { value: priority, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriority(event.target.value) }, PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
                 ),
               ),
-              h(Field, { label: '关联测试点（可选）' }, h(QaSelect, { value: testPointId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setTestPointId(event.target.value) }, h('option', { value: '' }, '未关联'), tpList.map((tp) => h('option', { key: tp.id, value: tp.id }, tp.id + ' · ' + tp.title)))),
+              h(Field, { label: '关联测试点（可选）' }, h(Select, { value: testPointId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setTestPointId(event.target.value) }, h('option', { value: '' }, '未关联'), tpList.map((tp) => h('option', { key: tp.id, value: tp.id }, tp.id + ' · ' + tp.title)))),
               h(Field, { label: '步骤（每行一步）' }, h('textarea', { value: stepsText, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setStepsText(event.target.value), placeholder: '打开登录页\n输入错误密码\n点击登录\n断言提示“用户名或密码错误”' })),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => setFormOpen(false) }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                { className: 'tp-form-actions' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setFormOpen(false) }, '取消'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
               ),
             ),
           )
@@ -812,21 +812,21 @@ export function createModulesSection(kit: ClientKit) {
               onClose: () => setDetailId(null),
               footer: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
-                h('button', { className: 'qa-btn qa-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
-                h('button', { className: 'qa-btn qa-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
+                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                h('button', { className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
+                h('button', { className: 'tp-btn tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
               ),
             },
-            h('div', { className: 'qa-row', style: { gap: 8 } }, h(Badge, { status: detail.status }), h(ReviewBadge, { review: detail.review })),
+            h('div', { className: 'tp-row', style: { gap: 8 } }, h(Badge, { status: detail.status }), h(ReviewBadge, { review: detail.review })),
             h(
               'dl',
-              { className: 'qa-defect-fields' },
+              { className: 'tp-defect-fields' },
               h('dt', null, '功能模块'),
               h('dd', null, moduleName(detail.moduleId)),
               h('dt', null, '关联测试点'),
               h('dd', null, testPointLabel(detail.testPointId)),
               h('dt', null, '步骤'),
-              h('dd', null, detail.steps.length > 0 ? h('ol', { className: 'qa-defect-steps' }, detail.steps.map((step, index) => h('li', { key: index }, step))) : h('span', { className: 'qa-hint' }, '暂无步骤')),
+              h('dd', null, detail.steps.length > 0 ? h('ol', { className: 'tp-defect-steps' }, detail.steps.map((step, index) => h('li', { key: index }, step))) : h('span', { className: 'tp-hint' }, '暂无步骤')),
             ),
             h(
               DrawerSection,
@@ -834,58 +834,58 @@ export function createModulesSection(kit: ClientKit) {
               detail.webScriptId
                 ? h(
                     'div',
-                    { className: 'qa-stack' },
-                    h('dl', { className: 'qa-kv' }, h(Kv, { label: 'Web 脚本' }, `${detail.webScriptId}${detailWebScript ? ` · ${detailWebScript.name}` : ''}`)),
+                    { className: 'tp-stack' },
+                    h('dl', { className: 'tp-kv' }, h(Kv, { label: 'Web 脚本' }, `${detail.webScriptId}${detailWebScript ? ` · ${detailWebScript.name}` : ''}`)),
                     h(
                       'div',
-                      { className: 'qa-row' },
-                      h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('web', 'cases') }, '查看 Web 脚本'),
-                      h(QaButton, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateWebForCase(detail) } }, '重新生成 Web'),
+                      { className: 'tp-row' },
+                      h(Button, { size: 'sm', onClick: () => navigateWorkbench('web', 'cases') }, '查看 Web 脚本'),
+                      h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateWebForCase(detail) } }, '重新生成 Web'),
                     ),
                   )
                 : h(
                     'div',
-                    { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                    h('span', { className: 'qa-hint' }, '尚未关联 Web 自动化脚本。'),
-                    h(QaButton, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateWebForCase(detail) } }, '生成 Web'),
+                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                    h('span', { className: 'tp-hint' }, '尚未关联 Web 自动化脚本。'),
+                    h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateWebForCase(detail) } }, '生成 Web'),
                   ),
               detail.appScriptId
                 ? h(
                     'div',
-                    { className: 'qa-stack', style: { marginTop: 8 } },
-                    h('dl', { className: 'qa-kv' }, h(Kv, { label: 'APP 脚本' }, `${detail.appScriptId}${detailAppScript ? ` · ${detailAppScript.name}` : ''}`)),
+                    { className: 'tp-stack', style: { marginTop: 8 } },
+                    h('dl', { className: 'tp-kv' }, h(Kv, { label: 'APP 脚本' }, `${detail.appScriptId}${detailAppScript ? ` · ${detailAppScript.name}` : ''}`)),
                     h(
                       'div',
-                      { className: 'qa-row' },
-                      h(QaButton, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, '查看 APP 脚本'),
-                      h(QaButton, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '重新生成 APP'),
+                      { className: 'tp-row' },
+                      h(Button, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, '查看 APP 脚本'),
+                      h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '重新生成 APP'),
                     ),
                   )
                 : h(
                     'div',
-                    { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', marginTop: 6 } },
-                    h('span', { className: 'qa-hint' }, '尚未关联 APP 自动化脚本。'),
-                    h(QaButton, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '生成 APP'),
+                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginTop: 6 } },
+                    h('span', { className: 'tp-hint' }, '尚未关联 APP 自动化脚本。'),
+                    h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '生成 APP'),
                   ),
             ),
             h(
               DrawerSection,
               { title: '最近运行记录（最多 50 条）' },
               detailRuns.loading
-                ? h('div', { className: 'qa-hint' }, '加载中…')
+                ? h('div', { className: 'tp-hint' }, '加载中…')
                 : detailRuns.error
                   ? h(ErrorBanner, { error: detailRuns.error })
                   : (detailRuns.data?.items ?? []).length === 0
-                    ? h('div', { className: 'qa-hint' }, '暂无关联运行记录')
+                    ? h('div', { className: 'tp-hint' }, '暂无关联运行记录')
                     : h(
                         'div',
-                        { className: 'qa-stack' },
+                        { className: 'tp-stack' },
                         (detailRuns.data?.items ?? []).map((r) =>
                           h(
                             'div',
-                            { key: r.id, className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                            h('span', { className: 'qa-mono' }, `${r.id} · ${runStatusLabel(r.status)} · ${nowText(r.startedAt)}`),
-                            h(QaButton, { size: 'sm', onClick: () => setOpenRunId(r.id) }, '查看运行'),
+                            { key: r.id, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            h('span', { className: 'tp-mono' }, `${r.id} · ${runStatusLabel(r.status)} · ${nowText(r.startedAt)}`),
+                            h(Button, { size: 'sm', onClick: () => setOpenRunId(r.id) }, '查看运行'),
                           ),
                         ),
                       ),
@@ -895,7 +895,7 @@ export function createModulesSection(kit: ClientKit) {
       openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null), onRunChange: () => detailRuns.reload() }) : null,
       batchModalOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '批量生成 Web 自动化脚本',
               description: '将按顺序在单个测试模式会话中逐条生成，用例较多时预计耗时较长；仅包含「已确认」用例。',
@@ -903,9 +903,9 @@ export function createModulesSection(kit: ClientKit) {
               footer: h(
                 React.Fragment,
                 null,
-                h(QaButton, { onClick: () => setBatchModalOpen(false) }, '取消'),
+                h(Button, { onClick: () => setBatchModalOpen(false) }, '取消'),
                 h(
-                  QaButton,
+                  Button,
                   {
                     variant: 'primary',
                     disabled: batchTargetCases.length === 0 || batchBusy,
@@ -919,7 +919,7 @@ export function createModulesSection(kit: ClientKit) {
                 ),
               ),
             },
-            h(QaSeg, {
+            h(Seg, {
               value: batchMode,
               onChange: (v: string) => setBatchMode(v === 'doc' ? 'doc' : 'picked'),
               options: [
@@ -930,11 +930,11 @@ export function createModulesSection(kit: ClientKit) {
             batchMode === 'doc'
               ? h(
                   'div',
-                  { className: 'qa-stack', style: { marginTop: 10 } },
+                  { className: 'tp-stack', style: { marginTop: 10 } },
                   h(
-                    QaSelect,
+                    Select,
                     {
-                      className: 'qa-select',
+                      className: 'tp-select',
                       value: batchDocId,
                       'aria-label': '选择需求文档',
                       onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setBatchDocId(e.target.value); setBatchExcluded({}) },
@@ -944,28 +944,28 @@ export function createModulesSection(kit: ClientKit) {
                   ),
                   batchDocId
                     ? docMatchedCases.length === 0
-                      ? h('div', { className: 'qa-hint' }, '该需求下暂无已确认用例。')
+                      ? h('div', { className: 'tp-hint' }, '该需求下暂无已确认用例。')
                       : h(
                           'div',
-                          { className: 'qa-stack', style: { maxHeight: 180, overflowY: 'auto' } },
-                          h('div', { className: 'qa-hint' }, `命中 ${docMatchedCases.length} 条已确认用例（已选 ${batchTargetCases.length} 条）：`),
+                          { className: 'tp-stack', style: { maxHeight: 180, overflowY: 'auto' } },
+                          h('div', { className: 'tp-hint' }, `命中 ${docMatchedCases.length} 条已确认用例（已选 ${batchTargetCases.length} 条）：`),
                           docMatchedCases.map((c) =>
                             h(
                               'label',
-                              { key: c.id, className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                              { key: c.id, className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
                               h('input', {
                                 type: 'checkbox',
                                 checked: !batchExcluded[c.id],
                                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => setBatchExcluded((prev) => ({ ...prev, [c.id]: !e.target.checked })),
                               }),
-                              h('span', { className: 'qa-mono' }, c.id),
-                              h('span', { className: 'qa-hint' }, c.title),
+                              h('span', { className: 'tp-mono' }, c.id),
+                              h('span', { className: 'tp-hint' }, c.title),
                             ),
                           ),
                         )
                     : null,
                 )
-              : h('div', { className: 'qa-hint', style: { marginTop: 10 } }, batchTargetCases.length > 0 ? `已选 ${batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
+              : h('div', { className: 'tp-hint', style: { marginTop: 10 } }, batchTargetCases.length > 0 ? `已选 ${batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
           )
         : null,
       batchDrawerOpen
@@ -981,22 +981,22 @@ export function createModulesSection(kit: ClientKit) {
               ? h(Empty, { text: '暂无批量生成批次', hint: '勾选已确认用例后点「批量生成 Web」即可创建批次。' })
               : h(
                   'div',
-                  { className: 'qa-stack' },
+                  { className: 'tp-stack' },
                   (batchesQuery.data?.items ?? []).map((b) => {
                     const retryIds = b.entries.filter((e) => e.state !== 'generated' && batchRetryPicked[e.caseId]).map((e) => e.caseId)
                     return h(
                       DrawerSection,
                       { key: b.id, title: `${b.id} · ${b.name}（${b.status === 'finished' ? '已结束' : '进行中'}）` },
-                      h('div', { className: 'qa-hint' }, `已生成 ${b.counts.generated} / 待生成 ${b.counts.pending} / 未生成 ${b.counts.unlinked}（共 ${b.counts.total} 条）`),
+                      h('div', { className: 'tp-hint' }, `已生成 ${b.counts.generated} / 待生成 ${b.counts.pending} / 未生成 ${b.counts.unlinked}（共 ${b.counts.total} 条）`),
                       h(
                         'div',
-                        { className: 'qa-row', style: { gap: 6, marginTop: 6 } },
+                        { className: 'tp-row', style: { gap: 6, marginTop: 6 } },
                         b.status === 'active'
-                          ? h(QaButton, { size: 'sm', onClick: () => { void finishBatch(b.id) } }, '结束批次')
+                          ? h(Button, { size: 'sm', onClick: () => { void finishBatch(b.id) } }, '结束批次')
                           : null,
                         retryIds.length > 0
                           ? h(
-                              QaButton,
+                              Button,
                               {
                                 size: 'sm',
                                 variant: 'primary',
@@ -1012,14 +1012,14 @@ export function createModulesSection(kit: ClientKit) {
                       ),
                       h(
                         'div',
-                        { className: 'qa-stack', style: { marginTop: 8, maxHeight: 200, overflowY: 'auto' } },
+                        { className: 'tp-stack', style: { marginTop: 8, maxHeight: 200, overflowY: 'auto' } },
                         b.entries.map((entry) =>
                           h(
                             'div',
-                            { key: entry.caseId, className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            { key: entry.caseId, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
                             h(
                               'label',
-                              { className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: entry.state !== 'generated' ? 'pointer' : 'default' } },
+                              { className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: entry.state !== 'generated' ? 'pointer' : 'default' } },
                               entry.state !== 'generated'
                                 ? h('input', {
                                     type: 'checkbox',
@@ -1027,12 +1027,12 @@ export function createModulesSection(kit: ClientKit) {
                                     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setBatchRetryPicked((prev) => ({ ...prev, [entry.caseId]: e.target.checked })),
                                   })
                                 : null,
-                              h('span', { className: 'qa-mono' }, entry.caseId),
-                              h('span', { className: 'qa-hint' }, entry.title),
+                              h('span', { className: 'tp-mono' }, entry.caseId),
+                              h('span', { className: 'tp-hint' }, entry.title),
                             ),
                             h(
                               'span',
-                              { className: 'qa-mono' },
+                              { className: 'tp-mono' },
                               entry.state === 'generated' ? `已生成 ${entry.webScriptId}` : entry.state === 'pending' ? '待生成' : '未生成',
                             ),
                           ),
@@ -1049,31 +1049,31 @@ export function createModulesSection(kit: ClientKit) {
             { title: '编辑用例 ' + editId, subtitle: '保存后立即写入用例记录，可补充步骤与关联测试点', wide: true, onClose: () => setEditId(null) },
             h(
               'form',
-              { className: 'qa-form', onSubmit: saveEdit },
+              { className: 'tp-form', onSubmit: saveEdit },
               h(Field, { label: '标题' }, h('input', { value: editTitle, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditTitle(event.target.value) })),
-              editError ? h('div', { className: 'qa-field-err' }, editError) : null,
+              editError ? h('div', { className: 'tp-field-err' }, editError) : null,
               h(
                 'div',
-                { className: 'qa-row' },
+                { className: 'tp-row' },
                 h(
                   Field,
                   { label: '优先级' },
-                  h(QaSelect, { value: editPriority, 'aria-label': '编辑用例优先级', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditPriority(event.target.value) }, PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
+                  h(Select, { value: editPriority, 'aria-label': '编辑用例优先级', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditPriority(event.target.value) }, PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
                 ),
                 h(
                   Field,
                   { label: '功能模块' },
-                  h(QaSelect, { value: editModuleId, 'aria-label': '编辑所属模块', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(event.target.value) }, h('option', { value: '' }, '未指定模块'), modules.map((mod: any) => h('option', { key: mod.id, value: mod.id }, mod.id + ' ' + mod.name))),
+                  h(Select, { value: editModuleId, 'aria-label': '编辑所属模块', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(event.target.value) }, h('option', { value: '' }, '未指定模块'), modules.map((mod: any) => h('option', { key: mod.id, value: mod.id }, mod.id + ' ' + mod.name))),
                 ),
               ),
-              h(Field, { label: '关联测试点' }, h(QaSelect, { value: editTestPointId, 'aria-label': '编辑关联测试点', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditTestPointId(event.target.value) }, h('option', { value: '' }, '未关联'), tpList.map((tp) => h('option', { key: tp.id, value: tp.id }, tp.id + ' · ' + tp.title)))),
+              h(Field, { label: '关联测试点' }, h(Select, { value: editTestPointId, 'aria-label': '编辑关联测试点', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditTestPointId(event.target.value) }, h('option', { value: '' }, '未关联'), tpList.map((tp) => h('option', { key: tp.id, value: tp.id }, tp.id + ' · ' + tp.title)))),
               h(Field, { label: '步骤（每行一步）' }, h('textarea', { value: editSteps, rows: 6, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditSteps(event.target.value) })),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn qa-btn-danger', disabled: editBusy, onClick: () => { const current = items.find((item) => item.id === editId); if (current) void removeCase(current) } }, '删除用例'),
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => setEditId(null) }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
+                { className: 'tp-form-actions' },
+                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: editBusy, onClick: () => { const current = items.find((item) => item.id === editId); if (current) void removeCase(current) } }, '删除用例'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditId(null) }, '取消'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
               ),
             ),
           )

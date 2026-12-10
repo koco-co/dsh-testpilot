@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
-import type { QaSortState } from '../table.js'
+import type { SortState } from '../table.js'
 import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
 import { stripStepNumber } from '../step-text.js'
 
@@ -53,11 +53,11 @@ export function createDefectModule(kit: ClientKit) {
     nowText,
     downloadFile,
     StatCard,
-    QaButton,
-    QaRowActions,
-    QaSelect,
-    QaSeg,
-    qaConfirm,
+    Button,
+    RowActions,
+    Select,
+    Seg,
+    confirmDialog,
     startTestModeAiTask,
     ErrorBanner,
     Drawer,
@@ -66,15 +66,15 @@ export function createDefectModule(kit: ClientKit) {
     Empty,
     Field,
     RunDrawer,
-    QaTableFrame,
+    TableFrame,
     QueryBar,
   } = kit
 
   const DEFECT_STATUS_CLASS: Record<DefectStatus, string> = {
-    open: 'qa-defect-status-open',
-    in_progress: 'qa-defect-status-in_progress',
-    resolved: 'qa-defect-status-resolved',
-    closed: 'qa-defect-status-closed',
+    open: 'tp-defect-status-open',
+    in_progress: 'tp-defect-status-in_progress',
+    resolved: 'tp-defect-status-resolved',
+    closed: 'tp-defect-status-closed',
   }
 
   interface DefectAction {
@@ -99,33 +99,33 @@ export function createDefectModule(kit: ClientKit) {
   function DefectStatusBadge({ status }: { status: DefectStatus }): JSX.Element {
     return h(
       'span',
-      { className: `qa-defect-status ${DEFECT_STATUS_CLASS[status] ?? 'qa-defect-status-open'}` },
+      { className: `tp-defect-status ${DEFECT_STATUS_CLASS[status] ?? 'tp-defect-status-open'}` },
       DEFECT_STATUS_LABEL[status] ?? status,
     )
   }
 
   const DEFECT_SEVERITY_CLASS: Record<string, string> = {
-    blocker: 'qa-sev-blocker',
-    critical: 'qa-sev-critical',
-    normal: 'qa-sev-normal',
-    minor: 'qa-sev-minor',
+    blocker: 'tp-sev-blocker',
+    critical: 'tp-sev-critical',
+    normal: 'tp-sev-normal',
+    minor: 'tp-sev-minor',
   }
 
   function DefectSeverityBadge({ severity }: { severity: string }): JSX.Element {
     return h(
       'span',
-      { className: `qa-sev ${DEFECT_SEVERITY_CLASS[severity] ?? 'qa-sev-normal'}` },
+      { className: `tp-sev ${DEFECT_SEVERITY_CLASS[severity] ?? 'tp-sev-normal'}` },
       DEFECT_SEVERITY_LABEL[severity] ?? severity,
     )
   }
 
-  /** 缺陷管理工作台：指标 + 筛选 + 列表 + 详情抽屉 + 合法状态流转（数据来自 /qa/api/defects）。 */
+  /** 缺陷管理工作台：指标 + 筛选 + 列表 + 详情抽屉 + 合法状态流转（数据来自 /tp/api/defects）。 */
   function DefectPage(): JSX.Element {
     const [statusFilter, setStatusFilter] = useState('')
     const [severityFilter, setSeverityFilter] = useState('')
     const [assigneeFilter, setAssigneeFilter] = useState('')
     const [conditions, setConditions] = useState<QueryCondition[]>([])
-    const [sort, setSort] = useState<QaSortState | null>(null)
+    const [sort, setSort] = useState<SortState | null>(null)
     const [view, setView] = useState<'list' | 'board'>('list')
     const [query, setQuery] = useState('')
     const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -155,7 +155,7 @@ export function createDefectModule(kit: ClientKit) {
     const list = useLoad<{ items: DefectRecord[]; counts: { total: number; open: number; byStatus?: Record<DefectStatus, number> } }>(
       () =>
         call(
-          `/qa/api/defects?limit=100${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}${
+          `/tp/api/defects?limit=100${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}${
             assigneeFilter.trim() ? `&assignee=${encodeURIComponent(assigneeFilter.trim())}` : ''
           }${sortParam}`,
         ),
@@ -184,7 +184,7 @@ export function createDefectModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call(`/qa/api/defects/${encodeURIComponent(id)}`, {
+        await call(`/tp/api/defects/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: JSON.stringify({ status }),
         })
@@ -200,7 +200,7 @@ export function createDefectModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const exported = (await call('/qa/api/defects/export')) as { filename: string; content: string; contentType: string }
+        const exported = (await call('/tp/api/defects/export')) as { filename: string; content: string; contentType: string }
         downloadFile(exported.filename, exported.content, exported.contentType || 'text/markdown; charset=utf-8')
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -214,7 +214,7 @@ export function createDefectModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call('/qa/api/defects', {
+        await call('/tp/api/defects', {
           method: 'POST',
           body: JSON.stringify({
             title: title.trim(),
@@ -267,7 +267,7 @@ export function createDefectModule(kit: ClientKit) {
       setEditBusy(true)
       setEditError(null)
       try {
-        await call(`/qa/api/defects/${encodeURIComponent(id)}`, {
+        await call(`/tp/api/defects/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: JSON.stringify({
             title: editTitle.trim(),
@@ -292,7 +292,7 @@ export function createDefectModule(kit: ClientKit) {
     }
 
     const removeDefect = async (item: DefectRecord): Promise<void> => {
-      const confirmed = await qaConfirm(`确定删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`, {
+      const confirmed = await confirmDialog(`确定删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`, {
         title: '删除缺陷',
         confirmLabel: '确定删除',
         danger: true,
@@ -301,7 +301,7 @@ export function createDefectModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call(`/qa/api/defects/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/defects/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         if (selectedId === item.id) setSelectedId(null)
         if (editId === item.id) setEditId(null)
         list.reload()
@@ -317,37 +317,37 @@ export function createDefectModule(kit: ClientKit) {
       const statusOrder: DefectStatus[] = ['open', 'in_progress', 'resolved', 'closed']
       return h(
         'div',
-        { className: 'qa-kanban' },
+        { className: 'tp-kanban' },
         statusOrder.map((status) => {
           const columnItems = filtered.filter((item) => item.status === status)
           return h(
             'div',
-            { key: status, className: 'qa-kanban-col', 'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status] },
+            { key: status, className: 'tp-kanban-col', 'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status] },
             h(
               'div',
-              { className: 'qa-kanban-col-head' },
-              h('span', { className: 'qa-kanban-col-title' }, DEFECT_STATUS_LABEL[status]),
-              h('span', { className: 'qa-kanban-count', title: '当前列缺陷数' }, columnItems.length),
+              { className: 'tp-kanban-col-head' },
+              h('span', { className: 'tp-kanban-col-title' }, DEFECT_STATUS_LABEL[status]),
+              h('span', { className: 'tp-kanban-count', title: '当前列缺陷数' }, columnItems.length),
             ),
             h(
               'div',
-              { className: 'qa-kanban-cards' },
+              { className: 'tp-kanban-cards' },
               columnItems.length === 0
-                ? h('div', { className: 'qa-kanban-empty' }, '暂无缺陷')
+                ? h('div', { className: 'tp-kanban-empty' }, '暂无缺陷')
                 : columnItems.map((item) =>
                     h(
                       'div',
-                      { key: item.id, className: 'qa-kanban-card', onClick: () => setSelectedId(item.id) },
+                      { key: item.id, className: 'tp-kanban-card', onClick: () => setSelectedId(item.id) },
                       h(
                         'div',
-                        { className: 'qa-kanban-card-head' },
-                        h('span', { className: 'qa-kanban-card-id' }, item.id),
+                        { className: 'tp-kanban-card-head' },
+                        h('span', { className: 'tp-kanban-card-id' }, item.id),
                         h(DefectSeverityBadge, { severity: item.severity }),
                       ),
                       h(
                         'div',
                         {
-                          className: 'qa-kanban-title',
+                          className: 'tp-kanban-title',
                           role: 'button',
                           tabIndex: 0,
                           title: item.title,
@@ -363,17 +363,17 @@ export function createDefectModule(kit: ClientKit) {
                       ),
                       h(
                         'div',
-                        { className: 'qa-kanban-meta', onClick: (event: React.MouseEvent) => event.stopPropagation() },
+                        { className: 'tp-kanban-meta', onClick: (event: React.MouseEvent) => event.stopPropagation() },
                         h('span', null, item.assignee ? '指派 ' + item.assignee : '未指派'),
                         item.runId
-                          ? h('button', { className: 'qa-link', title: '查看运行 ' + item.runId, onClick: () => setOpenRunId(item.runId as string) }, item.runId)
+                          ? h('button', { className: 'tp-link', title: '查看运行 ' + item.runId, onClick: () => setOpenRunId(item.runId as string) }, item.runId)
                           : null,
                         h('span', null, nowText(item.updatedAt)),
                       ),
                       h(
                         'div',
-                        { className: 'qa-kanban-actions', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-                        h(QaRowActions, {
+                        { className: 'tp-kanban-actions', onClick: (event: React.MouseEvent) => event.stopPropagation() },
+                        h(RowActions, {
                           direct: DEFECT_ACTIONS[item.status].slice(0, 1).map((action) => ({
                             key: action.next,
                             label: action.label,
@@ -403,16 +403,16 @@ export function createDefectModule(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(
         'datalist',
-        { id: 'qa-defect-assignees' },
+        { id: 'tp-defect-assignees' },
         assigneeOptions.map((name) => h('option', { key: name, value: name })),
       ),
       h(
         'div',
-        { className: 'qa-kpis qa-kpis-5' },
+        { className: 'tp-kpis tp-kpis-5' },
         h(StatCard, { label: '缺陷总数', value: counts.total, hint: statusFilter || assigneeFilter.trim() ? '当前筛选结果' : '全部缺陷记录' }),
         h(StatCard, { label: '待处理', value: byStatus('open'), hint: '等待分派或开始处理' }),
         h(StatCard, { label: '处理中', value: byStatus('in_progress'), hint: '正在排查或修复' }),
@@ -421,8 +421,8 @@ export function createDefectModule(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '严重级分布'), h('span', { className: 'qa-hint' }, '按当前列表（最多 100 条）统计')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '严重级分布'), h('span', { className: 'tp-hint' }, '按当前列表（最多 100 条）统计')),
         (() => {
           const order: Array<{ value: string; label: string }> = [
             { value: 'blocker', label: '阻断' },
@@ -438,14 +438,14 @@ export function createDefectModule(kit: ClientKit) {
           if (total === 0) return h(Empty, { text: '暂无缺陷，严重级分布会在创建缺陷后显示。' })
           return h(
             'div',
-            { className: 'qa-progress-body' },
+            { className: 'tp-progress-body' },
             rows.map((row) =>
               h(
                 'div',
-                { key: row.value, className: 'qa-progress-row' },
-                h('span', { className: 'qa-progress-label' }, `${row.label}（${row.count}）`),
-                h('div', { className: 'qa-progress' }, h('div', { className: 'qa-progress-fill', style: { width: `${Math.round((row.count / total) * 100)}%` } })),
-                h('span', { className: 'qa-hint' }, `${Math.round((row.count / total) * 100)}%`),
+                { key: row.value, className: 'tp-progress-row' },
+                h('span', { className: 'tp-progress-label' }, `${row.label}（${row.count}）`),
+                h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${Math.round((row.count / total) * 100)}%` } })),
+                h('span', { className: 'tp-hint' }, `${Math.round((row.count / total) * 100)}%`),
               ),
             ),
           )
@@ -453,16 +453,16 @@ export function createDefectModule(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '全部缺陷'),
           h(
             'div',
-            { className: 'qa-toolbar-actions' },
-            h('button', { className: 'qa-btn', onClick: exportLedger, disabled: busy || counts.total === 0 }, busy ? '导出中…' : '导出缺陷（Markdown）'),
-            h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setCreating(true) }, '新建缺陷'),
+            { className: 'tp-toolbar-actions' },
+            h('button', { className: 'tp-btn', onClick: exportLedger, disabled: busy || counts.total === 0 }, busy ? '导出中…' : '导出缺陷（Markdown）'),
+            h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setCreating(true) }, '新建缺陷'),
           ),
         ),
         h(QueryBar, {
@@ -484,11 +484,11 @@ export function createDefectModule(kit: ClientKit) {
         }),
         h(
           'div',
-          { className: 'qa-panel-filters' },
+          { className: 'tp-panel-filters' },
           h(
-            QaSelect,
+            Select,
             {
-              className: 'qa-select',
+              className: 'tp-select',
               value: statusFilter,
               'aria-label': '状态筛选',
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
@@ -499,9 +499,9 @@ export function createDefectModule(kit: ClientKit) {
             ),
           ),
           h(
-            QaSelect,
+            Select,
             {
-              className: 'qa-select',
+              className: 'tp-select',
               value: severityFilter,
               'aria-label': '严重级筛选',
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverityFilter(event.target.value),
@@ -510,15 +510,15 @@ export function createDefectModule(kit: ClientKit) {
             Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
           ),
           h('input', {
-            className: 'qa-input',
+            className: 'tp-input',
             value: assigneeFilter,
             placeholder: '按指派人筛选…',
             maxLength: 40,
-            list: 'qa-defect-assignees',
+            list: 'tp-defect-assignees',
             'aria-label': '按指派人筛选',
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssigneeFilter(event.target.value),
           }),
-          h(QaSeg, {
+          h(Seg, {
             value: view,
             items: [
               { value: 'list' as const, label: '列表视图' },
@@ -535,21 +535,21 @@ export function createDefectModule(kit: ClientKit) {
                 subtitle: '保存后列表保持原位；可继续在详情抽屉中补充信息与流转状态。',
                 onClose: () => setCreating(false),
                 footer: [
-                  h('button', { key: 'cancel', type: 'button', className: 'qa-btn', onClick: () => setCreating(false) }, '取消'),
-                  h('button', { key: 'save', type: 'submit', form: 'qa-defect-create-form', className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '创建缺陷'),
+                  h('button', { key: 'cancel', type: 'button', className: 'tp-btn', onClick: () => setCreating(false) }, '取消'),
+                  h('button', { key: 'save', type: 'submit', form: 'tp-defect-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '创建缺陷'),
                 ],
               },
               h(
                 'form',
-                { id: 'qa-defect-create-form', className: 'qa-form-2col', onSubmit: create, noValidate: true },
-                h('div', { className: 'qa-form-2col-full' }, h(Field, { label: '标题' }, h('input', { value: title, required: true, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) }))),
+                { id: 'tp-defect-create-form', className: 'tp-form-2col', onSubmit: create, noValidate: true },
+                h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '标题' }, h('input', { value: title, required: true, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) }))),
                 h(
                   Field,
                   { label: '严重级' },
                   h(
-                    QaSelect,
+                    Select,
                     {
-                      className: 'qa-select',
+                      className: 'tp-select',
                       value: severity,
                       'aria-label': '严重级',
                       onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverity(event.target.value),
@@ -557,11 +557,11 @@ export function createDefectModule(kit: ClientKit) {
                     Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
                   ),
                 ),
-                h(Field, { label: '指派给' }, h('input', { value: assignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'qa-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssignee(event.target.value) })),
-                h('div', { className: 'qa-form-2col-full' }, h(Field, { label: '描述' }, h('textarea', { value: description, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value) }))),
+                h(Field, { label: '指派给' }, h('input', { value: assignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssignee(event.target.value) })),
+                h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '描述' }, h('textarea', { value: description, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value) }))),
                 h(Field, { label: '预期' }, h('textarea', { value: expected, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setExpected(event.target.value) })),
                 h(Field, { label: '实际' }, h('textarea', { value: actual, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setActual(event.target.value) })),
-                h('div', { className: 'qa-form-2col-full' }, h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: steps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSteps(event.target.value) }))),
+                h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: steps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSteps(event.target.value) }))),
               ),
             )
           : null,
@@ -576,7 +576,7 @@ export function createDefectModule(kit: ClientKit) {
                   hint: hasFilter ? '当前筛选条件下无结果，可清除筛选查看全部缺陷。' : undefined,
                   action: hasFilter
                     ? h(
-                        QaButton,
+                        Button,
                         {
                           size: 'sm',
                           onClick: () => {
@@ -592,10 +592,10 @@ export function createDefectModule(kit: ClientKit) {
                 })
               })()
             : h(
-                QaTableFrame,
+                TableFrame,
                 {
                   tableId: 'defect-list',
-                  className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                   sort,
                   onSortChange: setSort,
                   columns: [
@@ -616,17 +616,17 @@ export function createDefectModule(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', { className: 'qa-mono qa-defect-id' }, item.id),
-                      h('td', { className: 'qa-col-title' }, h('div', { className: 'qa-clamp-2', title: item.title }, item.title)),
+                      h('td', { className: 'tp-mono tp-defect-id' }, item.id),
+                      h('td', { className: 'tp-col-title' }, h('div', { className: 'tp-clamp-2', title: item.title }, item.title)),
                       h('td', null, h(DefectSeverityBadge, { severity: item.severity })),
                       h('td', null, h(DefectStatusBadge, { status: item.status })),
                       h('td', null, item.assignee || '未指派'),
-                      h('td', { className: 'qa-mono' }, item.runId ? h('button', { className: 'qa-link', onClick: () => setOpenRunId(item.runId as string), title: '查看运行 ' + item.runId }, item.runId) : '—'),
-                      h('td', { className: 'qa-hint qa-nowrap' }, nowText(item.updatedAt)),
+                      h('td', { className: 'tp-mono' }, item.runId ? h('button', { className: 'tp-link', onClick: () => setOpenRunId(item.runId as string), title: '查看运行 ' + item.runId }, item.runId) : '—'),
+                      h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
                       h(
                         'td',
                         null,
-                        h(QaRowActions, {
+                        h(RowActions, {
                           direct: [
                             { key: 'view', label: '查看', onClick: () => setSelectedId(item.id) },
                             { key: 'edit', label: '编辑', onClick: () => openEdit(item) },
@@ -675,16 +675,16 @@ export function createDefectModule(kit: ClientKit) {
             },
             h(
               'form',
-              { className: 'qa-form', onSubmit: saveEdit },
+              { className: 'tp-form', onSubmit: saveEdit },
               h(Field, { label: '标题' }, h('input', { value: editTitle, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditTitle(event.target.value) })),
-              editError ? h('div', { className: 'qa-field-err' }, editError) : null,
+              editError ? h('div', { className: 'tp-field-err' }, editError) : null,
               h(
                 Field,
                 { label: '严重级' },
                 h(
-                  QaSelect,
+                  Select,
                   {
-                    className: 'qa-select',
+                    className: 'tp-select',
                     value: editSeverity,
                     'aria-label': '编辑严重级',
                     onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditSeverity(event.target.value),
@@ -692,17 +692,17 @@ export function createDefectModule(kit: ClientKit) {
                   Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
                 ),
               ),
-              h(Field, { label: '指派给' }, h('input', { value: editAssignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'qa-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditAssignee(event.target.value) })),
+              h(Field, { label: '指派给' }, h('input', { value: editAssignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditAssignee(event.target.value) })),
               h(Field, { label: '描述' }, h('textarea', { value: editDescription, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditDescription(event.target.value) })),
               h(Field, { label: '预期' }, h('input', { value: editExpected, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditExpected(event.target.value) })),
               h(Field, { label: '实际' }, h('input', { value: editActual, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditActual(event.target.value) })),
               h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: editSteps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditSteps(event.target.value) })),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h('button', { type: 'button', className: 'qa-btn qa-btn-danger', disabled: editBusy, onClick: () => { const current = items.find((item) => item.id === editId); if (current) void removeDefect(current) } }, '删除缺陷'),
-                h('button', { type: 'button', className: 'qa-btn', onClick: () => setEditId(null) }, '取消'),
-                h('button', { type: 'submit', className: 'qa-btn qa-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
+                { className: 'tp-form-actions' },
+                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: editBusy, onClick: () => { const current = items.find((item) => item.id === editId); if (current) void removeDefect(current) } }, '删除缺陷'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditId(null) }, '取消'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
               ),
             ),
           )
@@ -725,32 +725,32 @@ export function createDefectModule(kit: ClientKit) {
     return h(
       Drawer,
       { title: defect.title, subtitle: `${defect.id} · ${DEFECT_STATUS_LABEL[defect.status]}`, wide: true, onClose: props.onClose,
-        footer: h('div', { className: 'qa-form-actions' },
-          h('button', { className: 'qa-btn qa-btn-primary', onClick: props.onEdit }, '编辑'),
-          h('button', { className: 'qa-btn qa-btn-danger', disabled: props.busy, onClick: props.onDelete }, '删除'),
+        footer: h('div', { className: 'tp-form-actions' },
+          h('button', { className: 'tp-btn tp-btn-primary', onClick: props.onEdit }, '编辑'),
+          h('button', { className: 'tp-btn tp-btn-danger', disabled: props.busy, onClick: props.onDelete }, '删除'),
           ...DEFECT_ACTIONS[defect.status].map((action) =>
-            h('button', { key: action.next, className: 'qa-btn', disabled: props.busy, onClick: () => props.onStatus(action.next) }, action.label),
+            h('button', { key: action.next, className: 'tp-btn', disabled: props.busy, onClick: () => props.onStatus(action.next) }, action.label),
           ),
         ) },
       h(
         'div',
-        { className: 'qa-row', style: { gap: 8 } },
+        { className: 'tp-row', style: { gap: 8 } },
         h(DefectSeverityBadge, { severity: defect.severity }),
         h(DefectStatusBadge, { status: defect.status }),
         defect.runId
-          ? h('button', { className: 'qa-btn qa-btn-sm', onClick: () => setOpenRun(defect.runId as string) }, `查看运行 ${defect.runId}`)
+          ? h('button', { className: 'tp-btn tp-btn-sm', onClick: () => setOpenRun(defect.runId as string) }, `查看运行 ${defect.runId}`)
           : null,
         h(
           'button',
           {
             type: 'button',
-            className: 'qa-btn qa-btn-sm',
+            className: 'tp-btn tp-btn-sm',
             onClick: () => {
               void startTestModeAiTask({
                 title: `请排查缺陷 ${defect.id} 的根因并给出回归验证建议：`,
-                skill: 'qa-failure-triage',
+                skill: 'failure-triage',
                 instruction:
-                  '请依据 `qa-failure-triage` 技能分析上述缺陷：\n1. 若关联了运行记录，请先调用 `qa_get_run` 读取完整请求、响应与步骤日志。\n2. 结合仓库源码定位可能触发该问题的代码路径与受影响功能模块。\n3. 给出最小复现步骤与建议补充的回归测试用例草稿。',
+                  '请依据 `failure-triage` 技能分析上述缺陷：\n1. 若关联了运行记录，请先调用 `get_run` 读取完整请求、响应与步骤日志。\n2. 结合仓库源码定位可能触发该问题的代码路径与受影响功能模块。\n3. 给出最小复现步骤与建议补充的回归测试用例草稿。',
                 context: [
                   `- 缺陷：${defect.id} ${defect.title}（严重级 ${DEFECT_SEVERITY_LABEL[defect.severity] ?? defect.severity}，状态 ${DEFECT_STATUS_LABEL[defect.status] ?? defect.status}）`,
                   defect.runId ? `- 关联运行：${defect.runId}` : '',
@@ -768,7 +768,7 @@ export function createDefectModule(kit: ClientKit) {
       ),
       h(
         'dl',
-        { className: 'qa-defect-fields' },
+        { className: 'tp-defect-fields' },
         defect.description ? h('dt', null, '描述') : null,
         defect.description ? h('dd', null, defect.description) : null,
         defect.expected ? h('dt', null, '预期') : null,
@@ -777,10 +777,10 @@ export function createDefectModule(kit: ClientKit) {
         defect.actual ? h('dd', null, defect.actual) : null,
         defect.steps.length > 0 ? h('dt', null, '步骤') : null,
         defect.steps.length > 0
-          ? h('dd', null, h('ol', { className: 'qa-defect-steps' }, defect.steps.map((step, index) => h('li', { key: index }, stripStepNumber(step)))))
+          ? h('dd', null, h('ol', { className: 'tp-defect-steps' }, defect.steps.map((step, index) => h('li', { key: index }, stripStepNumber(step)))))
           : null,
       ),
-      h('div', { className: 'qa-defect-meta' }, `${defect.assignee ? `指派给 ${defect.assignee} · ` : ''}创建于 ${nowText(defect.createdAt)} · 更新于 ${nowText(defect.updatedAt)}`),
+      h('div', { className: 'tp-defect-meta' }, `${defect.assignee ? `指派给 ${defect.assignee} · ` : ''}创建于 ${nowText(defect.createdAt)} · 更新于 ${nowText(defect.updatedAt)}`),
       openRun ? h(RunDrawer, { runId: openRun, onClose: () => setOpenRun(null) }) : null,
     )
   }

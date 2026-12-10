@@ -9,7 +9,7 @@
   - 顶部 7 个模块：功能测试（核心模块，不可关闭）、接口自动化、Web 自动化、APP 自动化、性能测试、数据库配置、缺陷管理。菜单显隐由 DSH「系统设置 → TestPilot」控制。
   - 右上角切换全局工作区（仅显示手动登记的工作区），各工作区数据严格隔离。
   - 所有页面目前保留「实验性」标识，未经用户验收确认不得移除。
-- **Agent 集成**：`test-mode` 通过 `cordis.patch.yml` 随 bundle 声明；内置 `skills/` 下 7 个技能与 48 个 `qa_*` 工具。页面联动 Agent 时，须预填带技能名、关键路径和上下文的中文提示词并开启新会话。
+- **Agent 集成**：`test-mode` 通过 `cordis.patch.yml` 随 bundle 声明；内置 `skills/` 下 7 个技能与 48 个 TestPilot 工具。页面联动 Agent 时，须预填带技能名、关键路径和上下文的中文提示词并开启新会话。
 - **存储与数据库**：
   - 插件数据存入 DSH `storageDomain`（`testpilot` v22，单条记录存 JSON）。
   - 数据库模块仅做只读查询，支持 PostgreSQL（`pg`）、MySQL（`mysql2`）和 SQLite（调用本机 `sqlite3` CLI）。
@@ -30,7 +30,7 @@
 | `.agents/skills/`                            | 本仓库的 Agent 协作技能（当前含 `test-arena`） |
 | `locale/`                                    | 多语言文案                              |
 | `examples/target/`                           | 演示靶场与示例数据                      |
-| `scripts/`                                   | 构建与冒烟脚本（含 `qa-audit.command`） |
+| `scripts/`                                   | 构建与冒烟脚本（含 `audit-host.command`） |
 | `docs/{product,architecture,adr,reference}/` | 产品、架构、ADR 与参考文档              |
 | `artifacts/`、`dist/`                        | 本地证据截图与构建产物（已 gitignore）  |
 
@@ -51,8 +51,8 @@ pnpm typecheck && pnpm build
 # 2. 自动化测试（可按需跑 test:host / test:smoke / test:web）
 pnpm test
 
-# 3. 启动审计宿主（默认释放 7801 端口，输出带 Token 的访问地址；日志在 /tmp/qa-audit/host-7801.log）
-./scripts/qa-audit.command [自定义端口]
+# 3. 启动审计宿主（默认释放 7801 端口，输出带 Token 的访问地址；日志在 /tmp/tp-audit/host-7801.log）
+./scripts/audit-host.command [自定义端口]
 
 # 4. UI 巡检（涉及样式/布局时，在宿主启动后执行）
 pnpm audit:ui      # 桌面 1600×944 & 移动 402×874(内容区 350px)，出现横向溢出即失败

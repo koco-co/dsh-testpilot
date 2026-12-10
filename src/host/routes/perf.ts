@@ -178,12 +178,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/perf/scenarios') {
+  if (method === 'GET' && path === '/tp/api/perf/scenarios') {
     send(res, 200, { ok: true, items: await perfScenarios() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/perf/scenarios') {
+  if (method === 'POST' && path === '/tp/api/perf/scenarios') {
     const input = perfScenarioCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     try {
@@ -227,7 +227,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const perfMatch = /^\/qa\/api\/perf\/scenarios\/([^/]+)$/.exec(path)
+    const perfMatch = /^\/tp\/api\/perf\/scenarios\/([^/]+)$/.exec(path)
     if (perfMatch) {
       const scenarioId = decodeURIComponent(perfMatch[1])
       const table = tableOf<PerfScenario>('perfscenarios')
@@ -286,7 +286,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const runMatch = /^\/qa\/api\/perf\/scenarios\/([^/]+)\/run$/.exec(path)
+    const runMatch = /^\/tp\/api\/perf\/scenarios\/([^/]+)\/run$/.exec(path)
     if (runMatch && method === 'POST') {
       const scenarioId = decodeURIComponent(runMatch[1])
       const scenario = (await tableOf<PerfScenario>('perfscenarios').get(scenarioId)) ?? null
@@ -371,12 +371,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/perf/datasets') {
+  if (method === 'GET' && path === '/tp/api/perf/datasets') {
     send(res, 200, { ok: true, items: await listPerfDatasets() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/perf/datasets') {
+  if (method === 'POST' && path === '/tp/api/perf/datasets') {
     const input = perfDatasetCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'pdata')
@@ -394,7 +394,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const datasetMatch = /^\/qa\/api\/perf\/datasets\/([^/]+)$/.exec(path)
+    const datasetMatch = /^\/tp\/api\/perf\/datasets\/([^/]+)$/.exec(path)
     if (datasetMatch) {
       const datasetId = decodeURIComponent(datasetMatch[1])
       const table = tableOf<PerfDataset>('perfdatasets')
@@ -439,12 +439,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/perf/plans') {
+  if (method === 'GET' && path === '/tp/api/perf/plans') {
     send(res, 200, { ok: true, items: await listPerfPlans() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/perf/plans') {
+  if (method === 'POST' && path === '/tp/api/perf/plans') {
     const input = perfPlanCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const scenario = (await tableOf<PerfScenario>('perfscenarios').get(input.data.scenarioId)) ?? null
@@ -475,7 +475,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const planMatch = /^\/qa\/api\/perf\/plans\/([^/]+)$/.exec(path)
+    const planMatch = /^\/tp\/api\/perf\/plans\/([^/]+)$/.exec(path)
     if (planMatch) {
       const planId = decodeURIComponent(planMatch[1])
       const table = tableOf<PerfPlan>('perfplans')
@@ -523,7 +523,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const planRunMatch = /^\/qa\/api\/perf\/plans\/([^/]+)\/run$/.exec(path)
+    const planRunMatch = /^\/tp\/api\/perf\/plans\/([^/]+)\/run$/.exec(path)
     if (planRunMatch && method === 'POST') {
       const planId = decodeURIComponent(planRunMatch[1])
       const plan = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
@@ -648,12 +648,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return { expr, rangeSeconds: Math.round(range), stepSeconds: Math.round(step) }
   }
 
-  if (method === 'GET' && path === '/qa/api/perf/collectors') {
+  if (method === 'GET' && path === '/tp/api/perf/collectors') {
     send(res, 200, { ok: true, items: await listPerfCollectors() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/perf/collectors') {
+  if (method === 'POST' && path === '/tp/api/perf/collectors') {
     const input = perfCollectorCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     collectorUrl(input.data.baseUrl)
@@ -674,7 +674,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const collectorMatch = /^\/qa\/api\/perf\/collectors\/([^/]+)(?:\/(query|test))?$/.exec(path)
+    const collectorMatch = /^\/tp\/api\/perf\/collectors\/([^/]+)(?:\/(query|test))?$/.exec(path)
     if (collectorMatch) {
       const collectorId = decodeURIComponent(collectorMatch[1])
       const action = collectorMatch[2] ?? ''
@@ -727,7 +727,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
 
   const baselinesTable = tableOf<import('../../shared/entities.js').PerfBaseline>('perfbaselines')
 
-  if (method === 'GET' && path === '/qa/api/perf/baselines') {
+  if (method === 'GET' && path === '/tp/api/perf/baselines') {
     const scenarioId = url.searchParams.get('scenarioId')?.trim() ?? ''
     const items = (await collect(baselinesTable))
       .filter((b) => !scenarioId || b.scenarioId === scenarioId)
@@ -736,8 +736,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(path)) {
-    const scenarioId = decodeURIComponent(path.slice('/qa/api/perf/scenarios/'.length, -'/baseline'.length))
+  if (method === 'POST' && /^\/tp\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(path)) {
+    const scenarioId = decodeURIComponent(path.slice('/tp/api/perf/scenarios/'.length, -'/baseline'.length))
     const scenario = await tableOf<PerfScenario>('perfscenarios').get(scenarioId)
     if (!scenario) throw new HttpError(404, `压测场景不存在：${scenarioId}`)
     const raw = (await readJson(req)) as Record<string, unknown>
@@ -773,16 +773,16 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && /^\/qa\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(path)) {
-    const scenarioId = decodeURIComponent(path.slice('/qa/api/perf/scenarios/'.length, -'/baseline'.length))
+  if (method === 'DELETE' && /^\/tp\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(path)) {
+    const scenarioId = decodeURIComponent(path.slice('/tp/api/perf/scenarios/'.length, -'/baseline'.length))
     const all = (await collect(baselinesTable)).filter((b) => b.scenarioId === scenarioId)
     for (const b of all) await baselinesTable.delete?.(b.id)
     send(res, 200, { ok: true, deleted: all.length })
     return true
   }
 
-  if (method === 'GET' && /^\/qa\/api\/perf\/runs\/[^/]+\/compare$/.test(path)) {
-    const runId = decodeURIComponent(path.slice('/qa/api/perf/runs/'.length, -'/compare'.length))
+  if (method === 'GET' && /^\/tp\/api\/perf\/runs\/[^/]+\/compare$/.test(path)) {
+    const runId = decodeURIComponent(path.slice('/tp/api/perf/runs/'.length, -'/compare'.length))
     const run = await runs.get(runId)
     if (!run || run.kind !== 'perf' || !run.perf) throw new HttpError(404, `压测运行记录不存在：${runId}`)
     const scenario = run.perf.scenarioId ? await tableOf<PerfScenario>('perfscenarios').get(run.perf.scenarioId) : undefined

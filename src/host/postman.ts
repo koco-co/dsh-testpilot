@@ -4,7 +4,7 @@
  * 仅解析请求定义（method/path/headers/body 字段），不读取 tests/pre-request 脚本；
  * 输出与 OpenAPI 导入相同的 ImportResult 形状，复用接口导入落库逻辑。
  * 数组元素/响应字段无法从 Collection 推断，params 只含 body JSON 字段与路径占位；
- * 请求头保留非敏感项，Authorization / API Key / Cookie 等敏感值替换为 {{QA_TOKEN}} 等占位符。
+ * 请求头保留非敏感项，Authorization / API Key / Cookie 等敏感值替换为 {{TP_TOKEN}} 等占位符。
  */
 
 import type { ImportResult, ImportedFormField, ImportedInterface, ImportedParam } from './openapi.js'
@@ -87,11 +87,11 @@ const SENSITIVE_HEADER_KEYS = new Set(['authorization', 'proxy-authorization', '
 const headerPlaceholder = (key: string, value: string): string => {
   const lower = key.toLowerCase()
   if (lower === 'authorization' || lower === 'proxy-authorization') {
-    return /^basic\b/i.test(value) ? 'Basic {{QA_BASIC_AUTH}}' : 'Bearer {{QA_TOKEN}}'
+    return /^basic\b/i.test(value) ? 'Basic {{TP_BASIC_AUTH}}' : 'Bearer {{TP_TOKEN}}'
   }
-  if (lower === 'cookie') return '{{QA_COOKIE}}'
-  if (lower.includes('api-key') || lower === 'apikey') return '{{QA_API_KEY}}'
-  return '{{QA_TOKEN}}'
+  if (lower === 'cookie') return '{{TP_COOKIE}}'
+  if (lower.includes('api-key') || lower === 'apikey') return '{{TP_API_KEY}}'
+  return '{{TP_TOKEN}}'
 }
 
 /** 保留请求头：跳过停用项，敏感值替换占位符，普通值原样保留（截断超长值）。 */

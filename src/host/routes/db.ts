@@ -218,7 +218,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       hasPassword: Boolean(c.passwordCredentialKey),
     })
 
-    if (method === 'GET' && path === '/qa/api/db/connections') {
+    if (method === 'GET' && path === '/tp/api/db/connections') {
       const envId = (url.searchParams.get('envId') ?? '').trim()
       const kind = (url.searchParams.get('kind') ?? '').trim()
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
@@ -237,7 +237,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     }
 
     // 保存前的连通性检查：不写入存储域；支持 SQLite / MySQL / PostgreSQL。
-    if (method === 'POST' && path === '/qa/api/db/connections/test') {
+    if (method === 'POST' && path === '/tp/api/db/connections/test') {
       const rawBody = (await readJson(req)) as Record<string, unknown>
       const input = dbConnectionCreate.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
@@ -268,7 +268,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       return true
     }
 
-    if (method === 'POST' && path === '/qa/api/db/connections') {
+    if (method === 'POST' && path === '/tp/api/db/connections') {
       const input = dbConnectionCreate.safeParse(await readJson(req))
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
       const kind = input.data.kind ?? 'sqlite'
@@ -316,7 +316,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       return true
     }
 
-    const dbMatch = /^\/qa\/api\/db\/connections\/([^/]+)(?:\/(.*))?$/.exec(path)
+    const dbMatch = /^\/tp\/api\/db\/connections\/([^/]+)(?:\/(.*))?$/.exec(path)
     if (dbMatch) {
       const connection = await requireDbConnection(decodeURIComponent(dbMatch[1]))
       const segments = dbMatch[2] ? dbMatch[2].split('/').map((part) => decodeURIComponent(part)) : []
@@ -383,7 +383,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       throw new HttpError(404, '未知的数据库测试路由')
     }
 
-    if (method === 'POST' && path === '/qa/api/db/query') {
+    if (method === 'POST' && path === '/tp/api/db/query') {
       const input = dbQueryRequest.safeParse(await readJson(req))
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
       const connection = await requireDbConnection(input.data.connectionId)
@@ -406,7 +406,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     if (!connection) throw new HttpError(404, `数据库连接不存在：${connectionId}`)
   }
 
-  if (method === 'GET' && path === '/qa/api/sqlsnippets') {
+  if (method === 'GET' && path === '/tp/api/sqlsnippets') {
     const keyword = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const connectionId = (url.searchParams.get('connectionId') ?? '').trim()
     const all = await collect(sqlSnippets)
@@ -429,7 +429,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/sqlsnippets') {
+  if (method === 'POST' && path === '/tp/api/sqlsnippets') {
     const input = sqlSnippetCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     await assertDbConnectionExists(input.data.connectionId ?? null)
@@ -450,7 +450,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const snippetMatch = /^\/qa\/api\/sqlsnippets\/([^/]+)$/.exec(path)
+    const snippetMatch = /^\/tp\/api\/sqlsnippets\/([^/]+)$/.exec(path)
     if (snippetMatch) {
       const snippetId = decodeURIComponent(snippetMatch[1])
       const existing = (await sqlSnippets.get(snippetId)) ?? null

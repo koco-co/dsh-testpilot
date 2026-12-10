@@ -41,9 +41,9 @@ export function createScenarioDrawers(kit: ClientKit) {
     useRunPolling,
     nowText,
     Badge,
-    QaButton,
-    QaSelect,
-    QaInfoTip,
+    Button,
+    Select,
+    InfoTip,
     ErrorBanner,
     Drawer,
     DrawerSection,
@@ -64,7 +64,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     const key = upper === 'FIX' || upper === 'WAIT' || upper === 'GET' || upper === 'POST' || upper === 'PUT' || upper === 'PATCH' || upper === 'DELETE'
       ? upper.toLowerCase()
       : 'wait'
-    return h('span', { className: `qa-method-pill qa-method-${key}` }, upper)
+    return h('span', { className: `tp-method-pill tp-method-${key}` }, upper)
   }
 
   /** 执行结果：总状态 + 逐节点进度流水（点击单步展开断言、原始请求头/请求体与响应体 JSON）。 */
@@ -98,35 +98,35 @@ export function createScenarioDrawers(kit: ClientKit) {
     }
     const renderHeadersTable = (headers: Record<string, string> | undefined, emptyText: string): JSX.Element => {
       const entries = Object.entries(headers ?? {})
-      if (entries.length === 0) return h('div', { className: 'qa-hint' }, emptyText)
+      if (entries.length === 0) return h('div', { className: 'tp-hint' }, emptyText)
       return h(
         'table',
-        { className: 'qa-table qa-step-kv-table' },
+        { className: 'tp-table tp-step-kv-table' },
         h('thead', null, h('tr', null, h('th', null, 'Header'), h('th', null, '值'))),
         h(
           'tbody',
           null,
-          entries.map(([k, v]) => h('tr', { key: k }, h('td', { className: 'qa-mono' }, k), h('td', { className: 'qa-mono qa-break' }, v))),
+          entries.map(([k, v]) => h('tr', { key: k }, h('td', { className: 'tp-mono' }, k), h('td', { className: 'tp-mono tp-break' }, v))),
         ),
       )
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(
         'div',
-        { className: 'qa-run-summary' },
+        { className: 'tp-run-summary' },
         h(Badge, { status: data.status }),
-        h('span', { className: 'qa-hint' }, '总耗时 ', h('span', { className: 'qa-run-total' }, `${data.ms}ms`)),
-        h('span', { className: 'qa-hint' }, '执行环境 ', h('span', { className: 'qa-mono' }, props.envName || '—')),
-        h('span', { className: 'qa-hint' }, '运行编号 ', h('span', { className: 'qa-mono' }, data.runId)),
+        h('span', { className: 'tp-hint' }, '总耗时 ', h('span', { className: 'tp-run-total' }, `${data.ms}ms`)),
+        h('span', { className: 'tp-hint' }, '执行环境 ', h('span', { className: 'tp-mono' }, props.envName || '—')),
+        h('span', { className: 'tp-hint' }, '运行编号 ', h('span', { className: 'tp-mono' }, data.runId)),
       ),
-      data.error ? h('div', { className: 'qa-error' }, data.error) : null,
+      data.error ? h('div', { className: 'tp-error' }, data.error) : null,
       data.steps.length === 0
         ? h(Empty, { text: '本次执行没有产生节点结果。' })
         : h(
             'div',
-            { className: 'qa-flow' },
+            { className: 'tp-flow' },
             data.steps.map((step, index) => {
               const key = `${step.nodeId}-${index}`
               const open = isOpen(step, index)
@@ -136,20 +136,20 @@ export function createScenarioDrawers(kit: ClientKit) {
               const resBody = formatBodyPreview(step.response?.bodyPreview)
               return h(
                 'div',
-                { key, className: 'qa-flow-item' },
+                { key, className: 'tp-flow-item' },
                 h(
                   'div',
-                  { className: 'qa-flow-rail' },
-                  h('span', { className: `qa-flow-node${step.status === 'passed' ? ' qa-flow-node-pass' : ' qa-flow-node-fail'}` }, step.nodeId),
-                  index === data.steps.length - 1 ? null : h('span', { className: 'qa-flow-connector' }),
+                  { className: 'tp-flow-rail' },
+                  h('span', { className: `tp-flow-node${step.status === 'passed' ? ' tp-flow-node-pass' : ' tp-flow-node-fail'}` }, step.nodeId),
+                  index === data.steps.length - 1 ? null : h('span', { className: 'tp-flow-connector' }),
                 ),
                 h(
                   'div',
-                  { className: 'qa-flow-body' },
+                  { className: 'tp-flow-body' },
                   h(
                     'div',
                     {
-                      className: 'qa-flow-line qa-flow-line-clickable',
+                      className: 'tp-flow-line tp-flow-line-clickable',
                       role: 'button',
                       tabIndex: 0,
                       onClick: () => toggleStep(step, index),
@@ -161,16 +161,16 @@ export function createScenarioDrawers(kit: ClientKit) {
                       },
                     },
                     step.request?.method ? h(MethodPill, { method: step.request.method }) : null,
-                    h('span', { className: 'qa-flow-title' }, step.name || step.nodeId),
-                    h('span', { className: 'qa-hint' }, STEP_KIND_LABEL[step.kind] ?? step.kind),
+                    h('span', { className: 'tp-flow-title' }, step.name || step.nodeId),
+                    h('span', { className: 'tp-hint' }, STEP_KIND_LABEL[step.kind] ?? step.kind),
                     h(Badge, { status: step.status }),
-                    h('span', { className: 'qa-flow-meta' }, '状态码 ', h('span', { className: 'qa-mono' }, step.statusCode == null ? '—' : String(step.statusCode))),
-                    h('span', { className: 'qa-flow-meta' }, '耗时 ', h('span', { className: 'qa-mono' }, `${Math.round(step.ms)}ms`)),
+                    h('span', { className: 'tp-flow-meta' }, '状态码 ', h('span', { className: 'tp-mono' }, step.statusCode == null ? '—' : String(step.statusCode))),
+                    h('span', { className: 'tp-flow-meta' }, '耗时 ', h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`)),
                     h(
                       'button',
                       {
                         type: 'button',
-                        className: 'qa-flow-toggle',
+                        className: 'tp-flow-toggle',
                         onClick: (e: React.MouseEvent) => {
                           e.stopPropagation()
                           toggleStep(step, index)
@@ -182,16 +182,16 @@ export function createScenarioDrawers(kit: ClientKit) {
                   open
                     ? h(
                         'div',
-                        { className: 'qa-flow-detail' },
+                        { className: 'tp-flow-detail' },
                         step.kind === 'request'
                           ? h(
                               'div',
-                              { className: 'qa-step-detail-tabs' },
+                              { className: 'tp-step-detail-tabs' },
                               h(
                                 'button',
                                 {
                                   type: 'button',
-                                  className: `qa-step-detail-tab${activeTab === 'assert' ? ' qa-step-detail-tab-active' : ''}`,
+                                  className: `tp-step-detail-tab${activeTab === 'assert' ? ' tp-step-detail-tab-active' : ''}`,
                                   onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'assert' })),
                                 },
                                 `断言与变量${step.assertions.length > 0 ? ` (${step.assertions.length})` : ''}`,
@@ -200,7 +200,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                                 'button',
                                 {
                                   type: 'button',
-                                  className: `qa-step-detail-tab${activeTab === 'request' ? ' qa-step-detail-tab-active' : ''}`,
+                                  className: `tp-step-detail-tab${activeTab === 'request' ? ' tp-step-detail-tab-active' : ''}`,
                                   onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'request' })),
                                 },
                                 '请求详情',
@@ -209,7 +209,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                                 'button',
                                 {
                                   type: 'button',
-                                  className: `qa-step-detail-tab${activeTab === 'response' ? ' qa-step-detail-tab-active' : ''}`,
+                                  className: `tp-step-detail-tab${activeTab === 'response' ? ' tp-step-detail-tab-active' : ''}`,
                                   onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'response' })),
                                 },
                                 '响应详情',
@@ -220,88 +220,88 @@ export function createScenarioDrawers(kit: ClientKit) {
                           ? h(
                               React.Fragment,
                               null,
-                              step.error ? h('div', { className: 'qa-error' }, step.error) : null,
+                              step.error ? h('div', { className: 'tp-error' }, step.error) : null,
                               step.assertions.length > 0
                                 ? h(
                                     React.Fragment,
                                     null,
-                                    h('div', { className: 'qa-hint' }, `断言（${step.assertions.length}）`),
+                                    h('div', { className: 'tp-hint' }, `断言（${step.assertions.length}）`),
                                     h(AssertionsTable, { items: step.assertions }),
                                   )
-                                : h('div', { className: 'qa-hint' }, '本次节点没有断言。'),
+                                : h('div', { className: 'tp-hint' }, '本次节点没有断言。'),
                               Object.keys(step.extracted ?? {}).length > 0
                                 ? h(
                                     React.Fragment,
                                     null,
-                                    h('div', { className: 'qa-hint' }, '提取变量'),
+                                    h('div', { className: 'tp-hint' }, '提取变量'),
                                     h(
                                       'dl',
-                                      { className: 'qa-kv' },
-                                      Object.entries(step.extracted ?? {}).map(([k, v]) => h(Kv, { key: k, label: k }, h('span', { className: 'qa-mono' }, String(v)))),
+                                      { className: 'tp-kv' },
+                                      Object.entries(step.extracted ?? {}).map(([k, v]) => h(Kv, { key: k, label: k }, h('span', { className: 'tp-mono' }, String(v)))),
                                     ),
                                   )
                                 : null,
                             )
                           : activeTab === 'request'
                             ? !hasHttpDetail || !step.request
-                              ? h('div', { className: 'qa-hint' }, '该历史执行记录未采集原始请求明细，重新执行节点流后即可查看。')
+                              ? h('div', { className: 'tp-hint' }, '该历史执行记录未采集原始请求明细，重新执行节点流后即可查看。')
                               : h(
                                   'div',
-                                  { className: 'qa-step-http-panel' },
+                                  { className: 'tp-step-http-panel' },
                                   h(
                                     'div',
-                                    { className: 'qa-step-url-bar' },
+                                    { className: 'tp-step-url-bar' },
                                     h(MethodPill, { method: step.request.method }),
-                                    h('span', { className: 'qa-mono qa-break' }, step.request.url),
+                                    h('span', { className: 'tp-mono tp-break' }, step.request.url),
                                   ),
-                                  h('div', { className: 'qa-step-subhead' }, '请求头（Headers）'),
+                                  h('div', { className: 'tp-step-subhead' }, '请求头（Headers）'),
                                   renderHeadersTable(step.request.headers, '无自定义请求头。'),
                                   h(
                                     'div',
-                                    { className: 'qa-step-subhead-row' },
-                                    h('span', { className: 'qa-step-subhead' }, `请求体${reqBody.isJson ? '（JSON）' : ''}`),
+                                    { className: 'tp-step-subhead-row' },
+                                    h('span', { className: 'tp-step-subhead' }, `请求体${reqBody.isJson ? '（JSON）' : ''}`),
                                     reqBody.text
                                       ? h(
                                           'button',
-                                          { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => copyText(`req-${key}`, reqBody.text) },
+                                          { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => copyText(`req-${key}`, reqBody.text) },
                                           copiedKey === `req-${key}` ? '已复制' : '复制',
                                         )
                                       : null,
                                   ),
                                   reqBody.text
-                                    ? h('pre', { className: 'qa-code qa-step-pre' }, reqBody.text)
-                                    : h('div', { className: 'qa-hint' }, '（无请求体）'),
+                                    ? h('pre', { className: 'tp-code tp-step-pre' }, reqBody.text)
+                                    : h('div', { className: 'tp-hint' }, '（无请求体）'),
                                 )
                             : !hasHttpDetail || !step.response
-                              ? h('div', { className: 'qa-hint' }, '该历史执行记录未采集原始响应明细，重新执行节点流后即可查看。')
+                              ? h('div', { className: 'tp-hint' }, '该历史执行记录未采集原始响应明细，重新执行节点流后即可查看。')
                               : h(
                                   'div',
-                                  { className: 'qa-step-http-panel' },
+                                  { className: 'tp-step-http-panel' },
                                   h(
                                     'div',
-                                    { className: 'qa-step-url-bar' },
-                                    h('span', { className: 'qa-hint' }, 'HTTP 状态码'),
-                                    h('span', { className: 'qa-mono' }, step.response.status == null ? '—' : String(step.response.status)),
-                                    h('span', { className: 'qa-hint' }, '耗时'),
-                                    h('span', { className: 'qa-mono' }, `${Math.round(step.ms)}ms`),
+                                    { className: 'tp-step-url-bar' },
+                                    h('span', { className: 'tp-hint' }, 'HTTP 状态码'),
+                                    h('span', { className: 'tp-mono' }, step.response.status == null ? '—' : String(step.response.status)),
+                                    h('span', { className: 'tp-hint' }, '耗时'),
+                                    h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`),
                                   ),
-                                  h('div', { className: 'qa-step-subhead' }, '响应头（Headers）'),
+                                  h('div', { className: 'tp-step-subhead' }, '响应头（Headers）'),
                                   renderHeadersTable(step.response.headers, '无响应头记录。'),
                                   h(
                                     'div',
-                                    { className: 'qa-step-subhead-row' },
-                                    h('span', { className: 'qa-step-subhead' }, `响应体${resBody.isJson ? '（JSON）' : ''}`),
+                                    { className: 'tp-step-subhead-row' },
+                                    h('span', { className: 'tp-step-subhead' }, `响应体${resBody.isJson ? '（JSON）' : ''}`),
                                     resBody.text
                                       ? h(
                                           'button',
-                                          { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => copyText(`res-${key}`, resBody.text) },
+                                          { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => copyText(`res-${key}`, resBody.text) },
                                           copiedKey === `res-${key}` ? '已复制' : resBody.isJson ? '复制 JSON' : '复制',
                                         )
                                       : null,
                                   ),
                                   resBody.text
-                                    ? h('pre', { className: 'qa-code qa-step-pre' }, resBody.text)
-                                    : h('div', { className: 'qa-hint' }, '（空响应体）'),
+                                    ? h('pre', { className: 'tp-code tp-step-pre' }, resBody.text)
+                                    : h('div', { className: 'tp-hint' }, '（空响应体）'),
                                 ),
                       )
                     : null,
@@ -313,15 +313,15 @@ export function createScenarioDrawers(kit: ClientKit) {
         ? h(
             'div',
             null,
-            h('div', { className: 'qa-hint' }, '提取变量'),
+            h('div', { className: 'tp-hint' }, '提取变量'),
             h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '变量'), h('th', null, '值'))),
               h(
                 'tbody',
                 null,
-                extracted.map(([key, value]) => h('tr', { key }, h('td', { className: 'qa-mono' }, key), h('td', { className: 'qa-mono qa-break' }, value))),
+                extracted.map(([key, value]) => h('tr', { key }, h('td', { className: 'tp-mono' }, key), h('td', { className: 'tp-mono tp-break' }, value))),
               ),
             ),
           )
@@ -340,12 +340,12 @@ export function createScenarioDrawers(kit: ClientKit) {
     const openRun = items.find((run) => run.id === openId) ?? null
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       items.length === 0
-        ? h('div', { className: 'qa-hint' }, '还没有执行记录。')
+        ? h('div', { className: 'tp-hint' }, '还没有执行记录。')
         : h(
             'table',
-            { className: 'qa-table' },
+            { className: 'tp-table' },
             h('thead', null, h('tr', null, h('th', null, '节点流'), h('th', null, '运行'), h('th', null, '状态'), h('th', null, '时间'), h('th', null, '操作'))),
             h(
               'tbody',
@@ -354,14 +354,14 @@ export function createScenarioDrawers(kit: ClientKit) {
                 h(
                   'tr',
                   { key: run.id },
-                  h('td', { className: 'qa-mono' }, props.scenarioId),
-                  h('td', { className: 'qa-mono' }, run.id),
+                  h('td', { className: 'tp-mono' }, props.scenarioId),
+                  h('td', { className: 'tp-mono' }, run.id),
                   h('td', null, h(Badge, { status: run.status })),
-                  h('td', { className: 'qa-hint' }, nowText(run.startedAt)),
+                  h('td', { className: 'tp-hint' }, nowText(run.startedAt)),
                   h(
                     'td',
                     null,
-                    h('button', { className: 'qa-btn', onClick: () => setOpenId(openId === run.id ? null : run.id) }, openId === run.id ? '收起' : '查看'),
+                    h('button', { className: 'tp-btn', onClick: () => setOpenId(openId === run.id ? null : run.id) }, openId === run.id ? '收起' : '查看'),
                   ),
                 ),
               ),
@@ -379,7 +379,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     /** 后台执行 202 返回后把新 run 交给页面运行列表并关闭抽屉。 */
     onAsyncStarted: (run: ScenarioRunRecord) => void
   }): JSX.Element {
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [environmentId, setEnvironmentId] = useState('')
     const [background, setBackground] = useState(false)
     const [stopAfterStep, setStopAfterStep] = useState('')
@@ -421,7 +421,7 @@ export function createScenarioDrawers(kit: ClientKit) {
           return
         }
         const stopIdx = stopAfterStep === '' ? undefined : Number(stopAfterStep)
-        const data = await call(`/qa/api/scenarios/${props.scenario.id}/execute${background ? '?async=1' : ''}`, {
+        const data = await call(`/tp/api/scenarios/${props.scenario.id}/execute${background ? '?async=1' : ''}`, {
           method: 'POST',
           body: JSON.stringify({
             environmentId,
@@ -462,15 +462,15 @@ export function createScenarioDrawers(kit: ClientKit) {
       h(
         DrawerSection,
         { title: '执行' },
-        envList.length === 0 ? h('div', { className: 'qa-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
+        envList.length === 0 ? h('div', { className: 'tp-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
         h(
           'div',
-          { className: 'qa-row', style: { alignItems: 'flex-end' } },
+          { className: 'tp-row', style: { alignItems: 'flex-end' } },
           h(
             Field,
             { label: '执行环境' },
             h(
-              QaSelect,
+              Select,
               { value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '执行环境' },
               h('option', { value: '' }, '选择执行环境…'),
               envList.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
@@ -480,7 +480,7 @@ export function createScenarioDrawers(kit: ClientKit) {
             Field,
             { label: '执行范围（可选断点）' },
             h(
-              QaSelect,
+              Select,
               {
                 value: stopAfterStep,
                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStopAfterStep(event.target.value),
@@ -494,13 +494,13 @@ export function createScenarioDrawers(kit: ClientKit) {
           ),
           h(
             'button',
-            { className: 'qa-btn qa-btn-primary', disabled: busy || !environmentId, onClick: () => { void execute() } },
+            { className: 'tp-btn tp-btn-primary', disabled: busy || !environmentId, onClick: () => { void execute() } },
             busy ? (background ? '启动中…' : '执行中…') : background ? '后台执行' : outcome ? '再次执行' : '执行',
           ),
         ),
         h(
           'label',
-          { className: 'qa-check' },
+          { className: 'tp-check' },
           h('input', {
             type: 'checkbox',
             checked: background,
@@ -514,8 +514,8 @@ export function createScenarioDrawers(kit: ClientKit) {
           { label: '数据行（JSON 数组，可选；可导入 CSV）' },
           h(
             'div',
-            { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-            h('span', { className: 'qa-hint' }, 'CSV 第一行是表头，每行转成一组 variables；name 取同名列，没有则按行号命名。'),
+            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+            h('span', { className: 'tp-hint' }, 'CSV 第一行是表头，每行转成一组 variables；name 取同名列，没有则按行号命名。'),
             h(CsvImportButton, {
               onRows: (rows: Array<Record<string, string>>) => {
                 setDataRowsText(
@@ -540,11 +540,11 @@ export function createScenarioDrawers(kit: ClientKit) {
             },
           }),
         ),
-        h('div', { className: 'qa-hint' }, '填写数据行后逐行执行节点流（同一环境，变量在每行内覆盖）；数据行模式下不可后台执行。'),
-        h('div', { className: 'qa-hint' }, `${props.scenario.steps.length} 个步骤按顺序执行，遇到失败停止；变量以 {{name}} 替换。`),
+        h('div', { className: 'tp-hint' }, '填写数据行后逐行执行节点流（同一环境，变量在每行内覆盖）；数据行模式下不可后台执行。'),
+        h('div', { className: 'tp-hint' }, `${props.scenario.steps.length} 个步骤按顺序执行，遇到失败停止；变量以 {{name}} 替换。`),
         background
-          ? h('div', { className: 'qa-hint' }, '勾选后立即返回页面，运行在后台排队/执行；可在节点流页「后台执行」中查看状态或取消。')
-          : h('div', { className: 'qa-hint' }, '不勾选为同步执行：需要停留在此抽屉等待结果。'),
+          ? h('div', { className: 'tp-hint' }, '勾选后立即返回页面，运行在后台排队/执行；可在节点流页「后台执行」中查看状态或取消。')
+          : h('div', { className: 'tp-hint' }, '不勾选为同步执行：需要停留在此抽屉等待结果。'),
       ),
       outcome ? h(DrawerSection, { title: '执行结果' }, h(ScenarioResultView, { data: runToResultData(outcome), envName: envName(outcome.environmentId) })) : null,
       rowOutcome
@@ -553,7 +553,7 @@ export function createScenarioDrawers(kit: ClientKit) {
             { title: `数据行执行结果（${rowOutcome.summary.passed}/${rowOutcome.summary.total} 通过）` },
             h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '序号'), h('th', null, '数据名'), h('th', null, '运行'), h('th', null, '状态'), h('th', null, '耗时'))),
               h(
                 'tbody',
@@ -564,7 +564,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                     { key: String(row.runId) },
                     h('td', null, String(row.index)),
                     h('td', null, String(row.name ?? '—')),
-                    h('td', { className: 'qa-mono' }, String(row.runId)),
+                    h('td', { className: 'tp-mono' }, String(row.runId)),
                     h('td', null, h(Badge, { status: String(row.status) })),
                     h('td', null, `${Number(row.ms ?? 0)}ms`),
                   ),
@@ -610,13 +610,13 @@ export function createScenarioDrawers(kit: ClientKit) {
   /** 节点流编排抽屉：基本信息 + 步骤编排 + 执行 + 执行结果 + 历史执行。 */
   function ScenarioEditor(props: { scenarioId: string | null; onClose: () => void; onChanged: () => void }): JSX.Element {
     const detail = useLoad<{ item: ScenarioRecord } | null>(
-      () => (props.scenarioId ? call(`/qa/api/scenarios/${props.scenarioId}`) : Promise.resolve(null)),
+      () => (props.scenarioId ? call(`/tp/api/scenarios/${props.scenarioId}`) : Promise.resolve(null)),
       [props.scenarioId],
     )
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
-    const runs = useLoad<{ items: ScenarioRunRecord[] }>(() => call('/qa/api/runs?kind=scenario&limit=100'), [])
-    const apis = useLoad<{ items: ApiItem[] }>(() => call('/qa/api/interfaces'), [])
-    const fixtures = useLoad<{ items: FixtureItem[] }>(() => call('/qa/api/fixtures'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const runs = useLoad<{ items: ScenarioRunRecord[] }>(() => call('/tp/api/runs?kind=scenario&limit=100'), [])
+    const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
+    const fixtures = useLoad<{ items: FixtureItem[] }>(() => call('/tp/api/fixtures'), [])
     const [current, setCurrent] = useState<ScenarioRecord | null>(null)
     const [initialized, setInitialized] = useState<string | null>(null)
     const [name, setName] = useState('')
@@ -650,7 +650,7 @@ export function createScenarioDrawers(kit: ClientKit) {
 
     const testStepScript = async (idx: number, phase: 'pre' | 'post', code: string): Promise<void> => {
       try {
-        const res = await call('/qa/api/scenarios/test-script', {
+        const res = await call('/tp/api/scenarios/test-script', {
           method: 'POST',
           body: JSON.stringify({ phase, script: code }),
         })
@@ -789,8 +789,8 @@ export function createScenarioDrawers(kit: ClientKit) {
           steps: steps.map(stepDraftPayload),
         })
         const data = current
-          ? await call(`/qa/api/scenarios/${current.id}`, { method: 'PATCH', body: payload })
-          : await call('/qa/api/scenarios', { method: 'POST', body: payload })
+          ? await call(`/tp/api/scenarios/${current.id}`, { method: 'PATCH', body: payload })
+          : await call('/tp/api/scenarios', { method: 'POST', body: payload })
         const item = data.item as ScenarioRecord
         setCurrent(item)
         setInitialized(item.id)
@@ -809,7 +809,7 @@ export function createScenarioDrawers(kit: ClientKit) {
       setConfirming(true)
       setError(null)
       try {
-        const data = await call(`/qa/api/scenarios/${current.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        const data = await call(`/tp/api/scenarios/${current.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         setCurrent(data.item as ScenarioRecord)
         setMessage('已确认')
         props.onChanged()
@@ -825,7 +825,7 @@ export function createScenarioDrawers(kit: ClientKit) {
       setRunning(true)
       setError(null)
       try {
-        const data = await call(`/qa/api/scenarios/${current.id}/execute`, {
+        const data = await call(`/tp/api/scenarios/${current.id}/execute`, {
           method: 'POST',
           body: JSON.stringify({ environmentId }),
         })
@@ -857,7 +857,7 @@ export function createScenarioDrawers(kit: ClientKit) {
       current && current.status === 'draft'
         ? h(
             'button',
-            { className: 'qa-btn qa-btn-primary', disabled: confirming || dirty || busy, onClick: () => { void confirmScenario() } },
+            { className: 'tp-btn tp-btn-primary', disabled: confirming || dirty || busy, onClick: () => { void confirmScenario() } },
             confirming ? '确认中…' : '确认',
           )
         : null,
@@ -873,7 +873,7 @@ export function createScenarioDrawers(kit: ClientKit) {
         onClose: props.onClose,
       },
       h(ErrorBanner, { error: detail.error ?? envs.error ?? runs.error ?? apis.error ?? error ?? null }),
-      message ? h('div', { className: 'qa-hint' }, message) : null,
+      message ? h('div', { className: 'tp-hint' }, message) : null,
       props.scenarioId && !current
         ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到节点流。' })
         : h(
@@ -881,20 +881,20 @@ export function createScenarioDrawers(kit: ClientKit) {
             null,
             h(
               'div',
-              { className: 'qa-tabs', role: 'tablist', style: { marginBottom: 4 } },
+              { className: 'tp-tabs', role: 'tablist', style: { marginBottom: 4 } },
               h(
                 'button',
-                { type: 'button', role: 'tab', 'aria-selected': editorTab === 'config', className: `qa-tab${editorTab === 'config' ? ' qa-tab-active' : ''}`, onClick: () => setEditorTab('config') },
+                { type: 'button', role: 'tab', 'aria-selected': editorTab === 'config', className: `tp-tab${editorTab === 'config' ? ' tp-tab-active' : ''}`, onClick: () => setEditorTab('config') },
                 '用例配置',
               ),
               h(
                 'button',
-                { type: 'button', role: 'tab', 'aria-selected': editorTab === 'flow', className: `qa-tab${editorTab === 'flow' ? ' qa-tab-active' : ''}`, onClick: () => setEditorTab('flow') },
+                { type: 'button', role: 'tab', 'aria-selected': editorTab === 'flow', className: `tp-tab${editorTab === 'flow' ? ' tp-tab-active' : ''}`, onClick: () => setEditorTab('flow') },
                 `节点流（${steps.length}）`,
               ),
               h(
                 'button',
-                { type: 'button', role: 'tab', 'aria-selected': editorTab === 'runs', className: `qa-tab${editorTab === 'runs' ? ' qa-tab-active' : ''}`, onClick: () => setEditorTab('runs') },
+                { type: 'button', role: 'tab', 'aria-selected': editorTab === 'runs', className: `tp-tab${editorTab === 'runs' ? ' tp-tab-active' : ''}`, onClick: () => setEditorTab('runs') },
                 `运行记录（${historyRuns.length}）`,
               ),
             ),
@@ -906,13 +906,13 @@ export function createScenarioDrawers(kit: ClientKit) {
                     Field,
                     { label: '名称' },
                     h('input', {
-                      className: `qa-input${nameError ? ' qa-input-err' : ''}`,
+                      className: `tp-input${nameError ? ' tp-input-err' : ''}`,
                       value: name,
                       maxLength: 120,
                       onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); if (nameError) setNameError('') },
                       placeholder: '例如：登录后修改收货地址',
                     }),
-                    nameError ? h('div', { className: 'qa-field-err' }, nameError) : null,
+                    nameError ? h('div', { className: 'tp-field-err' }, nameError) : null,
                   ),
                   h(
                     Field,
@@ -923,7 +923,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                     Field,
                     { label: '测试夹具（可选）' },
                     h(
-                      QaSelect,
+                      Select,
                       { value: fixtureId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFixtureId(event.target.value), 'aria-label': '测试夹具' },
                       h('option', { value: '' }, '不使用夹具'),
                       fixtureItems.map((fixture) => h('option', { key: fixture.id, value: fixture.id }, `${fixture.id} ${fixture.name}`)),
@@ -939,15 +939,15 @@ export function createScenarioDrawers(kit: ClientKit) {
                     ? h(
                         DrawerSection,
                         { title: '快速调试' },
-                        envItems.length === 0 ? h('div', { className: 'qa-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
+                        envItems.length === 0 ? h('div', { className: 'tp-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
                         h(
                           'div',
-                          { className: 'qa-row', style: { alignItems: 'flex-end' } },
+                          { className: 'tp-row', style: { alignItems: 'flex-end' } },
                           h(
                             Field,
                             { label: '执行环境' },
                             h(
-                              QaSelect,
+                              Select,
                               { value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '执行环境' },
                               h('option', { value: '' }, '选择执行环境…'),
                               envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
@@ -955,13 +955,13 @@ export function createScenarioDrawers(kit: ClientKit) {
                           ),
                           h(
                             'button',
-                            { type: 'button', className: 'qa-btn qa-btn-primary', disabled: running || !environmentId || dirty, onClick: () => { void execute() } },
+                            { type: 'button', className: 'tp-btn tp-btn-primary', disabled: running || !environmentId || dirty, onClick: () => { void execute() } },
                             running ? '执行中…' : outcome ? '再次执行' : '运行节点流',
                           ),
                         ),
                         dirty
-                          ? h('div', { className: 'qa-hint' }, '检测到未保存修改，请先点击底部「保存」后再执行。')
-                          : h('div', { className: 'qa-hint' }, '按节点顺序串行执行，失败即停，变量以 {{name}} 自动传递。'),
+                          ? h('div', { className: 'tp-hint' }, '检测到未保存修改，请先点击底部「保存」后再执行。')
+                          : h('div', { className: 'tp-hint' }, '按节点顺序串行执行，失败即停，变量以 {{name}} 自动传递。'),
                       )
                     : null,
                   h(
@@ -973,24 +973,24 @@ export function createScenarioDrawers(kit: ClientKit) {
                           null,
                           h(
                             'div',
-                            { className: 'qa-fixture-card' },
+                            { className: 'tp-fixture-card' },
                             h(
                               'div',
-                              { className: 'qa-row', style: { alignItems: 'center', gap: 8 } },
+                              { className: 'tp-row', style: { alignItems: 'center', gap: 8 } },
                               h(MethodPill, { method: 'FIX' }),
                               h('strong', { style: { fontSize: 13 } }, `${activeFixture.id} ${activeFixture.name}`),
-                              h('span', { className: 'qa-hint' }, `前置夹具（${Array.isArray(activeFixture.steps) ? activeFixture.steps.length : 0} 步）`),
+                              h('span', { className: 'tp-hint' }, `前置夹具（${Array.isArray(activeFixture.steps) ? activeFixture.steps.length : 0} 步）`),
                             ),
-                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => setEditorTab('config') }, '切换夹具'),
+                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditorTab('config') }, '切换夹具'),
                           ),
-                          steps.length > 0 ? h('div', { className: 'qa-flow-connector' }, '↓') : null,
+                          steps.length > 0 ? h('div', { className: 'tp-flow-connector' }, '↓') : null,
                         )
                       : null,
                     steps.length === 0
-                      ? h('div', { className: 'qa-hint' }, '还没有步骤，点击「添加步骤」开始编排。')
+                      ? h('div', { className: 'tp-hint' }, '还没有步骤，点击「添加步骤」开始编排。')
                       : h(
                           'div',
-                          { className: 'qa-stack', style: { gap: 0 } },
+                          { className: 'tp-stack', style: { gap: 0 } },
                           steps.map((step, index) => {
                             const boundApi = step.kind === 'request' && step.interfaceId ? apiMap.get(step.interfaceId) : null
                             return h(
@@ -998,17 +998,17 @@ export function createScenarioDrawers(kit: ClientKit) {
                               { key: index },
                               h(
                                 'div',
-                                { className: 'qa-step-editor' },
+                                { className: 'tp-step-editor' },
                                 h(
                                   'div',
-                                  { className: 'qa-step-editor-head' },
-                                  h('span', { className: 'qa-flow-node' }, `N${index + 1}`),
+                                  { className: 'tp-step-editor-head' },
+                                  h('span', { className: 'tp-flow-node' }, `N${index + 1}`),
                                   h(MethodPill, { method: step.kind === 'wait' ? 'WAIT' : boundApi?.method ?? 'REQ' }),
                                   boundApi
-                                    ? h('span', { className: 'qa-mono qa-hint qa-ellipsis', style: { maxWidth: 200 }, title: boundApi.path }, boundApi.path)
+                                    ? h('span', { className: 'tp-mono tp-hint tp-ellipsis', style: { maxWidth: 200 }, title: boundApi.path }, boundApi.path)
                                     : null,
                                   h(
-                                    QaSelect,
+                                    Select,
                                     {
                                       value: step.kind,
                                       onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
@@ -1020,22 +1020,22 @@ export function createScenarioDrawers(kit: ClientKit) {
                                   ),
                                   h(
                                     'div',
-                                    { className: 'qa-flow-actions' },
-                                    h('button', { type: 'button', className: 'qa-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: () => duplicateStep(index) }, '复制'),
-                                    h('button', { type: 'button', className: 'qa-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
-                                    h('button', { type: 'button', className: 'qa-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
-                                    h('button', { type: 'button', className: 'qa-btn', onClick: () => removeStep(index) }, '删除'),
+                                    { className: 'tp-flow-actions' },
+                                    h('button', { type: 'button', className: 'tp-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: () => duplicateStep(index) }, '复制'),
+                                    h('button', { type: 'button', className: 'tp-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
+                                    h('button', { type: 'button', className: 'tp-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
+                                    h('button', { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) }, '删除'),
                                   ),
                                 ),
                                 step.kind === 'request'
                                   ? h(
                                       'div',
-                                      { className: 'qa-step-grid' },
+                                      { className: 'tp-step-grid' },
                                       h(
                                         Field,
                                         { label: '接口' },
                                         h(
-                                          QaSelect,
+                                          Select,
                                           {
                                             value: step.interfaceId,
                                             onChange: (event: React.ChangeEvent<HTMLSelectElement>) => updateStep(index, { interfaceId: event.target.value }),
@@ -1083,12 +1083,12 @@ export function createScenarioDrawers(kit: ClientKit) {
                                       }),
                                       h(
                                         'div',
-                                        { className: 'qa-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
+                                        { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
                                         h(
                                           'button',
                                           {
                                             type: 'button',
-                                            className: 'qa-btn qa-btn-sm',
+                                            className: 'tp-btn tp-btn-sm',
                                             disabled: !boundApi?.body?.trim(),
                                             onClick: () => updateStep(index, { body: boundApi?.body ?? '' }),
                                           },
@@ -1098,7 +1098,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                                           'button',
                                           {
                                             type: 'button',
-                                            className: 'qa-btn qa-btn-sm',
+                                            className: 'tp-btn tp-btn-sm',
                                             disabled: !step.body,
                                             onClick: () => updateStep(index, { body: '' }),
                                           },
@@ -1106,7 +1106,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                                         ),
                                         h(
                                           'span',
-                                          { className: 'qa-hint' },
+                                          { className: 'tp-hint' },
                                           boundApi?.body?.trim()
                                             ? '载入后可在本步骤单独修改，不影响接口定义。'
                                             : '接口定义暂无请求体，可直接填写本步骤覆盖。',
@@ -1129,12 +1129,12 @@ export function createScenarioDrawers(kit: ClientKit) {
                                       }),
                                       h(
                                         'div',
-                                        { className: 'qa-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
+                                        { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
                                         h(
                                           'button',
                                           {
                                             type: 'button',
-                                            className: 'qa-btn qa-btn-sm',
+                                            className: 'tp-btn tp-btn-sm',
                                             disabled: !boundApi,
                                             onClick: () =>
                                               updateStep(index, {
@@ -1144,27 +1144,27 @@ export function createScenarioDrawers(kit: ClientKit) {
                                           },
                                           '同步接口断言',
                                         ),
-                                        h('span', { className: 'qa-hint' }, '覆盖本步骤当前配置，保存后对本步骤生效。'),
+                                        h('span', { className: 'tp-hint' }, '覆盖本步骤当前配置，保存后对本步骤生效。'),
                                       ),
                                       h(
                                         'details',
                                         { style: { marginTop: 10 } },
-                                        h('summary', { className: 'qa-hint', style: { cursor: 'pointer', fontWeight: 500 } }, '前置 / 后置 JS 脚本（签名、令牌注入、清理）'),
+                                        h('summary', { className: 'tp-hint', style: { cursor: 'pointer', fontWeight: 500 } }, '前置 / 后置 JS 脚本（签名、令牌注入、清理）'),
                                         h(
                                           'div',
-                                          { className: 'qa-stack', style: { marginTop: 8 } },
+                                          { className: 'tp-stack', style: { marginTop: 8 } },
                                           h(
                                             'div',
-                                            { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } },
-                                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.hmac.code }) }, '插入 HMAC 签名模板'),
-                                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.bearer.code }) }, '插入 Bearer 注入模板'),
-                                            h('button', { type: 'button', className: 'qa-btn qa-btn-sm', onClick: () => updateStep(index, { postScript: SCRIPT_TEMPLATES.cleanup.code, postScriptAlways: true }) }, '插入数据清理模板'),
+                                            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.hmac.code }) }, '插入 HMAC 签名模板'),
+                                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.bearer.code }) }, '插入 Bearer 注入模板'),
+                                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => updateStep(index, { postScript: SCRIPT_TEMPLATES.cleanup.code, postScriptAlways: true }) }, '插入数据清理模板'),
                                           ),
                                           h(
                                             Field,
                                             { label: '前置脚本（preScript，可改写 request.headers/body 与 variables）' },
                                             h('textarea', {
-                                              className: 'qa-mono',
+                                              className: 'tp-mono',
                                               rows: 3,
                                               value: step.preScript ?? '',
                                               placeholder: "例如：request.headers['X-Trace'] = String(Date.now());",
@@ -1175,7 +1175,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                                             Field,
                                             { label: '后置脚本（postScript，可读取 response.status/body 与写 variables）' },
                                             h('textarea', {
-                                              className: 'qa-mono',
+                                              className: 'tp-mono',
                                               rows: 3,
                                               value: step.postScript ?? '',
                                               placeholder: "例如：console.log('status=', response.status);",
@@ -1184,28 +1184,28 @@ export function createScenarioDrawers(kit: ClientKit) {
                                           ),
                                           h(
                                             'div',
-                                            { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
                                             h(
                                               'label',
-                                              { className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                                              { className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
                                               h('input', {
                                                 type: 'checkbox',
                                                 checked: Boolean(step.postScriptAlways),
                                                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { postScriptAlways: e.target.checked }),
                                               }),
-                                              h('span', { className: 'qa-hint' }, '请求失败也执行后置脚本'),
+                                              h('span', { className: 'tp-hint' }, '请求失败也执行后置脚本'),
                                             ),
                                             h(
                                               'div',
-                                              { className: 'qa-row', style: { gap: 6 } },
-                                              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: !(step.preScript ?? '').trim(), onClick: () => { void testStepScript(index, 'pre', step.preScript ?? '') } }, '试跑前置'),
-                                              h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: !(step.postScript ?? '').trim(), onClick: () => { void testStepScript(index, 'post', step.postScript ?? '') } }, '试跑后置'),
+                                              { className: 'tp-row', style: { gap: 6 } },
+                                              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !(step.preScript ?? '').trim(), onClick: () => { void testStepScript(index, 'pre', step.preScript ?? '') } }, '试跑前置'),
+                                              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !(step.postScript ?? '').trim(), onClick: () => { void testStepScript(index, 'post', step.postScript ?? '') } }, '试跑后置'),
                                             ),
                                           ),
                                           scriptTestOut[index]
                                             ? h(
                                                 'div',
-                                                { className: scriptTestOut[index].ok ? 'qa-hint' : 'qa-field-err' },
+                                                { className: scriptTestOut[index].ok ? 'tp-hint' : 'tp-field-err' },
                                                 scriptTestOut[index].ok
                                                   ? `试跑通过；日志：${scriptTestOut[index].logs.join(' | ') || '（无输出）'}`
                                                   : `试跑失败：${scriptTestOut[index].error ?? '未知错误'}`,
@@ -1216,22 +1216,22 @@ export function createScenarioDrawers(kit: ClientKit) {
                                     )
                                   : null,
                                 step.kind === 'request' && apiItems.length === 0
-                                  ? h('div', { className: 'qa-hint' }, '还没有接口，先去「接口资产 → 接口管理」导入或登记接口。')
+                                  ? h('div', { className: 'tp-hint' }, '还没有接口，先去「接口资产 → 接口管理」导入或登记接口。')
                                   : null,
                               ),
-                              index < steps.length - 1 ? h('div', { className: 'qa-flow-connector' }, '↓') : null,
+                              index < steps.length - 1 ? h('div', { className: 'tp-flow-connector' }, '↓') : null,
                             )
                           }),
                         ),
                     h(
                       'div',
-                      { className: 'qa-row', style: { marginTop: 10 } },
+                      { className: 'tp-row', style: { marginTop: 10 } },
                       h(
                         'button',
-                        { type: 'button', className: 'qa-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: addStep },
+                        { type: 'button', className: 'tp-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: addStep },
                         '添加步骤',
                       ),
-                      h('span', { className: 'qa-hint' }, `步骤按 N1、N2… 顺序串行执行（最多 ${MAX_SCENARIO_STEPS} 个）。`),
+                      h('span', { className: 'tp-hint' }, `步骤按 N1、N2… 顺序串行执行（最多 ${MAX_SCENARIO_STEPS} 个）。`),
                     ),
                   ),
                   outcome
@@ -1254,9 +1254,9 @@ export function createScenarioDrawers(kit: ClientKit) {
           ),
       h(
         'div',
-        { className: 'qa-form-actions' },
-        h('button', { type: 'button', className: 'qa-btn', onClick: props.onClose }, '取消'),
-        h('button', { type: 'button', className: 'qa-btn qa-btn-primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存'),
+        { className: 'tp-form-actions' },
+        h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '取消'),
+        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存'),
       ),
     )
   }

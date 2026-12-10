@@ -15,8 +15,8 @@ import { apply } from '../dist/host/index.js'
 
 const targetPort = 4193
 const targetBase = `http://127.0.0.1:${targetPort}`
-const artifactsDir = join(tmpdir(), `dsh-qa-web-smoke-${process.pid}`)
-process.env.QA_ARTIFACTS_DIR = artifactsDir
+const artifactsDir = join(tmpdir(), `dsh-tp-web-smoke-${process.pid}`)
+process.env.TP_ARTIFACTS_DIR = artifactsDir
 
 const expect = (condition, message) => {
   if (!condition) throw new Error(message)
@@ -111,18 +111,18 @@ try {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const port = server.address().port
   base = `http://127.0.0.1:${port}`
-  const boot = await fetch(`${base}/qa/api/bootstrap`).then((r) => r.json())
+  const boot = await fetch(`${base}/tp/api/bootstrap`).then((r) => r.json())
   const token = boot.token
   const api = async (path, init = {}) => {
     const res = await fetch(`${base}${path}`, {
       ...init,
-      headers: { 'content-type': 'application/json', ...(init.headers ?? {}), 'x-qa-token': token },
+      headers: { 'content-type': 'application/json', ...(init.headers ?? {}), 'x-tp-token': token },
     })
     return { status: res.status, body: await res.json() }
   }
 
   /* ---------- 通过脚本 ---------- */
-  const okScript = await api('/qa/api/webscripts', {
+  const okScript = await api('/tp/api/webscripts', {
     method: 'POST',
     body: JSON.stringify({
       name: '靶场健康检查',
@@ -140,7 +140,7 @@ try {
     }),
   })
   expect(okScript.status === 201, `脚本创建失败：${JSON.stringify(okScript.body)}`)
-  const okRun = await api(`/qa/api/webscripts/${okScript.body.item.id}/execute`, {
+  const okRun = await api(`/tp/api/webscripts/${okScript.body.item.id}/execute`, {
     method: 'POST',
     body: JSON.stringify({ baseUrl: targetBase, timeoutMs: 60_000 }),
   })
@@ -154,7 +154,7 @@ try {
   const tracePath = join(artifactsDir, 'runs', passedRun.id, 'trace.zip')
   expect(existsSync(pngPath) && existsSync(tracePath), '通过运行的截图/trace 未落盘')
   const artifactImage = await fetch(
-    `${base}/qa/api/artifacts/${passedRun.id}/screenshots/final.png?token=${encodeURIComponent(token)}`,
+    `${base}/tp/api/artifacts/${passedRun.id}/screenshots/final.png?token=${encodeURIComponent(token)}`,
   )
   expect(artifactImage.status === 200, `证据图片读取失败：${artifactImage.status}`)
   const imageBytes = Buffer.from(await artifactImage.arrayBuffer())
@@ -162,7 +162,7 @@ try {
   expect(webSpawns.length === 1, `runner 应仅 spawn 一次，实际 ${webSpawns.length}`)
 
   /* ---------- 失败脚本（断言失败给证据） ---------- */
-  const failScript = await api('/qa/api/webscripts', {
+  const failScript = await api('/tp/api/webscripts', {
     method: 'POST',
     body: JSON.stringify({
       name: '会失败的脚本',
@@ -178,7 +178,7 @@ try {
 `,
     }),
   })
-  const failRun = await api(`/qa/api/webscripts/${failScript.body.item.id}/execute`, {
+  const failRun = await api(`/tp/api/webscripts/${failScript.body.item.id}/execute`, {
     method: 'POST',
     body: JSON.stringify({ baseUrl: targetBase }),
   })
@@ -191,14 +191,14 @@ try {
   expect(failSteps.length === 2 && failSteps[0].status === 'passed' && failSteps[1].status === 'failed', '失败步骤状态不对')
 
   /* ---------- PDF 报告导出（系统 Chrome 渲染） ---------- */
-  const pdf = await api(`/qa/api/runs/${passedRun.id}/report?format=pdf`)
+  const pdf = await api(`/tp/api/runs/${passedRun.id}/report?format=pdf`)
   expect(pdf.status === 200 && pdf.body.format === 'pdf', `PDF 报告应 200/pdf：${JSON.stringify(pdf.body).slice(0, 200)}`)
   const pdfBytes = Buffer.from(String(pdf.body.contentBase64 ?? ''), 'base64')
   expect(pdfBytes.length > 1000 && pdfBytes.subarray(0, 5).toString() === '%PDF-', 'PDF 文件头无效')
   console.log(`- pdf: ${passedRun.id} bytes=${pdfBytes.length}`)
 
   /* ---------- 历史查询 ---------- */
-  const runs = await api('/qa/api/runs?limit=10')
+  const runs = await api('/tp/api/runs?limit=10')
   const webRuns = runs.body.items.filter((item) => item.kind === 'web')
   expect(webRuns.length === 2, `运行记录应有 2 条 web：${webRuns.length}`)
 
@@ -206,7 +206,7 @@ try {
   console.log('web smoke ok')
   console.log(`- passed: ${passedRun.id} browser=${okRun.body.result.browser} artifacts=${passedRun.artifacts.join(',')}`)
   console.log(`- failed: ${failRun.body.run.id} error=${failRun.body.run.error.slice(0, 20)}… artifacts=${failRun.body.run.artifacts.join(',')}`)
-  console.log(`- artifacts: ${artifactsDir}/runs/<runId>/{screenshots,trace.zip} 可经 /qa/api/artifacts 读取`)
+  console.log(`- artifacts: ${artifactsDir}/runs/<runId>/{screenshots,trace.zip} 可经 /tp/api/artifacts 读取`)
 } finally {
   target.kill('SIGTERM')
   rmSync(artifactsDir, { recursive: true, force: true })

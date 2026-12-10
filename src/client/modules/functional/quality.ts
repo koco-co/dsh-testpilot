@@ -16,23 +16,23 @@ export function createQualitySection(kit: ClientKit) {
     requestPageAction,
     startTestModeAiTask,
     Badge,
-    QaSelect,
-    QaSeg,
-    QaNavButton,
-    QaQuickLinks,
+    Select,
+    Seg,
+    NavButton,
+    QuickLinks,
     ErrorBanner,
     Drawer,
     Empty,
     Field,
     StatCard,
-    QaTableFrame,
+    TableFrame,
   } = kit
 
   const { GenerationBanner } = createGenerationBanner(kit)
 
   function ClarificationsPage(): JSX.Element {
-    const list = useLoad<{ items: ClarificationItem[]; counts: { total: number; open: number } }>(() => call('/qa/api/clarifications'), [])
-    const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/qa/api/function-modules'), [])
+    const list = useLoad<{ items: ClarificationItem[]; counts: { total: number; open: number } }>(() => call('/tp/api/clarifications'), [])
+    const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [query, setQuery] = useState('')
     const [status, setStatus] = useState('')
     const [open, setOpen] = useState(false)
@@ -55,7 +55,7 @@ export function createQualitySection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call('/qa/api/clarifications', {
+        await call('/tp/api/clarifications', {
           method: 'POST',
           body: JSON.stringify({ title: title.trim(), moduleId: moduleId || null, detail }),
         })
@@ -71,7 +71,7 @@ export function createQualitySection(kit: ClientKit) {
     }
     const resolve = async (item: ClarificationItem): Promise<void> => {
       try {
-        await call(`/qa/api/clarifications/${item.id}`, {
+        await call(`/tp/api/clarifications/${item.id}`, {
           method: 'PATCH',
           body: JSON.stringify({ status: item.status === 'open' ? 'resolved' : 'open' }),
         })
@@ -82,7 +82,7 @@ export function createQualitySection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(GenerationBanner, {
         kind: 'clarification',
@@ -91,29 +91,29 @@ export function createQualitySection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '待澄清事项', value: counts.total, hint: '全部记录' }),
         h(StatCard, { label: '待澄清', value: counts.open, hint: '尚未解决' }),
         h(StatCard, { label: '已澄清', value: counts.total - counts.open, hint: '已解决' }),
       ),
       h(
         'div',
-        { className: 'qa-toolbar qa-toolbar-spread' },
-        h('div', { className: 'qa-toolbar-info' },
-          h('input', { className: 'qa-input qa-filter-search', value: query, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value), placeholder: '搜索事项编号或标题', 'aria-label': '搜索待澄清事项' }),
-          h(QaSelect, { className: 'qa-select', value: status, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value) },
+        { className: 'tp-toolbar tp-toolbar-spread' },
+        h('div', { className: 'tp-toolbar-info' },
+          h('input', { className: 'tp-input tp-filter-search', value: query, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value), placeholder: '搜索事项编号或标题', 'aria-label': '搜索待澄清事项' }),
+          h(Select, { className: 'tp-select', value: status, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value) },
             h('option', { value: '' }, '全部状态'),
             h('option', { value: 'open' }, '待澄清'),
             h('option', { value: 'resolved' }, '已澄清'),
           ),
         ),
-        h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setOpen(true) }, '新建待澄清'),
+        h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setOpen(true) }, '新建待澄清'),
       ),
       filtered.length === 0
         ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。' })
         : h(
             'table',
-            { className: 'qa-table' },
+            { className: 'tp-table' },
             h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '事项'), h('th', null, '功能模块'), h('th', null, '状态'), h('th', null, '操作'))),
             h(
               'tbody',
@@ -122,11 +122,11 @@ export function createQualitySection(kit: ClientKit) {
                 h(
                   'tr',
                   { key: item.id },
-                  h('td', { className: 'qa-mono' }, item.id),
-                  h('td', null, item.title, item.detail ? h('div', { className: 'qa-hint' }, item.detail) : null),
-                  h('td', { className: 'qa-mono' }, item.moduleId ?? '—'),
+                  h('td', { className: 'tp-mono' }, item.id),
+                  h('td', null, item.title, item.detail ? h('div', { className: 'tp-hint' }, item.detail) : null),
+                  h('td', { className: 'tp-mono' }, item.moduleId ?? '—'),
                   h('td', null, h(Badge, { status: item.status })),
-                  h('td', null, h('button', { className: 'qa-btn qa-btn-sm', onClick: () => resolve(item) }, item.status === 'open' ? '标记已澄清' : '重新打开')),
+                  h('td', null, h('button', { className: 'tp-btn tp-btn-sm', onClick: () => resolve(item) }, item.status === 'open' ? '标记已澄清' : '重新打开')),
                 ),
               ),
             ),
@@ -138,13 +138,13 @@ export function createQualitySection(kit: ClientKit) {
             h(
               'form',
               { onSubmit: submit },
-              h(Field, { label: '事项' }, h('input', { value: title, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value), required: true, className: 'qa-input' })),
-              h(Field, { label: '功能模块' }, h(QaSelect, { value: moduleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setModuleId(e.target.value), className: 'qa-select' },
+              h(Field, { label: '事项' }, h('input', { value: title, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value), required: true, className: 'tp-input' })),
+              h(Field, { label: '功能模块' }, h(Select, { value: moduleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setModuleId(e.target.value), className: 'tp-select' },
                 h('option', { value: '' }, '不关联模块'),
                 ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.id} · ${mod.name}`)),
               )),
-              h(Field, { label: '说明' }, h('textarea', { value: detail, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDetail(e.target.value), rows: 3, className: 'qa-input' })),
-              h('div', { className: 'qa-form-actions' }, h('button', { className: 'qa-btn qa-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
+              h(Field, { label: '说明' }, h('textarea', { value: detail, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDetail(e.target.value), rows: 3, className: 'tp-input' })),
+              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,
@@ -153,10 +153,10 @@ export function createQualitySection(kit: ClientKit) {
 
   /** 覆盖审计：按功能模块聚合业务规则/测试点/用例，列出缺口（只读派生）。 */
   function CoverageAuditPage(): JSX.Element {
-    const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/qa/api/function-modules'), [])
-    const rules = useLoad<{ items: BusinessRuleItem[] }>(() => call('/qa/api/business-rules'), [])
-    const testpoints = useLoad<{ items: TpItem[] }>(() => call('/qa/api/testpoints'), [])
-    const cases = useLoad<{ items: CaseItem[] }>(() => call('/qa/api/cases'), [])
+    const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const rules = useLoad<{ items: BusinessRuleItem[] }>(() => call('/tp/api/business-rules'), [])
+    const testpoints = useLoad<{ items: TpItem[] }>(() => call('/tp/api/testpoints'), [])
+    const cases = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases'), [])
     const moduleItems = modules.data?.items ?? []
     const ruleItems = rules.data?.items ?? []
     const tpItems = testpoints.data?.items ?? []
@@ -175,9 +175,9 @@ export function createQualitySection(kit: ClientKit) {
     const pendingCases = caseItems.filter((item) => item.status === 'draft')
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: modules.error ?? rules.error ?? testpoints.error ?? cases.error }),
-      h(QaQuickLinks, {
+      h(QuickLinks, {
         hint: '审计只读：缺口按模块汇总，补规则/测试点/用例请到对应页面。',
         links: [
           { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
@@ -188,7 +188,7 @@ export function createQualitySection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '业务规则', value: ruleItems.length, hint: '已登记规则总数' }),
         h(StatCard, { label: '测试点', value: tpItems.length, hint: '功能测试点' }),
         h(StatCard, { label: '测试用例', value: caseItems.length, hint: '含草稿与已就绪' }),
@@ -196,14 +196,14 @@ export function createQualitySection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '模块覆盖'), h('span', { className: 'qa-hint' }, '按功能模块聚合规则与用例')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖'), h('span', { className: 'tp-hint' }, '按功能模块聚合规则与用例')),
         moduleItems.length === 0
           ? h(Empty, { text: '还没有功能模块。' })
           : h(
               'table',
               // 覆盖审计只有四列，且每列都参与缺口判断，窄屏下不折叠。
-              { className: 'qa-table', 'data-qa-no-fold': true },
+              { className: 'tp-table', 'data-tp-no-fold': true },
               h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '覆盖状态'))),
               h(
                 'tbody',
@@ -215,10 +215,10 @@ export function createQualitySection(kit: ClientKit) {
                   return h(
                     'tr',
                     { key: mod.id },
-                    h('td', null, h('span', { className: 'qa-mono' }, mod.id), h('span', { className: 'qa-hint', style: { marginLeft: 6 } }, mod.name)),
-                    h('td', { className: 'qa-mono' }, ruleCount),
-                    h('td', { className: 'qa-mono' }, moduleCases.length),
-                    h('td', null, h('span', { className: state === '已覆盖' ? 'qa-pill qa-pill-green' : 'qa-pill qa-pill-amber' }, state)),
+                    h('td', null, h('span', { className: 'tp-mono' }, mod.id), h('span', { className: 'tp-hint', style: { marginLeft: 6 } }, mod.name)),
+                    h('td', { className: 'tp-mono' }, ruleCount),
+                    h('td', { className: 'tp-mono' }, moduleCases.length),
+                    h('td', null, h('span', { className: state === '已覆盖' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber' }, state)),
                   )
                 }),
               ),
@@ -226,13 +226,13 @@ export function createQualitySection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`), h('span', { className: 'qa-hint' }, '尚无对应用例的业务规则（按模块聚合判断）')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`), h('span', { className: 'tp-hint' }, '尚无对应用例的业务规则（按模块聚合判断）')),
         rulesWithoutCase.length === 0
-          ? h('div', { className: 'qa-positive-state' }, h('span', { className: 'qa-pill qa-pill-green' }, '无缺口'), h('span', { className: 'qa-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
+          ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'), h('span', { className: 'tp-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '规则'), h('th', null, '功能模块'), h('th', null, '状态'))),
               h(
                 'tbody',
@@ -241,8 +241,8 @@ export function createQualitySection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: rule.id },
-                    h('td', null, h('span', { className: 'qa-mono' }, rule.id), h('span', { className: 'qa-hint', style: { marginLeft: 6 } }, rule.title)),
-                    h('td', { className: 'qa-mono' }, rule.moduleId ?? '—'),
+                    h('td', null, h('span', { className: 'tp-mono' }, rule.id), h('span', { className: 'tp-hint', style: { marginLeft: 6 } }, rule.title)),
+                    h('td', { className: 'tp-mono' }, rule.moduleId ?? '—'),
                     h('td', null, h(Badge, { status: rule.status })),
                   ),
                 ),
@@ -257,24 +257,24 @@ export function createQualitySection(kit: ClientKit) {
     const data = useLoad<{
       summary: { docs: number; docsWithTestPoints: number; rules: number; coveredRules: number; testPoints: number; coveredTestPoints: number; cases: number }
       modules: Array<{ moduleId: string; name: string; rules: number; testPoints: number; coveredTestPoints: number; cases: number; confirmedCases: number }>
-    }>(() => call('/qa/api/coverage/requirements'), [])
+    }>(() => call('/tp/api/coverage/requirements'), [])
     const summary = data.data?.summary
     const percent = (current: number, total: number): string => (total > 0 ? `${Math.round((current / total) * 100)}%` : '—')
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: data.error }),
       summary
         ? h(
             'div',
-            { className: 'qa-grid' },
+            { className: 'tp-grid' },
             h(StatCard, { label: '文档覆盖', value: `${summary.docsWithTestPoints}/${summary.docs}`, hint: '已有测试点的需求文档' }),
             h(StatCard, { label: '规则覆盖', value: `${summary.coveredRules}/${summary.rules}`, hint: '已有测试点的业务规则' }),
             h(StatCard, { label: '测试点覆盖', value: `${summary.coveredTestPoints}/${summary.testPoints}`, hint: '已有测试用例的测试点' }),
             h(StatCard, { label: '用例总数', value: summary.cases, hint: '含草稿与已就绪' }),
           )
         : null,
-      h(QaQuickLinks, {
+      h(QuickLinks, {
         hint: '覆盖率为只读派生：通过给业务规则/测试点补测试用例提升。',
         links: [
           { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
@@ -284,28 +284,28 @@ export function createQualitySection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '模块覆盖明细'),
           h(
             'div',
-            { className: 'qa-toolbar-actions' },
+            { className: 'tp-toolbar-actions' },
             h(
               'button',
               {
                 type: 'button',
-                className: 'qa-btn qa-btn-primary qa-btn-sm',
+                className: 'tp-btn tp-btn-primary tp-btn-sm',
                 onClick: () => {
                   const gaps = (data.data?.modules ?? [])
                     .filter((m) => m.rules === 0 || m.testPoints === 0 || m.coveredTestPoints < m.testPoints)
                     .map((m) => `${m.moduleId} ${m.name}（规则 ${m.rules}，测试点 ${m.coveredTestPoints}/${m.testPoints}，用例 ${m.cases}）`)
                   void startTestModeAiTask({
                     title: '请补全当前项目的需求覆盖缺口（生成测试点与用例草稿）：',
-                    skill: 'qa-requirement-design',
+                    skill: 'requirement-design',
                     instruction:
-                      '请依据 `qa-requirement-design` 技能补全下方模块的覆盖缺口：\n1. 先调用 `qa_list_case_specs` 与现有规则/测试点/用例列表对齐规范并去重。\n2. 为未覆盖的业务规则与测试点生成草稿（全部保持 draft）。\n3. 汇报新增编号与待澄清边界。',
+                      '请依据 `requirement-design` 技能补全下方模块的覆盖缺口：\n1. 先调用 `list_case_specs` 与现有规则/测试点/用例列表对齐规范并去重。\n2. 为未覆盖的业务规则与测试点生成草稿（全部保持 draft）。\n3. 汇报新增编号与待澄清边界。',
                     context: gaps.length > 0 ? `- 待补全模块（${gaps.length} 个）：\n${gaps.map((g) => `  - ${g}`).join('\n')}` : '- 请扫描当前工作区全部功能模块与业务规则，补全缺失的测试点与用例草稿。',
                   })
                 },
@@ -316,7 +316,7 @@ export function createQualitySection(kit: ClientKit) {
         ),
         h(
           'table',
-          { className: 'qa-table' },
+          { className: 'tp-table' },
           h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试点'), h('th', null, '已覆盖测试点'), h('th', null, '测试点覆盖率'), h('th', null, '用例数'))),
           h(
             'tbody',
@@ -402,11 +402,11 @@ export function createQualitySection(kit: ClientKit) {
     const [moduleFilter, setModuleFilter] = useState('')
     const [stateFilter, setStateFilter] = useState('')
     const [query, setQuery] = useState('')
-    const modules = useLoad<{ items: TraceModuleItem[] }>(() => call('/qa/api/function-modules'), [])
-    const rules = useLoad<{ items: TraceRuleItem[] }>(() => call('/qa/api/business-rules'), [])
-    const points = useLoad<{ items: TracePointItem[] }>(() => call('/qa/api/testpoints'), [])
-    const cases = useLoad<{ items: TraceCaseItem[] }>(() => call('/qa/api/cases'), [])
-    const docs = useLoad<{ items: TraceDocItem[] }>(() => call('/qa/api/docs'), [])
+    const modules = useLoad<{ items: TraceModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const rules = useLoad<{ items: TraceRuleItem[] }>(() => call('/tp/api/business-rules'), [])
+    const points = useLoad<{ items: TracePointItem[] }>(() => call('/tp/api/testpoints'), [])
+    const cases = useLoad<{ items: TraceCaseItem[] }>(() => call('/tp/api/cases'), [])
+    const docs = useLoad<{ items: TraceDocItem[] }>(() => call('/tp/api/docs'), [])
     const error = modules.error ?? rules.error ?? points.error ?? cases.error ?? docs.error
 
     const moduleList = modules.data?.items ?? []
@@ -488,18 +488,18 @@ export function createQualitySection(kit: ClientKit) {
     })
     const percent = (current: number, total: number): number => (total > 0 ? Math.round((current / total) * 100) : 0)
     const stateClass: Record<TraceMatrixRow['stateKey'], string> = {
-      complete: 'qa-badge qa-badge-confirmed',
-      partial: 'qa-badge qa-badge-running',
-      missing: 'qa-badge qa-badge-draft',
-      'no-design': 'qa-badge qa-badge-deprecated',
+      complete: 'tp-badge tp-badge-confirmed',
+      partial: 'tp-badge tp-badge-running',
+      missing: 'tp-badge tp-badge-draft',
+      'no-design': 'tp-badge tp-badge-deprecated',
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error }),
       h(
         'div',
-        { className: 'qa-trace-summary' },
+        { className: 'tp-trace-summary' },
         h(StatCard, { label: '功能模块', value: moduleList.length, hint: '参与追溯的功能模块' }),
         h(StatCard, { label: '测试点关联用例', value: `${linkedTotal}/${totalPoints}`, hint: '已有测试用例的测试点' }),
         h(StatCard, { label: '缺测试设计模块', value: modulesWithoutPoints, hint: '有规则或用例但没有测试点' }),
@@ -507,15 +507,15 @@ export function createQualitySection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '追溯矩阵'),
           h(
             'div',
-            { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' } },
-            h(QaSeg, {
+            { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' } },
+            h(Seg, {
               value: tab,
               items: [
                 { value: 'matrix' as const, label: '模块矩阵' },
@@ -524,15 +524,15 @@ export function createQualitySection(kit: ClientKit) {
               onChange: (next: string) => setTab(next === 'cases' ? 'cases' : 'matrix'),
             }),
             h(
-              QaSelect,
-              { className: 'qa-select', value: moduleFilter, 'aria-label': '按功能模块筛选', style: { width: 210 }, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
+              Select,
+              { className: 'tp-select', value: moduleFilter, 'aria-label': '按功能模块筛选', style: { width: 210 }, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
               h('option', { value: '' }, '全部模块'),
               moduleList.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.id} ${mod.name}`)),
             ),
             tab === 'matrix'
               ? h(
-                  QaSelect,
-                  { className: 'qa-select', value: stateFilter, 'aria-label': '按追溯状态筛选', style: { width: 170 }, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStateFilter(event.target.value) },
+                  Select,
+                  { className: 'tp-select', value: stateFilter, 'aria-label': '按追溯状态筛选', style: { width: 170 }, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStateFilter(event.target.value) },
                   h('option', { value: '' }, '全部追溯状态'),
                   h('option', { value: 'complete' }, '完整'),
                   h('option', { value: 'partial' }, '部分'),
@@ -541,7 +541,7 @@ export function createQualitySection(kit: ClientKit) {
                 )
               : null,
             h('input', {
-              className: 'qa-input',
+              className: 'tp-input',
               value: query,
               placeholder: tab === 'matrix' ? '搜索模块或文档…' : '搜索用例/测试点…',
               'aria-label': '搜索追溯对象',
@@ -552,13 +552,13 @@ export function createQualitySection(kit: ClientKit) {
         ),
         tab === 'matrix'
           ? filteredRows.length === 0
-            ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能需求」「测试点」页补齐。', action: h(QaNavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能需求') })
+            ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能需求」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能需求') })
             : h(
-                QaTableFrame,
+                TableFrame,
                 // 追溯矩阵：来源文档为辅助信息，窄屏优先保留各环节数量与追溯状态。
                 {
                   tableId: 'traceability-matrix',
-                  className: 'qa-table',
+                  className: 'tp-table',
                   columns: [
                     { label: '功能模块' },
                     { label: '来源文档', optional: true },
@@ -576,30 +576,30 @@ export function createQualitySection(kit: ClientKit) {
                   filteredRows.map((row) =>
                     h(
                       'tr',
-                      { key: row.key || '__unassigned', className: row.key ? undefined : 'qa-trace-unattributed' },
-                      h('td', null, h('div', null, row.name), h('div', { className: 'qa-hint qa-mono' }, row.id)),
-                      h('td', { className: 'qa-trace-docs', title: row.docs.join('、') }, row.docs.length > 0 ? `${row.docs.length} 份 · ${row.docs.slice(0, 2).join('、')}${row.docs.length > 2 ? '…' : ''}` : '—'),
+                      { key: row.key || '__unassigned', className: row.key ? undefined : 'tp-trace-unattributed' },
+                      h('td', null, h('div', null, row.name), h('div', { className: 'tp-hint tp-mono' }, row.id)),
+                      h('td', { className: 'tp-trace-docs', title: row.docs.join('、') }, row.docs.length > 0 ? `${row.docs.length} 份 · ${row.docs.slice(0, 2).join('、')}${row.docs.length > 2 ? '…' : ''}` : '—'),
                       h('td', null, row.rules),
                       h('td', null, row.points),
                       h('td', null, row.cases),
-                      h('td', null, h('div', { className: 'qa-trace-bar' }, h('div', { className: 'qa-trace-bar-track' }, h('div', { className: 'qa-trace-bar-fill', style: { width: `${percent(row.linkedPoints, row.points)}%` } })), h('span', { className: 'qa-hint' }, `${row.linkedPoints}/${row.points}`))),
+                      h('td', null, h('div', { className: 'tp-trace-bar' }, h('div', { className: 'tp-trace-bar-track' }, h('div', { className: 'tp-trace-bar-fill', style: { width: `${percent(row.linkedPoints, row.points)}%` } })), h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`))),
                       h('td', null, h('span', { className: stateClass[row.stateKey] }, row.stateLabel)),
-                      h('td', null, h('div', { className: 'qa-row', style: { gap: 6 } },
-                        h(QaNavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点'),
-                        h(QaNavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '查看用例'),
+                      h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
+                        h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点'),
+                        h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '查看用例'),
                       )),
                     ),
                   ),
                 ),
               )
           : filteredCases.length === 0
-            ? h(Empty, { text: '还没有可追溯的测试用例。', hint: '在「测试用例」页新建用例并关联测试点后，这里会自动出现。', action: h(QaNavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
+            ? h(Empty, { text: '还没有可追溯的测试用例。', hint: '在「测试用例」页新建用例并关联测试点后，这里会自动出现。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
             : h(
-                QaTableFrame,
+                TableFrame,
                 // 用例追溯：关联接口/节点流为辅助定位，窄屏优先保留编号、标题、模块与状态。
                 {
                   tableId: 'traceability-cases',
-                  className: 'qa-table',
+                  className: 'tp-table',
                   columns: [
                     { label: '用例编号', compact: true },
                     { label: '用例标题' },
@@ -619,25 +619,25 @@ export function createQualitySection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', { className: 'qa-mono qa-nowrap' }, item.id),
-                      h('td', { className: 'qa-ellipsis', title: item.title }, item.title),
+                      h('td', { className: 'tp-mono tp-nowrap' }, item.id),
+                      h('td', { className: 'tp-ellipsis', title: item.title }, item.title),
                       h('td', null, (() => { const moduleId = moduleIdOfCase(item); return moduleId ? `${moduleId} ${moduleList.find((mod) => mod.id === moduleId)?.name ?? ''}` : '未归属' })()),
-                      h('td', { className: 'qa-mono qa-nowrap' }, item.testPointId ?? '—'),
-                      h('td', { className: 'qa-mono qa-nowrap' }, item.interfaceId ?? '—'),
-                      h('td', { className: 'qa-mono qa-nowrap' }, item.scenarioId ?? '—'),
+                      h('td', { className: 'tp-mono tp-nowrap' }, item.testPointId ?? '—'),
+                      h('td', { className: 'tp-mono tp-nowrap' }, item.interfaceId ?? '—'),
+                      h('td', { className: 'tp-mono tp-nowrap' }, item.scenarioId ?? '—'),
                       h('td', null, item.priority || '—'),
                       h('td', null, h(Badge, { status: item.status })),
-                      h('td', null, h('div', { className: 'qa-row', style: { gap: 6 } },
-                        item.testPointId ? h(QaNavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '测试点') : null,
-                        item.interfaceId ? h('button', { className: 'qa-btn qa-btn-sm', onClick: () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: item.interfaceId }) }, '查看接口') : null,
-                        item.scenarioId ? h(QaNavButton, { moduleId: 'api', pageId: 'cases', size: 'sm' }, '节点流') : null,
+                      h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
+                        item.testPointId ? h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '测试点') : null,
+                        item.interfaceId ? h('button', { className: 'tp-btn tp-btn-sm', onClick: () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: item.interfaceId }) }, '查看接口') : null,
+                        item.scenarioId ? h(NavButton, { moduleId: 'api', pageId: 'cases', size: 'sm' }, '节点流') : null,
                       )),
                     ),
                   ),
                 ),
               ),
       ),
-      h(QaQuickLinks, {
+      h(QuickLinks, {
         hint: '追溯矩阵为只读派生：补齐测试点或用例关联即可提升完整度。',
         links: [
           { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },

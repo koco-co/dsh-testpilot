@@ -1,10 +1,10 @@
 /**
  * dsh-testpilot 基础 UI 组件库：
- * QaButton / QaRowActions / QaSelect / QaSeg / QaFilterBar / QaModal / Drawer / DrawerSection / Kv。
+ * Button / RowActions / Select / Seg / FilterBar / Modal / Drawer / DrawerSection / Kv。
  */
 import type React from 'react'
 
-export interface QaRowAction {
+export interface RowAction {
   key?: string
   label: React.ReactNode
   onClick: () => void
@@ -13,14 +13,14 @@ export interface QaRowAction {
   danger?: boolean
 }
 
-interface QaSelectOptionItem {
+interface SelectOptionItem {
   value: string
   label: string
   disabled?: boolean
 }
 
-function extractSelectOptions(React: typeof import('react'), children: React.ReactNode): QaSelectOptionItem[] {
-  const list: QaSelectOptionItem[] = []
+function extractSelectOptions(React: typeof import('react'), children: React.ReactNode): SelectOptionItem[] {
+  const list: SelectOptionItem[] = []
   const walk = (node: React.ReactNode): void => {
     React.Children.forEach(node, (child) => {
       if (child === null || child === undefined || typeof child === 'boolean') return
@@ -54,7 +54,7 @@ export function createUiPrimitives(deps: {
 }) {
   const { React, h, useState, useEffect, useIsomorphicLayoutEffect, inferButtonIcon } = deps
 
-  function QaButton(props: {
+  function Button(props: {
     children?: React.ReactNode
     variant?: 'primary' | 'default' | 'danger'
     size?: 'sm' | 'md'
@@ -63,7 +63,7 @@ export function createUiPrimitives(deps: {
     type?: 'button' | 'submit'
     title?: string
   }): JSX.Element {
-    const cls = ['qa-btn', props.variant === 'primary' ? 'qa-btn-primary' : '', props.variant === 'danger' ? 'qa-btn-danger' : '', props.size === 'sm' ? 'qa-btn-sm' : '']
+    const cls = ['tp-btn', props.variant === 'primary' ? 'tp-btn-primary' : '', props.variant === 'danger' ? 'tp-btn-danger' : '', props.size === 'sm' ? 'tp-btn-sm' : '']
       .filter(Boolean)
       .join(' ')
     const icon = inferButtonIcon(props.children)
@@ -71,7 +71,7 @@ export function createUiPrimitives(deps: {
   }
 
   /** 行操作按钮组：direct 直接展示，overflow 收入「更多」菜单；菜单支持点击外部与 Esc 关闭。 */
-  function QaRowActions(props: { direct?: Array<QaRowAction | null | undefined>; overflow?: Array<QaRowAction | null | undefined> }): JSX.Element {
+  function RowActions(props: { direct?: Array<RowAction | null | undefined>; overflow?: Array<RowAction | null | undefined> }): JSX.Element {
     const [open, setOpen] = React.useState(false)
     const [placement, setPlacement] = React.useState<'down' | 'up'>('down')
     const rootRef = React.useRef<HTMLDivElement | null>(null)
@@ -91,15 +91,15 @@ export function createUiPrimitives(deps: {
       // 菜单打开时抬高所在单元格的层级，避免被相邻行的吸附操作列遮挡。
       const host = rootRef.current?.closest('td, li') as HTMLElement | null
       // 表格行数少时滚动容器高度不足，菜单会被 overflow 裁切；打开期间临时放开滚动容器。
-      const scroller = rootRef.current?.closest('.qa-table-scroll') as HTMLElement | null
-      host?.classList.add('qa-row-actions-host-open')
-      scroller?.classList.add('qa-table-scroll-actions-open')
+      const scroller = rootRef.current?.closest('.tp-table-scroll') as HTMLElement | null
+      host?.classList.add('tp-row-actions-host-open')
+      scroller?.classList.add('tp-table-scroll-actions-open')
       return () => {
         document.removeEventListener('mousedown', onOutside)
         document.removeEventListener('touchstart', onOutside)
         document.removeEventListener('keydown', onKey)
-        host?.classList.remove('qa-row-actions-host-open')
-        scroller?.classList.remove('qa-table-scroll-actions-open')
+        host?.classList.remove('tp-row-actions-host-open')
+        scroller?.classList.remove('tp-table-scroll-actions-open')
       }
     }, [open])
     // 靠近滚动容器底部时向上展开，避免菜单被裁切。
@@ -109,30 +109,30 @@ export function createUiPrimitives(deps: {
         return
       }
       const wrap = moreRef.current
-      const menu = wrap?.querySelector('.qa-row-actions-menu') as HTMLElement | null
+      const menu = wrap?.querySelector('.tp-row-actions-menu') as HTMLElement | null
       if (!wrap || !menu) return
       const rect = wrap.getBoundingClientRect()
-      const scroller = wrap.closest('.qa-table-scroll') as HTMLElement | null
+      const scroller = wrap.closest('.tp-table-scroll') as HTMLElement | null
       const boundary = (scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight) - 8
       if (rect.bottom + 6 + menu.offsetHeight > boundary && rect.top - 8 - menu.offsetHeight > 8) setPlacement('up')
     }, [open])
-    const direct = (props.direct ?? []).filter((action): action is QaRowAction => Boolean(action))
-    const overflow = (props.overflow ?? []).filter((action): action is QaRowAction => Boolean(action))
+    const direct = (props.direct ?? []).filter((action): action is RowAction => Boolean(action))
+    const overflow = (props.overflow ?? []).filter((action): action is RowAction => Boolean(action))
     return h(
       'div',
-      { className: 'qa-row-actions', ref: rootRef },
+      { className: 'tp-row-actions', ref: rootRef },
       direct.map((action, index) =>
-        h('button', { key: `direct-${index}`, type: 'button', className: action.danger ? 'qa-btn qa-btn-danger' : 'qa-btn', disabled: action.disabled, title: action.title, onClick: action.onClick }, action.label),
+        h('button', { key: `direct-${index}`, type: 'button', className: action.danger ? 'tp-btn tp-btn-danger' : 'tp-btn', disabled: action.disabled, title: action.title, onClick: action.onClick }, action.label),
       ),
       overflow.length > 0
         ? h(
             'div',
-            { className: 'qa-row-actions-more', ref: moreRef },
+            { className: 'tp-row-actions-more', ref: moreRef },
             h(
               'button',
               {
                 type: 'button',
-                className: open ? 'qa-btn qa-row-actions-more-btn qa-row-actions-more-btn-open' : 'qa-btn qa-row-actions-more-btn',
+                className: open ? 'tp-btn tp-row-actions-more-btn tp-row-actions-more-btn-open' : 'tp-btn tp-row-actions-more-btn',
                 'aria-haspopup': 'menu',
                 'aria-expanded': open,
                 title: '更多操作',
@@ -143,7 +143,7 @@ export function createUiPrimitives(deps: {
             open
               ? h(
                   'div',
-                  { role: 'menu', className: placement === 'up' ? 'qa-row-actions-menu qa-row-actions-menu-up' : 'qa-row-actions-menu' },
+                  { role: 'menu', className: placement === 'up' ? 'tp-row-actions-menu tp-row-actions-menu-up' : 'tp-row-actions-menu' },
                   overflow.map((action, index) =>
                     h(
                       'button',
@@ -151,7 +151,7 @@ export function createUiPrimitives(deps: {
                         key: `more-${index}`,
                         type: 'button',
                         role: 'menuitem',
-                        className: action.danger ? 'qa-row-actions-item qa-row-actions-item-danger' : 'qa-row-actions-item',
+                        className: action.danger ? 'tp-row-actions-item tp-row-actions-item-danger' : 'tp-row-actions-item',
                         disabled: action.disabled,
                         title: action.title,
                         onClick: () => {
@@ -170,7 +170,7 @@ export function createUiPrimitives(deps: {
   }
 
   /** 组件层：DSH 原生弹窗风格下拉选择器（支持直接传入 <option> 子节点，完全替代原生 <select>）。 */
-  function QaSelect(props: {
+  function Select(props: {
     value?: string
     defaultValue?: string
     disabled?: boolean
@@ -202,7 +202,7 @@ export function createUiPrimitives(deps: {
     const visibleOptions =
       showSearch && keyword ? options.filter((opt) => (opt.label + ' ' + opt.value).toLowerCase().includes(keyword)) : options
 
-    const pick = (opt: QaSelectOptionItem): void => {
+    const pick = (opt: SelectOptionItem): void => {
       if (opt.disabled) return
       setOpen(false)
       if (props.onChange) {
@@ -261,13 +261,13 @@ export function createUiPrimitives(deps: {
 
     return h(
       'div',
-      { ref: wrapRef, className: props.className ? `qa-select-wrap ${props.className}` : 'qa-select-wrap', style: props.style },
+      { ref: wrapRef, className: props.className ? `tp-select-wrap ${props.className}` : 'tp-select-wrap', style: props.style },
       h(
         'button',
         {
           type: 'button',
           id: props.id,
-          className: 'qa-select-trigger',
+          className: 'tp-select-trigger',
           disabled: props.disabled,
           title: props.title ?? selected?.label,
           'aria-label': props['aria-label'],
@@ -275,23 +275,23 @@ export function createUiPrimitives(deps: {
           'aria-expanded': open,
           onClick: toggle,
         },
-        h('span', { className: 'qa-select-label' }, selected ? selected.label : '请选择'),
+        h('span', { className: 'tp-select-label' }, selected ? selected.label : '请选择'),
         h(
           'svg',
-          { className: 'qa-select-chevron', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+          { className: 'tp-select-chevron', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
           h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
         ),
       ),
       open
         ? h(
             'div',
-            { className: `qa-select-menu${openUp ? ' qa-select-menu-up' : ''}`, role: 'listbox' },
+            { className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`, role: 'listbox' },
             showSearch
               ? h(
                   'div',
-                  { className: 'qa-select-search' },
+                  { className: 'tp-select-search' },
                   h('input', {
-                    className: 'qa-input qa-select-search-input',
+                    className: 'tp-input tp-select-search-input',
                     value: query,
                     placeholder: '搜索选项…',
                     'aria-label': '搜索选项',
@@ -300,7 +300,7 @@ export function createUiPrimitives(deps: {
                 )
               : null,
             visibleOptions.length === 0
-              ? h('div', { className: 'qa-select-empty' }, '没有匹配的选项')
+              ? h('div', { className: 'tp-select-empty' }, '没有匹配的选项')
               : visibleOptions.map((opt, idx) => {
               const isSelected = opt.value === currentValue
               const isFocused = idx === focusIdx
@@ -312,15 +312,15 @@ export function createUiPrimitives(deps: {
                   role: 'option',
                   'aria-selected': isSelected,
                   disabled: opt.disabled,
-                  className: `qa-select-option${isSelected ? ' qa-select-option-active' : ''}${isFocused ? ' qa-select-option-focused' : ''}`,
+                  className: `tp-select-option${isSelected ? ' tp-select-option-active' : ''}${isFocused ? ' tp-select-option-focused' : ''}`,
                   onMouseEnter: () => setFocusIdx(idx),
                   onClick: () => pick(opt),
                 },
-                h('span', { className: 'qa-ellipsis' }, opt.label),
+                h('span', { className: 'tp-ellipsis' }, opt.label),
                 isSelected
                   ? h(
                       'svg',
-                      { className: 'qa-select-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                      { className: 'tp-select-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
                       h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
                     )
                   : null,
@@ -332,10 +332,10 @@ export function createUiPrimitives(deps: {
   }
 
   /** 组件层：分段选择（时间范围等），选项不超过 4 个时使用。 */
-  function QaSeg<T extends string>(props: { value: T; items: Array<{ value: T; label: string }>; onChange: (value: T) => void }): JSX.Element {
+  function Seg<T extends string>(props: { value: T; items: Array<{ value: T; label: string }>; onChange: (value: T) => void }): JSX.Element {
     return h(
       'div',
-      { className: 'qa-seg', role: 'tablist' },
+      { className: 'tp-seg', role: 'tablist' },
       props.items.map((item) =>
         h(
           'button',
@@ -344,7 +344,7 @@ export function createUiPrimitives(deps: {
             type: 'button',
             role: 'tab',
             'aria-selected': props.value === item.value,
-            className: `qa-seg-item${props.value === item.value ? ' qa-seg-item-active' : ''}`,
+            className: `tp-seg-item${props.value === item.value ? ' tp-seg-item-active' : ''}`,
             onClick: () => props.onChange(item.value),
           },
           item.label,
@@ -357,7 +357,7 @@ export function createUiPrimitives(deps: {
    * 筛选条：宽内容区直接平铺；xs 档收为「筛选」按钮 + 展开行，节省纵向空间。
    * 展开状态只影响呈现，筛选控件的状态仍由页面自己持有，避免重复挂载控件。
    */
-  function QaFilterBar(props: { activeCount?: number; children?: React.ReactNode }): JSX.Element {
+  function FilterBar(props: { activeCount?: number; children?: React.ReactNode }): JSX.Element {
     const [open, setOpen] = useState(false)
     // 以筛选条自身宽度判断是否收敛：内容区 679px 时控件已换行成两排，低于 640px 收进按钮。
     const [compact, setCompact] = useState(false)
@@ -380,20 +380,20 @@ export function createUiPrimitives(deps: {
       'div',
       {
         ref: barRef,
-        className: `qa-filter-bar qa-filter-bar-collapsible${compact ? ' qa-filter-bar-compact' : ''}${open ? ' qa-filter-bar-open' : ''}`,
+        className: `tp-filter-bar tp-filter-bar-collapsible${compact ? ' tp-filter-bar-compact' : ''}${open ? ' tp-filter-bar-open' : ''}`,
       },
       h(
         'button',
         {
           type: 'button',
-          className: 'qa-filter-bar-toggle',
+          className: 'tp-filter-bar-toggle',
           'aria-expanded': open,
           onClick: () => setOpen((value) => !value),
         },
         count > 0 ? `筛选（${count}）` : '筛选',
-        h('span', { className: 'qa-filter-bar-caret', 'aria-hidden': 'true' }, open ? '▴' : '▾'),
+        h('span', { className: 'tp-filter-bar-caret', 'aria-hidden': 'true' }, open ? '▴' : '▾'),
       ),
-      h('div', { className: 'qa-filter-bar-body' }, props.children),
+      h('div', { className: 'tp-filter-bar-body' }, props.children),
     )
   }
 
@@ -411,7 +411,7 @@ export function createUiPrimitives(deps: {
 
   function applyBackgroundInert(dialogEl: HTMLElement): () => void {
     const restorers: Array<() => void> = []
-    const mask = (dialogEl.closest('.qa-modal-mask, .qa-drawer-mask') as HTMLElement | null) ?? dialogEl
+    const mask = (dialogEl.closest('.tp-modal-mask, .tp-drawer-mask') as HTMLElement | null) ?? dialogEl
     let cur: HTMLElement | null = mask
     while (cur && cur !== document.body && cur.parentElement) {
       const parent: HTMLElement = cur.parentElement
@@ -420,9 +420,9 @@ export function createUiPrimitives(deps: {
         if (
           el === cur ||
           el.contains(mask) ||
-          el.classList.contains('qa-modal-mask') ||
-          el.classList.contains('qa-drawer-mask') ||
-          el.classList.contains('qa-toast')
+          el.classList.contains('tp-modal-mask') ||
+          el.classList.contains('tp-drawer-mask') ||
+          el.classList.contains('tp-toast')
         ) {
           continue
         }
@@ -445,7 +445,7 @@ export function createUiPrimitives(deps: {
   function useDialogDismiss(onClose: () => void, containerRef?: React.RefObject<HTMLElement | null>): void {
     const closeRef = React.useRef(onClose)
     closeRef.current = onClose
-    const idRef = React.useRef(Symbol('qa-dialog'))
+    const idRef = React.useRef(Symbol('tp-dialog'))
     React.useEffect(() => {
       const id = idRef.current
       const previous = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
@@ -455,7 +455,7 @@ export function createUiPrimitives(deps: {
 
       if (container) {
         const focusables = getFocusableElements(container)
-        const preferred = focusables.find((el) => !el.classList.contains('qa-dialog-close')) ?? focusables[0] ?? container
+        const preferred = focusables.find((el) => !el.classList.contains('tp-dialog-close')) ?? focusables[0] ?? container
         if (typeof preferred.focus === 'function') {
           preferred.focus({ preventScroll: true })
         }
@@ -465,7 +465,7 @@ export function createUiPrimitives(deps: {
         if (dialogStack[dialogStack.length - 1] !== id) return
         if (event.key === 'Escape') {
           // 下拉选择器弹层优先消费 Esc（其自身监听会收起弹层）。
-          if (document.querySelector('.qa-select-menu')) return
+          if (document.querySelector('.tp-select-menu')) return
           event.stopPropagation()
           closeRef.current()
           return
@@ -510,7 +510,7 @@ export function createUiPrimitives(deps: {
       'button',
       {
         type: 'button',
-        className: 'qa-dialog-close',
+        className: 'tp-dialog-close',
         onClick: props.onClick,
         'aria-label': '关闭',
         title: '关闭',
@@ -524,18 +524,18 @@ export function createUiPrimitives(deps: {
   }
 
   /** 组件层：模态框（禁用遮罩点击误关，必须通过内部操作按钮或 Esc 关闭）。 */
-  function QaModal(props: { title: string; description?: string; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }): JSX.Element {
+  function Modal(props: { title: string; description?: string; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }): JSX.Element {
     const dialogRef = React.useRef<HTMLDivElement | null>(null)
     useDialogDismiss(props.onClose, dialogRef)
     return h(
       'div',
-      { className: 'qa-modal-mask' },
+      { className: 'tp-modal-mask' },
       h(
         'div',
         {
           ref: dialogRef,
           tabIndex: -1,
-          className: `qa-modal${props.wide ? ' qa-modal-wide' : ''}`,
+          className: `tp-modal${props.wide ? ' tp-modal-wide' : ''}`,
           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': props.title,
@@ -543,17 +543,17 @@ export function createUiPrimitives(deps: {
         },
         h(
           'div',
-          { className: 'qa-modal-head' },
+          { className: 'tp-modal-head' },
           h(
             'div',
             { style: { minWidth: 0 } },
-            h('h3', { className: 'qa-modal-title' }, props.title),
-            props.description ? h('p', { className: 'qa-modal-desc' }, props.description) : null,
+            h('h3', { className: 'tp-modal-title' }, props.title),
+            props.description ? h('p', { className: 'tp-modal-desc' }, props.description) : null,
           ),
           h(DialogClose, { onClick: props.onClose }),
         ),
-        h('div', { className: 'qa-modal-body' }, props.children),
-        props.footer ? h('div', { className: 'qa-modal-foot' }, props.footer) : null,
+        h('div', { className: 'tp-modal-body' }, props.children),
+        props.footer ? h('div', { className: 'tp-modal-foot' }, props.footer) : null,
       ),
     )
   }
@@ -575,13 +575,13 @@ export function createUiPrimitives(deps: {
     useDialogDismiss(props.onClose, dialogRef)
     return h(
       'div',
-      { className: 'qa-drawer-mask' },
+      { className: 'tp-drawer-mask' },
       h(
         'aside',
         {
           ref: dialogRef,
           tabIndex: -1,
-          className: `qa-drawer${props.wide ? ' qa-drawer-wide' : ''}${props.flow ? ' qa-drawer-flow' : ''}`,
+          className: `tp-drawer${props.wide ? ' tp-drawer-wide' : ''}${props.flow ? ' tp-drawer-flow' : ''}`,
           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': props.title,
@@ -589,23 +589,23 @@ export function createUiPrimitives(deps: {
         },
         h(
           'div',
-          { className: 'qa-drawer-head' },
+          { className: 'tp-drawer-head' },
           h(
             'div',
             { style: { minWidth: 0 } },
-            h('h3', { className: 'qa-drawer-title' }, props.title),
-            props.subtitle ? h('div', { className: 'qa-hint' }, props.subtitle) : null,
+            h('h3', { className: 'tp-drawer-title' }, props.title),
+            props.subtitle ? h('div', { className: 'tp-hint' }, props.subtitle) : null,
           ),
-          h('div', { className: 'qa-drawer-actions' }, props.headerExtra ?? null, h(DialogClose, { onClick: props.onClose })),
+          h('div', { className: 'tp-drawer-actions' }, props.headerExtra ?? null, h(DialogClose, { onClick: props.onClose })),
         ),
-        h('div', { className: 'qa-drawer-body' }, props.children),
-        props.footer ? h('div', { className: 'qa-drawer-foot' }, props.footer) : null,
+        h('div', { className: 'tp-drawer-body' }, props.children),
+        props.footer ? h('div', { className: 'tp-drawer-foot' }, props.footer) : null,
       ),
     )
   }
 
   function DrawerSection(props: { title: string; children?: React.ReactNode }): JSX.Element {
-    return h('div', { className: 'qa-drawer-section' }, h('h4', null, props.title), props.children)
+    return h('div', { className: 'tp-drawer-section' }, h('h4', null, props.title), props.children)
   }
 
   function Kv(props: { label: string; children?: React.ReactNode }): JSX.Element {
@@ -613,15 +613,15 @@ export function createUiPrimitives(deps: {
   }
 
   /** 按钮锚定下拉菜单（无遮罩，Esc 或内部操作关闭，用于「导出」/「更多」合并菜单）。 */
-  function QaActionMenu(props: {
+  function ActionMenu(props: {
     label: string
-    items: Array<QaRowAction | null | undefined>
+    items: Array<RowAction | null | undefined>
     size?: 'sm' | 'md'
     disabled?: boolean
   }): JSX.Element {
     const [open, setOpen] = React.useState(false)
     const rootRef = React.useRef<HTMLDivElement | null>(null)
-    const items = props.items.filter((x): x is QaRowAction => Boolean(x))
+    const items = props.items.filter((x): x is RowAction => Boolean(x))
     React.useEffect(() => {
       if (!open) return undefined
       const onKey = (event: KeyboardEvent): void => {
@@ -633,9 +633,9 @@ export function createUiPrimitives(deps: {
 
     return h(
       'div',
-      { ref: rootRef, className: 'qa-action-menu-wrap' },
+      { ref: rootRef, className: 'tp-action-menu-wrap' },
       h(
-        QaButton,
+        Button,
         {
           size: props.size,
           disabled: props.disabled || items.length === 0,
@@ -649,7 +649,7 @@ export function createUiPrimitives(deps: {
       open
         ? h(
             'div',
-            { className: 'qa-action-menu', role: 'menu' },
+            { className: 'tp-action-menu', role: 'menu' },
             items.map((item) =>
               h(
                 'button',
@@ -657,7 +657,7 @@ export function createUiPrimitives(deps: {
                   key: item.key,
                   type: 'button',
                   role: 'menuitem',
-                  className: `qa-row-actions-menu-item${item.danger ? ' qa-row-actions-menu-item-danger' : ''}`,
+                  className: `tp-row-actions-menu-item${item.danger ? ' tp-row-actions-menu-item-danger' : ''}`,
                   disabled: item.disabled,
                   onClick: () => {
                     setOpen(false)
@@ -672,7 +672,7 @@ export function createUiPrimitives(deps: {
               {
                 type: 'button',
                 role: 'menuitem',
-                className: 'qa-row-actions-menu-item',
+                className: 'tp-row-actions-menu-item',
                 onClick: () => setOpen(false),
               },
               '关闭菜单',
@@ -683,7 +683,7 @@ export function createUiPrimitives(deps: {
   }
 
   /** 上下文批量操作条：选中 ≥1 行后在表格上方浮出，0 选中时隐藏。 */
-  function QaBatchBar(props: {
+  function BatchBar(props: {
     selectedCount: number
     onClear: () => void
     children?: React.ReactNode
@@ -691,24 +691,24 @@ export function createUiPrimitives(deps: {
     if (props.selectedCount <= 0) return null
     return h(
       'div',
-      { className: 'qa-batch-bar', role: 'region', 'aria-label': '批量操作' },
-      h('span', { className: 'qa-batch-count' }, `已选 ${props.selectedCount} 条`),
-      h('div', { className: 'qa-batch-actions' }, props.children),
-      h(QaButton, { size: 'sm', onClick: props.onClear }, '清空选择'),
+      { className: 'tp-batch-bar', role: 'region', 'aria-label': '批量操作' },
+      h('span', { className: 'tp-batch-count' }, `已选 ${props.selectedCount} 条`),
+      h('div', { className: 'tp-batch-actions' }, props.children),
+      h(Button, { size: 'sm', onClick: props.onClear }, '清空选择'),
     )
   }
 
   return {
-    QaButton,
-    QaRowActions,
-    QaActionMenu,
-    QaBatchBar,
-    QaSelect,
-    QaSeg,
-    QaFilterBar,
+    Button,
+    RowActions,
+    ActionMenu,
+    BatchBar,
+    Select,
+    Seg,
+    FilterBar,
     useDialogDismiss,
     DialogClose,
-    QaModal,
+    Modal,
     Drawer,
     DrawerSection,
     Kv,

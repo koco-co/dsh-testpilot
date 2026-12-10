@@ -63,10 +63,10 @@ export interface DetectedDevice {
 }
 
 export const DEVICE_STATE_CLASS: Record<string, string> = {
-  online: 'qa-badge-confirmed',
-  busy: 'qa-badge-running',
-  unauthorized: 'qa-badge-draft',
-  offline: 'qa-badge-deprecated',
+  online: 'tp-badge-confirmed',
+  busy: 'tp-badge-running',
+  unauthorized: 'tp-badge-draft',
+  offline: 'tp-badge-deprecated',
 }
 
 export interface DeviceDetectResult {

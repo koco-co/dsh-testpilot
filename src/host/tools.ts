@@ -1,7 +1,7 @@
 /**
- * qa.* 工具（M1 生成能力）。
+ * TestPilot 工具（M1 生成能力）。
  *
- * AI 会话通过本机 API（/qa/api/*，loopback + 令牌）读写测试资产：工具本身只做
+ * AI 会话通过本机 API（/tp/api/*，loopback + 令牌）读写测试资产：工具本身只做
  * 参数整形与调用，编号、草稿态、校验都由宿主路由统一负责，避免两套逻辑漂移。
  * 工具注册在宿主全局作用域（v1 所有会话可见；scope 化留待 preset 隔离修订）。
  */
@@ -10,22 +10,22 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { coveredCaseSpecFields } from './core/storage.js'
 import { redactText } from '../shared/redact.js'
 
-export interface QaToolWorkspace {
+export interface ToolWorkspace {
   id: string
   title?: string
 }
 
-export interface QaToolDeps {
+export interface ToolDeps {
   token: string
   getOrigin: () => string | null
   /**
    * 解析本次工具调用所属的测试工作区：由宿主根据会话 cwd 反查 DSH 工作区登记。
    * 返回 null 表示无法判定（回退到默认工作区，与历史行为一致）。
    */
-  resolveWorkspace?: (exec: unknown) => Promise<QaToolWorkspace | null>
+  resolveWorkspace?: (exec: unknown) => Promise<ToolWorkspace | null>
 }
 
-export interface QaToolDefinition {
+export interface ToolDefinition {
   name: string
   description: string
   parameters: Record<string, unknown>
@@ -36,8 +36,8 @@ export interface QaToolDefinition {
   execute: (args: unknown, exec: unknown) => Promise<unknown>
 }
 
-export interface QaToolHost {
-  register(definition: QaToolDefinition, options?: { when?: (context: unknown) => boolean | Promise<boolean> }): () => void
+export interface ToolHost {
+  register(definition: ToolDefinition, options?: { when?: (context: unknown) => boolean | Promise<boolean> }): () => void
 }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -99,7 +99,7 @@ const summaryView = (value: unknown): { type: 'text'; text: string }[] => {
     ...(rec.dryRun !== undefined ? { dryRun: rec.dryRun } : {}),
     ids,
     sample: items.slice(0, 3),
-    note: `共 ${items.length} 条记录，已省略其余 ${items.length - 3} 条完整正文；可通过对应 qa_list_* 按需读取。`,
+    note: `共 ${items.length} 条记录，已省略其余 ${items.length - 3} 条完整正文；可通过对应 list_* 按需读取。`,
   })
 }
 
@@ -121,10 +121,10 @@ const listSchema = (itemName: string) =>
     additionalProperties: true,
   }) as Record<string, unknown>
 
-/** 生成一组 qa.* 工具定义；纯函数，便于冒烟直接断言。 */
-export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: () => string | null }): QaToolDefinition[] {
+/** 生成一组 TestPilot 工具定义；纯函数，便于冒烟直接断言。 */
+export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () => string | null }): ToolDefinition[] {
   /** 单次工具调用所属工作区（并发安全：不同工具调用互不串扰）。 */
-  const workspaceScope = new AsyncLocalStorage<QaToolWorkspace | null>()
+  const workspaceScope = new AsyncLocalStorage<ToolWorkspace | null>()
   /** #121：单次工具调用所属 AI 会话，用于把生成结果按会话汇总后回流页面。 */
   const sessionScope = new AsyncLocalStorage<string>()
 
@@ -144,19 +144,19 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
 
   const request = async (path: string, init: RequestInit = {}): Promise<Record<string, unknown>> => {
     const origin = deps.getOrigin()
-    if (!origin) throw new Error('QA API 尚未就绪（无法解析宿主 address）')
+    if (!origin) throw new Error('TestPilot API 尚未就绪（无法解析宿主 address）')
     const workspace = workspaceScope.getStore() ?? null
     const sessionId = sessionScope.getStore() ?? ''
     const res = await fetch(`${origin}${path}`, {
       ...init,
       headers: {
         'content-type': 'application/json',
-        'x-qa-token': deps.token,
-        ...(sessionId ? { 'x-qa-session': sessionId } : {}),
+        'x-tp-token': deps.token,
+        ...(sessionId ? { 'x-tp-session': sessionId } : {}),
         ...(workspace?.id
           ? {
-              'x-qa-workspace': workspace.id,
-              ...(workspace.title ? { 'x-qa-workspace-name': encodeURIComponent(workspace.title) } : {}),
+              'x-tp-workspace': workspace.id,
+              ...(workspace.title ? { 'x-tp-workspace-name': encodeURIComponent(workspace.title) } : {}),
             }
           : {}),
         ...((init.headers as Record<string, string> | undefined) ?? {}),
@@ -168,7 +168,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       const msg = String(body.error ?? body.message ?? res.statusText)
       const recoverable = typeof body.recoverable === 'boolean' ? body.recoverable : res.status >= 400 && res.status < 500
       const hint = typeof body.hint === 'string' ? body.hint : undefined
-      throw new ToolError(code, `QA API ${res.status} [${code}]：${msg}${hint ? `（提示：${hint}）` : ''}`, recoverable, hint)
+      throw new ToolError(code, `TestPilot API ${res.status} [${code}]：${msg}${hint ? `（提示：${hint}）` : ''}`, recoverable, hint)
     }
     return body
   }
@@ -181,9 +181,9 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
     return query ? `?${query}` : ''
   }
 
-  const definitions: QaToolDefinition[] = [
+  const definitions: ToolDefinition[] = [
     {
-      name: 'qa_list_documents',
+      name: 'list_documents',
       description: '列出知识库需求文档（id/标题/状态/更新时间），生成测试点前先调用它确认文档。',
       parameters: {
         type: 'object',
@@ -196,13 +196,13 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = (await request('/qa/api/docs')) as { items?: unknown[] }
+        const body = (await request('/tp/api/docs')) as { items?: unknown[] }
         const items = Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit)) : []
         return { ok: true, items }
       },
     },
     {
-      name: 'qa_read_document',
+      name: 'read_document',
       description: '读取一篇需求文档的正文与元数据，用于归纳业务规则与测试点。',
       parameters: {
         type: 'object',
@@ -222,12 +222,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const docId = readString(args.docId, 'docId')
-        const body = await request(`/qa/api/docs/${encodeURIComponent(docId)}`)
+        const body = await request(`/tp/api/docs/${encodeURIComponent(docId)}`)
         return { ok: true, item: body.item }
       },
     },
     {
-      name: 'qa_list_test_points',
+      name: 'list_test_points',
       description: '列出测试点，可按文档过滤；用于去重和查看已有覆盖。',
       parameters: {
         type: 'object',
@@ -244,7 +244,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const docId = readOptionalString(args.docId)
-        const body = (await request('/qa/api/testpoints')) as { items?: Array<Record<string, unknown>> }
+        const body = (await request('/tp/api/testpoints')) as { items?: Array<Record<string, unknown>> }
         const items = (body.items ?? [])
           .filter((item) => !docId || item.docId === docId)
           .slice(0, readLimit(args.limit, 50))
@@ -252,7 +252,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_create_test_points',
+      name: 'create_test_points',
       description:
         '批量创建测试点（草稿态，等待人工确认）。每个测试点包含标题与可选分类/优先级/说明；编号由系统分配。',
       parameters: {
@@ -304,7 +304,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
             description: readOptionalString(point.description) ?? '',
           }
         })
-        const body = await request('/qa/api/testpoints/batch', {
+        const body = await request('/tp/api/testpoints/batch', {
           method: 'POST',
           body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
         })
@@ -318,7 +318,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_test_cases',
+      name: 'list_test_cases',
       description: '列出测试用例，可按测试点过滤；用于查看已有用例与步骤。',
       parameters: {
         type: 'object',
@@ -335,7 +335,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const testPointId = readOptionalString(args.testPointId)
-        const body = (await request('/qa/api/cases')) as { items?: Array<Record<string, unknown>> }
+        const body = (await request('/tp/api/cases')) as { items?: Array<Record<string, unknown>> }
         const items = (body.items ?? [])
           .filter((item) => !testPointId || item.testPointId === testPointId)
           .slice(0, readLimit(args.limit, 50))
@@ -343,7 +343,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_create_test_cases',
+      name: 'create_test_cases',
       description:
         '批量创建测试用例（草稿态，等待人工确认）。用例含标题、手工/接口/Web 类型、优先级与步骤列表；编号由系统分配。',
       parameters: {
@@ -395,7 +395,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         let caseSpecCoveredFields: string[] = []
         const explicitSpecId = readOptionalString(args.caseSpecId)
         if (explicitSpecId) {
-          const one = (await request(`/qa/api/case-specs/${encodeURIComponent(explicitSpecId)}`)) as {
+          const one = (await request(`/tp/api/case-specs/${encodeURIComponent(explicitSpecId)}`)) as {
             item?: { status?: string; version?: number; fields?: unknown }
           }
           if (one?.item?.status !== 'confirmed') throw new ToolError('CASE_SPEC_UNCONFIRMED', `用例规范 ${explicitSpecId} 尚未确认，不能用于生成`, true, '请先在页面确认该用例规范')
@@ -403,7 +403,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
           caseSpecVersion = Number(one.item?.version) || 0
           caseSpecCoveredFields = coveredCaseSpecFields(one.item?.fields)
         } else {
-          const specs = (await request('/qa/api/case-specs?status=confirmed')) as {
+          const specs = (await request('/tp/api/case-specs?status=confirmed')) as {
             items?: Array<{ id?: unknown; version?: unknown; fields?: unknown }>
           }
           const latest = Array.isArray(specs?.items) ? specs.items[0] : null
@@ -432,7 +432,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
             caseSpecCoveredFields,
           }
         })
-        const body = await request('/qa/api/cases/batch', {
+        const body = await request('/tp/api/cases/batch', {
           method: 'POST',
           body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
         })
@@ -446,7 +446,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_set_status',
+      name: 'set_status',
       description: '把文档/测试点/用例从草稿改为已确认或废弃；AI 只能提交草稿，确认动作应留给人工复核后执行。',
       parameters: {
         type: 'object',
@@ -471,7 +471,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const args = asRecord(rawArgs)
         const entity = readString(args.entity, 'entity')
         const base = entity === 'doc' ? 'docs' : entity === 'testpoint' ? 'testpoints' : 'cases'
-        const body = await request(`/qa/api/${base}/${encodeURIComponent(readString(args.id, 'id'))}`, {
+        const body = await request(`/tp/api/${base}/${encodeURIComponent(readString(args.id, 'id'))}`, {
           method: 'PATCH',
           body: JSON.stringify({ status: readString(args.status, 'status') }),
         })
@@ -479,7 +479,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_interfaces',
+      name: 'list_interfaces',
       description: '列出已导入或手建的接口（编号/方法/路径/模块/状态），可按模块与状态过滤；用于确认接口是否已存在。',
       parameters: {
         type: 'object',
@@ -498,7 +498,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const args = asRecord(rawArgs)
         const module = readOptionalString(args.module)
         const status = readOptionalString(args.status)
-        const body = (await request('/qa/api/interfaces')) as { items?: Array<Record<string, unknown>> }
+        const body = (await request('/tp/api/interfaces')) as { items?: Array<Record<string, unknown>> }
         const items = (body.items ?? [])
           .filter((item) => (!module || item.module === module) && (!status || item.status === status))
           .slice(0, readLimit(args.limit, 50))
@@ -506,7 +506,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_create_interfaces',
+      name: 'create_interfaces',
       description:
         '批量登记接口（草稿态，等待人工确认）。字段：名称/方法/路径/模块/说明，可选请求头；断言与变量提取可在接口调试页补。编号由系统分配。',
       parameters: {
@@ -578,7 +578,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const created: unknown[] = []
         for (const raw of items) {
           const item = asRecord(raw)
-          const body = await request('/qa/api/interfaces', {
+          const body = await request('/tp/api/interfaces', {
             method: 'POST',
             body: JSON.stringify({
               name: readString(item.name, 'name'),
@@ -600,7 +600,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_import_interfaces',
+      name: 'import_interfaces',
       description:
         '直接解析 OpenAPI 3 或 Postman Collection 文档并登记为接口草稿（保留请求参数必填与类型、响应字段、鉴权请求头占位与请求体示例）；已存在的接口只补空字段。文件路径与文档内容二选一。',
       parameters: {
@@ -631,7 +631,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const filePath = readOptionalString(args.filePath)
         const content = typeof args.content === 'string' && args.content.trim() ? args.content : undefined
         if (!filePath && !content) throw new Error('参数 filePath 与 content 至少提供一个')
-        const body = await request('/qa/api/interfaces/import', {
+        const body = await request('/tp/api/interfaces/import', {
           method: 'POST',
           body: JSON.stringify(filePath ? { filePath } : { content }),
         })
@@ -639,7 +639,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_run_interface',
+      name: 'run_interface',
       description:
         '按接口编号执行一次调试请求（仅回环地址），返回状态码、断言结果、耗时与提取变量；可选环境与变量覆盖。执行会生成 RUN 记录。',
       parameters: {
@@ -667,7 +667,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = await request('/qa/api/execute', {
+        const body = await request('/tp/api/execute', {
           method: 'POST',
           body: JSON.stringify({
             interfaceId: readString(args.interfaceId, 'interfaceId'),
@@ -679,7 +679,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_generate_cases_for_interface',
+      name: 'generate_cases_for_interface',
       description:
         '根据接口定义用 AI 生成测试用例草稿（只写 draft，不自动确认；可在「接口自动化 → 接口管理 → 生成用例」查看）。生成结果需要人工在测试用例页确认。',
       parameters: {
@@ -718,7 +718,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const count = typeof args.count === 'number' ? args.count : undefined
         const environmentId = readOptionalString(args.environmentId)
         const suffix = environmentId ? 'generate-and-run' : 'generate-cases'
-        const body = await request(`/qa/api/interfaces/${encodeURIComponent(interfaceId)}/${suffix}`, {
+        const body = await request(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}/${suffix}`, {
           method: 'POST',
           body: JSON.stringify({
             count,
@@ -730,7 +730,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_generate_cases_for_scenario',
+      name: 'generate_cases_for_scenario',
       description:
         '根据节点流（业务流程）步骤用 AI 生成端到端测试用例草稿（只写 draft，不自动确认；可在「接口自动化 → 用例编排 → 测试用例 → 按场景生成用例」查看）。',
       parameters: {
@@ -767,7 +767,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const count = typeof args.count === 'number' ? args.count : undefined
         const environmentId = readOptionalString(args.environmentId)
         const suffix = environmentId ? 'generate-and-run' : 'generate-cases'
-        const body = await request(`/qa/api/scenarios/${encodeURIComponent(scenarioId)}/${suffix}`, {
+        const body = await request(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}/${suffix}`, {
           method: 'POST',
           body: JSON.stringify({
             count,
@@ -779,7 +779,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_function_modules',
+      name: 'list_function_modules',
       description: '列出功能测试的功能模块（MOD-编号/名称/状态/业务规则数/用例数），生成业务规则与用例前先查看。',
       parameters: {
         type: 'object',
@@ -792,13 +792,13 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = (await request('/qa/api/function-modules')) as { items?: unknown[] }
+        const body = (await request('/tp/api/function-modules')) as { items?: unknown[] }
         const items = Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit, 50)) : []
         return { ok: true, items }
       },
     },
     {
-      name: 'qa_list_business_rules',
+      name: 'list_business_rules',
       description: '列出业务规则（BR-编号/所属模块/规则/状态），用于去重与文档驱动的用例设计。',
       parameters: {
         type: 'object',
@@ -815,7 +815,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const moduleId = readOptionalString(args.moduleId)
-        const body = (await request(`/qa/api/business-rules${listQuery({ moduleId })}`)) as {
+        const body = (await request(`/tp/api/business-rules${listQuery({ moduleId })}`)) as {
           items?: unknown[]
         }
         const items = Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit, 50)) : []
@@ -823,8 +823,8 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_create_business_rules',
-      description: '批量创建业务规则（草稿态，等待人工确认）。先 qa_list_function_modules 选模块；规则编号由系统分配。',
+      name: 'create_business_rules',
+      description: '批量创建业务规则（草稿态，等待人工确认）。先 list_function_modules 选模块；规则编号由系统分配。',
       parameters: {
         type: 'object',
         properties: {
@@ -866,7 +866,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
             content: readOptionalString(item.content) ?? '',
           }
         })
-        const body = await request('/qa/api/business-rules/batch', {
+        const body = await request('/tp/api/business-rules/batch', {
           method: 'POST',
           body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
         })
@@ -880,7 +880,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_clarifications',
+      name: 'list_clarifications',
       description: '列出待澄清事项（默认仅 open）。用于迭代需求梳理前查重，避免重复提问。',
       parameters: {
         type: 'object',
@@ -898,13 +898,13 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const query = new URLSearchParams()
         if (status !== 'all') query.set('status', status)
         if (moduleId) query.set('moduleId', moduleId)
-        const body = await request(`/qa/api/clarifications${query.size > 0 ? `?${query.toString()}` : ''}`)
+        const body = await request(`/tp/api/clarifications${query.size > 0 ? `?${query.toString()}` : ''}`)
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_create_clarifications',
-      description: '批量创建待澄清事项（草稿即 open 状态）。迭代需求梳理时必须使用：每次最多 5 条，detail 写清「为什么问 / 影响哪个模块 / 可选答案」。先 qa_list_clarifications 查重。',
+      name: 'create_clarifications',
+      description: '批量创建待澄清事项（草稿即 open 状态）。迭代需求梳理时必须使用：每次最多 5 条，detail 写清「为什么问 / 影响哪个模块 / 可选答案」。先 list_clarifications 查重。',
       parameters: {
         type: 'object',
         properties: {
@@ -942,7 +942,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         })
         const clientRequestId = readOptionalString(args.clientRequestId)
         const dryRun = args.dryRun === true
-        const body = await request('/qa/api/clarifications/batch', {
+        const body = await request('/tp/api/clarifications/batch', {
           method: 'POST',
           body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
         })
@@ -956,9 +956,9 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_analyze_run',
+      name: 'analyze_run',
       description:
-        '对一次失败/错误的运行做 AI 失败归因（只引用执行证据，不改断言）。需要先拿到运行编号，通常来自 qa_run_interface 或页面上的运行记录。',
+        '对一次失败/错误的运行做 AI 失败归因（只引用执行证据，不改断言）。需要先拿到运行编号，通常来自 run_interface 或页面上的运行记录。',
       parameters: {
         type: 'object',
         properties: { runId: { type: 'string', description: '运行编号，例如 RUN-001' } },
@@ -972,12 +972,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const runId = readString(args.runId, 'runId')
-        const body = await request(`/qa/api/runs/${encodeURIComponent(runId)}/analyze`, { method: 'POST' })
+        const body = await request(`/tp/api/runs/${encodeURIComponent(runId)}/analyze`, { method: 'POST' })
         return { analysis: body.analysis ?? body }
       },
     },
     {
-      name: 'qa_list_defects',
+      name: 'list_defects',
       description: '列出缺陷（编号/标题/严重级/状态/关联运行），可按状态过滤。',
       parameters: {
         type: 'object',
@@ -994,12 +994,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const status = readOptionalString(args.status)
-        const body = await request(`/qa/api/defects${listQuery({ status, limit: String(readLimit(args.limit, 50)) })}`)
+        const body = await request(`/tp/api/defects${listQuery({ status, limit: String(readLimit(args.limit, 50)) })}`)
         return { ok: true, count: (body.items as unknown[] | undefined)?.length ?? 0, items: body.items ?? [], counts: body.counts }
       },
     },
     {
-      name: 'qa_create_defect',
+      name: 'create_defect',
       description:
         '从失败运行一键创建缺陷（草稿即缺陷本身，状态 open）。给 runId 时标题/期望/实际/步骤可从运行证据自动派生，也可显式覆盖。',
       parameters: {
@@ -1022,7 +1022,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const steps = Array.isArray(args.steps) ? args.steps.filter((item): item is string => typeof item === 'string').slice(0, 30) : undefined
-        const body = await request('/qa/api/defects', {
+        const body = await request('/tp/api/defects', {
           method: 'POST',
           body: JSON.stringify({
             runId: readOptionalString(args.runId),
@@ -1038,7 +1038,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_update_defect_status',
+      name: 'update_defect_status',
       description:
         '流转缺陷状态：open → in_progress → resolved → closed；resolved 可退回 open 重新排查，closed 不可再改。',
       parameters: {
@@ -1058,7 +1058,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const args = asRecord(rawArgs)
         const defectId = readString(args.defectId, 'defectId')
         const status = readString(args.status, 'status')
-        const body = await request(`/qa/api/defects/${encodeURIComponent(defectId)}`, {
+        const body = await request(`/tp/api/defects/${encodeURIComponent(defectId)}`, {
           method: 'PATCH',
           body: JSON.stringify({ status }),
         })
@@ -1066,7 +1066,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_get_source_overview',
+      name: 'get_source_overview',
       description: '读取工作区源码仓库的当前分支、最近提交记录与变更概览，用于需求分析与变更影响评估。',
       parameters: {
         type: 'object',
@@ -1078,12 +1078,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = await request('/qa/api/source/overview')
+        const body = await request('/tp/api/source/overview')
         return { ok: true, ...body }
       },
     },
     {
-      name: 'qa_list_environments',
+      name: 'list_environments',
       description: '列出接口与自动化测试环境（名称、baseUrl、变量名，密钥值自动脱敏）。',
       parameters: {
         type: 'object',
@@ -1095,12 +1095,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = (await request('/qa/api/environments')) as { items?: unknown[] }
+        const body = (await request('/tp/api/environments')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_list_dependencies',
+      name: 'list_dependencies',
       description: '读取接口依赖图谱与参数映射关系（上游响应字段 → 下游请求参数），用于编排前置步骤。',
       parameters: {
         type: 'object',
@@ -1112,12 +1112,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = await request('/qa/api/dependencies')
+        const body = await request('/tp/api/dependencies')
         return { ok: true, ...body }
       },
     },
     {
-      name: 'qa_list_runs',
+      name: 'list_runs',
       description: '列出近期测试运行记录（接口、节点流、Web 与压测），可按状态或条数筛选。',
       parameters: {
         type: 'object',
@@ -1133,7 +1133,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = (await request('/qa/api/runs')) as { items?: Array<Record<string, unknown>> }
+        const body = (await request('/tp/api/runs')) as { items?: Array<Record<string, unknown>> }
         const status = readOptionalString(args.status)
         let items = Array.isArray(body.items) ? body.items : []
         if (status) items = items.filter((entry) => entry.status === status)
@@ -1141,7 +1141,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_get_run',
+      name: 'get_run',
       description: '读取单次运行记录的完整证据（请求、响应、断言预期/实际值、提取变量与执行日志）。',
       parameters: {
         type: 'object',
@@ -1158,12 +1158,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const runId = readString(args.runId, 'runId')
-        const body = await request(`/qa/api/runs/${encodeURIComponent(runId)}`)
+        const body = await request(`/tp/api/runs/${encodeURIComponent(runId)}`)
         return { ok: true, item: body.item ?? body }
       },
     },
     {
-      name: 'qa_list_experiences',
+      name: 'list_experiences',
       description: '列出团队沉淀的测试经验与踩坑记录。',
       parameters: {
         type: 'object',
@@ -1176,12 +1176,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = (await request('/qa/api/experiences')) as { items?: unknown[] }
+        const body = (await request('/tp/api/experiences')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit)) : [] }
       },
     },
     {
-      name: 'qa_save_experience',
+      name: 'save_experience',
       description: '将排查结论或可复用测试经验保存到项目经验库。',
       parameters: {
         type: 'object',
@@ -1200,7 +1200,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
         const tags = Array.isArray(args.tags) ? args.tags.filter((v): v is string => typeof v === 'string' && v.trim().length > 0) : []
-        const body = await request('/qa/api/experiences', {
+        const body = await request('/tp/api/experiences', {
           method: 'POST',
           body: JSON.stringify({
             title: readString(args.title, 'title'),
@@ -1212,7 +1212,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_db_connections',
+      name: 'list_db_connections',
       description: '列出平台已登记的数据库连接（SQLite / MySQL / PostgreSQL 只读连接）。',
       parameters: {
         type: 'object',
@@ -1224,12 +1224,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = (await request('/qa/api/db/connections')) as { items?: unknown[] }
+        const body = (await request('/tp/api/db/connections')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_inspect_db_schema',
+      name: 'inspect_db_schema',
       description: '查看指定数据库连接的表清单，或传入 table 查看单表的列结构与主键信息。',
       parameters: {
         type: 'object',
@@ -1249,14 +1249,14 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const connectionId = readString(args.connectionId, 'connectionId')
         const table = readOptionalString(args.table)
         const path = table
-          ? `/qa/api/db/connections/${encodeURIComponent(connectionId)}/tables/${encodeURIComponent(table)}`
-          : `/qa/api/db/connections/${encodeURIComponent(connectionId)}/tables`
+          ? `/tp/api/db/connections/${encodeURIComponent(connectionId)}/tables/${encodeURIComponent(table)}`
+          : `/tp/api/db/connections/${encodeURIComponent(connectionId)}/tables`
         const body = await request(path)
         return { ok: true, ...body }
       },
     },
     {
-      name: 'qa_run_sql',
+      name: 'run_sql',
       description: '在指定数据库连接上执行只读 SQL 查询（仅允许 SELECT/WITH/EXPLAIN/PRAGMA）。',
       parameters: {
         type: 'object',
@@ -1274,7 +1274,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = await request('/qa/api/db/query', {
+        const body = await request('/tp/api/db/query', {
           method: 'POST',
           body: JSON.stringify({
             connectionId: readString(args.connectionId, 'connectionId'),
@@ -1286,7 +1286,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_save_sql_snippet',
+      name: 'save_sql_snippet',
       description: '将验证通过的只读 SQL 存入公共 SQL 模板库，便于后续复用与接口断言核对。',
       parameters: {
         type: 'object',
@@ -1305,7 +1305,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = await request('/qa/api/sqlsnippets', {
+        const body = await request('/tp/api/sqlsnippets', {
           method: 'POST',
           body: JSON.stringify({
             name: readString(args.name, 'name'),
@@ -1318,7 +1318,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_perf_scenarios',
+      name: 'list_perf_scenarios',
       description: '列出已配置的性能压测场景（目标 URL、并发 VUs、持续时长等）。',
       parameters: {
         type: 'object',
@@ -1330,12 +1330,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = (await request('/qa/api/perf/scenarios')) as { items?: unknown[] }
+        const body = (await request('/tp/api/perf/scenarios')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_create_perf_scenario',
+      name: 'create_perf_scenario',
       description: '创建性能压测场景草稿（来源记为 AI、状态为草稿；人工确认后才允许发起压测；目标地址须符合白名单）。',
       parameters: {
         type: 'object',
@@ -1356,7 +1356,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = await request('/qa/api/perf/scenarios', {
+        const body = await request('/tp/api/perf/scenarios', {
           method: 'POST',
           body: JSON.stringify({
             name: readString(args.name, 'name'),
@@ -1373,7 +1373,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_web_cases',
+      name: 'list_web_cases',
       description: '列出 Web 自动化 Playwright 脚本资产。',
       parameters: {
         type: 'object',
@@ -1385,12 +1385,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = (await request('/qa/api/webscripts')) as { items?: unknown[] }
+        const body = (await request('/tp/api/webscripts')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_create_web_case',
+      name: 'create_web_case',
       description: '保存一条新的 Web 自动化 Playwright 脚本草稿；传入 sourceCaseId 可与功能用例双向关联。',
       parameters: {
         type: 'object',
@@ -1414,7 +1414,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const args = asRecord(rawArgs)
         const sourceCaseId = readOptionalString(args.sourceCaseId)
         const batchId = readOptionalString(args.batchId)
-        const body = await request('/qa/api/webscripts', {
+        const body = await request('/tp/api/webscripts', {
           method: 'POST',
           body: JSON.stringify({
             name: readString(args.name, 'name'),
@@ -1430,7 +1430,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_create_app_case',
+      name: 'create_app_case',
       description: '保存一条新的 APP 自动化 Appium/WebdriverIO 脚本；传入 sourceCaseId 可与功能用例双向关联。',
       parameters: {
         type: 'object',
@@ -1453,7 +1453,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         const args = asRecord(rawArgs)
         const sourceCaseId = readOptionalString(args.sourceCaseId)
         const platform = readOptionalString(args.platform)
-        const body = await request('/qa/api/appscripts', {
+        const body = await request('/tp/api/appscripts', {
           method: 'POST',
           body: JSON.stringify({
             name: readString(args.name, 'name'),
@@ -1468,7 +1468,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_update_web_case',
+      name: 'update_web_case',
       description: '更新已有 Playwright Web 自动化脚本（用于修复失败定位器、补充断言或调整步骤）。',
       parameters: {
         type: 'object',
@@ -1494,7 +1494,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         if (typeof args.description === 'string') patch.description = args.description
         if (typeof args.source === 'string') patch.source = args.source
         if (typeof args.headless === 'boolean') patch.headless = args.headless
-        const body = await request(`/qa/api/webscripts/${encodeURIComponent(scriptId)}`, {
+        const body = await request(`/tp/api/webscripts/${encodeURIComponent(scriptId)}`, {
           method: 'PATCH',
           body: JSON.stringify(patch),
         })
@@ -1502,7 +1502,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_run_web_case',
+      name: 'run_web_case',
       description: '执行指定的 Playwright Web 自动化脚本并返回运行记录与截图/trace 产物列表（仅限回环目标；执行前须先向用户说明目标）。',
       parameters: {
         type: 'object',
@@ -1526,7 +1526,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         if (typeof args.environmentId === 'string' && args.environmentId.trim()) payload.environmentId = args.environmentId.trim()
         if (typeof args.baseUrl === 'string' && args.baseUrl.trim()) payload.baseUrl = args.baseUrl.trim()
         if (typeof args.headless === 'boolean') payload.headless = args.headless
-        const body = await request(`/qa/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
+        const body = await request(`/tp/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
           method: 'POST',
           body: JSON.stringify(payload),
         })
@@ -1534,7 +1534,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_scenarios',
+      name: 'list_scenarios',
       description: '列出接口节点流（多步骤编排场景，含编号、名称、步骤数、状态与夹具绑定）。',
       parameters: {
         type: 'object',
@@ -1546,12 +1546,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = (await request('/qa/api/scenarios')) as { items?: unknown[] }
+        const body = (await request('/tp/api/scenarios')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_create_scenario',
+      name: 'create_scenario',
       description: '创建接口节点流草稿（按顺序编排多个 API-* 请求步骤或 wait 步骤，支持步骤级请求头/请求体覆盖、断言与变量提取）。',
       parameters: {
         type: 'object',
@@ -1574,7 +1574,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = await request('/qa/api/scenarios', {
+        const body = await request('/tp/api/scenarios', {
           method: 'POST',
           body: JSON.stringify({
             name: readString(args.name, 'name'),
@@ -1587,7 +1587,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_update_scenario',
+      name: 'update_scenario',
       description: '更新已有接口节点流的名称、说明、夹具或步骤编排。',
       parameters: {
         type: 'object',
@@ -1613,7 +1613,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         if (typeof args.description === 'string') patch.description = args.description
         if (typeof args.fixtureId === 'string') patch.fixtureId = args.fixtureId.trim() || null
         if (Array.isArray(args.steps)) patch.steps = args.steps
-        const body = await request(`/qa/api/scenarios/${encodeURIComponent(scenarioId)}`, {
+        const body = await request(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}`, {
           method: 'PATCH',
           body: JSON.stringify(patch),
         })
@@ -1621,7 +1621,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_run_scenario',
+      name: 'run_scenario',
       description: '在指定测试环境执行接口节点流，支持 stopAfterStep 单步/断点调试；执行前须先征得用户同意。',
       parameters: {
         type: 'object',
@@ -1646,7 +1646,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         }
         if (args.variables && typeof args.variables === 'object') payload.variables = args.variables
         if (typeof args.stopAfterStep === 'number') payload.stopAfterStep = args.stopAfterStep
-        const body = await request(`/qa/api/scenarios/${encodeURIComponent(scenarioId)}/execute`, {
+        const body = await request(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}/execute`, {
           method: 'POST',
           body: JSON.stringify(payload),
         })
@@ -1654,7 +1654,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_update_interface',
+      name: 'update_interface',
       description: '更新已有接口定义的请求头、请求体、断言或变量提取规则（用于补全接口自动化配置）。',
       parameters: {
         type: 'object',
@@ -1684,7 +1684,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         if (typeof args.body === 'string') patch.body = args.body
         if (Array.isArray(args.assertions)) patch.assertions = args.assertions
         if (Array.isArray(args.extracts)) patch.extracts = args.extracts
-        const body = await request(`/qa/api/interfaces/${encodeURIComponent(interfaceId)}`, {
+        const body = await request(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`, {
           method: 'PATCH',
           body: JSON.stringify(patch),
         })
@@ -1692,7 +1692,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_create_function_module',
+      name: 'create_function_module',
       description: '在当前工作区创建功能模块（MOD-###），用于归属业务规则、测试点与功能用例。',
       parameters: {
         type: 'object',
@@ -1709,7 +1709,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const body = await request('/qa/api/function-modules', {
+        const body = await request('/tp/api/function-modules', {
           method: 'POST',
           body: JSON.stringify({
             name: readString(args.name, 'name'),
@@ -1720,7 +1720,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
       },
     },
     {
-      name: 'qa_list_case_specs',
+      name: 'list_case_specs',
       description: '列出当前工作区的团队用例规范（含生效中的默认规范字段定义），编写用例前可据此对齐团队格式。',
       parameters: {
         type: 'object',
@@ -1732,12 +1732,12 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         render: (_args, value) => textView(value),
       },
       execute: async () => {
-        const body = (await request('/qa/api/case-specs')) as { items?: unknown[] }
+        const body = (await request('/tp/api/case-specs')) as { items?: unknown[] }
         return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
-      name: 'qa_save_doc_normalized_draft',
+      name: 'save_doc_normalized_draft',
       description: '直接将需求文档规范化结果写入文档草稿（background/goal/roles/scope/mainFlow/rules/exceptions/acceptance/openQuestions/sources），无需用户手工复制粘贴 JSON。',
       parameters: {
         type: 'object',
@@ -1761,7 +1761,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
         if (!args.normalized || typeof args.normalized !== 'object') {
           throw new Error('normalized 必须是对象')
         }
-        const body = await request(`/qa/api/docs/${encodeURIComponent(docId)}/normalize`, {
+        const body = await request(`/tp/api/docs/${encodeURIComponent(docId)}/normalize`, {
           method: 'POST',
           body: JSON.stringify({ normalized: args.normalized }),
         })
@@ -1771,14 +1771,14 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
   ]
 
   // 每次工具执行前解析会话所属测试工作区，并通过 AsyncLocalStorage 传给 request()，
-  // 确保全部 qa_* 读写落在当前工作区，而不是默认工作区，同时采集 AI 调用 provenance（#170）。
+  // 确保全部工具读写落在当前工作区，而不是默认工作区，同时采集 AI 调用 provenance（#170）。
   const isWriteTool = (toolName: string): boolean =>
-    /^qa_(create|update|save|set|import|generate|run|analyze)_/.test(toolName)
+    /^(create|update|save|set|import|generate|run|analyze)_/.test(toolName)
 
   return definitions.map((definition) => ({
     ...definition,
     execute: async (args, exec) => {
-      let workspace: QaToolWorkspace | null = null
+      let workspace: ToolWorkspace | null = null
       try {
         workspace = deps.resolveWorkspace ? await deps.resolveWorkspace(exec) : null
       } catch {
@@ -1810,7 +1810,7 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
           } finally {
             const rawSummary = JSON.stringify(args ?? {}).slice(0, 300)
             const paramsSummary = redactText(rawSummary) ?? rawSummary
-            void request('/qa/api/ai/invocations', {
+            void request('/tp/api/ai/invocations', {
               method: 'POST',
               body: JSON.stringify({
                 source: 'tool',
@@ -1831,61 +1831,61 @@ export function buildQaTools(deps: Omit<QaToolDeps, 'getOrigin'> & { getOrigin: 
   }))
 }
 
-/** 工具名清单（顺序与 buildQaTools 一致），供 health 与文档使用。 */
-export const QA_TOOL_NAMES = [
-  'qa_list_documents',
-  'qa_read_document',
-  'qa_list_test_points',
-  'qa_create_test_points',
-  'qa_list_test_cases',
-  'qa_create_test_cases',
-  'qa_set_status',
-  'qa_list_interfaces',
-  'qa_create_interfaces',
-  'qa_import_interfaces',
-  'qa_run_interface',
-  'qa_generate_cases_for_interface',
-  'qa_generate_cases_for_scenario',
-  'qa_list_function_modules',
-  'qa_list_business_rules',
-  'qa_create_business_rules',
-  'qa_list_clarifications',
-  'qa_create_clarifications',
-  'qa_analyze_run',
-  'qa_list_defects',
-  'qa_create_defect',
-  'qa_update_defect_status',
-  'qa_get_source_overview',
-  'qa_list_environments',
-  'qa_list_dependencies',
-  'qa_list_runs',
-  'qa_get_run',
-  'qa_list_experiences',
-  'qa_save_experience',
-  'qa_list_db_connections',
-  'qa_inspect_db_schema',
-  'qa_run_sql',
-  'qa_save_sql_snippet',
-  'qa_list_perf_scenarios',
-  'qa_create_perf_scenario',
-  'qa_list_web_cases',
-  'qa_create_web_case',
-  'qa_create_app_case',
-  'qa_update_web_case',
-  'qa_run_web_case',
-  'qa_list_scenarios',
-  'qa_create_scenario',
-  'qa_update_scenario',
-  'qa_run_scenario',
-  'qa_update_interface',
-  'qa_create_function_module',
-  'qa_list_case_specs',
-  'qa_save_doc_normalized_draft',
+/** 工具名清单（顺序与 buildTools 一致），供 health 与文档使用。 */
+export const TOOL_NAMES = [
+  'list_documents',
+  'read_document',
+  'list_test_points',
+  'create_test_points',
+  'list_test_cases',
+  'create_test_cases',
+  'set_status',
+  'list_interfaces',
+  'create_interfaces',
+  'import_interfaces',
+  'run_interface',
+  'generate_cases_for_interface',
+  'generate_cases_for_scenario',
+  'list_function_modules',
+  'list_business_rules',
+  'create_business_rules',
+  'list_clarifications',
+  'create_clarifications',
+  'analyze_run',
+  'list_defects',
+  'create_defect',
+  'update_defect_status',
+  'get_source_overview',
+  'list_environments',
+  'list_dependencies',
+  'list_runs',
+  'get_run',
+  'list_experiences',
+  'save_experience',
+  'list_db_connections',
+  'inspect_db_schema',
+  'run_sql',
+  'save_sql_snippet',
+  'list_perf_scenarios',
+  'create_perf_scenario',
+  'list_web_cases',
+  'create_web_case',
+  'create_app_case',
+  'update_web_case',
+  'run_web_case',
+  'list_scenarios',
+  'create_scenario',
+  'update_scenario',
+  'run_scenario',
+  'update_interface',
+  'create_function_module',
+  'list_case_specs',
+  'save_doc_normalized_draft',
 ] as const
 
-/** 在宿主 ctx 上注册全部 qa.* 工具；返回集合销毁函数。 */
-export function registerQaTools(ctx: QaToolHost, deps: QaToolDeps): () => void {
-  const disposers = buildQaTools(deps).map((definition) => ctx.register(definition))
+/** 在宿主 ctx 上注册全部 TestPilot 工具；返回集合销毁函数。 */
+export function registerTools(ctx: ToolHost, deps: ToolDeps): () => void {
+  const disposers = buildTools(deps).map((definition) => ctx.register(definition))
   return () => {
     for (const dispose of disposers) dispose()
   }

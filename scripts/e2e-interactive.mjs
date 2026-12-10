@@ -1,11 +1,11 @@
 /**
  * 交互级浏览器端到端回归测试（Playwright 真实宿主）：
  * 覆盖 3 条核心写路径：
- *   1. 接口分栏调试一键生成断言（InterfaceDrawer .qa-split-workbench -> 执行 -> + 断言）
- *   2. 三栏 SQL 工作台执行与导出（.qa-sql-workbench -> 查前20 -> 导出 CSV / 导出 JSON）
+ *   1. 接口分栏调试一键生成断言（InterfaceDrawer .tp-split-workbench -> 执行 -> + 断言）
+ *   2. 三栏 SQL 工作台执行与导出（.tp-sql-workbench -> 查前20 -> 导出 CSV / 导出 JSON）
  *   3. 异步节点流 SSE 实时步骤渲染（ScenarioExecuteDrawer 勾选后台执行 -> EventSource -> 终态通过）
  *
- * 前置：真实宿主已启动（`./scripts/qa-audit.command` 或 `dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
+ * 前置：真实宿主已启动（`./scripts/audit-host.command` 或 `dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
  * 用法：
  *   pnpm test:e2e
  *   node scripts/e2e-interactive.mjs --token <token> --base http://127.0.0.1:7801
@@ -22,10 +22,10 @@ const getArg = (name, fallback = '') => {
 }
 
 const BASE = getArg('base', 'http://127.0.0.1:7801')
-const HOST_LOG = getArg('host-log', '/tmp/qa-audit/host-7801.log')
+const HOST_LOG = getArg('host-log', '/tmp/tp-audit/host-7801.log')
 
 function resolveToken() {
-  const explicit = getArg('token', process.env.QA_AUDIT_TOKEN || '')
+  const explicit = getArg('token', process.env.TP_AUDIT_TOKEN || '')
   if (explicit) return explicit
   try {
     const log = fs.readFileSync(HOST_LOG, 'utf8')
@@ -39,7 +39,7 @@ function resolveToken() {
 
 const WEB_TOKEN = resolveToken()
 if (!WEB_TOKEN) {
-  console.error('✗ 未找到宿主访问令牌，请先启动 ./scripts/qa-audit.command 或传入 --token')
+  console.error('✗ 未找到宿主访问令牌，请先启动 ./scripts/audit-host.command 或传入 --token')
   process.exit(1)
 }
 
@@ -49,25 +49,25 @@ function buildTarget() {
   return url.toString()
 }
 
-let qaToken = ''
+let tpToken = ''
 let activeWorkspaceId = ''
 
-async function ensureQaToken() {
-  if (qaToken) return qaToken
-  const res = await fetch(`${BASE}/qa/api/bootstrap`)
+async function ensureTpToken() {
+  if (tpToken) return tpToken
+  const res = await fetch(`${BASE}/tp/api/bootstrap`)
   const data = await res.json()
   if (!res.ok || !data?.token) {
-    throw new Error(`GET /qa/api/bootstrap -> ${res.status}: ${JSON.stringify(data)}`)
+    throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${JSON.stringify(data)}`)
   }
-  qaToken = data.token
-  return qaToken
+  tpToken = data.token
+  return tpToken
 }
 
 async function api(path, options = {}) {
-  const token = await ensureQaToken()
+  const token = await ensureTpToken()
   const headers = {
-    'x-qa-token': token,
-    ...(activeWorkspaceId ? { 'x-qa-workspace': activeWorkspaceId } : {}),
+    'x-tp-token': token,
+    ...(activeWorkspaceId ? { 'x-tp-workspace': activeWorkspaceId } : {}),
     ...(options.body ? { 'content-type': 'application/json' } : {}),
     ...(options.headers || {}),
   }
@@ -119,7 +119,7 @@ const stubPort = stubServer.address().port
 const stubBase = `http://127.0.0.1:${stubPort}`
 
 // 2. 创建临时 SQLite 数据库
-const dbFile = `/tmp/qa-e2e-sql-${process.pid}.db`
+const dbFile = `/tmp/tp-e2e-sql-${process.pid}.db`
 execFileSync('sqlite3', [
   dbFile,
   'CREATE TABLE e2e_users (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO e2e_users VALUES (1, "Alice"), (2, "Bob");',
@@ -137,12 +137,12 @@ page.on('console', (msg) => {
 })
 page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`))
 page.on('request', (req) => {
-  if (/\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url())) sseRequests.push(req.url())
+  if (/\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url())) sseRequests.push(req.url())
 })
 
 async function openTestPilot() {
   await page.goto(buildTarget(), { waitUntil: 'domcontentloaded' })
-  const topnav = page.locator('.qa-topnav')
+  const topnav = page.locator('.tp-topnav')
   for (let attempt = 0; attempt < 6; attempt += 1) {
     if (await topnav.isVisible().catch(() => false)) return
     const direct = page.locator('button').filter({ hasText: 'TestPilot' }).first()
@@ -168,26 +168,26 @@ async function openTestPilot() {
 }
 
 async function clickTopModule(label) {
-  await page.locator('.qa-topnav button', { hasText: label }).first().click()
+  await page.locator('.tp-topnav button', { hasText: label }).first().click()
 }
 
 async function clickSubmenu(label) {
-  await page.locator('.qa-subnav button', { hasText: label }).first().click()
+  await page.locator('.tp-subnav button', { hasText: label }).first().click()
 }
 
 try {
   await openTestPilot()
-  const reg = await api('/qa/api/workspace-registry').catch(() => null)
+  const reg = await api('/tp/api/workspace-registry').catch(() => null)
   if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
 
   // 预置测试资产
-  const envRes = await api('/qa/api/environments', {
+  const envRes = await api('/tp/api/environments', {
     method: 'POST',
     body: JSON.stringify({ name: 'E2E_STUB_ENV', baseUrl: stubBase }),
   })
   created.envId = envRes.item.id
 
-  const ifaceRes = await api('/qa/api/interfaces', {
+  const ifaceRes = await api('/tp/api/interfaces', {
     method: 'POST',
     body: JSON.stringify({
       name: 'E2E_用户详情',
@@ -201,13 +201,13 @@ try {
   })
   created.ifaceId = ifaceRes.item.id
 
-  const dbRes = await api('/qa/api/db/connections', {
+  const dbRes = await api('/tp/api/db/connections', {
     method: 'POST',
     body: JSON.stringify({ name: 'E2E_SQLITE_DB', kind: 'sqlite', path: dbFile }),
   })
   created.dbId = dbRes.item.id
 
-  const scRes = await api('/qa/api/scenarios', {
+  const scRes = await api('/tp/api/scenarios', {
     method: 'POST',
     body: JSON.stringify({
       name: 'E2E_SSE_SCENARIO',
@@ -221,7 +221,7 @@ try {
   })
   created.scenarioId = scRes.item.id
 
-  const webRes = await api('/qa/api/webscripts', {
+  const webRes = await api('/tp/api/webscripts', {
     method: 'POST',
     body: JSON.stringify({
       name: 'E2E_WEB_ASYNC',
@@ -232,7 +232,7 @@ try {
   })
   created.webId = webRes.item.id
 
-  const perfRes = await api('/qa/api/perf/scenarios', {
+  const perfRes = await api('/tp/api/perf/scenarios', {
     method: 'POST',
     body: JSON.stringify({
       name: 'E2E_PERF_SSE',
@@ -243,7 +243,7 @@ try {
     }),
   })
   created.perfId = perfRes.item.id
-  await api(`/qa/api/perf/scenarios/${created.perfId}`, {
+  await api(`/tp/api/perf/scenarios/${created.perfId}`, {
     method: 'PATCH',
     body: JSON.stringify({ status: 'confirmed' }),
   })
@@ -255,20 +255,20 @@ try {
   await ifaceRow.waitFor({ state: 'visible', timeout: 10000 })
   await ifaceRow.locator('button', { hasText: '详情' }).click()
 
-  const drawer = page.locator('.qa-drawer')
+  const drawer = page.locator('.tp-drawer')
   await drawer.waitFor({ state: 'visible', timeout: 10000 })
   await drawer.locator('[role="tab"]', { hasText: '调试' }).click()
-  await drawer.locator('.qa-split-workbench').waitFor({ state: 'visible', timeout: 10000 })
+  await drawer.locator('.tp-split-workbench').waitFor({ state: 'visible', timeout: 10000 })
 
   // 选择刚创建的 E2E_STUB_ENV
-  const envTrigger = drawer.locator('.qa-select-trigger').first()
+  const envTrigger = drawer.locator('.tp-select-trigger').first()
   await envTrigger.click()
-  await page.locator('.qa-select-option', { hasText: 'E2E_STUB_ENV' }).first().click()
+  await page.locator('.tp-select-option', { hasText: 'E2E_STUB_ENV' }).first().click()
 
   // 点击执行并等待响应区出现返回值与响应字段速采
-  await drawer.locator('.qa-split-workbench button.qa-btn-primary', { hasText: '执行' }).click()
-  await drawer.locator('.qa-split-workbench').locator('text=响应字段速采').first().waitFor({ state: 'visible', timeout: 10000 })
-  await drawer.locator('.qa-split-workbench').locator('text=admin').first().waitFor({ state: 'visible', timeout: 10000 })
+  await drawer.locator('.tp-split-workbench button.tp-btn-primary', { hasText: '执行' }).click()
+  await drawer.locator('.tp-split-workbench').locator('text=响应字段速采').first().waitFor({ state: 'visible', timeout: 10000 })
+  await drawer.locator('.tp-split-workbench').locator('text=admin').first().waitFor({ state: 'visible', timeout: 10000 })
 
   // 点击第一个「+ 断言」与「+ 提取」按钮
   const addAssertBtn = drawer.locator('button', { hasText: '+ 断言' }).first()
@@ -286,33 +286,33 @@ try {
   // ── 用例 2：三栏 SQL 工作台执行与导出 ────────────────────────────────
   await clickTopModule('数据库配置')
   await clickSubmenu('SQL 查询')
-  await page.locator('.qa-sql-workbench').waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('.tp-sql-workbench').waitFor({ state: 'visible', timeout: 10000 })
 
   // 选择刚创建的 E2E_SQLITE_DB
-  const dbSelect = page.locator('.qa-sql-workbench button[aria-label="选择数据库"]').first()
+  const dbSelect = page.locator('.tp-sql-workbench button[aria-label="选择数据库"]').first()
   await dbSelect.click()
-  await page.locator('.qa-select-option', { hasText: 'E2E_SQLITE_DB' }).first().click()
+  await page.locator('.tp-select-option', { hasText: 'E2E_SQLITE_DB' }).first().click()
 
   // 点击 e2e_users 的「查前20」并运行查询
-  const tableItem = page.locator('.qa-sql-sidebar', { hasText: 'e2e_users' }).first()
+  const tableItem = page.locator('.tp-sql-sidebar', { hasText: 'e2e_users' }).first()
   await tableItem.waitFor({ state: 'visible', timeout: 10000 })
-  await page.locator('.qa-sql-sidebar button', { hasText: '查前20' }).first().click()
-  await page.locator('.qa-sql-workbench button.qa-btn-primary').first().click()
+  await page.locator('.tp-sql-sidebar button', { hasText: '查前20' }).first().click()
+  await page.locator('.tp-sql-workbench button.tp-btn-primary').first().click()
 
   // 验证结果表格渲染 Alice / Bob
-  await page.locator('.qa-sql-workbench td', { hasText: 'Alice' }).first().waitFor({ state: 'visible', timeout: 10000 })
-  await page.locator('.qa-sql-workbench td', { hasText: 'Bob' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('.tp-sql-workbench td', { hasText: 'Alice' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('.tp-sql-workbench td', { hasText: 'Bob' }).first().waitFor({ state: 'visible', timeout: 10000 })
 
   // 导出 CSV 与 JSON 下载验证
   const [csvDownload] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.locator('.qa-sql-workbench button', { hasText: '导出 CSV' }).click(),
+    page.locator('.tp-sql-workbench button', { hasText: '导出 CSV' }).click(),
   ])
   assert(csvDownload.suggestedFilename().endsWith('.csv'), `unexpected CSV filename: ${csvDownload.suggestedFilename()}`)
 
   const [jsonDownload] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.locator('.qa-sql-workbench button', { hasText: '导出 JSON' }).click(),
+    page.locator('.tp-sql-workbench button', { hasText: '导出 JSON' }).click(),
   ])
   assert(jsonDownload.suggestedFilename().endsWith('.json'), `unexpected JSON filename: ${jsonDownload.suggestedFilename()}`)
   console.log('✓ E2E 2: 三栏 SQL 工作台查表、渲染与 CSV/JSON 导出闭环通过')
@@ -324,54 +324,54 @@ try {
   await scRow.waitFor({ state: 'visible', timeout: 10000 })
   await scRow.locator('button', { hasText: '执行' }).first().click()
 
-  const scDrawer = page.locator('.qa-drawer')
+  const scDrawer = page.locator('.tp-drawer')
   await scDrawer.waitFor({ state: 'visible', timeout: 10000 })
 
   // 选择环境并勾选「后台执行」
-  const scEnvTrigger = scDrawer.locator('.qa-select-trigger').first()
+  const scEnvTrigger = scDrawer.locator('.tp-select-trigger').first()
   await scEnvTrigger.click()
-  await page.locator('.qa-select-option', { hasText: 'E2E_STUB_ENV' }).first().click()
+  await page.locator('.tp-select-option', { hasText: 'E2E_STUB_ENV' }).first().click()
 
   const bgCheckbox = scDrawer.locator('label', { hasText: '后台执行' }).locator('input[type="checkbox"]')
   if (!(await bgCheckbox.isChecked())) await bgCheckbox.check()
 
-  const scSsePromise = page.waitForRequest((req) => /\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
-  await scDrawer.locator('button.qa-btn-primary', { hasText: '执行' }).click()
+  const scSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
+  await scDrawer.locator('button.tp-btn-primary', { hasText: '执行' }).click()
 
-  // 等待页面后台执行队列出现并转为「通过」，且确认触发了 /qa/api/runs/RUN-.../events SSE 订阅
-  const bgRunItem = page.locator('.qa-async-run-card, .qa-panel', { hasText: 'E2E_SSE_SCENARIO' }).first()
+  // 等待页面后台执行队列出现并转为「通过」，且确认触发了 /tp/api/runs/RUN-.../events SSE 订阅
+  const bgRunItem = page.locator('.tp-async-run-card, .tp-panel', { hasText: 'E2E_SSE_SCENARIO' }).first()
   await bgRunItem.waitFor({ state: 'visible', timeout: 10000 })
   await scSsePromise
-  await scRow.locator('.qa-badge-passed, .qa-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 15000 })
+  await scRow.locator('.tp-badge-passed, .tp-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 15000 })
   console.log(`✓ E2E 3: 异步节点流 SSE 实时步骤渲染通过（捕获 ${sseRequests.length} 条 EventSource 订阅）`)
 
   // ── 用例 4：Web 脚本异步回放（SSE 步骤快照） ─────────────────────────
   const sseBeforeWeb = sseRequests.length
   await clickTopModule('Web 自动化')
   await clickSubmenu('自动化用例')
-  const webRow = page.locator('.qa-web-row', { hasText: 'E2E_WEB_ASYNC' }).first()
+  const webRow = page.locator('.tp-web-row', { hasText: 'E2E_WEB_ASYNC' }).first()
   await webRow.waitFor({ state: 'visible', timeout: 10000 })
   await webRow.locator('button', { hasText: '执行' }).first().click()
 
-  const webDrawer = page.locator('.qa-drawer')
+  const webDrawer = page.locator('.tp-drawer')
   await webDrawer.waitFor({ state: 'visible', timeout: 10000 })
-  const webEnvTrigger = webDrawer.locator('.qa-select-trigger').first()
+  const webEnvTrigger = webDrawer.locator('.tp-select-trigger').first()
   if (await webEnvTrigger.count()) {
     await webEnvTrigger.click()
-    const opt = page.locator('.qa-select-option', { hasText: 'E2E_STUB_ENV' }).first()
+    const opt = page.locator('.tp-select-option', { hasText: 'E2E_STUB_ENV' }).first()
     if (await opt.count()) await opt.click()
     else await page.keyboard.press('Escape')
   }
   const webBgCheckbox = webDrawer.locator('label', { hasText: '后台执行' }).locator('input[type="checkbox"]')
   if (!(await webBgCheckbox.isChecked())) await webBgCheckbox.check()
-  const webSsePromise = page.waitForRequest((req) => /\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 15000 })
-  await webDrawer.locator('button.qa-btn-primary', { hasText: '后台执行' }).click()
+  const webSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 15000 })
+  await webDrawer.locator('button.tp-btn-primary', { hasText: '后台执行' }).click()
 
   await clickSubmenu('测试报告')
-  const webRunRow = page.locator('tr, .qa-async-run-card', { hasText: 'E2E_WEB_ASYNC' }).first()
+  const webRunRow = page.locator('tr, .tp-async-run-card', { hasText: 'E2E_WEB_ASYNC' }).first()
   await webRunRow.waitFor({ state: 'visible', timeout: 15000 })
   await webSsePromise
-  await page.locator('tr', { hasText: 'E2E_WEB_ASYNC' }).locator('.qa-badge-passed, .qa-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('tr', { hasText: 'E2E_WEB_ASYNC' }).locator('.tp-badge-passed, .tp-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 30000 })
   console.log(`✓ E2E 4: Web 脚本异步回放 SSE 步骤快照通过（新增 ${sseRequests.length - sseBeforeWeb} 条 EventSource 订阅）`)
 
   // ── 用例 5：压测实时指标曲线（SSE） ──────────────────────────────────
@@ -380,24 +380,24 @@ try {
   await clickSubmenu('压测场景')
   const perfRow = page.locator('tr', { hasText: 'E2E_PERF_SSE' }).first()
   await perfRow.waitFor({ state: 'visible', timeout: 10000 })
-  const perfSsePromise = page.waitForRequest((req) => /\/qa\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
+  const perfSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
   await perfRow.locator('button', { hasText: '开始压测' }).first().click()
 
-  const perfDrawer = page.locator('.qa-drawer')
+  const perfDrawer = page.locator('.tp-drawer')
   await perfDrawer.waitFor({ state: 'visible', timeout: 10000 })
   await perfSsePromise
-  await perfDrawer.locator('.qa-bars .qa-bar-col').first().waitFor({ state: 'visible', timeout: 20000 })
+  await perfDrawer.locator('.tp-bars .tp-bar-col').first().waitFor({ state: 'visible', timeout: 20000 })
   console.log(`✓ E2E 5: 压测实时指标曲线 SSE 渲染通过（新增 ${sseRequests.length - sseBeforePerf} 条 EventSource 订阅）`)
   await perfDrawer.locator('button[aria-label="关闭"]').first().click()
 
   // ── 用例 6：全局 .apk 拖拽安装投放层与环境模拟面板（#147） ──────────
   let apkInstallCalls = 0
   page.on('request', (req) => {
-    if (req.url().includes('/qa/api/android/apps/install')) apkInstallCalls += 1
+    if (req.url().includes('/tp/api/android/apps/install')) apkInstallCalls += 1
   })
   await page.evaluate(() => {
-    const target = document.querySelector('.qa-module')
-    if (!target) throw new Error('missing .qa-module')
+    const target = document.querySelector('.tp-module')
+    if (!target) throw new Error('missing .tp-module')
     const dtTxt = new DataTransfer()
     dtTxt.items.add(new File(['hello'], 'notes.txt', { type: 'text/plain' }))
     target.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
@@ -405,16 +405,16 @@ try {
   })
   await page.locator('[data-testid="apk-drop-overlay"]', { hasText: '仅支持 .apk' }).waitFor({ state: 'visible', timeout: 5000 })
   await page.evaluate(() => {
-    const target = document.querySelector('.qa-module')
+    const target = document.querySelector('.tp-module')
     const dtTxt = new DataTransfer()
     dtTxt.items.add(new File(['hello'], 'notes.txt', { type: 'text/plain' }))
     target?.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
   })
   await page.locator('[data-testid="apk-drop-overlay"]').waitFor({ state: 'hidden', timeout: 5000 })
-  assert(apkInstallCalls === 0, 'non-apk drop must not call /qa/api/android/apps/install')
+  assert(apkInstallCalls === 0, 'non-apk drop must not call /tp/api/android/apps/install')
 
   await page.evaluate(() => {
-    const target = document.querySelector('.qa-module')
+    const target = document.querySelector('.tp-module')
     const dtApk = new DataTransfer()
     dtApk.items.add(new File(['PK\x03\x04'], 'demo.apk', { type: 'application/vnd.android.package-archive' }))
     target?.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dtApk }))
@@ -422,7 +422,7 @@ try {
   })
   await page.locator('[data-testid="apk-drop-overlay"]').waitFor({ state: 'visible', timeout: 5000 })
   await page.evaluate(() => {
-    const target = document.querySelector('.qa-module')
+    const target = document.querySelector('.tp-module')
     const dtApk = new DataTransfer()
     dtApk.items.add(new File(['PK\x03\x04'], 'demo.apk', { type: 'application/vnd.android.package-archive' }))
     target?.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dtApk }))
@@ -435,12 +435,12 @@ try {
   console.log('ALL E2E PASSED (0 console errors)')
 } finally {
   // 清理测试数据
-  if (created.perfId) await api(`/qa/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.webId) await api(`/qa/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.scenarioId) await api(`/qa/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.ifaceId) await api(`/qa/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.envId) await api(`/qa/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.dbId) await api(`/qa/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.envId) await api(`/tp/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
   await browser.close().catch(() => {})
   stubServer.close()
   try {

@@ -13,11 +13,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
-    qaConfirm,
+    confirmDialog,
     nowText,
-    QaButton,
-    QaSelect,
-    QaModal,
+    Button,
+    Select,
+    Modal,
     ErrorBanner,
     Empty,
   } = kit
@@ -31,7 +31,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
 
   /** 测试环境（复刻视频布局）：环境列表 + 结构化详情编辑器（base_url / 变量表 / 密钥凭据 / JSON 预览）。 */
   function EnvironmentsTab(): JSX.Element {
-    const list = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
+    const list = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [editingName, setEditingName] = useState(false)
     const [draftName, setDraftName] = useState('')
@@ -102,7 +102,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/qa/api/environments', {
+        const data = await call('/tp/api/environments', {
           method: 'POST',
           body: JSON.stringify({ name: newName.trim(), baseUrl: newBaseUrl.trim(), variables: [] }),
         })
@@ -139,7 +139,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
       setNotice(null)
       try {
         const payloadVars = draftVars.map((v) => ({ key: v.key.trim(), value: v.value, secret: v.secret }))
-        const data = await call(`/qa/api/environments/${encodeURIComponent(activeEnv.id)}`, {
+        const data = await call(`/tp/api/environments/${encodeURIComponent(activeEnv.id)}`, {
           method: 'PATCH',
           body: JSON.stringify({ name: draftName.trim(), baseUrl: draftBaseUrl.trim(), variables: payloadVars }),
         })
@@ -166,7 +166,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           cloneName = `${baseName} ${suffix}`
           suffix += 1
         }
-        const data = await call('/qa/api/environments', {
+        const data = await call('/tp/api/environments', {
           method: 'POST',
           body: JSON.stringify({ name: cloneName, baseUrl: activeEnv.baseUrl, variables: nonSecretVars }),
         })
@@ -181,12 +181,12 @@ export function createEnvironmentsSection(kit: ClientKit) {
     }
 
     const deleteEnv = async (env: EnvItem): Promise<void> => {
-      const ok = await qaConfirm(`确定删除测试环境「${env.name}」吗？关联的密钥凭据将一并清理。`, { title: '删除测试环境' })
+      const ok = await confirmDialog(`确定删除测试环境「${env.name}」吗？关联的密钥凭据将一并清理。`, { title: '删除测试环境' })
       if (!ok) return
       setBusy(true)
       setError(null)
       try {
-        await call(`/qa/api/environments/${encodeURIComponent(env.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/environments/${encodeURIComponent(env.id)}`, { method: 'DELETE' })
         if (selectedId === env.id) setSelectedId(null)
         setNotice(`已删除环境「${env.name}」`)
         list.reload()
@@ -205,14 +205,14 @@ export function createEnvironmentsSection(kit: ClientKit) {
 
       return h(
         'div',
-        { className: 'qa-stack', style: { gap: 16 } },
+        { className: 'tp-stack', style: { gap: 16 } },
         h(ErrorBanner, { error: list.error ?? error }),
-        notice ? h('div', { className: 'qa-success' }, notice) : null,
+        notice ? h('div', { className: 'tp-success' }, notice) : null,
         h(
           'div',
           null,
           h(
-            QaButton,
+            Button,
             {
               size: 'sm',
               onClick: () => {
@@ -225,40 +225,40 @@ export function createEnvironmentsSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-panel', style: { padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 18 } },
+          { className: 'tp-panel', style: { padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 18 } },
           h(
             'div',
-            { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 } },
+            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 } },
             h(
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
               editingName
                 ? h(
                     'div',
-                    { className: 'qa-row', style: { alignItems: 'center' } },
+                    { className: 'tp-row', style: { alignItems: 'center' } },
                     h('input', {
-                      className: `qa-input${detailErrors.name ? ' qa-input-err' : ''}`,
+                      className: `tp-input${detailErrors.name ? ' tp-input-err' : ''}`,
                       value: draftName,
                       onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setDraftName(e.target.value); setDirty(true); setDetailErrors((p) => ({ ...p, name: '' })) },
                       style: { width: 240 },
                     }),
-                    h(QaButton, { size: 'sm', onClick: () => setEditingName(false) }, '完成'),
+                    h(Button, { size: 'sm', onClick: () => setEditingName(false) }, '完成'),
                   )
                 : h(
                     'div',
-                    { className: 'qa-row', style: { alignItems: 'center', gap: 10 } },
+                    { className: 'tp-row', style: { alignItems: 'center', gap: 10 } },
                     h('h2', { style: { margin: 0, fontSize: 18, fontWeight: 600 } }, draftName),
-                    h(QaButton, { size: 'sm', onClick: () => setEditingName(true) }, '编辑名称'),
+                    h(Button, { size: 'sm', onClick: () => setEditingName(true) }, '编辑名称'),
                   ),
-              detailErrors.name ? h('div', { className: 'qa-field-err' }, detailErrors.name) : null,
-              h('div', { className: 'qa-hint' }, `引用标识 ${activeEnv.id} · 更新于 ${nowText(activeEnv.updatedAt)}`),
+              detailErrors.name ? h('div', { className: 'tp-field-err' }, detailErrors.name) : null,
+              h('div', { className: 'tp-hint' }, `引用标识 ${activeEnv.id} · 更新于 ${nowText(activeEnv.updatedAt)}`),
             ),
             h(
               'div',
-              { className: 'qa-row' },
-              h(QaButton, { size: 'sm', onClick: () => { list.reload(); loadIntoDraft(activeEnv) } }, '重新读取'),
-              h(QaButton, { size: 'sm', disabled: busy, onClick: () => { void cloneEnv() } }, '复制环境'),
-              h(QaButton, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void deleteEnv(activeEnv) } }, '删除环境'),
+              { className: 'tp-row' },
+              h(Button, { size: 'sm', onClick: () => { list.reload(); loadIntoDraft(activeEnv) } }, '重新读取'),
+              h(Button, { size: 'sm', disabled: busy, onClick: () => { void cloneEnv() } }, '复制环境'),
+              h(Button, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void deleteEnv(activeEnv) } }, '删除环境'),
             ),
           ),
           h(
@@ -267,15 +267,15 @@ export function createEnvironmentsSection(kit: ClientKit) {
             h('strong', { style: { fontSize: 13.5 } }, '连接设置'),
             h(
               'div',
-              { className: 'qa-field' },
+              { className: 'tp-field' },
               h('label', null, '请求基础地址 base_url'),
               h('input', {
-                className: `qa-input${detailErrors.baseUrl ? ' qa-input-err' : ''}`,
+                className: `tp-input${detailErrors.baseUrl ? ' tp-input-err' : ''}`,
                 value: draftBaseUrl,
                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setDraftBaseUrl(e.target.value); setDirty(true); setDetailErrors((p) => ({ ...p, baseUrl: '' })) },
                 placeholder: '例如 http://127.0.0.1:4173 或 https://api.example.com',
               }),
-              detailErrors.baseUrl ? h('div', { className: 'qa-field-err' }, detailErrors.baseUrl) : null,
+              detailErrors.baseUrl ? h('div', { className: 'tp-field-err' }, detailErrors.baseUrl) : null,
             ),
           ),
           h(
@@ -283,20 +283,20 @@ export function createEnvironmentsSection(kit: ClientKit) {
             { style: { display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)' } },
             h(
               'div',
-              { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
               h('strong', { style: { fontSize: 13.5 } }, `环境变量 ${draftVars.length}`),
               h(
                 'div',
-                { className: 'qa-row', style: { alignItems: 'center' } },
+                { className: 'tp-row', style: { alignItems: 'center' } },
                 h('input', {
-                  className: 'qa-input',
+                  className: 'tp-input',
                   placeholder: '搜索变量名',
                   value: varSearch,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setVarSearch(e.target.value),
                   style: { width: 200 },
                 }),
                 h(
-                  QaButton,
+                  Button,
                   {
                     size: 'sm',
                     onClick: () => {
@@ -312,7 +312,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
               ? h(Empty, { text: draftVars.length === 0 ? '暂无环境变量，点击右上角「添加变量」新增。' : '没有匹配的变量名' })
               : h(
                   'table',
-                  { className: 'qa-table' },
+                  { className: 'tp-table' },
                   h('thead', null, h('tr', null, h('th', null, '变量名'), h('th', { style: { width: 130 } }, '类型'), h('th', null, '变量值'), h('th', { style: { width: 100 } }, '操作'))),
                   h(
                     'tbody',
@@ -325,7 +325,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                           'td',
                           null,
                           h('input', {
-                            className: `qa-input${detailErrors[`var_${idx}`] ? ' qa-input-err' : ''}`,
+                            className: `tp-input${detailErrors[`var_${idx}`] ? ' tp-input-err' : ''}`,
                             value: v.key,
                             placeholder: '例如 username',
                             style: { width: '100%', boxSizing: 'border-box' },
@@ -336,13 +336,13 @@ export function createEnvironmentsSection(kit: ClientKit) {
                               setDetailErrors((p) => ({ ...p, [`var_${idx}`]: '' }))
                             },
                           }),
-                          detailErrors[`var_${idx}`] ? h('div', { className: 'qa-field-err' }, detailErrors[`var_${idx}`]) : null,
+                          detailErrors[`var_${idx}`] ? h('div', { className: 'tp-field-err' }, detailErrors[`var_${idx}`]) : null,
                         ),
                         h(
                           'td',
                           null,
                           h(
-                            QaSelect,
+                            Select,
                             {
                               value: v.secret ? 'secret' : 'text',
                               'aria-label': '变量类型',
@@ -362,14 +362,14 @@ export function createEnvironmentsSection(kit: ClientKit) {
                           v.secret && v.masked && !secretEditing[idx]
                             ? h(
                                 'div',
-                                { className: 'qa-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+                                { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
                                 h(
                                   'span',
-                                  { className: 'qa-pill qa-pill-green', title: '密钥值仅保存于 DSH 凭据，界面不显示任何字符' },
+                                  { className: 'tp-pill tp-pill-green', title: '密钥值仅保存于 DSH 凭据，界面不显示任何字符' },
                                   '已配置',
                                 ),
                                 h(
-                                  QaButton,
+                                  Button,
                                   {
                                     size: 'sm',
                                     onClick: () => {
@@ -383,9 +383,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
                               )
                             : h(
                                 'div',
-                                { className: 'qa-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+                                { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
                                 h('input', {
-                                  className: `qa-input${detailErrors[`val_${idx}`] ? ' qa-input-err' : ''}`,
+                                  className: `tp-input${detailErrors[`val_${idx}`] ? ' tp-input-err' : ''}`,
                                   type: v.secret ? 'password' : 'text',
                                   value: v.value,
                                   placeholder: v.secret ? (v.masked ? '输入新密钥值，留空则保持不变' : '输入密钥值（仅存 DSH 凭据）') : '输入变量值',
@@ -400,7 +400,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                 }),
                                 v.secret && v.masked
                                   ? h(
-                                      QaButton,
+                                      Button,
                                       {
                                         size: 'sm',
                                         onClick: () => {
@@ -412,17 +412,17 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                     )
                                   : null,
                               ),
-                          detailErrors[`val_${idx}`] ? h('div', { className: 'qa-field-err' }, detailErrors[`val_${idx}`]) : null,
+                          detailErrors[`val_${idx}`] ? h('div', { className: 'tp-field-err' }, detailErrors[`val_${idx}`]) : null,
                         ),
                         h(
                           'td',
                           null,
                           h(
                             'div',
-                            { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } },
-                            h(QaButton, { size: 'sm', onClick: () => { void copyVarRef(v.key) } }, '复制变量引用'),
+                            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                            h(Button, { size: 'sm', onClick: () => { void copyVarRef(v.key) } }, '复制变量引用'),
                             h(
-                              QaButton,
+                              Button,
                               {
                                 size: 'sm',
                                 onClick: () => {
@@ -438,7 +438,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     ),
                   ),
                 ),
-            h('div', { className: 'qa-hint' }, '在请求参数或用例中使用 {{变量名}} 引用当前执行环境中的值；密钥类型仅存于 DSH 凭据，运行记录自动脱敏。'),
+            h('div', { className: 'tp-hint' }, '在请求参数或用例中使用 {{变量名}} 引用当前执行环境中的值；密钥类型仅存于 DSH 凭据，运行记录自动脱敏。'),
           ),
           h(
             'div',
@@ -447,7 +447,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
               'button',
               {
                 type: 'button',
-                className: 'qa-qs-step-link',
+                className: 'tp-qs-step-link',
                 style: { color: 'var(--dsw-alias-label-secondary,#555)' },
                 onClick: () => setShowJson((v) => !v),
               },
@@ -457,7 +457,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
               ? h(
                   'pre',
                   {
-                    className: 'qa-mono',
+                    className: 'tp-mono',
                     style: {
                       marginTop: 8,
                       padding: 12,
@@ -483,13 +483,13 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 12 } },
-            h('span', { className: 'qa-hint' }, dirty ? '有未保存的修改' : '当前配置已同步'),
+            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 12 } },
+            h('span', { className: 'tp-hint' }, dirty ? '有未保存的修改' : '当前配置已同步'),
             h(
               'div',
-              { className: 'qa-row' },
-              h(QaButton, { disabled: !dirty || busy, onClick: () => loadIntoDraft(activeEnv) }, '撤销修改'),
-              h(QaButton, { variant: 'primary', disabled: busy, onClick: () => { void saveDetail() } }, busy ? '保存中…' : '保存配置'),
+              { className: 'tp-row' },
+              h(Button, { disabled: !dirty || busy, onClick: () => loadIntoDraft(activeEnv) }, '撤销修改'),
+              h(Button, { variant: 'primary', disabled: busy, onClick: () => { void saveDetail() } }, busy ? '保存中…' : '保存配置'),
             ),
           ),
         ),
@@ -498,27 +498,27 @@ export function createEnvironmentsSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack', style: { gap: 14 } },
+      { className: 'tp-stack', style: { gap: 14 } },
       h(ErrorBanner, { error: list.error ?? error }),
-      notice ? h('div', { className: 'qa-success' }, notice) : null,
+      notice ? h('div', { className: 'tp-success' }, notice) : null,
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `测试环境（${items.length}）`),
           h(
             'div',
-            { className: 'qa-row' },
-            h(QaButton, { size: 'sm', onClick: () => list.reload() }, '刷新'),
-            h(QaButton, { size: 'sm', variant: 'primary', onClick: () => { setCreateErrors({}); setNewName(''); setNewBaseUrl(''); setCreateOpen(true) } }, '新建环境'),
+            { className: 'tp-row' },
+            h(Button, { size: 'sm', onClick: () => list.reload() }, '刷新'),
+            h(Button, { size: 'sm', variant: 'primary', onClick: () => { setCreateErrors({}); setNewName(''); setNewBaseUrl(''); setCreateOpen(true) } }, '新建环境'),
           ),
         ),
         items.length > 0
           ? h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '环境名称'), h('th', null, '请求基础地址 base_url'), h('th', null, '变量'), h('th', null, '更新时间'), h('th', null, '操作'))),
               h(
                 'tbody',
@@ -527,24 +527,24 @@ export function createEnvironmentsSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', null, h('strong', null, item.name), h('div', { className: 'qa-mono', style: { fontSize: 11 } }, item.id)),
-                    h('td', { className: 'qa-mono' }, item.baseUrl),
+                    h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono', style: { fontSize: 11 } }, item.id)),
+                    h('td', { className: 'tp-mono' }, item.baseUrl),
                     h(
                       'td',
-                      { className: 'qa-hint' },
+                      { className: 'tp-hint' },
                       item.variables.length > 0
                         ? item.variables.map((v) => (v.secret ? `${v.key}（密钥）` : v.key)).join('、')
                         : '—',
                     ),
-                    h('td', { className: 'qa-hint' }, nowText(item.updatedAt)),
+                    h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
                     h(
                       'td',
                       null,
                       h(
                         'div',
-                        { className: 'qa-table-actions' },
-                        h(QaButton, { size: 'sm', onClick: () => openEnvDetail(item) }, '配置环境'),
-                        h(QaButton, { size: 'sm', variant: 'danger', onClick: () => { void deleteEnv(item) } }, '删除'),
+                        { className: 'tp-table-actions' },
+                        h(Button, { size: 'sm', onClick: () => openEnvDetail(item) }, '配置环境'),
+                        h(Button, { size: 'sm', variant: 'danger', onClick: () => { void deleteEnv(item) } }, '删除'),
                       ),
                     ),
                   ),
@@ -555,44 +555,44 @@ export function createEnvironmentsSection(kit: ClientKit) {
       ),
       createOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: '新建测试环境',
               description: '创建后可在详情页维护文本变量与 DSH 凭据密钥。',
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'flex-end' } },
-                h(QaButton, { onClick: () => setCreateOpen(false) }, '取消'),
-                h(QaButton, { variant: 'primary', disabled: busy, onClick: () => { void createEnv() } }, busy ? '保存中…' : '保存'),
+                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                h(Button, { onClick: () => setCreateOpen(false) }, '取消'),
+                h(Button, { variant: 'primary', disabled: busy, onClick: () => { void createEnv() } }, busy ? '保存中…' : '保存'),
               ),
             },
             h(
               'div',
-              { className: 'qa-stack', style: { gap: 12 } },
+              { className: 'tp-stack', style: { gap: 12 } },
               h(
                 'div',
-                { className: 'qa-field' },
+                { className: 'tp-field' },
                 h('label', null, '环境名称'),
                 h('input', {
-                  className: `qa-input${createErrors.name ? ' qa-input-err' : ''}`,
+                  className: `tp-input${createErrors.name ? ' tp-input-err' : ''}`,
                   value: newName,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setNewName(e.target.value); setCreateErrors((p) => ({ ...p, name: '' })) },
                   placeholder: '例如：线上测试环境 / 本地靶场',
                 }),
-                createErrors.name ? h('div', { className: 'qa-field-err' }, createErrors.name) : null,
+                createErrors.name ? h('div', { className: 'tp-field-err' }, createErrors.name) : null,
               ),
               h(
                 'div',
-                { className: 'qa-field' },
+                { className: 'tp-field' },
                 h('label', null, '请求基础地址 base_url'),
                 h('input', {
-                  className: `qa-input${createErrors.baseUrl ? ' qa-input-err' : ''}`,
+                  className: `tp-input${createErrors.baseUrl ? ' tp-input-err' : ''}`,
                   value: newBaseUrl,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setNewBaseUrl(e.target.value); setCreateErrors((p) => ({ ...p, baseUrl: '' })) },
                   placeholder: 'http://127.0.0.1:4173',
                 }),
-                createErrors.baseUrl ? h('div', { className: 'qa-field-err' }, createErrors.baseUrl) : null,
+                createErrors.baseUrl ? h('div', { className: 'tp-field-err' }, createErrors.baseUrl) : null,
               ),
             ),
           )

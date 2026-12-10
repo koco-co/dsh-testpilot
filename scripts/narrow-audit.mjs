@@ -2,16 +2,16 @@
  * 窄屏回归自检：真实宿主内逐页扫描各档视口的内容区横向溢出。
  *
  * 门槛：任一所测页面在任一视口出现「可见元素超出内容区右缘」「内容区自身横向滚动」
- * 「文档级横向滚动」「表格未被 .qa-table-scroll 包裹」「1280px 宽顶栏导航文字丢失」
+ * 「文档级横向滚动」「表格未被 .tp-table-scroll 包裹」「1280px 宽顶栏导航文字丢失」
  * 「按钮文字逐字竖排」或「极窄屏顶栏选择器截断/重叠」即判失败（退出码 1）。
  *
  * 用法：
  *   pnpm audit:ui                          # 两套验收窗口：桌面 1600×944（DSH 收起）/ 移动 350×874（子菜单收起）
- *   pnpm audit:narrow                      # 自动从 /tmp/qa-audit/host-7801.log 读取 token
+ *   pnpm audit:narrow                      # 自动从 /tmp/tp-audit/host-7801.log 读取 token
  *   node scripts/narrow-audit.mjs --token <token> --base http://127.0.0.1:7801
- *   node scripts/narrow-audit.mjs --presets desktop,mobile --shots /tmp/qa-audit/ui
- *   node scripts/narrow-audit.mjs --widths 1440,1280,1024,900,768 --shots /tmp/qa-audit/narrow/fail
- *   node scripts/narrow-audit.mjs --json /tmp/qa-audit/narrow/report.json --host-log /tmp/qa-audit/host-7801.log
+ *   node scripts/narrow-audit.mjs --presets desktop,mobile --shots /tmp/tp-audit/ui
+ *   node scripts/narrow-audit.mjs --widths 1440,1280,1024,900,768 --shots /tmp/tp-audit/narrow/fail
+ *   node scripts/narrow-audit.mjs --json /tmp/tp-audit/narrow/report.json --host-log /tmp/tp-audit/host-7801.log
  *
  * 前置：真实宿主已启动（`dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
  * 说明：脚本只做只读巡检，不写入宿主数据；页面枚举按顶部模块与子菜单顺序动态获取。
@@ -31,7 +31,7 @@ const getArg = (name, fallback = '') => {
 }
 
 const BASE = getArg('base', 'http://127.0.0.1:7801')
-const HOST_LOG = getArg('host-log', '/tmp/qa-audit/host-7801.log')
+const HOST_LOG = getArg('host-log', '/tmp/tp-audit/host-7801.log')
 const WIDTHS = getArg('widths', '1440,1280,1024,960,900,860,820,768,700')
   .split(',')
   .map((v) => Number.parseInt(v.trim(), 10))
@@ -54,7 +54,7 @@ for (const name of PRESETS) {
 }
 
 function resolveToken() {
-  const explicit = getArg('token', process.env.QA_AUDIT_TOKEN || '')
+  const explicit = getArg('token', process.env.TP_AUDIT_TOKEN || '')
   if (explicit) return explicit
   try {
     const log = fs.readFileSync(HOST_LOG, 'utf8')
@@ -67,7 +67,7 @@ function resolveToken() {
 }
 
 let currentToken = resolveToken()
-const explicitToken = Boolean(getArg('token', process.env.QA_AUDIT_TOKEN || ''))
+const explicitToken = Boolean(getArg('token', process.env.TP_AUDIT_TOKEN || ''))
 function buildTarget() {
   const url = new URL(BASE)
   if (currentToken) url.searchParams.set('token', currentToken)
@@ -103,7 +103,7 @@ page.on('request', (request) => {
   bundleRev = hit[1]
 })
 
-const hasPanel = async () => (await page.locator('.qa-content').count()) > 0
+const hasPanel = async () => (await page.locator('.tp-content').count()) > 0
 
 async function enterPlatform() {
   const direct = page.locator('button').filter({ hasText: 'TestPilot' }).first()
@@ -167,21 +167,21 @@ async function recoverPanel(reason) {
 if (!(await boot())) fail('未能进入「TestPilot」面板：请确认宿主已启动且 token 正确')
 
 /** 顶部模块按钮数量与各模块下的子菜单条目（在 1600 宽下枚举，保证标签与顺序稳定）。 */
-const moduleCount = await page.locator('button.qa-topnav-item').count()
-if (!moduleCount) fail('未找到顶部模块导航（.qa-topnav-item）')
+const moduleCount = await page.locator('button.tp-topnav-item').count()
+if (!moduleCount) fail('未找到顶部模块导航（.tp-topnav-item）')
 
 const modules = []
 for (let m = 0; m < moduleCount; m += 1) {
-  await page.locator('button.qa-topnav-item').nth(m).click()
+  await page.locator('button.tp-topnav-item').nth(m).click()
   await sleep(500)
   const moduleLabel = await page.evaluate((index) => {
-    const btn = document.querySelectorAll('button.qa-topnav-item')[index]
+    const btn = document.querySelectorAll('button.tp-topnav-item')[index]
     return btn ? btn.textContent?.trim() || btn.getAttribute('aria-label') || `模块${index + 1}` : `模块${index + 1}`
   }, m)
   const pages = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('.qa-subnav-parent-link, .qa-subnav-item')).map((el) => ({
+    Array.from(document.querySelectorAll('.tp-subnav-parent-link, .tp-subnav-item')).map((el) => ({
       label:
-        el.querySelector('.qa-subnav-item-label')?.textContent?.trim() ||
+        el.querySelector('.tp-subnav-item-label')?.textContent?.trim() ||
         el.getAttribute('title') ||
         el.textContent?.trim() ||
         '页面',
@@ -191,17 +191,17 @@ for (let m = 0; m < moduleCount; m += 1) {
 }
 
 const totalPages = modules.reduce((sum, m) => sum + m.pages.length, 0)
-if (!totalPages) fail('未枚举到任何子页面（.qa-subnav-item / .qa-subnav-parent-link）')
+if (!totalPages) fail('未枚举到任何子页面（.tp-subnav-item / .tp-subnav-parent-link）')
 if (PRESETS.length) {
   console.log(`验收窗口巡检：${moduleCount} 个模块 / ${totalPages} 个页面 × ${PRESETS.length} 套窗口`)
 } else {
   console.log(`窄屏巡检：${moduleCount} 个模块 / ${totalPages} 个页面 × ${WIDTHS.length} 档视口`)
 }
 
-const NAV = '.qa-subnav-parent-link, .qa-subnav-item, .qa-subnav-rail-item'
+const NAV = '.tp-subnav-parent-link, .tp-subnav-item, .tp-subnav-rail-item'
 
 function overflows() {
-  const content = document.querySelector('.qa-content')
+  const content = document.querySelector('.tp-content')
   if (!content) return { error: 'content missing' }
   const cr = content.getBoundingClientRect()
   const issues = []
@@ -233,19 +233,19 @@ function overflows() {
     })
   }
   const tables = Array.from(content.querySelectorAll('table'))
-  const unwrapped = tables.filter((t) => !t.closest('.qa-table-scroll')).length
+  const unwrapped = tables.filter((t) => !t.closest('.tp-table-scroll')).length
 
   // #129：桌面宽度（>=1280）下顶部模块导航不得丢失文字标签（退化为仅图标）。
   const topnavMissingLabels = []
   if (window.innerWidth >= 1280) {
-    const navButtons = Array.from(document.querySelectorAll('button.qa-topnav-item'))
+    const navButtons = Array.from(document.querySelectorAll('button.tp-topnav-item'))
     for (let index = 0; index < navButtons.length; index += 1) {
       const btn = navButtons[index]
       const bcs = getComputedStyle(btn)
       if (bcs.display === 'none' || bcs.visibility === 'hidden') continue
       const br = btn.getBoundingClientRect()
       if (br.width < 2 || br.height < 2) continue
-      const label = btn.querySelector('.qa-topnav-label')
+      const label = btn.querySelector('.tp-topnav-label')
       const lcs = label ? getComputedStyle(label) : null
       const lr = label ? label.getBoundingClientRect() : null
       const text = (label?.textContent || '').trim()
@@ -257,7 +257,7 @@ function overflows() {
 
   // #141：常规操作按钮不得因 flex 挤压出现逐字竖排。
   const verticalButtons = []
-  const btnNodes = document.querySelectorAll('.qa-content button.qa-btn, .qa-content button.qa-qs-box-toggle, .qa-content .qa-panel-head button, .qa-content .qa-table-actions button')
+  const btnNodes = document.querySelectorAll('.tp-content button.tp-btn, .tp-content button.tp-qs-box-toggle, .tp-content .tp-panel-head button, .tp-content .tp-table-actions button')
   for (const btn of btnNodes) {
     const cs = getComputedStyle(btn)
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number.parseFloat(cs.opacity) === 0) continue
@@ -282,8 +282,8 @@ function overflows() {
   }
 
   // #140：极窄屏顶栏模块 / 子页面选择器可读宽度与无重叠校验。
-  const modPicker = document.querySelector('[data-qa-mobile-picker="module"]')
-  const pagePicker = document.querySelector('[data-qa-mobile-picker="page"]')
+  const modPicker = document.querySelector('[data-tp-mobile-picker="module"]')
+  const pagePicker = document.querySelector('[data-tp-mobile-picker="page"]')
   const mobileNav = Boolean(modPicker && pagePicker)
   const mobilePickerIssues = []
   if (mobileNav && modPicker && pagePicker) {
@@ -292,7 +292,7 @@ function overflows() {
     if (mr.width < 56 || mr.height < 20) mobilePickerIssues.push(`模块选择器过窄或不可见（${Math.round(mr.width)}×${Math.round(mr.height)}px）`)
     if (pr.width < 56 || pr.height < 20) mobilePickerIssues.push(`子页面选择器过窄或不可见（${Math.round(pr.width)}×${Math.round(pr.height)}px）`)
     if (mr.right > pr.left + 1) mobilePickerIssues.push(`模块与子页面选择器重叠（${Math.round(mr.right - pr.left)}px）`)
-    const topBar = document.querySelector('.qa-workbench-top')
+    const topBar = document.querySelector('.tp-workbench-top')
     if (topBar && topBar.scrollWidth > topBar.clientWidth + 2) {
       mobilePickerIssues.push(`顶栏横向溢出 +${Math.round(topBar.scrollWidth - topBar.clientWidth)}px`)
     }
@@ -300,10 +300,10 @@ function overflows() {
 
   return {
     contentWidth: Math.round(cr.width),
-    tier: content.dataset.qaW || null,
+    tier: content.dataset.tpW || null,
     // 极窄内容区（<706px）应不保留常驻子菜单，由顶栏「模块 / 子页面」选择器替代（#91 / #95）。
-    subnavWidth: Math.round(document.querySelector('.qa-subnav')?.getBoundingClientRect().width || 0),
-    moduleWidth: Math.round(document.querySelector('.qa-module')?.getBoundingClientRect().width || 0),
+    subnavWidth: Math.round(document.querySelector('.tp-subnav')?.getBoundingClientRect().width || 0),
+    moduleWidth: Math.round(document.querySelector('.tp-module')?.getBoundingClientRect().width || 0),
     mobileNav,
     contentOverflowX: Math.round(content.scrollWidth - content.clientWidth),
     docOverflowX: Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
@@ -328,9 +328,9 @@ async function setViewport(width, height) {
 
 async function subnavState() {
   return page.evaluate(() => {
-    // 新导航结构：展开态有完整子菜单（.qa-subnav），收起态由图标栏（.qa-subnav-rail）承接。
-    if (document.querySelector('.qa-subnav:not(.qa-subnav-rail)')) return 'expanded'
-    return document.querySelector('.qa-subnav-rail') ? 'collapsed' : 'expanded'
+    // 新导航结构：展开态有完整子菜单（.tp-subnav），收起态由图标栏（.tp-subnav-rail）承接。
+    if (document.querySelector('.tp-subnav:not(.tp-subnav-rail)')) return 'expanded'
+    return document.querySelector('.tp-subnav-rail') ? 'collapsed' : 'expanded'
   })
 }
 
@@ -340,13 +340,13 @@ async function setSubnav(desired) {
     if (state === desired) return true
     const action =
       desired === 'expanded'
-        ? page.locator('.qa-subnav-rail-btn[title="展开侧边栏"]').first()
-        : page.locator('.qa-subnav-toggle').first()
+        ? page.locator('.tp-subnav-rail-btn[title="展开侧边栏"]').first()
+        : page.locator('.tp-subnav-toggle').first()
     const button = (await action.count()) > 0
       ? action
       : desired === 'expanded'
-        ? page.locator('.qa-subnav-rail-btn').first()
-        : page.locator('.qa-subnav-rail-btn[title="收起导航"]').first()
+        ? page.locator('.tp-subnav-rail-btn').first()
+        : page.locator('.tp-subnav-rail-btn[title="收起导航"]').first()
     if ((await button.count()) === 0) return false
     await button.click({ timeout: 4000 }).catch(() => {})
     await sleep(480)
@@ -357,14 +357,14 @@ async function setSubnav(desired) {
 /** 桌面预设要求 DSH 侧边栏收起。用内容区宽度判定（子菜单已展开时：1315 收起 / 1091 展开）。 */
 async function setDshCollapsed() {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const width = await page.evaluate(() => Math.round(document.querySelector('.qa-content')?.getBoundingClientRect().width || 0))
+    const width = await page.evaluate(() => Math.round(document.querySelector('.tp-content')?.getBoundingClientRect().width || 0))
     if (width >= 1250) return true
-    const toggle = page.locator('button[aria-label="收起侧边栏"]:not(.qa-subnav-toggle)').first()
+    const toggle = page.locator('button[aria-label="收起侧边栏"]:not(.tp-subnav-toggle)').first()
     if ((await toggle.count()) === 0) return false
     await toggle.click({ timeout: 4000 }).catch(() => {})
     await sleep(600)
   }
-  return page.evaluate(() => Math.round(document.querySelector('.qa-content')?.getBoundingClientRect().width || 0)) >= 1250
+  return page.evaluate(() => Math.round(document.querySelector('.tp-content')?.getBoundingClientRect().width || 0)) >= 1250
 }
 
 function isBad(result) {
@@ -431,11 +431,11 @@ async function runPresets() {
       console.log(`  → [${m}.${p}] ${modules[m].label} / ${modules[m].pages[p].label}`)
       for (let attempt = 0; attempt < 2 && !done; attempt += 1) {
         try {
-          if ((await page.locator('.qa-content').count()) === 0 && !(await recoverPanel('预设巡检前丢失面板'))) {
+          if ((await page.locator('.tp-content').count()) === 0 && !(await recoverPanel('预设巡检前丢失面板'))) {
             throw new Error('panel missing')
           }
           if (currentModule !== m) {
-            await page.locator('button.qa-topnav-item').nth(m).click({ timeout: 8000 })
+            await page.locator('button.tp-topnav-item').nth(m).click({ timeout: 8000 })
             await sleep(420)
             currentModule = m
           }
@@ -515,7 +515,7 @@ if (PRESETS.length) {
     await page.setViewportSize({ width, height: HEIGHT }).catch(() => {})
   }
   await sleep(500)
-  if ((await page.locator('.qa-content').count()) === 0) await recoverPanel(`@${width} 丢失面板`)
+  if ((await page.locator('.tp-content').count()) === 0) await recoverPanel(`@${width} 丢失面板`)
   currentModule = -1
   for (let m = 0; m < modules.length; m += 1) {
     for (let p = 0; p < modules[m].pages.length; p += 1) {
@@ -531,11 +531,11 @@ if (PRESETS.length) {
           } catch {
             await recoverPanel(`导航前恢复桌面宽度失败`)
           }
-          if ((await page.locator('.qa-content').count()) === 0 && !(await recoverPanel('导航前丢失面板'))) {
+          if ((await page.locator('.tp-content').count()) === 0 && !(await recoverPanel('导航前丢失面板'))) {
             throw new Error('panel missing')
           }
           if (currentModule !== m) {
-            await page.locator('button.qa-topnav-item').nth(m).click({ timeout: 8000 })
+            await page.locator('button.tp-topnav-item').nth(m).click({ timeout: 8000 })
             await sleep(420)
             currentModule = m
           }

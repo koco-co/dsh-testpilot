@@ -158,8 +158,8 @@ export function caseSpecPromptLines(spec: CaseSpec): string[] {
 }
 
 export function resolveActiveProjectId(req: IncomingMessage, url: URL): string {
-  const rawId = String(req.headers['x-qa-workspace'] ?? url.searchParams.get('workspaceId') ?? '').trim()
-  const rawName = decodeURIComponent(String(req.headers['x-qa-workspace-name'] ?? '').trim())
+  const rawId = String(req.headers['x-tp-workspace'] ?? url.searchParams.get('workspaceId') ?? '').trim()
+  const rawName = decodeURIComponent(String(req.headers['x-tp-workspace-name'] ?? '').trim())
   // 历史演示数据（projectId = default）归属到默认/主工作区（dsh-testpilot）；其余工作区按 workspaceId 严格隔离。
   if (!rawId || rawId === DEFAULT_PROJECT_ID || rawName === 'dsh-testpilot') return DEFAULT_PROJECT_ID
   return rawId
@@ -233,11 +233,11 @@ export async function ensureDefaultProject(domain: Domain): Promise<void> {
 }
 
 export const RENAME_MIGRATION_KEY = 'migration-rename-testpilot'
-const LEGACY_BUNDLE_NAME = 'dsh-qa-suite'
+const LEGACY_BUNDLE_NAME = 'dsh-tp-suite'
 const CURRENT_BUNDLE_NAME = 'dsh-testpilot'
-const LEGACY_UPLOAD_DIRS = ['dsh-qa-suite-uploads', 'dsh-testpilot-uploads']
+const LEGACY_UPLOAD_DIRS = ['dsh-tp-suite-uploads', 'dsh-testpilot-uploads']
 export const CREDENTIAL_PREFIX = 'TESTPILOT'
-export const LEGACY_CREDENTIAL_PREFIX = 'QA_SUITE'
+export const LEGACY_CREDENTIAL_PREFIX = 'TP_SUITE'
 
 /** 环境密钥在 DSH credentials 中的引用键：<前缀>_<环境编号>_<变量名>，统一大写并去掉非法字符。 */
 export function credentialRef(prefix: string, environmentId: string, key: string): string {
@@ -336,7 +336,7 @@ async function withCounterLock<T>(key: string, task: () => Promise<T>): Promise<
 const ID_TABLES = Object.keys(domainSpec.tables)
 
 function counterStateFile(): string {
-  const custom = process.env.QA_COUNTER_FILE?.trim()
+  const custom = process.env.TP_COUNTER_FILE?.trim()
   if (custom) return resolve(custom)
   return join(homedir(), '.cache', 'dsh-testpilot', 'counters.json')
 }
@@ -451,7 +451,7 @@ export const DEFAULT_WORKSPACE_MODULES: Record<string, boolean> = {
   app: true,
   perf: true,
   db: true,
-  // 缺陷管理暂时下线：默认不展示，设置页仍可手动开启；数据、路由与 qa_* 工具保持不变。
+  // 缺陷管理暂时下线：默认不展示，设置页仍可手动开启；数据、路由与 TestPilot 工具保持不变。
   defect: false,
 }
 

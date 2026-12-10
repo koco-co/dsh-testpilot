@@ -4,7 +4,7 @@
  * 解析 paths/methods 为接口草稿，并从 operation 中提取：
  * - `params`：path/query/header 参数（含必填标记与基础类型）与 application/json 请求体字段（含一层嵌套）；
  * - `responseFields`：2xx 响应 JSON Schema 的字段名（含一层嵌套与数组元素字段，顶层数组会展开元素字段）；
- * - `headers`：由 securitySchemes 推导的鉴权请求头，值统一为 {{QA_TOKEN}} / {{QA_API_KEY}} 等占位符。
+ * - `headers`：由 securitySchemes 推导的鉴权请求头，值统一为 {{TP_TOKEN}} / {{TP_API_KEY}} 等占位符。
  *
  * 仅处理文档内 `$ref`（#/components/...），不做远程引用；用于「依赖图谱」的
  * 参数流向推断，不参与执行。解析失败时由调用方返回 422。
@@ -38,7 +38,7 @@ export interface ImportedInterface {
   responseFields: string[]
   /** 由请求体 schema 的 example/default/enum/type 推导出的 JSON 示例；无请求体时为空。 */
   body?: string
-  /** 鉴权请求头（securitySchemes 推导），值使用 {{QA_TOKEN}} 等占位符，不含真实凭据。 */
+  /** 鉴权请求头（securitySchemes 推导），值使用 {{TP_TOKEN}} 等占位符，不含真实凭据。 */
   headers?: Record<string, string>
   /** 来源文档信息（导入路由会补充实际文件名）。 */
   docSource?: { title: string; version?: string; fileName?: string }
@@ -372,9 +372,9 @@ function collectParams(
 
 /**
  * 由 security / securitySchemes 推导鉴权入口：
- * - http bearer / oauth2 / openIdConnect → Authorization: Bearer {{QA_TOKEN}}；
- * - http basic → Authorization: Basic {{QA_BASIC_AUTH}}；
- * - apiKey（header）→ 对应请求头 {{QA_API_KEY}}；（query）→ 必填 query 参数占位。
+ * - http bearer / oauth2 / openIdConnect → Authorization: Bearer {{TP_TOKEN}}；
+ * - http basic → Authorization: Basic {{TP_BASIC_AUTH}}；
+ * - apiKey（header）→ 对应请求头 {{TP_API_KEY}}；（query）→ 必填 query 参数占位。
  * 只取第一条鉴权要求，避免把多方案混写成多个请求头。
  */
 function securityAuth(
@@ -394,16 +394,16 @@ function securityAuth(
       const type = text(scheme.type)
       if (type === 'http') {
         const httpScheme = text(scheme.scheme).toLowerCase()
-        if (httpScheme === 'bearer') headers.Authorization = 'Bearer {{QA_TOKEN}}'
-        else if (httpScheme === 'basic') headers.Authorization = 'Basic {{QA_BASIC_AUTH}}'
+        if (httpScheme === 'bearer') headers.Authorization = 'Bearer {{TP_TOKEN}}'
+        else if (httpScheme === 'basic') headers.Authorization = 'Basic {{TP_BASIC_AUTH}}'
       } else if (type === 'apiKey') {
         const where = text(scheme.in)
         const keyName = text(scheme.name)
         if (!keyName) continue
-        if (where === 'header') headers[keyName] = '{{QA_API_KEY}}'
+        if (where === 'header') headers[keyName] = '{{TP_API_KEY}}'
         else if (where === 'query') params.push({ name: keyName, in: 'query', required: true, type: 'string' })
       } else if (type === 'oauth2' || type === 'openIdConnect') {
-        headers.Authorization = 'Bearer {{QA_TOKEN}}'
+        headers.Authorization = 'Bearer {{TP_TOKEN}}'
       }
     }
     return { headers, params }

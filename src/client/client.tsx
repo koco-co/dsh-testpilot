@@ -4,8 +4,8 @@
  * 单文件产物：ModuleLoader factory 内 require('react')，不打包 React。
  * IA：左侧栏只注册一个入口；主面板顶部为模块菜单（功能测试 / 接口自动化 /
  *     Web 自动化 / APP 自动化 / 性能测试 / 数据库配置 / 缺陷管理 / 设置），
- *     左侧子菜单随激活模块切换；模块与子菜单显隐由 /qa/api/settings 持久化。
- * 数据来自 /qa/api（loopback + 本机令牌）。
+ *     左侧子菜单随激活模块切换；模块与子菜单显隐由 /tp/api/settings 持久化。
+ * 数据来自 /tp/api（loopback + 本机令牌）。
  */
 
 import { STYLE_ID, CSS_TEXT } from './styles.js'
@@ -30,18 +30,18 @@ import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
-import { createUiPrimitives, type QaRowAction } from './ui/primitives.js'
+import { createUiPrimitives, type RowAction } from './ui/primitives.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
 
-interface QaModuleLoader {
+interface ModuleLoader {
   load(mod: { id: string; factory: (req: (id: string) => unknown) => unknown }): void
 }
 
 declare global {
   interface Window {
-    __ModuleLoader__: QaModuleLoader
+    __ModuleLoader__: ModuleLoader
   }
 }
 
@@ -61,25 +61,25 @@ window.__ModuleLoader__.load({
         const origSubmit = props.onSubmit
         const wrappedSubmit = (event: React.FormEvent<HTMLFormElement>): void => {
           const formEl = event.currentTarget
-          formEl.querySelectorAll('.qa-auto-field-err').forEach((n) => n.remove())
-          formEl.querySelectorAll('.qa-input-err').forEach((n) => n.classList.remove('qa-input-err'))
+          formEl.querySelectorAll('.tp-auto-field-err').forEach((n) => n.remove())
+          formEl.querySelectorAll('.tp-input-err').forEach((n) => n.classList.remove('tp-input-err'))
           const requiredEls = Array.from(formEl.querySelectorAll('input[required], textarea[required], select[required]')) as Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
           let firstInvalid: HTMLElement | null = null
           for (const el of requiredEls) {
             if (el.disabled) continue
             if (String(el.value ?? '').trim() === '') {
-              const targetVisual = el.closest('.qa-select-wrap')?.querySelector('.qa-select-trigger') as HTMLElement | null
+              const targetVisual = el.closest('.tp-select-wrap')?.querySelector('.tp-select-trigger') as HTMLElement | null
               const errTarget = targetVisual ?? el
-              errTarget.classList.add('qa-input-err')
-              const fieldWrap = el.closest('.qa-field') ?? el.closest('label') ?? el.parentElement
+              errTarget.classList.add('tp-input-err')
+              const fieldWrap = el.closest('.tp-field') ?? el.closest('label') ?? el.parentElement
               const labelText = fieldWrap?.querySelector('label')?.textContent?.replace(/[（(].*?[）)]/g, '').trim() || el.getAttribute('aria-label') || '此项'
               const errDiv = document.createElement('div')
-              errDiv.className = 'qa-field-err qa-auto-field-err'
+              errDiv.className = 'tp-field-err tp-auto-field-err'
               errDiv.textContent = `请填写${labelText}`
-              const anchor = el.closest('.qa-select-wrap') ?? el.closest('.qa-search-wrap') ?? el
+              const anchor = el.closest('.tp-select-wrap') ?? el.closest('.tp-search-wrap') ?? el
               anchor.insertAdjacentElement('afterend', errDiv)
               const clearOnce = (): void => {
-                errTarget.classList.remove('qa-input-err')
+                errTarget.classList.remove('tp-input-err')
                 errDiv.remove()
                 el.removeEventListener('input', clearOnce)
                 el.removeEventListener('change', clearOnce)
@@ -102,7 +102,7 @@ window.__ModuleLoader__.load({
         type === 'button' &&
         props &&
         typeof props.className === 'string' &&
-        props.className.includes('qa-btn') &&
+        props.className.includes('tp-btn') &&
         children.length === 1 &&
         typeof children[0] === 'string'
       ) {
@@ -113,21 +113,21 @@ window.__ModuleLoader__.load({
         type === 'table' &&
         props &&
         typeof props.className === 'string' &&
-        props.className.includes('qa-table') &&
+        props.className.includes('tp-table') &&
         !props['data-no-scroll-wrap']
       ) {
-        // 宽表格：整表折叠开关与显式列清单从表格属性透传给 QaTableFrame（契约见 docs/architecture/narrow-screen.md）。
-        const noFold = props['data-qa-no-fold'] === true || props['data-qa-no-fold'] === ''
+        // 宽表格：整表折叠开关与显式列清单从表格属性透传给 TableFrame（契约见 docs/architecture/narrow-screen.md）。
+        const noFold = props['data-tp-no-fold'] === true || props['data-tp-no-fold'] === ''
         const optionalCols = typeof props['data-optional-cols'] === 'string' ? props['data-optional-cols'] : ''
-        const tableId = typeof props['data-qa-table-id'] === 'string' ? props['data-qa-table-id'] : ''
-        return rawH(QaTableFrame, { noFold, optionalCols, tableId }, rawH(type, props, ...children))
+        const tableId = typeof props['data-tp-table-id'] === 'string' ? props['data-tp-table-id'] : ''
+        return rawH(TableFrame, { noFold, optionalCols, tableId }, rawH(type, props, ...children))
       }
       if (
         type === 'input' &&
         props &&
         !props['data-no-search-icon'] &&
         (!props.type || props.type === 'text' || props.type === 'search') &&
-        ((typeof props.className === 'string' && props.className.includes('qa-filter-search')) ||
+        ((typeof props.className === 'string' && props.className.includes('tp-filter-search')) ||
           (typeof props.placeholder === 'string' && /搜索|查询/.test(props.placeholder)))
       ) {
         const outerStyle: React.CSSProperties = {}
@@ -138,10 +138,10 @@ window.__ModuleLoader__.load({
           if (innerStyle.minWidth !== undefined) { outerStyle.minWidth = innerStyle.minWidth; delete innerStyle.minWidth }
           if (innerStyle.maxWidth !== undefined) { outerStyle.maxWidth = innerStyle.maxWidth; delete innerStyle.maxWidth }
         }
-        const wrapClass = `qa-search-wrap${typeof props.className === 'string' && props.className.includes('qa-filter-search') ? ' qa-search-wrap-grow' : ''}`
+        const wrapClass = `tp-search-wrap${typeof props.className === 'string' && props.className.includes('tp-filter-search') ? ' tp-search-wrap-grow' : ''}`
         const searchIcon = rawH(
           'svg',
-          { className: 'qa-search-ico', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+          { className: 'tp-search-ico', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
           rawH('circle', { cx: 7, cy: 7, r: 4.5, stroke: 'currentColor', strokeWidth: 1.4 }),
           rawH('path', { d: 'M10.5 10.5L13.5 13.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
         )
@@ -149,13 +149,13 @@ window.__ModuleLoader__.load({
           'span',
           { className: wrapClass, style: Object.keys(outerStyle).length > 0 ? outerStyle : undefined },
           searchIcon,
-          rawH(type, { ...props, className: `${props.className ?? ''} qa-search-input`.trim(), style: innerStyle }),
+          rawH(type, { ...props, className: `${props.className ?? ''} tp-search-input`.trim(), style: innerStyle }),
         )
       }
       return rawH(type, props, ...children)
     }) as typeof React.createElement
     // 宽表格外框抽到 ./table.ts：声明式 columns 用法由页面直接调用，兼容写法仍由 h 工厂自动包裹。
-    const QaTableFrame = createTableFrame(h, React, QaInfoTip)
+    const TableFrame = createTableFrame(h, React, InfoTip)
 
     /** 全局自定义确认弹窗桥：替代所有浏览器原生 window.confirm，必须点击内部按钮才能关闭。 */
     interface ConfirmRequest {
@@ -167,7 +167,7 @@ window.__ModuleLoader__.load({
     }
     let activeConfirmRequest: ConfirmRequest | null = null
     const confirmListeners = new Set<() => void>()
-    function qaConfirm(message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
+    function confirmDialog(message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
       return new Promise<boolean>((resolve) => {
         activeConfirmRequest = {
           title: options?.title ?? '确认操作',
@@ -217,7 +217,7 @@ window.__ModuleLoader__.load({
       notifyWorkspaceListeners()
     }
     async function saveWorkspaceRegistry(workspaceIds: string[]): Promise<void> {
-      const data = await call('/qa/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds }) })
+      const data = await call('/tp/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds }) })
       workspaceRegistryState = 'ready'
       workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, registered: data.workspaceIds as string[] })
       notifyWorkspaceListeners()
@@ -235,7 +235,7 @@ window.__ModuleLoader__.load({
     }
     async function loadWorkspaceRegistry(): Promise<void> {
       try {
-        const data = await call('/qa/api/workspace-registry')
+        const data = await call('/tp/api/workspace-registry')
         if (data.initialized) {
           workspaceRegistryState = 'ready'
           workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, registered: data.workspaceIds as string[] })
@@ -304,7 +304,7 @@ window.__ModuleLoader__.load({
         workbenchNavigator(moduleId, pageId)
         return
       }
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('qa:navigate', { detail: { moduleId, pageId } }))
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tp:navigate', { detail: { moduleId, pageId } }))
     }
     /** 概览快捷按钮的跨页动作：导航到目标页后，由目标页消费 action 打开导入/新建模态。 */
     let pendingPageAction: { action: string; payload?: unknown; deadline: number } | null = null
@@ -313,7 +313,7 @@ window.__ModuleLoader__.load({
       navigateWorkbench(moduleId, pageId)
       if (typeof window === 'undefined') return
       const notify = (): void => {
-        window.dispatchEvent(new CustomEvent('qa:page-action', { detail: { action, payload } }))
+        window.dispatchEvent(new CustomEvent('tp:page-action', { detail: { action, payload } }))
       }
       notify()
       window.setTimeout(notify, 120)
@@ -341,8 +341,8 @@ window.__ModuleLoader__.load({
           const current = consumePageAction(action)
           if (current) handlerRef.current(current.payload as T)
         }
-        window.addEventListener('qa:page-action', onPageAction)
-        return () => window.removeEventListener('qa:page-action', onPageAction)
+        window.addEventListener('tp:page-action', onPageAction)
+        return () => window.removeEventListener('tp:page-action', onPageAction)
       }, [action])
     }
     // 样式与 CSS 必须留在 factory 内：DSH 的 client bundle 契约是脚本执行只注册 factory，
@@ -361,7 +361,7 @@ window.__ModuleLoader__.load({
 
     async function fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
       if (!cachedToken) {
-        const boot = await fetch('/qa/api/bootstrap')
+        const boot = await fetch('/tp/api/bootstrap')
         const data = await boot.json()
         if (!boot.ok || !data?.token) throw new Error(data?.error ?? '无法获取本机令牌（请通过 127.0.0.1 打开）')
         cachedToken = data.token as string
@@ -372,9 +372,9 @@ window.__ModuleLoader__.load({
         ...init,
         headers: {
           ...(init.headers as Record<string, string> | undefined),
-          'x-qa-token': cachedToken as string,
-          ...(activeWsId ? { 'x-qa-workspace': activeWsId } : {}),
-          ...(activeWsName ? { 'x-qa-workspace-name': encodeURIComponent(activeWsName) } : {}),
+          'x-tp-token': cachedToken as string,
+          ...(activeWsId ? { 'x-tp-workspace': activeWsId } : {}),
+          ...(activeWsName ? { 'x-tp-workspace-name': encodeURIComponent(activeWsName) } : {}),
         },
       })
     }
@@ -466,7 +466,7 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 实时追踪未结束的运行：优先通过 SSE（GET /qa/api/runs/:id/events）接收实时步骤与压测指标流，
+     * 实时追踪未结束的运行：优先通过 SSE（GET /tp/api/runs/:id/events）接收实时步骤与压测指标流，
      * 不可用或断流时自动降级为 1.5s 轮询，直到上层把 id 移出列表（终态）或超时。
      */
     function useRunPolling<T extends RunRecord = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions): void {
@@ -503,7 +503,7 @@ window.__ModuleLoader__.load({
             }
             for (const id of Array.from(fallbackIds)) {
               try {
-                const data = await call(`/qa/api/runs/${encodeURIComponent(id)}`)
+                const data = await call(`/tp/api/runs/${encodeURIComponent(id)}`)
                 if (!alive || stopped) return
                 const item = data.item as T | undefined
                 if (item) {
@@ -530,7 +530,7 @@ window.__ModuleLoader__.load({
           }
           if (!cachedToken) {
             try {
-              const boot = await fetch('/qa/api/bootstrap')
+              const boot = await fetch('/tp/api/bootstrap')
               const data = await boot.json()
               if (boot.ok && data?.token) cachedToken = data.token as string
             } catch {
@@ -547,7 +547,7 @@ window.__ModuleLoader__.load({
           for (const id of ids) {
             const qs = new URLSearchParams({ token: cachedToken })
             if (wsId) qs.set('workspaceId', wsId)
-            const es = new EventSource(`/qa/api/runs/${encodeURIComponent(id)}/events?${qs.toString()}`)
+            const es = new EventSource(`/tp/api/runs/${encodeURIComponent(id)}/events?${qs.toString()}`)
             sources.set(id, es)
             es.addEventListener('snapshot', (ev) => {
               if (!alive || stopped) return
@@ -635,7 +635,7 @@ window.__ModuleLoader__.load({
       const cancel = async (): Promise<void> => {
         setBusy(true)
         try {
-          const data = await call(`/qa/api/runs/${encodeURIComponent(props.runId)}/cancel`, { method: 'POST' })
+          const data = await call(`/tp/api/runs/${encodeURIComponent(props.runId)}/cancel`, { method: 'POST' })
           props.onCanceled(data.item as RunRecord)
         } catch (err) {
           props.onError?.(err instanceof Error ? err.message : String(err))
@@ -645,7 +645,7 @@ window.__ModuleLoader__.load({
       }
       return h(
         'button',
-        { type: 'button', className: 'qa-btn qa-btn-danger', disabled: busy, onClick: () => { void cancel() } },
+        { type: 'button', className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void cancel() } },
         busy ? '取消中…' : '取消',
       )
     }
@@ -654,10 +654,10 @@ window.__ModuleLoader__.load({
     function Empty(props: { text: string; hint?: string; action?: React.ReactNode }): JSX.Element {
       return h(
         'div',
-        { className: 'qa-empty' },
+        { className: 'tp-empty' },
         h(
           'div',
-          { className: 'qa-empty-icon', 'aria-hidden': 'true' },
+          { className: 'tp-empty-icon', 'aria-hidden': 'true' },
           h(
             'svg',
             { width: 44, height: 44, viewBox: '0 0 44 44', fill: 'none', xmlns: 'http://www.w3.org/2000/svg' },
@@ -667,9 +667,9 @@ window.__ModuleLoader__.load({
             h('path', { d: 'M31 27.5v3.6l2.6 1.6', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
           ),
         ),
-        h('div', { className: 'qa-empty-title' }, props.text),
-        props.hint ? h('div', { className: 'qa-empty-desc' }, props.hint) : null,
-        props.action ? h('div', { className: 'qa-empty-action' }, props.action) : null,
+        h('div', { className: 'tp-empty-title' }, props.text),
+        props.hint ? h('div', { className: 'tp-empty-desc' }, props.hint) : null,
+        props.action ? h('div', { className: 'tp-empty-action' }, props.action) : null,
       )
     }
 
@@ -687,7 +687,7 @@ window.__ModuleLoader__.load({
       return { page: safePage, setPage, items: items.slice((safePage - 1) * pageSize, safePage * pageSize), pageCount }
     }
 
-    function QaPager(props: { page: number; total: number; pageSize?: number; onPage: (page: number) => void }): JSX.Element | null {
+    function Pager(props: { page: number; total: number; pageSize?: number; onPage: (page: number) => void }): JSX.Element | null {
       const pageSize = props.pageSize ?? 20
       const pageCount = Math.max(1, Math.ceil(props.total / pageSize))
       const [jumpInput, setJumpInput] = React.useState('')
@@ -695,15 +695,15 @@ window.__ModuleLoader__.load({
       const page = Math.min(Math.max(1, props.page), pageCount)
       return h(
         'div',
-        { className: 'qa-pager' },
-        h('span', { className: 'qa-hint' }, `第 ${page} / ${pageCount} 页 · 共 ${props.total} 条`),
-        h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: page <= 1, onClick: () => props.onPage(page - 1) }, '上一页'),
-        h('button', { type: 'button', className: 'qa-btn qa-btn-sm', disabled: page >= pageCount, onClick: () => props.onPage(page + 1) }, '下一页'),
+        { className: 'tp-pager' },
+        h('span', { className: 'tp-hint' }, `第 ${page} / ${pageCount} 页 · 共 ${props.total} 条`),
+        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: page <= 1, onClick: () => props.onPage(page - 1) }, '上一页'),
+        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: page >= pageCount, onClick: () => props.onPage(page + 1) }, '下一页'),
         pageCount > 10
           ? h(
               'form',
               {
-                className: 'qa-pager-jump',
+                className: 'tp-pager-jump',
                 style: { display: 'inline-flex', alignItems: 'center', gap: 4 },
                 onSubmit: (e: React.FormEvent) => {
                   e.preventDefault()
@@ -723,30 +723,30 @@ window.__ModuleLoader__.load({
                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => setJumpInput(e.target.value),
                 style: { width: 56, padding: '2px 6px', fontSize: 12 },
               }),
-              h('button', { type: 'submit', className: 'qa-btn qa-btn-sm' }, '跳转'),
+              h('button', { type: 'submit', className: 'tp-btn tp-btn-sm' }, '跳转'),
             )
           : null,
       )
     }
 
     function Field(props: { label: string; children?: React.ReactNode }): JSX.Element {
-      return h('div', { className: 'qa-field' }, h('label', null, props.label), props.children)
+      return h('div', { className: 'tp-field' }, h('label', null, props.label), props.children)
     }
 
     /** 按钮前缀图标：对齐 DSH 原生（刷新 ↻ / 新建 + / 查询 🔍 / 导入 / 导出 / AI）。 */
     const { inferButtonIcon, SidebarToggleIcon, renderModuleIcon, renderSubmenuIcon } = createIconHelpers(h)
 
     const {
-      QaButton,
-      QaRowActions,
-      QaActionMenu,
-      QaBatchBar,
-      QaSelect,
-      QaSeg,
-      QaFilterBar,
+      Button,
+      RowActions,
+      ActionMenu,
+      BatchBar,
+      Select,
+      Seg,
+      FilterBar,
       useDialogDismiss,
       DialogClose,
-      QaModal,
+      Modal,
       Drawer,
       DrawerSection,
       Kv,
@@ -765,9 +765,9 @@ window.__ModuleLoader__.load({
       useState,
       useEffect,
       call,
-      QaButton,
-      QaSelect,
-      QaModal,
+      Button,
+      Select,
+      Modal,
     })
 
     const {
@@ -779,14 +779,14 @@ window.__ModuleLoader__.load({
       h,
       useState,
       useEffect,
-      QaModal,
-      QaButton,
-      qaConfirm,
+      Modal,
+      Button,
+      confirmDialog,
       useHostWorkspaces,
     })
 
     /** 全局确认弹窗渲染宿主。 */
-    function QaConfirmHost(): JSX.Element | null {
+    function ConfirmHost(): JSX.Element | null {
       const [req, setReq] = useState<ConfirmRequest | null>(activeConfirmRequest)
       useEffect(() => {
         setReq(activeConfirmRequest)
@@ -798,19 +798,19 @@ window.__ModuleLoader__.load({
       }, [])
       if (!req) return null
       return h(
-        QaModal,
+        Modal,
         {
           title: req.title,
           onClose: () => settleConfirm(false),
           footer: h(
             React.Fragment,
             null,
-            h('button', { type: 'button', className: 'qa-btn', onClick: () => settleConfirm(false) }, '取消'),
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => settleConfirm(false) }, '取消'),
             h(
               'button',
               {
                 type: 'button',
-                className: req.danger ? 'qa-btn qa-btn-danger' : 'qa-btn qa-btn-primary',
+                className: req.danger ? 'tp-btn tp-btn-danger' : 'tp-btn tp-btn-primary',
                 onClick: () => settleConfirm(true),
               },
               req.confirmLabel,
@@ -823,7 +823,7 @@ window.__ModuleLoader__.load({
 
     /** DSH 风格信息提示气泡（简洁文案 + i 图标，悬停展示详细说明）。
      * 气泡采用 fixed 定位并在展开时按视口夹取坐标：内容区较窄时靠近右缘的提示不会再被 overflow 裁掉。 */
-    function QaInfoTip(props: { text: string; label?: string }): JSX.Element {
+    function InfoTip(props: { text: string; label?: string }): JSX.Element {
       const placePop = (event: React.FocusEvent<HTMLSpanElement> | React.MouseEvent<HTMLSpanElement>): void => {
         const host = event.currentTarget
         const pop = host.lastElementChild as HTMLElement | null
@@ -839,10 +839,10 @@ window.__ModuleLoader__.load({
       }
       return h(
         'span',
-        { className: 'qa-info-tip', tabIndex: 0, 'aria-label': props.label ?? '详细说明', onMouseEnter: placePop, onFocus: placePop },
+        { className: 'tp-info-tip', tabIndex: 0, 'aria-label': props.label ?? '详细说明', onMouseEnter: placePop, onFocus: placePop },
         h(
           'span',
-          { className: 'qa-info-tip-btn', 'aria-hidden': 'true' },
+          { className: 'tp-info-tip-btn', 'aria-hidden': 'true' },
           h(
             'svg',
             { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none' },
@@ -851,19 +851,19 @@ window.__ModuleLoader__.load({
             h('circle', { cx: 8, cy: 5.1, r: 0.85, fill: 'currentColor' }),
           ),
         ),
-        h('span', { className: 'qa-info-tip-pop', role: 'tooltip' }, props.text),
+        h('span', { className: 'tp-info-tip-pop', role: 'tooltip' }, props.text),
       )
     }
 
     /** 组件层：加载态（spinner + 文案），供异步面板统一使用。 */
-    function QaLoading(props: { text?: string }): JSX.Element {
-      return h('div', { className: 'qa-loading' }, h('span', { className: 'qa-spinner' }), props.text ?? '加载中…')
+    function Loading(props: { text?: string }): JSX.Element {
+      return h('div', { className: 'tp-loading' }, h('span', { className: 'tp-spinner' }), props.text ?? '加载中…')
     }
 
 
     /** 极简 CSV 解析：第一行为表头，每行输出一组 {{变量}}；支持引号包裹与 "" 转义。 */
     /** 平台内部跳转按钮：把新手从概览/只读页直接带到可操作页面。 */
-    function QaNavButton(props: {
+    function NavButton(props: {
       children?: React.ReactNode
       moduleId: string
       pageId: string
@@ -871,7 +871,7 @@ window.__ModuleLoader__.load({
       size?: 'sm' | 'md'
     }): JSX.Element {
       const variant = props.variant ?? 'default'
-      const classes = 'qa-btn' + (variant === 'primary' ? ' qa-btn-primary' : '') + (props.size === 'sm' ? ' qa-btn-sm' : '')
+      const classes = 'tp-btn' + (variant === 'primary' ? ' tp-btn-primary' : '') + (props.size === 'sm' ? ' tp-btn-sm' : '')
       return h(
         'button',
         { type: 'button', className: classes, onClick: () => navigateWorkbench(props.moduleId, props.pageId) },
@@ -880,15 +880,15 @@ window.__ModuleLoader__.load({
     }
 
     /** 只读页的下一步入口：把新手引到可以真正修改/执行数据的页面。 */
-    function QaQuickLinks(props: {
+    function QuickLinks(props: {
       links: Array<{ label: string; moduleId: string; pageId: string }>
       hint?: string
     }): JSX.Element {
       return h(
         'div',
-        { className: 'qa-quick-links' },
-        props.hint ? h('span', { className: 'qa-hint' }, props.hint) : null,
-        props.links.map((link) => h(QaNavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
+        { className: 'tp-quick-links' },
+        props.hint ? h('span', { className: 'tp-hint' }, props.hint) : null,
+        props.links.map((link) => h(NavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
       )
     }
 
@@ -897,19 +897,19 @@ window.__ModuleLoader__.load({
       const tipText = [props.subtitle, props.tooltip].map((s) => (s ?? '').trim()).filter(Boolean).join('\n')
       return h(
         'div',
-        { className: 'qa-content-head qa-page-head' },
+        { className: 'tp-content-head tp-page-head' },
         h(
           'div',
-          { className: 'qa-page-head-text' },
+          { className: 'tp-page-head-text' },
           h(
             'h1',
-            { className: 'qa-major-heading' },
+            { className: 'tp-major-heading' },
             props.title,
-            h('span', { className: 'qa-exp-badge' }, '实验性'),
-            tipText ? h(QaInfoTip, { text: tipText }) : null,
+            h('span', { className: 'tp-exp-badge' }, '实验性'),
+            tipText ? h(InfoTip, { text: tipText }) : null,
           ),
         ),
-        props.actions ? h('div', { className: 'qa-page-actions' }, props.actions) : null,
+        props.actions ? h('div', { className: 'tp-page-actions' }, props.actions) : null,
       )
     }
 
@@ -930,52 +930,52 @@ window.__ModuleLoader__.load({
       const firstTitle = props.cards[0]?.title ?? '第一步'
       return h(
         'div',
-        { className: 'qa-qs-box', 'aria-label': '快速开始引导' },
+        { className: 'tp-qs-box', 'aria-label': '快速开始引导' },
         h(
           'div',
-          { className: 'qa-qs-box-head' },
+          { className: 'tp-qs-box-head' },
           h(
             'div',
             null,
-            h('h3', { className: 'qa-qs-box-title' }, props.title ?? '推荐路径'),
-            h('p', { className: 'qa-qs-box-sub' }, props.subtitle ?? `首次使用，从「${firstTitle}」开始。`),
+            h('h3', { className: 'tp-qs-box-title' }, props.title ?? '推荐路径'),
+            h('p', { className: 'tp-qs-box-sub' }, props.subtitle ?? `首次使用，从「${firstTitle}」开始。`),
           ),
           h(
             'button',
-            { type: 'button', className: 'qa-qs-box-toggle', onClick: () => setCollapsed((v) => !v) },
+            { type: 'button', className: 'tp-qs-box-toggle', onClick: () => setCollapsed((v) => !v) },
             collapsed ? '展开' : '收起',
           ),
         ),
         !collapsed
           ? h(
               'div',
-              { className: `qa-qs-steps-grid${useThreeCols ? ' qa-qs-steps-grid-3' : ''}`, role: 'list' },
+              { className: `tp-qs-steps-grid${useThreeCols ? ' tp-qs-steps-grid-3' : ''}`, role: 'list' },
               props.cards.map((card, idx) =>
                 h(
                   'div',
-                  { key: idx, className: `qa-qs-step-item${idx === 0 ? ' qa-qs-step-item-first' : ''}`, role: 'listitem' },
+                  { key: idx, className: `tp-qs-step-item${idx === 0 ? ' tp-qs-step-item-first' : ''}`, role: 'listitem' },
                   h(
                     'div',
-                    { className: 'qa-qs-step-main' },
-                    h('span', { className: 'qa-qs-step-badge' }, String(idx + 1)),
+                    { className: 'tp-qs-step-main' },
+                    h('span', { className: 'tp-qs-step-badge' }, String(idx + 1)),
                     h(
                       'div',
-                      { className: 'qa-qs-step-body' },
+                      { className: 'tp-qs-step-body' },
                       h(
                         'div',
-                        { className: 'qa-qs-step-head' },
-                        h('div', { className: 'qa-qs-step-title' }, card.title),
-                        card.status ? h('span', { className: 'qa-qs-step-status' }, card.status) : null,
+                        { className: 'tp-qs-step-head' },
+                        h('div', { className: 'tp-qs-step-title' }, card.title),
+                        card.status ? h('span', { className: 'tp-qs-step-status' }, card.status) : null,
                       ),
-                      h('div', { className: 'qa-qs-step-desc' }, card.desc),
+                      h('div', { className: 'tp-qs-step-desc' }, card.desc),
                       h(
                         'div',
-                        { className: 'qa-qs-step-actions' },
+                        { className: 'tp-qs-step-actions' },
                         idx === 0
-                          ? h(QaButton, { size: 'sm', variant: 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
-                          : h('button', { type: 'button', className: 'qa-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
+                          ? h(Button, { size: 'sm', variant: 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
+                          : h('button', { type: 'button', className: 'tp-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
                         card.extraAction
-                          ? h('button', { type: 'button', className: 'qa-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
+                          ? h('button', { type: 'button', className: 'tp-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
                           : null,
                       ),
                     ),
@@ -1044,7 +1044,7 @@ window.__ModuleLoader__.load({
     function CsvImportButton(props: { onRows: (rows: Array<Record<string, string>>) => void; onError: (message: string | null) => void; disabled?: boolean }): JSX.Element {
       return h(
         'label',
-        { className: 'qa-btn qa-btn-sm qa-file-btn', title: '导入 CSV：第一行是表头，每行生成一组 {{变量}}' },
+        { className: 'tp-btn tp-btn-sm tp-file-btn', title: '导入 CSV：第一行是表头，每行生成一组 {{变量}}' },
         '导入 CSV',
         h('input', {
           type: 'file',
@@ -1075,9 +1075,9 @@ window.__ModuleLoader__.load({
       return aiSessionBridge(task)
     }
 
-    const { qaToast, QaToastHost } = createToastSystem({ h, useState, useEffect })
+    const { showToast, ToastHost } = createToastSystem({ h, useState, useEffect })
     const reportClientError = (payload: ErrorReportPayload): void => {
-      void call('/qa/api/client-errors', {
+      void call('/tp/api/client-errors', {
         method: 'POST',
         body: JSON.stringify({
           code: payload.code,
@@ -1088,24 +1088,24 @@ window.__ModuleLoader__.load({
         }),
       }).catch(() => undefined)
     }
-    const { QaErrorBoundary } = createErrorBoundaries({
+    const { ErrorBoundary } = createErrorBoundaries({
       React,
       h,
       onReportError: reportClientError,
-      onCopySuccess: () => qaToast.info('已复制脱敏错误详情'),
-      onCopyError: () => qaToast.error('复制失败，请手动记录错误编号'),
+      onCopySuccess: () => showToast.info('已复制脱敏错误详情'),
+      onCopyError: () => showToast.error('复制失败，请手动记录错误编号'),
     })
 
     /** Shimmer 骨架屏：用于图表与面板加载态，避免显示空态时钟图标；保留屏幕阅读器「加载中…」文本。 */
-    function QaSkeleton(props: { rows?: number; label?: string }): JSX.Element {
+    function Skeleton(props: { rows?: number; label?: string }): JSX.Element {
       const count = props.rows ?? 3
       const widths = ['68%', '92%', '54%', '82%']
       return h(
         'div',
-        { className: 'qa-skeleton-wrap', role: 'status', 'aria-busy': 'true' },
-        h('span', { className: 'qa-sr-only' }, props.label ?? '加载中…'),
+        { className: 'tp-skeleton-wrap', role: 'status', 'aria-busy': 'true' },
+        h('span', { className: 'tp-sr-only' }, props.label ?? '加载中…'),
         Array.from({ length: count }, (_, idx) =>
-          h('div', { key: idx, className: 'qa-skeleton-bar', style: { width: widths[idx % widths.length] } }),
+          h('div', { key: idx, className: 'tp-skeleton-bar', style: { width: widths[idx % widths.length] } }),
         ),
       )
     }
@@ -1135,25 +1135,25 @@ window.__ModuleLoader__.load({
       const jump = action ?? resolveErrorAction(error)
       return h(
         'div',
-        { className: `qa-alert-bar${jump ? ' qa-alert-actionable' : ''}`, role: 'alert' },
+        { className: `tp-alert-bar${jump ? ' tp-alert-actionable' : ''}`, role: 'alert' },
         h(
           'div',
-          { className: 'qa-alert-main' },
+          { className: 'tp-alert-main' },
           h(
             'svg',
-            { className: 'qa-alert-ico', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+            { className: 'tp-alert-ico', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
             h('circle', { cx: 8, cy: 8, r: 6.5, stroke: 'currentColor', strokeWidth: 1.4 }),
             h('path', { d: 'M8 4.8v3.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
             h('circle', { cx: 8, cy: 11.2, r: 0.9, fill: 'currentColor' }),
           ),
-          h('span', { className: 'qa-alert-text' }, error),
+          h('span', { className: 'tp-alert-text' }, error),
         ),
         jump
           ? h(
               'button',
               {
                 type: 'button',
-                className: 'qa-alert-jump',
+                className: 'tp-alert-jump',
                 onClick: () => navigateWorkbench(jump.moduleId, jump.pageId),
               },
               `${jump.label} →`,
@@ -1236,14 +1236,14 @@ window.__ModuleLoader__.load({
       const percent = props.total > 0 ? Math.round((props.current / props.total) * 100) : 0
       return h(
         'div',
-        { className: 'qa-progress-row' },
+        { className: 'tp-progress-row' },
         h(
           'div',
-          { className: 'qa-progress-label' },
+          { className: 'tp-progress-label' },
           h('span', null, props.label),
-          h('span', { className: 'qa-mono' }, `${props.current} / ${props.total}`),
+          h('span', { className: 'tp-mono' }, `${props.current} / ${props.total}`),
         ),
-        h('div', { className: 'qa-progress' }, h('div', { className: 'qa-progress-fill', style: { width: `${percent}%` } })),
+        h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${percent}%` } })),
       )
     }
 
@@ -1332,17 +1332,17 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs: (ms) => (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`) : '—'),
       StatCard: (p: any) => h(StatCard, p),
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaSeg,
+      Seg,
       ErrorBanner,
       Drawer,
       DrawerSection,
@@ -1350,8 +1350,8 @@ window.__ModuleLoader__.load({
       Empty,
       Field,
       RunDrawer: (p: any) => h(RunDrawer, p),
-      QaTableFrame,
-      QaPager,
+      TableFrame,
+      Pager,
       usePaged,
     })
 
@@ -1393,7 +1393,7 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatMs: (ms) => formatMs(ms),
@@ -1405,8 +1405,8 @@ window.__ModuleLoader__.load({
       Kv,
       Empty,
       Badge,
-      QaButton,
-      QaModal,
+      Button,
+      Modal,
       ErrorBanner,
       AnalysisSection,
       ReportExportSection,
@@ -1417,20 +1417,20 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
     // 统一平台 IA：左侧栏只保留一个入口「TestPilot」
     // 主面板 = 顶部模块菜单（含设置） + 模块标题区 + 左侧子菜单（随模块切换）
-    // 模块/子菜单显隐由 /qa/api/settings 持久化（testsuite↔functional、api 锁定开启）
+    // 模块/子菜单显隐由 /tp/api/settings 持久化（testsuite↔functional、api 锁定开启）
     // ---------------------------------------------------------------------
 
     function PlaceholderPage(): JSX.Element {
-      return h('div', { className: 'qa-placeholder' }, '这个页面还没有实现，后续版本补齐。')
+      return h('div', { className: 'tp-placeholder' }, '这个页面还没有实现，后续版本补齐。')
     }
 
     function StatCard(props: { label: string; value: string | number; hint?: string }): JSX.Element {
       return h(
         'div',
-        { className: 'qa-card' },
+        { className: 'tp-card' },
         h('h3', null, props.label),
-        h('div', { className: 'qa-num' }, props.value),
-        props.hint ? h('div', { className: 'qa-hint' }, props.hint) : null,
+        h('div', { className: 'tp-num' }, props.value),
+        props.hint ? h('div', { className: 'tp-hint' }, props.hint) : null,
       )
     }
 
@@ -1454,14 +1454,14 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs,
       isRunActive,
       Badge,
-      QaSelect,
+      Select,
       Field,
       ErrorBanner,
       Empty,
@@ -1469,9 +1469,9 @@ window.__ModuleLoader__.load({
       activeWorkspaceId: () => workspaceSnapshot.activeId,
       RunDrawer,
       RunCancelButton,
-      QaModal,
-      QaTableFrame,
-      QaPager,
+      Modal,
+      TableFrame,
+      Pager,
       usePaged,
       QueryBar,
     })
@@ -1514,24 +1514,24 @@ window.__ModuleLoader__.load({
       const trendMax = Math.max(1, ...days.map((day) => day.passed + day.failed))
       return h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, props.title), h('span', { className: 'qa-hint' }, '按开始日期统计')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, props.title), h('span', { className: 'tp-hint' }, '按开始日期统计')),
         loading
-          ? h(QaSkeleton, { rows: 4, label: '加载中…' })
+          ? h(Skeleton, { rows: 4, label: '加载中…' })
           : trendTotal === 0
             ? h(Empty, { text: props.emptyText })
             : h(
                 'div',
-                { className: 'qa-chart-body' },
+                { className: 'tp-chart-body' },
                 h(
                   'div',
-                  { className: 'qa-legend' },
-                  h('span', { className: 'qa-legend-item' }, h('span', { className: 'qa-legend-dot qa-legend-dot-pass' }), `通过 ${days.reduce((sum, day) => sum + day.passed, 0)}`),
-                  h('span', { className: 'qa-legend-item' }, h('span', { className: 'qa-legend-dot qa-legend-dot-fail' }), `失败 ${days.reduce((sum, day) => sum + day.failed, 0)}`),
+                  { className: 'tp-legend' },
+                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${days.reduce((sum, day) => sum + day.passed, 0)}`),
+                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${days.reduce((sum, day) => sum + day.failed, 0)}`),
                 ),
                 h(
                   'div',
-                  { className: 'qa-bars' },
+                  { className: 'tp-bars' },
                   days.map((day) => {
                     const total = day.passed + day.failed
                     const stackPx = total > 0 ? Math.max(4, Math.round((total / trendMax) * 130)) : 0
@@ -1539,21 +1539,21 @@ window.__ModuleLoader__.load({
                     const failPx = Math.max(0, stackPx - passPx)
                     return h(
                       'div',
-                      { key: day.key, className: 'qa-bar-col', title: `${day.key}：通过 ${day.passed}，失败 ${day.failed}` },
-                      h('div', { className: 'qa-bar-total' }, total > 0 ? String(total) : ''),
+                      { key: day.key, className: 'tp-bar-col', title: `${day.key}：通过 ${day.passed}，失败 ${day.failed}` },
+                      h('div', { className: 'tp-bar-total' }, total > 0 ? String(total) : ''),
                       h(
                         'div',
-                        { className: 'qa-bar-track' },
+                        { className: 'tp-bar-track' },
                         total > 0
                           ? h(
                               'div',
-                              { className: 'qa-bar-stack', style: { height: stackPx } },
-                              passPx > 0 ? h('div', { className: 'qa-bar-pass', style: { height: passPx } }) : null,
-                              failPx > 0 ? h('div', { className: 'qa-bar-fail', style: { height: failPx } }) : null,
+                              { className: 'tp-bar-stack', style: { height: stackPx } },
+                              passPx > 0 ? h('div', { className: 'tp-bar-pass', style: { height: passPx } }) : null,
+                              failPx > 0 ? h('div', { className: 'tp-bar-fail', style: { height: failPx } }) : null,
                             )
                           : null,
                       ),
-                      h('div', { className: 'qa-bar-label' }, day.label),
+                      h('div', { className: 'tp-bar-label' }, day.label),
                     )
                   }),
                 ),
@@ -1570,15 +1570,15 @@ window.__ModuleLoader__.load({
       const donutCircumference = 2 * Math.PI * donutRadius
       return h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, props.title), h('span', { className: 'qa-hint' }, '通过率 = 通过 ÷ (通过+失败)')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, props.title), h('span', { className: 'tp-hint' }, '通过率 = 通过 ÷ (通过+失败)')),
         props.loading
-          ? h(QaSkeleton, { rows: 3, label: '加载中…' })
+          ? h(Skeleton, { rows: 3, label: '加载中…' })
           : total === 0
             ? h(Empty, { text: props.emptyText })
             : h(
                 'div',
-                { className: 'qa-donut-body' },
+                { className: 'tp-donut-body' },
                 h(
                   'svg',
                   { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': props.title },
@@ -1612,10 +1612,10 @@ window.__ModuleLoader__.load({
                 ),
                 h(
                   'div',
-                  { className: 'qa-donut-legend' },
-                  h('span', { className: 'qa-legend-item' }, h('span', { className: 'qa-legend-dot qa-legend-dot-pass' }), `通过 ${passed}`),
-                  h('span', { className: 'qa-legend-item' }, h('span', { className: 'qa-legend-dot qa-legend-dot-fail' }), `失败 ${failed}`),
-                  h('div', { className: 'qa-hint' }, `通过率 ${(passRatio * 100).toFixed(1)}%`),
+                  { className: 'tp-donut-legend' },
+                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${passed}`),
+                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${failed}`),
+                  h('div', { className: 'tp-hint' }, `通过率 ${(passRatio * 100).toFixed(1)}%`),
                 ),
               ),
       )
@@ -1649,7 +1649,7 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
@@ -1662,15 +1662,15 @@ window.__ModuleLoader__.load({
       dayKey,
       buildWeekTrend,
       Badge,
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaSeg,
-      QaModal,
-      QaInfoTip,
-      QaNavButton,
-      QaQuickLinks,
+      Seg,
+      Modal,
+      InfoTip,
+      NavButton,
+      QuickLinks,
       QuickStartGrid,
       PageHead,
       ErrorBanner,
@@ -1680,7 +1680,7 @@ window.__ModuleLoader__.load({
       Empty,
       Field,
       StatCard,
-      QaFilterBar,
+      FilterBar,
       AssertionsTable,
       CsvImportButton,
       getCachedToken: () => cachedToken,
@@ -1691,8 +1691,8 @@ window.__ModuleLoader__.load({
       ResultDonutPanel,
       buildInterfaceAiTask,
       buildScenarioAiTask,
-      QaTableFrame,
-      QaPager,
+      TableFrame,
+      Pager,
       usePaged,
     })
 
@@ -1722,18 +1722,18 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs,
       Badge,
       StatCard,
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaInfoTip,
+      InfoTip,
       ErrorBanner,
       Drawer,
       DrawerSection,
@@ -1747,8 +1747,8 @@ window.__ModuleLoader__.load({
       RunCancelButton,
       CsvImportButton,
       GenerateCasesDrawer,
-      QaActionMenu,
-      QaBatchBar,
+      ActionMenu,
+      BatchBar,
     })
 
     const ICON_PROPS = {
@@ -1804,14 +1804,14 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatMs,
       buildDbSqlAiTask,
-      QaInfoTip,
-      QaNavButton,
-      QaButton,
+      InfoTip,
+      NavButton,
+      Button,
       PageHead,
       ErrorBanner,
       QuickStartGrid,
@@ -1834,18 +1834,18 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs,
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaModal,
-      QaInfoTip,
-      QaNavButton,
+      Modal,
+      InfoTip,
+      NavButton,
       PageHead,
       ErrorBanner,
       Drawer,
@@ -1877,19 +1877,19 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs,
       Badge,
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaModal,
-      QaInfoTip,
-      QaNavButton,
+      Modal,
+      InfoTip,
+      NavButton,
       QuickStartGrid,
       PageHead,
       ErrorBanner,
@@ -1906,8 +1906,8 @@ window.__ModuleLoader__.load({
       isRunActive,
       buildPerfScenarioAiTask,
       buildPerfAiTask,
-      QaTableFrame,
-      QaPager,
+      TableFrame,
+      Pager,
       usePaged,
     })
 
@@ -1937,18 +1937,18 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs,
       Badge,
-      QaButton,
-      QaSeg,
-      QaSelect,
-      QaModal,
-      QaInfoTip,
-      QaNavButton,
+      Button,
+      Seg,
+      Select,
+      Modal,
+      InfoTip,
+      NavButton,
       QuickStartGrid,
       PageHead,
       ErrorBanner,
@@ -1985,7 +1985,7 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
@@ -1996,15 +1996,15 @@ window.__ModuleLoader__.load({
       dayKey,
       buildWeekTrend,
       Badge,
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaSeg,
-      QaModal,
-      QaInfoTip,
-      QaNavButton,
-      QaQuickLinks,
+      Seg,
+      Modal,
+      InfoTip,
+      NavButton,
+      QuickLinks,
       QuickStartGrid,
       PageHead,
       ErrorBanner,
@@ -2064,7 +2064,7 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
@@ -2073,15 +2073,15 @@ window.__ModuleLoader__.load({
       runStatusLabel,
       statusMeta,
       Badge,
-      QaButton,
-      QaRowActions,
-      QaSelect,
+      Button,
+      RowActions,
+      Select,
       QueryBar,
-      QaSeg,
-      QaModal,
-      QaInfoTip,
-      QaNavButton,
-      QaQuickLinks,
+      Seg,
+      Modal,
+      InfoTip,
+      NavButton,
+      QuickLinks,
       QuickStartGrid,
       PageHead,
       ErrorBanner,
@@ -2095,10 +2095,10 @@ window.__ModuleLoader__.load({
       getCachedToken: () => cachedToken,
       activeWorkspaceId: () => workspaceSnapshot.activeId,
       RunDrawer,
-      QaTableFrame,
-      QaPager,
+      TableFrame,
+      Pager,
       usePaged,
-      QaFilterBar,
+      FilterBar,
       buildRequirementOrganizeTask,
       buildFailureTriageAiTask,
       buildSourceAiTask,
@@ -2195,12 +2195,12 @@ window.__ModuleLoader__.load({
       requestPageAction,
       navigateWorkbench,
       startTestModeAiTask,
-      qaConfirm,
+      confirmDialog,
       downloadFile,
       nowText,
       formatDate,
       formatMs,
-      QaButton,
+      Button,
       ErrorBanner,
       Empty,
       WorkspaceRegistrySection,
@@ -2209,14 +2209,14 @@ window.__ModuleLoader__.load({
       settingsListeners,
     })
 
-    function QaCrashProbe(props: { crashKey: string; cleared: boolean; moduleId: string; pageId?: string }): null {
+    function CrashProbe(props: { crashKey: string; cleared: boolean; moduleId: string; pageId?: string }): null {
       if (typeof window !== 'undefined' && !props.cleared) {
         let crashTarget = typeof window.location?.search === 'string'
-          ? new URLSearchParams(window.location.search).get('qa-crash')
+          ? new URLSearchParams(window.location.search).get('tp-crash')
           : null
         if (!crashTarget) {
           try {
-            crashTarget = window.sessionStorage?.getItem('qa-crash') ?? null
+            crashTarget = window.sessionStorage?.getItem('tp-crash') ?? null
           } catch {
             crashTarget = null
           }
@@ -2234,7 +2234,7 @@ window.__ModuleLoader__.load({
       const [settings, setSettings] = useState<WorkspaceSettingsData>(() => normalizeSettings(props.initialView?.settings))
       const [settingsFlash, setSettingsFlash] = useState<string | null>(null)
       const [settingsError, setSettingsError] = useState<string | null>(null)
-      const settingsQuery = useLoad<{ settings: WorkspaceSettingsData }>(() => call('/qa/api/settings'), [])
+      const settingsQuery = useLoad<{ settings: WorkspaceSettingsData }>(() => call('/tp/api/settings'), [])
       const [activeModuleId, setActiveModuleId] = useState<string>(() => props.initialView?.moduleId ?? 'testsuite')
       const [activePageByModule, setActivePageByModule] = useState<Record<string, string>>(() => {
         const initial = props.initialView
@@ -2329,7 +2329,7 @@ window.__ModuleLoader__.load({
           if (now - last < 10_000) return
           recent.set(safe, now)
           const code = generateErrorCode()
-          qaToast.error(`操作异常（${code}）：${safe}`)
+          showToast.error(`操作异常（${code}）：${safe}`)
           reportClientError({
             code,
             scope: 'async',
@@ -2387,7 +2387,7 @@ window.__ModuleLoader__.load({
         setSettings({ modules: { ...previous.modules, ...(patch.modules ?? {}) }, submenus: { ...previous.submenus, ...(patch.submenus ?? {}) } })
         setSettingsError(null)
         try {
-          const data = await call('/qa/api/settings', { method: 'PATCH', body: JSON.stringify(patch) })
+          const data = await call('/tp/api/settings', { method: 'PATCH', body: JSON.stringify(patch) })
           if (data?.settings) setSettings(normalizeSettings(data.settings))
           setSettingsFlash('已保存')
           window.setTimeout(() => setSettingsFlash(null), 1600)
@@ -2473,7 +2473,7 @@ window.__ModuleLoader__.load({
         return () => observer.disconnect()
       }, [])
 
-      // 内容区宽度分档：以 .qa-content 的实测宽度（而非视口宽度）驱动窄屏样式。
+      // 内容区宽度分档：以 .tp-content 的实测宽度（而非视口宽度）驱动窄屏样式。
       // 宿主侧边栏展开时 1024 视口只有约 515px 可用，按视口判断的 media 查询会漏判。
       const contentRef = React.useRef<HTMLElement | null>(null)
       useEffect(() => {
@@ -2485,9 +2485,9 @@ window.__ModuleLoader__.load({
         const apply = (): void => {
           const width = node.clientWidth
           const tier = width < 640 ? 'xs' : width < 900 ? 'md' : 'lg'
-          if (node.dataset.qaW !== tier) node.dataset.qaW = tier
+          if (node.dataset.tpW !== tier) node.dataset.tpW = tier
           // 供弹层（弹窗/抽屉）按内容区实测宽度取宽：窄内容区下弹层不会明显宽于所在内容，避免整块遮挡。
-          node.style.setProperty('--qa-content-w', `${width}px`)
+          node.style.setProperty('--tp-content-w', `${width}px`)
         }
         apply()
         if (typeof ResizeObserver === 'undefined') return
@@ -2562,7 +2562,7 @@ window.__ModuleLoader__.load({
             }
             await startTestModeAiTask(task)
           } catch (error) {
-            qaToast.error(error instanceof Error ? error.message : '启动 AI 副驾失败')
+            showToast.error(error instanceof Error ? error.message : '启动 AI 副驾失败')
           }
         }
         void runTask()
@@ -2586,7 +2586,7 @@ window.__ModuleLoader__.load({
             return { title: '仅支持 .apk', desc: '当前拖入的文件类型不受支持，松手不会发起安装。', reject: true }
           }
         }
-        const selected = (window as unknown as { __qaSelectedAndroidDevice?: { serial: string; label: string } | null }).__qaSelectedAndroidDevice
+        const selected = (window as unknown as { __tpSelectedAndroidDevice?: { serial: string; label: string } | null }).__tpSelectedAndroidDevice
         if (selected?.label) {
           return { title: `松手安装到 ${selected.label}`, desc: '将自动切换到「环境与模拟」并执行 adb install -r。', reject: false }
         }
@@ -2636,7 +2636,7 @@ window.__ModuleLoader__.load({
         const file = e.dataTransfer.files[0]
         if (!file) return
         if (!file.name.toLowerCase().endsWith('.apk')) {
-          qaToast.error('仅支持 .apk')
+          showToast.error('仅支持 .apk')
           return
         }
         const win = window as unknown as { electron?: { webUtils?: { getPathForFile?: (f: File) => string } } }
@@ -2646,7 +2646,7 @@ window.__ModuleLoader__.load({
           return
         }
         if (file.size > 160 * 1024 * 1024) {
-          qaToast.error('拖拽的 APK 超过 160 MB，请在「环境与模拟」中填写本地绝对路径或 HTTPS 地址。')
+          showToast.error('拖拽的 APK 超过 160 MB，请在「环境与模拟」中填写本地绝对路径或 HTTPS 地址。')
           return
         }
         void fileToBase64(file)
@@ -2654,14 +2654,14 @@ window.__ModuleLoader__.load({
             requestPageAction('app', 'env-simulator', 'apk-drop', { fileName: file.name, base64 })
           })
           .catch(() => {
-            qaToast.error('读取拖入的 APK 文件失败')
+            showToast.error('读取拖入的 APK 文件失败')
           })
       }
 
       const mobilePageLabel = currentPage ? t(currentPage.labelKey) : hasSubnav ? '选择子页面' : ''
       const mobileNavCaret = h(
         'svg',
-        { className: 'qa-mobile-nav-caret', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        { className: 'tp-mobile-nav-caret', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
         h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
       )
       const goPage = (pageId: string): void => {
@@ -2672,24 +2672,24 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
-          className: 'qa-module',
+          className: 'tp-module',
           ref: moduleRef,
           onDragEnter: handlePanelDragEnter,
           onDragOver: handlePanelDragOver,
           onDragLeave: handlePanelDragLeave,
           onDrop: handlePanelDrop,
         },
-        h(QaToastHost),
-        h(QaConfirmHost),
+        h(ToastHost),
+        h(ConfirmHost),
         apkDragOverlay
           ? h(
               'div',
-              { className: 'qa-apk-drop-mask', 'data-testid': 'apk-drop-overlay' },
+              { className: 'tp-apk-drop-mask', 'data-testid': 'apk-drop-overlay' },
               h(
                 'div',
-                { className: 'qa-apk-drop-card' + (apkDragOverlay.reject ? ' qa-apk-drop-reject' : '') },
-                h('div', { className: 'qa-apk-drop-title' }, apkDragOverlay.title),
-                h('div', { className: 'qa-apk-drop-desc' }, apkDragOverlay.desc),
+                { className: 'tp-apk-drop-card' + (apkDragOverlay.reject ? ' tp-apk-drop-reject' : '') },
+                h('div', { className: 'tp-apk-drop-title' }, apkDragOverlay.title),
+                h('div', { className: 'tp-apk-drop-desc' }, apkDragOverlay.desc),
               ),
             )
           : null,
@@ -2697,12 +2697,12 @@ window.__ModuleLoader__.load({
           'header',
           {
             ref: topRef,
-            className: `qa-workbench-top${compactNav ? ' qa-workbench-top-compact' : ''}${tightTop ? ' qa-workbench-top-tight' : ''}${trafficInset > 0 ? ' qa-workbench-top-inset' : ''}`,
-            style: trafficInset > 0 ? ({ '--qa-traffic-inset': `${trafficInset}px` } as React.CSSProperties) : undefined,
+            className: `tp-workbench-top${compactNav ? ' tp-workbench-top-compact' : ''}${tightTop ? ' tp-workbench-top-tight' : ''}${trafficInset > 0 ? ' tp-workbench-top-inset' : ''}`,
+            style: trafficInset > 0 ? ({ '--tp-traffic-inset': `${trafficInset}px` } as React.CSSProperties) : undefined,
           },
           h(
             'div',
-            { className: 'qa-workbench-top-left' },
+            { className: 'tp-workbench-top-left' },
             compactNav
               ? h(
                   React.Fragment,
@@ -2711,8 +2711,8 @@ window.__ModuleLoader__.load({
                     'button',
                     {
                       type: 'button',
-                      className: 'qa-mobile-nav-btn qa-mobile-module-picker',
-                      'data-qa-mobile-picker': 'module',
+                      className: 'tp-mobile-nav-btn tp-mobile-module-picker',
+                      'data-tp-mobile-picker': 'module',
                       title: `切换模块（当前：${t(module.labelKey)}）`,
                       'aria-label': `切换模块（当前：${t(module.labelKey)}）`,
                       'aria-haspopup': 'dialog',
@@ -2720,27 +2720,27 @@ window.__ModuleLoader__.load({
                       onClick: () => setMobileNavOpen('module'),
                     },
                     renderModuleIcon(module.id),
-                    h('span', { className: 'qa-mobile-nav-btn-label' }, t(module.labelKey)),
+                    h('span', { className: 'tp-mobile-nav-btn-label' }, t(module.labelKey)),
                     mobileNavCaret,
                   ),
                   hasSubnav
                     ? h(
                         React.Fragment,
                         null,
-                        h('span', { className: 'qa-mobile-nav-sep', 'aria-hidden': 'true' }, '/'),
+                        h('span', { className: 'tp-mobile-nav-sep', 'aria-hidden': 'true' }, '/'),
                         h(
                           'button',
                           {
                             type: 'button',
-                            className: 'qa-mobile-nav-btn qa-mobile-page-picker',
-                            'data-qa-mobile-picker': 'page',
+                            className: 'tp-mobile-nav-btn tp-mobile-page-picker',
+                            'data-tp-mobile-picker': 'page',
                             title: `切换子页面（当前：${mobilePageLabel}）`,
                             'aria-label': `切换子页面（当前：${mobilePageLabel}）`,
                             'aria-haspopup': 'dialog',
                             'aria-expanded': mobileNavOpen === 'page',
                             onClick: () => setMobileNavOpen('page'),
                           },
-                          h('span', { className: 'qa-mobile-nav-btn-label' }, mobilePageLabel),
+                          h('span', { className: 'tp-mobile-nav-btn-label' }, mobilePageLabel),
                           mobileNavCaret,
                         ),
                       )
@@ -2749,7 +2749,7 @@ window.__ModuleLoader__.load({
               : [
                   h(
                     'nav',
-                    { key: 'topnav', className: 'qa-topnav', role: 'tablist', 'aria-label': t('navWorkbench') },
+                    { key: 'topnav', className: 'tp-topnav', role: 'tablist', 'aria-label': t('navWorkbench') },
                     topModules.map((item) =>
                       h(
                         'button',
@@ -2759,12 +2759,12 @@ window.__ModuleLoader__.load({
                           role: 'tab',
                           'aria-selected': item.id === module.id,
                           'aria-label': t(item.labelKey),
-                          className: `qa-topnav-item${item.id === module.id ? ' qa-topnav-item-active' : ''}`,
+                          className: `tp-topnav-item${item.id === module.id ? ' tp-topnav-item-active' : ''}`,
                           title: t(item.labelKey),
                           onClick: () => setActiveModuleId(item.id),
                         },
                         renderModuleIcon(item.id),
-                        h('span', { className: 'qa-topnav-label' }, t(item.labelKey)),
+                        h('span', { className: 'tp-topnav-label' }, t(item.labelKey)),
                       ),
                     ),
                   ),
@@ -2772,11 +2772,11 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
-            { className: 'qa-workbench-top-right' },
+            { className: 'tp-workbench-top-right' },
             h(
               'a',
               {
-                className: 'qa-help-link',
+                className: 'tp-help-link',
                 href: 'https://github.com/koco-co/dsh-testpilot/blob/main/docs/guide/usage.md',
                 target: '_blank',
                 rel: 'noreferrer',
@@ -2800,17 +2800,17 @@ window.__ModuleLoader__.load({
         ),
         h(
           'div',
-          { className: 'qa-module-body' },
+          { className: 'tp-module-body' },
           hasSubnav && !compactNav
             ? railActive || subnavCollapsed
               ? h(
                   'nav',
-                  { className: 'qa-subnav qa-subnav-rail', 'aria-label': `${t(module.labelKey)}导航（图标）` },
+                  { className: 'tp-subnav tp-subnav-rail', 'aria-label': `${t(module.labelKey)}导航（图标）` },
                   h(
                     'button',
                     {
                       type: 'button',
-                      className: 'qa-subnav-rail-btn',
+                      className: 'tp-subnav-rail-btn',
                       onClick: subnavCollapsed ? toggleSubnav : () => setSubnavRailOverride(true),
                       title: subnavCollapsed ? '展开侧边栏' : '展开完整导航',
                       'aria-label': subnavCollapsed ? '展开侧边栏' : '展开完整导航',
@@ -2822,7 +2822,7 @@ window.__ModuleLoader__.load({
                         'button',
                         {
                           type: 'button',
-                          className: `qa-subnav-rail-item${currentPage && currentPage.id === quickstartPage.id ? ' qa-subnav-item-active' : ''}`,
+                          className: `tp-subnav-rail-item${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-item-active' : ''}`,
                           title: t(quickstartPage.labelKey),
                           'aria-label': t(quickstartPage.labelKey),
                           'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
@@ -2834,14 +2834,14 @@ window.__ModuleLoader__.load({
                   childGroups.map((group, groupIndex) =>
                     h(
                       'div',
-                      { key: `${module.id}-${groupIndex}`, className: 'qa-subnav-rail-group' },
+                      { key: `${module.id}-${groupIndex}`, className: 'tp-subnav-rail-group' },
                       group.items.map((page) =>
                         h(
                           'button',
                           {
                             key: page.id,
                             type: 'button',
-                            className: `qa-subnav-rail-item${currentPage && page.id === currentPage.id ? ' qa-subnav-item-active' : ''}`,
+                            className: `tp-subnav-rail-item${currentPage && page.id === currentPage.id ? ' tp-subnav-item-active' : ''}`,
                             title: t(page.labelKey),
                             'aria-label': t(page.labelKey),
                             'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
@@ -2858,7 +2858,7 @@ window.__ModuleLoader__.load({
                     'button',
                     {
                       type: 'button',
-                      className: 'qa-subnav-rail-btn',
+                      className: 'tp-subnav-rail-btn',
                       onClick: toggleSubnav,
                       title: '收起导航',
                       'aria-label': '收起导航',
@@ -2868,16 +2868,16 @@ window.__ModuleLoader__.load({
                 )
               : h(
                 'nav',
-                { className: 'qa-subnav', 'aria-label': `${t(module.labelKey)}导航` },
+                { className: 'tp-subnav', 'aria-label': `${t(module.labelKey)}导航` },
                 h(
                   'div',
-                  { className: 'qa-subnav-head' },
-                  h('span', { className: 'qa-subnav-head-title' }, t(module.labelKey)),
+                  { className: 'tp-subnav-head' },
+                  h('span', { className: 'tp-subnav-head-title' }, t(module.labelKey)),
                   h(
                     'button',
                     {
                       type: 'button',
-                      className: 'qa-subnav-toggle',
+                      className: 'tp-subnav-toggle',
                       onClick: toggleSubnav,
                       title: '收起侧边栏',
                       'aria-label': '收起侧边栏',
@@ -2890,12 +2890,12 @@ window.__ModuleLoader__.load({
                       'button',
                       {
                         type: 'button',
-                        className: `qa-subnav-parent-link${currentPage && currentPage.id === quickstartPage.id ? ' qa-subnav-parent-link-active' : ''}`,
+                        className: `tp-subnav-parent-link${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-parent-link-active' : ''}`,
                         'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
                         onClick: () => setActivePageByModule((prev) => ({ ...prev, [module.id]: quickstartPage.id })),
                       },
-                      h('span', { className: 'qa-subnav-item-label' }, t(quickstartPage.labelKey)),
-                      h('span', { className: 'qa-exp-badge' }, '实验性'),
+                      h('span', { className: 'tp-subnav-item-label' }, t(quickstartPage.labelKey)),
+                      h('span', { className: 'tp-exp-badge' }, '实验性'),
                     )
                   : null,
                 childGroups.map((group, groupIndex) => {
@@ -2903,20 +2903,20 @@ window.__ModuleLoader__.load({
                   const isCollapsed = Boolean(collapsedGroups[groupKey])
                   return h(
                     'div',
-                    { key: groupKey, className: 'qa-subnav-group' },
+                    { key: groupKey, className: 'tp-subnav-group' },
                     group.title
                       ? h(
                           'button',
                           {
                             type: 'button',
-                            className: `qa-subnav-title${isCollapsed ? ' qa-subnav-title-collapsed' : ''}`,
+                            className: `tp-subnav-title${isCollapsed ? ' tp-subnav-title-collapsed' : ''}`,
                             onClick: () => toggleGroupCollapse(groupKey),
                             'aria-expanded': !isCollapsed,
                           },
                           h('span', null, group.title),
                           h(
                             'svg',
-                            { className: 'qa-subnav-title-chevron', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                            { className: 'tp-subnav-title-chevron', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
                             h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
                           ),
                         )
@@ -2928,17 +2928,17 @@ window.__ModuleLoader__.load({
                             {
                               key: page.id,
                               type: 'button',
-                              className: `qa-subnav-item${currentPage && page.id === currentPage.id ? ' qa-subnav-item-active' : ''}`,
+                              className: `tp-subnav-item${currentPage && page.id === currentPage.id ? ' tp-subnav-item-active' : ''}`,
                               'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
                               onClick: () => setActivePageByModule((prev) => ({ ...prev, [module.id]: page.id })),
                             },
                             h(
                               'span',
-                              { className: 'qa-subnav-item-main' },
+                              { className: 'tp-subnav-item-main' },
                               renderSubmenuIcon(page.id),
-                              h('span', { className: 'qa-subnav-item-label' }, t(page.labelKey)),
+                              h('span', { className: 'tp-subnav-item-label' }, t(page.labelKey)),
                             ),
-                            h('span', { className: 'qa-exp-badge' }, '实验性'),
+                            h('span', { className: 'tp-exp-badge' }, '实验性'),
                           ),
                         )
                       : null,
@@ -2948,9 +2948,9 @@ window.__ModuleLoader__.load({
             : null,
           h(
             'section',
-            { className: `qa-content${module.blank ? ' qa-content-blank' : ''}`, ref: contentRef },
+            { className: `tp-content${module.blank ? ' tp-content-blank' : ''}`, ref: contentRef },
             h(
-              QaErrorBoundary,
+              ErrorBoundary,
               {
                 key: workspacePageKey,
                 scope: 'module',
@@ -2959,7 +2959,7 @@ window.__ModuleLoader__.load({
                 workspaceId: hostWorkspaces.activeId || 'default',
                 onReset: () => {
                   try {
-                    window.sessionStorage?.removeItem('qa-crash')
+                    window.sessionStorage?.removeItem('tp-crash')
                   } catch {
                     // ignore
                   }
@@ -2970,7 +2970,7 @@ window.__ModuleLoader__.load({
                   setActivePageByModule((prev) => ({ ...prev, testsuite: 'quickstart' }))
                 },
               },
-              h(QaCrashProbe, {
+              h(CrashProbe, {
                 crashKey: workspacePageKey,
                 cleared: Boolean(crashCleared[workspacePageKey]),
                 moduleId: module.id,
@@ -2982,15 +2982,15 @@ window.__ModuleLoader__.load({
                     null,
                     h(
                       'div',
-                      { className: 'qa-content-head' },
+                      { className: 'tp-content-head' },
                       h(
                         'div',
                         null,
                         h(
                           'h1',
-                          { className: 'qa-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                          { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                           t('navSettings'),
-                          h(QaInfoTip, { text: '管理顶部模块与左侧子菜单显示；修改立即保存，关闭的菜单不会出现在主面板。' }),
+                          h(InfoTip, { text: '管理顶部模块与左侧子菜单显示；修改立即保存，关闭的菜单不会出现在主面板。' }),
                         ),
                       ),
                     ),
@@ -3003,7 +3003,7 @@ window.__ModuleLoader__.load({
                       text: invalidHashError,
                       hint: '请检查链接是否完整，或返回功能测试首页。',
                       action: h(
-                        QaButton,
+                        Button,
                         {
                           variant: 'primary',
                           onClick: () => {
@@ -3026,16 +3026,16 @@ window.__ModuleLoader__.load({
                           ? null
                           : h(
                               'div',
-                              { className: 'qa-content-head' },
+                              { className: 'tp-content-head' },
                               h(
                                 'div',
                                 null,
                                 h(
                                   'h1',
-                                  { className: 'qa-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                                  { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                                   t(currentPage.labelKey),
-                                  h('span', { className: 'qa-exp-badge' }, '实验性'),
-                                  pageSubtitleText ? h(QaInfoTip, { text: pageSubtitleText }) : null,
+                                  h('span', { className: 'tp-exp-badge' }, '实验性'),
+                                  pageSubtitleText ? h(InfoTip, { text: pageSubtitleText }) : null,
                                 ),
                               ),
                             ),
@@ -3046,16 +3046,16 @@ window.__ModuleLoader__.load({
           ),
           compactNav && mobileNavOpen === 'module'
             ? h(
-                QaModal,
+                Modal,
                 {
                   title: '切换模块',
                   description: '选择要进入的测试模块；进入后可在「切换子页面」中继续选择子页面。',
                   onClose: () => setMobileNavOpen(null),
-                  footer: h('button', { type: 'button', className: 'qa-btn', onClick: () => setMobileNavOpen(null) }, '关闭'),
+                  footer: h('button', { type: 'button', className: 'tp-btn', onClick: () => setMobileNavOpen(null) }, '关闭'),
                 },
                 h(
                   'div',
-                  { className: 'qa-mobile-nav-list', role: 'menu', 'aria-label': '模块列表' },
+                  { className: 'tp-mobile-nav-list', role: 'menu', 'aria-label': '模块列表' },
                   topModules.map((item) =>
                     h(
                       'button',
@@ -3064,7 +3064,7 @@ window.__ModuleLoader__.load({
                         type: 'button',
                         role: 'menuitemradio',
                         'aria-checked': item.id === module.id,
-                        className: `qa-mobile-nav-option${item.id === module.id ? ' qa-mobile-nav-option-active' : ''}`,
+                        className: `tp-mobile-nav-option${item.id === module.id ? ' tp-mobile-nav-option-active' : ''}`,
                         onClick: () => {
                           setActiveModuleId(item.id)
                           setMobileNavOpen(null)
@@ -3072,14 +3072,14 @@ window.__ModuleLoader__.load({
                       },
                       h(
                         'span',
-                        { className: 'qa-mobile-nav-option-main' },
+                        { className: 'tp-mobile-nav-option-main' },
                         renderModuleIcon(item.id),
-                        h('span', { className: 'qa-mobile-nav-option-label' }, t(item.labelKey)),
+                        h('span', { className: 'tp-mobile-nav-option-label' }, t(item.labelKey)),
                       ),
                       item.id === module.id
                         ? h(
                             'svg',
-                            { className: 'qa-mobile-nav-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                            { className: 'tp-mobile-nav-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
                             h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
                           )
                         : null,
@@ -3090,16 +3090,16 @@ window.__ModuleLoader__.load({
             : null,
           compactNav && mobileNavOpen === 'page'
             ? h(
-                QaModal,
+                Modal,
                 {
                   title: '切换子页面',
                   description: `当前模块：${t(module.labelKey)}`,
                   onClose: () => setMobileNavOpen(null),
-                  footer: h('button', { type: 'button', className: 'qa-btn', onClick: () => setMobileNavOpen(null) }, '关闭'),
+                  footer: h('button', { type: 'button', className: 'tp-btn', onClick: () => setMobileNavOpen(null) }, '关闭'),
                 },
                 h(
                   'div',
-                  { className: 'qa-mobile-nav-list', role: 'menu', 'aria-label': '子页面列表' },
+                  { className: 'tp-mobile-nav-list', role: 'menu', 'aria-label': '子页面列表' },
                   quickstartPage
                     ? h(
                         'button',
@@ -3107,23 +3107,23 @@ window.__ModuleLoader__.load({
                           type: 'button',
                           role: 'menuitemradio',
                           'aria-checked': currentPage ? currentPage.id === quickstartPage.id : false,
-                          className: `qa-mobile-nav-option${currentPage && currentPage.id === quickstartPage.id ? ' qa-mobile-nav-option-active' : ''}`,
+                          className: `tp-mobile-nav-option${currentPage && currentPage.id === quickstartPage.id ? ' tp-mobile-nav-option-active' : ''}`,
                           onClick: () => goPage(quickstartPage.id),
                         },
                         h(
                           'span',
-                          { className: 'qa-mobile-nav-option-main' },
+                          { className: 'tp-mobile-nav-option-main' },
                           renderSubmenuIcon(quickstartPage.id),
-                          h('span', { className: 'qa-mobile-nav-option-label' }, t(quickstartPage.labelKey)),
+                          h('span', { className: 'tp-mobile-nav-option-label' }, t(quickstartPage.labelKey)),
                         ),
-                        h('span', { className: 'qa-exp-badge' }, '实验性'),
+                        h('span', { className: 'tp-exp-badge' }, '实验性'),
                       )
                     : null,
                   childGroups.map((group, groupIndex) =>
                     h(
                       'div',
-                      { key: `${module.id}-${groupIndex}`, className: 'qa-mobile-nav-group' },
-                      group.title ? h('div', { className: 'qa-mobile-nav-group-title' }, group.title) : null,
+                      { key: `${module.id}-${groupIndex}`, className: 'tp-mobile-nav-group' },
+                      group.title ? h('div', { className: 'tp-mobile-nav-group-title' }, group.title) : null,
                       group.items.map((page) =>
                         h(
                           'button',
@@ -3132,16 +3132,16 @@ window.__ModuleLoader__.load({
                             type: 'button',
                             role: 'menuitemradio',
                             'aria-checked': currentPage ? currentPage.id === page.id : false,
-                            className: `qa-mobile-nav-option${currentPage && currentPage.id === page.id ? ' qa-mobile-nav-option-active' : ''}`,
+                            className: `tp-mobile-nav-option${currentPage && currentPage.id === page.id ? ' tp-mobile-nav-option-active' : ''}`,
                             onClick: () => goPage(page.id),
                           },
                           h(
                             'span',
-                            { className: 'qa-mobile-nav-option-main' },
+                            { className: 'tp-mobile-nav-option-main' },
                             renderSubmenuIcon(page.id),
-                            h('span', { className: 'qa-mobile-nav-option-label' }, t(page.labelKey)),
+                            h('span', { className: 'tp-mobile-nav-option-label' }, t(page.labelKey)),
                           ),
-                          h('span', { className: 'qa-exp-badge' }, '实验性'),
+                          h('span', { className: 'tp-exp-badge' }, '实验性'),
                         ),
                       ),
                     ),
@@ -3156,7 +3156,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       /** 仅用于脚本冒烟：无副作用地导出运行状态文案/样式映射，便于断言 6 种状态覆盖。 */
-      __qaTest: { statusMeta, runStatusLabel },
+      __tpTest: { statusMeta, runStatusLabel },
       apply(ctx: any): void {
         try {
           ensureStyle(document)
@@ -3236,7 +3236,7 @@ window.__ModuleLoader__.load({
             // main 插槽允许宿主传入 initialView（SSR 冒烟 / 深链预置）：不影响真实运行时的默认视图。
             const MainPanel = (slotProps?: { initialView?: WorkbenchInitialView }): JSX.Element =>
               h(
-                QaErrorBoundary,
+                ErrorBoundary,
                 { scope: 'app' },
                 h(WorkbenchPanel, { t, initialView: slotProps?.initialView }),
               )
@@ -3245,24 +3245,24 @@ window.__ModuleLoader__.load({
             // register：声明尚未建立会抛 "slot is not declared" 并拖垮整条 boot 链。
             // 官方写法：slots.inject(slotKey, () => disposer) —— 槽位被声明时才注册。
             track(ctx.slots.inject('main', () =>
-              ctx.slots.register({ name: 'main', key: 'qa-workbench', locale: 'testpilot' }, MainPanel),
+              ctx.slots.register({ name: 'main', key: 'tp-workbench', locale: 'testpilot' }, MainPanel),
             ))
             track(ctx.slots.inject('sidebar.panellist', () =>
               ctx.slots.register(
-                { name: 'sidebar.panellist', id: 'qa-workbench', order: -70, locale: 'testpilot', label: () => t('navWorkbench') },
+                { name: 'sidebar.panellist', id: 'tp-workbench', order: -70, locale: 'testpilot', label: () => t('navWorkbench') },
                 WorkbenchIcon,
               ),
             ))
             const SettingsPanel = (): JSX.Element => h(SystemSettingsSection, { t })
             track(ctx.slots.inject('settings.section', () =>
               ctx.slots.register(
-                { name: 'settings.section', id: 'qa-workbench-settings', order: 60, locale: 'testpilot', label: () => t('navWorkbench') },
+                { name: 'settings.section', id: 'tp-workbench-settings', order: 60, locale: 'testpilot', label: () => t('navWorkbench') },
                 SettingsPanel,
               ),
             ))
             track(ctx.slots.inject('settings.section.icon', () =>
               ctx.slots.register(
-                { name: 'settings.section.icon', id: 'qa-workbench-settings', order: 60, locale: 'testpilot' },
+                { name: 'settings.section.icon', id: 'tp-workbench-settings', order: 60, locale: 'testpilot' },
                 WorkbenchIcon,
               ),
             ))

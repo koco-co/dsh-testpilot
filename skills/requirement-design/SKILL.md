@@ -1,21 +1,21 @@
 ---
-name: qa-requirement-design
+name: requirement-design
 description: 整理需求文档与源码变更，拆解功能模块、业务规则、待澄清项与多维度测试点，并以草稿写回平台。
 whenToUse: 当用户要求整理需求文档、从 PRD 或源码版本分析业务规则与测试点、或评估代码提交变更影响时使用。
 version: 1.0.0
 tools:
-  - qa_list_documents
-  - qa_read_document
-  - qa_save_doc_normalized_draft
-  - qa_get_source_overview
-  - qa_list_function_modules
-  - qa_create_function_module
-  - qa_list_business_rules
-  - qa_create_business_rules
-  - qa_list_test_points
-  - qa_create_test_points
-  - qa_list_clarifications
-  - qa_create_clarifications
+  - list_documents
+  - read_document
+  - save_doc_normalized_draft
+  - get_source_overview
+  - list_function_modules
+  - create_function_module
+  - list_business_rules
+  - create_business_rules
+  - list_test_points
+  - create_test_points
+  - list_clarifications
+  - create_clarifications
 outputSchema:
   type: object
   required:
@@ -30,9 +30,9 @@ failureModes:
   - code: VALIDATION_FAILED
     action: 修正缺失字段或非法 moduleId 后重试，不残留部分写入。
   - code: EVIDENCE_INSUFFICIENT
-    action: 禁止编造需求，调用 qa_create_clarifications 记录待澄清问题。
+    action: 禁止编造需求，调用 create_clarifications 记录待澄清问题。
 selfCheck:
-  - 已先调用 qa_list_* 查重，未重复创建既有规则或测试点
+  - 已先调用 list_* 查重，未重复创建既有规则或测试点
   - 所有规则与测试点均已绑定 moduleId
 entryPoints:
   - testsuite:docs
@@ -49,9 +49,9 @@ entryPoints:
 ## 标准工作流
 
 1. **摸清上下文，避免重复造轮子**
-   - 调用 `qa_list_documents` 查看已有需求文档，必要时用 `qa_read_document` 读取完整正文。
-   - 若涉及源码分析或变更影响，调用 `qa_get_source_overview` 获取当前分支、提交记录与变更摘要。
-   - 调用 `qa_list_function_modules`、`qa_list_business_rules`、`qa_list_test_points` 检查已有资产，禁止重复创建语义相同的条目。
+   - 调用 `list_documents` 查看已有需求文档，必要时用 `read_document` 读取完整正文。
+   - 若涉及源码分析或变更影响，调用 `get_source_overview` 获取当前分支、提交记录与变更摘要。
+   - 调用 `list_function_modules`、`list_business_rules`、`list_test_points` 检查已有资产，禁止重复创建语义相同的条目。
 
 2. **结构化拆解**
    - 按功能模块梳理核心业务规则（前置条件、状态流转、数据校验、权限边界）。
@@ -59,9 +59,9 @@ entryPoints:
    - 标注优先级：`P0`（核心阻塞）、`P1`（重要边界）、`P2/P3`（一般异常与边缘场景）。
 
 3. **规范写回草稿**
-   - 使用 `qa_create_business_rules` 和 `qa_create_test_points` 写入平台。
+   - 使用 `create_business_rules` 和 `create_test_points` 写入平台。
    - **必须带上 `moduleId`（以及可用的来源文档 ID）**，确保测试点自动挂接到对应模块并纳入覆盖率与追溯矩阵。
-   - 所有新增条目一律保持 `draft` 草稿态；除非用户明确要求，否则不要调用 `qa_set_status` 批量确认。
+   - 所有新增条目一律保持 `draft` 草稿态；除非用户明确要求，否则不要调用 `set_status` 批量确认。
 
 4. **识别缺口与澄清**
    - 文档未写明的字段约束、异常错误码、权限规则，不要自行臆造——明确标为「假设」并列出待澄清问题请用户确认。
@@ -87,32 +87,32 @@ entryPoints:
 
 当文档被标记为「迭代需求」（只有简要描述或截图，不是完整 PRD）时，按以下协议执行：
 
-1. **先核查再提问**：调用 `qa_list_documents`、`qa_list_function_modules`、`qa_list_business_rules`、`qa_list_test_points` 了解既有资产，必要时用 `qa_get_source_overview` 查看源码现状；调用 `qa_list_clarifications` 避免重复提问。
+1. **先核查再提问**：调用 `list_documents`、`list_function_modules`、`list_business_rules`、`list_test_points` 了解既有资产，必要时用 `get_source_overview` 查看源码现状；调用 `list_clarifications` 避免重复提问。
 2. **输出变更信息**：本次变更点、受影响功能模块（给出 MOD 编号或建议新建）、可能受影响的既有规则、建议核查的源码位置。
-3. **主动提问（最多 5 个）**：只问高价值问题，每个问题必须包含「为什么问 / 影响哪个模块 / 可选答案」；用 `qa_create_clarifications` 写入待澄清事项草稿（moduleId 可选，detail 里带全三项），不要只写在聊天里。
+3. **主动提问（最多 5 个）**：只问高价值问题，每个问题必须包含「为什么问 / 影响哪个模块 / 可选答案」；用 `create_clarifications` 写入待澄清事项草稿（moduleId 可选，detail 里带全三项），不要只写在聊天里。
 4. **守住边界**：用户回答问题前不生成正式测试点或业务规则；需求原文没有的信息标为「假设」；不编造接口字段、错误码或页面行为。
 5. **收尾汇报**：列出变更点、受影响模块、已写入的 CLAR 编号与建议下一步（回答澄清后重新梳理）。
 
 ## 失败处理
 
 - `VALIDATION_FAILED`：检查 `moduleId` 与必填 `title`，修正后通过批量工具重新提交。
-- 需求存在歧义或未定义异常分支：不臆造业务规则，通过 `qa_create_clarifications` 写入待澄清草稿。
+- 需求存在歧义或未定义异常分支：不臆造业务规则，通过 `create_clarifications` 写入待澄清草稿。
 
 ## 自检清单
 
-- [ ] 已先调用 `qa_list_documents` / `qa_list_business_rules` / `qa_list_test_points` 查重
-- [ ] 已绑定有效 `moduleId`（缺失时先 `qa_create_function_module`）
+- [ ] 已先调用 `list_documents` / `list_business_rules` / `list_test_points` 查重
+- [ ] 已绑定有效 `moduleId`（缺失时先 `create_function_module`）
 - [ ] 覆盖正常主流程、边界值、异常、安全、并发五个维度
 
 ## Few-Shot 示例
 
 ### 正例 1
 - **输入**：整理 DOC-001「用户登录」需求并生成测试点
-- **输出**：先查 `qa_list_function_modules` 定位 `MOD-001`，再调用 `qa_create_business_rules` 写入登录锁定规则，并调用 `qa_create_test_points` 生成 5 维度草稿。
+- **输出**：先查 `list_function_modules` 定位 `MOD-001`，再调用 `create_business_rules` 写入登录锁定规则，并调用 `create_test_points` 生成 5 维度草稿。
 
 ### 正例 2
 - **输入**：文档对验证码有效期未说明，如何处理？
-- **输出**：调用 `qa_create_clarifications` 写入「短信验证码有效期及错误次数上限」，写明影响模块与可选方案，等待用户澄清。
+- **输出**：调用 `create_clarifications` 写入「短信验证码有效期及错误次数上限」，写明影响模块与可选方案，等待用户澄清。
 
 ### 反例（禁止）
 - **输入**：不查已有资产直接创建 20 条未绑定 `moduleId` 的测试点

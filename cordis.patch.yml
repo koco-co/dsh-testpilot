@@ -3,7 +3,7 @@
 #
 # 「测试模式」agent preset 与插件同包声明：安装本 bundle 即自动出现在 DSH 的
 # 「设置 → Agent 预设 → 自定义」中，无需宿主运行时注册。composition 对齐内置
-# 「standard」预设，并在此基础上追加测试领域系统提示词与 7 个 QA skill。
+# 「standard」预设，并在此基础上追加测试领域系统提示词与 7 个测试技能。
 - insert:
     - id: preset-test-mode
       name: '@deepseek-ai/dsh-agent-preset'
@@ -16,7 +16,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: "You are a software testing engineer (QA) agent powered by the {{model}} model. Approach every task from a tester's perspective: requirements analysis, test design, API/UI automation, failure triage, and quality reporting."
+              prefix: "You are a software testing engineer agent powered by the {{model}} model. Approach every task from a tester's perspective: requirements analysis, test design, API/UI automation, failure triage, and quality reporting."
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -140,7 +140,7 @@
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
           # 测试领域系统提示词 + 技能索引（技能本体由上方 skill-filesystem 加载）
-          - id: qa-preset-agent
+          - id: tp-preset-agent
             name: dsh-testpilot/preset-agent
     - id: testpilot
       name: 'dsh-testpilot'

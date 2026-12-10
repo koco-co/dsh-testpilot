@@ -17,21 +17,21 @@ export const STATUS_LABEL: Record<string, string> = {
 }
 /** 运行状态徽标配色：排队灰蓝、执行中蓝、通过绿、失败/错误红、已取消灰。 */
 export const RUN_STATUS_CLASS: Record<string, string> = {
-  queued: 'qa-badge-queued',
-  running: 'qa-badge-running',
-  passed: 'qa-badge-confirmed',
-  failed: 'qa-badge-failed',
-  error: 'qa-badge-failed',
-  canceled: 'qa-badge-canceled',
-  open: 'qa-badge-queued',
-  resolved: 'qa-badge-confirmed',
+  queued: 'tp-badge-queued',
+  running: 'tp-badge-running',
+  passed: 'tp-badge-confirmed',
+  failed: 'tp-badge-failed',
+  error: 'tp-badge-failed',
+  canceled: 'tp-badge-canceled',
+  open: 'tp-badge-queued',
+  resolved: 'tp-badge-confirmed',
 }
 /** 运行中心统一状态映射：所有 run.status 文案与配色都必须经由此函数，禁止各处硬编码。 */
 export function statusMeta(status: string): { label: string; className: string } {
   const cls =
     RUN_STATUS_CLASS[status] ??
-    (status === 'draft' ? 'qa-badge-draft' : status === 'confirmed' ? 'qa-badge-confirmed' : 'qa-badge-deprecated')
-  return { label: STATUS_LABEL[status] ?? status, className: `qa-badge ${cls}` }
+    (status === 'draft' ? 'tp-badge-draft' : status === 'confirmed' ? 'tp-badge-confirmed' : 'tp-badge-deprecated')
+  return { label: STATUS_LABEL[status] ?? status, className: `tp-badge ${cls}` }
 }
 /** 运行状态文案（表格 / 统计 / 抽屉标题等非徽标场景复用同一映射）。 */
 export function runStatusLabel(status: string): string {

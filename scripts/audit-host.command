@@ -1,10 +1,10 @@
 #!/bin/bash
-# 启动 QA 审计宿主（dsh qa-audit）并只输出一行带 Token 的访问地址。
-# 用法：Finder 双击，或终端执行 ./scripts/qa-audit.command [端口]
+# 启动 TestPilot 审计宿主（dsh qa-audit）并只输出一行带 Token 的访问地址。
+# 用法：Finder 双击，或终端执行 ./scripts/audit-host.command [端口]
 set -euo pipefail
 
-PORT="${1:-${QA_AUDIT_PORT:-7801}}"
-LOG="${QA_AUDIT_LOG:-/tmp/qa-audit/host-${PORT}.log}"
+PORT="${1:-${TP_AUDIT_PORT:-7801}}"
+LOG="${TP_AUDIT_LOG:-/tmp/tp-audit/host-${PORT}.log}"
 
 if ! command -v dsh >/dev/null 2>&1; then
   echo "未找到 dsh 命令：请先安装 DeepSeek Harness，并确保 dsh 在 PATH 中。" >&2

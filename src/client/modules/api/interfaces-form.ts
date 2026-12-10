@@ -75,9 +75,9 @@ export function createInterfacesFormSection(kit: ClientKit) {
     navigateWorkbench,
     startTestModeAiTask,
     Badge,
-    QaButton,
-    QaSelect,
-    QaModal,
+    Button,
+    Select,
+    Modal,
     ErrorBanner,
     Drawer,
     Field,
@@ -88,7 +88,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
 
   /** 接口行内调试：选择环境执行一次，结果内联展示（与详情抽屉的调试区一致）。 */
   function InterfaceInlineDebug(props: { apiId: string }): JSX.Element {
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [environmentId, setEnvironmentId] = useState('')
     const [running, setRunning] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -97,7 +97,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
       setRunning(true)
       setError(null)
       try {
-        const data = await call('/qa/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: props.apiId, environmentId: environmentId || null }) })
+        const data = await call('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: props.apiId, environmentId: environmentId || null }) })
         setResult(data.run as RunRecord)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -107,46 +107,46 @@ export function createInterfacesFormSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-inline-debug' },
+      { className: 'tp-inline-debug' },
       h(ErrorBanner, { error: envs.error ?? error }),
       h(
         'div',
-        { className: 'qa-row', style: { alignItems: 'flex-end' } },
+        { className: 'tp-row', style: { alignItems: 'flex-end' } },
         h(
           Field,
           { label: '调试环境' },
           h(
-            QaSelect,
-            { className: 'qa-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '调试环境' },
+            Select,
+            { className: 'tp-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '调试环境' },
             h('option', { value: '' }, '不使用环境'),
             (envs.data?.items ?? []).map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
           ),
         ),
-        h('button', { type: 'button', className: 'qa-btn qa-btn-primary', disabled: running, onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
+        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: running, onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
       ),
-      h('div', { className: 'qa-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；执行结果写入运行记录。'),
+      h('div', { className: 'tp-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；执行结果写入运行记录。'),
       result
         ? h(
             'div',
-            { className: 'qa-exec-box' },
+            { className: 'tp-exec-box' },
             h(
               'div',
-              { className: 'qa-row', style: { alignItems: 'center', gap: 8 } },
-              h('span', { className: 'qa-mono' }, `${result.request.method} ${result.request.url}`),
-              h('span', { className: 'qa-mono' }, `${result.response?.status ?? '—'} · ${result.response?.ms ?? 0}ms`),
+              { className: 'tp-row', style: { alignItems: 'center', gap: 8 } },
+              h('span', { className: 'tp-mono' }, `${result.request.method} ${result.request.url}`),
+              h('span', { className: 'tp-mono' }, `${result.response?.status ?? '—'} · ${result.response?.ms ?? 0}ms`),
               h(Badge, { status: result.status }),
             ),
-            result.error ? h('div', { className: 'qa-error' }, result.error) : null,
+            result.error ? h('div', { className: 'tp-error' }, result.error) : null,
             h(AssertionsTable, { items: result.assertions ?? [] }),
-            h('pre', { className: 'qa-code' }, result.response?.bodyPreview ? result.response.bodyPreview.slice(0, 4000) : '（空响应体）'),
+            h('pre', { className: 'tp-code' }, result.response?.bodyPreview ? result.response.bodyPreview.slice(0, 4000) : '（空响应体）'),
           )
         : null,
     )
   }
 
   /**
-   * 手工登记 / 编辑接口抽屉：新建调用 POST /qa/api/interfaces（宿主固定 source=manual、status=draft），
-   * 编辑调用 PATCH /qa/api/interfaces/:id；校验一律使用行内 .qa-input-err / .qa-field-err。
+   * 手工登记 / 编辑接口抽屉：新建调用 POST /tp/api/interfaces（宿主固定 source=manual、status=draft），
+   * 编辑调用 PATCH /tp/api/interfaces/:id；校验一律使用行内 .tp-input-err / .tp-field-err。
    */
   function InterfaceEditorDrawer(props: {
     mode: 'create' | 'edit'
@@ -171,7 +171,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<{ name?: string; method?: string; path?: string; headers?: string }>({})
-    const moduleOptionsId = 'qa-interface-module-options'
+    const moduleOptionsId = 'tp-interface-module-options'
 
     /** 解析请求头文本：空文本表示不设置请求头，返回字符串即校验错误。 */
     const parseHeaders = (): Record<string, string> | string => {
@@ -222,11 +222,11 @@ export function createInterfacesFormSection(kit: ClientKit) {
           contentType,
         }
         if (source) {
-          await call(`/qa/api/interfaces/${encodeURIComponent(source.id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+          await call(`/tp/api/interfaces/${encodeURIComponent(source.id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
           props.onSaved(`接口 ${source.id} 已保存`)
         } else {
           // 宿主路由会固定写入 source='manual' 与 status='draft'，无需前端传来源。
-          await call('/qa/api/interfaces', { method: 'POST', body: JSON.stringify(payload) })
+          await call('/tp/api/interfaces', { method: 'POST', body: JSON.stringify(payload) })
           props.onSaved('接口已登记（来源：手工），可继续调试或生成用例')
         }
         props.onClose()
@@ -248,13 +248,13 @@ export function createInterfacesFormSection(kit: ClientKit) {
       h(ErrorBanner, { error }),
       h(
         'div',
-        { className: 'qa-stack', style: { gap: 14 } },
+        { className: 'tp-stack', style: { gap: 14 } },
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '接口名称 *'),
           h('input', {
-            className: `qa-input${fieldErrors.name ? ' qa-input-err' : ''}`,
+            className: `tp-input${fieldErrors.name ? ' tp-input-err' : ''}`,
             value: name,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
               setName(event.target.value)
@@ -263,19 +263,19 @@ export function createInterfacesFormSection(kit: ClientKit) {
             placeholder: '例如：商品列表',
             'aria-label': '接口名称',
           }),
-          fieldErrors.name ? h('div', { className: 'qa-field-err' }, fieldErrors.name) : null,
+          fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,
         ),
         h(
           'div',
-          { className: 'qa-row', style: { alignItems: 'flex-start', gap: 12 } },
+          { className: 'tp-row', style: { alignItems: 'flex-start', gap: 12 } },
           h(
             'div',
-            { className: 'qa-field', style: { flex: '0 0 132px' } },
+            { className: 'tp-field', style: { flex: '0 0 132px' } },
             h('label', null, '请求方法 *'),
             h(
-              QaSelect,
+              Select,
               {
-                className: 'qa-select',
+                className: 'tp-select',
                 value: method,
                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
                   setMethod(event.target.value)
@@ -285,14 +285,14 @@ export function createInterfacesFormSection(kit: ClientKit) {
               },
               HTTP_METHOD_OPTIONS.map((entry) => h('option', { key: entry, value: entry }, entry)),
             ),
-            fieldErrors.method ? h('div', { className: 'qa-field-err' }, fieldErrors.method) : null,
+            fieldErrors.method ? h('div', { className: 'tp-field-err' }, fieldErrors.method) : null,
           ),
           h(
             'div',
-            { className: 'qa-field', style: { flex: '1 1 auto', minWidth: 0 } },
+            { className: 'tp-field', style: { flex: '1 1 auto', minWidth: 0 } },
             h('label', null, '接口路径 *'),
             h('input', {
-              className: `qa-input qa-mono${fieldErrors.path ? ' qa-input-err' : ''}`,
+              className: `tp-input tp-mono${fieldErrors.path ? ' tp-input-err' : ''}`,
               value: path,
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                 setPath(event.target.value)
@@ -302,16 +302,16 @@ export function createInterfacesFormSection(kit: ClientKit) {
               'aria-label': '接口路径',
             }),
             fieldErrors.path
-              ? h('div', { className: 'qa-field-err' }, fieldErrors.path)
-              : h('div', { className: 'qa-hint' }, '路径以 / 开头，执行时拼接到运行环境 baseUrl 之后。'),
+              ? h('div', { className: 'tp-field-err' }, fieldErrors.path)
+              : h('div', { className: 'tp-hint' }, '路径以 / 开头，执行时拼接到运行环境 baseUrl 之后。'),
           ),
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '所属模块'),
           h('input', {
-            className: 'qa-input',
+            className: 'tp-input',
             value: module,
             list: moduleOptionsId,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setModule(event.target.value),
@@ -319,14 +319,14 @@ export function createInterfacesFormSection(kit: ClientKit) {
             'aria-label': '所属模块',
           }),
           h('datalist', { id: moduleOptionsId }, props.modules.map((entry) => h('option', { key: entry, value: entry }))),
-          h('div', { className: 'qa-hint' }, '可从已有模块中选择，也可直接输入新模块名；留空时归入「默认」模块。'),
+          h('div', { className: 'tp-hint' }, '可从已有模块中选择，也可直接输入新模块名；留空时归入「默认」模块。'),
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '接口说明'),
           h('textarea', {
-            className: 'qa-input qa-textarea',
+            className: 'tp-input tp-textarea',
             style: { minHeight: 72 },
             value: summary,
             onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSummary(event.target.value),
@@ -335,10 +335,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '请求头（JSON 对象，可选）'),
           h('textarea', {
-            className: `qa-input qa-textarea qa-mono${fieldErrors.headers ? ' qa-input-err' : ''}`,
+            className: `tp-input tp-textarea tp-mono${fieldErrors.headers ? ' tp-input-err' : ''}`,
             style: { minHeight: 86 },
             value: headersText,
             onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -348,27 +348,27 @@ export function createInterfacesFormSection(kit: ClientKit) {
             placeholder: '{\n  "Authorization": "Bearer {{token}}"\n}',
           }),
           fieldErrors.headers
-            ? h('div', { className: 'qa-field-err' }, fieldErrors.headers)
-            : h('div', { className: 'qa-hint' }, '支持 {{变量}}，执行时按运行环境变量替换；留空表示不设置请求头。'),
+            ? h('div', { className: 'tp-field-err' }, fieldErrors.headers)
+            : h('div', { className: 'tp-hint' }, '支持 {{变量}}，执行时按运行环境变量替换；留空表示不设置请求头。'),
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '请求体（原文，可选）'),
           h('textarea', {
-            className: 'qa-input qa-textarea qa-mono',
+            className: 'tp-input tp-textarea tp-mono',
             style: { minHeight: 120 },
             value: body,
             onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setBody(event.target.value),
             placeholder: '{"product_id":"P-1001","quantity":1}',
           }),
-          h('div', { className: 'qa-hint' }, '按原文保存与发送；JSON 建议保留合法结构，保存后可在「调试」标签继续调整。'),
+          h('div', { className: 'tp-hint' }, '按原文保存与发送；JSON 建议保留合法结构，保存后可在「调试」标签继续调整。'),
         ),
         h(
           'div',
-          { className: 'qa-row', style: { justifyContent: 'flex-end', gap: 8, marginTop: 4 } },
-          h(QaButton, { onClick: props.onClose }, '取消'),
-          h(QaButton, { variant: 'primary', disabled: saving, onClick: () => { void save() } }, saving ? '保存中…' : source ? '保存修改' : '登记接口'),
+          { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8, marginTop: 4 } },
+          h(Button, { onClick: props.onClose }, '取消'),
+          h(Button, { variant: 'primary', disabled: saving, onClick: () => { void save() } }, saving ? '保存中…' : source ? '保存修改' : '登记接口'),
         ),
       ),
     )
@@ -382,10 +382,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
     const [analyzeScope, setAnalyzeScope] = useState(true)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
-    const dbs = useLoad<{ items: DbConnectionItem[] }>(() => call('/qa/api/db/connections'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const dbs = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
     /** #102：生成用例自动应用当前工作区已确认的最新团队规范。 */
-    const specs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/qa/api/case-specs?status=confirmed'), [])
+    const specs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/case-specs?status=confirmed'), [])
     const envItems = envs.data?.items ?? []
     const dbItems = dbs.data?.items ?? []
     const teamSpec = (specs.data?.items ?? [])[0] ?? null
@@ -428,7 +428,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     }
 
     return h(
-      QaModal,
+      Modal,
       {
         title: '生成用例',
         description: `${props.targetId} · ${props.targetName}`,
@@ -436,14 +436,14 @@ export function createInterfacesFormSection(kit: ClientKit) {
         onClose: props.onClose,
         footer: h(
           'div',
-          { className: 'qa-row', style: { justifyContent: 'flex-end' } },
-          h(QaButton, { onClick: props.onClose }, '暂不生成'),
-          h(QaButton, { variant: 'primary', disabled: aiBusy, onClick: () => { void launchAiSession() } }, aiBusy ? '正在进入对话…' : '开始 AI 生成'),
+          { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+          h(Button, { onClick: props.onClose }, '暂不生成'),
+          h(Button, { variant: 'primary', disabled: aiBusy, onClick: () => { void launchAiSession() } }, aiBusy ? '正在进入对话…' : '开始 AI 生成'),
         ),
       },
       h(
         'div',
-        { className: 'qa-stack', style: { gap: 14 } },
+        { className: 'tp-stack', style: { gap: 14 } },
         h(ErrorBanner, { error: aiError }),
         h(
           'div',
@@ -452,7 +452,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-hint', style: { paddingBottom: 8, borderBottom: '.5px solid var(--dsw-alias-border-l1,#e9e9e9)' } },
+          { className: 'tp-hint', style: { paddingBottom: 8, borderBottom: '.5px solid var(--dsw-alias-border-l1,#e9e9e9)' } },
           teamSpec
             ? `团队用例规范：${String(teamSpec.id)}（v${String(teamSpec.version)}）${teamSpec.title ? ` · ${String(teamSpec.title)}` : ''}；本次生成按「团队规范优先、内置兜底」的字段级规则执行，结果将记录规范编号与版本。`
             : '团队用例规范：当前工作区未配置已确认的规范，本次生成按内置规范执行（结果规范来源记为内置规范）。',
@@ -462,7 +462,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
           { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
           h(
             'div',
-            { className: 'qa-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
+            { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
             h('strong', { style: { fontSize: 13.5, color: 'var(--dsw-alias-label-primary,#161616)' } }, 'AI 自动分析测试范围'),
             h(
               'button',
@@ -471,15 +471,15 @@ export function createInterfacesFormSection(kit: ClientKit) {
                 role: 'switch',
                 'aria-checked': analyzeScope,
                 'aria-label': 'AI 自动分析测试范围',
-                className: `qa-switch${analyzeScope ? ' qa-switch-on' : ''}`,
+                className: `tp-switch${analyzeScope ? ' tp-switch-on' : ''}`,
                 onClick: () => setAnalyzeScope((enabled) => !enabled),
               },
-              h('span', { className: 'qa-switch-thumb' }),
+              h('span', { className: 'tp-switch-thumb' }),
             ),
           ),
           h(
             'div',
-            { className: 'qa-hint', style: { margin: 0 } },
+            { className: 'tp-hint', style: { margin: 0 } },
             analyzeScope
               ? '开启后，AI 先核对接口文档与已有覆盖并整理测试范围（正常 / 边界 / 异常 / 安全），再生成用例草稿并支持按所选环境预执行。'
               : '已关闭范围分析：AI 跳过接口分析与覆盖核对，直接依据当前定义生成用例草稿，结果汇总会注明未执行测试范围分析。',
@@ -487,10 +487,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '预执行环境'),
           h(
-            QaSelect,
+            Select,
             { value: envId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvId(event.target.value), 'aria-label': '预执行环境' },
             h('option', { value: '' }, envItems.length > 0 ? '未选择环境（仅生成草稿）' : '未配置环境'),
             envItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name} · ${item.baseUrl}`)),
@@ -498,10 +498,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-field' },
+          { className: 'tp-field' },
           h('label', null, '项目数据库（可选）'),
           h(
-            QaSelect,
+            Select,
             { value: dbId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDbId(event.target.value), 'aria-label': '项目数据库' },
             h('option', { value: '' }, '仅接口测试'),
             dbItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}（${item.kind ?? 'sqlite'}）`)),
@@ -509,10 +509,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
-          h('span', { className: 'qa-hint', style: { flex: '1 1 260px' } }, '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。'),
+          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+          h('span', { className: 'tp-hint', style: { flex: '1 1 260px' } }, '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。'),
           h(
-            QaButton,
+            Button,
             {
               size: 'sm',
               onClick: () => {

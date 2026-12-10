@@ -254,7 +254,7 @@ export interface RulesEditorProps {
 }
 
 export function createRulesEditor(kit: ClientKit) {
-  const { h, Field, QaSelect } = kit
+  const { h, Field, Select } = kit
 
   function renderRules(props: RulesEditorProps): React.ReactNode {
     const drafts = props.drafts
@@ -269,42 +269,42 @@ export function createRulesEditor(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-rules-editor' },
+      { className: 'tp-rules-editor' },
       h(
         'div',
-        { className: 'qa-rules-head' },
+        { className: 'tp-rules-head' },
         h('strong', { style: { fontSize: 13 } }, props.title ?? '断言与变量提取'),
-        h('span', { className: 'qa-hint' }, props.hint ?? '断言逐条校验，任一失败即判定本次运行失败；变量提取结果可在后续步骤以 {{变量名}} 引用。'),
+        h('span', { className: 'tp-hint' }, props.hint ?? '断言逐条校验，任一失败即判定本次运行失败；变量提取结果可在后续步骤以 {{变量名}} 引用。'),
       ),
       h(
         'div',
-        { className: 'qa-rules-subhead' },
-        h('span', { className: 'qa-hint' }, '断言（' + drafts.assertions.length + ' / ' + MAX_RULES + '）'),
+        { className: 'tp-rules-subhead' },
+        h('span', { className: 'tp-hint' }, '断言（' + drafts.assertions.length + ' / ' + MAX_RULES + '）'),
         h(
           'button',
-          { type: 'button', className: 'qa-btn qa-btn-sm', disabled: disabled || drafts.assertions.length >= MAX_RULES, onClick: () => setAssertions([...drafts.assertions, emptyAssertionDraft()]) },
+          { type: 'button', className: 'tp-btn tp-btn-sm', disabled: disabled || drafts.assertions.length >= MAX_RULES, onClick: () => setAssertions([...drafts.assertions, emptyAssertionDraft()]) },
           '添加断言',
         ),
       ),
       drafts.assertions.length === 0
-        ? h('div', { className: 'qa-hint' }, '暂无断言：可添加状态码、JSONPath、响应文本、耗时或 JSON Schema 校验。')
+        ? h('div', { className: 'tp-hint' }, '暂无断言：可添加状态码、JSONPath、响应文本、耗时或 JSON Schema 校验。')
         : h(
             'div',
-            { className: 'qa-rule-list' },
+            { className: 'tp-rule-list' },
             drafts.assertions.map((item, index) => {
               const placeholders = ASSERTION_PLACEHOLDERS[item.type]
               const error = errors.assertions[index] ?? null
               return h(
                 'div',
-                { key: 'assert-' + index, className: 'qa-rule-item' },
+                { key: 'assert-' + index, className: 'tp-rule-item' },
                 h(
                   'div',
-                  { className: 'qa-rule-grid' },
+                  { className: 'tp-rule-grid' },
                   h(
                     Field,
                     { label: '断言类型' },
                     h(
-                      QaSelect,
+                      Select,
                       {
                         value: item.type,
                         disabled,
@@ -318,7 +318,7 @@ export function createRulesEditor(kit: ClientKit) {
                     Field,
                     { label: '路径（JSONPath）' },
                     h('input', {
-                      className: error ? 'qa-input-err' : undefined,
+                      className: error ? 'tp-input-err' : undefined,
                       value: item.path,
                       maxLength: 300,
                       disabled,
@@ -330,7 +330,7 @@ export function createRulesEditor(kit: ClientKit) {
                     Field,
                     { label: '期望值' },
                     h('input', {
-                      className: error ? 'qa-input-err' : undefined,
+                      className: error ? 'tp-input-err' : undefined,
                       value: item.expected,
                       maxLength: 4000,
                       disabled,
@@ -351,42 +351,42 @@ export function createRulesEditor(kit: ClientKit) {
                   ),
                   h(
                     'button',
-                    { type: 'button', className: 'qa-btn qa-btn-sm', disabled, onClick: () => setAssertions(drafts.assertions.filter((_, at) => at !== index)) },
+                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled, onClick: () => setAssertions(drafts.assertions.filter((_, at) => at !== index)) },
                     '删除',
                   ),
                 ),
-                error ? h('div', { className: 'qa-field-err' }, error) : null,
+                error ? h('div', { className: 'tp-field-err' }, error) : null,
               )
             }),
           ),
       h(
         'div',
-        { className: 'qa-rules-subhead', style: { marginTop: 12 } },
-        h('span', { className: 'qa-hint' }, '变量提取（' + drafts.extracts.length + ' / ' + MAX_RULES + '）'),
+        { className: 'tp-rules-subhead', style: { marginTop: 12 } },
+        h('span', { className: 'tp-hint' }, '变量提取（' + drafts.extracts.length + ' / ' + MAX_RULES + '）'),
         h(
           'button',
-          { type: 'button', className: 'qa-btn qa-btn-sm', disabled: disabled || drafts.extracts.length >= MAX_RULES, onClick: () => setExtracts([...drafts.extracts, emptyExtractDraft()]) },
+          { type: 'button', className: 'tp-btn tp-btn-sm', disabled: disabled || drafts.extracts.length >= MAX_RULES, onClick: () => setExtracts([...drafts.extracts, emptyExtractDraft()]) },
           '添加提取规则',
         ),
       ),
       drafts.extracts.length === 0
-        ? h('div', { className: 'qa-hint' }, '暂无变量提取：可从响应 JSONPath 或正则中提取变量，供后续步骤用 {{变量名}} 引用。')
+        ? h('div', { className: 'tp-hint' }, '暂无变量提取：可从响应 JSONPath 或正则中提取变量，供后续步骤用 {{变量名}} 引用。')
         : h(
             'div',
-            { className: 'qa-rule-list' },
+            { className: 'tp-rule-list' },
             drafts.extracts.map((item, index) => {
               const error = errors.extracts[index] ?? null
               return h(
                 'div',
-                { key: 'extract-' + index, className: 'qa-rule-item' },
+                { key: 'extract-' + index, className: 'tp-rule-item' },
                 h(
                   'div',
-                  { className: 'qa-rule-grid qa-rule-grid-extract' },
+                  { className: 'tp-rule-grid tp-rule-grid-extract' },
                   h(
                     Field,
                     { label: '变量名' },
                     h('input', {
-                      className: error ? 'qa-input-err' : undefined,
+                      className: error ? 'tp-input-err' : undefined,
                       value: item.name,
                       maxLength: 41,
                       disabled,
@@ -398,7 +398,7 @@ export function createRulesEditor(kit: ClientKit) {
                     Field,
                     { label: '取值方式' },
                     h(
-                      QaSelect,
+                      Select,
                       {
                         value: item.from,
                         disabled,
@@ -412,7 +412,7 @@ export function createRulesEditor(kit: ClientKit) {
                     Field,
                     { label: '表达式' },
                     h('input', {
-                      className: error ? 'qa-input-err' : undefined,
+                      className: error ? 'tp-input-err' : undefined,
                       value: item.expr,
                       maxLength: 300,
                       disabled,
@@ -422,11 +422,11 @@ export function createRulesEditor(kit: ClientKit) {
                   ),
                   h(
                     'button',
-                    { type: 'button', className: 'qa-btn qa-btn-sm', disabled, onClick: () => setExtracts(drafts.extracts.filter((_, at) => at !== index)) },
+                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled, onClick: () => setExtracts(drafts.extracts.filter((_, at) => at !== index)) },
                     '删除',
                   ),
                 ),
-                error ? h('div', { className: 'qa-field-err' }, error) : null,
+                error ? h('div', { className: 'tp-field-err' }, error) : null,
               )
             }),
           ),

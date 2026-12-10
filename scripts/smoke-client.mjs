@@ -159,7 +159,7 @@ for (const key of client.inject) if (!ctx[key]) throw new Error(`missing injecte
 
 client.apply(ctx)
 
-// 注册 4 个 slot：main:qa-workbench + sidebar:qa-workbench + settings.section + settings.section.icon。
+// 注册 4 个 slot：main:tp-workbench + sidebar:tp-workbench + settings.section + settings.section.icon。
 const byName = (name) => registeredSlots.filter((slot) => slot.meta.name === name)
 const mains = byName('main')
 const sidebars = byName('sidebar.panellist')
@@ -172,13 +172,13 @@ assert(
 )
 assert(mains.length === 1, `expected 1 main registration, got ${mains.length}`)
 assert(sidebars.length === 1, `expected 1 sidebar registration, got ${sidebars.length}`)
-assert(settingsSections.length === 1 && settingsSections[0].meta.id === 'qa-workbench-settings', 'expected settings.section registration')
-assert(settingsIcons.length === 1 && settingsIcons[0].meta.id === 'qa-workbench-settings', 'expected settings.section.icon registration')
-assert(mains[0].meta.key === 'qa-workbench', `main key mismatch: ${mains[0].meta.key}`)
-assert(typeof mains[0].component === 'function', 'main:qa-workbench must have a component')
+assert(settingsSections.length === 1 && settingsSections[0].meta.id === 'tp-workbench-settings', 'expected settings.section registration')
+assert(settingsIcons.length === 1 && settingsIcons[0].meta.id === 'tp-workbench-settings', 'expected settings.section.icon registration')
+assert(mains[0].meta.key === 'tp-workbench', `main key mismatch: ${mains[0].meta.key}`)
+assert(typeof mains[0].component === 'function', 'main:tp-workbench must have a component')
 
 const entry = sidebars[0]
-assert(entry.meta.id === 'qa-workbench', `sidebar id mismatch: ${entry.meta.id}`)
+assert(entry.meta.id === 'tp-workbench', `sidebar id mismatch: ${entry.meta.id}`)
 assert(entry.meta.order === -70, `sidebar order: expected -70, got ${entry.meta.order}`)
 assert(typeof entry.meta.label === 'function', 'sidebar label must be a thunk')
 const entryLabel = entry.meta.label()
@@ -252,14 +252,14 @@ const MUST_INCLUDE = [
 for (const expected of MUST_INCLUDE) {
   assert(mainHtml.includes(expected), `workbench render is missing ${JSON.stringify(expected)}`)
 }
-assert(!mainHtml.includes('qa-subnav-eyebrow'), 'subnav must not render mixed EN/ZH eyebrows')
+assert(!mainHtml.includes('tp-subnav-eyebrow'), 'subnav must not render mixed EN/ZH eyebrows')
 assert(!mainHtml.includes('<select'), 'workbench render must not contain native <select> elements')
 // 测试工作区切换器：清单尚未加载时展示引导文案，且下拉默认收起、不渲染添加弹窗；顶部标签带可收起的文字标签。
-assert(mainHtml.includes('qa-workspace-select'), 'workbench must render the workspace switcher')
+assert(mainHtml.includes('tp-workspace-select'), 'workbench must render the workspace switcher')
 assert(mainHtml.includes('请添加工作区'), 'workspace switcher must prompt to add a workspace when no registered workspace is loaded')
 assert(!mainHtml.includes('添加测试工作区'), 'add-workspace modal must be closed by default')
-assert(!mainHtml.includes('qa-ws-stale'), 'stale workspace rows must not render while the menu is closed')
-assert(mainHtml.includes('qa-topnav-label'), 'top module tabs must wrap labels so they can collapse to icons on narrow screens')
+assert(!mainHtml.includes('tp-ws-stale'), 'stale workspace rows must not render while the menu is closed')
+assert(mainHtml.includes('tp-topnav-label'), 'top module tabs must wrap labels so they can collapse to icons on narrow screens')
 
 
 // 默认激活页是「快速开始」：其它模块的子页不该被同时渲染（面板常驻但只渲染 active 页）。
@@ -284,20 +284,20 @@ assert(positions.every((value, index) => value >= 0 && (index === 0 || value > p
 const clientBundle = await readFile(new URL('../dist/client/client.js', import.meta.url), 'utf8')
 const clientBundleText = clientBundle.replace(/\\u([0-9a-fA-F]{4})/g, (_all, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
 for (const expected of [
-  'qa-tree-card',
+  'tp-tree-card',
   '上传样例用例',
   'AI 解析（测试模式）',
   '导入 AI 回复',
   '用例规范草案',
-  'qa-case-spec',
+  'case-spec',
   '标记为迭代需求',
   '迭代需求梳理',
-  'qa_create_clarifications',
-  'qa-workbench-settings',
+  'create_clarifications',
+  'tp-workbench-settings',
   '单独调整子菜单不影响父模块状态',
-  '/qa/api/settings',
-  '/qa/api/function-modules',
-  '/qa/api/business-rules',
+  '/tp/api/settings',
+  '/tp/api/function-modules',
+  '/tp/api/business-rules',
   '新建功能模块',
   '新建业务规则',
   '新建用例',
@@ -331,17 +331,17 @@ for (const expected of [
   '回归依据',
   '所属模块',
   '来源文档',
-  '/qa/api/source/analyze',
+  '/tp/api/source/analyze',
   // AI 会话联动：按钮 → 新开「测试模式」会话 + 预填提示词草稿（不自动发送）。
   'AI 自动分析测试范围',
   '开始 AI 生成',
   '解析并进入 AI 对话 →',
   '在会话中分析此版本',
   '文档路径',
-  '/qa/api/uploads',
+  '/tp/api/uploads',
   'test-mode',
   'startSession',
-  'qa-select-trigger',
+  'tp-select-trigger',
   '实验性',
   'Web 套件',
   '可导入 CSV',
@@ -351,26 +351,26 @@ for (const expected of [
   '查看测试点',
   '导入接口文档',
   '配置测试环境',
-  'qa-qs-box',
-  'qa-qs-step-badge',
-  'qa-info-tip',
-  'qa-alert-actionable',
-  'qa-table-scroll',
-  // 宽表格增强：统一外框 + 逐表显式折叠标注（data-qa-no-fold / data-optional-cols）契约。
-  'qa-table-frame',
-  'qa-table-cols-toggle',
+  'tp-qs-box',
+  'tp-qs-step-badge',
+  'tp-info-tip',
+  'tp-alert-actionable',
+  'tp-table-scroll',
+  // 宽表格增强：统一外框 + 逐表显式折叠标注（data-tp-no-fold / data-optional-cols）契约。
+  'tp-table-frame',
+  'tp-table-cols-toggle',
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',
   '列显示偏好已按页面与表格分别记住',
-  'data-qa-table-id',
-  'data-qa-no-fold',
+  'data-tp-table-id',
+  'data-tp-no-fold',
   'data-optional-cols',
-  'data-qa-optional',
+  'data-tp-optional',
   '新建场景',
   '服务器数据采集',
   'AI 会话',
-  'qa:page-action',
+  'tp:page-action',
   // v1.16：追溯矩阵 + 缺陷看板 + 跨页 payload 动作。
   '追溯矩阵',
   '模块矩阵',
@@ -399,8 +399,8 @@ for (const expected of ['关联测试点（可选）', '删除测试用例', '�
 for (const expected of [
   '请求详情',
   '响应详情',
-  'qa-step-detail-tabs',
-  'qa-step-http-panel',
+  'tp-step-detail-tabs',
+  'tp-step-http-panel',
   '请求头（Headers）',
   '响应头（Headers）',
   '请求体',
@@ -444,7 +444,7 @@ for (const expected of [
   '当前显示',
   '适应画布',
   '待验证',
-  '/qa/api/dependencies',
+  '/tp/api/dependencies',
   '还没有接口依赖关系。先在接口管理导入 OpenAPI 文档，再来查看参数流向。',
   '手工映射',
   '新增映射',
@@ -483,18 +483,18 @@ for (const expected of [
   '只读执行证据，不改动用例与断言',
   '把本次失败转为缺陷',
   '查看关联缺陷',
-  'qa-analysis-panel',
-  'qa-defect-status-resolved',
+  'tp-analysis-panel',
+  'tp-defect-status-resolved',
   '/analyze',
-  '/qa/api/defects',
-  'qa-defect-row-badge',
+  '/tp/api/defects',
+  'tp-defect-row-badge',
   '编辑缺陷',
   '删除缺陷',
-  'qa-defect-assignees',
+  'tp-defect-assignees',
 ]) {
   assert(clientBundleText.includes(expected), `run drawer analysis/defect UI is missing ${JSON.stringify(expected)}`)
 }
-assert(!clientBundleText.includes('qa-defect-blank-undefined'), 'bundle leaked undefined class names')
+assert(!clientBundleText.includes('tp-defect-blank-undefined'), 'bundle leaked undefined class names')
 
 // v1.3：接口数据驱动执行入口。
 for (const expected of ['数据驱动执行', '数据行（JSON 数组，可导入 CSV）', '数据驱动：每行对象的键名作为 {{变量}} 值', '导入 CSV', 'CSV 第一行是表头']) {
@@ -597,7 +597,7 @@ for (const [pageId, expected] of [
 }
 
 // APP 环境与模拟（#108）：Android 工具链探测与 SDK 一键引导安装。
-for (const expected of ['运行环境能力', '安装运行环境', '安装指引', '检测结果', '/qa/api/android/toolchain', '/qa/api/android/sdk/bootstrap', '/qa/api/android/images', '/qa/api/android/avds', '/qa/api/android/device-profiles', '/qa/api/android/sessions', '/qa/api/android/screen', '/qa/api/android/input', '/qa/api/android/screenshot', 'adb 截图轮询预览', '人工操作', '逐步证据', '截屏留证', '设备实时画面']) {
+for (const expected of ['运行环境能力', '安装运行环境', '安装指引', '检测结果', '/tp/api/android/toolchain', '/tp/api/android/sdk/bootstrap', '/tp/api/android/images', '/tp/api/android/avds', '/tp/api/android/device-profiles', '/tp/api/android/sessions', '/tp/api/android/screen', '/tp/api/android/input', '/tp/api/android/screenshot', 'adb 截图轮询预览', '人工操作', '逐步证据', '截屏留证', '设备实时画面']) {
   assert(clientBundleText.includes(expected), `app toolchain UI is missing ${JSON.stringify(expected)}`)
 }
 const envSimulatorHtml = renderToStaticMarkup(
@@ -688,10 +688,10 @@ assert(!webSuiteHtml.includes('当前可以直接使用的能力'), 'web:suite m
 
 // 交互部分（新建/编辑抽屉、执行结果、证据图片）SSR 到不了，用构建产物断言关键文案与端点。
 for (const expected of [
-  '/qa/api/webscripts',
-  '/qa/api/runs?limit=100',
-  '/qa/api/environments',
-  '/qa/api/artifacts/',
+  '/tp/api/webscripts',
+  '/tp/api/runs?limit=100',
+  '/tp/api/environments',
+  '/tp/api/artifacts/',
   '插入示例',
   '执行脚本',
   '开始执行',
@@ -720,9 +720,9 @@ for (const expected of [
 }
 
 // ── 运行中心：后台执行 / 轮询 / 取消 / 状态筛选 ────────────────────────────
-// 6 种运行状态文案与徽标配色统一由 __qaTest.statusMeta 导出，UI 各处禁止硬编码。
-assert(client.__qaTest && typeof client.__qaTest.statusMeta === 'function', 'client.__qaTest.statusMeta export is missing')
-assert(typeof client.__qaTest.runStatusLabel === 'function', 'client.__qaTest.runStatusLabel export is missing')
+// 6 种运行状态文案与徽标配色统一由 __tpTest.statusMeta 导出，UI 各处禁止硬编码。
+assert(client.__tpTest && typeof client.__tpTest.statusMeta === 'function', 'client.__tpTest.statusMeta export is missing')
+assert(typeof client.__tpTest.runStatusLabel === 'function', 'client.__tpTest.runStatusLabel export is missing')
 const RUN_STATUS_EXPECT = {
   queued: '排队中',
   running: '执行中',
@@ -732,20 +732,20 @@ const RUN_STATUS_EXPECT = {
   canceled: '已取消',
 }
 const RUN_STATUS_CLASS_EXPECT = {
-  queued: 'qa-badge-queued',
-  running: 'qa-badge-running',
-  passed: 'qa-badge-confirmed',
-  failed: 'qa-badge-failed',
-  error: 'qa-badge-failed',
-  canceled: 'qa-badge-canceled',
+  queued: 'tp-badge-queued',
+  running: 'tp-badge-running',
+  passed: 'tp-badge-confirmed',
+  failed: 'tp-badge-failed',
+  error: 'tp-badge-failed',
+  canceled: 'tp-badge-canceled',
 }
 const badgeClasses = new Set()
 for (const [status, label] of Object.entries(RUN_STATUS_EXPECT)) {
-  const meta = client.__qaTest.statusMeta(status)
+  const meta = client.__tpTest.statusMeta(status)
   assert(meta && typeof meta === 'object', `statusMeta(${status}) must return an object`)
   assert(meta.label === label, `statusMeta(${status}).label expected ${JSON.stringify(label)}, got ${JSON.stringify(meta.label)}`)
-  assert(meta.className === `qa-badge ${RUN_STATUS_CLASS_EXPECT[status]}`, `statusMeta(${status}).className mismatch: ${JSON.stringify(meta.className)}`)
-  assert(client.__qaTest.runStatusLabel(status) === label, `runStatusLabel(${status}) expected ${JSON.stringify(label)}, got ${JSON.stringify(client.__qaTest.runStatusLabel(status))}`)
+  assert(meta.className === `tp-badge ${RUN_STATUS_CLASS_EXPECT[status]}`, `statusMeta(${status}).className mismatch: ${JSON.stringify(meta.className)}`)
+  assert(client.__tpTest.runStatusLabel(status) === label, `runStatusLabel(${status}) expected ${JSON.stringify(label)}, got ${JSON.stringify(client.__tpTest.runStatusLabel(status))}`)
   badgeClasses.add(meta.className)
 }
 // 通过 / 失败 / 错误 / 已取消 / 执行中 / 排队中 → 绿 / 红 / 红 / 灰 / 蓝 / 灰蓝，共 5 个不同徽标样式。
@@ -816,14 +816,14 @@ for (const expected of ['排队中', '执行中', '通过', '失败', '错误', 
 }
 assert(!apiReportsHtml.includes('这个页面还没有实现'), 'api:reports must render the real RunsTab')
 
-// 宽表格契约：qa-table 统一包进 qa-table-frame > qa-table-scroll；折叠按钮只由运行时测量产生，SSR 不渲染。
+// 宽表格契约：tp-table 统一包进 tp-table-frame > tp-table-scroll；折叠按钮只由运行时测量产生，SSR 不渲染。
 const tableHtml = renderInitialView({ moduleId: 'testsuite', pageId: 'requirement-coverage' })
 const renderedTableCount = (tableHtml.match(/<table/g) || []).length
-const renderedFrameCount = (tableHtml.match(/class="qa-table-frame/g) || []).length
+const renderedFrameCount = (tableHtml.match(/class="tp-table-frame/g) || []).length
 assert(renderedTableCount > 0, 'requirement-coverage should render at least one table')
-assert(renderedFrameCount === renderedTableCount, `every qa-table must be wrapped by qa-table-frame (frames=${renderedFrameCount}, tables=${renderedTableCount})`)
-assert(tableHtml.includes('class="qa-table-scroll"'), 'tables must stay inside qa-table-scroll')
-assert(!tableHtml.includes('qa-table-cols-toggle'), 'table fold toggle must not render before layout measurement')
+assert(renderedFrameCount === renderedTableCount, `every tp-table must be wrapped by tp-table-frame (frames=${renderedFrameCount}, tables=${renderedTableCount})`)
+assert(tableHtml.includes('class="tp-table-scroll"'), 'tables must stay inside tp-table-scroll')
+assert(!tableHtml.includes('tp-table-cols-toggle'), 'table fold toggle must not render before layout measurement')
 
 // 「缺陷管理 → 缺陷列表」（defect:defects）SSR：指标、筛选、列表区、空态必须直接可见。
 const defectHtml = renderInitialView({ moduleId: 'defect', pageId: 'defects', settings: { modules: { defect: true }, submenus: {} } })
@@ -839,7 +839,7 @@ for (const expected of [
   '全部状态',
   '全部严重级',
   '新建缺陷',
-  'qa-defect-assignees',
+  'tp-defect-assignees',
   '暂无缺陷',
   '严重级分布',
   '列表视图',
@@ -914,27 +914,27 @@ for (const expected of [
   '自动刷新中…',
   '按运行状态筛选',
   '&status=',
-  '/qa/api/runs?kind=web&limit=100',
+  '/tp/api/runs?kind=web&limit=100',
   '已在后台开始执行',
   '每 1.5 秒刷新状态',
   '每 2 秒自动刷新，可取消',
   // SSE 事件流与新工作台回归断言
   '/events?',
   'new EventSource(',
-  'qa-split-workbench',
+  'tp-split-workbench',
   '+ 断言',
   '+ 提取',
-  'qa-sql-workbench',
-  'qa-sql-sidebar',
+  'tp-sql-workbench',
+  'tp-sql-sidebar',
   '导出 CSV',
   '导出 JSON',
   '查前20',
 ]) {
   assert(clientBundleText.includes(expected), `run-center async/cancel UI is missing ${JSON.stringify(expected)}`)
 }
-assert(!clientBundleText.includes('qa-ai-pill'), 'removed topbar AI copilot pill class should not appear in client bundle')
+assert(!clientBundleText.includes('tp-ai-pill'), 'removed topbar AI copilot pill class should not appear in client bundle')
 assert(!mainHtml.includes('AI 副驾'), 'removed topbar AI copilot button should not render in main shell')
-for (const expected of ['qa-error-card', 'unhandledrejection', '/qa/api/client-errors', '当前页面渲染遇到异常']) {
+for (const expected of ['tp-error-card', 'unhandledrejection', '/tp/api/client-errors', '当前页面渲染遇到异常']) {
   assert(clientBundleText.includes(expected), `error-boundary feature missing ${JSON.stringify(expected)}`)
 }
 

@@ -180,7 +180,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
 
   /* ---------------- v1.8 Wave3：源码与版本、经验沉淀、覆盖率口径、审计、密钥轮换 ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/source/overview') {
+  if (method === 'GET' && path === '/tp/api/source/overview') {
     const config = await readSourceConfig()
     const sourceDir = await resolveSourceDir(activeProjectId)
     try {
@@ -199,7 +199,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && path === '/qa/api/source/config') {
+  if (method === 'PATCH' && path === '/tp/api/source/config') {
     const input = sourceConfigPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const current = await readSourceConfig()
@@ -221,7 +221,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/source/baseline') {
+  if (method === 'POST' && path === '/tp/api/source/baseline') {
     const sourceDir = await resolveSourceDir(activeProjectId)
     let ref: string
     try {
@@ -235,7 +235,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/source/analyze') {
+  if (method === 'POST' && path === '/tp/api/source/analyze') {
     if (!ctx.llm || !ctx.agentDefaultModel) throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法分析变更影响')
     const selection = ctx.agentDefaultModel.currentSelection()
     if (!selection?.provider || !selection?.model) throw new HttpError(503, '未配置默认模型，请在宿主设置中选择模型后再试')
@@ -277,13 +277,13 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/experiences') {
+  if (method === 'GET' && path === '/tp/api/experiences') {
     const all = (await collect(tableOf<ExperienceRecord>('experiences'))).sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt))
     send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/experiences') {
+  if (method === 'POST' && path === '/tp/api/experiences') {
     const input = experienceCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'exp')
@@ -301,16 +301,16 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (idMatch('/qa/api/experiences') && method === 'GET') {
-    const id = idMatch('/qa/api/experiences') as string
+  if (idMatch('/tp/api/experiences') && method === 'GET') {
+    const id = idMatch('/tp/api/experiences') as string
     const item = await tableOf<ExperienceRecord>('experiences').get(id)
     if (!item) throw new HttpError(404, `经验记录不存在：${id}`)
     send(res, 200, { ok: true, item })
     return true
   }
 
-  if (idMatch('/qa/api/experiences') && method === 'PATCH') {
-    const id = idMatch('/qa/api/experiences') as string
+  if (idMatch('/tp/api/experiences') && method === 'PATCH') {
+    const id = idMatch('/tp/api/experiences') as string
     const input = experiencePatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const existing = await tableOf<ExperienceRecord>('experiences').get(id)
@@ -321,8 +321,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (idMatch('/qa/api/experiences') && method === 'DELETE') {
-    const id = idMatch('/qa/api/experiences') as string
+  if (idMatch('/tp/api/experiences') && method === 'DELETE') {
+    const id = idMatch('/tp/api/experiences') as string
     const existing = await tableOf<ExperienceRecord>('experiences').get(id)
     if (!existing) throw new HttpError(404, `经验记录不存在：${id}`)
     await tableOf<ExperienceRecord>('experiences').delete?.(id)
@@ -330,7 +330,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/coverage/requirements') {
+  if (method === 'GET' && path === '/tp/api/coverage/requirements') {
     const docs = await collect(tableOf<Doc>('docs'))
     const tps = await collect(tableOf<TestPoint>('testpoints'))
     const cases = await collect(tableOf<TestCase>('cases'))
@@ -386,7 +386,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/audit') {
+  if (method === 'GET' && path === '/tp/api/audit') {
     const all = (await collect(tableOf<AuditLogRecord>('auditlogs'))).sort((a, b) => b.at.localeCompare(a.at))
     const paged = paginateItems(all, url.searchParams, 50, 200)
     send(res, 200, { ok: true, ...paged, count: paged.items.length })
@@ -394,7 +394,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
 
-  if (method === 'GET' && path === '/qa/api/overview') {
+  if (method === 'GET' && path === '/tp/api/overview') {
     const allDocs = (await collect(docs)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     const allProjects = await collect(projects)
     const allTestpoints = await collect(testpoints)
@@ -501,12 +501,12 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/projects') {
+  if (method === 'GET' && path === '/tp/api/projects') {
     send(res, 200, { ok: true, items: await collect(projects) })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/projects') {
+  if (method === 'POST' && path === '/tp/api/projects') {
     const input = projectCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const all = await collect(projects)
@@ -529,7 +529,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/workspace-registry') {
+  if (method === 'GET' && path === '/tp/api/workspace-registry') {
     const row = await domain.table<SettingsRow>('settings').get(REGISTERED_WORKSPACES_KEY)
     const ids = (row?.value as { workspaceIds?: unknown } | undefined)?.workspaceIds
     const initialized = Array.isArray(ids)
@@ -537,7 +537,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PUT' && path === '/qa/api/workspace-registry') {
+  if (method === 'PUT' && path === '/tp/api/workspace-registry') {
     const input = registeredWorkspacesPut.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const workspaceIds = Array.from(new Set(input.data.workspaceIds))
@@ -549,13 +549,13 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/settings') {
+  if (method === 'GET' && path === '/tp/api/settings') {
     const settings = await getWorkspaceSettings(domain)
     send(res, 200, { ok: true, settings })
     return true
   }
 
-  if (method === 'PATCH' && path === '/qa/api/settings') {
+  if (method === 'PATCH' && path === '/tp/api/settings') {
     const input = workspaceSettingsPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const unknownModules = Object.keys(input.data.modules ?? {}).filter((key) => !KNOWN_WORKSPACE_MODULE_KEY_SET.has(key))
@@ -596,7 +596,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/function-modules') {
+  if (method === 'GET' && path === '/tp/api/function-modules') {
     const allRules = await collect(businessRules)
     const allCases = await collect(cases)
     const items = (await collect(functionModules))
@@ -610,7 +610,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/function-modules') {
+  if (method === 'POST' && path === '/tp/api/function-modules') {
     const input = functionModuleCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const name = input.data.name.trim()
@@ -634,8 +634,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/function-modules')) {
-    const id = idMatch('/qa/api/function-modules') as string
+  if (method === 'PATCH' && idMatch('/tp/api/function-modules')) {
+    const id = idMatch('/tp/api/function-modules') as string
     const existing = await functionModules.get(id)
     if (!existing) throw new HttpError(404, `功能模块不存在：${id}`)
     const input = functionModulePatch.safeParse(await readJson(req))
@@ -652,7 +652,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/business-rules') {
+  if (method === 'GET' && path === '/tp/api/business-rules') {
     const moduleId = url.searchParams.get('moduleId')
     const items = (await collect(businessRules))
       .filter((rule) => !moduleId || rule.moduleId === moduleId)
@@ -661,7 +661,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/business-rules') {
+  if (method === 'POST' && path === '/tp/api/business-rules') {
     const input = businessRuleCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const at = nowIso()
@@ -683,9 +683,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'DELETE' && (idMatch('/qa/api/business-rules') || idMatch('/qa/api/rules'))) {
+  if (method === 'DELETE' && (idMatch('/tp/api/business-rules') || idMatch('/tp/api/rules'))) {
     // #124：只删规则实体，不动生成记录、运行记录与产物文件。
-    const id = (idMatch('/qa/api/business-rules') ?? idMatch('/qa/api/rules')) as string
+    const id = (idMatch('/tp/api/business-rules') ?? idMatch('/tp/api/rules')) as string
     const existing = await businessRules.get(id)
     if (!existing) throw new HttpError(404, `业务规则不存在：${id}`)
     await businessRules.delete?.(id)
@@ -693,8 +693,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/business-rules')) {
-    const id = idMatch('/qa/api/business-rules') as string
+  if (method === 'PATCH' && idMatch('/tp/api/business-rules')) {
+    const id = idMatch('/tp/api/business-rules') as string
     const existing = await businessRules.get(id)
     if (!existing) throw new HttpError(404, `业务规则不存在：${id}`)
     const input = businessRulePatch.safeParse(await readJson(req))
@@ -705,7 +705,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/case-specs') {
+  if (method === 'GET' && path === '/tp/api/case-specs') {
     const keyword = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const status = (url.searchParams.get('status') ?? '').trim()
     const lineage = (url.searchParams.get('lineage') ?? '').trim()
@@ -717,7 +717,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/case-specs') {
+  if (method === 'POST' && path === '/tp/api/case-specs') {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     const input = caseSpecCreate.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
@@ -753,7 +753,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   // #101：AI 从团队样例用例中提炼规范草案（只返回草案，不落库；确认由页面走创建+确认接口）。
-  if (method === 'POST' && path === '/qa/api/case-specs/parse') {
+  if (method === 'POST' && path === '/tp/api/case-specs/parse') {
     const input = caseSpecParseRequest.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (!ctx.llm || !ctx.agentDefaultModel) {
@@ -794,7 +794,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/case-specs\/[^/]+\/confirm$/.test(path)) {
+  if (method === 'POST' && /^\/tp\/api\/case-specs\/[^/]+\/confirm$/.test(path)) {
     const id = decodeURIComponent(path.split('/')[4] ?? '')
     const existing = await caseSpecs.get(id)
     if (!existing) throw new HttpError(404, `用例规范不存在：${id}`)
@@ -805,7 +805,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/case-specs\/[^/]+\/regenerate$/.test(path)) {
+  if (method === 'POST' && /^\/tp\/api\/case-specs\/[^/]+\/regenerate$/.test(path)) {
     const id = decodeURIComponent(path.split('/')[4] ?? '')
     const spec = await caseSpecs.get(id)
     if (!spec) throw new HttpError(404, `用例规范不存在：${id}`)
@@ -910,7 +910,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/case-spec-suggestions') {
+  if (method === 'GET' && path === '/tp/api/case-spec-suggestions') {
     const specId = url.searchParams.get('specId')
     const status = url.searchParams.get('status')
     let items = await collect(caseSpecSuggestions)
@@ -921,7 +921,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/case-spec-suggestions/apply') {
+  if (method === 'POST' && path === '/tp/api/case-spec-suggestions/apply') {
     const input = caseSpecSuggestionApply.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const applied: string[] = []
@@ -987,7 +987,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/case-spec-suggestions\/[^/]+\/retry$/.test(path)) {
+  if (method === 'POST' && /^\/tp\/api\/case-spec-suggestions\/[^/]+\/retry$/.test(path)) {
     const id = decodeURIComponent(path.split('/')[4] ?? '')
     const suggestion = await caseSpecSuggestions.get(id)
     if (!suggestion) throw new HttpError(404, `规范建议不存在：${id}`)
@@ -1000,16 +1000,16 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && idMatch('/qa/api/case-specs')) {
-    const id = idMatch('/qa/api/case-specs') as string
+  if (method === 'GET' && idMatch('/tp/api/case-specs')) {
+    const id = idMatch('/tp/api/case-specs') as string
     const item = await caseSpecs.get(id)
     if (!item) throw new HttpError(404, `用例规范不存在：${id}`)
     send(res, 200, { ok: true, item })
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/case-specs')) {
-    const id = idMatch('/qa/api/case-specs') as string
+  if (method === 'PATCH' && idMatch('/tp/api/case-specs')) {
+    const id = idMatch('/tp/api/case-specs') as string
     const existing = await caseSpecs.get(id)
     if (!existing) throw new HttpError(404, `用例规范不存在：${id}`)
     if (existing.status !== 'draft') {
@@ -1034,7 +1034,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/docs') {
+  if (method === 'GET' && path === '/tp/api/docs') {
     const keyword = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     let items = (await collect(docs)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     if (keyword) {
@@ -1044,7 +1044,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/docs') {
+  if (method === 'POST' && path === '/tp/api/docs') {
     const input = docCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const designPlatform = input.data.designPlatform ?? null
@@ -1079,7 +1079,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/docs/import') {
+  if (method === 'POST' && path === '/tp/api/docs/import') {
     const body = (await readJson(req)) as { fileName?: unknown; base64?: unknown }
     const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : ''
     const ext = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.')).toLowerCase() : ''
@@ -1156,7 +1156,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/docs\/[^/]+\/normalize\/confirm$/.test(path)) {
+  if (method === 'POST' && /^\/tp\/api\/docs\/[^/]+\/normalize\/confirm$/.test(path)) {
     const id = path.split('/')[4] as string
     const existing = await docs.get(id)
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
@@ -1173,7 +1173,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/docs\/[^/]+\/normalize$/.test(path)) {
+  if (method === 'POST' && /^\/tp\/api\/docs\/[^/]+\/normalize$/.test(path)) {
     const id = path.split('/')[4] as string
     const existing = await docs.get(id)
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
@@ -1186,16 +1186,16 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && idMatch('/qa/api/docs')) {
-    const id = idMatch('/qa/api/docs') as string
+  if (method === 'GET' && idMatch('/tp/api/docs')) {
+    const id = idMatch('/tp/api/docs') as string
     const item = await docs.get(id)
     if (!item) throw new HttpError(404, `文档不存在：${id}`)
     send(res, 200, { ok: true, item })
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/docs')) {
-    const id = idMatch('/qa/api/docs') as string
+  if (method === 'PATCH' && idMatch('/tp/api/docs')) {
+    const id = idMatch('/tp/api/docs') as string
     const existing = await docs.get(id)
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
     const input = docPatch.safeParse(await readJson(req))
@@ -1207,8 +1207,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/docs')) {
-    const id = idMatch('/qa/api/docs') as string
+  if (method === 'DELETE' && idMatch('/tp/api/docs')) {
+    const id = idMatch('/tp/api/docs') as string
     const existing = await docs.get(id)
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
     const linked = (await collect(testpoints)).filter((item) => item.docId === id)
@@ -1220,13 +1220,13 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/testpoints') {
+  if (method === 'GET' && path === '/tp/api/testpoints') {
     const all = (await collect(testpoints)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 200, 500) })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/testpoints') {
+  if (method === 'POST' && path === '/tp/api/testpoints') {
     const input = testPointCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const at = nowIso()
@@ -1251,7 +1251,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && (path === '/qa/api/testpoints/bulk' || path === '/qa/api/cases/bulk')) {
+  if (method === 'PATCH' && (path === '/tp/api/testpoints/bulk' || path === '/tp/api/cases/bulk')) {
     const input = bulkStatusRequest.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     let updated = 0
@@ -1274,8 +1274,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/testpoints')) {
-    const id = idMatch('/qa/api/testpoints') as string
+  if (method === 'PATCH' && idMatch('/tp/api/testpoints')) {
+    const id = idMatch('/tp/api/testpoints') as string
     const existing = await testpoints.get(id)
     if (!existing) throw new HttpError(404, `测试点不存在：${id}`)
     const input = testPointPatch.safeParse(await readJson(req))
@@ -1286,7 +1286,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/cases') {
+  if (method === 'GET' && path === '/tp/api/cases') {
     const statusFilter = url.searchParams.get('status')
     const priorityFilter = url.searchParams.get('priority')
     const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
@@ -1298,7 +1298,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/cases') {
+  if (method === 'POST' && path === '/tp/api/cases') {
     const input = testCaseCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const at = nowIso()
@@ -1330,7 +1330,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   /* 批量操作撤销（#90）：按前端快照回写 status / review / updatedAt，仅用于最近一次批量操作。 */
-  if (method === 'POST' && path === '/qa/api/cases/restore') {
+  if (method === 'POST' && path === '/tp/api/cases/restore') {
     const input = testCaseRestore.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const restored: string[] = []
@@ -1354,8 +1354,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/cases')) {
-    const id = idMatch('/qa/api/cases') as string
+  if (method === 'PATCH' && idMatch('/tp/api/cases')) {
+    const id = idMatch('/tp/api/cases') as string
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
     const input = testCasePatch.safeParse(await readJson(req))
@@ -1366,8 +1366,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/cases')) {
-    const id = idMatch('/qa/api/cases') as string
+  if (method === 'DELETE' && idMatch('/tp/api/cases')) {
+    const id = idMatch('/tp/api/cases') as string
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
     await cases.delete?.(id)
@@ -1377,7 +1377,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
 
   /* ---------------- 待澄清事项（v1.2，功能测试） ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/clarifications') {
+  if (method === 'GET' && path === '/tp/api/clarifications') {
     const moduleId = url.searchParams.get('moduleId')
     const status = url.searchParams.get('status')
     const all = await collect(clarifications)
@@ -1518,7 +1518,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/testpoints/batch') {
+  if (method === 'POST' && path === '/tp/api/testpoints/batch') {
     return runAtomicBatch({
       endpoint: 'testpoints',
       rawBody: await readJson(req),
@@ -1543,7 +1543,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     })
   }
 
-  if (method === 'POST' && path === '/qa/api/cases/batch') {
+  if (method === 'POST' && path === '/tp/api/cases/batch') {
     return runAtomicBatch({
       endpoint: 'cases',
       rawBody: await readJson(req),
@@ -1574,7 +1574,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     })
   }
 
-  if (method === 'POST' && path === '/qa/api/business-rules/batch') {
+  if (method === 'POST' && path === '/tp/api/business-rules/batch') {
     return runAtomicBatch({
       endpoint: 'business-rules',
       rawBody: await readJson(req),
@@ -1596,7 +1596,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     })
   }
 
-  if (method === 'POST' && path === '/qa/api/clarifications/batch') {
+  if (method === 'POST' && path === '/tp/api/clarifications/batch') {
     return runAtomicBatch({
       endpoint: 'clarifications',
       rawBody: await readJson(req),
@@ -1626,7 +1626,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     })
   }
 
-  if (method === 'POST' && path === '/qa/api/clarifications') {
+  if (method === 'POST' && path === '/tp/api/clarifications') {
     const input = clarificationCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (input.data.moduleId) {
@@ -1652,8 +1652,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'PATCH' && /^\/qa\/api\/clarifications\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/clarifications/'.length))
+  if (method === 'PATCH' && /^\/tp\/api\/clarifications\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/clarifications/'.length))
     const current = (await clarifications.get(id)) ?? null
     if (!current) throw new HttpError(404, `待澄清事项不存在：${id}`)
     const input = clarificationPatch.safeParse(await readJson(req))
@@ -1668,7 +1668,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/generations/latest') {
+  if (method === 'GET' && path === '/tp/api/generations/latest') {
     // #121：页面横幅读取最近一次 AI 生成记录；待确认数量按资产当前状态实时统计，不写死。
     const latest = (await collect(generationRecords)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
     if (!latest) {
@@ -1680,9 +1680,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'DELETE' && /^\/qa\/api\/generations\/[^/]+$/.test(path)) {
+  if (method === 'DELETE' && /^\/tp\/api\/generations\/[^/]+$/.test(path)) {
     // #123：只删生成记录，已生成的规则、测试点与澄清都保留。
-    const id = decodeURIComponent(path.slice('/qa/api/generations/'.length))
+    const id = decodeURIComponent(path.slice('/tp/api/generations/'.length))
     const existing = await generationRecords.get(id)
     if (!existing) throw new HttpError(404, `生成记录不存在：${id}`)
     await generationRecords.delete?.(id)
@@ -1690,8 +1690,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/generations\/[^/]+\/confirm$/.test(path)) {
-    const rawId = path.slice('/qa/api/generations/'.length, -'/confirm'.length)
+  if (method === 'POST' && /^\/tp\/api\/generations\/[^/]+\/confirm$/.test(path)) {
+    const rawId = path.slice('/tp/api/generations/'.length, -'/confirm'.length)
     const id = decodeURIComponent(rawId)
     const record = (await generationRecords.get(id)) ?? null
     if (!record) throw new HttpError(404, `生成记录不存在：${id}`)
@@ -1719,7 +1719,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/assets/export') {
+  if (method === 'GET' && path === '/tp/api/assets/export') {
     const format = (url.searchParams.get('format') ?? 'yaml').toLowerCase()
     if (format !== 'yaml' && format !== 'json') throw new HttpError(422, 'format 仅支持 yaml 或 json')
     const tables = ['projects', 'docs', 'functionmodules', 'businessrules', 'testpoints', 'cases', 'interfaces', 'environments', 'scenarios', 'fixtures', 'suites', 'plans', 'webscripts', 'perfscenarios', 'devices', 'appscripts'] as const
@@ -1756,13 +1756,13 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     }
     const exportedAt = nowIso()
     const body = format === 'json' ? JSON.stringify({ exportedAt, formatVersion: 1, ...payload }, null, 2) : toYaml({ exportedAt, formatVersion: 1, ...payload })
-    const filename = `qa-assets-${new Date().toISOString().slice(0, 10)}.${format === 'json' ? 'json' : 'yaml'}`
+    const filename = `tp-assets-${new Date().toISOString().slice(0, 10)}.${format === 'json' ? 'json' : 'yaml'}`
     send(res, 200, { ok: true, filename, contentType: format === 'json' ? 'application/json; charset=utf-8' : 'application/yaml; charset=utf-8', content: body })
     return true
   }
 
   /* ---------------- 跨资产全局搜索（#162） ---------------- */
-  if (method === 'GET' && path === '/qa/api/search') {
+  if (method === 'GET' && path === '/tp/api/search') {
     const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const rawLimit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10)
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20

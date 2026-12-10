@@ -24,7 +24,7 @@ export interface ClientKit {
   requestPageAction: (moduleId: string, pageId: string, action: string, payload?: unknown) => void
   navigateWorkbench: (moduleId: string, pageId: string) => void
   startTestModeAiTask: (task: any) => Promise<string>
-  qaConfirm: (message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
+  confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
   nowText: (iso: string | undefined) => string
   formatMs: (ms: number | null | undefined) => string

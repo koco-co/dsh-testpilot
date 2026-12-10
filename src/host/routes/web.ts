@@ -177,12 +177,12 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  if (method === 'GET' && path === '/qa/api/weflows') {
+  if (method === 'GET' && path === '/tp/api/weflows') {
     send(res, 200, { ok: true, items: await webFlows() })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/weflows') {
+  if (method === 'POST' && path === '/tp/api/weflows') {
     const input = webFlowCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'flow')
@@ -200,7 +200,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const flowMatch = /^\/qa\/api\/weflows\/([^/]+)$/.exec(path)
+    const flowMatch = /^\/tp\/api\/weflows\/([^/]+)$/.exec(path)
     if (flowMatch) {
       const flowId = decodeURIComponent(flowMatch[1])
       const table = tableOf<WebFlow>('webflows')
@@ -236,13 +236,13 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M3：Web 自动化脚本与执行 ---------- */
 
-  if (method === 'GET' && path === '/qa/api/webscripts') {
+  if (method === 'GET' && path === '/tp/api/webscripts') {
     const all = (await collect(webscripts)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/webscripts') {
+  if (method === 'POST' && path === '/tp/api/webscripts') {
     const input = webScriptCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const sourceCaseId = input.data.sourceCaseId ?? null
@@ -280,7 +280,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const webMatch = /^\/qa\/api\/webscripts\/([^/]+)(\/execute)?$/.exec(path)
+  const webMatch = /^\/tp\/api\/webscripts\/([^/]+)(\/execute)?$/.exec(path)
 
   if (method === 'GET' && webMatch && !webMatch[2]) {
     const id = decodeURIComponent(webMatch[1])
@@ -525,7 +525,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
 
   const batchesTable = tableOf<import('../../shared/entities.js').AutomationBatch>('automationbatches')
 
-  if (method === 'GET' && path === '/qa/api/automation-batches') {
+  if (method === 'GET' && path === '/tp/api/automation-batches') {
     const allBatches = (await collect(batchesTable)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     const allScripts = await collect(webscripts)
     const allCases = await collect(tableOf<import('../../shared/entities.js').TestCase>('cases'))
@@ -562,7 +562,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/automation-batches') {
+  if (method === 'POST' && path === '/tp/api/automation-batches') {
     const raw = (await readJson(req)) as Record<string, unknown>
     const name = typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : ''
     const docId = typeof raw?.docId === 'string' && /^DOC-\d{3,}$/.test(raw.docId) ? raw.docId : null
@@ -591,8 +591,8 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/automation-batches\/[^/]+\/finish$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/automation-batches/'.length, -'/finish'.length))
+  if (method === 'POST' && /^\/tp\/api\/automation-batches\/[^/]+\/finish$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/automation-batches/'.length, -'/finish'.length))
     const existing = await batchesTable.get(id)
     if (!existing) throw new HttpError(404, `批次不存在：${id}`)
     const updated = { ...existing, status: 'finished' as const, updatedAt: nowIso() }

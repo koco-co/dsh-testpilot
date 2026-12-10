@@ -12,15 +12,15 @@ export function createDataSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
-    qaConfirm,
+    confirmDialog,
     downloadFile,
     nowText,
     formatDate,
     shortRepoPath,
     Badge,
-    QaButton,
-    QaQuickLinks,
-    QaRowActions,
+    Button,
+    QuickLinks,
+    RowActions,
     Drawer,
     DrawerSection,
     ErrorBanner,
@@ -29,13 +29,13 @@ export function createDataSection(kit: ClientKit) {
   } = kit
 
   function KnowledgeDataPage(): JSX.Element {
-    const docs = useLoad<{ items: DocItem[] }>(() => call('/qa/api/docs'), [])
+    const docs = useLoad<{ items: DocItem[] }>(() => call('/tp/api/docs'), [])
     const items = docs.data?.items ?? []
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: docs.error }),
-      h(QaQuickLinks, {
+      h(QuickLinks, {
         links: [
           { label: '去项目文档', moduleId: 'testsuite', pageId: 'docs' },
           { label: '看数据表统计', moduleId: 'testsuite', pageId: 'settings-data' },
@@ -43,18 +43,18 @@ export function createDataSection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `数据与知识库（${items.length}）`),
-          h('span', { className: 'qa-hint' }, '需求文档索引；导入与编辑在「项目文档」页'),
+          h('span', { className: 'tp-hint' }, '需求文档索引；导入与编辑在「项目文档」页'),
         ),
         items.length === 0
           ? h(Empty, { text: '还没有文档：在「项目文档」粘贴 PRD 或 OpenAPI 文档。' })
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '标题'), h('th', null, '格式'), h('th', null, '状态'), h('th', null, '更新时间'))),
               h(
                 'tbody',
@@ -63,11 +63,11 @@ export function createDataSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', { className: 'qa-mono' }, item.id),
+                    h('td', { className: 'tp-mono' }, item.id),
                     h('td', null, item.title),
-                    h('td', { className: 'qa-mono' }, item.format),
+                    h('td', { className: 'tp-mono' }, item.format),
                     h('td', null, h(Badge, { status: item.status })),
-                    h('td', { className: 'qa-hint' }, nowText(item.updatedAt)),
+                    h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
                   ),
                 ),
               ),
@@ -85,8 +85,8 @@ export function createDataSection(kit: ClientKit) {
   }
 
   function SettingsDataPage(): JSX.Element {
-    const backup = useLoad<BackupPayload>(() => call('/qa/api/backup'), [])
-    const audit = useLoad<{ items: Array<{ id: string; at: string; action: string; target: string; detail: string }> }>(() => call('/qa/api/audit?limit=20'), [])
+    const backup = useLoad<BackupPayload>(() => call('/tp/api/backup'), [])
+    const audit = useLoad<{ items: Array<{ id: string; at: string; action: string; target: string; detail: string }> }>(() => call('/tp/api/audit?limit=20'), [])
     const [message, setMessage] = useState<string | null>(null)
     const [localError, setLocalError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
@@ -99,7 +99,7 @@ export function createDataSection(kit: ClientKit) {
       setBusy(true)
       setLocalError(null)
       try {
-        const exported = (await call('/qa/api/assets/export?format=yaml')) as { filename: string; content: string; contentType: string }
+        const exported = (await call('/tp/api/assets/export?format=yaml')) as { filename: string; content: string; contentType: string }
         downloadFile(exported.filename, exported.content, exported.contentType || 'application/yaml; charset=utf-8')
         setMessage('已导出资产 YAML（含接口/用例/文档等，不含密钥）。')
       } catch (err) {
@@ -113,7 +113,7 @@ export function createDataSection(kit: ClientKit) {
       setLocalError(null)
       setMessage(null)
       try {
-        const res = (await call('/qa/api/artifacts/sanitize-traces', { method: 'POST' })) as { scanned?: number; sanitized?: number }
+        const res = (await call('/tp/api/artifacts/sanitize-traces', { method: 'POST' })) as { scanned?: number; sanitized?: number }
         setMessage(`历史 trace 扫描完成：共扫描 ${res.scanned ?? 0} 个，已脱敏更新 ${res.sanitized ?? 0} 个。`)
       } catch (err) {
         setLocalError(err instanceof Error ? err.message : String(err))
@@ -135,7 +135,7 @@ export function createDataSection(kit: ClientKit) {
       setMessage(null)
       try {
         const parsed = JSON.parse(restoreText) as unknown
-        const data = await call('/qa/api/backup/restore', {
+        const data = await call('/tp/api/backup/restore', {
           method: 'POST',
           body: JSON.stringify({ backup: parsed, confirm: confirmText }),
         })
@@ -156,49 +156,49 @@ export function createDataSection(kit: ClientKit) {
     const disabled = busy || restoreText.trim() === '' || confirmText !== 'RESTORE'
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: backup.error ?? localError }),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `项目设置与数据（${names.length} 张表 / ${total} 条记录）`),
-          h('span', { className: 'qa-hint' }, `备份生成时间 ${backup.data ? nowText(backup.data.exportedAt) : '—'}`),
+          h('span', { className: 'tp-hint' }, `备份生成时间 ${backup.data ? nowText(backup.data.exportedAt) : '—'}`),
         ),
         h(
           'div',
-          { className: 'qa-row' },
-          h('button', { type: 'button', className: 'qa-btn', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
-          h('button', { type: 'button', className: 'qa-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
-          h('button', { type: 'button', className: 'qa-btn qa-btn-ghost', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
-          h('button', { type: 'button', className: 'qa-btn qa-btn-ghost', onClick: () => backup.reload() }, '刷新统计'),
+          { className: 'tp-row' },
+          h('button', { type: 'button', className: 'tp-btn', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
+          h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-ghost', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-ghost', onClick: () => backup.reload() }, '刷新统计'),
         ),
-        h('div', { className: 'qa-hint' }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）做脱敏处理。'),
+        h('div', { className: 'tp-hint' }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）做脱敏处理。'),
         names.length === 0
           ? h(Empty, { text: '还没有可备份的数据。' })
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '记录数'))),
               h(
                 'tbody',
                 null,
                 names.map((name) =>
-                  h('tr', { key: name }, h('td', { className: 'qa-mono' }, name), h('td', null, String(Object.keys(tables[name] ?? {}).length))),
+                  h('tr', { key: name }, h('td', { className: 'tp-mono' }, name), h('td', null, String(Object.keys(tables[name] ?? {}).length))),
                 ),
               ),
             ),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '恢复备份'),
-          h('span', { className: 'qa-hint' }, '恢复会清空当前全部测试资产并写入备份内容，请先导出当前备份'),
+          h('span', { className: 'tp-hint' }, '恢复会清空当前全部测试资产并写入备份内容，请先导出当前备份'),
         ),
         h(
           Field,
@@ -211,34 +211,34 @@ export function createDataSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-row' },
+          { className: 'tp-row' },
           h(
             Field,
             { label: '确认口令' },
             h('input', {
-              className: 'qa-input',
+              className: 'tp-input',
               value: confirmText,
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setConfirmText(event.target.value),
               placeholder: '输入 RESTORE',
             }),
           ),
-          h('button', { type: 'button', className: 'qa-btn qa-btn-danger', onClick: () => { void restore() }, disabled, title: busy ? undefined : restoreText.trim() === '' ? '请先粘贴导出的备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined }, busy ? '恢复中…' : '恢复备份'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void restore() }, disabled, title: busy ? undefined : restoreText.trim() === '' ? '请先粘贴导出的备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined }, busy ? '恢复中…' : '恢复备份'),
         ),
-        message ? h('div', { className: 'qa-hint' }, message) : null,
+        message ? h('div', { className: 'tp-hint' }, message) : null,
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '审计日志'),
-          h('span', { className: 'qa-hint' }, '记录环境变量导入、密钥轮换等敏感操作（最近 20 条）'),
+          h('span', { className: 'tp-hint' }, '记录环境变量导入、密钥轮换等敏感操作（最近 20 条）'),
         ),
         audit.data?.items?.length
           ? h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '操作'), h('th', null, '对象'), h('th', null, '说明'))),
               h(
                 'tbody',
@@ -247,9 +247,9 @@ export function createDataSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', { className: 'qa-hint' }, nowText(item.at)),
-                    h('td', { className: 'qa-mono' }, item.action),
-                    h('td', { className: 'qa-mono' }, item.target),
+                    h('td', { className: 'tp-hint' }, nowText(item.at)),
+                    h('td', { className: 'tp-mono' }, item.action),
+                    h('td', { className: 'tp-mono' }, item.target),
                     h('td', null, item.detail || '—'),
                   ),
                 ),
@@ -264,7 +264,7 @@ export function createDataSection(kit: ClientKit) {
 
 
   function SourcePage(): JSX.Element {
-    const overview = useLoad<{ branch: string; repo: string; status: string[]; commits: GitCommitItem[]; sourceDir?: string; baseline?: string; baselineAt?: string; range?: string }>(() => call('/qa/api/source/overview'), [])
+    const overview = useLoad<{ branch: string; repo: string; status: string[]; commits: GitCommitItem[]; sourceDir?: string; baseline?: string; baselineAt?: string; range?: string }>(() => call('/tp/api/source/overview'), [])
     const commits = overview.data?.commits ?? []
     const [dirDraft, setDirDraft] = useState('')
     const [configBusy, setConfigBusy] = useState(false)
@@ -279,7 +279,7 @@ export function createDataSection(kit: ClientKit) {
       setConfigError(null)
       setConfigMsg(null)
       try {
-        const data = (await call('/qa/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: dirDraft.trim() }) })) as { sourceDir?: string }
+        const data = (await call('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: dirDraft.trim() }) })) as { sourceDir?: string }
         setConfigMsg('源码目录已保存：' + (data.sourceDir ?? dirDraft.trim()) + '；后续变更影响按该仓库分析。')
         overview.reload()
       } catch (error) {
@@ -293,7 +293,7 @@ export function createDataSection(kit: ClientKit) {
       setConfigError(null)
       setConfigMsg(null)
       try {
-        const data = (await call('/qa/api/source/baseline', { method: 'POST' })) as { baseline?: string; baselineAt?: string }
+        const data = (await call('/tp/api/source/baseline', { method: 'POST' })) as { baseline?: string; baselineAt?: string }
         setConfigMsg('已保存当前版本作为分析基线：' + (data.baseline ?? '') + '；之后的分析会比较「基线..HEAD」。')
         overview.reload()
       } catch (error) {
@@ -304,8 +304,8 @@ export function createDataSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
-      h(QaQuickLinks, {
+      { className: 'tp-stack' },
+      h(QuickLinks, {
         hint: '源码与版本页负责登记分析目录与基线；具体业务影响分析请到「变更影响」「业务分析」。',
         links: [
           { label: '去变更影响', moduleId: 'testsuite', pageId: 'change-impact' },
@@ -315,61 +315,61 @@ export function createDataSection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '仓库配置与提交概览'), h('span', { className: 'qa-hint' }, '登记被测仓库目录并设置分析基线；留空时使用当前测试工作区路径')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '仓库配置与提交概览'), h('span', { className: 'tp-hint' }, '登记被测仓库目录并设置分析基线；留空时使用当前测试工作区路径')),
         h(
           'div',
-          { className: 'qa-stack', style: { padding: '0 16px 14px' } },
+          { className: 'tp-stack', style: { padding: '0 16px 14px' } },
           h(
             'label',
-            { className: 'qa-field' },
+            { className: 'tp-field' },
             h('span', null, '源码目录'),
             h('input', {
-              className: 'qa-input qa-mono',
+              className: 'tp-input tp-mono',
               value: dirDraft,
               placeholder: '源码目录（留空则使用当前测试工作区路径）',
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),
               'aria-label': '源码目录',
             }),
-            h('span', { className: 'qa-hint' }, '例如 ~/Projects/testing/crapi-e2e；必须是 Git 仓库，保存时会校验。'),
+            h('span', { className: 'tp-hint' }, '例如 ~/Projects/testing/crapi-e2e；必须是 Git 仓库，保存时会校验。'),
           ),
-          h('div', { className: 'qa-row', style: { gap: 8, flexWrap: 'wrap' } },
-            h('button', { className: 'qa-btn', disabled: configBusy, onClick: () => { void saveDir() } }, configBusy ? '保存中…' : '保存目录'),
-            h('button', { className: 'qa-btn', disabled: configBusy || !overview.data, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
-            h('span', { className: 'qa-hint' }, '「保存当前版本」把当前 HEAD 记为基线，后续只分析新增提交。'),
+          h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+            h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveDir() } }, configBusy ? '保存中…' : '保存目录'),
+            h('button', { className: 'tp-btn', disabled: configBusy || !overview.data, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
+            h('span', { className: 'tp-hint' }, '「保存当前版本」把当前 HEAD 记为基线，后续只分析新增提交。'),
           ),
-          configMsg ? h('div', { className: 'qa-success' }, configMsg) : null,
-          configError ? h('div', { className: 'qa-error' }, configError) : null,
+          configMsg ? h('div', { className: 'tp-success' }, configMsg) : null,
+          configError ? h('div', { className: 'tp-error' }, configError) : null,
         ),
         overview.data
           ? h(
               'div',
-              { className: 'qa-stack', style: { padding: '0 16px 16px' } },
-              h('div', { className: 'qa-hint', title: overview.data.sourceDir ?? overview.data.repo }, `分析目录：${overview.data.sourceDir ?? shortRepoPath(overview.data.repo)}`),
-              overview.data.baseline ? h('div', { className: 'qa-hint' }, `分析基线：${overview.data.baseline}${overview.data.baselineAt ? `（${nowText(overview.data.baselineAt)} 保存）` : ''}`) : h('div', { className: 'qa-hint' }, '分析基线：未设置（默认分析最近一次提交）'),
-              overview.data.range ? h('div', { className: 'qa-hint' }, `分析范围：${overview.data.range}`) : null,
-              h('div', { className: 'qa-hint' }, `分支：${overview.data.branch}`),
-              h('div', { className: 'qa-hint' }, `工作区变更：${overview.data.status.length} 个文件`),
-              overview.data.status.length > 0 ? h('pre', { className: 'qa-mono qa-doc-editor' }, overview.data.status.slice(0, 12).join('\n')) : null,
+              { className: 'tp-stack', style: { padding: '0 16px 16px' } },
+              h('div', { className: 'tp-hint', title: overview.data.sourceDir ?? overview.data.repo }, `分析目录：${overview.data.sourceDir ?? shortRepoPath(overview.data.repo)}`),
+              overview.data.baseline ? h('div', { className: 'tp-hint' }, `分析基线：${overview.data.baseline}${overview.data.baselineAt ? `（${nowText(overview.data.baselineAt)} 保存）` : ''}`) : h('div', { className: 'tp-hint' }, '分析基线：未设置（默认分析最近一次提交）'),
+              overview.data.range ? h('div', { className: 'tp-hint' }, `分析范围：${overview.data.range}`) : null,
+              h('div', { className: 'tp-hint' }, `分支：${overview.data.branch}`),
+              h('div', { className: 'tp-hint' }, `工作区变更：${overview.data.status.length} 个文件`),
+              overview.data.status.length > 0 ? h('pre', { className: 'tp-mono tp-doc-editor' }, overview.data.status.slice(0, 12).join('\n')) : null,
               h('h4', null, '最近提交'),
               h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'))),
-                h('tbody', null, commits.map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'qa-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', null, commit.subject)))),
+                h('tbody', null, commits.map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'tp-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', null, commit.subject)))),
               ),
             )
           : overview.error
             ? h(Empty, { text: '源码不可用', hint: '当前工作区不是 Git 仓库或未登记源码目录；可在上方填写 Git 仓库路径后重试。' })
-            : h('div', { className: 'qa-hint', style: { padding: '0 16px 16px' } }, '加载中…'),
+            : h('div', { className: 'tp-hint', style: { padding: '0 16px 16px' } }, '加载中…'),
       ),
-      h('div', { className: 'qa-analysis-muted' }, '需要基于提交 diff 做变更影响分析？到「变更影响」页发起 AI 分析。'),
+      h('div', { className: 'tp-analysis-muted' }, '需要基于提交 diff 做变更影响分析？到「变更影响」页发起 AI 分析。'),
     )
   }
 
   /** 经验沉淀（EXP-###，项目知识库）。 */
   function ExperiencePage(): JSX.Element {
-    const list = useLoad<{ items: ExperienceItem[] }>(() => call('/qa/api/experiences'), [])
+    const list = useLoad<{ items: ExperienceItem[] }>(() => call('/tp/api/experiences'), [])
     const [query, setQuery] = useState('')
     const [createOpen, setCreateOpen] = useState(false)
     const [detailId, setDetailId] = useState<string | null>(null)
@@ -383,7 +383,7 @@ export function createDataSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call('/qa/api/experiences', { method: 'POST', body: JSON.stringify({ title, content, tags: tags.split(/[,，\s]+/).filter(Boolean) }) })
+        await call('/tp/api/experiences', { method: 'POST', body: JSON.stringify({ title, content, tags: tags.split(/[,，\s]+/).filter(Boolean) }) })
         setTitle('')
         setContent('')
         setTags('')
@@ -397,7 +397,7 @@ export function createDataSection(kit: ClientKit) {
     }
     const remove = async (id: string): Promise<void> => {
       try {
-        await call(`/qa/api/experiences/${id}`, { method: 'DELETE' })
+        await call(`/tp/api/experiences/${id}`, { method: 'DELETE' })
         if (detailId === id) setDetailId(null)
         list.reload()
       } catch (err) {
@@ -412,56 +412,56 @@ export function createDataSection(kit: ClientKit) {
     const detailItem = detailId ? items.find((item) => item.id === detailId) ?? null : null
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `经验沉淀（${visible.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-row', style: { gap: 8 } },
+            { className: 'tp-row', style: { gap: 8 } },
             h('input', {
-              className: 'qa-input',
+              className: 'tp-input',
               style: { width: 220 },
               value: query,
               placeholder: '搜索标题、标签或正文…',
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             }),
-            h(QaButton, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建经验'),
+            h(Button, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建经验'),
           ),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复看。', action: h(QaButton, { onClick: () => setCreateOpen(true) }, '新建经验') })
+          ? h(Empty, { text: '还没有经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复看。', action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验') })
           : visible.length === 0
-            ? h(Empty, { text: '没有匹配的经验条目', action: h(QaButton, { onClick: () => setQuery('') }, '清除搜索') })
+            ? h(Empty, { text: '没有匹配的经验条目', action: h(Button, { onClick: () => setQuery('') }, '清除搜索') })
             : h(
                 'div',
-                { className: 'qa-stack', style: { padding: '0 16px 16px', gap: 10 } },
+                { className: 'tp-stack', style: { padding: '0 16px 16px', gap: 10 } },
                 visible.map((item) =>
                   h(
                     'div',
-                    { key: item.id, className: 'qa-exp-card' },
+                    { key: item.id, className: 'tp-exp-card' },
                     h(
                       'div',
-                      { className: 'qa-exp-card-head' },
+                      { className: 'tp-exp-card-head' },
                       h(
                         'button',
-                        { type: 'button', className: 'qa-exp-card-title', onClick: () => setDetailId(item.id) },
-                        h('span', { className: 'qa-mono', style: { marginRight: 8, color: 'var(--qa-text-tertiary)', fontWeight: 500 } }, item.id),
+                        { type: 'button', className: 'tp-exp-card-title', onClick: () => setDetailId(item.id) },
+                        h('span', { className: 'tp-mono', style: { marginRight: 8, color: 'var(--tp-text-tertiary)', fontWeight: 500 } }, item.id),
                         item.title,
                       ),
-                      h(QaRowActions, {
+                      h(RowActions, {
                         direct: [{ label: '查看详情', onClick: () => setDetailId(item.id) }],
                         overflow: [
                           {
                             label: '删除',
                             danger: true,
                             onClick: () => {
-                              void qaConfirm(`删除经验 ${item.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
+                              void confirmDialog(`删除经验 ${item.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
                                 if (ok) void remove(item.id)
                               })
                             },
@@ -470,12 +470,12 @@ export function createDataSection(kit: ClientKit) {
                       }),
                     ),
                     item.tags.length > 0
-                      ? h('div', { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } }, item.tags.map((tag) => h('span', { key: tag, className: 'qa-tag' }, tag)))
+                      ? h('div', { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } }, item.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag)))
                       : null,
                     item.content
-                      ? h('div', { className: 'qa-clamp-3 qa-hint', style: { lineHeight: 1.6 } }, item.content)
+                      ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, item.content)
                       : null,
-                    h('div', { className: 'qa-hint', style: { fontSize: 'var(--qa-fs-xs)' } }, '更新于 ' + nowText(item.meta.updatedAt)),
+                    h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-xs)' } }, '更新于 ' + nowText(item.meta.updatedAt)),
                   ),
                 ),
               ),
@@ -486,15 +486,15 @@ export function createDataSection(kit: ClientKit) {
             { title: '新建经验沉淀', subtitle: '沉淀测试方法、环境踩坑或接口编排经验，供团队与 AI 会话检索。', wide: true, onClose: () => setCreateOpen(false) },
             h(
               'form',
-              { className: 'qa-form', onSubmit: submit },
+              { className: 'tp-form', onSubmit: submit },
               h(Field, { label: '标题' }, h('input', { value: title, required: true, placeholder: '例如：Petstore v3 接口 path 需带 /api/v3 前缀', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) })),
               h(Field, { label: '标签（逗号分隔）' }, h('input', { value: tags, placeholder: '接口编排, 节点流, 环境配置', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTags(event.target.value) })),
               h(Field, { label: '内容' }, h('textarea', { rows: 8, value: content, placeholder: '记录背景、根因、实测结论或注意事项…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value) })),
               h(
                 'div',
-                { className: 'qa-form-actions' },
-                h(QaButton, { disabled: busy, onClick: () => setCreateOpen(false) }, '取消'),
-                h(QaButton, { variant: 'primary', type: 'submit', disabled: busy }, busy ? '保存中…' : '保存经验'),
+                { className: 'tp-form-actions' },
+                h(Button, { disabled: busy, onClick: () => setCreateOpen(false) }, '取消'),
+                h(Button, { variant: 'primary', type: 'submit', disabled: busy }, busy ? '保存中…' : '保存经验'),
               ),
             ),
           )
@@ -509,35 +509,35 @@ export function createDataSection(kit: ClientKit) {
               onClose: () => setDetailId(null),
               footer: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
                 h(
-                  QaButton,
+                  Button,
                   {
                     variant: 'danger',
                     onClick: () => {
-                      void qaConfirm(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
+                      void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
                         if (ok) void remove(detailItem.id)
                       })
                     },
                   },
                   '删除',
                 ),
-                h(QaButton, { onClick: () => setDetailId(null) }, '关闭'),
+                h(Button, { onClick: () => setDetailId(null) }, '关闭'),
               ),
             },
             detailItem.tags.length > 0
               ? h(
                   DrawerSection,
                   { title: '标签' },
-                  h('div', { className: 'qa-row', style: { gap: 6, flexWrap: 'wrap' } }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'qa-tag' }, tag))),
+                  h('div', { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag))),
                 )
               : null,
             h(
               DrawerSection,
               { title: '经验正文' },
               detailItem.content
-                ? h('pre', { className: 'qa-doc-editor', style: { padding: '12px 14px', borderRadius: 8, background: 'var(--qa-bg-layer-1)', border: '0.5px solid var(--qa-border-1)' } }, detailItem.content)
-                : h('div', { className: 'qa-hint' }, '暂无正文内容'),
+                ? h('pre', { className: 'tp-doc-editor', style: { padding: '12px 14px', borderRadius: 8, background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-1)' } }, detailItem.content)
+                : h('div', { className: 'tp-hint' }, '暂无正文内容'),
             ),
           )
         : null,

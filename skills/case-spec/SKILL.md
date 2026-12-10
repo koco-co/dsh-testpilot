@@ -1,11 +1,11 @@
 ---
-name: qa-case-spec
+name: case-spec
 description: 解析团队提供的高质量样例用例（Markdown / CSV / TXT / YAML），提炼可执行的用例规范草案，字段含标题、前置条件、步骤、预期、优先级、标签、模块归属、数据构造、清理步骤与禁止模式。
 whenToUse: 当用户上传或引用团队样例用例、要求提炼团队用例规范、评审规范一致性，或需要把规范草稿整理为可确认的团队资产时使用。
 version: 1.0.0
 tools:
-  - qa_list_case_specs
-  - qa_list_test_cases
+  - list_case_specs
+  - list_test_cases
 outputSchema:
   type: object
   required:
@@ -73,7 +73,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先调用 `qa_list_case_specs` 检查已有规范版本
+- [ ] 已先调用 `list_case_specs` 检查已有规范版本
 - [ ] 十个核心字段均给出可判定规则或明确标注缺口
 - [ ] 输出符合 JSON 结构且未直接写库
 

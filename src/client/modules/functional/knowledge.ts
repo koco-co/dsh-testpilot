@@ -22,17 +22,17 @@ export function createKnowledgeSection(kit: ClientKit) {
     shortRepoPath,
     statusMeta,
     Badge,
-    QaSelect,
-    QaQuickLinks,
+    Select,
+    QuickLinks,
     ErrorBanner,
     Kv,
     Empty,
     Field,
     StatCard,
     buildSourceAiTask,
-    QaInfoTip,
-    QaPager,
-    QaTableFrame,
+    InfoTip,
+    Pager,
+    TableFrame,
     usePaged,
   } = kit
 
@@ -74,29 +74,29 @@ export function createKnowledgeSection(kit: ClientKit) {
 
   /** 知识库：把需求文档、功能模块、业务规则、测试点与经验沉淀汇总为只读视图。 */
   function KnowledgePage(): JSX.Element {
-    const overview = useLoad<OverviewData>(() => call('/qa/api/overview'), [])
-    const docs = useLoad<{ items: DocItem[] }>(() => call('/qa/api/docs'), [])
-    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/qa/api/function-modules'), [])
-    const experiences = useLoad<{ items: ExperienceItem[] }>(() => call('/qa/api/experiences'), [])
+    const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [])
+    const docs = useLoad<{ items: DocItem[] }>(() => call('/tp/api/docs'), [])
+    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const experiences = useLoad<{ items: ExperienceItem[] }>(() => call('/tp/api/experiences'), [])
     const counts = overview.data?.counts
     const docItems = docs.data?.items ?? []
     const moduleItems = modules.data?.items ?? []
     const experienceItems = experiences.data?.items ?? []
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: overview.error ?? docs.error ?? modules.error ?? experiences.error }),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '需求文档', value: counts?.docs ?? docItems.length, hint: 'PRD / OpenAPI / 截图说明等来源' }),
         h(StatCard, { label: '功能模块', value: counts?.functionModules ?? moduleItems.length, hint: '需求拆出的功能模块' }),
         h(StatCard, { label: '业务规则', value: counts?.businessRules ?? '—', hint: '按模块维护的业务规则' }),
         h(StatCard, { label: '测试点', value: counts?.testpoints ?? '—', hint: '从需求拆出的验证点' }),
         h(StatCard, { label: '经验沉淀', value: experienceItems.length, hint: '可复用的测试经验（EXP-）' }),
       ),
-      h('div', { className: 'qa-analysis-muted' }, '知识库汇总文档、功能模块、业务规则、测试点与经验沉淀；正文编辑在「项目文档」，模块与规则分别在「功能需求」「业务规则」维护。'),
-      h(QaQuickLinks, {
+      h('div', { className: 'tp-analysis-muted' }, '知识库汇总文档、功能模块、业务规则、测试点与经验沉淀；正文编辑在「项目文档」，模块与规则分别在「功能需求」「业务规则」维护。'),
+      h(QuickLinks, {
         links: [
           { label: '维护项目文档', moduleId: 'testsuite', pageId: 'docs' },
           { label: '维护功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
@@ -107,33 +107,33 @@ export function createKnowledgeSection(kit: ClientKit) {
       }),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '模块知识卡片（' + moduleItems.length + '）'), h('span', { className: 'qa-hint' }, '按功能模块汇总规则与用例数量')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '模块知识卡片（' + moduleItems.length + '）'), h('span', { className: 'tp-hint' }, '按功能模块汇总规则与用例数量')),
         moduleItems.length === 0
           ? h(Empty, { text: '还没有功能模块：先到「功能需求」新建模块，或由 AI 从需求文档生成草稿。' })
           : h(
               'div',
-              { className: 'qa-grid' },
+              { className: 'tp-grid' },
               moduleItems.map((mod) =>
                 h(
                   'div',
-                  { key: mod.id, className: 'qa-card' },
-                  h('div', { className: 'qa-row', style: { justifyContent: 'space-between', gap: 8, alignItems: 'center' } }, h('strong', null, mod.name), h(Badge, { status: mod.status })),
-                  h('div', { className: 'qa-hint' }, mod.id + ' · 业务规则 ' + mod.ruleCount + ' · 用例 ' + mod.caseCount),
-                  mod.description ? h('div', { className: 'qa-hint qa-ellipsis', title: mod.description }, mod.description) : null,
+                  { key: mod.id, className: 'tp-card' },
+                  h('div', { className: 'tp-row', style: { justifyContent: 'space-between', gap: 8, alignItems: 'center' } }, h('strong', null, mod.name), h(Badge, { status: mod.status })),
+                  h('div', { className: 'tp-hint' }, mod.id + ' · 业务规则 ' + mod.ruleCount + ' · 用例 ' + mod.caseCount),
+                  mod.description ? h('div', { className: 'tp-hint tp-ellipsis', title: mod.description }, mod.description) : null,
                 ),
               ),
             ),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '需求文档（' + docItems.length + '）'), h('span', { className: 'qa-hint' }, '上传与正文编辑在「项目文档」页')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '需求文档（' + docItems.length + '）'), h('span', { className: 'tp-hint' }, '上传与正文编辑在「项目文档」页')),
         docItems.length === 0
           ? h(Empty, { text: '还没有需求文档：到「项目文档」粘贴 PRD 文本或上传文件。' })
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '标题'), h('th', null, '格式'), h('th', null, '状态'), h('th', null, '更新时间'))),
               h(
                 'tbody',
@@ -142,11 +142,11 @@ export function createKnowledgeSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: doc.id },
-                    h('td', { className: 'qa-mono' }, doc.id),
-                    h('td', { className: 'qa-ellipsis', title: doc.title }, doc.title),
+                    h('td', { className: 'tp-mono' }, doc.id),
+                    h('td', { className: 'tp-ellipsis', title: doc.title }, doc.title),
                     h('td', null, doc.format),
                     h('td', null, h(Badge, { status: doc.status })),
-                    h('td', { className: 'qa-hint' }, nowText(doc.updatedAt)),
+                    h('td', { className: 'tp-hint' }, nowText(doc.updatedAt)),
                   ),
                 ),
               ),
@@ -154,13 +154,13 @@ export function createKnowledgeSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '经验沉淀（' + experienceItems.length + '）'), h('span', { className: 'qa-hint' }, '新增与删除在「经验沉淀」页')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '经验沉淀（' + experienceItems.length + '）'), h('span', { className: 'tp-hint' }, '新增与删除在「经验沉淀」页')),
         experienceItems.length === 0
           ? h(Empty, { text: '还没有经验沉淀：把踩过的坑与可复用的测试做法记一条。' })
           : h(
               'table',
-              { className: 'qa-table' },
+              { className: 'tp-table' },
               h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '标题'), h('th', null, '标签'), h('th', null, '更新时间'))),
               h(
                 'tbody',
@@ -169,10 +169,10 @@ export function createKnowledgeSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', { className: 'qa-mono' }, item.id),
-                    h('td', { className: 'qa-ellipsis', title: item.title }, item.title),
-                    h('td', { className: 'qa-hint' }, item.tags.length > 0 ? item.tags.join(' · ') : '—'),
-                    h('td', { className: 'qa-hint' }, nowText(item.meta.updatedAt)),
+                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', { className: 'tp-ellipsis', title: item.title }, item.title),
+                    h('td', { className: 'tp-hint' }, item.tags.length > 0 ? item.tags.join(' · ') : '—'),
+                    h('td', { className: 'tp-hint' }, nowText(item.meta.updatedAt)),
                   ),
                 ),
               ),
@@ -183,12 +183,12 @@ export function createKnowledgeSection(kit: ClientKit) {
 
   /** 业务分析：按功能模块查看测试点/规则/梳理范围，并可对当前源码版本发起 AI 分析（视频演示页）。 */
   function BusinessAnalysisPage(): JSX.Element {
-    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/qa/api/function-modules'), [])
-    const testpoints = useLoad<{ items: AnalysisTpItem[] }>(() => call('/qa/api/testpoints'), [])
-    const rules = useLoad<{ items: AnalysisRuleItem[] }>(() => call('/qa/api/business-rules'), [])
-    const cases = useLoad<{ items: CaseItem[] }>(() => call('/qa/api/cases'), [])
-    const clarifications = useLoad<{ items: ClarificationItem[] }>(() => call('/qa/api/clarifications'), [])
-    const source = useLoad<SourceOverviewItem>(() => call('/qa/api/source/overview'), [])
+    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const testpoints = useLoad<{ items: AnalysisTpItem[] }>(() => call('/tp/api/testpoints'), [])
+    const rules = useLoad<{ items: AnalysisRuleItem[] }>(() => call('/tp/api/business-rules'), [])
+    const cases = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases'), [])
+    const clarifications = useLoad<{ items: ClarificationItem[] }>(() => call('/tp/api/clarifications'), [])
+    const source = useLoad<SourceOverviewItem>(() => call('/tp/api/source/overview'), [])
     const [selectedId, setSelectedId] = useState('')
     const [tab, setTab] = useState('testpoints')
     const [busy, setBusy] = useState(false)
@@ -210,7 +210,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/qa/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: selected ? '重点分析功能模块：' + selected.name : undefined }) })
+        const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: selected ? '重点分析功能模块：' + selected.name : undefined }) })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -236,11 +236,11 @@ export function createKnowledgeSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: source.error ?? modules.error ?? error ?? aiError }),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '功能模块', value: moduleItems.length, hint: '当前项目的功能模块' }),
         h(StatCard, { label: '测试点', value: testpoints.data?.items.length ?? '—', hint: '已梳理的验证点' }),
         h(StatCard, { label: '业务规则', value: rules.data?.items.length ?? '—', hint: '模块业务规则' }),
@@ -248,49 +248,49 @@ export function createKnowledgeSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, '源码版本'),
           h(
             'div',
-            { className: 'qa-row', style: { gap: 8, alignItems: 'center' } },
-            h('span', { className: 'qa-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.error ? '源码不可用（非 Git 仓库或未登记源码目录）' : source.data ? '暂无可分析的提交' : '读取中…'),
+            { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+            h('span', { className: 'tp-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.error ? '源码不可用（非 Git 仓库或未登记源码目录）' : source.data ? '暂无可分析的提交' : '读取中…'),
             h('button', {
-              className: 'qa-btn qa-btn-primary',
+              className: 'tp-btn tp-btn-primary',
               disabled: busy || !latestCommit,
               title: !latestCommit ? '当前工作区源码不可用或暂无提交，请先在「源码与版本」登记 Git 仓库' : undefined,
               onClick: () => { void analyze() },
             }, busy ? '分析中…' : 'AI 分析此版本'),
             h('button', {
-              className: 'qa-btn',
+              className: 'tp-btn',
               disabled: aiBusy || !latestCommit,
               title: !latestCommit ? '当前工作区源码不可用或暂无提交，请先在「源码与版本」登记 Git 仓库' : undefined,
               onClick: () => { void launchAiSession() },
             }, aiBusy ? '正在新开会话…' : '在会话中分析此版本'),
           ),
         ),
-        aiSessionId ? h('div', { className: 'qa-hint' }, '已新开「测试模式」会话：' + aiSessionId + '，可在左侧会话列表查看进度；写回的是草稿测试点/规则。') : null,
+        aiSessionId ? h('div', { className: 'tp-hint' }, '已新开「测试模式」会话：' + aiSessionId + '，可在左侧会话列表查看进度；写回的是草稿测试点/规则。') : null,
         analysis
           ? h(
               'div',
-              { className: 'qa-analysis-panel' },
-              h('div', { className: 'qa-analysis-title' }, 'AI 变更影响分析'),
-              h('p', { className: 'qa-analysis-summary' }, analysis.summary),
-              h('div', { className: 'qa-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'qa-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'qa-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'qa-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'qa-analysis-foot' }, '分析模型：' + analysis.model + ' · 只读分析，不写数据'),
+              { className: 'tp-analysis-panel' },
+              h('div', { className: 'tp-analysis-title' }, 'AI 变更影响分析'),
+              h('p', { className: 'tp-analysis-summary' }, analysis.summary),
+              h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
+              h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
+              h('div', { className: 'tp-analysis-foot' }, '分析模型：' + analysis.model + ' · 只读分析，不写数据'),
             )
-          : h('div', { className: 'qa-analysis-muted' }, latestCommit ? '点击「AI 分析此版本」，会基于当前分支最近一次提交的 diff 给出变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先在「源码与版本」登记 Git 仓库后再执行变更影响分析。'),
+          : h('div', { className: 'tp-analysis-muted' }, latestCommit ? '点击「AI 分析此版本」，会基于当前分支最近一次提交的 diff 给出变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先在「源码与版本」登记 Git 仓库后再执行变更影响分析。'),
       ),
       h(
         'div',
-        { className: 'qa-analysis-layout' },
+        { className: 'tp-analysis-layout' },
         h(
           'div',
-          { className: 'qa-panel' },
-          h('div', { className: 'qa-panel-head' }, h('h3', null, '功能模块（' + moduleItems.length + '）')),
+          { className: 'tp-panel' },
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '功能模块（' + moduleItems.length + '）')),
           moduleItems.length === 0
             ? h(Empty, { text: '还没有功能模块：先到「功能需求」新建。' })
             : h(
@@ -320,7 +320,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                       },
                     },
                     h('span', { style: { fontSize: 13, fontWeight: active ? 600 : 400 } }, mod.name),
-                    h('span', { className: 'qa-hint', style: { fontSize: 11 } }, mod.id + ' · ' + (testpoints.data?.items ?? []).filter((item) => item.moduleId === mod.id).length + ' 个测试点'),
+                    h('span', { className: 'tp-hint', style: { fontSize: 11 } }, mod.id + ' · ' + (testpoints.data?.items ?? []).filter((item) => item.moduleId === mod.id).length + ' 个测试点'),
                   )
                 }),
               ),
@@ -328,26 +328,26 @@ export function createKnowledgeSection(kit: ClientKit) {
         selected
           ? h(
               'div',
-              { className: 'qa-panel' },
+              { className: 'tp-panel' },
               h(
                 'div',
-                { className: 'qa-panel-head' },
-                h('div', null, h('h3', null, selected.name), h('span', { className: 'qa-hint' }, selected.id + ' · 规则 ' + selected.ruleCount + ' · 用例 ' + selected.caseCount + ' · 待澄清 ' + openClarifications.length)),
+                { className: 'tp-panel-head' },
+                h('div', null, h('h3', null, selected.name), h('span', { className: 'tp-hint' }, selected.id + ' · 规则 ' + selected.ruleCount + ' · 用例 ' + selected.caseCount + ' · 待澄清 ' + openClarifications.length)),
                 h(Badge, { status: selected.status }),
               ),
               h(
                 'div',
-                { className: 'qa-tabs', role: 'tablist', 'aria-label': '业务分析视图', style: { margin: '0 0 8px' } },
-                h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'testpoints', tabIndex: tab === 'testpoints' ? 0 : -1, className: 'qa-tab' + (tab === 'testpoints' ? ' qa-tab-active' : ''), onClick: () => setTab('testpoints') }, '测试点（' + tpItems.length + '）'),
-                h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'rules', tabIndex: tab === 'rules' ? 0 : -1, className: 'qa-tab' + (tab === 'rules' ? ' qa-tab-active' : ''), onClick: () => setTab('rules') }, '规则与证据（' + ruleItems.length + '）'),
-                h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'scope', tabIndex: tab === 'scope' ? 0 : -1, className: 'qa-tab' + (tab === 'scope' ? ' qa-tab-active' : ''), onClick: () => setTab('scope') }, '梳理范围'),
+                { className: 'tp-tabs', role: 'tablist', 'aria-label': '业务分析视图', style: { margin: '0 0 8px' } },
+                h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'testpoints', tabIndex: tab === 'testpoints' ? 0 : -1, className: 'tp-tab' + (tab === 'testpoints' ? ' tp-tab-active' : ''), onClick: () => setTab('testpoints') }, '测试点（' + tpItems.length + '）'),
+                h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'rules', tabIndex: tab === 'rules' ? 0 : -1, className: 'tp-tab' + (tab === 'rules' ? ' tp-tab-active' : ''), onClick: () => setTab('rules') }, '规则与证据（' + ruleItems.length + '）'),
+                h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'scope', tabIndex: tab === 'scope' ? 0 : -1, className: 'tp-tab' + (tab === 'scope' ? ' tp-tab-active' : ''), onClick: () => setTab('scope') }, '梳理范围'),
               ),
               tab === 'testpoints'
                 ? tpItems.length === 0
                   ? h(Empty, { text: '该模块还没有测试点：到「测试点」新建，或用 AI 生成草稿。' })
                   : h(
                       'table',
-                      { className: 'qa-table' },
+                      { className: 'tp-table' },
                       h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '标题'), h('th', null, '分类'), h('th', null, '优先级'), h('th', null, '状态'))),
                       h(
                         'tbody',
@@ -356,8 +356,8 @@ export function createKnowledgeSection(kit: ClientKit) {
                           h(
                             'tr',
                             { key: tp.id },
-                            h('td', { className: 'qa-mono' }, tp.id),
-                            h('td', { className: 'qa-ellipsis', title: tp.title }, tp.title),
+                            h('td', { className: 'tp-mono' }, tp.id),
+                            h('td', { className: 'tp-ellipsis', title: tp.title }, tp.title),
                             h('td', null, CATEGORY_LABEL[tp.category] ?? tp.category),
                             h('td', null, tp.priority),
                             h('td', null, h(Badge, { status: tp.status })),
@@ -371,10 +371,10 @@ export function createKnowledgeSection(kit: ClientKit) {
                   ? h(Empty, { text: '该模块还没有业务规则：到「业务规则」新建。' })
                   : h(
                       'div',
-                      { className: 'qa-stack' },
+                      { className: 'tp-stack' },
                       h(
                         'table',
-                        { className: 'qa-table' },
+                        { className: 'tp-table' },
                         h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '规则'), h('th', null, '状态'), h('th', null, '更新时间'))),
                         h(
                           'tbody',
@@ -383,31 +383,31 @@ export function createKnowledgeSection(kit: ClientKit) {
                             h(
                               'tr',
                               { key: rule.id },
-                              h('td', { className: 'qa-mono' }, rule.id),
-                              h('td', { className: 'qa-ellipsis', title: rule.title }, rule.title),
+                              h('td', { className: 'tp-mono' }, rule.id),
+                              h('td', { className: 'tp-ellipsis', title: rule.title }, rule.title),
                               h('td', null, h(Badge, { status: rule.status })),
-                              h('td', { className: 'qa-hint' }, nowText(rule.updatedAt)),
+                              h('td', { className: 'tp-hint' }, nowText(rule.updatedAt)),
                             ),
                           ),
                         ),
                       ),
                       h(
                         'div',
-                        { className: 'qa-analysis-panel' },
-                        h('div', { className: 'qa-analysis-title' }, '代码证据'),
-                        h('div', { className: 'qa-analysis-muted' }, '当前版本未接入代码索引，暂以「源码与版本」页的最近提交作为版本线索；接入代码检索后再补充逐条规则的文件/行号证据。'),
-                        latestCommit ? h('div', { className: 'qa-mono', style: { fontSize: 12 } }, latestCommit.hash + ' ' + latestCommit.subject) : null,
+                        { className: 'tp-analysis-panel' },
+                        h('div', { className: 'tp-analysis-title' }, '代码证据'),
+                        h('div', { className: 'tp-analysis-muted' }, '当前版本未接入代码索引，暂以「源码与版本」页的最近提交作为版本线索；接入代码检索后再补充逐条规则的文件/行号证据。'),
+                        latestCommit ? h('div', { className: 'tp-mono', style: { fontSize: 12 } }, latestCommit.hash + ' ' + latestCommit.subject) : null,
                       ),
                     )
                 : null,
               tab === 'scope'
                 ? h(
                     'div',
-                    { className: 'qa-stack' },
-                    h('p', { className: 'qa-analysis-summary' }, selected.description ? selected.description : '该模块还没有填写说明。'),
+                    { className: 'tp-stack' },
+                    h('p', { className: 'tp-analysis-summary' }, selected.description ? selected.description : '该模块还没有填写说明。'),
                     h(
                       'dl',
-                      { className: 'qa-kv' },
+                      { className: 'tp-kv' },
                       h(Kv, { label: '模块编号' }, selected.id),
                       h(Kv, { label: '业务规则' }, String(selected.ruleCount)),
                       h(Kv, { label: '测试用例' }, String(selected.caseCount) + '（当前模块 ' + caseCount + '）'),
@@ -418,23 +418,23 @@ export function createKnowledgeSection(kit: ClientKit) {
                     openClarifications.length > 0
                       ? h(
                           'div',
-                          { className: 'qa-analysis-block' },
+                          { className: 'tp-analysis-block' },
                           h('h5', null, '待澄清事项'),
-                          h('ul', { className: 'qa-gap-list' }, openClarifications.map((item) => h('li', { key: item.id }, item.title + (item.detail ? '：' + item.detail : '')))),
+                          h('ul', { className: 'tp-gap-list' }, openClarifications.map((item) => h('li', { key: item.id }, item.title + (item.detail ? '：' + item.detail : '')))),
                         )
-                      : h('div', { className: 'qa-analysis-muted' }, '该模块没有待澄清事项。'),
+                      : h('div', { className: 'tp-analysis-muted' }, '该模块没有待澄清事项。'),
                   )
                 : null,
             )
-          : h('div', { className: 'qa-panel' }, h(Empty, { text: '先在「功能需求」建立功能模块，业务分析会按模块汇总测试点、规则与待澄清。' })),
+          : h('div', { className: 'tp-panel' }, h(Empty, { text: '先在「功能需求」建立功能模块，业务分析会按模块汇总测试点、规则与待澄清。' })),
       ),
     )
   }
 
   /** 变更影响：Git 版本只读信息 + 宿主 LLM 的变更影响分析（不写数据）。 */
   function ChangeImpactPage(): JSX.Element {
-    const source = useLoad<SourceOverviewItem>(() => call('/qa/api/source/overview'), [])
-    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/qa/api/function-modules'), [])
+    const source = useLoad<SourceOverviewItem>(() => call('/tp/api/source/overview'), [])
+    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [hint, setHint] = useState('')
     const [busy, setBusy] = useState(false)
     const [analysis, setAnalysis] = useState<SourceAnalyzeResult | null>(null)
@@ -449,7 +449,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       setConfigBusy(true)
       setConfigMsg('')
       try {
-        const data = (await call('/qa/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: dirDraft.trim() }) })) as { sourceDir?: string }
+        const data = (await call('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: dirDraft.trim() }) })) as { sourceDir?: string }
         setConfigMsg('源码目录已保存：' + (data.sourceDir ?? dirDraft.trim()))
         source.reload()
       } catch (err) {
@@ -462,7 +462,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       setConfigBusy(true)
       setConfigMsg('')
       try {
-        const data = (await call('/qa/api/source/baseline', { method: 'POST' })) as { baseline?: string }
+        const data = (await call('/tp/api/source/baseline', { method: 'POST' })) as { baseline?: string }
         setConfigMsg('已保存当前版本作为分析基线：' + (data.baseline ?? ''))
         source.reload()
       } catch (err) {
@@ -475,7 +475,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/qa/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined }) })
+        const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined }) })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -490,31 +490,31 @@ export function createKnowledgeSection(kit: ClientKit) {
     const latest = commits[0] ?? null
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: source.error ?? modules.error ?? error }),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '版本信息'), h('button', { className: 'qa-btn', disabled: source.loading, onClick: () => source.reload() }, source.loading ? '刷新中…' : '刷新')),
-        h('div', { className: 'qa-row', style: { gap: 8, alignItems: 'center', paddingBottom: 10 } },
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '版本信息'), h('button', { className: 'tp-btn', disabled: source.loading, onClick: () => source.reload() }, source.loading ? '刷新中…' : '刷新')),
+        h('div', { className: 'tp-row', style: { gap: 8, alignItems: 'center', paddingBottom: 10 } },
           h('input', {
-            className: 'qa-input',
+            className: 'tp-input',
             style: { flex: '1 1 320px' },
             value: dirDraft,
             placeholder: '源码目录（留空则使用当前测试工作区路径）',
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),
           }),
-          h('button', { className: 'qa-btn', disabled: configBusy, onClick: () => { void saveSourceDir() } }, configBusy ? '保存中…' : '保存目录'),
-          h('button', { className: 'qa-btn', disabled: configBusy, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
+          h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveSourceDir() } }, configBusy ? '保存中…' : '保存目录'),
+          h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
         ),
-        configMsg ? h('div', { className: 'qa-hint' }, configMsg) : null,
+        configMsg ? h('div', { className: 'tp-hint' }, configMsg) : null,
         source.data
           ? h(
               'div',
-              { className: 'qa-stack' },
+              { className: 'tp-stack' },
               h(
                 'dl',
-                { className: 'qa-kv' },
+                { className: 'tp-kv' },
                 h(Kv, { label: '仓库' }, h('span', { title: source.data.repo }, shortRepoPath(source.data.repo))),
                 h(Kv, { label: '分支' }, source.data.branch),
                 h(Kv, { label: '工作区变更' }, source.data.status.length + ' 个文件'),
@@ -523,48 +523,48 @@ export function createKnowledgeSection(kit: ClientKit) {
               commits.length > 0
                 ? h(
                     'table',
-                    { className: 'qa-table' },
+                    { className: 'tp-table' },
                     h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'))),
-                    h('tbody', null, commits.slice(0, 10).map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'qa-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', { className: 'qa-ellipsis', title: commit.subject }, commit.subject)))),
+                    h('tbody', null, commits.slice(0, 10).map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'tp-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', { className: 'tp-ellipsis', title: commit.subject }, commit.subject)))),
                   )
                 : null,
             )
-          : h('div', { className: 'qa-hint' }, '加载中…'),
+          : h('div', { className: 'tp-hint' }, '加载中…'),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, 'AI 变更影响分析'), h('span', { className: 'qa-hint' }, source.data?.baseline ? '基于基线 ' + source.data.baseline.slice(0, 8) + '..HEAD 的差异只读分析，不写数据' : '尚未保存版本基线，默认分析最近一次提交')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, 'AI 变更影响分析'), h('span', { className: 'tp-hint' }, source.data?.baseline ? '基于基线 ' + source.data.baseline.slice(0, 8) + '..HEAD 的差异只读分析，不写数据' : '尚未保存版本基线，默认分析最近一次提交')),
         h(
           'div',
-          { className: 'qa-row', style: { alignItems: 'flex-end', paddingBottom: 10 } },
+          { className: 'tp-row', style: { alignItems: 'flex-end', paddingBottom: 10 } },
           h(Field, { label: '补充说明（可选）' }, h('input', { value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value), style: { width: '100%', maxWidth: 320, minWidth: 0 } })),
-          h('button', { className: 'qa-btn qa-btn-primary', disabled: busy, onClick: () => { void analyze() } }, busy ? '分析中…' : '分析变更影响'),
+          h('button', { className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void analyze() } }, busy ? '分析中…' : '分析变更影响'),
         ),
         analysis
           ? h(
               'div',
-              { className: 'qa-analysis-panel' },
-              h('p', { className: 'qa-analysis-summary' }, analysis.summary),
-              h('div', { className: 'qa-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'qa-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'qa-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'qa-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'qa-analysis-foot' }, '分析模型：' + analysis.model + ' · 结果只读，不回写用例'),
+              { className: 'tp-analysis-panel' },
+              h('p', { className: 'tp-analysis-summary' }, analysis.summary),
+              h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
+              h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
+              h('div', { className: 'tp-analysis-foot' }, '分析模型：' + analysis.model + ' · 结果只读，不回写用例'),
             )
-          : h('div', { className: 'qa-analysis-muted' }, '尚未分析：点击「分析变更影响」后，这里会列出变更摘要、风险与建议补充的测试。LLM 不可用时请检查宿主的模型配置。'),
+          : h('div', { className: 'tp-analysis-muted' }, '尚未分析：点击「分析变更影响」后，这里会列出变更摘要、风险与建议补充的测试。LLM 不可用时请检查宿主的模型配置。'),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
-        h('div', { className: 'qa-panel-head' }, h('h3', null, '可能受影响的模块（' + affected.length + '）'), h('span', { className: 'qa-hint' }, '按分析文本命中的模块名称/编号派生，仅作回归范围参考')),
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '可能受影响的模块（' + affected.length + '）'), h('span', { className: 'tp-hint' }, '按分析文本命中的模块名称/编号派生，仅作回归范围参考')),
         analysis === null
           ? h(Empty, { text: '完成一次变更分析后，这里会列出分析文本中命中名称或编号的功能模块。' })
           : affected.length === 0
             ? h(Empty, { text: '本次分析文本没有命中已有功能模块；可在分析时补充说明，或先补齐功能模块名称。' })
             : h(
                 'table',
-                { className: 'qa-table' },
+                { className: 'tp-table' },
                 h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '编号'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '状态'))),
-                h('tbody', null, affected.map((mod) => h('tr', { key: mod.id }, h('td', null, mod.name), h('td', { className: 'qa-mono' }, mod.id), h('td', null, mod.ruleCount), h('td', null, mod.caseCount), h('td', null, h(Badge, { status: mod.status }))))),
+                h('tbody', null, affected.map((mod) => h('tr', { key: mod.id }, h('td', null, mod.name), h('td', { className: 'tp-mono' }, mod.id), h('td', null, mod.ruleCount), h('td', null, mod.caseCount), h('td', null, h(Badge, { status: mod.status }))))),
               ),
       ),
     )
@@ -581,11 +581,11 @@ export function createKnowledgeSection(kit: ClientKit) {
 
   /** 回归清单：由未关闭缺陷、最近失败运行、无对应用例的测试点/规则派生（只读，不写库）。 */
   function RegressionPage(): JSX.Element {
-    const testpoints = useLoad<{ items: AnalysisTpItem[] }>(() => call('/qa/api/testpoints'), [])
-    const rules = useLoad<{ items: AnalysisRuleItem[] }>(() => call('/qa/api/business-rules'), [])
-    const runs = useLoad<{ items: RunRecord[] }>(() => call('/qa/api/runs?limit=100'), [])
-    const defects = useLoad<{ items: DefectRecord[] }>(() => call('/qa/api/defects'), [])
-    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/qa/api/function-modules'), [])
+    const testpoints = useLoad<{ items: AnalysisTpItem[] }>(() => call('/tp/api/testpoints'), [])
+    const rules = useLoad<{ items: AnalysisRuleItem[] }>(() => call('/tp/api/business-rules'), [])
+    const runs = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?limit=100'), [])
+    const defects = useLoad<{ items: DefectRecord[] }>(() => call('/tp/api/defects'), [])
+    const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [kindFilter, setKindFilter] = useState('')
     const [moduleFilter, setModuleFilter] = useState('')
     const tpItems = testpoints.data?.items ?? []
@@ -629,11 +629,11 @@ export function createKnowledgeSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: testpoints.error ?? rules.error ?? runs.error ?? (isDefectModuleVisible() ? defects.error : null) ?? modules.error }),
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '回归条目', value: entries.length, hint: '按下列派生规则汇总' }),
         isDefectModuleVisible() ? h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length, hint: '缺陷管理中的 open / 处理中 / 已修复' }) : null,
         h(StatCard, { label: '失败运行', value: runItems.filter((item) => (item.status === 'failed' || item.status === 'error') && Date.parse(item.startedAt) >= cutoff).length, hint: '最近 14 天内的失败或异常运行' }),
@@ -641,31 +641,31 @@ export function createKnowledgeSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
-          h('div', null, h('h3', null, '回归清单（' + filtered.length + '）'), h('span', { className: 'qa-hint' }, isDefectModuleVisible() ? '按缺陷 / 失败运行 / 未覆盖点派生，只读' : '按失败运行 / 未覆盖点派生，只读', h(QaInfoTip, { text: isDefectModuleVisible() ? '派生规则：未关闭缺陷 · 最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' : '派生规则：最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' }))),
+          { className: 'tp-panel-head' },
+          h('div', null, h('h3', null, '回归清单（' + filtered.length + '）'), h('span', { className: 'tp-hint' }, isDefectModuleVisible() ? '按缺陷 / 失败运行 / 未覆盖点派生，只读' : '按失败运行 / 未覆盖点派生，只读', h(InfoTip, { text: isDefectModuleVisible() ? '派生规则：未关闭缺陷 · 最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' : '派生规则：最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' }))),
           h(
             'div',
-            { className: 'qa-row', style: { gap: 8, alignItems: 'center' } },
-            h(QaSelect, { value: kindFilter, 'aria-label': '按类型筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(event.target.value) }, h('option', { value: '' }, '全部类型'), kinds.map((kind) => h('option', { key: kind, value: kind }, kind))),
+            { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+            h(Select, { value: kindFilter, 'aria-label': '按类型筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(event.target.value) }, h('option', { value: '' }, '全部类型'), kinds.map((kind) => h('option', { key: kind, value: kind }, kind))),
             h(
-              QaSelect,
+              Select,
               { value: moduleFilter, 'aria-label': '按模块筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
               h('option', { value: '' }, '全部模块'),
               h('option', { value: 'none' }, '未关联模块'),
               moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, mod.name)),
             ),
-            h('button', { className: 'qa-btn', onClick: () => { testpoints.reload(); rules.reload(); runs.reload(); defects.reload(); modules.reload() } }, '刷新'),
+            h('button', { className: 'tp-btn', onClick: () => { testpoints.reload(); rules.reload(); runs.reload(); defects.reload(); modules.reload() } }, '刷新'),
           ),
         ),
         filtered.length === 0
           ? h(Empty, { text: entries.length === 0 ? (isDefectModuleVisible() ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。' : '当前没有需要回归的条目：最近 14 天没有失败运行，测试点与规则都有用例覆盖。') : '当前筛选条件下没有条目，试试切换类型或模块。' })
           : h(
-              QaTableFrame,
+              TableFrame,
               {
-                className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                 tableId: 'functional-regression',
                 columns: [
                   { label: '类型', width: '10%', compact: true, align: 'center' },
@@ -682,16 +682,16 @@ export function createKnowledgeSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.key },
-                    h('td', { className: 'qa-nowrap' }, h('span', { className: 'qa-pill' }, item.kind)),
-                    h('td', { className: 'qa-mono qa-nowrap' }, item.objectId),
-                    h('td', { className: 'qa-col-title' }, h('div', { className: 'qa-clamp-2', title: item.title }, item.title)),
-                    h('td', { className: 'qa-hint qa-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
-                    h('td', { className: 'qa-hint' }, h('div', { className: 'qa-clamp-2', title: item.reason }, item.reason)),
+                    h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-pill' }, item.kind)),
+                    h('td', { className: 'tp-mono tp-nowrap' }, item.objectId),
+                    h('td', { className: 'tp-col-title' }, h('div', { className: 'tp-clamp-2', title: item.title }, item.title)),
+                    h('td', { className: 'tp-hint tp-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
+                    h('td', { className: 'tp-hint' }, h('div', { className: 'tp-clamp-2', title: item.reason }, item.reason)),
                   ),
                 ),
               ),
             ),
-        h(QaPager, { page: pagedEntries.page, total: filtered.length, onPage: pagedEntries.setPage }),
+        h(Pager, { page: pagedEntries.page, total: filtered.length, onPage: pagedEntries.setPage }),
       ),
     )
   }

@@ -1,10 +1,10 @@
 ---
-name: qa-skill-template
+name: tp-skill-template
 description: 标准测试技能模板（仅作规范参考，不直接触发）。
 whenToUse: 新建或重构测试模式 Skill 时复制本模板。
 version: 1.0.0
 tools:
-  - qa_list_documents
+  - list_documents
 outputSchema:
   type: object
   required:
@@ -56,4 +56,4 @@ entryPoints:
 
 ### 反例（禁止）
 - **输入**：未查重直接批量创建
-- **错误原因**：违反先查后写原则，应先调用 `qa_list_*`。
+- **错误原因**：违反先查后写原则，应先调用 `list_*`。

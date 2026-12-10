@@ -3,8 +3,8 @@
  *
  * 职责：
  * - 打开 testpilot 存储域（storageDomain v22，按工作区隔离 JSON per-record）；
- * - 向 Web GUI 暴露本机 API（/qa/api/*，仅监听 127.0.0.1 + 本机令牌校验），各业务域由 routes/* 承接；
- * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 48 个 qa_* 工具。
+ * - 向 Web GUI 暴露本机 API（/tp/api/*，仅监听 127.0.0.1 + 本机令牌校验），各业务域由 routes/* 承接；
+ * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 48 个 TestPilot 工具。
  *
  * 约束：禁止引入原生 Node 模块；环境与数据库密钥仅以 DSH credentials 引用保存。
  */
@@ -82,7 +82,7 @@ import { joinUrl, substitutePathParams } from "./http-util.js"
 import { runPerf } from "./perf.js"
 import { SENSITIVE_HEADERS, redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
 import { executeScenario } from "./scenario.js"
-import { QA_TOOL_NAMES, registerQaTools } from "./tools.js"
+import { TOOL_NAMES, registerTools } from "./tools.js"
 import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog, type WebSpawnFn } from "./web.js"
 import { cronNext } from "./core/cron.js"
 import { RUN_LEASE_MS, isRunTerminalStatus } from "./core/run-lifecycle.js"
@@ -192,8 +192,8 @@ export function apply(ctx: {
   }
 
   /**
-   * qa_* 工具的工作区归属：AI 会话由测试工作区拉起，SessionHeader.cwd 即工作区目录。
-   * 用 DSH 工作区登记反查 id，再按页面同一套 x-qa-workspace 头透传给本机 API。
+   * TestPilot 工具的工作区归属：AI 会话由测试工作区拉起，SessionHeader.cwd 即工作区目录。
+   * 用 DSH 工作区登记反查 id，再按页面同一套 x-tp-workspace 头透传给本机 API。
    */
   const resolveToolWorkspace = async (exec: unknown): Promise<{ id: string; title?: string } | null> => {
     try {
@@ -304,7 +304,7 @@ export function apply(ctx: {
     label: string
   }): Promise<T> => {
     if (!ctx.llm) throw new HttpError(503, '当前宿主未提供 llm 服务，无法执行 AI 分析')
-    const sessionId = `qa-${randomUUID()}`
+    const sessionId = `tp-${randomUUID()}`
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       const prompt =
         attempt === 1
@@ -1070,13 +1070,13 @@ export function apply(ctx: {
     if (!base) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
     const results: Array<{ scriptId: string; runId: string; status: string }> = []
     for (const scriptId of webScriptIds) {
-      const response = await fetch(`${base}/qa/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
+      const response = await fetch(`${base}/tp/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-qa-token': token,
+          'x-tp-token': token,
           // 套件批量执行同样按套件所属工作区透传，避免内部请求落回默认工作区导致 404。
-          ...(workspaceId ? { 'x-qa-workspace': workspaceId } : {}),
+          ...(workspaceId ? { 'x-tp-workspace': workspaceId } : {}),
         },
         body: JSON.stringify({ environmentId, variables, timeoutMs }),
       })
@@ -1279,8 +1279,8 @@ export function apply(ctx: {
 
   if (ctx.tools) {
     try {
-      disposeTools = registerQaTools(ctx.tools, { token, getOrigin: origin, resolveWorkspace: resolveToolWorkspace })
-      toolNames.push(...QA_TOOL_NAMES)
+      disposeTools = registerTools(ctx.tools, { token, getOrigin: origin, resolveWorkspace: resolveToolWorkspace })
+      toolNames.push(...TOOL_NAMES)
     } catch (error) {
       toolError = error instanceof Error ? error.message : String(error)
     }
@@ -1360,7 +1360,7 @@ export function apply(ctx: {
 
   /**
    * 产物根目录解析优先级：
-   * 1. `QA_ARTIFACTS_DIR` 环境变量（运维级覆盖，最高优先）；
+   * 1. `TP_ARTIFACTS_DIR` 环境变量（运维级覆盖，最高优先）；
    * 2. 系统设置里的「运行产物根目录」；
    * 3. 当前测试工作区根目录下的 `artifacts/`；
    * 4. 无工作区路径时回退旧全局缓存目录，保证功能不中断。
@@ -1409,7 +1409,7 @@ export function apply(ctx: {
   }> => {
     const legacyRoot = legacyArtifactsRoot()
     const workspaceRoot = await workspaceRootOf(workspaceId)
-    const envDir = process.env.QA_ARTIFACTS_DIR?.trim()
+    const envDir = process.env.TP_ARTIFACTS_DIR?.trim()
     if (envDir) return { root: resolve(envDir), source: 'env', legacyRoot, workspaceRoot }
     const config = await readRunsConfig()
     if (config.artifactsDir) {
@@ -1452,7 +1452,7 @@ export function apply(ctx: {
     const base = (await workspaceRootOf(workspaceId)) ?? repoDir()
     const realBase = await realpath(base).catch(() => base)
     const target = isAbsolute(value) ? resolve(value) : resolve(base, value)
-    const outsideHint = `产物目录必须位于当前工作区内（${base}）；要放到工作区外请用 QA_ARTIFACTS_DIR 环境变量`
+    const outsideHint = `产物目录必须位于当前工作区内（${base}）；要放到工作区外请用 TP_ARTIFACTS_DIR 环境变量`
     const ancestor = nearestExistingAncestor(target)
     const realAncestor = await realpath(ancestor).catch(() => ancestor)
     if (!insideWorkspace(target, base) || !insideWorkspace(realAncestor, realBase)) {
@@ -1656,7 +1656,7 @@ export function apply(ctx: {
     const path = url.pathname.replace(/\/+$/, '') || '/'
     const method = req.method ?? 'GET'
 
-    if (path === '/qa/api/health') {
+    if (path === '/tp/api/health') {
       if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
       const storage = !domain
         ? { state: openError ? 'error' : 'opening', error: openError?.message ?? null, tables: {} }
@@ -1709,7 +1709,7 @@ export function apply(ctx: {
       return
     }
 
-    if (path === '/qa/api/bootstrap') {
+    if (path === '/tp/api/bootstrap') {
       if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
       send(res, 200, { ok: true, token })
       return
@@ -1718,11 +1718,11 @@ export function apply(ctx: {
 
     /* ---------- M3：执行证据（截图 / trace）---------- */
 
-    if (path.startsWith('/qa/api/artifacts/')) {
+    if (path.startsWith('/tp/api/artifacts/')) {
       if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
-      const provided = url.searchParams.get('token') ?? String(req.headers['x-qa-token'] ?? '')
+      const provided = url.searchParams.get('token') ?? String(req.headers['x-tp-token'] ?? '')
       if (provided !== token) throw new HttpError(401, '缺少或无效的本机令牌')
-      const rest = path.slice('/qa/api/artifacts/'.length)
+      const rest = path.slice('/tp/api/artifacts/'.length)
       const slash = rest.indexOf('/')
       if (slash <= 0) throw new HttpError(404, '证据文件不存在')
       let file: string | null = null
@@ -1761,9 +1761,9 @@ export function apply(ctx: {
       return
     }
 
-    if (method === 'POST' && path === '/qa/api/artifacts/sanitize-traces') {
+    if (method === 'POST' && path === '/tp/api/artifacts/sanitize-traces') {
       if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
-      const provided = String(req.headers['x-qa-token'] ?? '')
+      const provided = String(req.headers['x-tp-token'] ?? '')
       if (provided !== token) throw new HttpError(401, '缺少或无效的本机令牌')
       await ready
       const requestProject = resolveActiveProjectId(req, url)
@@ -1795,15 +1795,15 @@ export function apply(ctx: {
     }
 
     if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
-    const isRunSse = method === 'GET' && /^\/qa\/api\/runs\/RUN-\d{3,}\/events$/.test(path)
+    const isRunSse = method === 'GET' && /^\/tp\/api\/runs\/RUN-\d{3,}\/events$/.test(path)
     const providedToken = isRunSse
-      ? (url.searchParams.get('token') ?? String(req.headers['x-qa-token'] ?? ''))
-      : String(req.headers['x-qa-token'] ?? '')
+      ? (url.searchParams.get('token') ?? String(req.headers['x-tp-token'] ?? ''))
+      : String(req.headers['x-tp-token'] ?? '')
     if (providedToken !== token) throw new HttpError(401, '缺少或无效的本机令牌')
     await ready
     if (!domain) throw new HttpError(503, `存储域不可用：${openError?.message ?? '未知错误'}`)
 
-    if (path === '/qa/api/maintenance/consistency') {
+    if (path === '/tp/api/maintenance/consistency') {
       if (method === 'GET') {
         send(res, 200, { ok: true, last: lastConsistencyReport })
         return
@@ -1843,14 +1843,14 @@ export function apply(ctx: {
 
     /**
      * #121 & #169：记录本轮 AI 生成结果（按会话累积，覆盖 10 类资产）。
-     * 只有携带 x-qa-session 的调用（即 qa_* 工具）才登记，页面手工新建不产生生成摘要。
+     * 只有携带 x-tp-session 的调用（即 TestPilot 工具）才登记，页面手工新建不产生生成摘要。
      */
     const recordGenerated = async (
       kind: AiGenerationKind,
       ids: string[],
       meta?: { op?: 'create' | 'update'; model?: string; skill?: string; promptVersion?: string },
     ): Promise<void> => {
-      const sessionId = String(req.headers['x-qa-session'] ?? '').trim()
+      const sessionId = String(req.headers['x-tp-session'] ?? '').trim()
       if (!sessionId || ids.length === 0) return
       const at = nowIso()
       const merge = (current: string[]): string[] => Array.from(new Set([...current, ...ids]))
@@ -1904,8 +1904,8 @@ export function apply(ctx: {
           sessionId,
           kind,
           items: ids.map((assetId) => ({ assetType: kind, assetId, op, status: 'draft' as const })),
-          model: meta?.model ?? String(req.headers['x-qa-model'] ?? ''),
-          skill: meta?.skill ?? String(req.headers['x-qa-skill'] ?? ''),
+          model: meta?.model ?? String(req.headers['x-tp-model'] ?? ''),
+          skill: meta?.skill ?? String(req.headers['x-tp-skill'] ?? ''),
           promptVersion: meta?.promptVersion ?? '',
           createdAt: at,
           updatedAt: at,
@@ -2063,144 +2063,144 @@ export function apply(ctx: {
       return { run, outcome: safeOutcome }
     }
 
-    if (method === 'GET' && path === '/qa/api') {
+    if (method === 'GET' && path === '/tp/api') {
       send(res, 200, {
         ok: true,
         routes: [
-          'GET /qa/api/health',
-          'GET|POST /qa/api/maintenance/consistency',
-          'GET /qa/api/bootstrap',
-          'GET /qa/api/overview',
-          'POST /qa/api/ai/chat',
-          'GET /qa/api/source/overview',
-          'PATCH /qa/api/source/config',
-          'POST /qa/api/source/baseline',
-          'POST /qa/api/source/analyze',
-          'GET|POST /qa/api/experiences',
-          'GET|PATCH|DELETE /qa/api/experiences/:id',
-          'GET /qa/api/coverage/requirements',
-          'GET /qa/api/audit',
-          'POST /qa/api/environments/import',
-          'POST /qa/api/environments/:id/rotate-secret',
-          'GET|POST /qa/api/projects',
-          'GET|PUT /qa/api/workspace-registry',
-          'GET|POST /qa/api/docs',
-          'POST /qa/api/docs/import',
-          'POST /qa/api/docs/:id/normalize',
-          'POST /qa/api/docs/:id/normalize/confirm',
-          'GET|PATCH|DELETE /qa/api/docs/:id',
-          'GET|POST /qa/api/testpoints',
-          'PATCH /qa/api/testpoints/:id',
-          'GET|POST /qa/api/cases',
-          'PATCH|DELETE /qa/api/cases/:id',
-          'GET|POST /qa/api/function-modules',
-          'PATCH /qa/api/function-modules/:id',
-          'GET|POST /qa/api/business-rules',
-          'PATCH /qa/api/business-rules/:id',
-          'GET|PATCH /qa/api/settings',
-          'GET|POST /qa/api/interfaces',
-          'POST /qa/api/uploads',
-          'POST /qa/api/interfaces/import',
-          'GET|PATCH|DELETE /qa/api/interfaces/:id',
-          'GET /qa/api/dependencies',
-          'POST /qa/api/dependencies/mappings',
-          'DELETE /qa/api/dependencies/mappings/:id',
-          'PATCH /qa/api/testpoints/bulk',
-          'PATCH /qa/api/cases/bulk',
-          'POST /qa/api/cases/restore',
-          'GET|POST /qa/api/case-specs',
-          'GET|PATCH /qa/api/case-specs/:id',
-          'POST /qa/api/case-specs/:id/confirm',
-          'POST /qa/api/case-specs/parse',
-          'POST /qa/api/case-specs/:id/regenerate',
-          'GET /qa/api/case-spec-suggestions',
-          'POST /qa/api/case-spec-suggestions/apply',
-          'POST /qa/api/case-spec-suggestions/:id/retry',
-          'POST /qa/api/newman/import',
-          'GET|POST /qa/api/environments',
-          'PATCH /qa/api/environments/:id',
-          'POST /qa/api/execute',
-          'POST /qa/api/execute/data-driven',
-          'GET|POST /qa/api/scenarios',
-          'GET|PATCH /qa/api/scenarios/:id',
-          'POST /qa/api/scenarios/:id/execute',
-          'GET /qa/api/runs',
-          'POST /qa/api/runs/batch-delete',
-          'GET /qa/api/reports/summary?days=&format=md|json|html',
-          'GET|DELETE /qa/api/runs/:id',
-          'GET /qa/api/runs/:id/report?format=md|json|html|pdf',
-          'POST /qa/api/runs/:id/analyze',
-          'POST /qa/api/runs/:id/cancel',
-          'GET|POST /qa/api/fixtures',
-          'PATCH /qa/api/fixtures/:id',
-          'DELETE /qa/api/fixtures/:id',
-          'GET|POST /qa/api/suites',
-          'PATCH|DELETE /qa/api/suites/:id',
-          'POST /qa/api/suites/:id/run',
-          'GET|POST /qa/api/plans',
-          'PATCH|DELETE /qa/api/plans/:id',
-          'POST /qa/api/plans/:id/run',
-          'GET|POST /qa/api/clarifications',
-          'PATCH /qa/api/clarifications/:id',
-          'GET|POST /qa/api/defects',
-          'GET /qa/api/defects/export',
-          'GET /qa/api/assets/export',
-          'PATCH|DELETE /qa/api/defects/:id',
-          'GET|POST /qa/api/webscripts',
-          'GET|PATCH /qa/api/webscripts/:id',
-          'POST /qa/api/webscripts/:id/execute',
-          'GET /qa/api/artifacts/:runId/*',
-          'GET|POST /qa/api/db/connections',
-          'POST /qa/api/db/connections/test',
-          'DELETE /qa/api/db/connections/:id',
-          'GET /qa/api/db/connections/:id/tables',
-          'GET /qa/api/db/connections/:id/tables/:table',
-          'POST /qa/api/db/query',
-          'GET|POST /qa/api/sqlsnippets',
-          'GET|PATCH|DELETE /qa/api/sqlsnippets/:id',
-          'GET|POST /qa/api/weflows',
-          'GET|PATCH|DELETE /qa/api/weflows/:id',
-          'GET|POST /qa/api/perf/scenarios',
-          'GET|PATCH|DELETE /qa/api/perf/scenarios/:id',
-          'POST /qa/api/perf/scenarios/:id/run',
-          'GET|POST /qa/api/perf/datasets',
-          'GET|PATCH|DELETE /qa/api/perf/datasets/:id',
-          'GET|POST /qa/api/perf/plans',
-          'GET|PATCH|DELETE /qa/api/perf/plans/:id',
-          'POST /qa/api/perf/plans/:id/run',
-          'GET|POST /qa/api/perf/collectors',
-          'GET|PATCH|DELETE /qa/api/perf/collectors/:id',
-          'POST /qa/api/perf/collectors/:id/query',
-          'POST /qa/api/perf/collectors/:id/test',
-          'GET|POST /qa/api/devices',
-          'GET /qa/api/devices/detect',
-          'GET|PATCH|DELETE /qa/api/devices/:id',
-          'GET /qa/api/android/toolchain',
-          'POST /qa/api/android/toolchain/preferences',
-          'POST /qa/api/android/sdk/bootstrap',
-          'GET /qa/api/android/images',
-          'POST /qa/api/android/images/:id/install',
-          'DELETE /qa/api/android/images/:id',
-          'GET|POST /qa/api/android/avds',
-          'PATCH|DELETE /qa/api/android/avds/:name',
-          'POST /qa/api/android/avds/:name/default',
-          'POST /qa/api/android/avds/:name/start',
-          'POST /qa/api/android/avds/:name/stop',
-          'GET /qa/api/android/sessions',
-          'GET /qa/api/android/sessions/:name/log',
-          'GET /qa/api/android/screen',
-          'POST /qa/api/android/input',
-          'POST /qa/api/android/screenshot',
-          'POST /qa/api/android/apps/install',
-          'POST /qa/api/android/apps/uninstall',
-          'GET /qa/api/android/device-profiles',
-          'GET /qa/api/android/jobs/:id',
-          'POST /qa/api/android/jobs/:id/cancel',
-          'GET|POST /qa/api/appscripts',
-          'GET|PATCH|DELETE /qa/api/appscripts/:id',
-          'GET|POST /qa/api/appflows',
-          'GET|PATCH|DELETE /qa/api/appflows/:id',
-          'POST /qa/api/smoke',
+          'GET /tp/api/health',
+          'GET|POST /tp/api/maintenance/consistency',
+          'GET /tp/api/bootstrap',
+          'GET /tp/api/overview',
+          'POST /tp/api/ai/chat',
+          'GET /tp/api/source/overview',
+          'PATCH /tp/api/source/config',
+          'POST /tp/api/source/baseline',
+          'POST /tp/api/source/analyze',
+          'GET|POST /tp/api/experiences',
+          'GET|PATCH|DELETE /tp/api/experiences/:id',
+          'GET /tp/api/coverage/requirements',
+          'GET /tp/api/audit',
+          'POST /tp/api/environments/import',
+          'POST /tp/api/environments/:id/rotate-secret',
+          'GET|POST /tp/api/projects',
+          'GET|PUT /tp/api/workspace-registry',
+          'GET|POST /tp/api/docs',
+          'POST /tp/api/docs/import',
+          'POST /tp/api/docs/:id/normalize',
+          'POST /tp/api/docs/:id/normalize/confirm',
+          'GET|PATCH|DELETE /tp/api/docs/:id',
+          'GET|POST /tp/api/testpoints',
+          'PATCH /tp/api/testpoints/:id',
+          'GET|POST /tp/api/cases',
+          'PATCH|DELETE /tp/api/cases/:id',
+          'GET|POST /tp/api/function-modules',
+          'PATCH /tp/api/function-modules/:id',
+          'GET|POST /tp/api/business-rules',
+          'PATCH /tp/api/business-rules/:id',
+          'GET|PATCH /tp/api/settings',
+          'GET|POST /tp/api/interfaces',
+          'POST /tp/api/uploads',
+          'POST /tp/api/interfaces/import',
+          'GET|PATCH|DELETE /tp/api/interfaces/:id',
+          'GET /tp/api/dependencies',
+          'POST /tp/api/dependencies/mappings',
+          'DELETE /tp/api/dependencies/mappings/:id',
+          'PATCH /tp/api/testpoints/bulk',
+          'PATCH /tp/api/cases/bulk',
+          'POST /tp/api/cases/restore',
+          'GET|POST /tp/api/case-specs',
+          'GET|PATCH /tp/api/case-specs/:id',
+          'POST /tp/api/case-specs/:id/confirm',
+          'POST /tp/api/case-specs/parse',
+          'POST /tp/api/case-specs/:id/regenerate',
+          'GET /tp/api/case-spec-suggestions',
+          'POST /tp/api/case-spec-suggestions/apply',
+          'POST /tp/api/case-spec-suggestions/:id/retry',
+          'POST /tp/api/newman/import',
+          'GET|POST /tp/api/environments',
+          'PATCH /tp/api/environments/:id',
+          'POST /tp/api/execute',
+          'POST /tp/api/execute/data-driven',
+          'GET|POST /tp/api/scenarios',
+          'GET|PATCH /tp/api/scenarios/:id',
+          'POST /tp/api/scenarios/:id/execute',
+          'GET /tp/api/runs',
+          'POST /tp/api/runs/batch-delete',
+          'GET /tp/api/reports/summary?days=&format=md|json|html',
+          'GET|DELETE /tp/api/runs/:id',
+          'GET /tp/api/runs/:id/report?format=md|json|html|pdf',
+          'POST /tp/api/runs/:id/analyze',
+          'POST /tp/api/runs/:id/cancel',
+          'GET|POST /tp/api/fixtures',
+          'PATCH /tp/api/fixtures/:id',
+          'DELETE /tp/api/fixtures/:id',
+          'GET|POST /tp/api/suites',
+          'PATCH|DELETE /tp/api/suites/:id',
+          'POST /tp/api/suites/:id/run',
+          'GET|POST /tp/api/plans',
+          'PATCH|DELETE /tp/api/plans/:id',
+          'POST /tp/api/plans/:id/run',
+          'GET|POST /tp/api/clarifications',
+          'PATCH /tp/api/clarifications/:id',
+          'GET|POST /tp/api/defects',
+          'GET /tp/api/defects/export',
+          'GET /tp/api/assets/export',
+          'PATCH|DELETE /tp/api/defects/:id',
+          'GET|POST /tp/api/webscripts',
+          'GET|PATCH /tp/api/webscripts/:id',
+          'POST /tp/api/webscripts/:id/execute',
+          'GET /tp/api/artifacts/:runId/*',
+          'GET|POST /tp/api/db/connections',
+          'POST /tp/api/db/connections/test',
+          'DELETE /tp/api/db/connections/:id',
+          'GET /tp/api/db/connections/:id/tables',
+          'GET /tp/api/db/connections/:id/tables/:table',
+          'POST /tp/api/db/query',
+          'GET|POST /tp/api/sqlsnippets',
+          'GET|PATCH|DELETE /tp/api/sqlsnippets/:id',
+          'GET|POST /tp/api/weflows',
+          'GET|PATCH|DELETE /tp/api/weflows/:id',
+          'GET|POST /tp/api/perf/scenarios',
+          'GET|PATCH|DELETE /tp/api/perf/scenarios/:id',
+          'POST /tp/api/perf/scenarios/:id/run',
+          'GET|POST /tp/api/perf/datasets',
+          'GET|PATCH|DELETE /tp/api/perf/datasets/:id',
+          'GET|POST /tp/api/perf/plans',
+          'GET|PATCH|DELETE /tp/api/perf/plans/:id',
+          'POST /tp/api/perf/plans/:id/run',
+          'GET|POST /tp/api/perf/collectors',
+          'GET|PATCH|DELETE /tp/api/perf/collectors/:id',
+          'POST /tp/api/perf/collectors/:id/query',
+          'POST /tp/api/perf/collectors/:id/test',
+          'GET|POST /tp/api/devices',
+          'GET /tp/api/devices/detect',
+          'GET|PATCH|DELETE /tp/api/devices/:id',
+          'GET /tp/api/android/toolchain',
+          'POST /tp/api/android/toolchain/preferences',
+          'POST /tp/api/android/sdk/bootstrap',
+          'GET /tp/api/android/images',
+          'POST /tp/api/android/images/:id/install',
+          'DELETE /tp/api/android/images/:id',
+          'GET|POST /tp/api/android/avds',
+          'PATCH|DELETE /tp/api/android/avds/:name',
+          'POST /tp/api/android/avds/:name/default',
+          'POST /tp/api/android/avds/:name/start',
+          'POST /tp/api/android/avds/:name/stop',
+          'GET /tp/api/android/sessions',
+          'GET /tp/api/android/sessions/:name/log',
+          'GET /tp/api/android/screen',
+          'POST /tp/api/android/input',
+          'POST /tp/api/android/screenshot',
+          'POST /tp/api/android/apps/install',
+          'POST /tp/api/android/apps/uninstall',
+          'GET /tp/api/android/device-profiles',
+          'GET /tp/api/android/jobs/:id',
+          'POST /tp/api/android/jobs/:id/cancel',
+          'GET|POST /tp/api/appscripts',
+          'GET|PATCH|DELETE /tp/api/appscripts/:id',
+          'GET|POST /tp/api/appflows',
+          'GET|PATCH|DELETE /tp/api/appflows/:id',
+          'POST /tp/api/smoke',
         ],
       })
       return
@@ -2319,7 +2319,7 @@ export function apply(ctx: {
 
   const dispose = ctx.webServer.register({
     kind: 'prefix',
-    path: '/qa/api',
+    path: '/tp/api',
     handler: async (req: IncomingMessage, res: ServerResponse) => {
       try {
         await ready

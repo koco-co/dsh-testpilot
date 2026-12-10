@@ -372,7 +372,7 @@ function sdkRootCandidates(configuredRoot: string | null): Array<{ root: string;
     if (list.some((item) => item.root === absolute)) return
     list.push({ root: absolute, source, managed })
   }
-  push(process.env.QA_ANDROID_SDK_ROOT, 'QA_ANDROID_SDK_ROOT')
+  push(process.env.TP_ANDROID_SDK_ROOT, 'TP_ANDROID_SDK_ROOT')
   push(process.env.ANDROID_HOME, 'ANDROID_HOME')
   push(process.env.ANDROID_SDK_ROOT, 'ANDROID_SDK_ROOT')
   if (configuredRoot && isAbsolute(configuredRoot)) push(configuredRoot, '插件设置', resolvePath(configuredRoot) === ANDROID_MANAGED_SDK_ROOT)

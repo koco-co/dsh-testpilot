@@ -26,16 +26,16 @@ export function createDbModule(kit: ClientKit) {
     useLoad,
     usePageAction,
     requestPageAction,
-    qaConfirm,
+    confirmDialog,
     nowText,
     formatDate,
-    QaButton,
-    QaSelect,
-    QaModal,
-    QaInfoTip,
-    QaNavButton,
-    QaRowActions,
-    QaTableFrame,
+    Button,
+    Select,
+    Modal,
+    InfoTip,
+    NavButton,
+    RowActions,
+    TableFrame,
     PageHead,
     ErrorBanner,
     Drawer,
@@ -48,8 +48,8 @@ export function createDbModule(kit: ClientKit) {
   const { DbQueryPage } = createDbQueryPage(kit)
 
   function DbSharedSqlPage(): JSX.Element {
-    const snippets = useLoad<SqlSnippetListData>(() => call('/qa/api/sqlsnippets'), [])
-    const connections = useLoad<{ items: DbConnectionItem[] }>(() => call('/qa/api/db/connections'), [])
+    const snippets = useLoad<SqlSnippetListData>(() => call('/tp/api/sqlsnippets'), [])
+    const connections = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
     const [query, setQuery] = useState('')
     const [filterConnection, setFilterConnection] = useState('')
     const [draft, setDraft] = useState<{ name: string; description: string; connectionId: string; sql: string }>({
@@ -114,8 +114,8 @@ export function createDbModule(kit: ClientKit) {
           connectionId: draft.connectionId || null,
           sql: draft.sql.trim(),
         })
-        if (editingId) await call(`/qa/api/sqlsnippets/${editingId}`, { method: 'PATCH', body })
-        else await call('/qa/api/sqlsnippets', { method: 'POST', body })
+        if (editingId) await call(`/tp/api/sqlsnippets/${editingId}`, { method: 'PATCH', body })
+        else await call('/tp/api/sqlsnippets', { method: 'POST', body })
         setEditorOpen(false)
         setNotice(editingId ? '已保存修改' : '已新建公共 SQL')
         snippets.reload()
@@ -127,10 +127,10 @@ export function createDbModule(kit: ClientKit) {
     }
 
     async function remove(item: SqlSnippetItem): Promise<void> {
-      if (!(await qaConfirm(`删除公共 SQL「${item.name}」？该操作不可撤销。`, { title: '删除公共 SQL' }))) return
+      if (!(await confirmDialog(`删除公共 SQL「${item.name}」？该操作不可撤销。`, { title: '删除公共 SQL' }))) return
       setError(null)
       try {
-        await call(`/qa/api/sqlsnippets/${item.id}`, { method: 'DELETE' })
+        await call(`/tp/api/sqlsnippets/${item.id}`, { method: 'DELETE' })
         setNotice(`已删除 ${item.id}`)
         snippets.reload()
       } catch (err) {
@@ -148,22 +148,22 @@ export function createDbModule(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(PageHead, {
         title: '公共 SQL',
         subtitle: '保存常用只读 SQL 模板；可绑定数据库连接，一键在「SQL 查询」页带参运行。',
         actions: h(
           React.Fragment,
           null,
-          h(QaButton, { size: 'sm', onClick: () => { snippets.reload(); connections.reload() } }, '刷新'),
-          h(QaButton, { size: 'sm', variant: 'primary', onClick: openCreate }, '新建 SQL'),
+          h(Button, { size: 'sm', onClick: () => { snippets.reload(); connections.reload() } }, '刷新'),
+          h(Button, { size: 'sm', variant: 'primary', onClick: openCreate }, '新建 SQL'),
         ),
       }),
       h(ErrorBanner, { error: snippets.error ?? connections.error ?? error }),
-      notice ? h('div', { className: 'qa-hint' }, notice) : null,
+      notice ? h('div', { className: 'tp-hint' }, notice) : null,
       h(
         'div',
-        { className: 'qa-kpis' },
+        { className: 'tp-kpis' },
         h(StatCard, { label: '模板总数', value: counts.total, hint: '公共 SQL 模板' }),
         h(StatCard, { label: '已绑定连接', value: counts.withConnection, hint: '可直接一键运行' }),
         h(StatCard, { label: '含绑定参数', value: counts.withParams, hint: 'SQL 内含 {{变量}}' }),
@@ -175,25 +175,25 @@ export function createDbModule(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `公共 SQL（${visible.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-row' },
+            { className: 'tp-row' },
             h('input', {
-              className: 'qa-input',
+              className: 'tp-input',
               placeholder: '搜索名称、描述或 SQL',
               value: query,
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
               style: { width: 240 },
             }),
             h(
-              QaSelect,
+              Select,
               {
-                className: 'qa-input',
+                className: 'tp-input',
                 value: filterConnection,
                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFilterConnection(event.target.value),
                 'aria-label': '按数据库连接筛选',
@@ -212,13 +212,13 @@ export function createDbModule(kit: ClientKit) {
                   : '换一个关键词或筛选条件。',
               action:
                 items.length === 0
-                  ? h(QaButton, { variant: 'primary', onClick: openCreate }, '新建公共 SQL')
-                  : h(QaButton, { onClick: () => { setQuery(''); setFilterConnection('') } }, '清空筛选'),
+                  ? h(Button, { variant: 'primary', onClick: openCreate }, '新建公共 SQL')
+                  : h(Button, { onClick: () => { setQuery(''); setFilterConnection('') } }, '清空筛选'),
             })
           : h(
-              QaTableFrame,
+              TableFrame,
               {
-                className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                 tableId: 'db-shared-sql',
                 columns: [
                   { label: '编号', width: '11%', compact: true },
@@ -238,26 +238,26 @@ export function createDbModule(kit: ClientKit) {
                   return h(
                     'tr',
                     { key: item.id },
-                    h('td', { className: 'qa-nowrap qa-mono' }, item.id),
+                    h('td', { className: 'tp-nowrap tp-mono' }, item.id),
                     h(
                       'td',
-                      { className: 'qa-col-title' },
-                      h('div', { className: 'qa-ellipsis', title: item.name }, item.name),
-                      h('div', { className: 'qa-hint qa-ellipsis', title: item.sql }, item.description || item.sql.slice(0, 90)),
+                      { className: 'tp-col-title' },
+                      h('div', { className: 'tp-ellipsis', title: item.name }, item.name),
+                      h('div', { className: 'tp-hint tp-ellipsis', title: item.sql }, item.description || item.sql.slice(0, 90)),
                     ),
-                    h('td', { className: 'qa-nowrap qa-ellipsis' }, connection ? `${connection.id} · ${connection.name}` : h('span', { className: 'qa-hint' }, '未绑定')),
+                    h('td', { className: 'tp-nowrap tp-ellipsis' }, connection ? `${connection.id} · ${connection.name}` : h('span', { className: 'tp-hint' }, '未绑定')),
                     h(
                       'td',
                       null,
                       paramNames.length === 0
-                        ? h('span', { className: 'qa-hint' }, '—')
-                        : paramNames.map((name) => h('span', { key: name, className: 'qa-tag' }, `{{${name}}}`)),
+                        ? h('span', { className: 'tp-hint' }, '—')
+                        : paramNames.map((name) => h('span', { key: name, className: 'tp-tag' }, `{{${name}}}`)),
                     ),
-                    h('td', { className: 'qa-nowrap qa-hint' }, nowText(item.meta.updatedAt)),
+                    h('td', { className: 'tp-nowrap tp-hint' }, nowText(item.meta.updatedAt)),
                     h(
                       'td',
-                      { className: 'qa-table-actions' },
-                      h(QaRowActions, {
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
                         direct: [
                           { label: '运行', onClick: () => run(item), title: item.connectionId ? '在 SQL 查询页带参运行' : '先编辑并绑定数据库连接' },
                           { label: '编辑', onClick: () => openEdit(item) },
@@ -274,7 +274,7 @@ export function createDbModule(kit: ClientKit) {
       ),
       editorOpen
         ? h(
-            QaModal,
+            Modal,
             {
               title: editingId ? `编辑公共 SQL · ${editingId}` : '新建公共 SQL',
               description: '公共 SQL 只保存只读模板；执行仍走「SQL 查询」页的单条只读校验。',
@@ -282,9 +282,9 @@ export function createDbModule(kit: ClientKit) {
               footer: h(
                 React.Fragment,
                 null,
-                h(QaButton, { onClick: () => setEditorOpen(false) }, '取消'),
+                h(Button, { onClick: () => setEditorOpen(false) }, '取消'),
                 h(
-                  QaButton,
+                  Button,
                   {
                     variant: 'primary',
                     disabled: busy || draft.name.trim() === '' || draft.sql.trim() === '',
@@ -296,15 +296,15 @@ export function createDbModule(kit: ClientKit) {
             },
             h(
               'div',
-              { className: 'qa-form' },
+              { className: 'tp-form' },
               h(Field, { label: '名称' }, h('input', {
-                className: 'qa-input',
+                className: 'tp-input',
                 value: draft.name,
                 placeholder: '例如：近 7 天订单数',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, name: event.target.value }),
               })),
-              h(Field, { label: '适用数据库连接（可选）' }, h(QaSelect, {
-                className: 'qa-input',
+              h(Field, { label: '适用数据库连接（可选）' }, h(Select, {
+                className: 'tp-input',
                 value: draft.connectionId,
                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDraft({ ...draft, connectionId: event.target.value }),
               },
@@ -312,7 +312,7 @@ export function createDbModule(kit: ClientKit) {
                 connectionItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
               )),
               h(Field, { label: '说明（可选）' }, h('input', {
-                className: 'qa-input',
+                className: 'tp-input',
                 value: draft.description,
                 placeholder: '这个 SQL 用来验证什么？',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, description: event.target.value }),
@@ -323,7 +323,7 @@ export function createDbModule(kit: ClientKit) {
                 placeholder: "SELECT COUNT(*) AS total FROM orders WHERE created_at >= '{{since}}'",
                 onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDraft({ ...draft, sql: event.target.value }),
               })),
-              h('div', { className: 'qa-hint' }, "绑定参数用 {{name}} 占位；字符串参数请写在单引号里（如 '{{since}}'），运行时在 SQL 查询页填写 JSON 参数。"),
+              h('div', { className: 'tp-hint' }, "绑定参数用 {{name}} 占位；字符串参数请写在单引号里（如 '{{since}}'），运行时在 SQL 查询页填写 JSON 参数。"),
             ),
           )
         : null,
@@ -331,8 +331,8 @@ export function createDbModule(kit: ClientKit) {
   }
 
   function DbConnectionsPage(): JSX.Element {
-    const list = useLoad<{ items: DbConnectionItem[] }>(() => call('/qa/api/db/connections'), [])
-    const envs = useLoad<{ items: DbEnvItem[] }>(() => call('/qa/api/environments'), [])
+    const list = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
+    const envs = useLoad<{ items: DbEnvItem[] }>(() => call('/tp/api/environments'), [])
     const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [kind, setKind] = useState<'postgresql' | 'mysql' | 'sqlite'>('mysql')
@@ -452,7 +452,7 @@ export function createDbModule(kit: ClientKit) {
       setBusy(true)
       setTestState(null)
       try {
-        const result = (await call('/qa/api/db/connections/test', {
+        const result = (await call('/tp/api/db/connections/test', {
           method: 'POST',
           body: JSON.stringify({ ...buildPayload(), ...(editingId ? { connectionId: editingId } : {}) }),
         })) as { path?: string; count: number; schemaName?: string }
@@ -473,10 +473,10 @@ export function createDbModule(kit: ClientKit) {
       setMessage(null)
       try {
         if (modalMode === 'edit' && editingId) {
-          await call(`/qa/api/db/connections/${editingId}`, { method: 'PATCH', body: JSON.stringify(buildPayload()) })
+          await call(`/tp/api/db/connections/${editingId}`, { method: 'PATCH', body: JSON.stringify(buildPayload()) })
           setMessage(`数据库连接「${name.trim()}」已更新`)
         } else {
-          await call('/qa/api/db/connections', { method: 'POST', body: JSON.stringify(buildPayload()) })
+          await call('/tp/api/db/connections', { method: 'POST', body: JSON.stringify(buildPayload()) })
           setMessage(`数据库连接「${name.trim()}」已保存`)
         }
         setModalMode(null)
@@ -491,10 +491,10 @@ export function createDbModule(kit: ClientKit) {
     }
 
     const remove = async (item: DbConnectionItem): Promise<void> => {
-      const ok = await qaConfirm(`确定删除数据库连接「${item.name}」吗？删除后关联的凭据也会同步清理。`, { title: '删除数据库连接' })
+      const ok = await confirmDialog(`确定删除数据库连接「${item.name}」吗？删除后关联的凭据也会同步清理。`, { title: '删除数据库连接' })
       if (!ok) return
       try {
-        await call('/qa/api/db/connections/' + item.id, { method: 'DELETE' })
+        await call('/tp/api/db/connections/' + item.id, { method: 'DELETE' })
         setMessage(`已删除连接「${item.name}」`)
         list.reload()
       } catch (err) {
@@ -511,26 +511,26 @@ export function createDbModule(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: error ?? list.error }),
-      message ? h('div', { className: 'qa-success' }, message) : null,
+      message ? h('div', { className: 'tp-success' }, message) : null,
       h(
         'div',
-        { className: 'qa-toolbar' },
+        { className: 'tp-toolbar' },
         h(
           'div',
-          { className: 'qa-toolbar-info' },
+          { className: 'tp-toolbar-info' },
           h('input', {
-            className: 'qa-input',
+            className: 'tp-input',
             placeholder: '搜索连接别名、主机或库名',
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             style: { width: 260 },
           }),
           h(
-            QaSelect,
+            Select,
             {
-              className: 'qa-select',
+              className: 'tp-select',
               value: kindFilter,
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(event.target.value),
               'aria-label': '按数据库类型筛选',
@@ -542,9 +542,9 @@ export function createDbModule(kit: ClientKit) {
           ),
           envItems.length > 0
             ? h(
-                QaSelect,
+                Select,
                 {
-                  className: 'qa-select',
+                  className: 'tp-select',
                   value: envFilter,
                   onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvFilter(event.target.value),
                   'aria-label': '按测试环境筛选',
@@ -556,19 +556,19 @@ export function createDbModule(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'qa-toolbar-actions' },
-          h(QaButton, { onClick: () => list.reload() }, '刷新'),
-          h(QaButton, { variant: 'primary', onClick: openCreate }, '新建连接'),
+          { className: 'tp-toolbar-actions' },
+          h(Button, { onClick: () => list.reload() }, '刷新'),
+          h(Button, { variant: 'primary', onClick: openCreate }, '新建连接'),
         ),
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
-          h('h3', null, '连接列表', h(QaInfoTip, { text: '按测试环境管理项目的逻辑库，支持 PostgreSQL、MySQL 与 SQLite 只读访问；远程密码仅存 DSH 凭据。' })),
-          h('span', { className: 'qa-hint' }, `${items.length} 个连接`),
+          { className: 'tp-panel-head' },
+          h('h3', null, '连接列表', h(InfoTip, { text: '按测试环境管理项目的逻辑库，支持 PostgreSQL、MySQL 与 SQLite 只读访问；远程密码仅存 DSH 凭据。' })),
+          h('span', { className: 'tp-hint' }, `${items.length} 个连接`),
         ),
         list.loading
           ? h(Empty, { text: '加载中…' })
@@ -578,9 +578,9 @@ export function createDbModule(kit: ClientKit) {
                 hint: allItems.length === 0 ? '点击右上角「新建连接」，按测试环境配置 MySQL / PostgreSQL / SQLite 连接。' : '换个关键词或清除类型筛选试试。',
               })
             : h(
-                QaTableFrame,
+                TableFrame,
                 {
-                  className: 'qa-table qa-table-fixed qa-table-cols-fixed',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                   tableId: 'db-connections',
                   columns: [
                     { label: '连接别名', width: '24%' },
@@ -598,15 +598,15 @@ export function createDbModule(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', { className: 'qa-col-title' }, h('strong', { className: 'qa-ellipsis', style: { display: 'block' }, title: item.name }, item.name), h('div', { className: 'qa-mono', style: { fontSize: 11 } }, item.id)),
-                      h('td', { className: 'qa-nowrap' }, h('span', { className: 'qa-badge qa-badge-confirmed' }, kindLabel(item.kind))),
-                      h('td', { className: 'qa-ellipsis' }, item.environmentId ? envNameMap.get(item.environmentId) ?? item.environmentId : '默认环境'),
-                      h('td', { className: 'qa-mono qa-ellipsis', title: connectionSummary(item) }, connectionSummary(item)),
-                      h('td', { className: 'qa-ellipsis' }, item.note || '—'),
+                      h('td', { className: 'tp-col-title' }, h('strong', { className: 'tp-ellipsis', style: { display: 'block' }, title: item.name }, item.name), h('div', { className: 'tp-mono', style: { fontSize: 11 } }, item.id)),
+                      h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge tp-badge-confirmed' }, kindLabel(item.kind))),
+                      h('td', { className: 'tp-ellipsis' }, item.environmentId ? envNameMap.get(item.environmentId) ?? item.environmentId : '默认环境'),
+                      h('td', { className: 'tp-mono tp-ellipsis', title: connectionSummary(item) }, connectionSummary(item)),
+                      h('td', { className: 'tp-ellipsis' }, item.note || '—'),
                       h(
                         'td',
-                        { className: 'qa-table-actions' },
-                        h(QaRowActions, {
+                        { className: 'tp-table-actions' },
+                        h(RowActions, {
                           direct: [
                             { label: '表结构', onClick: () => requestPageAction('db', 'schema', 'db:open-schema', { connectionId: item.id }) },
                             { label: '编辑', onClick: () => openEdit(item) },
@@ -621,7 +621,7 @@ export function createDbModule(kit: ClientKit) {
       ),
       modalMode
         ? h(
-            QaModal,
+            Modal,
             {
               title: modalMode === 'edit' ? '编辑数据库连接' : '新建数据库连接',
               description: `${activeEnvLabel} · 远程密码安全存于 DSH 凭据，查询默认只读`,
@@ -629,26 +629,26 @@ export function createDbModule(kit: ClientKit) {
               onClose: () => { setModalMode(null); setEditingId(null) },
               footer: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'space-between', width: '100%' } },
-                h(QaButton, { disabled: busy, onClick: () => { void testConnection() } }, busy ? '测试中…' : '测试连接'),
+                { className: 'tp-row', style: { justifyContent: 'space-between', width: '100%' } },
+                h(Button, { disabled: busy, onClick: () => { void testConnection() } }, busy ? '测试中…' : '测试连接'),
                 h(
                   'div',
-                  { className: 'qa-row' },
-                  h(QaButton, { onClick: () => { setModalMode(null); setEditingId(null) } }, '取消'),
-                  h(QaButton, { variant: 'primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存连接'),
+                  { className: 'tp-row' },
+                  h(Button, { onClick: () => { setModalMode(null); setEditingId(null) } }, '取消'),
+                  h(Button, { variant: 'primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存连接'),
                 ),
               ),
             },
             h(
               'div',
-              { className: 'qa-stack', style: { gap: 14 } },
+              { className: 'tp-stack', style: { gap: 14 } },
               h(
                 'div',
-                { className: 'qa-field' },
+                { className: 'tp-field' },
                 h('label', null, '数据库类型'),
                 h(
                   'div',
-                  { className: 'qa-db-kind-group', role: 'radiogroup', 'aria-label': '数据库类型' },
+                  { className: 'tp-db-kind-group', role: 'radiogroup', 'aria-label': '数据库类型' },
                   (['postgresql', 'mysql', 'sqlite'] as const).map((k) =>
                     h(
                       'button',
@@ -657,7 +657,7 @@ export function createDbModule(kit: ClientKit) {
                         type: 'button',
                         role: 'radio',
                         'aria-checked': kind === k,
-                        className: `qa-db-kind-btn${kind === k ? ' qa-db-kind-btn-active' : ''}`,
+                        className: `tp-db-kind-btn${kind === k ? ' tp-db-kind-btn-active' : ''}`,
                         onClick: () => {
                           setKind(k)
                           if (k === 'postgresql' && (port === '' || port === '3306')) setPort('5432')
@@ -674,25 +674,25 @@ export function createDbModule(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'qa-db-form-grid' },
+                { className: 'tp-db-form-grid' },
                 h(
                   'div',
-                  { className: 'qa-field' },
+                  { className: 'tp-field' },
                   h('label', null, '连接别名'),
                   h('input', {
-                    className: `qa-input${fieldErrors.name ? ' qa-input-err' : ''}`,
+                    className: `tp-input${fieldErrors.name ? ' tp-input-err' : ''}`,
                     value: name,
                     onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); setFieldErrors((p) => ({ ...p, name: '' })) },
                     placeholder: '例如 shop',
                   }),
-                  fieldErrors.name ? h('div', { className: 'qa-field-err' }, fieldErrors.name) : null,
+                  fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,
                 ),
                 h(
                   'div',
-                  { className: 'qa-field' },
+                  { className: 'tp-field' },
                   h('label', null, '所属测试环境'),
                   h(
-                    QaSelect,
+                    Select,
                     { value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '所属测试环境' },
                     h('option', { value: '' }, '默认环境'),
                     envItems.map((env) => h('option', { key: env.id, value: env.id }, env.name)),
@@ -702,71 +702,71 @@ export function createDbModule(kit: ClientKit) {
               kind === 'sqlite'
                 ? h(
                     'div',
-                    { className: 'qa-field' },
+                    { className: 'tp-field' },
                     h('label', null, '数据库文件路径'),
                     h('input', {
-                      className: `qa-input${fieldErrors.path ? ' qa-input-err' : ''}`,
+                      className: `tp-input${fieldErrors.path ? ' tp-input-err' : ''}`,
                       value: dbPath,
                       onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setDbPath(event.target.value); setFieldErrors((p) => ({ ...p, path: '' })); setTestState(null) },
                       placeholder: '例如 examples/target/demo.sqlite',
                     }),
-                    fieldErrors.path ? h('div', { className: 'qa-field-err' }, fieldErrors.path) : null,
+                    fieldErrors.path ? h('div', { className: 'tp-field-err' }, fieldErrors.path) : null,
                   )
                 : h(
                     React.Fragment,
                     null,
                     h(
                       'div',
-                      { className: 'qa-db-form-grid' },
+                      { className: 'tp-db-form-grid' },
                       h(
                         'div',
-                        { className: 'qa-field' },
+                        { className: 'tp-field' },
                         h('label', null, '主机'),
                         h('input', {
-                          className: `qa-input${fieldErrors.host ? ' qa-input-err' : ''}`,
+                          className: `tp-input${fieldErrors.host ? ' tp-input-err' : ''}`,
                           value: host,
                           onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setHost(event.target.value); setFieldErrors((p) => ({ ...p, host: '' })); setTestState(null) },
                           placeholder: '例如 127.0.0.1 或 shop.example.com',
                         }),
-                        fieldErrors.host ? h('div', { className: 'qa-field-err' }, fieldErrors.host) : null,
+                        fieldErrors.host ? h('div', { className: 'tp-field-err' }, fieldErrors.host) : null,
                       ),
                       h(
                         'div',
-                        { className: 'qa-field' },
+                        { className: 'tp-field' },
                         h('label', null, '端口'),
                         h('input', {
-                          className: `qa-input${fieldErrors.port ? ' qa-input-err' : ''}`,
+                          className: `tp-input${fieldErrors.port ? ' tp-input-err' : ''}`,
                           value: port,
                           onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setPort(event.target.value); setFieldErrors((p) => ({ ...p, port: '' })); setTestState(null) },
                           placeholder: kind === 'postgresql' ? '5432' : '3306',
                         }),
-                        fieldErrors.port ? h('div', { className: 'qa-field-err' }, fieldErrors.port) : null,
+                        fieldErrors.port ? h('div', { className: 'tp-field-err' }, fieldErrors.port) : null,
                       ),
                     ),
                     h(
                       'div',
-                      { className: 'qa-db-form-grid' },
+                      { className: 'tp-db-form-grid' },
                       h(
                         'div',
-                        { className: 'qa-field' },
+                        { className: 'tp-field' },
                         h('label', null, '用户名'),
                         h('input', {
-                          className: `qa-input${fieldErrors.username ? ' qa-input-err' : ''}`,
+                          className: `tp-input${fieldErrors.username ? ' tp-input-err' : ''}`,
                           value: username,
                           onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setUsername(event.target.value); setFieldErrors((p) => ({ ...p, username: '' })); setTestState(null) },
                           placeholder: '只读账号用户名',
                         }),
-                        fieldErrors.username ? h('div', { className: 'qa-field-err' }, fieldErrors.username) : null,
+                        fieldErrors.username ? h('div', { className: 'tp-field-err' }, fieldErrors.username) : null,
                       ),
                       h(
                         'div',
-                        { className: 'qa-field' },
+                        { className: 'tp-field' },
                         h('label', null, '密码'),
                         h(
                           'div',
-                          { className: 'qa-db-pass-wrap' },
+                          { className: 'tp-db-pass-wrap' },
                           h('input', {
-                            className: 'qa-input',
+                            className: 'tp-input',
                             type: showPassword ? 'text' : 'password',
                             value: password,
                             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPassword(event.target.value),
@@ -774,7 +774,7 @@ export function createDbModule(kit: ClientKit) {
                           }),
                           h(
                             'button',
-                            { type: 'button', className: 'qa-db-pass-toggle', onClick: () => setShowPassword((v) => !v) },
+                            { type: 'button', className: 'tp-db-pass-toggle', onClick: () => setShowPassword((v) => !v) },
                             showPassword ? '隐藏' : '显示',
                           ),
                         ),
@@ -782,26 +782,26 @@ export function createDbModule(kit: ClientKit) {
                     ),
                     h(
                       'div',
-                      { className: 'qa-field' },
+                      { className: 'tp-field' },
                       h('label', null, '库名'),
                       h('input', {
-                        className: `qa-input${fieldErrors.database ? ' qa-input-err' : ''}`,
+                        className: `tp-input${fieldErrors.database ? ' tp-input-err' : ''}`,
                         value: database,
                         onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setDatabase(event.target.value); setFieldErrors((p) => ({ ...p, database: '' })); setTestState(null) },
                         placeholder: '例如 shopedu',
                       }),
-                      fieldErrors.database ? h('div', { className: 'qa-field-err' }, fieldErrors.database) : null,
+                      fieldErrors.database ? h('div', { className: 'tp-field-err' }, fieldErrors.database) : null,
                     ),
                   ),
               h(
                 'div',
-                { className: 'qa-field' },
+                { className: 'tp-field' },
                 h('label', null, '备注（可选）'),
-                h('input', { className: 'qa-input', value: note, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value), placeholder: '用途说明，例如订单与库存校验库' }),
+                h('input', { className: 'tp-input', value: note, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value), placeholder: '用途说明，例如订单与库存校验库' }),
               ),
               testState
                 ? testState.ok
-                  ? h('div', { className: 'qa-success' }, `连接成功（${testState.detail}），共读取到 ${testState.count} 张表`)
+                  ? h('div', { className: 'tp-success' }, `连接成功（${testState.detail}），共读取到 ${testState.count} 张表`)
                   : h(ErrorBanner, { error: testState.message })
                 : null,
             ),

@@ -4,7 +4,7 @@
  * 设计约束（详见 docs/reference/android-toolchain.md 与 ADR-0065）：
  * - 只通过官方 avdmanager / emulator 操作 AVD，命令参数固定、名称与镜像经白名单校验；
  * - AVD 目录沿用 ANDROID_AVD_HOME 或 ~/.android/avd，Android Studio 已有 AVD 直接识别并标注来源，
- *   插件创建的 AVD 在设备目录写入 dsh-qa-avd.json 标记以区分来源；
+ *   插件创建的 AVD 在设备目录写入 dsh-tp-avd.json 标记以区分来源；
  * - 运行中的 AVD 以 ps 中的 `emulator -avd <name>` 进程判定，改名/删除一律拒绝并提示先停止；
  * - 改名优先文件级重命名（.ini 文件名 + AvdId + 目录），失败回滚；删除失败时回退为目录清理。
  */
@@ -20,7 +20,7 @@ import { pathExists } from './fs.js'
 export const ANDROID_AVD_NAME_PATTERN = /^[A-Za-z0-9._-]{1,48}$/
 export const ANDROID_AVD_RAM_OPTIONS = [2048, 4096, 6144, 8192] as const
 export const ANDROID_AVD_DISK_OPTIONS_GB = [2, 4, 8] as const
-const AVD_MARKER_FILE = 'dsh-qa-avd.json'
+const AVD_MARKER_FILE = 'dsh-tp-avd.json'
 const AVD_CREATE_TIMEOUT_MS = 120_000
 const AVD_DELETE_TIMEOUT_MS = 90_000
 const AVD_LIST_TIMEOUT_MS = 30_000

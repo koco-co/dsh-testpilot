@@ -77,7 +77,7 @@ interface BoundaryState {
 export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
   const { React, h, onReportError, onCopySuccess, onCopyError } = deps
 
-  class QaErrorBoundary extends React.Component<BoundaryProps, BoundaryState> {
+  class ErrorBoundary extends React.Component<BoundaryProps, BoundaryState> {
     constructor(props: BoundaryProps) {
       super(props)
       this.state = {
@@ -171,40 +171,40 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
       return h(
         'div',
         {
-          className: `qa-error-card${isApp ? ' qa-error-card-app' : ''}`,
+          className: `tp-error-card${isApp ? ' tp-error-card-app' : ''}`,
           role: 'alert',
-          'data-qa-error-boundary': this.props.scope,
-          'data-qa-error-code': this.state.code,
+          'data-tp-error-boundary': this.props.scope,
+          'data-tp-error-code': this.state.code,
         },
         h(
           'div',
-          { className: 'qa-error-card-head' },
-          h('span', { className: 'qa-error-card-badge' }, isApp ? '工作台异常' : '页面暂时不可用'),
-          h('code', { className: 'qa-error-card-code' }, this.state.code),
+          { className: 'tp-error-card-head' },
+          h('span', { className: 'tp-error-card-badge' }, isApp ? '工作台异常' : '页面暂时不可用'),
+          h('code', { className: 'tp-error-card-code' }, this.state.code),
         ),
         h(
           'h2',
-          { className: 'qa-error-card-title' },
+          { className: 'tp-error-card-title' },
           isApp ? 'TestPilot 工作台遇到意外渲染异常' : '当前页面渲染遇到异常，已自动隔离故障',
         ),
         h(
           'p',
-          { className: 'qa-error-card-desc' },
+          { className: 'tp-error-card-desc' },
           isApp
             ? '您可以点击「重试」恢复当前视图，或复制脱敏后的错误详情反馈给研发人员。'
             : '其余模块与侧栏导航仍可正常使用。您可以重试当前页面，或返回默认首页继续工作。',
         ),
         h(
           'div',
-          { className: 'qa-error-card-actions' },
+          { className: 'tp-error-card-actions' },
           h(
             'button',
-            { type: 'button', className: 'qa-btn qa-btn-primary', onClick: this.handleRetry },
+            { type: 'button', className: 'tp-btn tp-btn-primary', onClick: this.handleRetry },
             '重试',
           ),
           h(
             'button',
-            { type: 'button', className: 'qa-btn', onClick: this.handleCopy },
+            { type: 'button', className: 'tp-btn', onClick: this.handleCopy },
             this.state.copied ? '已复制脱敏详情' : '复制详情',
           ),
           !isApp && this.props.onNavigateDefault
@@ -212,7 +212,7 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
                 'button',
                 {
                   type: 'button',
-                  className: 'qa-btn',
+                  className: 'tp-btn',
                   onClick: () => {
                     this.setState({ hasError: false, code: '', message: '', componentStack: '', copied: false })
                     this.props.onNavigateDefault?.()
@@ -226,5 +226,5 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
     }
   }
 
-  return { QaErrorBoundary }
+  return { ErrorBoundary }
 }

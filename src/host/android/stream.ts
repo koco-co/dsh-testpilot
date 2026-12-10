@@ -194,10 +194,10 @@ export function createAndroidStreamService(options: AndroidStreamServiceOptions)
     res.setHeader('cache-control', 'no-cache, no-transform')
     res.setHeader('connection', 'keep-alive')
     res.setHeader('x-accel-buffering', 'no')
-    res.setHeader('x-qa-stream-engine', 'scrcpy')
+    res.setHeader('x-tp-stream-engine', 'scrcpy')
     if (size) {
-      res.setHeader('x-qa-device-width', String(size.width))
-      res.setHeader('x-qa-device-height', String(size.height))
+      res.setHeader('x-tp-device-width', String(size.width))
+      res.setHeader('x-tp-device-height', String(size.height))
     }
     res.flushHeaders()
     res.write(': ok\n\n')

@@ -1,11 +1,11 @@
 /**
- * 宽表格外框（QaTableFrame）：首列吸附、低优先级列折叠、语义列收缩与操作列吸附。
+ * 宽表格外框（TableFrame）：首列吸附、低优先级列折叠、语义列收缩与操作列吸附。
  *
  * 两套用法：
- * 1. 声明式列定义（推荐）：`h(QaTableFrame, { className: 'qa-table', columns }, h('tbody', ...))`
+ * 1. 声明式列定义（推荐）：`h(TableFrame, { className: 'tp-table', columns }, h('tbody', ...))`
  *    组件负责渲染 table / colgroup / thead，列优先级在 columns 上声明，无需 data-* 属性。
- * 2. 既有写法兼容：h 工厂仍会把 className 含 qa-table 的 table 自动包进外框，
- *    此时用表格属性 data-qa-no-fold / data-optional-cols 或表头关键词兜底决定折叠列。
+ * 2. 既有写法兼容：h 工厂仍会把 className 含 tp-table 的 table 自动包进外框，
+ *    此时用表格属性 data-tp-no-fold / data-optional-cols 或表头关键词兜底决定折叠列。
  *
  * 折叠规则：
  * - 外框宽度 < TABLE_FOLD_MAX_WIDTH 才折叠，并提供「显示全部列 / 精简低优先级列」切换；
@@ -14,12 +14,12 @@
  */
 import type React from 'react'
 
-export interface QaSortState {
+export interface SortState {
   key: string
   dir: 'asc' | 'desc'
 }
 
-export interface QaTableColumn {
+export interface TableColumn {
   label: string
   /** 列宽（百分比或像素字符串），仅在 columns 声明式模式下渲染 colgroup 时生效。 */
   width?: string
@@ -35,16 +35,16 @@ export interface QaTableColumn {
   align?: 'left' | 'center' | 'right'
 }
 
-export interface QaTableFrameProps {
+export interface TableFrameProps {
   /** 整表不折叠：每列都参与决策时使用。 */
   noFold?: boolean
   /** 兼容写法：逗号分隔的可折叠列表头。 */
   optionalCols?: string
   /** 声明式列定义；提供时由外框渲染 colgroup 与 thead，children 只需给 tbody。 */
-  columns?: QaTableColumn[]
+  columns?: TableColumn[]
   /** 当前排序状态与变更回调（#177）。 */
-  sort?: QaSortState | null
-  onSortChange?: (next: QaSortState | null) => void
+  sort?: SortState | null
+  onSortChange?: (next: SortState | null) => void
   className?: string
   /** 页面内唯一标识；提供后「显示全部列」偏好按该标识保存，避免同前缀表互相覆盖。 */
   tableId?: string
@@ -107,14 +107,14 @@ export const normalizeColumnName = (text: string): string =>
   text.replace(/\s+/g, '').replace(/[＊*]$/, '')
 
 /** 由声明式列定义生成 `data-optional-cols` 等价值，便于兼容写法复用。 */
-export function optionalColumnsAttr(columns: QaTableColumn[]): string {
+export function optionalColumnsAttr(columns: TableColumn[]): string {
   return columns
     .filter((column) => column.optional)
     .map((column) => column.label)
     .join(',')
 }
 
-function columnsKeyOf(columns: QaTableColumn[] | undefined): string {
+function columnsKeyOf(columns: TableColumn[] | undefined): string {
   if (!columns) return ''
   return columns
     .map((column) => `${column.label}:${column.optional ? 1 : 0}:${column.compact === undefined ? 'auto' : column.compact ? 1 : 0}`)
@@ -125,8 +125,8 @@ export function createTableFrame(
   h: typeof import('react').createElement,
   React: typeof import('react'),
   InfoTip?: (props: { text: string; label?: string }) => JSX.Element,
-): (props: QaTableFrameProps) => JSX.Element {
-  return function QaTableFrame(props: QaTableFrameProps): JSX.Element {
+): (props: TableFrameProps) => JSX.Element {
+  return function TableFrame(props: TableFrameProps): JSX.Element {
     const frameRef = React.useRef<HTMLDivElement | null>(null)
     const [foldable, setFoldable] = React.useState(false)
     const [showAll, setShowAll] = React.useState(false)
@@ -154,12 +154,12 @@ export function createTableFrame(
         .map(normalizeColumnName)
         .filter(Boolean)
 
-      // 表头可能内嵌 i 气泡（QaInfoTip），其浮层文案不应计入列名与卡片标签，
-      // 否则 xs 卡片模式下的 data-qa-label 会被整段说明撑宽（#69 移动端溢出）。
+      // 表头可能内嵌 i 气泡（InfoTip），其浮层文案不应计入列名与卡片标签，
+      // 否则 xs 卡片模式下的 data-tp-label 会被整段说明撑宽（#69 移动端溢出）。
       const headTextOf = (th: Element | null | undefined): string => {
         if (!th) return ''
         const clone = th.cloneNode(true) as HTMLElement
-        clone.querySelectorAll('.qa-info-tip').forEach((el) => el.remove())
+        clone.querySelectorAll('.tp-info-tip').forEach((el) => el.remove())
         return (clone.textContent || '').trim()
       }
 
@@ -182,19 +182,19 @@ export function createTableFrame(
         heads.forEach((th, index) => {
           const label = normalizeColumnName(headTextOf(th))
           const compact = compactFlagOf(label, index)
-          if (compact) th.setAttribute('data-qa-col-compact', '1')
-          else th.removeAttribute('data-qa-col-compact')
+          if (compact) th.setAttribute('data-tp-col-compact', '1')
+          else th.removeAttribute('data-tp-col-compact')
           const align = columns && columns[index] ? columns[index].align : undefined
           const applyAlign = (cell: HTMLElement): void => {
-            if (align) cell.setAttribute('data-qa-col-align', align)
-            else cell.removeAttribute('data-qa-col-align')
+            if (align) cell.setAttribute('data-tp-col-align', align)
+            else cell.removeAttribute('data-tp-col-align')
           }
           applyAlign(th)
           for (const row of bodyRows) {
             const cell = row.children[index] as HTMLElement | undefined
             if (!cell) continue
-            if (compact) cell.setAttribute('data-qa-col-compact', '1')
-            else cell.removeAttribute('data-qa-col-compact')
+            if (compact) cell.setAttribute('data-tp-col-compact', '1')
+            else cell.removeAttribute('data-tp-col-compact')
             applyAlign(cell)
           }
         })
@@ -202,22 +202,22 @@ export function createTableFrame(
         // 操作列不再被横向滚动裁切，触控按钮在 CSS 中放大到 44px（#92）。
         const hasActionsCell = Boolean(lastHead && /操作/.test(normalizeColumnName(headTextOf(lastHead))))
         for (const th of heads) {
-          if (hasActionsCell && th === lastHead) th.setAttribute('data-qa-actions', '1')
-          else th.removeAttribute('data-qa-actions')
+          if (hasActionsCell && th === lastHead) th.setAttribute('data-tp-actions', '1')
+          else th.removeAttribute('data-tp-actions')
         }
         for (const row of bodyRows) {
           Array.from(row.children).forEach((cell: Element, index: number) => {
             const element = cell as HTMLElement
-            if (hasActionsCell && index === heads.length - 1) element.setAttribute('data-qa-actions', '1')
-            else element.removeAttribute('data-qa-actions')
+            if (hasActionsCell && index === heads.length - 1) element.setAttribute('data-tp-actions', '1')
+            else element.removeAttribute('data-tp-actions')
           })
         }
         const cardMode =
           node.clientWidth > 0 &&
           node.clientWidth < TABLE_FOLD_MAX_WIDTH &&
           (hasActionsCell || heads.length >= TABLE_CARD_MIN_COLUMNS)
-        if (cardMode) node.setAttribute('data-qa-cards', '1')
-        else node.removeAttribute('data-qa-cards')
+        if (cardMode) node.setAttribute('data-tp-cards', '1')
+        else node.removeAttribute('data-tp-cards')
         for (const row of bodyRows) {
           let primaryIdx = -1
           // 若首列是编号/ID 且次列是名称/标题，优先将次列作为窄屏卡片主标题
@@ -235,16 +235,16 @@ export function createTableFrame(
             const isCheck = !label && Boolean(element.querySelector('input[type="checkbox"], input[type="radio"]'))
             const kind = index === heads.length - 1 && hasActionsCell ? 'actions' : isCheck ? 'check' : 'field'
             if (cardMode) {
-              element.setAttribute('data-qa-cell', kind)
-              if (kind === 'field' && label) element.setAttribute('data-qa-label', rawLabel.replace(/[＊*]$/, ''))
-              else element.removeAttribute('data-qa-label')
+              element.setAttribute('data-tp-cell', kind)
+              if (kind === 'field' && label) element.setAttribute('data-tp-label', rawLabel.replace(/[＊*]$/, ''))
+              else element.removeAttribute('data-tp-label')
               if (kind === 'field') {
                 const colDef = props.columns?.[index]
                 const isOpt =
                   colDef?.optional ||
-                  element.getAttribute('data-qa-optional') === '1' ||
+                  element.getAttribute('data-tp-optional') === '1' ||
                   TABLE_OPTIONAL_HEADERS.some((k) => label.includes(k))
-                const isCompact = element.getAttribute('data-qa-col-compact') === '1'
+                const isCompact = element.getAttribute('data-tp-col-compact') === '1'
                 let role: string
                 if (colDef?.narrow) {
                   role = colDef.narrow
@@ -262,19 +262,19 @@ export function createTableFrame(
                 } else {
                   role = 'hidden'
                 }
-                element.setAttribute('data-qa-narrow', role)
+                element.setAttribute('data-tp-narrow', role)
               } else {
-                element.removeAttribute('data-qa-narrow')
+                element.removeAttribute('data-tp-narrow')
               }
             } else {
-              element.removeAttribute('data-qa-cell')
-              element.removeAttribute('data-qa-label')
-              element.removeAttribute('data-qa-narrow')
+              element.removeAttribute('data-tp-cell')
+              element.removeAttribute('data-tp-label')
+              element.removeAttribute('data-tp-narrow')
             }
           })
         }
-        // 只清理运行时自动标记，保留源码中的 data-qa-optional="1" 显式声明。
-        node.querySelectorAll('[data-qa-optional="auto"]').forEach((cell: Element) => cell.removeAttribute('data-qa-optional'))
+        // 只清理运行时自动标记，保留源码中的 data-tp-optional="1" 显式声明。
+        node.querySelectorAll('[data-tp-optional="auto"]').forEach((cell: Element) => cell.removeAttribute('data-tp-optional'))
         if (props.noFold) {
           setShowAll(false)
           setFoldable(false)
@@ -286,7 +286,7 @@ export function createTableFrame(
         }
         const indexes: number[] = []
         heads.forEach((th, index) => {
-          if (th.getAttribute('data-qa-optional') === '1') {
+          if (th.getAttribute('data-tp-optional') === '1') {
             indexes.push(index)
             return
           }
@@ -304,8 +304,8 @@ export function createTableFrame(
         }
         for (const index of indexes) {
           const head = heads[index]
-          if (head && head.getAttribute('data-qa-optional') !== '1') head.setAttribute('data-qa-optional', 'auto')
-          for (const row of bodyRows) (row.children[index] as HTMLElement | undefined)?.setAttribute('data-qa-optional', 'auto')
+          if (head && head.getAttribute('data-tp-optional') !== '1') head.setAttribute('data-tp-optional', 'auto')
+          for (const row of bodyRows) (row.children[index] as HTMLElement | undefined)?.setAttribute('data-tp-optional', 'auto')
         }
         prefKeyRef.current = props.tableId
           ? `id:${props.tableId}`
@@ -333,16 +333,16 @@ export function createTableFrame(
       }
     }, [props.noFold, props.optionalCols, props.tableId, columnsKey])
 
-    const className = `qa-table-frame${foldable ? ' qa-table-frame-foldable' : ''}${showAll ? ' qa-table-cols-all' : ''}${actionsColumn ? ' qa-table-frame-actions' : ''}`
+    const className = `tp-table-frame${foldable ? ' tp-table-frame-foldable' : ''}${showAll ? ' tp-table-cols-all' : ''}${actionsColumn ? ' tp-table-frame-actions' : ''}`
     const toggle = foldable
       ? h(
           'span',
-          { className: 'qa-table-cols-toggle-wrap' },
+          { className: 'tp-table-cols-toggle-wrap' },
           h(
             'button',
             {
               type: 'button',
-              className: 'qa-table-cols-toggle',
+              className: 'tp-table-cols-toggle',
               onClick: () => {
                 prefTouchedRef.current = true
                 setShowAll((prev: boolean) => {
@@ -371,13 +371,13 @@ export function createTableFrame(
         { className, ref: frameRef },
         h(
           'div',
-          { className: 'qa-table-scroll' },
+          { className: 'tp-table-scroll' },
           h(
             'table',
             {
-              className: props.className && props.className.includes('qa-table') ? props.className : `qa-table ${props.className ?? ''}`.trim(),
+              className: props.className && props.className.includes('tp-table') ? props.className : `tp-table ${props.className ?? ''}`.trim(),
               // 声明式列定义：列宽由 colgroup 决定，紧凑列不再强制 width:1% 抢宽。
-              'data-qa-declared': '1',
+              'data-tp-declared': '1',
               // 外框自己已包裹滚动容器，避免 h 工厂二次包框造成嵌套。
               'data-no-scroll-wrap': true,
             },
@@ -412,9 +412,9 @@ export function createTableFrame(
                     column.sortable && props.onSortChange
                       ? h(
                           'button',
-                          { type: 'button', className: `qa-th-sort${isSorted ? ' qa-th-sort-active' : ''}`, onClick: onToggleSort },
+                          { type: 'button', className: `tp-th-sort${isSorted ? ' tp-th-sort-active' : ''}`, onClick: onToggleSort },
                           column.label,
-                          h('span', { className: 'qa-th-sort-ico', 'aria-hidden': 'true' }, isSorted ? (props.sort!.dir === 'asc' ? '↑' : '↓') : '↕'),
+                          h('span', { className: 'tp-th-sort-ico', 'aria-hidden': 'true' }, isSorted ? (props.sort!.dir === 'asc' ? '↑' : '↓') : '↕'),
                         )
                       : column.label,
                   )
@@ -431,7 +431,7 @@ export function createTableFrame(
     return h(
       'div',
       { className, ref: frameRef },
-      h('div', { className: 'qa-table-scroll' }, props.children),
+      h('div', { className: 'tp-table-scroll' }, props.children),
       toggle,
     )
   }

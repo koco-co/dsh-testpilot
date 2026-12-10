@@ -178,7 +178,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     saveAndroidDefaultAvd, clearAndroidDefaultAvd, recordGenerated, describeGeneration,
   } = rc.services
 
-  if (method === 'GET' && path === '/qa/api/reports/summary') {
+  if (method === 'GET' && path === '/tp/api/reports/summary') {
     const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 7) || 7, 1), 90)
     const requested = (url.searchParams.get('format') ?? 'md').toLowerCase()
     const format = requested === 'json' || requested === 'html' ? requested : 'md'
@@ -187,7 +187,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/runs') {
+  if (method === 'GET' && path === '/tp/api/runs') {
     const kind = url.searchParams.get('kind')
     const status = url.searchParams.get('status')
     const caseId = url.searchParams.get('caseId')?.trim() ?? ''
@@ -232,16 +232,16 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
         workspaceRoot: effective.workspaceRoot,
       },
       legacyRoot: effective.legacyRoot,
-      envOverride: Boolean(process.env.QA_ARTIFACTS_DIR?.trim()),
+      envOverride: Boolean(process.env.TP_ARTIFACTS_DIR?.trim()),
     }
   }
 
-  if (method === 'GET' && path === '/qa/api/runs/config') {
+  if (method === 'GET' && path === '/tp/api/runs/config') {
     send(res, 200, await runConfigPayload())
     return true
   }
 
-  if (method === 'PATCH' && path === '/qa/api/runs/config') {
+  if (method === 'PATCH' && path === '/tp/api/runs/config') {
     const input = runsConfigPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const normalized = await normalizeArtifactsDir(input.data.artifactsDir, activeProjectId)
@@ -251,7 +251,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const runEventsMatch = /^\/qa\/api\/runs\/(RUN-\d{3,})\/events$/.exec(path)
+  const runEventsMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/events$/.exec(path)
   if (method === 'GET' && runEventsMatch) {
     const id = runEventsMatch[1]
     const item = await runs.get(id)
@@ -305,7 +305,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const runArtifactsMatch = /^\/qa\/api\/runs\/(RUN-\d{3,})\/artifacts$/.exec(path)
+  const runArtifactsMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/artifacts$/.exec(path)
   if (method === 'GET' && runArtifactsMatch) {
     const id = runArtifactsMatch[1]
     const item = await runs.get(id)
@@ -315,7 +315,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const runRevealMatch = /^\/qa\/api\/runs\/(RUN-\d{3,})\/reveal$/.exec(path)
+  const runRevealMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/reveal$/.exec(path)
   if (method === 'POST' && runRevealMatch) {
     const id = runRevealMatch[1]
     const item = await runs.get(id)
@@ -327,7 +327,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const cancelMatch = /^\/qa\/api\/runs\/(RUN-\d{3,})\/cancel$/.exec(path)
+  const cancelMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/cancel$/.exec(path)
   if (method === 'POST' && cancelMatch) {
     const id = cancelMatch[1]
     const item = await runs.get(id)
@@ -356,8 +356,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && idMatch('/qa/api/runs')) {
-    const id = idMatch('/qa/api/runs') as string
+  if (method === 'GET' && idMatch('/tp/api/runs')) {
+    const id = idMatch('/tp/api/runs') as string
     const item = await runs.get(id)
     if (!item) throw new HttpError(404, `运行记录不存在：${id}`)
     send(res, 200, { ok: true, item: sanitizeRun(item) })
@@ -403,8 +403,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return { id, artifactsDeleted, artifactsDir, unlinkedDefectId }
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/runs')) {
-    const id = idMatch('/qa/api/runs') as string
+  if (method === 'DELETE' && idMatch('/tp/api/runs')) {
+    const id = idMatch('/tp/api/runs') as string
     const queryFlag = (url.searchParams.get('deleteArtifacts') ?? '').toLowerCase()
     let deleteArtifacts = queryFlag === '1' || queryFlag === 'true'
     if (!deleteArtifacts) {
@@ -420,7 +420,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/runs/batch-delete') {
+  if (method === 'POST' && path === '/tp/api/runs/batch-delete') {
     const body = (await readJson(req)) as Record<string, unknown> | null
     const rawIds = Array.isArray(body?.ids) ? body.ids : []
     const ids = Array.from(
@@ -448,7 +448,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const reportMatch = /^\/qa\/api\/runs\/(RUN-\d{3,})\/report$/.exec(path)
+  const reportMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/report$/.exec(path)
   if (method === 'GET' && reportMatch) {
     const id = reportMatch[1]
     const rawItem = await runs.get(id)
@@ -474,7 +474,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M4：AI 失败归因与缺陷闭环 ---------- */
 
-  const analyzeMatch = /^\/qa\/api\/runs\/(RUN-\d{3,})\/analyze$/.exec(path)
+  const analyzeMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/analyze$/.exec(path)
   if (method === 'POST' && analyzeMatch) {
     const id = analyzeMatch[1]
     const run = await runs.get(id)
@@ -507,7 +507,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return createHash('sha256').update(JSON.stringify(sorted)).digest('hex')
   }
 
-  if (method === 'GET' && path === '/qa/api/backup') {
+  if (method === 'GET' && path === '/tp/api/backup') {
     const tables: Record<string, Record<string, unknown>> = {}
     const counts: Record<string, number> = {}
     for (const name of Object.keys(domainSpec.tables)) {
@@ -533,8 +533,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path.startsWith('/qa/api/backup/snapshots/')) {
-    const rawName = decodeURIComponent(path.slice('/qa/api/backup/snapshots/'.length))
+  if (method === 'GET' && path.startsWith('/tp/api/backup/snapshots/')) {
+    const rawName = decodeURIComponent(path.slice('/tp/api/backup/snapshots/'.length))
     if (!/^snapshot-[A-Za-z0-9_-]+\.json$/.test(rawName)) {
       throw new HttpError(422, '快照文件名不合法')
     }
@@ -553,7 +553,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/backup/restore') {
+  if (method === 'POST' && path === '/tp/api/backup/restore') {
     const startedAtMs = Date.now()
     const body = (await readJson(req)) as { backup?: unknown; confirm?: unknown; restoreGlobal?: unknown }
     if (body.confirm !== 'RESTORE') throw new HttpError(400, '恢复备份需要输入 RESTORE 确认')
@@ -682,19 +682,19 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
     const totalWritten = Object.values(counts).reduce((a, b) => a + b, 0)
     await writeAudit('backup.restore', activeProjectId, `恢复表=${targetTableNames.length} 记录=${totalWritten} 耗时=${Date.now() - startedAtMs}ms 快照=${snapshotName}`).catch(() => undefined)
-    send(res, 200, { ok: true, restoredAt: nowIso(), counts, snapshotName, snapshotPath, snapshotDownloadUrl: `/qa/api/backup/snapshots/${snapshotName}` })
+    send(res, 200, { ok: true, restoredAt: nowIso(), counts, snapshotName, snapshotPath, snapshotDownloadUrl: `/tp/api/backup/snapshots/${snapshotName}` })
     return true
   }
 
   /* ---------------- 测试夹具（v1.2） ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/fixtures') {
+  if (method === 'GET' && path === '/tp/api/fixtures') {
     const items = (await collect(fixtures)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, items, total: items.length })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/fixtures') {
+  if (method === 'POST' && path === '/tp/api/fixtures') {
     const input = fixtureCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const steps = await normalizeScenarioSteps(input.data.steps ?? [], (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
@@ -719,8 +719,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'PATCH' && /^\/qa\/api\/fixtures\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/fixtures/'.length))
+  if (method === 'PATCH' && /^\/tp\/api\/fixtures\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/fixtures/'.length))
     const current = (await fixtures.get(id)) ?? null
     if (!current) throw new HttpError(404, `测试夹具不存在：${id}`)
     const input = fixturePatch.safeParse(await readJson(req))
@@ -739,8 +739,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && /^\/qa\/api\/fixtures\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/fixtures/'.length))
+  if (method === 'DELETE' && /^\/tp\/api\/fixtures\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/fixtures/'.length))
     if (!(await fixtures.get(id))) throw new HttpError(404, `测试夹具不存在：${id}`)
     const referencing = (await collect(scenarios)).filter((scenario) => scenario.fixtureId === id)
     if (referencing.length > 0) {
@@ -753,7 +753,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- 测试套件（v1.2）：组合节点流并执行 ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/suites') {
+  if (method === 'GET' && path === '/tp/api/suites') {
     const kindFilter = url.searchParams.get('kind')
     const items = (await collect(suites))
       .filter((suite) => !kindFilter || suite.kind === kindFilter)
@@ -762,7 +762,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/suites') {
+  if (method === 'POST' && path === '/tp/api/suites') {
     const input = suiteCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (input.data.kind === 'app') {
@@ -790,8 +790,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'PATCH' && /^\/qa\/api\/suites\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/suites/'.length))
+  if (method === 'PATCH' && /^\/tp\/api\/suites\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/suites/'.length))
     const current = (await suites.get(id)) ?? null
     if (!current) throw new HttpError(404, `测试套件不存在：${id}`)
     const input = suitePatch.safeParse(await readJson(req))
@@ -809,8 +809,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && /^\/qa\/api\/suites\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/suites/'.length))
+  if (method === 'DELETE' && /^\/tp\/api\/suites\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/suites/'.length))
     const current = (await suites.get(id)) ?? null
     if (!current) throw new HttpError(404, `测试套件不存在：${id}`)
     const referencingPlans = (await collect(plans)).filter((plan) => plan.suiteId === id)
@@ -822,8 +822,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/suites\/[^/]+\/run$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/suites/'.length, path.length - '/run'.length))
+  if (method === 'POST' && /^\/tp\/api\/suites\/[^/]+\/run$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/suites/'.length, path.length - '/run'.length))
     const suite = (await suites.get(id)) ?? null
     if (!suite) throw new HttpError(404, `测试套件不存在：${id}`)
     const body = (await readJson(req).catch(() => ({}))) as {
@@ -844,12 +844,12 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       if (!baseOrigin) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
       const results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> = []
       for (const scriptId of suite.appScriptIds) {
-        const response = await fetch(`${baseOrigin}/qa/api/appscripts/${encodeURIComponent(scriptId)}/run`, {
+        const response = await fetch(`${baseOrigin}/tp/api/appscripts/${encodeURIComponent(scriptId)}/run`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            'x-qa-token': token,
-            ...(suite.projectId ? { 'x-qa-workspace': suite.projectId } : {}),
+            'x-tp-token': token,
+            ...(suite.projectId ? { 'x-tp-workspace': suite.projectId } : {}),
           },
           body: JSON.stringify({
             deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
@@ -884,7 +884,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- 执行计划（v1.2）：保存套件与执行时间，支持立即执行 ---------------- */
 
-  if (method === 'GET' && path === '/qa/api/plans') {
+  if (method === 'GET' && path === '/tp/api/plans') {
     const items = (await collect(plans))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((plan) => ({
@@ -896,7 +896,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/plans') {
+  if (method === 'POST' && path === '/tp/api/plans') {
     const input = planCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const at = nowIso()
@@ -939,8 +939,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'PATCH' && /^\/qa\/api\/plans\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/plans/'.length))
+  if (method === 'PATCH' && /^\/tp\/api\/plans\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/plans/'.length))
     const current = (await plans.get(id)) ?? null
     if (!current) throw new HttpError(404, `执行计划不存在：${id}`)
     const input = planPatch.safeParse(await readJson(req))
@@ -974,8 +974,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && /^\/qa\/api\/plans\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/plans/'.length))
+  if (method === 'DELETE' && /^\/tp\/api\/plans\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/plans/'.length))
     const current = (await plans.get(id)) ?? null
     if (!current) throw new HttpError(404, `执行计划不存在：${id}`)
     clearPlanTimer(id)
@@ -984,8 +984,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/plans\/[^/]+\/run$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/plans/'.length, path.length - '/run'.length))
+  if (method === 'POST' && /^\/tp\/api\/plans\/[^/]+\/run$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/plans/'.length, path.length - '/run'.length))
     const plan = (await plans.get(id)) ?? null
     if (!plan) throw new HttpError(404, `执行计划不存在：${id}`)
     if (!plan.suiteId) throw new HttpError(422, '执行计划尚未绑定测试套件')
@@ -1030,7 +1030,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/defects/export') {
+  if (method === 'GET' && path === '/tp/api/defects/export') {
     const all: Defect[] = []
     for await (const [, item] of tableOf<Defect>('defects').entries()) all.push(item)
     const sorted = all.sort((a, b) => a.id.localeCompare(b.id))
@@ -1071,7 +1071,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/defects') {
+  if (method === 'GET' && path === '/tp/api/defects') {
     const status = url.searchParams.get('status')
     const severity = url.searchParams.get('severity')
     const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
@@ -1103,7 +1103,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/defects') {
+  if (method === 'POST' && path === '/tp/api/defects') {
     const input = defectCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const runId = input.data.runId ?? null
@@ -1144,8 +1144,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/defects')) {
-    const id = idMatch('/qa/api/defects') as string
+  if (method === 'PATCH' && idMatch('/tp/api/defects')) {
+    const id = idMatch('/tp/api/defects') as string
     const input = defectPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const existing = await defects.get(id)
@@ -1163,8 +1163,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/defects')) {
-    const id = idMatch('/qa/api/defects') as string
+  if (method === 'DELETE' && idMatch('/tp/api/defects')) {
+    const id = idMatch('/tp/api/defects') as string
     const existing = await defects.get(id)
     if (!existing) throw new HttpError(404, `缺陷不存在：${id}`)
     if (existing.runId) {
@@ -1179,7 +1179,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   }
 
 
-  if (method === 'POST' && path === '/qa/api/ai/invocations') {
+  if (method === 'POST' && path === '/tp/api/ai/invocations') {
     const raw = (await readJson(req)) as Record<string, unknown>
     const invTable = tableOf<AiInvocation>('aiinvocations')
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'aicall')
@@ -1189,7 +1189,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const inv: AiInvocation = {
       id,
       projectId: activeProjectId,
-      sessionId: typeof raw?.sessionId === 'string' ? raw.sessionId.slice(0, 120) : String(req.headers['x-qa-session'] ?? '').slice(0, 120),
+      sessionId: typeof raw?.sessionId === 'string' ? raw.sessionId.slice(0, 120) : String(req.headers['x-tp-session'] ?? '').slice(0, 120),
       source: raw?.source === 'session' || raw?.source === 'route' ? raw.source : 'tool',
       ...(typeof raw?.toolName === 'string' ? { toolName: raw.toolName.slice(0, 120) } : {}),
       ...(typeof raw?.route === 'string' ? { route: raw.route.slice(0, 240) } : {}),
@@ -1237,7 +1237,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/ai/invocations') {
+  if (method === 'GET' && path === '/tp/api/ai/invocations') {
     const invTable = tableOf<AiInvocation>('aiinvocations')
     const skillFilter = url.searchParams.get('skill')
     const statusFilter = url.searchParams.get('status')
@@ -1252,7 +1252,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/ai/invocations/prune') {
+  if (method === 'POST' && path === '/tp/api/ai/invocations/prune') {
     const body = (await readJson(req)) as { retentionDays?: unknown }
     const days = Math.min(Math.max(Number(body?.retentionDays ?? 90) || 90, 1), 3650)
     const cutoffMs = Date.now() - days * 86_400_000
@@ -1270,7 +1270,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/ai/generations') {
+  if (method === 'GET' && path === '/tp/api/ai/generations') {
     const aiGensTable = tableOf<AiGeneration>('aigenerations')
     const kindFilter = url.searchParams.get('kind')
     const statusFilter = url.searchParams.get('status')
@@ -1282,7 +1282,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const aiGenReviewMatch = /^\/qa\/api\/ai\/generations\/([^/]+)\/(review|undo)$/.exec(path)
+  const aiGenReviewMatch = /^\/tp\/api\/ai\/generations\/([^/]+)\/(review|undo)$/.exec(path)
   if (method === 'POST' && aiGenReviewMatch) {
     const genId = decodeURIComponent(aiGenReviewMatch[1])
     const op = aiGenReviewMatch[2]
@@ -1346,7 +1346,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     }
   }
 
-  if (method === 'POST' && path === '/qa/api/client-errors') {
+  if (method === 'POST' && path === '/tp/api/client-errors') {
     const raw = (await readJson(req)) as Record<string, unknown>
     const code = typeof raw?.code === 'string' && raw.code.trim() ? raw.code.trim().slice(0, 32) : 'ERR-CLIENT'
     const scope = typeof raw?.scope === 'string' ? raw.scope.trim().slice(0, 16) : 'module'
@@ -1364,7 +1364,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   const listViewsTable = tableOf<import('../../shared/entities.js').ListViewRecord>('listviews')
 
-  if (method === 'GET' && path === '/qa/api/views') {
+  if (method === 'GET' && path === '/tp/api/views') {
     const pageKey = url.searchParams.get('pageKey')?.trim() ?? ''
     const items = (await collect(listViewsTable))
       .filter((item) => !pageKey || item.pageKey === pageKey)
@@ -1373,7 +1373,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/views') {
+  if (method === 'POST' && path === '/tp/api/views') {
     const raw = (await readJson(req)) as Record<string, unknown>
     const pageKey = typeof raw?.pageKey === 'string' ? raw.pageKey.trim().slice(0, 80) : ''
     const name = typeof raw?.name === 'string' ? raw.name.trim().slice(0, 60) : ''
@@ -1393,8 +1393,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'PATCH' && /^\/qa\/api\/views\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/views/'.length))
+  if (method === 'PATCH' && /^\/tp\/api\/views\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/views/'.length))
     const existing = await listViewsTable.get(id)
     if (!existing || (existing.projectId && existing.projectId !== activeProjectId)) {
       throw new HttpError(404, `视图不存在：${id}`)
@@ -1419,8 +1419,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && /^\/qa\/api\/views\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/views/'.length))
+  if (method === 'DELETE' && /^\/tp\/api\/views\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/views/'.length))
     const existing = await listViewsTable.get(id)
     if (!existing || (existing.projectId && existing.projectId !== activeProjectId)) {
       throw new HttpError(404, `视图不存在：${id}`)

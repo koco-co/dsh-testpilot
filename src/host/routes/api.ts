@@ -181,7 +181,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     saveAndroidDefaultAvd, clearAndroidDefaultAvd, recordGenerated, describeGeneration,
   } = rc.services
 
-  if (method === 'POST' && path === '/qa/api/environments/import') {
+  if (method === 'POST' && path === '/tp/api/environments/import') {
     const input = environmentImportRequest.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const credentials = ctx.credentials
@@ -216,7 +216,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const rotateMatch = /^\/qa\/api\/environments\/([^/]+)\/rotate-secret$/.exec(path)
+  const rotateMatch = /^\/tp\/api\/environments\/([^/]+)\/rotate-secret$/.exec(path)
   if (method === 'POST' && rotateMatch) {
     const id = decodeURIComponent(rotateMatch[1] as string)
     const credentials = ctx.credentials
@@ -233,7 +233,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/ai/chat') {
+  if (method === 'POST' && path === '/tp/api/ai/chat') {
     if (!ctx.llm || !ctx.agentDefaultModel) {
       throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法执行 AI 对话')
     }
@@ -245,14 +245,14 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     if (prompt.length > 4000) throw new HttpError(422, '问题不能超过 4000 字符')
     const context = typeof body.context === 'string' ? body.context.slice(0, 4000) : ''
     const system = [
-      '你是 DSH QA 测试平台的内嵌助手，面向软件测试工程师。',
+      '你是 TestPilot 测试平台的内嵌助手，面向软件测试工程师。',
       '只依据用户提供的问题与上下文回答；需要事实时先说明不知道，不要编造接口字段、编号或执行结果。',
       '回答用中文，简洁、可执行；涉及写操作时提示用户到对应页面操作（本助手不直接改数据）。',
     ].join('\n')
     const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: context ? `上下文：\n${context}\n\n问题：\n${prompt}` : prompt }] }]
     let text = ''
     let failure: string | null = null
-    const sessionId = `qa-${randomUUID()}`
+    const sessionId = `tp-${randomUUID()}`
     try {
       for await (const chunk of ctx.llm.stream({ ...selection, system, messages, temperature: 0.3, sessionId })) {
         if (chunk.type === 'text-delta') text += chunk.text
@@ -277,7 +277,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M2：接口 ---------- */
 
-  if (method === 'GET' && path === '/qa/api/interfaces') {
+  if (method === 'GET' && path === '/tp/api/interfaces') {
     const moduleFilter = url.searchParams.get('module')
     const statusFilter = url.searchParams.get('status')
     const methodFilter = url.searchParams.get('method')
@@ -297,7 +297,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/uploads') {
+  if (method === 'POST' && path === '/tp/api/uploads') {
     const body = (await readJson(req, 12_000_000)) as {
       fileName?: unknown
       content?: unknown
@@ -327,7 +327,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/interfaces/import') {
+  if (method === 'POST' && path === '/tp/api/interfaces/import') {
     const rawBody = (await readJson(req, 2_000_000)) as {
       content?: unknown
       filePath?: unknown
@@ -642,7 +642,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       skipped: parsed.skipped,
       cleanedMappings,
       createdAt: nowIso(),
-      createdBy: req.headers['x-qa-session'] ? 'ai' : 'human',
+      createdBy: req.headers['x-tp-session'] ? 'ai' : 'human',
     }
     await importRecords.put(importRecord.id, importRecord)
     send(res, 200, {
@@ -664,16 +664,16 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/imports') {
+  if (method === 'GET' && path === '/tp/api/imports') {
     // 同一毫秒内连续导入两次时 createdAt 相同，按时间排序无法区分先后；记录本身按写入顺序存储，倒序即为最新在前。
     const all = (await collect(importRecords)).reverse()
     send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 30, 200) })
     return true
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/imports')) {
+  if (method === 'DELETE' && idMatch('/tp/api/imports')) {
     // #123：只删记录，不动已导入接口与产物文件。
-    const id = idMatch('/qa/api/imports') as string
+    const id = idMatch('/tp/api/imports') as string
     const existing = await importRecords.get(id)
     if (!existing) throw new HttpError(404, `导入记录不存在：${id}`)
     await importRecords.delete?.(id)
@@ -681,7 +681,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/interfaces') {
+  if (method === 'POST' && path === '/tp/api/interfaces') {
     const input = interfaceCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const at = nowIso()
@@ -716,16 +716,16 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && idMatch('/qa/api/interfaces')) {
-    const id = idMatch('/qa/api/interfaces') as string
+  if (method === 'GET' && idMatch('/tp/api/interfaces')) {
+    const id = idMatch('/tp/api/interfaces') as string
     const item = await interfaces.get(id)
     if (!item) throw new HttpError(404, `接口不存在：${id}`)
     send(res, 200, { ok: true, item })
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/interfaces')) {
-    const id = idMatch('/qa/api/interfaces') as string
+  if (method === 'PATCH' && idMatch('/tp/api/interfaces')) {
+    const id = idMatch('/tp/api/interfaces') as string
     const existing = await interfaces.get(id)
     if (!existing) throw new HttpError(404, `接口不存在：${id}`)
     const input = interfacePatch.safeParse(await readJson(req))
@@ -736,8 +736,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/interfaces')) {
-    const id = idMatch('/qa/api/interfaces') as string
+  if (method === 'DELETE' && idMatch('/tp/api/interfaces')) {
+    const id = idMatch('/tp/api/interfaces') as string
     const existing = await interfaces.get(id)
     if (!existing) throw new HttpError(404, `接口不存在：${id}`)
     // #124：先查引用再删，避免用例与节点流指向不存在的接口；不做级联删除。
@@ -771,7 +771,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const generateMatch = /^\/qa\/api\/interfaces\/([^/]+)\/generate-cases$/.exec(path)
+  const generateMatch = /^\/tp\/api\/interfaces\/([^/]+)\/generate-cases$/.exec(path)
   if (method === 'POST' && generateMatch) {
     const iface = await interfaces.get(decodeURIComponent(generateMatch[1] as string))
     if (!iface) throw new HttpError(404, `接口不存在：${generateMatch[1]}`)
@@ -782,8 +782,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/interfaces\/([^/]+)\/generate-and-run$/.test(path)) {
-    const match = /^\/qa\/api\/interfaces\/([^/]+)\/generate-and-run$/.exec(path) as RegExpExecArray
+  if (method === 'POST' && /^\/tp\/api\/interfaces\/([^/]+)\/generate-and-run$/.test(path)) {
+    const match = /^\/tp\/api\/interfaces\/([^/]+)\/generate-and-run$/.exec(path) as RegExpExecArray
     const interfaceId = decodeURIComponent(match[1])
     const iface = await interfaces.get(interfaceId)
     if (!iface) throw new HttpError(404, `接口不存在：${interfaceId}`)
@@ -839,7 +839,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/dependencies') {
+  if (method === 'GET' && path === '/tp/api/dependencies') {
     const all = await collect(interfaces)
     const manual = await collect(tableOf<DependencyMappingRecord>('dependencymaps'))
     const graph = buildDependencyGraph(all, nowIso(), manual)
@@ -847,7 +847,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/dependencies/mappings') {
+  if (method === 'POST' && path === '/tp/api/dependencies/mappings') {
     const input = dependencyMappingCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const data = input.data
@@ -880,7 +880,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   {
-    const mappingMatch = /^\/qa\/api\/dependencies\/mappings\/(MAP-[A-Z0-9]{4,16})$/.exec(path)
+    const mappingMatch = /^\/tp\/api\/dependencies\/mappings\/(MAP-[A-Z0-9]{4,16})$/.exec(path)
     if (mappingMatch && method === 'DELETE') {
       const id = mappingMatch[1]
       const table = tableOf<DependencyMappingRecord>('dependencymaps')
@@ -894,7 +894,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- v1.8：批量状态流转与 newman 报告导入 ---------- */
 
-  if (method === 'POST' && path === '/qa/api/newman/import') {
+  if (method === 'POST' && path === '/tp/api/newman/import') {
     const input = newmanImportRequest.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     let parsed
@@ -952,13 +952,13 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M2：环境 ---------- */
 
-  if (method === 'GET' && path === '/qa/api/environments') {
+  if (method === 'GET' && path === '/tp/api/environments') {
     const items = (await collect(environments)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, items: await Promise.all(items.map((item) => describeEnvironment(item))) })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/environments') {
+  if (method === 'POST' && path === '/tp/api/environments') {
     const input = environmentCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const baseUrlCheck = checkTargetUrl(input.data.baseUrl)
@@ -995,8 +995,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'PATCH' && idMatch('/qa/api/environments')) {
-    const id = idMatch('/qa/api/environments') as string
+  if (method === 'PATCH' && idMatch('/tp/api/environments')) {
+    const id = idMatch('/tp/api/environments') as string
     const existing = await environments.get(id)
     if (!existing) throw new HttpError(404, `环境不存在：${id}`)
     const input = environmentPatch.safeParse(await readJson(req))
@@ -1042,8 +1042,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'DELETE' && idMatch('/qa/api/environments')) {
-    const id = idMatch('/qa/api/environments') as string
+  if (method === 'DELETE' && idMatch('/tp/api/environments')) {
+    const id = idMatch('/tp/api/environments') as string
     const existing = await environments.get(id)
     if (!existing) throw new HttpError(404, `环境不存在：${id}`)
     for (const variable of existing.variables) {
@@ -1058,13 +1058,13 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M3：用例编排（节点流） ---------- */
 
-  if (method === 'GET' && path === '/qa/api/scenarios') {
+  if (method === 'GET' && path === '/tp/api/scenarios') {
     const all = (await collect(scenarios)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/scenarios') {
+  if (method === 'POST' && path === '/tp/api/scenarios') {
     const input = scenarioCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const steps = await normalizeScenarioSteps(input.data.steps ?? [], (id) => Promise.resolve(interfaces.get(id)).then((v) => v ?? null))
@@ -1094,7 +1094,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const generateScenarioMatch = /^\/qa\/api\/scenarios\/([^/]+)\/generate-cases$/.exec(path)
+  const generateScenarioMatch = /^\/tp\/api\/scenarios\/([^/]+)\/generate-cases$/.exec(path)
   if (method === 'POST' && generateScenarioMatch) {
     const id = decodeURIComponent(generateScenarioMatch[1] as string)
     const scenario = await scenarios.get(id)
@@ -1106,8 +1106,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/scenarios\/([^/]+)\/generate-and-run$/.test(path)) {
-    const match = /^\/qa\/api\/scenarios\/([^/]+)\/generate-and-run$/.exec(path) as RegExpExecArray
+  if (method === 'POST' && /^\/tp\/api\/scenarios\/([^/]+)\/generate-and-run$/.test(path)) {
+    const match = /^\/tp\/api\/scenarios\/([^/]+)\/generate-and-run$/.exec(path) as RegExpExecArray
     const scenarioId = decodeURIComponent(match[1])
     const scenario = await scenarios.get(scenarioId)
     if (!scenario) throw new HttpError(404, `节点流不存在：${scenarioId}`)
@@ -1129,7 +1129,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const scenarioMatch = /^\/qa\/api\/scenarios\/([^/]+)(\/execute)?$/.exec(path)
+  const scenarioMatch = /^\/tp\/api\/scenarios\/([^/]+)(\/execute)?$/.exec(path)
   if (method === 'GET' && scenarioMatch && !scenarioMatch[2]) {
     const id = decodeURIComponent(scenarioMatch[1])
     const item = await scenarios.get(id)
@@ -1317,7 +1317,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M2：调试执行与运行记录 ---------- */
 
-  if (method === 'POST' && path === '/qa/api/execute') {
+  if (method === 'POST' && path === '/tp/api/execute') {
     const input = executeRequest.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const data = input.data
@@ -1347,7 +1347,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/execute/data-driven') {
+  if (method === 'POST' && path === '/tp/api/execute/data-driven') {
     const input = dataDrivenRequest.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const data = input.data
@@ -1516,7 +1516,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   }
 
 
-  if (method === 'POST' && path === '/qa/api/scenarios/test-script') {
+  if (method === 'POST' && path === '/tp/api/scenarios/test-script') {
     const raw = (await readJson(req)) as Record<string, unknown>
     const phase = raw?.phase === 'post' ? 'post' : 'pre'
     const script = typeof raw?.script === 'string' ? raw.script : ''
@@ -1536,7 +1536,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/contracts/sources') {
+  if (method === 'GET' && path === '/tp/api/contracts/sources') {
     const items = (await collect(tableOf<import('../../shared/entities.js').ContractSource>('contractsources'))).sort((a, b) =>
       b.updatedAt.localeCompare(a.updatedAt),
     )
@@ -1544,7 +1544,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'GET' && path === '/qa/api/contracts/imports') {
+  if (method === 'GET' && path === '/tp/api/contracts/imports') {
     const items = (await collect(tableOf<import('../../shared/entities.js').ContractImportSession>('contractimportsessions'))).sort(
       (a, b) => b.createdAt.localeCompare(a.createdAt),
     )
@@ -1552,8 +1552,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && /^\/qa\/api\/contracts\/imports\/[^/]+\/rollback$/.test(path)) {
-    const id = decodeURIComponent(path.slice('/qa/api/contracts/imports/'.length, -'/rollback'.length))
+  if (method === 'POST' && /^\/tp\/api\/contracts\/imports\/[^/]+\/rollback$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/contracts/imports/'.length, -'/rollback'.length))
     const sessionsTable = tableOf<import('../../shared/entities.js').ContractImportSession>('contractimportsessions')
     const session = await sessionsTable.get(id)
     if (!session) throw new HttpError(404, `契约导入会话不存在：${id}`)
@@ -1581,7 +1581,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  if (method === 'POST' && path === '/qa/api/smoke') {
+  if (method === 'POST' && path === '/tp/api/smoke') {
     const body = (await readJson(req)) as { note?: unknown }
     const id = `SMOKE-${Date.now()}`
     await smoke.put(id, {

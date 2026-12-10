@@ -2,7 +2,7 @@
  * host 侧 Web 执行编排：准备任务、spawn runner 子进程、回收结果与证据文件。
  *
  * runner 是独立 node 进程（dist/runner/web.cjs），通过 ctx.subprocess.spawn 拉起；
- * 证据落盘到 artifactsRoot()/runs/<runId>/，由 /qa/api/artifacts 路由按只读方式提供。
+ * 证据落盘到 artifactsRoot()/runs/<runId>/，由 /tp/api/artifacts 路由按只读方式提供。
  */
 
 import { createCipheriv, randomBytes } from 'node:crypto'
@@ -68,9 +68,9 @@ export function legacyArtifactsRoot(): string {
   return join(homedir(), '.cache', 'dsh-testpilot', 'artifacts')
 }
 
-/** 全局产物目录：`QA_ARTIFACTS_DIR` 覆盖，否则旧版缓存目录。 */
+/** 全局产物目录：`TP_ARTIFACTS_DIR` 覆盖，否则旧版缓存目录。 */
 export function artifactsRoot(): string {
-  return process.env.QA_ARTIFACTS_DIR || legacyArtifactsRoot()
+  return process.env.TP_ARTIFACTS_DIR || legacyArtifactsRoot()
 }
 
 /**
@@ -98,7 +98,7 @@ export async function probeWritableDir(root: string, ...segments: string[]): Pro
   } catch (error) {
     throw new Error(`无法创建产物目录：${error instanceof Error ? error.message : String(error)}`)
   }
-  const probe = join(dir, `.qa-write-probe-${process.pid}-${Date.now()}`)
+  const probe = join(dir, `.tp-write-probe-${process.pid}-${Date.now()}`)
   try {
     await writeFile(probe, 'ok', { encoding: 'utf8', mode: 0o600 })
   } catch (error) {
@@ -143,7 +143,7 @@ async function collectArtifacts(jobDir: string, runId: string, declared: string[
   return saved
 }
 
-/** 解析 /qa/api/artifacts/<runId>/<file...>；越界返回 null。 */
+/** 解析 /tp/api/artifacts/<runId>/<file...>；越界返回 null。 */
 export function resolveArtifact(runId: string, pathPart: string, roots: string[] = [artifactsRoot()]): string | null {
   if (!RUN_ID_RE.test(runId)) return null
   if (!pathPart || !FILE_RE.test(pathPart) || pathPart.includes('..')) return null

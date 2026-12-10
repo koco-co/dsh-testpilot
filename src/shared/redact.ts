@@ -6,7 +6,7 @@ export const SENSITIVE_HEADERS = new Set([
   'token',
   'x-api-key',
   'apikey',
-  'x-qa-token',
+  'x-tp-token',
   'x-auth-token',
   'x-access-token',
   'x-refresh-token',

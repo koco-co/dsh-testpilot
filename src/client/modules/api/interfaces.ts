@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import type { QaSortState } from '../../table.js'
+import type { SortState } from '../../table.js'
 import { matchesQueryConditions, sortClientItems, type QueryCondition } from '../../ui/query-bar.js'
 import type { ApiItem, EnvItem, RunRecord, RunItem } from './types.js'
 import { DEFAULT_IMPORT_PROMPT } from '../../prompts.js'
@@ -56,15 +56,15 @@ export function createInterfacesSection(kit: ClientKit) {
     useLoad,
     usePageAction,
     navigateWorkbench,
-    qaConfirm,
+    confirmDialog,
     startTestModeAiTask,
     nowText,
     methodClass,
     jsonText,
     Badge,
-    QaButton,
-    QaSelect,
-    QaModal,
+    Button,
+    Select,
+    Modal,
     ErrorBanner,
     Drawer,
     DrawerSection,
@@ -72,16 +72,16 @@ export function createInterfacesSection(kit: ClientKit) {
     Empty,
     Field,
     StatCard,
-    QaFilterBar,
+    FilterBar,
     AssertionsTable,
     CsvImportButton,
     buildInterfaceAiTask,
     buildScenarioAiTask,
-    QaTableFrame,
-    QaPager,
+    TableFrame,
+    Pager,
     usePaged,
     QueryBar,
-    QaRowActions,
+    RowActions,
   } = kit
 
   const summary = createSummarySection(kit)
@@ -89,7 +89,7 @@ export function createInterfacesSection(kit: ClientKit) {
   const { InterfaceDrawer } = createInterfacesWorkbenchSection(kit, { GenerateCasesDrawer })
 
   function InterfacesTab(): JSX.Element {
-    const list = useLoad<{ items: ApiItem[] }>(() => call('/qa/api/interfaces'), [])
+    const list = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
     const [showImport, setShowImport] = useState(false)
     usePageAction('api:import', () => setShowImport(true))
     /** #120：最近一次导入的摘要；关闭后仍可在导入历史里回看。 */
@@ -105,7 +105,7 @@ export function createInterfacesSection(kit: ClientKit) {
       setHistoryError(null)
       setHistoryLoading(true)
       try {
-        const data = (await call('/qa/api/imports?limit=50')) as { items?: ImportRecordItem[] }
+        const data = (await call('/tp/api/imports?limit=50')) as { items?: ImportRecordItem[] }
         setHistoryItems(data.items ?? [])
       } catch (err) {
         setHistoryError(err instanceof Error ? err.message : String(err))
@@ -115,7 +115,7 @@ export function createInterfacesSection(kit: ClientKit) {
     }
     /** #124：列表行直接删除接口，引用检查与错误提示由宿主返回。 */
     const removeInterfaceRow = async (item: ApiItem): Promise<void> => {
-      const confirmed = await qaConfirm(
+      const confirmed = await confirmDialog(
         `删除接口「${item.name}」？删除后请求定义与错误码一并移除，已生成的用例与节点流不会被级联删除；若仍被引用，会提示你先处理。`,
         { title: '删除接口', confirmLabel: '删除接口', danger: true },
       )
@@ -123,7 +123,7 @@ export function createInterfacesSection(kit: ClientKit) {
       setMessage(null)
       setRowError(null)
       try {
-        await call(`/qa/api/interfaces/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/interfaces/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         setMessage(`接口 ${item.id} 已删除`)
         list.reload()
       } catch (err) {
@@ -145,7 +145,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const [moduleFilter, setModuleFilter] = useState('')
     const [sourceFilter, setSourceFilter] = useState('')
     const [conditions, setConditions] = useState<QueryCondition[]>([])
-    const [sort, setSort] = useState<QaSortState | null>(null)
+    const [sort, setSort] = useState<SortState | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
     usePageAction<{ interfaceId?: string }>('api:open-interface', (payload) => {
       if (payload && payload.interfaceId) setDetailId(payload.interfaceId)
@@ -155,8 +155,8 @@ export function createInterfacesSection(kit: ClientKit) {
     const [importTab, setImportTab] = useState<'paste' | 'file' | 'url'>('paste')
     const [importUrl, setImportUrl] = useState('')
     const [fileName, setFileName] = useState('')
-    const runs = useLoad<{ items: RunItem[] }>(() => call('/qa/api/runs?limit=100'), [])
-    const cases = useLoad<{ items: Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }> }>(() => call('/qa/api/cases'), [])
+    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100'), [])
+    const cases = useLoad<{ items: Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }> }>(() => call('/tp/api/cases'), [])
     const casesByInterface = new Map<string, Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>>()
     for (const item of cases.data?.items ?? []) {
       if (!item.interfaceId) continue
@@ -165,7 +165,7 @@ export function createInterfacesSection(kit: ClientKit) {
       casesByInterface.set(item.interfaceId, bucket)
     }
 
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/qa/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [runEnvId, setRunEnvId] = useState('')
     const envItems = envs.data?.items ?? []
     const effectiveRunEnvId = envItems.some((e) => e.id === runEnvId) ? runEnvId : envItems[0]?.id ?? ''
@@ -213,7 +213,7 @@ export function createInterfacesSection(kit: ClientKit) {
         if (targets.length === 0) {
           setBatchProgress({ api: item, envName, total: 1, completed: 0, currentTitle: `${item.name}（接口调试）`, hidden: false })
           const started = Date.now()
-          const data = await call('/qa/api/execute', {
+          const data = await call('/tp/api/execute', {
             method: 'POST',
             body: JSON.stringify({ interfaceId: item.id, environmentId: effectiveRunEnvId || null }),
           })
@@ -246,7 +246,7 @@ export function createInterfacesSection(kit: ClientKit) {
             setBatchProgress((p) => (p ? { ...p, completed: idx, currentTitle: entry.title } : null))
             const started = Date.now()
             try {
-              const data = await call(`/qa/api/scenarios/${encodeURIComponent(entry.scenarioId as string)}/execute`, {
+              const data = await call(`/tp/api/scenarios/${encodeURIComponent(entry.scenarioId as string)}/execute`, {
                 method: 'POST',
                 body: JSON.stringify({ ...(effectiveRunEnvId ? { environmentId: effectiveRunEnvId } : {}) }),
               })
@@ -323,7 +323,7 @@ export function createInterfacesSection(kit: ClientKit) {
           binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
         }
         const base64 = btoa(binary)
-        const uploaded = (await call('/qa/api/uploads', {
+        const uploaded = (await call('/tp/api/uploads', {
           method: 'POST',
           body: JSON.stringify({ fileName: file.name, content: base64, encoding: 'base64' }),
         })) as { fileName: string; filePath: string; size: number }
@@ -345,7 +345,7 @@ export function createInterfacesSection(kit: ClientKit) {
         const trimmedUrl = importUrl.trim()
         if (!trimmedUrl) {
           setImportUrlError('请填写在线文档地址')
-          document.getElementById('qa-import-url-input')?.focus()
+          document.getElementById('tp-import-url-input')?.focus()
           return
         }
         let parsedUrl: URL | null = null
@@ -356,7 +356,7 @@ export function createInterfacesSection(kit: ClientKit) {
         }
         if (!parsedUrl || (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || !parsedUrl.hostname) {
           setImportUrlError('请输入合法的文档地址，需以 http:// 或 https:// 开头')
-          document.getElementById('qa-import-url-input')?.focus()
+          document.getElementById('tp-import-url-input')?.focus()
           return
         }
       } else {
@@ -379,7 +379,7 @@ export function createInterfacesSection(kit: ClientKit) {
             importTab === 'url'
               ? '请读取并解析在线接口文档，完成接口资产登记：'
               : '请读取并解析本地接口文档，完成接口资产登记：',
-          skill: 'qa-api-case-orchestration',
+          skill: 'api-case-orchestration',
           instruction: importAiPrompt.trim() || DEFAULT_IMPORT_PROMPT,
           context: targetLines.join('\n'),
         })
@@ -394,13 +394,13 @@ export function createInterfacesSection(kit: ClientKit) {
 
     /** #123：删除一条导入记录。只移除记录本身，已导入接口与产物文件都不动。 */
     const removeImportRecord = async (item: ImportRecordItem): Promise<void> => {
-      const confirmed = await qaConfirm(
+      const confirmed = await confirmDialog(
         `删除「${item.title || '未命名文档'}」这条导入记录？记录里的新增、补全数量会一并消失，但已经导入的接口与运行产物文件都不会被删除。`,
         { title: '删除导入记录', confirmLabel: '删除', danger: true },
       )
       if (!confirmed) return
       try {
-        await call(`/qa/api/imports/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        await call(`/tp/api/imports/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         setHistoryItems((items) => (items ?? []).filter((entry) => entry.id !== item.id))
         setImportSummary((current) => (current?.id === item.id ? null : current))
         setHistoryError(null)
@@ -418,7 +418,7 @@ export function createInterfacesSection(kit: ClientKit) {
       setError(null)
       try {
         const payload = uploadPath.trim() ? { filePath: uploadPath.trim(), mode: 'preview' } : { content, mode: 'preview' }
-        const data = await call('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
+        const data = await call('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
         setContractPreview(data)
         const defaults: Record<string, boolean> = {}
         for (const u of data.updated ?? []) {
@@ -455,7 +455,7 @@ export function createInterfacesSection(kit: ClientKit) {
         const payload = uploadPath.trim()
           ? { filePath: uploadPath.trim(), mode: 'apply', ...(selectedFields ? { selectedFields } : {}) }
           : { content, mode: 'apply', ...(selectedFields ? { selectedFields } : {}) }
-        const data = await call('/qa/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
+        const data = await call('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
         // 摘要直接消费接口返回的数字，逐项展示新增/补全/已存在/跳过，避免前端二次推断。
         const record = data.record as ImportRecordItem | undefined
         setImportSummary(
@@ -516,7 +516,7 @@ export function createInterfacesSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { className: 'qa-stack' },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       importSummary
         ? h(summary.SummaryCard, {
@@ -534,17 +534,17 @@ export function createInterfacesSection(kit: ClientKit) {
                 ? ['本次文档里的接口均已登记，且没有可补全的字段；如需覆盖人工维护的内容，请在详情抽屉里手工修改。']
                 : [],
             actions: [
-              h('button', { key: 'history', className: 'qa-btn qa-btn-sm', onClick: () => { void openImportHistory() } }, '查看导入历史'),
-              h('button', { key: 'skip', className: 'qa-btn qa-btn-sm', onClick: () => { setQuery(''); setMethodFilter(''); setModuleFilter(''); setSourceFilter(''); list.reload() } }, '刷新列表'),
+              h('button', { key: 'history', className: 'tp-btn tp-btn-sm', onClick: () => { void openImportHistory() } }, '查看导入历史'),
+              h('button', { key: 'skip', className: 'tp-btn tp-btn-sm', onClick: () => { setQuery(''); setMethodFilter(''); setModuleFilter(''); setSourceFilter(''); list.reload() } }, '刷新列表'),
             ],
             onClose: () => setImportSummary(null),
           })
         : null,
-      rowError ? h('div', { className: 'qa-error', role: 'alert' }, rowError) : null,
-      message ? h('div', { className: 'qa-hint' }, message) : null,
+      rowError ? h('div', { className: 'tp-error', role: 'alert' }, rowError) : null,
+      message ? h('div', { className: 'tp-hint' }, message) : null,
       h(
         'div',
-        { className: 'qa-grid' },
+        { className: 'tp-grid' },
         h(StatCard, { label: '已登记接口', value: items.length, hint: 'OpenAPI 导入与手工登记' }),
         h(StatCard, { label: '路径模块', value: modules.length, hint: '按接口 module 去重' }),
         h(StatCard, { label: '请求方法', value: methods.length, hint: '去重后的 HTTP 方法' }),
@@ -552,16 +552,16 @@ export function createInterfacesSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'qa-panel' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'qa-panel-head' },
+          { className: 'tp-panel-head' },
           h('h3', null, `接口（${filtered.length}/${items.length}）`),
           h(
             'div',
-            { className: 'qa-row', style: { alignItems: 'center' } },
+            { className: 'tp-row', style: { alignItems: 'center' } },
             h(
-              QaSelect,
+              Select,
               {
                 value: effectiveRunEnvId,
                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setRunEnvId(event.target.value),
@@ -571,10 +571,10 @@ export function createInterfacesSection(kit: ClientKit) {
                 ? envItems.map((env) => h('option', { key: env.id, value: env.id }, `运行环境 · ${env.name}`))
                 : h('option', { value: '' }, '未配置运行环境'),
             ),
-            h('button', { className: 'qa-btn', onClick: () => list.reload() }, '刷新接口'),
-            h('button', { className: 'qa-btn', onClick: () => setCreateOpen(true) }, '新建接口'),
-            h('button', { className: 'qa-btn', onClick: () => { void openImportHistory() } }, '导入历史'),
-            h('button', { className: 'qa-btn qa-btn-primary', onClick: () => setShowImport(true) }, '导入接口'),
+            h('button', { className: 'tp-btn', onClick: () => list.reload() }, '刷新接口'),
+            h('button', { className: 'tp-btn', onClick: () => setCreateOpen(true) }, '新建接口'),
+            h('button', { className: 'tp-btn', onClick: () => { void openImportHistory() } }, '导入历史'),
+            h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setShowImport(true) }, '导入接口'),
           ),
         ),
         h(QueryBar, {
@@ -595,28 +595,28 @@ export function createInterfacesSection(kit: ClientKit) {
           onClearAll: () => { resetFilters(); setConditions([]); setSort(null) },
         }),
         h(
-          QaFilterBar,
+          FilterBar,
           // 窄屏收敛：搜索与三个下拉收进「筛选」按钮，操作按钮始终可见。
           { activeCount: [query, methodFilter, moduleFilter, sourceFilter].filter(Boolean).length },
           h(
-            QaSelect,
-            { className: 'qa-select', value: methodFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMethodFilter(event.target.value), 'aria-label': '按请求方法筛选' },
+            Select,
+            { className: 'tp-select', value: methodFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMethodFilter(event.target.value), 'aria-label': '按请求方法筛选' },
             h('option', { value: '' }, '全部方法'),
             methods.map((method) => h('option', { key: method, value: method }, method)),
           ),
           h(
-            QaSelect,
-            { className: 'qa-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按模块筛选' },
+            Select,
+            { className: 'tp-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按模块筛选' },
             h('option', { value: '' }, '全部模块'),
             modules.map((module) => h('option', { key: module, value: module }, module)),
           ),
           h(
-            QaSelect,
-            { className: 'qa-select', value: sourceFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceFilter(event.target.value), 'aria-label': '按来源筛选' },
+            Select,
+            { className: 'tp-select', value: sourceFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceFilter(event.target.value), 'aria-label': '按来源筛选' },
             h('option', { value: '' }, '全部来源'),
             sources.map((source) => h('option', { key: source, value: source }, SOURCE_LABEL[source] ?? source)),
           ),
-          hasFilter ? h('button', { className: 'qa-btn', onClick: resetFilters }, '重置列筛选') : null,
+          hasFilter ? h('button', { className: 'tp-btn', onClick: resetFilters }, '重置列筛选') : null,
         ),
         items.length === 0
           ? h(Empty, {
@@ -624,21 +624,21 @@ export function createInterfacesSection(kit: ClientKit) {
               hint: '粘贴 OpenAPI 3 或 Postman Collection 导入，或手动登记后调试。',
               action: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'center', gap: 8 } },
-                h(QaButton, { onClick: () => setCreateOpen(true) }, '新建接口'),
-                h(QaButton, { onClick: () => setShowImport(true) }, '导入接口'),
+                { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
+                h(Button, { onClick: () => setCreateOpen(true) }, '新建接口'),
+                h(Button, { onClick: () => setShowImport(true) }, '导入接口'),
               ),
             })
           : filtered.length === 0
             ? h(Empty, {
                 text: '没有匹配的接口，试试调整搜索或筛选条件。',
-                action: h(QaButton, { onClick: () => { resetFilters(); setConditions([]); setSort(null) } }, '清除搜索与筛选'),
+                action: h(Button, { onClick: () => { resetFilters(); setConditions([]); setSort(null) } }, '清除搜索与筛选'),
               })
             : h(
-                QaTableFrame,
+                TableFrame,
                 {
                   tableId: 'api-interfaces',
-                  className: 'qa-table',
+                  className: 'tp-table',
                   sort,
                   onSortChange: setSort,
                   columns: [
@@ -661,27 +661,27 @@ export function createInterfacesSection(kit: ClientKit) {
                       { key: item.id },
                       h(
                         'td',
-                        { className: 'qa-col-name' },
-                        h('div', { className: 'qa-api-name qa-ellipsis', title: item.name }, item.name),
+                        { className: 'tp-col-name' },
+                        h('div', { className: 'tp-api-name tp-ellipsis', title: item.name }, item.name),
                         h(
                           'div',
-                          { className: 'qa-api-meta' },
-                          h('span', { className: 'qa-hint' }, `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`),
-                          lastRun ? h('span', { className: 'qa-hint' }, '最近 ', h(Badge, { status: lastRun.status })) : null,
+                          { className: 'tp-api-meta' },
+                          h('span', { className: 'tp-hint' }, `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`),
+                          lastRun ? h('span', { className: 'tp-hint' }, '最近 ', h(Badge, { status: lastRun.status })) : null,
                         ),
                       ),
                       h(
                         'td',
-                        { className: 'qa-col-method' },
-                        h('div', { className: 'qa-row', style: { alignItems: 'center', gap: 6, flexWrap: 'nowrap' } }, h('span', { className: `qa-method qa-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'qa-mono', title: item.path }, item.path)),
+                        { className: 'tp-col-method' },
+                        h('div', { className: 'tp-row', style: { alignItems: 'center', gap: 6, flexWrap: 'nowrap' } }, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'tp-mono', title: item.path }, item.path)),
                       ),
-                      h('td', { className: 'qa-nowrap' }, item.module || '—'),
+                      h('td', { className: 'tp-nowrap' }, item.module || '—'),
                       h('td', null, String(linked.length)),
-                      h('td', { className: 'qa-mono' }, nowText(item.updatedAt)),
+                      h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
                       h(
                         'td',
                         null,
-                        h(QaRowActions, {
+                        h(RowActions, {
                           direct: [
                             { key: 'detail', label: '详情', onClick: () => setDetailId(item.id) },
                             { key: 'generate', label: '生成用例', onClick: () => setGenerateId(item.id) },
@@ -696,7 +696,7 @@ export function createInterfacesSection(kit: ClientKit) {
                   }),
                 ),
               ),
-        h(QaPager, { page: pagedInterfaces.page, total: filtered.length, onPage: pagedInterfaces.setPage }),
+        h(Pager, { page: pagedInterfaces.page, total: filtered.length, onPage: pagedInterfaces.setPage }),
         historyOpen
           ? h(
               Drawer,
@@ -707,12 +707,12 @@ export function createInterfacesSection(kit: ClientKit) {
               },
               historyError ? h(ErrorBanner, { error: historyError }) : null,
               historyLoading
-                ? h('div', { className: 'qa-hint' }, '正在读取导入记录…')
+                ? h('div', { className: 'tp-hint' }, '正在读取导入记录…')
                 : (historyItems ?? []).length === 0
                   ? h(Empty, { text: '还没有导入记录', hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，这里会保留每次的摘要。' })
                   : h(
                       'div',
-                      { className: 'qa-stack', style: { gap: 10 } },
+                      { className: 'tp-stack', style: { gap: 10 } },
                       (historyItems ?? []).map((item) =>
                         h(summary.SummaryRow, {
                           key: item.id,
@@ -726,9 +726,9 @@ export function createInterfacesSection(kit: ClientKit) {
                           ],
                           extra: h(
                             'div',
-                            { className: 'qa-row', style: { justifyContent: 'flex-end' } },
-                            h('button', { className: 'qa-btn qa-btn-sm', onClick: () => { setImportSummary(item); setHistoryOpen(false) } }, '在页面上查看'),
-                            h('button', { className: 'qa-btn qa-btn-sm qa-btn-danger', onClick: () => { void removeImportRecord(item) } }, '删除'),
+                            { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                            h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { setImportSummary(item); setHistoryOpen(false) } }, '在页面上查看'),
+                            h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeImportRecord(item) } }, '删除'),
                           ),
                         }),
                       ),
@@ -737,7 +737,7 @@ export function createInterfacesSection(kit: ClientKit) {
           : null,
         showImport
           ? h(
-              QaModal,
+              Modal,
               {
                 title: '导入接口文档',
                 description: `资料和任务说明将发送到当前工作区的测试模式对话。`,
@@ -745,51 +745,51 @@ export function createInterfacesSection(kit: ClientKit) {
                 onClose: () => setShowImport(false),
                 footer: h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'space-between', width: '100%' } },
+                  { className: 'tp-row', style: { justifyContent: 'space-between', width: '100%' } },
                   importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
                     ? h(
                         'div',
-                        { className: 'qa-row', style: { gap: 6 } },
-                        h(QaButton, { disabled: busy || uploading, onClick: () => { void previewImportDiff() } }, '预览差异'),
-                        h(QaButton, { disabled: busy || uploading, onClick: () => { void doImport(undefined, Boolean(contractPreview)) } }, contractPreview ? '应用勾选变更' : '直接解析 OpenAPI'),
+                        { className: 'tp-row', style: { gap: 6 } },
+                        h(Button, { disabled: busy || uploading, onClick: () => { void previewImportDiff() } }, '预览差异'),
+                        h(Button, { disabled: busy || uploading, onClick: () => { void doImport(undefined, Boolean(contractPreview)) } }, contractPreview ? '应用勾选变更' : '直接解析 OpenAPI'),
                       )
                     : h('span', null),
                   h(
                     'div',
-                    { className: 'qa-row' },
-                    h(QaButton, { onClick: () => setShowImport(false) }, '取消'),
-                    h(QaButton, { variant: 'primary', disabled: busy || uploading, onClick: () => { void importViaAi() } }, busy ? '准备中…' : '解析并进入 AI 对话 →'),
+                    { className: 'tp-row' },
+                    h(Button, { onClick: () => setShowImport(false) }, '取消'),
+                    h(Button, { variant: 'primary', disabled: busy || uploading, onClick: () => { void importViaAi() } }, busy ? '准备中…' : '解析并进入 AI 对话 →'),
                   ),
                 ),
               },
               h(
                 'div',
-                { className: 'qa-stack', style: { gap: 14 } },
+                { className: 'tp-stack', style: { gap: 14 } },
                 contractPreview
                   ? h(
                       'div',
-                      { className: 'qa-drawer-section' },
+                      { className: 'tp-drawer-section' },
                       h('h4', null, contractPreview.unchanged ? '契约差异预览（无差异）' : `契约差异预览：新增 ${contractPreview.added?.length ?? 0} · 变更 ${contractPreview.updated?.length ?? 0} · 移除 ${contractPreview.removed?.length ?? 0}`),
                       contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
-                        ? h('div', { className: 'qa-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`)
+                        ? h('div', { className: 'tp-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`)
                         : null,
                       (contractPreview.updated ?? []).map((u: any) =>
                         h(
                           'div',
-                          { key: u.interfaceId, className: 'qa-stack', style: { marginTop: 6 } },
-                          h('div', { className: 'qa-mono' }, `${u.interfaceId} · ${u.key}`),
+                          { key: u.interfaceId, className: 'tp-stack', style: { marginTop: 6 } },
+                          h('div', { className: 'tp-mono' }, `${u.interfaceId} · ${u.key}`),
                           (u.changes ?? []).map((ch: any) => {
                             const key = `${u.interfaceId}:${ch.field}`
                             return h(
                               'label',
-                              { key, className: 'qa-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                              { key, className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
                               h('input', {
                                 type: 'checkbox',
                                 checked: Boolean(selectedDiffFields[key]),
                                 onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
                                   setSelectedDiffFields((prev) => ({ ...prev, [key]: e.target.checked })),
                               }),
-                              h('span', { className: 'qa-hint' }, `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`),
+                              h('span', { className: 'tp-hint' }, `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`),
                             )
                           }),
                         ),
@@ -798,33 +798,33 @@ export function createInterfacesSection(kit: ClientKit) {
                   : null,
                 h(
                   'div',
-                  { className: 'qa-tabs', role: 'tablist' },
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab !== 'url', className: `qa-tab${importTab !== 'url' ? ' qa-tab-active' : ''}`, onClick: () => { setImportTab('file'); setImportUrlError('') } }, '本地文件'),
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'url', className: `qa-tab${importTab === 'url' ? ' qa-tab-active' : ''}`, onClick: () => { setImportTab('url'); setImportFileError('') } }, '在线地址'),
+                  { className: 'tp-tabs', role: 'tablist' },
+                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab !== 'url', className: `tp-tab${importTab !== 'url' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('file'); setImportUrlError('') } }, '本地文件'),
+                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'url', className: `tp-tab${importTab === 'url' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('url'); setImportFileError('') } }, '在线地址'),
                 ),
                 importTab === 'url'
                   ? h(
                       'div',
-                      { className: 'qa-field' },
+                      { className: 'tp-field' },
                       h('label', null, '在线文档地址'),
                       h('input', {
-                        id: 'qa-import-url-input',
-                        className: `qa-input${importUrlError ? ' qa-input-err' : ''}`,
+                        id: 'tp-import-url-input',
+                        className: `tp-input${importUrlError ? ' tp-input-err' : ''}`,
                         value: importUrl,
                         onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setImportUrl(event.target.value); if (importUrlError) setImportUrlError('') },
                         placeholder: 'https://example.com/openapi.json',
                         'aria-label': '在线接口文档地址',
                       }),
                       importUrlError
-                        ? h('div', { className: 'qa-field-err' }, importUrlError)
-                        : h('div', { className: 'qa-hint' }, '可以填写文档分享页、Swagger UI 或原始 JSON / YAML 地址。'),
+                        ? h('div', { className: 'tp-field-err' }, importUrlError)
+                        : h('div', { className: 'tp-hint' }, '可以填写文档分享页、Swagger UI 或原始 JSON / YAML 地址。'),
                     )
                   : h(
                       'div',
-                      { className: 'qa-stack', style: { gap: 10 } },
+                      { className: 'tp-stack', style: { gap: 10 } },
                       h(
                         'div',
-                        { className: 'qa-field' },
+                        { className: 'tp-field' },
                         h('label', null, '选择本地接口文档'),
                         h(
                           'div',
@@ -847,7 +847,7 @@ export function createInterfacesSection(kit: ClientKit) {
                             h('div', { style: { fontSize: 13, fontWeight: 500, color: 'var(--dsw-alias-label-primary,#161616)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
                             h(
                               'div',
-                              { className: 'qa-hint' },
+                              { className: 'tp-hint' },
                               uploading
                                 ? '正在保存到本机临时目录…'
                                 : uploadSize !== null
@@ -857,7 +857,7 @@ export function createInterfacesSection(kit: ClientKit) {
                           ),
                           h(
                             'label',
-                            { className: 'qa-btn qa-btn-sm qa-file-btn', style: { margin: 0 } },
+                            { className: 'tp-btn tp-btn-sm tp-file-btn', style: { margin: 0 } },
                             uploading ? '上传中…' : '选择文件',
                             h('input', {
                               type: 'file',
@@ -874,10 +874,10 @@ export function createInterfacesSection(kit: ClientKit) {
                       ),
                       h(
                         'div',
-                        { className: 'qa-field' },
+                        { className: 'tp-field' },
                         h('label', null, '本地文档路径'),
                         h('input', {
-                          className: `qa-input qa-mono${importFileError ? ' qa-input-err' : ''}`,
+                          className: `tp-input tp-mono${importFileError ? ' tp-input-err' : ''}`,
                           value: uploadPath,
                           onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                             setUploadPath(event.target.value)
@@ -886,15 +886,15 @@ export function createInterfacesSection(kit: ClientKit) {
                           placeholder: '/path/to/openapi.yaml 或通过上方选择文件自动填充',
                           'aria-label': '本地接口文档路径',
                         }),
-                        importFileError ? h('div', { className: 'qa-field-err' }, importFileError) : null,
+                        importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
                       ),
                     ),
                 h(
                   'div',
-                  { className: 'qa-field' },
+                  { className: 'tp-field' },
                   h('label', null, '▾ 发给 AI 的任务说明'),
                   h('textarea', {
-                    className: 'qa-input qa-textarea',
+                    className: 'tp-input tp-textarea',
                     style: { minHeight: 148 },
                     value: importAiPrompt,
                     onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportAiPrompt(event.target.value),
@@ -935,30 +935,30 @@ export function createInterfacesSection(kit: ClientKit) {
         : null,
       batchProgress && !batchProgress.hidden
         ? h(
-            QaModal,
+            Modal,
             {
               title: `用例执行进度 · ${batchProgress.api.name}`,
               description: `${batchProgress.api.method} ${batchProgress.api.path} · 运行环境 ${batchProgress.envName}`,
               onClose: () => setBatchProgress((p) => (p ? { ...p, hidden: true } : null)),
               footer: h(
                 'div',
-                { className: 'qa-row', style: { justifyContent: 'flex-end' } },
-                h(QaButton, { onClick: () => setBatchProgress((p) => (p ? { ...p, hidden: true } : null)) }, '后台运行'),
+                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                h(Button, { onClick: () => setBatchProgress((p) => (p ? { ...p, hidden: true } : null)) }, '后台运行'),
               ),
             },
             h(
               'div',
-              { className: 'qa-stack', style: { gap: 12 } },
+              { className: 'tp-stack', style: { gap: 12 } },
               h('div', { style: { fontSize: 13.5, fontWeight: 500 } }, `已完成 ${batchProgress.completed} / ${batchProgress.total} 条用例`),
               h(
                 'div',
-                { className: 'qa-progress', style: { height: 8 } },
+                { className: 'tp-progress', style: { height: 8 } },
                 h('div', {
-                  className: 'qa-progress-fill',
+                  className: 'tp-progress-fill',
                   style: { width: `${Math.round((batchProgress.completed / Math.max(1, batchProgress.total)) * 100)}%`, height: '100%', borderRadius: 999, transition: 'width .2s ease' },
                 }),
               ),
-              h('div', { className: 'qa-hint' }, `正在执行用例：${batchProgress.currentTitle}`),
+              h('div', { className: 'tp-hint' }, `正在执行用例：${batchProgress.currentTitle}`),
             ),
           )
         : null,
@@ -970,7 +970,7 @@ export function createInterfacesSection(kit: ClientKit) {
             const shownItems = batchFilter === 'passed' ? passedItems : batchFilter === 'failed' ? failedItems : allItems
             const allExpanded = shownItems.length > 0 && shownItems.every((r) => expandedCaseIds[r.id])
             return h(
-              QaModal,
+              Modal,
               {
                 title: `运行结果 · ${batchResult.api.name}`,
                 description: `${batchResult.api.method} ${batchResult.api.path} · 运行环境 ${batchResult.envName} · 已返回 ${allItems.length} 条用例结果`,
@@ -978,28 +978,28 @@ export function createInterfacesSection(kit: ClientKit) {
                 onClose: () => setBatchResult(null),
                 footer: h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'flex-end' } },
-                  h(QaButton, { onClick: () => setBatchResult(null) }, '关闭'),
+                  { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                  h(Button, { onClick: () => setBatchResult(null) }, '关闭'),
                 ),
               },
               h(
                 'div',
-                { className: 'qa-stack', style: { gap: 12 } },
+                { className: 'tp-stack', style: { gap: 12 } },
                 h(
                   'div',
-                  { className: 'qa-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
                   h(
                     'div',
-                    { className: 'qa-tabs', role: 'tablist' },
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'all', className: `qa-tab${batchFilter === 'all' ? ' qa-tab-active' : ''}`, onClick: () => setBatchFilter('all') }, `全部用例 ${allItems.length}`),
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'passed', className: `qa-tab${batchFilter === 'passed' ? ' qa-tab-active' : ''}`, onClick: () => setBatchFilter('passed') }, `通过 ${passedItems.length}`),
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'failed', className: `qa-tab${batchFilter === 'failed' ? ' qa-tab-active' : ''}`, onClick: () => setBatchFilter('failed') }, `失败 ${failedItems.length}`),
+                    { className: 'tp-tabs', role: 'tablist' },
+                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'all', className: `tp-tab${batchFilter === 'all' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('all') }, `全部用例 ${allItems.length}`),
+                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'passed', className: `tp-tab${batchFilter === 'passed' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('passed') }, `通过 ${passedItems.length}`),
+                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'failed', className: `tp-tab${batchFilter === 'failed' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('failed') }, `失败 ${failedItems.length}`),
                   ),
                   h(
                     'button',
                     {
                       type: 'button',
-                      className: 'qa-qs-step-link',
+                      className: 'tp-qs-step-link',
                       onClick: () => {
                         const next: Record<string, boolean> = {}
                         for (const r of shownItems) next[r.id] = !allExpanded
@@ -1054,8 +1054,8 @@ export function createInterfacesSection(kit: ClientKit) {
                           ? h(
                               'div',
                               { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
-                              h('div', { className: 'qa-hint', style: { fontSize: 12 } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
-                              res.error ? h('div', { className: 'qa-field-err', style: { marginTop: 0 } }, res.error) : null,
+                              h('div', { className: 'tp-hint', style: { fontSize: 12 } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
+                              res.error ? h('div', { className: 'tp-field-err', style: { marginTop: 0 } }, res.error) : null,
                               res.steps.length > 0
                                 ? h(
                                     'div',
@@ -1080,12 +1080,12 @@ export function createInterfacesSection(kit: ClientKit) {
                                         h(
                                           'div',
                                           { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
-                                          h('span', { className: 'qa-mono' }, `#${sIdx + 1}`),
-                                          st.method ? h('span', { className: `qa-method qa-method-${st.method.toLowerCase()}` }, st.method) : null,
+                                          h('span', { className: 'tp-mono' }, `#${sIdx + 1}`),
+                                          st.method ? h('span', { className: `tp-method tp-method-${st.method.toLowerCase()}` }, st.method) : null,
                                           h('span', { style: { fontWeight: 500 } }, st.name),
-                                          st.statusCode !== null && st.statusCode !== undefined ? h('span', { className: 'qa-mono' }, String(st.statusCode)) : null,
+                                          st.statusCode !== null && st.statusCode !== undefined ? h('span', { className: 'tp-mono' }, String(st.statusCode)) : null,
                                         ),
-                                        h('span', { className: 'qa-hint', style: { flex: '0 0 auto' } }, `${(st.ms / 1000).toFixed(2)} 秒`),
+                                        h('span', { className: 'tp-hint', style: { flex: '0 0 auto' } }, `${(st.ms / 1000).toFixed(2)} 秒`),
                                       ),
                                     ),
                                   )

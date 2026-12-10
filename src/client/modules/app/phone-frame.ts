@@ -1,7 +1,7 @@
 /**
  * Android 设备内嵌手机外框与实时画面预览组件（#148）。
  *
- * 复用 /qa/api/android/screen 轮询链路，在「设备管理」卡片与「设备工作台」内嵌展示设备屏幕，
+ * 复用 /tp/api/android/screen 轮询链路，在「设备管理」卡片与「设备工作台」内嵌展示设备屏幕，
  * 配合无窗口模拟器启动（-no-window）实现完全在平台内部查看与操控 Android 设备。
  */
 import type React from 'react'
@@ -37,20 +37,20 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
     const interactive = props.interactive ?? false
     const frame = props.frame
     const imgSrc = props.streamUrl || (frame ? 'data:' + frame.mimeType + ';base64,' + frame.imageBase64 : null)
-    const bezelClass = 'qa-phone-bezel' + (compact ? ' is-compact' : ' is-workbench') + (interactive ? ' is-interactive' : '')
+    const bezelClass = 'tp-phone-bezel' + (compact ? ' is-compact' : ' is-workbench') + (interactive ? ' is-interactive' : '')
 
     return h(
       'div',
       { className: bezelClass },
-      h('div', { className: 'qa-phone-notch', 'aria-hidden': true }, h('span', { className: 'qa-phone-speaker' })),
+      h('div', { className: 'tp-phone-notch', 'aria-hidden': true }, h('span', { className: 'tp-phone-speaker' })),
       h(
         'div',
-        { className: 'qa-phone-screen' },
+        { className: 'tp-phone-screen' },
         props.useCanvas
           ? h('canvas', {
               ref: props.canvasRef,
               'aria-label': interactive ? '设备实时画面' : '设备画面预览',
-              className: 'qa-phone-img' + (interactive ? ' is-interactive' : ''),
+              className: 'tp-phone-img' + (interactive ? ' is-interactive' : ''),
               onPointerDown: props.onPointerDown,
               onPointerUp: props.onPointerUp,
               onPointerCancel: props.onPointerCancel,
@@ -60,14 +60,14 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
                 src: imgSrc,
                 alt: interactive ? '设备实时画面' : '设备画面预览',
                 draggable: false,
-                className: 'qa-phone-img' + (interactive ? ' is-interactive' : ''),
+                className: 'tp-phone-img' + (interactive ? ' is-interactive' : ''),
                 onPointerDown: props.onPointerDown,
                 onPointerUp: props.onPointerUp,
                 onPointerCancel: props.onPointerCancel,
               })
-            : h('div', { className: 'qa-phone-placeholder' }, props.placeholderText ?? '等待画面'),
+            : h('div', { className: 'tp-phone-placeholder' }, props.placeholderText ?? '等待画面'),
       ),
-      h('div', { className: 'qa-phone-chin', 'aria-hidden': true }, h('span', { className: 'qa-phone-homebar' })),
+      h('div', { className: 'tp-phone-chin', 'aria-hidden': true }, h('span', { className: 'tp-phone-homebar' })),
     )
   }
 
@@ -89,7 +89,7 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
 
       const poll = async (): Promise<void> => {
         try {
-          const result = (await call('/qa/api/android/screen?serial=' + encodeURIComponent(serial))) as { screen: AndroidScreenView }
+          const result = (await call('/tp/api/android/screen?serial=' + encodeURIComponent(serial))) as { screen: AndroidScreenView }
           if (cancelled) return
           if (result.screen.available) {
             lastFrameRef.current = result.screen
