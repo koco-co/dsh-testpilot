@@ -8,7 +8,7 @@ interface RunsTableLike {
 
 export const RUN_LEASE_MS = 60_000
 export const RUN_WORKER_ID = `pid-${process.pid}-${Math.random().toString(36).slice(2, 6)}`
-const TERMINAL_STATUSES = new Set<Run['status']>(['passed', 'failed', 'error', 'canceled'])
+const TERMINAL_STATUSES = new Set<Run['status']>(['passed', 'failed', 'error', 'canceled', 'interrupted'])
 
 export function isRunTerminalStatus(status: Run['status'] | string): boolean {
   return TERMINAL_STATUSES.has(status as Run['status'])

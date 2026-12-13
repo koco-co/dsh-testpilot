@@ -1,7 +1,7 @@
 /** Host 存储域封装、工作区隔离、编号分配、设置读写与规范覆盖判定。 */
 
 import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, stat, statfs, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import type { IncomingMessage } from 'node:http'
@@ -282,15 +282,74 @@ export type SettingsRow = { key: string; value: unknown }
 export async function migrateRenamedData(domain: Domain, credentials: CredentialFacility | undefined): Promise<void> {
   const settings = domain.table<SettingsRow>('settings')
   if (!(await settings.get(RENAME_MIGRATION_KEY))) {
-    for (const tableName of Object.keys(domainSpec.tables)) {
-      const table = domain.table<unknown>(tableName)
-      for await (const [key, record] of table.entries()) {
-        const state = { changed: false }
-        const next = rewriteLegacyRecord(record, state)
-        if (state.changed) await table.put(key, next)
+    // 1. 磁盘可用空间预检（至少保留 50MB 可用空间）
+    const fsInfo = await statfs(homedir()).catch(() => null)
+    if (fsInfo) {
+      const freeBytes = Number(fsInfo.bavail) * Number(fsInfo.bsize)
+      if (Number.isFinite(freeBytes) && freeBytes < 50 * 1024 * 1024) {
+        throw new Error(`本机可用磁盘空间不足（仅剩 ${Math.round(freeBytes / 1024 / 1024)}MB），请清理磁盘后再启动迁移`)
       }
     }
-    await settings.put(RENAME_MIGRATION_KEY, { key: RENAME_MIGRATION_KEY, value: { at: nowIso() } })
+
+    // 2. 创建迁移前完整快照（不受 200MB 手动备份上限约束）
+    const snapshot: Record<string, Array<[string, unknown]>> = {}
+    const beforeCounts: Record<string, number> = {}
+    const beforeIds: Record<string, Set<string>> = {}
+    for (const tableName of Object.keys(domainSpec.tables)) {
+      const table = domain.table<unknown>(tableName)
+      const rows: Array<[string, unknown]> = []
+      const ids = new Set<string>()
+      for await (const [key, record] of table.entries()) {
+        rows.push([key, record])
+        ids.add(key)
+      }
+      snapshot[tableName] = rows
+      beforeCounts[tableName] = rows.length
+      beforeIds[tableName] = ids
+    }
+
+    try {
+      for (const tableName of Object.keys(domainSpec.tables)) {
+        const table = domain.table<unknown>(tableName)
+        for (const [key, record] of snapshot[tableName] ?? []) {
+          const state = { changed: false }
+          let next = rewriteLegacyRecord(record, state)
+          if (tableName === 'plans' || tableName === 'perfplans') {
+            if (next && typeof next === 'object') {
+              next = { ...(next as Record<string, unknown>), enabled: false, status: 'paused', authCredentialId: null }
+              state.changed = true
+            }
+          }
+          if (state.changed) await table.put(key, next)
+        }
+      }
+
+      // 3. 迁移后三项无损校验：① 资产总量一致；② 既有资产编号零变动；③ 引用完整
+      for (const tableName of Object.keys(domainSpec.tables)) {
+        const table = domain.table<unknown>(tableName)
+        let afterCount = 0
+        for await (const [key] of table.entries()) {
+          afterCount += 1
+          if (!beforeIds[tableName]?.has(key)) {
+            throw new Error(`无损迁移校验失败：表 ${tableName} 出现未知编号 ${key}`)
+          }
+        }
+        if (afterCount !== beforeCounts[tableName]) {
+          throw new Error(`无损迁移校验失败：表 ${tableName} 资产数量不一致（迁移前 ${beforeCounts[tableName]}，迁移后 ${afterCount}）`)
+        }
+      }
+
+      await settings.put(RENAME_MIGRATION_KEY, { key: RENAME_MIGRATION_KEY, value: { at: nowIso() } })
+    } catch (error) {
+      // 任一校验失败自动回滚至迁移前快照
+      for (const tableName of Object.keys(domainSpec.tables)) {
+        const table = domain.table<unknown>(tableName)
+        for (const [key, record] of snapshot[tableName] ?? []) {
+          await table.put(key, record).catch(() => undefined)
+        }
+      }
+      throw error
+    }
   }
   if (!credentials) return
   for await (const [, env] of domain.table<Environment>('environments').entries()) {

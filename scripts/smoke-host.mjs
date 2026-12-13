@@ -3636,7 +3636,7 @@ const reconciledStale = await api(`/tp/api/runs/${staleRunId}`)
 expect(
   auditReconcile.status === 200 &&
     auditReconcile.body.report.reconciledRuns >= 1 &&
-    reconciledStale.body.item.status === 'error' &&
+    reconciledStale.body.item.status === 'interrupted' &&
     reconciledStale.body.item.interruptedReason === 'lease_expired',
   `悬挂运行对账失败：${JSON.stringify({ audit: auditReconcile.body, run: reconciledStale.body })}`,
 )
@@ -4154,6 +4154,36 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
   await api(`/tp/api/security/allowlist/${ok24.body.entry.id}`, { method: 'DELETE' })
   console.log('- #275: L3 origin guard, allowlist CIDR/domain rules & AI egress defaults ok')
+}
+
+// #276：数据治理与无损迁移（乐观锁冲突、强引用删保、备份排除安全配置与暂停计划）
+{
+  const c276 = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({ title: '乐观锁测试276', steps: ['s1'], expected: 'e1', kind: 'manual', priority: 'P1' }),
+  })
+  expect(c276.status === 201, `#276 创建用例失败：${JSON.stringify(c276.body)}`)
+  const p1 = await api(`/tp/api/cases/${c276.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: '乐观锁更新276', version: c276.body.item.version ?? 1 }),
+  })
+  expect(p1.status === 200 && p1.body.item.version === 2, `#276 版本号应递增为 2：${JSON.stringify(p1.body)}`)
+  const conflict = await api(`/tp/api/cases/${c276.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: '旧版本覆盖', version: 1 }),
+  })
+  expect(conflict.status === 409 && conflict.body.code === 'VERSION_CONFLICT', `#276 乐观锁冲突应 409：${JSON.stringify(conflict.body)}`)
+
+  const delBlockedRun = await api(`/tp/api/runs/${defect.body.item.runId}`, { method: 'DELETE' })
+  expect(delBlockedRun.status === 409 && delBlockedRun.body.code === 'STRONG_REFERENCE_BLOCKED', `#276 被缺陷引用的运行记录应禁删：${JSON.stringify(delBlockedRun.body)}`)
+
+  const bk = await api('/tp/api/backup')
+  expect(
+    bk.status === 200 &&
+      !Object.keys(bk.body.tables?.settings ?? {}).some((k) => k.startsWith('security:') || k === 'global-security-limits'),
+    '#276 备份应排除工作区安全配置与全局限流参数',
+  )
+  console.log('- #276: optimistic lock, strong reference protection & backup security isolation ok')
 }
 
 server.close()

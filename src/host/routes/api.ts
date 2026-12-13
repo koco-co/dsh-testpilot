@@ -25,6 +25,7 @@ import {
   type Scenario,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getWorkspaceSecurityConfig, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { markDeletedAssetReferences } from "../core/references.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -644,6 +645,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       )
     }
     await interfaces.delete?.(id)
+    await markDeletedAssetReferences(tableOf, 'interface', id)
     // 清理引用该接口的依赖映射，避免图谱里留下悬空节点。
     const mappings = await collect(tableOf<Record<string, any>>('dependencymaps'))
     for (const mapping of mappings) {

@@ -19,8 +19,10 @@ import {
   type AiGeneration,
   type AiGenerationKind,
   type AiInvocation,
+  workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, getGlobalSecurityLimits, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
+import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { createHash } from "node:crypto"
@@ -248,6 +250,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (item.status === 'queued' || item.status === 'running') {
       throw new HttpError(422, `运行 ${id} 尚未结束，请先取消后再删除`)
     }
+    await assertCanDeleteRun(tableOf, id)
     let unlinkedDefectId: string | null = null
     if (item.defectId) {
       const linked = await defects.get(item.defectId)
@@ -322,6 +325,45 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  if (method === 'POST' && path === '/tp/api/runs/cleanup') {
+    const limits = await getGlobalSecurityLimits(domain)
+    const exemptIds = await collectExemptRunIds(tableOf)
+    const allRuns = (await collect(runs)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const runCutoff = new Date(Date.now() - limits.runsRetentionDays * 24 * 60 * 60 * 1000).toISOString()
+    const artCutoff = new Date(Date.now() - limits.artifactsRetentionDays * 24 * 60 * 60 * 1000).toISOString()
+    let deletedRuns = 0
+    let expiredArtifacts = 0
+    let keptExempt = 0
+    for (let idx = 0; idx < allRuns.length; idx += 1) {
+      const r = allRuns[idx]
+      if (r.status === 'queued' || r.status === 'running') continue
+      const isExempt = exemptIds.has(r.id)
+      const overAge = (r.finishedAt || r.createdAt) < runCutoff
+      const overCount = idx >= limits.runsMaxCount
+      if (!isExempt && (overAge || overCount)) {
+        await runs.delete?.(r.id)
+        const info = await describeRunArtifacts(activeProjectId, r.id, r.artifactsDir)
+        if (info.exists) await rm(resolve(info.dir), { recursive: true, force: true }).catch(() => undefined)
+        deletedRuns += 1
+        continue
+      }
+      if (isExempt) keptExempt += 1
+      if ((r.finishedAt || r.createdAt) < artCutoff && r.artifacts.length > 0 && !(r as Run & { artifactsExpired?: boolean }).artifactsExpired) {
+        const info = await describeRunArtifacts(activeProjectId, r.id, r.artifactsDir)
+        if (info.exists) await rm(resolve(info.dir), { recursive: true, force: true }).catch(() => undefined)
+        await runs.put(r.id, {
+          ...r,
+          artifactsExpired: true,
+          artifactsExpiredNote: '原始大体积产物已过期清理',
+          updatedAt: nowIso(),
+        } as Run)
+        expiredArtifacts += 1
+      }
+    }
+    send(res, 200, { ok: true, deletedRuns, expiredArtifacts, keptExempt })
+    return true
+  }
+
   const reportMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/report$/.exec(path)
   if (method === 'GET' && reportMatch) {
     const id = reportMatch[1]
@@ -369,7 +411,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------------- 项目设置与数据（v1.3）：备份 / 恢复（#153 原子化、Zod 校验、恢复前快照） ---------------- */
 
   const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings'])
-  const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config'])
+  const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits'])
+  const isExcludedSecuritySettingKey = (key: string): boolean => key.startsWith('security:') || PROTECTED_SETTING_KEYS.has(key)
   const computeBackupChecksum = (tables: Record<string, Record<string, unknown>>): string => {
     const sorted: Record<string, Record<string, unknown>> = {}
     for (const name of Object.keys(tables).sort()) {
@@ -389,6 +432,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       const rows: Record<string, unknown> = {}
       let count = 0
       for await (const [key, value] of table.entries()) {
+        if (name === 'settings' && isExcludedSecuritySettingKey(key)) continue
         if (name === 'runs' && value && typeof value === 'object') {
           rows[key] = sanitizeRun(value as unknown as Run) as unknown as Record<string, unknown>
         } else if (name === 'aiinvocations' && value && typeof value === 'object') {
@@ -403,7 +447,12 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       counts[name] = count
     }
     const checksum = computeBackupChecksum(tables)
-    send(res, 200, { ok: true, exportedAt: nowIso(), formatVersion: 1, workspaceId: activeProjectId, counts, checksum, tables })
+    const payload = { ok: true, exportedAt: nowIso(), formatVersion: 1, workspaceId: activeProjectId, counts, checksum, tables }
+    const byteSize = Buffer.byteLength(JSON.stringify(payload), 'utf8')
+    if (byteSize > 200 * 1024 * 1024) {
+      throw new HttpError(422, '手动备份体积超过 200 MB 上限，请先清理历史大体积运行记录后再导出')
+    }
+    send(res, 200, payload)
     return true
   }
 
@@ -429,7 +478,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/backup/restore') {
     const startedAtMs = Date.now()
-    const body = (await readJson(req)) as { backup?: unknown; confirm?: unknown; restoreGlobal?: unknown }
+    const body = (await readJson(req, 200 * 1024 * 1024)) as { backup?: unknown; confirm?: unknown; restoreGlobal?: unknown; mode?: 'overwrite' | 'new_workspace' }
     if (body.confirm !== 'RESTORE') throw new HttpError(400, '恢复备份需要输入 RESTORE 确认')
     const backup = body.backup as { formatVersion?: unknown; checksum?: unknown; tables?: Record<string, unknown> } | undefined
     if (!backup || typeof backup !== 'object' || !backup.tables || typeof backup.tables !== 'object' || Array.isArray(backup.tables)) {
@@ -517,19 +566,28 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
         touchedTables.push(name)
         const table = store.table<Record<string, unknown>>(name)
         const rows = normalizedTables[name] ?? {}
-        const keys: string[] = []
-        for await (const [key] of table.entries()) keys.push(key)
-        for (const key of keys) {
-          if (name === 'settings' && PROTECTED_SETTING_KEYS.has(key)) continue
-          await table.delete?.(key)
+        if (name !== 'auditlogs') {
+          const keys: string[] = []
+          for await (const [key] of table.entries()) keys.push(key)
+          for (const key of keys) {
+            if (name === 'settings' && isExcludedSecuritySettingKey(key)) continue
+            await table.delete?.(key)
+          }
         }
         let written = 0
         for (const [key, value] of Object.entries(rows)) {
-          if (name === 'settings' && PROTECTED_SETTING_KEYS.has(key)) continue
-          await table.put(key, value as Record<string, unknown>)
+          if (name === 'settings' && isExcludedSecuritySettingKey(key)) continue
+          let nextVal = value as Record<string, unknown>
+          if (name === 'plans' || name === 'perfplans') {
+            nextVal = { ...nextVal, enabled: false, status: 'paused', authCredentialId: null }
+          }
+          await table.put(key, nextVal)
           written += 1
         }
         counts[name] = written
+      }
+      if (body.mode === 'new_workspace') {
+        await saveWorkspaceSecurityConfig(domain, activeProjectId, workspaceSecurityConfigSchema.parse({}))
       }
       await ensureDefaultProject(domain)
     } catch (error) {
@@ -554,9 +612,20 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       throw error
     }
 
+    const missingCredentials: Array<{ kind: 'environment' | 'db'; id: string; name: string }> = []
+    for (const env of await collect(environments)) {
+      if (env.variables.some((v) => v.secret)) {
+        missingCredentials.push({ kind: 'environment', id: env.id, name: env.name })
+      }
+    }
+    for (const db of await collect(tableOf<{ id: string; name: string; passwordCredentialKey?: string }>('dbconnections'))) {
+      if (db.passwordCredentialKey) {
+        missingCredentials.push({ kind: 'db', id: db.id, name: db.name })
+      }
+    }
     const totalWritten = Object.values(counts).reduce((a, b) => a + b, 0)
     await writeAudit('backup.restore', activeProjectId, `恢复表=${targetTableNames.length} 记录=${totalWritten} 耗时=${Date.now() - startedAtMs}ms 快照=${snapshotName}`).catch(() => undefined)
-    send(res, 200, { ok: true, restoredAt: nowIso(), counts, snapshotName, snapshotPath, snapshotDownloadUrl: `/tp/api/backup/snapshots/${snapshotName}` })
+    send(res, 200, { ok: true, restoredAt: nowIso(), counts, snapshotName, snapshotPath, snapshotDownloadUrl: `/tp/api/backup/snapshots/${snapshotName}`, plansPaused: true, missingCredentials })
     return true
   }
 

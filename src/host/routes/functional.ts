@@ -63,7 +63,7 @@ import {
   type WebScript,
   type WorkspaceSettings,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
@@ -1283,9 +1283,11 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = idMatch('/tp/api/cases') as string
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
-    const input = testCasePatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.version)
+    const input = testCasePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: TestCase = { ...existing, ...input.data, updatedAt: nowIso() }
+    const item: TestCase = { ...existing, ...input.data, version: nextVersion(existing), updatedAt: nowIso() }
     await cases.put(id, item)
     send(res, 200, { ok: true, item })
     return true

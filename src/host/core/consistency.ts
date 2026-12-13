@@ -122,7 +122,7 @@ export function createConsistencyAuditor(deps: ConsistencyAuditorDeps) {
         if (!expired) continue
         await runsTable.put(run.id, {
           ...run,
-          status: 'error',
+          status: 'interrupted',
           error: '宿主重启导致中断',
           interruptedReason: trigger === 'startup' ? 'host_restart' : 'lease_expired',
           finishedAt: at,
