@@ -15,6 +15,7 @@ import {
   assertHumanUiOrigin,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
+  isAiOrCliRequest,
   nowIso,
   readJson,
   send,
@@ -167,6 +168,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         id,
         projectId: activeProjectId,
         environmentId: input.data.environmentId ?? null,
+        envTag: input.data.envTag ?? 'test',
         name: input.data.name,
         kind,
         path: fullPath,
@@ -209,6 +211,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
             name: input.data.name ?? connection.name,
             kind: nextKind,
             environmentId: input.data.environmentId !== undefined ? input.data.environmentId : (connection.environmentId ?? null),
+            envTag: input.data.envTag ?? connection.envTag ?? 'test',
             path: nextKind === 'sqlite' ? nextPath : '',
             host: input.data.host !== undefined ? input.data.host.trim() : (connection.host ?? ''),
             port: nextKind === 'sqlite' ? null : (input.data.port !== undefined ? input.data.port : (connection.port ?? (nextKind === 'postgresql' ? 5432 : 3306))),
@@ -233,6 +236,9 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           return true
         }
         if (method === 'GET' && segments[0] === 'tables' && segments.length === 1) {
+          if ((connection.envTag ?? 'test') === 'prod' && isAiOrCliRequest(req)) {
+            throw new HttpError(403, 'L3 安全红线：生产标签数据库连接默认禁止 AI 与命令行读取', 'L3_FORBIDDEN')
+          }
           const cfg = await toConnectConfig(connection)
           send(res, 200, { ok: true, ...(await listDbTables(cfg)) })
           return true
@@ -264,6 +270,9 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       const input = dbQueryRequest.safeParse(await readJson(req))
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
       const connection = await requireDbConnection(input.data.connectionId)
+      if ((connection.envTag ?? 'test') === 'prod' && isAiOrCliRequest(req)) {
+        throw new HttpError(403, 'L3 安全红线：生产标签数据库连接默认禁止 AI 与命令行读取', 'L3_FORBIDDEN')
+      }
       const [limits, wsSec] = await Promise.all([
         getGlobalSecurityLimits(rc.domain),
         getWorkspaceSecurityConfig(rc.domain, activeProjectId),

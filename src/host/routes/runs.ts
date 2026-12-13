@@ -934,18 +934,51 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (!plan.suiteId) throw new HttpError(422, '执行计划尚未绑定测试套件')
     const suite = (await suites.get(plan.suiteId)) ?? null
     if (!suite) throw new HttpError(404, `测试套件不存在：${plan.suiteId}`)
-    const body = (await readJson(req)) as { environmentId?: unknown; timeoutMs?: unknown }
+    const body = (await readJson(req).catch(() => ({}))) as { environmentId?: unknown; timeoutMs?: unknown }
     const environmentId =
       typeof body.environmentId === 'string' && body.environmentId.length > 0
         ? body.environmentId
         : plan.environmentId
-    if (!environmentId) throw new HttpError(400, '立即执行需要提供环境 environmentId')
+    if (suite.kind !== 'app' && !environmentId) throw new HttpError(400, '立即执行需要提供环境 environmentId')
     let results: Array<{ runId: string; status: string }>
-    if (suite.kind === 'web') {
+    if (suite.kind === 'app') {
+      if (suite.appScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 APP 脚本')
+      results = await Promise.all(
+        suite.appScriptIds.map(async (appScriptId) => {
+          const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+          const at = nowIso()
+          await runs.put(runId, {
+            id: runId,
+            projectId: suite.projectId,
+            kind: 'app',
+            artifactsDir: artifactsRoot(),
+            interfaceId: null,
+            environmentId: null,
+            dataRow: null,
+            request: { method: 'GET', url: `app://${appScriptId}`, headers: {}, body: null },
+            response: null,
+            assertions: [],
+            extracted: {},
+            steps: [],
+            artifacts: [],
+            defectId: null,
+            analysis: null,
+            status: 'queued',
+            error: null,
+            startedAt: at,
+            finishedAt: at,
+            createdAt: at,
+            updatedAt: at,
+            createdBy: 'human',
+          })
+          return { runId, status: 'queued' }
+        }),
+      )
+    } else if (suite.kind === 'web') {
       if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
       results = await runSuiteWebScriptsShared(
         suite.webScriptIds,
-        environmentId,
+        environmentId as string,
         undefined,
         typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
         suite.projectId,
@@ -954,7 +987,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
       results = await runSuiteScenarios(
         suite.scenarioIds,
-        environmentId,
+        environmentId as string,
         undefined,
         typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
         suite.projectId,
@@ -1032,7 +1065,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       'desc',
     )
     const paged = paginateItems(filtered, url.searchParams, 50, 200)
-    const byStatus: Record<Defect['status'], number> = { open: 0, in_progress: 0, resolved: 0, closed: 0 }
+    const byStatus: Record<Defect['status'], number> = { draft: 0, open: 0, in_progress: 0, resolved: 0, closed: 0, rejected: 0, duplicate: 0, cannot_reproduce: 0 }
     for (const item of filtered) byStatus[item.status] += 1
     send(res, 200, {
       ok: true,
@@ -1066,7 +1099,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       runId,
       title: input.data.title?.trim() || derived?.title || '未命名缺陷',
       severity: input.data.severity ?? 'normal',
-      status: 'open',
+      status: (input.data as { status?: Defect['status'] }).status ?? 'open',
       description: input.data.description?.trim() ? input.data.description : (derived?.description ?? ''),
       expected: input.data.expected ?? derived?.expected ?? '',
       actual: input.data.actual ?? derived?.actual ?? '',
@@ -1084,6 +1117,34 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       await runs.put(run.id, updatedRun)
     }
     send(res, 201, { ok: true, item, run: updatedRun })
+    return true
+  }
+
+  if (method === 'GET' && /^\/tp\/api\/defects\/[^/]+\/export$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/defects/'.length, -'/export'.length))
+    const d = await defects.get(id)
+    if (!d) throw new HttpError(404, `缺陷不存在：${id}`)
+    const md = [
+      `# ${d.id} ${d.title}`,
+      '',
+      `- **严重级**：${d.severity}`,
+      `- **状态**：${d.status}`,
+      `- **关联运行**：${d.runId ?? '—'}`,
+      `- **复现次数**：${d.reproduceCount ?? 1}`,
+      '',
+      '## 问题描述',
+      d.description || '—',
+      '',
+      '## 预期结果',
+      d.expected || '—',
+      '',
+      '## 实际结果',
+      d.actual || '—',
+      '',
+      '## 复现步骤',
+      ...(d.steps.length > 0 ? d.steps.map((s, idx) => `${idx + 1}. ${s}`) : ['—']),
+    ].join('\n')
+    send(res, 200, { ok: true, format: 'md', filename: `${d.id}.md`, content: md })
     return true
   }
 

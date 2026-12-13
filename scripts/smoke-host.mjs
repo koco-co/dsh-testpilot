@@ -4290,6 +4290,86 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #278: 3-domain environment isolation & default defect module enabled ok')
 }
 
+// #279：功能测试 P0（结构化用例、AI 预评审 3 项判据、L2 批量通过、修改已通过用例保留快照）
+{
+  const c279 = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: '结构化用例279',
+      preconditions: '用户已登录',
+      testData: '{"user":"alice"}',
+      tags: ['核心'],
+      steps: ['打开首页'],
+      structuredSteps: [{ seq: 1, action: '打开首页', expected: '展示工作台' }],
+      kind: 'manual',
+      priority: 'P0',
+    }),
+  })
+  expect(c279.status === 201 && c279.body.item.preconditions === '用户已登录', '#279 结构化字段保存失败')
+
+  const preRev = await api(`/tp/api/cases/${c279.body.item.id}/submit-review`, { method: 'POST' })
+  expect(preRev.status === 200 && preRev.body.aiPreReview.specCompliant === true, '#279 AI 预评审应返回 3 项判据')
+
+  const bulk = await api('/tp/api/cases/bulk-approve', {
+    method: 'POST',
+    body: JSON.stringify({ ids: [c279.body.item.id] }),
+  })
+  expect(bulk.status === 200 && bulk.body.approvedCount === 1, '#279 L2 批量通过失败')
+
+  const demoted = await api(`/tp/api/cases/${c279.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: '结构化用例279-修改退回草稿' }),
+  })
+  expect(
+    demoted.status === 200 &&
+      demoted.body.item.status === 'draft' &&
+      demoted.body.item.lastApprovedSnapshot?.title === '结构化用例279',
+    '#279 修改已通过用例应退回草稿并保留 lastApprovedSnapshot',
+  )
+  console.log('- #279: structured cases, 3-criteria AI pre-review, bulk approve & snapshot ok')
+}
+
+// #280：自动化与性能 P0（APP 应用档案 L3、DB 生产禁 AI 读取、压测 >50 并发强确认）
+{
+  const aiProf = await api('/tp/api/app/profiles', {
+    method: 'POST',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({ name: 'CLI禁止建档案', packageName: 'com.demo.app', envTag: 'prod' }),
+  })
+  expect(aiProf.status === 403 && aiProf.body.code === 'L3_FORBIDDEN', '#280 应用档案应禁止 CLI 写入')
+
+  const okProf = await api('/tp/api/app/profiles', {
+    method: 'POST',
+    body: JSON.stringify({ name: '测试包档案', packageName: 'com.demo.test', envTag: 'test' }),
+  })
+  expect(okProf.status === 201 && okProf.body.item.envTag === 'test', '#280 界面创建应用档案失败')
+
+  const highVus = await api('/tp/api/perf/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({ name: '高并发80', url: 'http://127.0.0.1:4173/health', vus: 80, durationSec: 1 }),
+  })
+  expect(highVus.status === 201, '#280 应允许创建 >50 并发（≤200）场景')
+  const needConfirm = await api(`/tp/api/perf/scenarios/${highVus.body.item.id}/run`, { method: 'POST' })
+  expect(needConfirm.status === 422 && needConfirm.body.code === 'REQUIRE_STRONG_CONFIRM', '#280 >50 并发未确认应拦截')
+  console.log('- #280: APP L3 profiles & perf >50 VUs strong confirm ok')
+}
+
+// #281：缺陷管理 P0（完整状态机、Markdown 导出）
+{
+  const d281 = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'P0缺陷状态机测试', severity: 'critical', status: 'draft' }),
+  })
+  expect(d281.status === 201 && d281.body.item.status === 'draft', '#281 应支持创建 draft 缺陷')
+  const toOpen = await api(`/tp/api/defects/${d281.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'open' }) })
+  const toCannot = await api(`/tp/api/defects/${d281.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'cannot_reproduce' }) })
+  const reopen = await api(`/tp/api/defects/${d281.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'open' }) })
+  expect(toOpen.status === 200 && toCannot.status === 200 && reopen.status === 200, '#281 缺陷新状态机流转失败')
+  const mdExp = await api(`/tp/api/defects/${d281.body.item.id}/export`)
+  expect(mdExp.status === 200 && mdExp.body.content.includes('P0缺陷状态机测试'), '#281 缺陷 Markdown 导出失败')
+  console.log('- #281: defect extended statuses & Markdown export ok')
+}
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

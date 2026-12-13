@@ -7,13 +7,16 @@ import {
   appScriptPatch,
   appFlowCreate,
   appFlowPatch,
+  appProfileSchema,
+  ENV_TAG,
+  type AppProfile,
   type DeviceRecord,
   type AppScript,
   type AppFlow,
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, nowIso, readJson, send } from "../core/http.js"
 import { nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { execFileSync } from "node:child_process"
@@ -819,6 +822,58 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       throw new HttpError(404, '未知的 APP 公共流程路由')
+    }
+  }
+
+  /* ---------------- L3 被测应用档案（PRD 4.3） ---------------- */
+
+  if (path === '/tp/api/app/profiles' || path.startsWith('/tp/api/app/profiles/')) {
+    const profileKeyPrefix = `app_profile:${activeProjectId}:`
+    const settingsTbl = rc.domain.table<AppProfile>('settings')
+    if (method === 'GET' && path === '/tp/api/app/profiles') {
+      const items: AppProfile[] = []
+      for await (const [k, v] of settingsTbl.entries()) {
+        if (k.startsWith(profileKeyPrefix) && v && typeof v === 'object') items.push(v)
+      }
+      items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      send(res, 200, { ok: true, items })
+      return true
+    }
+    if (method === 'POST' && path === '/tp/api/app/profiles') {
+      assertHumanUiOrigin(req, 'APP 被测应用档案新建与修改')
+      const raw = (await readJson(req)) as Record<string, unknown>
+      const at = nowIso()
+      const id = `APROF-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+      const parsed = appProfileSchema.safeParse({
+        ...raw,
+        id,
+        projectId: activeProjectId,
+        envTag: ENV_TAG.safeParse(raw?.envTag).success ? raw.envTag : 'test',
+        createdAt: at,
+        updatedAt: at,
+      })
+      if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '应用档案参数不合法')
+      await settingsTbl.put(`${profileKeyPrefix}${id}`, parsed.data)
+      send(res, 201, { ok: true, item: parsed.data })
+      return true
+    }
+    const profileId = decodeURIComponent(path.slice('/tp/api/app/profiles/'.length))
+    const existing = await settingsTbl.get(`${profileKeyPrefix}${profileId}`)
+    if (!existing) throw new HttpError(404, `应用档案不存在：${profileId}`)
+    if (method === 'PATCH') {
+      assertHumanUiOrigin(req, 'APP 被测应用档案新建与修改')
+      const raw = (await readJson(req)) as Record<string, unknown>
+      const parsed = appProfileSchema.safeParse({ ...existing, ...raw, id: profileId, projectId: activeProjectId, updatedAt: nowIso() })
+      if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '应用档案参数不合法')
+      await settingsTbl.put(`${profileKeyPrefix}${profileId}`, parsed.data)
+      send(res, 200, { ok: true, item: parsed.data })
+      return true
+    }
+    if (method === 'DELETE') {
+      assertHumanUiOrigin(req, 'APP 被测应用档案删除')
+      await settingsTbl.delete?.(`${profileKeyPrefix}${profileId}`)
+      send(res, 200, { ok: true })
+      return true
     }
   }
 

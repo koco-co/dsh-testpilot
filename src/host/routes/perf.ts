@@ -15,7 +15,7 @@ import {
   type PerfCollector,
   type Run,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, errorText, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, errorText, getGlobalSecurityLimits, nowIso, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
@@ -156,6 +156,16 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       const scenario = (await tableOf<PerfScenario>('perfscenarios').get(scenarioId)) ?? null
       if (!scenario) throw new HttpError(404, `压测场景不存在：${scenarioId}`)
       if (scenario.status === 'draft') throw new HttpError(409, `场景 ${scenarioId} 为草稿，确认后才能开始压测`)
+      const limits = await getGlobalSecurityLimits(domain)
+      if (scenario.vus > limits.perfMaxVus) {
+        throw new HttpError(422, `并发数（${scenario.vus}）超过全局安全上限（${limits.perfMaxVus}）`)
+      }
+      if (scenario.vus > limits.perfConfirmVus) {
+        const body = (await readJson(req).catch(() => ({}))) as { strongConfirmed?: boolean }
+        if (body?.strongConfirmed !== true) {
+          throw new HttpError(422, `并发数（${scenario.vus}）超过 ${limits.perfConfirmVus}，需经界面强二次确认`, 'REQUIRE_STRONG_CONFIRM')
+        }
+      }
       if (url.searchParams.get('async') === '1') {
         if (activeRuns.size >= MAX_ACTIVE_RUNS) {
           throw new HttpError(429, `当前并发执行已达上限（${MAX_ACTIVE_RUNS}），请等待已有任务完成后再试`)

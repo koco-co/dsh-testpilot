@@ -8,7 +8,7 @@ import { isDefectModuleVisible, isRunActive } from '../workbench-config.js'
 import { stripStepNumber } from '../step-text.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
-type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
+import type { DefectStatus } from '../../shared/entities.js'
 
 interface DefectRecord {
   id: string

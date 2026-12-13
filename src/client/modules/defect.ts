@@ -8,7 +8,8 @@ import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
 import { stripStepNumber } from '../step-text.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
-export type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
+import type { DefectStatus } from '../../shared/entities.js'
+export type { DefectStatus }
 
 export interface DefectRecord {
   id: string
@@ -31,10 +32,14 @@ export interface DefectRecord {
 
 /** 缺陷状态中文文案：缺陷列表、看板、运行详情与回归清单共用同一映射。 */
 export const DEFECT_STATUS_LABEL: Record<DefectStatus, string> = {
+  draft: '草稿',
   open: '待处理',
   in_progress: '处理中',
   resolved: '已解决',
   closed: '已关闭',
+  rejected: '已拒绝',
+  duplicate: '重复',
+  cannot_reproduce: '无法复现',
 }
 
 /** 缺陷严重级中文文案：列表、看板与回归清单共用同一映射。 */
@@ -69,11 +74,25 @@ export function createDefectModule(kit: DefectModuleKit) {
     QueryBar,
   } = kit
 
+  const DEFECT_STATUS_LABEL_EXT: Record<string, string> = {
+    draft: '草稿',
+    open: '待处理',
+    in_progress: '处理中',
+    resolved: '已解决',
+    closed: '已关闭',
+    rejected: '已拒绝',
+    duplicate: '重复',
+    cannot_reproduce: '无法复现',
+  }
   const DEFECT_STATUS_CLASS: Record<DefectStatus, string> = {
+    draft: 'tp-defect-status-closed',
     open: 'tp-defect-status-open',
     in_progress: 'tp-defect-status-in_progress',
     resolved: 'tp-defect-status-resolved',
     closed: 'tp-defect-status-closed',
+    rejected: 'tp-defect-status-closed',
+    duplicate: 'tp-defect-status-closed',
+    cannot_reproduce: 'tp-defect-status-open',
   }
 
   interface DefectAction {
@@ -83,23 +102,37 @@ export function createDefectModule(kit: DefectModuleKit) {
 
   /** 与 host 的缺陷状态机对齐；非法流转仍由 host 返回 422 兜底。 */
   const DEFECT_ACTIONS: Record<DefectStatus, DefectAction[]> = {
+    draft: [
+      { next: 'open', label: '确认入库' },
+      { next: 'rejected', label: '拒绝' },
+      { next: 'duplicate', label: '标为重复' },
+    ],
     open: [
       { next: 'in_progress', label: '开始处理' },
       { next: 'resolved', label: '标记已解决' },
+      { next: 'cannot_reproduce', label: '无法复现' },
+      { next: 'rejected', label: '拒绝' },
     ],
-    in_progress: [{ next: 'resolved', label: '标记已解决' }],
+    in_progress: [
+      { next: 'resolved', label: '标记已解决' },
+      { next: 'cannot_reproduce', label: '无法复现' },
+      { next: 'rejected', label: '拒绝' },
+    ],
     resolved: [
       { next: 'closed', label: '关闭缺陷' },
       { next: 'open', label: '重新打开' },
     ],
     closed: [{ next: 'open', label: '重新打开' }],
+    cannot_reproduce: [{ next: 'open', label: '重新打开' }],
+    rejected: [],
+    duplicate: [],
   }
 
   function DefectStatusBadge({ status }: { status: DefectStatus }): JSX.Element {
     return h(
       'span',
       { className: `tp-defect-status ${DEFECT_STATUS_CLASS[status] ?? 'tp-defect-status-open'}` },
-      DEFECT_STATUS_LABEL[status] ?? status,
+      DEFECT_STATUS_LABEL_EXT[status] ?? DEFECT_STATUS_LABEL[status] ?? status,
     )
   }
 

@@ -1241,9 +1241,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       title: input.data.title,
       kind: input.data.kind ?? 'manual',
       priority: input.data.priority ?? 'P2',
+      ...(input.data.preconditions !== undefined ? { preconditions: input.data.preconditions } : {}),
+      ...(input.data.testData !== undefined ? { testData: input.data.testData } : {}),
+      ...(input.data.tags !== undefined ? { tags: input.data.tags } : {}),
       steps: input.data.steps ?? [],
+      ...(input.data.structuredSteps !== undefined ? { structuredSteps: input.data.structuredSteps } : {}),
       status: 'draft',
       review: 'pending',
+      reviewStage: 'draft',
       createdAt: at,
       updatedAt: at,
       createdBy: createdByOf(req),
@@ -1279,6 +1284,83 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
+  if (method === 'POST' && path === '/tp/api/cases/bulk-approve') {
+    assertHumanUiOrigin(req, '功能用例批量评审通过')
+    const raw = (await readJson(req)) as { ids?: string[] }
+    const ids = Array.isArray(raw?.ids) ? raw.ids : []
+    if (ids.length === 0) throw new HttpError(422, '请选择需要批量通过的功能用例')
+    const at = nowIso()
+    const updatedIds: string[] = []
+    for (const cid of ids) {
+      const existing = await cases.get(cid)
+      if (!existing || existing.status === 'deprecated') continue
+      const snapshot = {
+        title: existing.title,
+        ...(existing.preconditions ? { preconditions: existing.preconditions } : {}),
+        ...(existing.testData ? { testData: existing.testData } : {}),
+        steps: [...existing.steps],
+        approvedAt: at,
+      }
+      await cases.put(cid, {
+        ...existing,
+        status: 'confirmed',
+        review: 'passed',
+        reviewStage: 'approved',
+        lastApprovedSnapshot: snapshot,
+        version: nextVersion(existing),
+        updatedAt: at,
+      })
+      updatedIds.push(cid)
+    }
+    send(res, 200, { ok: true, approvedCount: updatedIds.length, ids: updatedIds })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/submit-review')) {
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/submit-review'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const allCases = await collect(cases)
+    const duplicate = allCases.some((c) => c.id !== id && c.title.trim() === existing.title.trim())
+    const coverageOk = Boolean(existing.testPointId || existing.moduleId)
+    const specCompliant = existing.title.trim().length > 0 && existing.steps.length > 0
+    const aiPreReview = {
+      coverageOk,
+      noDuplicate: !duplicate,
+      specCompliant,
+      summary: coverageOk && !duplicate && specCompliant ? '3 项核查均通过，建议人工终审放行' : '存在覆盖/重复或规范缺项，请人工复核明细',
+      at: nowIso(),
+    }
+    const item: TestCase = {
+      ...existing,
+      review: 'pending',
+      reviewStage: 'pending_review',
+      aiPreReview,
+      version: nextVersion(existing),
+      updatedAt: nowIso(),
+    }
+    await cases.put(id, item)
+    send(res, 200, { ok: true, item, aiPreReview })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/withdraw')) {
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/withdraw'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const item: TestCase = {
+      ...existing,
+      status: 'draft',
+      review: 'pending',
+      reviewStage: 'draft',
+      version: nextVersion(existing),
+      updatedAt: nowIso(),
+    }
+    await cases.put(id, item)
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
   if (method === 'PATCH' && idMatch('/tp/api/cases')) {
     const id = idMatch('/tp/api/cases') as string
     const existing = await cases.get(id)
@@ -1287,12 +1369,44 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.version)
     const input = testCasePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const contentEdited =
+      input.data.title !== undefined ||
+      input.data.steps !== undefined ||
+      input.data.structuredSteps !== undefined ||
+      input.data.preconditions !== undefined ||
+      input.data.testData !== undefined
+    const demoteApproved = existing.review === 'passed' && contentEdited && input.data.review === undefined && input.data.status === undefined
+    const at = nowIso()
+    const snapshotPatch =
+      demoteApproved && !existing.lastApprovedSnapshot
+        ? {
+            lastApprovedSnapshot: {
+              title: existing.title,
+              ...(existing.preconditions ? { preconditions: existing.preconditions } : {}),
+              ...(existing.testData ? { testData: existing.testData } : {}),
+              steps: [...existing.steps],
+              approvedAt: existing.updatedAt,
+            },
+          }
+        : input.data.review === 'passed'
+          ? {
+              lastApprovedSnapshot: {
+                title: input.data.title ?? existing.title,
+                ...((input.data.preconditions ?? existing.preconditions) ? { preconditions: input.data.preconditions ?? existing.preconditions } : {}),
+                ...((input.data.testData ?? existing.testData) ? { testData: input.data.testData ?? existing.testData } : {}),
+                steps: [...(input.data.steps ?? existing.steps)],
+                approvedAt: at,
+              },
+            }
+          : {}
     const item: TestCase = {
       ...existing,
       ...input.data,
+      ...snapshotPatch,
+      ...(demoteApproved ? { status: 'draft', review: 'pending', reviewStage: 'draft' } : {}),
       ...(!isAiOrCliRequest(req) ? { humanEdited: true } : {}),
       version: nextVersion(existing),
-      updatedAt: nowIso(),
+      updatedAt: at,
     }
     await cases.put(id, item)
     send(res, 200, { ok: true, item })

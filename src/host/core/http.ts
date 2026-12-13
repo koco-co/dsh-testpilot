@@ -145,11 +145,15 @@ export const PLUGIN_VERSION: string = (() => {
 })()
 
 export const DEFECT_TRANSITIONS: Record<string, string[]> = {
-  open: ['in_progress', 'resolved'],
-  in_progress: ['resolved'],
+  draft: ['open', 'rejected', 'duplicate'],
+  open: ['in_progress', 'resolved', 'rejected', 'duplicate', 'cannot_reproduce'],
+  in_progress: ['resolved', 'rejected', 'duplicate', 'cannot_reproduce'],
   resolved: ['closed', 'open'],
-  // 关闭后允许重新打开：回归失败/复现时可回到待处理（ADR-0045）。
+  // 关闭或无法复现后允许重新打开至待处理（PRD 4.1）。
   closed: ['open'],
+  cannot_reproduce: ['open'],
+  rejected: [],
+  duplicate: [],
 }
 
 /** 从模型输出里尽量提取一个 JSON 对象（容忍代码围栏与前后废话）。 */

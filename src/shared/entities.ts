@@ -202,10 +202,30 @@ export const testCaseSchema = z.object({
   title: z.string().min(1).max(200),
   kind: CASE_KIND,
   priority: CASE_PRIORITY,
+  preconditions: z.string().max(2000).optional(),
+  testData: z.string().max(4000).optional(),
+  tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100),
+  structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
   status: CASE_STATUS,
   /** 评审结论：待评审 / 评审通过 / 评审不通过。 */
   review: CASE_REVIEW.default('pending'),
+  reviewStage: z.enum(['draft', 'pending_review', 'approved', 'rejected', 'deprecated']).optional(),
+  rejectReason: z.string().max(1000).optional(),
+  aiPreReview: z.object({
+    coverageOk: z.boolean(),
+    noDuplicate: z.boolean(),
+    specCompliant: z.boolean(),
+    summary: z.string().max(1000),
+    at: z.string(),
+  }).optional(),
+  lastApprovedSnapshot: z.object({
+    title: z.string(),
+    preconditions: z.string().optional(),
+    testData: z.string().optional(),
+    steps: z.array(z.string()),
+    approvedAt: z.string(),
+  }).optional(),
   ...meta,
 })
 
@@ -565,7 +585,7 @@ export const webScriptPatch = z.object({
 })
 
 export const DEFECT_SEVERITY = z.enum(['blocker', 'critical', 'normal', 'minor'])
-export const DEFECT_STATUS = z.enum(['open', 'in_progress', 'resolved', 'closed'])
+export const DEFECT_STATUS = z.enum(['draft', 'open', 'in_progress', 'resolved', 'closed', 'rejected', 'duplicate', 'cannot_reproduce'])
 
 /** 失败三因归类：用例问题 / 环境问题 / 产品缺陷。 */
 export const ANALYSIS_CAUSE = z.enum(['case', 'env', 'product'])
@@ -599,6 +619,10 @@ export const defectSchema = z.object({
   actual: z.string().max(2000).default(''),
   steps: z.array(z.string().max(500)).max(30).default([]),
   assignee: z.string().max(40).default(''),
+  caseIds: z.array(z.string().regex(/^CASE-\d{3,}$/)).optional(),
+  similarSignature: z.string().max(300).optional(),
+  reproduceCount: z.number().int().min(1).optional(),
+  retestRunIds: z.array(z.string().regex(/^RUN-\d{3,}$/)).optional(),
   ...meta,
 })
 
@@ -612,7 +636,7 @@ export const perfScenarioSchema = z.object({
   url: z.string().trim().min(1).max(2_000),
   headers: z.record(z.string(), z.string()).default({}),
   body: z.string().max(200_000).nullable().default(null),
-  vus: z.number().int().min(1).max(50).default(5),
+  vus: z.number().int().min(1).max(500).default(5),
   durationSec: z.number().int().min(1).max(120).default(10),
   /** 绑定的压测数据集（v1.13）：请求按数据行轮换替换 {{key}} 占位符。 */
   datasetId: z.string().regex(/^PDATA-\d{3,}$/).nullable().default(null),
@@ -640,7 +664,7 @@ export const perfScenarioCreate = z.object({
   url: z.string().trim().min(1).max(2_000),
   headers: z.record(z.string(), z.string()).optional(),
   body: z.string().max(200_000).nullable().optional(),
-  vus: z.number().int().min(1).max(50).optional(),
+  vus: z.number().int().min(1).max(500).optional(),
   durationSec: z.number().int().min(1).max(120).optional(),
   datasetId: z.string().regex(/^PDATA-\d{3,}$/).nullable().optional(),
   environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
@@ -662,7 +686,7 @@ export const perfScenarioPatch = z.object({
   url: z.string().trim().min(1).max(2_000).optional(),
   headers: z.record(z.string(), z.string()).optional(),
   body: z.string().max(200_000).nullable().optional(),
-  vus: z.number().int().min(1).max(50).optional(),
+  vus: z.number().int().min(1).max(500).optional(),
   durationSec: z.number().int().min(1).max(120).optional(),
   datasetId: z.string().regex(/^PDATA-\d{3,}$/).nullable().optional(),
   environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
@@ -1045,7 +1069,11 @@ export const testCaseCreate = z.object({
   title: z.string().trim().min(1).max(200),
   kind: CASE_KIND.optional(),
   priority: CASE_PRIORITY.optional(),
+  preconditions: z.string().max(2000).optional(),
+  testData: z.string().max(4000).optional(),
+  tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100).optional(),
+  structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
   testPointId: z.string().nullable().optional(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
   interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
@@ -1163,10 +1191,12 @@ export const dbFieldMappingSchema = z.object({
   updatedAt: z.string().default(''),
 })
 
+export const ENV_TAG = z.enum(['dev', 'test', 'staging', 'prod'])
 export const dbConnectionSchema = z.object({
   id: z.string().regex(/^DB-\d{3,}$/),
   projectId: z.string().default('default'),
   environmentId: z.string().nullable().default(null),
+  envTag: ENV_TAG.default('test'),
   name: z.string().trim().min(1).max(120),
   kind: DB_CONNECTION_KIND.default('sqlite'),
   path: z.string().max(500).default(''),
@@ -1182,6 +1212,7 @@ export const dbConnectionSchema = z.object({
 export const dbConnectionCreate = z.object({
   name: z.string().trim().min(1).max(120),
   kind: DB_CONNECTION_KIND.default('sqlite'),
+  envTag: ENV_TAG.optional(),
   environmentId: z.string().nullable().optional(),
   path: z.string().max(500).optional(),
   host: z.string().max(255).optional(),
@@ -1194,6 +1225,7 @@ export const dbConnectionCreate = z.object({
 export const dbConnectionPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   kind: DB_CONNECTION_KIND.optional(),
+  envTag: ENV_TAG.optional(),
   environmentId: z.string().nullable().optional(),
   path: z.string().max(500).optional(),
   host: z.string().max(255).optional(),
@@ -1403,6 +1435,7 @@ export const newmanImportRequest = z.object({
 export const defectCreate = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   severity: DEFECT_SEVERITY.optional(),
+  status: DEFECT_STATUS.optional(),
   description: z.string().max(4000).optional(),
   expected: z.string().max(2000).optional(),
   actual: z.string().max(2000).optional(),
@@ -1414,11 +1447,11 @@ export const defectCreate = z.object({
 export const defectPatch = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   severity: DEFECT_SEVERITY.optional(),
+  status: DEFECT_STATUS.optional(),
   description: z.string().max(4000).optional(),
   expected: z.string().max(2000).optional(),
   actual: z.string().max(2000).optional(),
   steps: z.array(z.string().max(500)).max(30).optional(),
-  status: DEFECT_STATUS.optional(),
   assignee: z.string().max(40).optional(),
 })
 
@@ -1430,12 +1463,18 @@ export const testCasePatch = z.object({
   testPointId: z.string().regex(/^TP-\d{3,}$/).nullable().optional(),
   kind: CASE_KIND.optional(),
   priority: CASE_PRIORITY.optional(),
+  preconditions: z.string().max(2000).optional(),
+  testData: z.string().max(4000).optional(),
+  tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100).optional(),
+  structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
   status: CASE_STATUS.optional(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
   interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
   scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().optional(),
   review: CASE_REVIEW.optional(),
+  reviewStage: z.enum(['draft', 'pending_review', 'approved', 'rejected', 'deprecated']).optional(),
+  rejectReason: z.string().max(1000).optional(),
 })
 
 /** 批量操作撤销：按前端快照精确回写 status / review / updatedAt（#90）。 */
@@ -2196,6 +2235,20 @@ export const credentialRecordSchema = z.object({
   revokedAt: z.string().nullable().default(null),
 })
 export type CredentialRecord = z.infer<typeof credentialRecordSchema>
+
+export const appProfileSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().default('PROJ-001'),
+  name: z.string().trim().min(1).max(120),
+  envTag: ENV_TAG.default('test'),
+  apkPath: z.string().max(500).default(''),
+  packageName: z.string().trim().min(1).max(200),
+  launchActivity: z.string().max(200).default(''),
+  accountVars: z.record(z.string(), z.string()).default({}),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type AppProfile = z.infer<typeof appProfileSchema>
 
 export const ID_WIDTH = 3
 
