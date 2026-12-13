@@ -372,7 +372,7 @@ export function apply(ctx: {
     try {
       const at = nowIso()
       const id = `AUD-${Date.now()}-${randomBytes(3).toString('hex')}`
-      await domain.table<AuditLogRecord>('auditlogs').put(id, { id, at, action, target, detail })
+      await domain.table<AuditLogRecord>('auditlogs').put(id, { id, at, actor: 'human', batchId: null, credentialId: null, action, target, detail })
     } catch {
       // 审计是旁路，失败不阻断业务动作。
     }

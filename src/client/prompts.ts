@@ -183,9 +183,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     const stepsText = (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') || '（暂无步骤，请按用例标题补充关键操作与断言）'
     return {
       title: `请为功能用例 ${item.id} 生成 APP 自动化（Appium）脚本：`,
-      skill: 'tp-app-automation',
+      skill: 'app-automation',
       instruction: [
-        '请依据 `tp-app-automation` 技能完成脚本编写并建立双向关联：',
+        '请依据 `app-automation` 技能完成脚本编写并建立双向关联：',
         '',
         `1. **保存并关联**：调用 \`create_app_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
         '2. **脚本契约**：通过 `export default async function ({ driver, step, assert }) { ... }` 导出执行函数，优先使用 accessibility id (`~id`) 或 resource-id。',

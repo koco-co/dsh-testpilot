@@ -1367,6 +1367,9 @@ export const auditLogSchema = z.object({
   id: z.string(),
   projectId: z.string().nullable().optional(),
   at: z.string(),
+  actor: z.enum(['human', 'ai']).default('human'),
+  batchId: z.string().nullable().default(null),
+  credentialId: z.string().nullable().default(null),
   action: z.string().max(40),
   target: z.string().max(120),
   detail: z.string().max(300).default(''),
@@ -2172,6 +2175,37 @@ export const globalSecurityLimitsSchema = z.object({
   appProdExecutionEnabled: z.boolean().default(false),
 })
 export type GlobalSecurityLimits = z.infer<typeof globalSecurityLimitsSchema>
+
+export const AI_WRITE_BATCH_STATUS = z.enum(['in_progress', 'completed', 'partial_failed', 'reverted', 'partial_reverted'])
+export const aiWriteBatchSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().default('PROJ-001'),
+  skill: z.string().min(1).max(80),
+  objectType: z.string().min(1).max(80),
+  totalCount: z.number().int().nonnegative().default(0),
+  targetIds: z.array(z.string()).default([]),
+  status: AI_WRITE_BATCH_STATUS.default('in_progress'),
+  skippedItems: z.array(z.object({ id: z.string(), reason: z.string() })).default([]),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  revertedAt: z.string().nullable().default(null),
+})
+export type AiWriteBatch = z.infer<typeof aiWriteBatchSchema>
+
+export const CREDENTIAL_KIND = z.enum(['l2_onetime', 'l2_plan_auth', 'l1_batch_confirm'])
+export const credentialRecordSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().default('PROJ-001'),
+  kind: CREDENTIAL_KIND,
+  action: z.string().min(1).max(80),
+  targetId: z.string().default(''),
+  bindingHash: z.string().default(''),
+  issuedAt: z.string(),
+  expiresAt: z.string(),
+  usedAt: z.string().nullable().default(null),
+  revokedAt: z.string().nullable().default(null),
+})
+export type CredentialRecord = z.infer<typeof credentialRecordSchema>
 
 export const ID_WIDTH = 3
 

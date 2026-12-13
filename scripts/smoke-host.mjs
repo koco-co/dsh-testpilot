@@ -4186,6 +4186,80 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #276: optimistic lock, strong reference protection & backup security isolation ok')
 }
 
+// #277：L2/L1 硬凭证、AI 写入批次（>50 摘要确认与部分撤销）、防篡改审计日志与 CLI 产物校验
+{
+  const aiIssue = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({ kind: 'l2_onetime', action: 'ai_batch_revert', targetId: 'AIB-1' }),
+  })
+  expect(aiIssue.status === 403 && aiIssue.body.code === 'L3_FORBIDDEN', `#277 AI/CLI 不可自造凭证：${JSON.stringify(aiIssue.body)}`)
+
+  const over50 = await api('/tp/api/ai-batches', {
+    method: 'POST',
+    body: JSON.stringify({ skill: 'requirement-design', objectType: 'case', totalCount: 55 }),
+  })
+  expect(over50.status === 403 && over50.body.code === 'L2_CREDENTIAL_REQUIRED', `#277 超 50 条未带凭证应拦截：${JSON.stringify(over50.body)}`)
+
+  const l1Cred = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'l1_batch_confirm', action: 'ai_batch_write', targetId: 'requirement-design' }),
+  })
+  expect(l1Cred.status === 201, `#277 签发 L1 凭证失败：${JSON.stringify(l1Cred.body)}`)
+
+  const cAi1 = await api('/tp/api/cases', {
+    method: 'POST',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({ title: 'AI草稿1', steps: ['s'], expected: 'e', kind: 'manual', priority: 'P1' }),
+  })
+  const cAi2 = await api('/tp/api/cases', {
+    method: 'POST',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({ title: 'AI草稿2-人工编辑', steps: ['s'], expected: 'e', kind: 'manual', priority: 'P1' }),
+  })
+  expect(cAi1.body.item.createdBy === 'ai' && cAi2.body.item.createdBy === 'ai', '#277 CLI 创建用例应标记 createdBy=ai')
+
+  // 人工编辑 cAi2，整批撤销时应跳过 cAi2 并标 partial_reverted
+  await api(`/tp/api/cases/${cAi2.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'AI草稿2-人工已改' }),
+  })
+
+  const batchOk = await api('/tp/api/ai-batches', {
+    method: 'POST',
+    body: JSON.stringify({
+      skill: 'requirement-design',
+      objectType: 'case',
+      totalCount: 55,
+      targetIds: [cAi1.body.item.id, cAi2.body.item.id],
+      credentialId: l1Cred.body.credential.id,
+    }),
+  })
+  expect(batchOk.status === 201, `#277 带凭证建批次失败：${JSON.stringify(batchOk.body)}`)
+
+  const l2Cred = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'l2_onetime', action: 'ai_batch_revert', targetId: batchOk.body.batch.id }),
+  })
+  const revertRes = await api(`/tp/api/ai-batches/${batchOk.body.batch.id}/revert`, {
+    method: 'POST',
+    body: JSON.stringify({ credentialId: l2Cred.body.credential.id }),
+  })
+  expect(
+    revertRes.status === 200 &&
+      revertRes.body.batch.status === 'partial_reverted' &&
+      revertRes.body.revertedCount === 1 &&
+      revertRes.body.skippedItems.length === 1 &&
+      revertRes.body.skippedItems[0].id === cAi2.body.item.id,
+    `#277 部分撤销逻辑异常：${JSON.stringify(revertRes.body)}`,
+  )
+
+  const tamperAudit = await api('/tp/api/audit-logs', { method: 'DELETE' })
+  expect(tamperAudit.status === 403 && tamperAudit.body.code === 'L3_FORBIDDEN', '#277 审计日志应禁止删除')
+
+  console.log('- #277: hard credentials, >50 batch confirm, partial_reverted & tamper-proof audit ok')
+}
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

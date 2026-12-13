@@ -63,7 +63,7 @@ import {
   type WebScript,
   type WorkspaceSettings,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
@@ -446,7 +446,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       },
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await projects.put(id, project)
     send(res, 201, { ok: true, item: project })
@@ -552,7 +552,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       status: 'draft',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await functionModules.put(id, item)
     send(res, 201, { ok: true, item })
@@ -600,7 +600,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       status: input.data.status ?? 'draft',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await businessRules.put(id, item)
     await recordGenerated('rule', [id])
@@ -670,7 +670,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       fields,
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await caseSpecs.put(id, item)
     send(res, 201, { ok: true, item })
@@ -997,7 +997,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       sourceDocId: input.data.sourceDocId ?? null,
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await docs.put(id, doc)
     send(res, 201, { ok: true, item: doc })
@@ -1074,7 +1074,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       sourceDocId: null,
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await docs.put(id, doc)
     send(res, 201, { ok: true, item: doc })
@@ -1168,7 +1168,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       status: 'draft',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await testpoints.put(id, tp)
     await recordGenerated('point', [id])
@@ -1246,7 +1246,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       review: 'pending',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await cases.put(id, item)
     await recordGenerated('testcase', [id])
@@ -1287,7 +1287,13 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.version)
     const input = testCasePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: TestCase = { ...existing, ...input.data, version: nextVersion(existing), updatedAt: nowIso() }
+    const item: TestCase = {
+      ...existing,
+      ...input.data,
+      ...(!isAiOrCliRequest(req) ? { humanEdited: true } : {}),
+      version: nextVersion(existing),
+      updatedAt: nowIso(),
+    }
     await cases.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -1571,7 +1577,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       status: 'open',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await clarifications.put(id, item)
     await recordGenerated('clarification', [id])

@@ -61,6 +61,19 @@ for (const [entry, out] of [
   })
 }
 
+// cli：纯 Node 本地命令行操作通道（零原生依赖，构建为 CJS 产物）。
+await build({
+  entryPoints: [abs('src/cli/index.ts')],
+  outfile: abs('dist/cli/tp.cjs'),
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  external: ['node:*'],
+  legalComments: 'none',
+  logLevel: 'warning',
+})
+
 // 版本一致性：package.json 是唯一来源；文档中的「当前版本」锚点必须与之同步，发版漏改直接失败。
 const pkg = JSON.parse(await readFile(abs('package.json'), 'utf8'))
 const VERSION_ANCHORS = [

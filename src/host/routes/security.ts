@@ -3,9 +3,13 @@
 import { z } from 'zod'
 import {
   ALLOWLIST_KIND,
+  CREDENTIAL_KIND,
   aiEgressSwitchSchema,
   customRedactRuleSchema,
   globalSecurityLimitsSchema,
+  type AiWriteBatch,
+  type AuditLogRecord,
+  type CredentialRecord,
 } from '../../shared/entities.js'
 import { validateAllowlistPattern } from '../../shared/target-url.js'
 import {
@@ -19,6 +23,8 @@ import {
   saveWorkspaceSecurityConfig,
   send,
 } from '../core/http.js'
+import { consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
+import { collect } from '../core/storage.js'
 import type { RouteContext } from '../core/route-context.js'
 
 const allowlistCreateSchema = z.object({
@@ -30,8 +36,23 @@ const allowlistCreateSchema = z.object({
 
 const redactRuleCreateSchema = customRedactRuleSchema.omit({ id: true })
 
+const credentialIssueSchema = z.object({
+  kind: CREDENTIAL_KIND,
+  action: z.string().min(1).max(80),
+  targetId: z.string().default(''),
+  bindingPayload: z.unknown().optional(),
+})
+
+const aiBatchCreateSchema = z.object({
+  skill: z.string().min(1).max(80),
+  objectType: z.string().min(1).max(80),
+  totalCount: z.number().int().nonnegative().default(0),
+  targetIds: z.array(z.string()).default([]),
+  credentialId: z.string().optional(),
+})
+
 export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
-  const { req, res, path, method, domain, activeProjectId, idMatch, services } = rc
+  const { req, res, url, path, method, domain, activeProjectId, idMatch, tableOf, services } = rc
 
   if (method === 'GET' && path === '/tp/api/security/config') {
     const [globalLimits, workspaceSecurity] = await Promise.all([
@@ -163,6 +184,167 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     })
     await services.writeAudit('security.redact.delete', redactId)
     send(res, 200, { ok: true, workspaceSecurity: saved })
+    return true
+  }
+
+  /* ---------------- L2 / L1 硬凭证签发与管理 ---------------- */
+
+  if (method === 'POST' && path === '/tp/api/credentials/issue') {
+    assertHumanUiOrigin(req, '确认凭证签发')
+    const parsed = credentialIssueSchema.safeParse(await readJson(req))
+    if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '凭证参数不合法')
+    const credential = await issueHardCredential(domain, {
+      projectId: activeProjectId,
+      kind: parsed.data.kind,
+      action: parsed.data.action,
+      targetId: parsed.data.targetId,
+      bindingPayload: parsed.data.bindingPayload,
+    })
+    await services.writeAudit('credential.issue', credential.id, `${credential.kind}:${credential.action}:${credential.targetId}`)
+    send(res, 201, { ok: true, credential })
+    return true
+  }
+
+  if (method === 'GET' && path === '/tp/api/credentials') {
+    const items: CredentialRecord[] = []
+    for await (const [k, v] of domain.table<CredentialRecord>('settings').entries()) {
+      if (k.startsWith('cred:') && v && typeof v === 'object') {
+        if (!v.projectId || v.projectId === activeProjectId) items.push(v)
+      }
+    }
+    items.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/credentials/') && path.endsWith('/revoke')) {
+    assertHumanUiOrigin(req, '作废确认凭证')
+    const id = decodeURIComponent(path.slice('/tp/api/credentials/'.length, -'/revoke'.length))
+    await revokeCredential(domain, id)
+    await services.writeAudit('credential.revoke', id)
+    send(res, 200, { ok: true })
+    return true
+  }
+
+  /* ---------------- 防篡改操作审计日志（仅系统按保留期整段过期清理） ---------------- */
+
+  if (path === '/tp/api/audit-logs' || path.startsWith('/tp/api/audit-logs/')) {
+    if (method === 'POST' && path === '/tp/api/audit-logs/cleanup') {
+      assertHumanUiOrigin(req, '审计日志过期清理')
+      const limits = await getGlobalSecurityLimits(domain)
+      const cutoff = new Date(Date.now() - limits.auditRetentionDays * 24 * 60 * 60 * 1000).toISOString()
+      const table = tableOf<AuditLogRecord>('auditlogs')
+      let removed = 0
+      for (const row of await collect(table)) {
+        if (row.at < cutoff) {
+          await table.delete?.(row.id)
+          removed += 1
+        }
+      }
+      send(res, 200, { ok: true, removed, retentionDays: limits.auditRetentionDays })
+      return true
+    }
+    if (method !== 'GET') {
+      throw new HttpError(403, 'L3 安全红线：操作审计日志防篡改，禁止任何角色或命令行新增、修改或单条删除', 'L3_FORBIDDEN')
+    }
+    const actorFilter = url.searchParams.get('actor')?.trim() ?? ''
+    const batchFilter = url.searchParams.get('batchId')?.trim() ?? ''
+    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
+    const rows = (await collect(tableOf<AuditLogRecord>('auditlogs')))
+      .filter((row) => {
+        if (actorFilter && (row.actor ?? 'human') !== actorFilter) return false
+        if (batchFilter && row.batchId !== batchFilter) return false
+        if (q && !`${row.action} ${row.target} ${row.detail}`.toLowerCase().includes(q)) return false
+        return true
+      })
+      .sort((a, b) => b.at.localeCompare(a.at))
+    send(res, 200, { ok: true, items: rows.slice(0, 200), total: rows.length })
+    return true
+  }
+
+  /* ---------------- AI 写入批次与界面 L2 整批/部分撤销 ---------------- */
+
+  if (method === 'GET' && path === '/tp/api/ai-batches') {
+    const items = (await collect(tableOf<AiWriteBatch>('aiwritebatches'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && path === '/tp/api/ai-batches') {
+    const parsed = aiBatchCreateSchema.safeParse(await readJson(req))
+    if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '批次参数不合法')
+    const limits = await getGlobalSecurityLimits(domain)
+    if (parsed.data.totalCount > limits.l1BatchConfirmThreshold) {
+      await consumeOneTimeCredential(domain, parsed.data.credentialId, 'l1_batch_confirm', 'ai_batch_write', parsed.data.skill)
+    }
+    const at = nowIso()
+    const batch: AiWriteBatch = {
+      id: `AIB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      projectId: activeProjectId,
+      skill: parsed.data.skill,
+      objectType: parsed.data.objectType,
+      totalCount: parsed.data.totalCount,
+      targetIds: parsed.data.targetIds,
+      status: parsed.data.targetIds.length > 0 ? 'completed' : 'in_progress',
+      skippedItems: [],
+      createdAt: at,
+      updatedAt: at,
+      revertedAt: null,
+    }
+    await tableOf<AiWriteBatch>('aiwritebatches').put(batch.id, batch)
+    await services.writeAudit('ai.batch.create', batch.id, `${batch.skill}:${batch.objectType}:${batch.totalCount}`)
+    send(res, 201, { ok: true, batch })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/ai-batches/') && path.endsWith('/revert')) {
+    assertHumanUiOrigin(req, 'AI 写入批次整批撤销')
+    const id = decodeURIComponent(path.slice('/tp/api/ai-batches/'.length, -'/revert'.length))
+    const body = (await readJson(req).catch(() => ({}))) as { credentialId?: string }
+    const cred = await consumeOneTimeCredential(domain, body?.credentialId, 'l2_onetime', 'ai_batch_revert', id)
+    const batchTable = tableOf<AiWriteBatch>('aiwritebatches')
+    const batch = await batchTable.get(id)
+    if (!batch) throw new HttpError(404, `AI 写入批次不存在：${id}`)
+    if (batch.status === 'reverted') throw new HttpError(409, `批次 ${id} 已撤销`)
+
+    const candidateTables = ['cases', 'businessrules', 'testpoints', 'clarifications', 'docs', 'scenarios', 'webscripts', 'appscripts']
+    const skippedItems: Array<{ id: string; reason: string }> = []
+    let revertedCount = 0
+
+    for (const targetId of batch.targetIds) {
+      let handled = false
+      for (const tblName of candidateTables) {
+        const tbl = tableOf<Record<string, unknown>>(tblName)
+        const rec = await tbl.get(targetId)
+        if (!rec) continue
+        handled = true
+        if (rec.status && rec.status !== 'draft') {
+          skippedItems.push({ id: targetId, reason: `状态为 ${String(rec.status)}（非草稿）` })
+        } else if (rec.humanEdited === true || rec.updatedBy === 'human') {
+          skippedItems.push({ id: targetId, reason: '已被人工编辑' })
+        } else {
+          await tbl.delete?.(targetId)
+          revertedCount += 1
+        }
+        break
+      }
+      if (!handled) {
+        skippedItems.push({ id: targetId, reason: '对象已不存在' })
+      }
+    }
+
+    const at = nowIso()
+    const nextStatus: AiWriteBatch['status'] = skippedItems.length > 0 ? 'partial_reverted' : 'reverted'
+    const updated: AiWriteBatch = {
+      ...batch,
+      status: nextStatus,
+      skippedItems,
+      updatedAt: at,
+      revertedAt: at,
+    }
+    await batchTable.put(id, updated)
+    await services.writeAudit('ai.batch.revert', id, `status=${nextStatus},reverted=${revertedCount},skipped=${skippedItems.length},cred=${cred.id}`)
+    send(res, 200, { ok: true, batch: updated, revertedCount, skippedItems })
     return true
   }
 
