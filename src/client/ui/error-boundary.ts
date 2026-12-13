@@ -135,7 +135,7 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
       try {
         this.props.onReset?.()
       } catch {
-        // ignore
+        // 外部重置回调异常不应阻断错误边界恢复渲染
       }
       this.setState({ hasError: false, code: '', message: '', componentStack: '', copied: false })
     }

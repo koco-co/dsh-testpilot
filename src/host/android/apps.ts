@@ -630,7 +630,7 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
         entry.job.message = '正在取消并清理临时文件…'
         entry.job.updatedAt = now().toISOString()
         entry.job.finishedAt = entry.job.updatedAt
-        void cleanupFiles(entry.tempFiles)
+        void cleanupFiles(entry.tempFiles).catch(() => { /* 临时安装文件清理失败不影响主流程 */ })
       }
       return { ...entry.job, logs: [...entry.job.logs] }
     },

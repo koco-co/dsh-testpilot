@@ -213,19 +213,19 @@ export function createAndroidStreamService(options: AndroidStreamServiceOptions)
       try {
         activeSocket?.destroy()
       } catch {
-        // ignore
+        // 清理阶段 socket 可能已断开，忽略销毁异常
       }
       try {
         if (serverChild && serverChild.exitCode === null) serverChild.kill('SIGKILL')
       } catch {
-        // ignore
+        // scrcpy 服务端进程可能已退出，忽略强杀异常
       }
       void runText(adbPath, ['-s', serial, 'forward', '--remove', 'tcp:' + String(freePort)], env).catch(() => undefined)
       if (!res.writableEnded) {
         try {
           res.end()
         } catch {
-          // ignore
+          // HTTP 响应流可能已关闭，忽略结束异常
         }
       }
     }

@@ -43,13 +43,19 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           const legacy = await ctx.credentials.resolve(connection.passwordCredentialKey).catch(() => null)
           if (legacy?.value) {
             const nextKey = dbCredentialName(connection.id)
-            await ctx.credentials.set(nextKey, legacy.value).catch(() => {})
-            connection = { ...connection, passwordCredentialKey: nextKey }
-            await tableOf<DbConnection>('dbconnections').put(connection.id, connection).catch(() => {})
+            const migrated = await ctx.credentials.set(nextKey, legacy.value).then(() => true).catch(() => false)
+            if (migrated) {
+              connection = { ...connection, passwordCredentialKey: nextKey }
+              await tableOf<DbConnection>('dbconnections').put(connection.id, connection).catch(() => { /* 凭据已迁移，连接记录回写失败下次仍可重试 */ })
+            } else {
+              password = legacy.value
+            }
           }
         }
-        const resolved = await ctx.credentials.resolve(connection.passwordCredentialKey)
-        password = resolved?.value ?? ''
+        if (!password) {
+          const resolved = await ctx.credentials.resolve(connection.passwordCredentialKey)
+          password = resolved?.value ?? ''
+        }
       }
       return {
         kind: connection.kind ?? 'sqlite',
@@ -207,7 +213,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         }
         if (method === 'DELETE' && segments.length === 0) {
           if (connection.passwordCredentialKey) {
-            await ctx.credentials?.unset(connection.passwordCredentialKey).catch(() => {})
+            await ctx.credentials?.unset(connection.passwordCredentialKey).catch(() => { /* 关联凭据可能未写入，删除失败不阻断连接删除 */ })
           }
           await tableOf<DbConnection>('dbconnections').delete?.(connection.id)
           send(res, 200, { ok: true })

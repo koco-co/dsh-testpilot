@@ -51,7 +51,7 @@ export function createQueryBar(deps: {
     try {
       if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(`query_${pageKey}`, JSON.stringify(state))
     } catch {
-      // ignore
+      // sessionStorage 配额满或被禁用时降级为不持久化筛选条件
     }
   }
 

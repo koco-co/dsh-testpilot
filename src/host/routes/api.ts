@@ -283,7 +283,15 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         continue
       }
       const snap = snapByApiId.get(dup.id)
-      const snapFields = snap ? (JSON.parse(snap.fieldsJson) as Record<string, unknown>) : null
+      let snapFields: Record<string, unknown> | null = null
+      if (snap) {
+        try {
+          snapFields = JSON.parse(snap.fieldsJson) as Record<string, unknown>
+        } catch {
+          // 历史快照 JSON 损坏时降级为无基准快照，避免阻断导入预览
+          snapFields = null
+        }
+      }
       const incFields = computeSnapshotFields(item as Partial<Interface>) as Record<string, unknown>
       const curFields = computeSnapshotFields(dup) as Record<string, unknown>
       const changes: Array<{ field: string; before: unknown; after: unknown; conflict: boolean }> = []
@@ -924,7 +932,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     if (!existing) throw new HttpError(404, `环境不存在：${id}`)
     for (const variable of existing.variables) {
       if (variable.secret) {
-        await ctx.credentials?.unset(credentialName(id, variable.key)).catch(() => {})
+        await ctx.credentials?.unset(credentialName(id, variable.key)).catch(() => { /* 关联凭据可能未写入，删除失败不阻断环境删除 */ })
       }
     }
     await environments.delete?.(id)

@@ -1138,48 +1138,52 @@ export function apply(ctx: {
 
     const tickPlan = async (planId: string, targetAtMs: number): Promise<void> => {
       planTimers.delete(planId)
-      const plan = (await tableOf<Plan>('plans').get(planId)) ?? null
-      if (!plan || !plan.enabled) return
-      const error = planScheduleError(plan)
-      if (error) {
-        await tableOf<Plan>('plans').put(planId, { ...plan, lastError: error, updatedAt: nowIso() })
-        return
-      }
-      if (Date.now() + 2_000 < targetAtMs) {
-        schedulePlan(plan)
-        return
-      }
       try {
-        const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
-        if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}？`)
-        let lastRunId: string | null = null
-        if (suite.kind === 'web') {
-          if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
-          if (!plan.environmentId) throw new HttpError(422, 'Web 套件计划需要绑定测试环境')
-          const webResults = await runSuiteWebScriptsShared(suite.webScriptIds, plan.environmentId, undefined, undefined, suite.projectId)
-          lastRunId = webResults.at(-1)?.runId ?? null
-        } else {
-          if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
-          const results = await runSuiteScenariosShared(suite.scenarioIds, plan.environmentId as string, undefined, undefined, suite.projectId)
-          lastRunId = results.at(-1)?.runId ?? null
+        const plan = (await tableOf<Plan>('plans').get(planId)) ?? null
+        if (!plan || !plan.enabled) return
+        const error = planScheduleError(plan)
+        if (error) {
+          await tableOf<Plan>('plans').put(planId, { ...plan, lastError: error, updatedAt: nowIso() })
+          return
         }
-        await tableOf<Plan>('plans').put(planId, {
-          ...plan,
-          lastRunId,
-          lastRunAt: nowIso(),
-          lastError: null,
-          updatedAt: nowIso(),
-        })
-      } catch (tickError) {
-        await tableOf<Plan>('plans').put(planId, {
-          ...plan,
-          lastRunAt: nowIso(),
-          lastError: errorText(tickError),
-          updatedAt: nowIso(),
-        })
+        if (Date.now() + 2_000 < targetAtMs) {
+          schedulePlan(plan)
+          return
+        }
+        try {
+          const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
+          if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}？`)
+          let lastRunId: string | null = null
+          if (suite.kind === 'web') {
+            if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
+            if (!plan.environmentId) throw new HttpError(422, 'Web 套件计划需要绑定测试环境')
+            const webResults = await runSuiteWebScriptsShared(suite.webScriptIds, plan.environmentId, undefined, undefined, suite.projectId)
+            lastRunId = webResults.at(-1)?.runId ?? null
+          } else {
+            if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
+            const results = await runSuiteScenariosShared(suite.scenarioIds, plan.environmentId as string, undefined, undefined, suite.projectId)
+            lastRunId = results.at(-1)?.runId ?? null
+          }
+          await tableOf<Plan>('plans').put(planId, {
+            ...plan,
+            lastRunId,
+            lastRunAt: nowIso(),
+            lastError: null,
+            updatedAt: nowIso(),
+          })
+        } catch (tickError) {
+          await tableOf<Plan>('plans').put(planId, {
+            ...plan,
+            lastRunAt: nowIso(),
+            lastError: errorText(tickError),
+            updatedAt: nowIso(),
+          })
+        }
+        const fresh = (await tableOf<Plan>('plans').get(planId)) ?? null
+        if (fresh) schedulePlan(fresh)
+      } catch (outerError) {
+        console.warn('[testpilot] tickPlan 调度异常:', errorText(outerError))
       }
-      const fresh = (await tableOf<Plan>('plans').get(planId)) ?? null
-      if (fresh) schedulePlan(fresh)
     }
 
     const startScheduler = async (): Promise<void> => {
@@ -1241,39 +1245,43 @@ export function apply(ctx: {
 
     const tickPerfPlan = async (planId: string, targetAtMs: number): Promise<void> => {
       perfPlanTimers.delete(planId)
-      const plan = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
-      if (!plan || !plan.enabled) return
-      const error = perfPlanScheduleError(plan)
-      if (error) {
-        await tableOf<PerfPlan>('perfplans').put(planId, { ...plan, lastError: error, updatedAt: nowIso() })
-        return
-      }
-      if (Date.now() + 2_000 < targetAtMs) {
-        schedulePerfPlan(plan)
-        return
-      }
       try {
-        const scenario = (await tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null
-        if (!scenario) throw new HttpError(422, `压测场景不存在：${plan.scenarioId}`)
-        if (scenario.status === 'draft') throw new HttpError(422, `压测场景 ${scenario.id} 为草稿，确认后才能执行计划`)
-        const executed = await runPerfScenarioShared(scenario, plan.projectId || DEFAULT_PROJECT_ID)
-        await tableOf<PerfPlan>('perfplans').put(planId, {
-          ...plan,
-          lastRunId: executed.run.id,
-          lastRunAt: nowIso(),
-          lastError: null,
-          updatedAt: nowIso(),
-        })
-      } catch (tickError) {
-        await tableOf<PerfPlan>('perfplans').put(planId, {
-          ...plan,
-          lastRunAt: nowIso(),
-          lastError: errorText(tickError),
-          updatedAt: nowIso(),
-        })
+        const plan = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
+        if (!plan || !plan.enabled) return
+        const error = perfPlanScheduleError(plan)
+        if (error) {
+          await tableOf<PerfPlan>('perfplans').put(planId, { ...plan, lastError: error, updatedAt: nowIso() })
+          return
+        }
+        if (Date.now() + 2_000 < targetAtMs) {
+          schedulePerfPlan(plan)
+          return
+        }
+        try {
+          const scenario = (await tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null
+          if (!scenario) throw new HttpError(422, `压测场景不存在：${plan.scenarioId}`)
+          if (scenario.status === 'draft') throw new HttpError(422, `压测场景 ${scenario.id} 为草稿，确认后才能执行计划`)
+          const executed = await runPerfScenarioShared(scenario, plan.projectId || DEFAULT_PROJECT_ID)
+          await tableOf<PerfPlan>('perfplans').put(planId, {
+            ...plan,
+            lastRunId: executed.run.id,
+            lastRunAt: nowIso(),
+            lastError: null,
+            updatedAt: nowIso(),
+          })
+        } catch (tickError) {
+          await tableOf<PerfPlan>('perfplans').put(planId, {
+            ...plan,
+            lastRunAt: nowIso(),
+            lastError: errorText(tickError),
+            updatedAt: nowIso(),
+          })
+        }
+        const fresh = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
+        if (fresh) schedulePerfPlan(fresh)
+      } catch (outerError) {
+        console.warn('[testpilot] tickPerfPlan 调度异常:', errorText(outerError))
       }
-      const fresh = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
-      if (fresh) schedulePerfPlan(fresh)
     }
 
   if (ctx.tools) {
@@ -1294,10 +1302,10 @@ export function apply(ctx: {
       await ensureDefaultProject(domain)
       await migrateRenamedData(domain, ctx.credentials)
       await startScheduler()
-      void cleanupStaleWebJobs().catch(() => {})
-      void runConsistencyAudit('startup').catch(() => {})
+      void cleanupStaleWebJobs().catch(() => { /* 启动阶段清理残留作业失败不影响服务可用 */ })
+      void runConsistencyAudit('startup').catch(() => { /* 启动一致性自检失败不阻塞初始化 */ })
       consistencyTimer = setInterval(() => {
-        void runConsistencyAudit('scheduled').catch(() => {})
+        void runConsistencyAudit('scheduled').catch(() => { /* 定时一致性自检失败待下周期重试 */ })
       }, 6 * 60 * 60 * 1000)
       consistencyTimer.unref?.()
     } catch (error) {

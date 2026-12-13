@@ -273,7 +273,7 @@ export async function stopAppiumServer(resolveExecutable?: (cmd: string) => stri
     try {
       serverChild.kill('SIGTERM')
     } catch {
-      // ignore
+      // 子进程可能已自行退出，忽略结束信号错误
     }
     serverChild = null
   }
@@ -388,7 +388,19 @@ export async function runAppScriptProcess(options: RunAppOptions): Promise<AppOu
         durationMs: Date.now() - startedAt,
       }
     }
-    const parsed = JSON.parse(await readFile(resultPath, 'utf8')) as AppRunnerResult
+    let parsed: AppRunnerResult
+    try {
+      parsed = JSON.parse(await readFile(resultPath, 'utf8')) as AppRunnerResult
+    } catch (parseErr) {
+      return {
+        status: 'error',
+        steps: [],
+        assertions: [],
+        error: `APP 执行器输出的 result.json 解析失败：${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+        artifacts: [],
+        durationMs: Date.now() - startedAt,
+      }
+    }
     const artifacts = await collectAppArtifacts(jobDir, options.runId, parsed.artifacts ?? [], root)
     return {
       status: parsed.status,

@@ -470,7 +470,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
         try {
           child.kill('SIGTERM')
         } catch {
-          // ignore
+          // 模拟器子进程可能已退出，忽略信号错误
         }
       }
       const hint = /already in use|address already in use/i.test(lastError) ? '端口 ' + port + ' 被占用' : ''
@@ -569,7 +569,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
         try {
           process.kill(target.pid, 'SIGKILL')
         } catch {
-          // ignore
+          // 目标进程可能已结束，忽略强杀错误
         }
         forced = true
         await delay(1_000)
@@ -611,7 +611,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
         try {
           internal.child.kill('SIGTERM')
         } catch {
-          // ignore
+          // 取消任务时子进程可能已退出，忽略信号错误
         }
       }
       if (internal.job.status === 'pending') {

@@ -190,7 +190,7 @@ async function withMysql<T>(config: DbConnectConfig, fn: (conn: mysql.Connection
   try {
     return await fn(conn)
   } finally {
-    await conn.end().catch(() => {})
+    await conn.end().catch(() => { /* 连接关闭失败不影响查询结果 */ })
   }
 }
 
@@ -209,7 +209,7 @@ async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Pro
   try {
     return await fn(client)
   } finally {
-    await client.end().catch(() => {})
+    await client.end().catch(() => { /* 连接关闭失败不影响查询结果 */ })
   }
 }
 
@@ -471,7 +471,7 @@ export async function runDbQuery(
         sql,
       }
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => {})
+      await client.query('ROLLBACK').catch(() => { /* 事务回滚失败时连接即将释放，可忽略 */ })
       throw err
     }
   })

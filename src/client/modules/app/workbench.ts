@@ -267,7 +267,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         try {
           if (decoder && decoder.state !== 'closed') decoder.close()
         } catch {
-          // ignore
+          // 解码器可能已提前关闭，卸载阶段忽略重复关闭异常
         }
         setStreamReady(false)
       }

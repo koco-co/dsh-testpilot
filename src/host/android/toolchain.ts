@@ -881,7 +881,7 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
     job.status = 'running'
     job.startedAt = now().toISOString()
     await options.saveState({ licensesAcceptedAt: job.startedAt, updatedAt: job.startedAt })
-    void runBootstrap(internal, java)
+    void runBootstrap(internal, java).catch(() => { /* 后台引导异常已在 runBootstrap 内记录并更新状态 */ })
     return job
   }
 

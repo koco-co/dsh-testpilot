@@ -2796,7 +2796,7 @@ window.__ModuleLoader__.load({
                   try {
                     window.sessionStorage?.removeItem('tp-crash')
                   } catch {
-                    // ignore
+                    // 隐私模式或受限环境可能禁用 sessionStorage，忽略即可
                   }
                   setCrashCleared((prev) => ({ ...prev, [workspacePageKey]: true }))
                 },

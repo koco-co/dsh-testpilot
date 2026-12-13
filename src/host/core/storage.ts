@@ -306,7 +306,7 @@ export async function migrateRenamedData(domain: Domain, credentials: Credential
       const resolved = await credentials.resolve(legacy).catch(() => undefined)
       if (!resolved?.value) continue
       await credentials.set(current, resolved.value)
-      await credentials.unset(legacy).catch(() => {})
+      await credentials.unset(legacy).catch(() => { /* 旧凭据可能已不存在，清理失败不影响主流程 */ })
     }
   }
 }
