@@ -6,7 +6,7 @@ import { inflateRawSync } from 'node:zlib'
  * 不引入第三方依赖：手写 ZIP 中央目录解析（store / deflate 两种方法都支持），
  * 只提取 word/document.xml，把段落/换行/制表符转成纯文本。
  *
- * 限制：只处理不超过 20MB 的 ZIP 与 5MB 的解压正文；不支持 .doc 老格式、加密文档、
+ * 限制：只处理不超过 20 MB 的 ZIP 与 5 MB 的解压正文；不支持 .doc 老格式、加密文档、
  * 表格的精确对齐（表格单元格以制表符拼接）、图片与批注（直接忽略）。
  */
 
@@ -116,13 +116,13 @@ export function documentXmlToText(xml: string): string {
 
 export function extractDocxText(buffer: Buffer): string {
   if (buffer.length === 0) throw new DocxError('DOCX 文件为空')
-  if (buffer.length > MAX_ZIP_BYTES) throw new DocxError('DOCX 文件过大（上限 20MB）')
+  if (buffer.length > MAX_ZIP_BYTES) throw new DocxError('DOCX 文件过大（上限 20 MB）')
   const entries = readEntries(buffer)
   const entry = entries.find((item) => item.name === 'word/document.xml')
   if (!entry) throw new DocxError('不是有效的 DOCX 文件（缺少 word/document.xml）')
-  if (entry.size > MAX_XML_BYTES) throw new DocxError('DOCX 正文过大（上限 5MB）')
+  if (entry.size > MAX_XML_BYTES) throw new DocxError('DOCX 正文过大（上限 5 MB）')
   const xml = readEntryData(buffer, entry)
-  if (xml.length > MAX_XML_BYTES) throw new DocxError('DOCX 正文过大（上限 5MB）')
+  if (xml.length > MAX_XML_BYTES) throw new DocxError('DOCX 正文过大（上限 5 MB）')
   const text = documentXmlToText(xml.toString('utf8'))
   if (text.length === 0) throw new DocxError('DOCX 中没有可提取的正文文字')
   return text

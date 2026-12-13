@@ -501,7 +501,7 @@ function collectErrorCodes(doc: Record<string, unknown>, op: Record<string, unkn
 }
 
 export function parseOpenApi(content: string, meta?: { fileName?: string }): ImportResult {
-  if (content.length > 1_500_000) throw new Error('OpenAPI 文档超过 1.5MB 上限')
+  if (content.length > 1_500_000) throw new Error('OpenAPI 文档超过 1.5 MB 上限')
   let doc: Record<string, unknown>
   try {
     doc = asRecord(JSON.parse(content))

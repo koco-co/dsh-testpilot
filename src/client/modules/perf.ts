@@ -2041,7 +2041,7 @@ export function createPerfModule(kit: ClientKit) {
                 h('input', {
                   className: fieldErrors.name ? 'tp-input tp-input-err' : 'tp-input',
                   value: formName,
-                  placeholder: '例如：本机靶场指标',
+                  placeholder: '例如：本机被测服务指标',
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setFormName(event.target.value); clearFieldError('name') },
                 }),
                 fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,

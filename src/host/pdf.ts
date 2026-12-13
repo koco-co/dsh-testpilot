@@ -97,7 +97,7 @@ function extractFromContentStream(content: string): string {
 
 export function extractPdfText(buffer: Buffer): string {
   if (buffer.length === 0) throw new PdfError('PDF 文件为空')
-  if (buffer.length > MAX_PDF_BYTES) throw new PdfError('PDF 文件过大（上限 12MB），请拆分后再导入')
+  if (buffer.length > MAX_PDF_BYTES) throw new PdfError('PDF 文件过大（上限 12 MB），请拆分后再导入')
   if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PdfError('不是有效的 PDF 文件')
   const latin = buffer.toString('latin1')
   if (/\/Encrypt\b/.test(latin.slice(0, Math.min(latin.length, 20_000)))) {

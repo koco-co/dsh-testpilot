@@ -462,7 +462,7 @@ export function createDataSection(kit: ClientKit) {
                             label: '删除',
                             danger: true,
                             onClick: () => {
-                              void confirmDialog(`删除经验 ${item.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
+                              void confirmDialog(`删除经验 ${item.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确认删除', danger: true }).then((ok) => {
                                 if (ok) void remove(item.id)
                               })
                             },
@@ -516,7 +516,7 @@ export function createDataSection(kit: ClientKit) {
                   {
                     variant: 'danger',
                     onClick: () => {
-                      void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确定删除', danger: true }).then((ok) => {
+                      void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确认删除', danger: true }).then((ok) => {
                         if (ok) void remove(detailItem.id)
                       })
                     },

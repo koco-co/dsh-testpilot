@@ -173,7 +173,7 @@ window.__ModuleLoader__.load({
         activeConfirmRequest = {
           title: options?.title ?? '确认操作',
           message,
-          confirmLabel: options?.confirmLabel ?? '确定删除',
+          confirmLabel: options?.confirmLabel ?? '确认删除',
           danger: options?.danger ?? true,
           resolve,
         }

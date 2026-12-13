@@ -578,7 +578,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                   className: `tp-input${createErrors.name ? ' tp-input-err' : ''}`,
                   value: newName,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setNewName(e.target.value); setCreateErrors((p) => ({ ...p, name: '' })) },
-                  placeholder: '例如：线上测试环境 / 本地靶场',
+                  placeholder: '例如：线上测试环境 / 本地测试服务',
                 }),
                 createErrors.name ? h('div', { className: 'tp-field-err' }, createErrors.name) : null,
               ),

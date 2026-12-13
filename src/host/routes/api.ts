@@ -1406,7 +1406,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const phase = raw?.phase === 'post' ? 'post' : 'pre'
     const script = typeof raw?.script === 'string' ? raw.script : ''
     if (!script.trim()) throw new HttpError(422, '脚本内容不能为空')
-    if (Buffer.byteLength(script, 'utf8') > 20 * 1024) throw new HttpError(422, '脚本文本超过 20KB 上限')
+    if (Buffer.byteLength(script, 'utf8') > 20 * 1024) throw new HttpError(422, '脚本文本超过 20 KB 上限')
     const reqObj = raw?.request && typeof raw.request === 'object' ? (raw.request as Record<string, unknown>) : null
     const scriptRequest = {
       method: typeof reqObj?.method === 'string' ? reqObj.method : 'GET',

@@ -158,7 +158,7 @@ export function createWorkspaceSwitcher(deps: {
     const remove = async (item: WorkspaceOption): Promise<void> => {
       const ok = await confirmDialog(`将「${item.title}」移出测试工作区列表？不会删除该工作区已有的测试数据，之后可重新添加。`, {
         title: '移除测试工作区',
-        confirmLabel: '确定移除',
+        confirmLabel: '确认移除',
       })
       if (!ok) return
       try {
@@ -171,7 +171,7 @@ export function createWorkspaceSwitcher(deps: {
     const removeStale = async (id: string): Promise<void> => {
       const ok = await confirmDialog(`该工作区（${id}）在 DSH 中已不存在，确定从测试工作区列表中清理？`, {
         title: '清理失效工作区',
-        confirmLabel: '确定清理',
+        confirmLabel: '确认清理',
       })
       if (!ok) return
       try {
@@ -394,7 +394,7 @@ export function createWorkspaceSwitcher(deps: {
               onClose: () => setPending(null),
               footer: [
                 h('button', { key: 'cancel', type: 'button', className: 'tp-btn', disabled: busy, onClick: () => setPending(null) }, '取消'),
-                h('button', { key: 'ok', type: 'button', className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void doRemove() } }, pending.stale ? '确定清理' : '确定移除'),
+                h('button', { key: 'ok', type: 'button', className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void doRemove() } }, pending.stale ? '确认清理' : '确认移除'),
               ],
             },
             h(

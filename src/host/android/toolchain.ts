@@ -723,7 +723,7 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
     if (!sdk.chosen.emulator) hints.push('缺少模拟器 emulator，安装运行环境后会一并安装。')
     if (!scrcpy.available) hints.push('未检测到 scrcpy：设备投屏能力将不可用，可用 brew install scrcpy 安装。')
     if (freeBytes !== null && freeBytes < MIN_FREE_DISK_BYTES) {
-      hints.push('磁盘剩余空间不足 2GB（当前 ' + (freeBytes / 1024 / 1024 / 1024).toFixed(1) + 'GB），安装可能失败。')
+      hints.push('磁盘剩余空间不足 2 GB（当前 ' + (freeBytes / 1024 / 1024 / 1024).toFixed(1) + ' GB），安装可能失败。')
     }
     return {
       platform: process.platform,
@@ -819,7 +819,7 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
     if (freeBytes !== null && freeBytes < MIN_FREE_DISK_BYTES) {
       throw new AndroidToolchainError(
         422,
-        '磁盘剩余空间不足 2GB（当前 ' + (freeBytes / 1024 / 1024 / 1024).toFixed(1) + 'GB），请清理磁盘后重试',
+        '磁盘剩余空间不足 2 GB（当前 ' + (freeBytes / 1024 / 1024 / 1024).toFixed(1) + ' GB），请清理磁盘后重试',
       )
     }
     const at = now().toISOString()

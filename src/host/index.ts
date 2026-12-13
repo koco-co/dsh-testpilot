@@ -1153,7 +1153,7 @@ export function apply(ctx: {
         }
         try {
           const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
-          if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}？`)
+          if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}`)
           let lastRunId: string | null = null
           if (suite.kind === 'web') {
             if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')

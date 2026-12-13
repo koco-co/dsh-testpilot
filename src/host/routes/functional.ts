@@ -998,7 +998,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     if (typeof body.base64 !== 'string' || body.base64.trim().length === 0) {
       throw new HttpError(422, '缺少文件内容（base64）')
     }
-    if (body.base64.length > 8 * 1024 * 1024) throw new HttpError(413, '上传文件过大（上限约 6MB）')
+    if (body.base64.length > 8 * 1024 * 1024) throw new HttpError(413, '上传文件过大（上限约 6 MB）')
     let buffer: Buffer
     try {
       buffer = Buffer.from(body.base64, 'base64')

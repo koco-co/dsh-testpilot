@@ -82,7 +82,7 @@ export const dictionaries = {
     pageDbSharedSql: '公共 SQL',
   },
   en: {
-    navWorkbench: 'Integrated Test Platform',
+    navWorkbench: 'TestPilot',
     navTestsuite: 'Functional Testing',
     navApi: 'API Automation',
     navWeb: 'Web Automation',

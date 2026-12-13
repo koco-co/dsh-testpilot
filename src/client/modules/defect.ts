@@ -293,7 +293,7 @@ export function createDefectModule(kit: ClientKit) {
     const removeDefect = async (item: DefectRecord): Promise<void> => {
       const confirmed = await confirmDialog(`确定删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`, {
         title: '删除缺陷',
-        confirmLabel: '确定删除',
+        confirmLabel: '确认删除',
         danger: true,
       })
       if (!confirmed) return

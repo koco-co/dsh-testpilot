@@ -507,7 +507,7 @@ export function createDocsSection(kit: ClientKit) {
     const removeDoc = async (doc: DocItem): Promise<void> => {
       const ok = await confirmDialog(`确定删除文档「${doc.title}」吗？删除后不可恢复；被测试点引用的文档需先解除引用。`, {
         title: '删除需求文档',
-        confirmLabel: '确定删除',
+        confirmLabel: '确认删除',
         danger: true,
       })
       if (!ok) return
@@ -737,7 +737,7 @@ export function createDocsSection(kit: ClientKit) {
             h(
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-              h('div', { className: 'tp-row' }, h('button', { type: 'button', className: 'tp-btn', onClick: () => designFileRef.current?.click() }, '选择导出素材'), h('span', { className: 'tp-hint' }, '支持 PNG/JPG/PDF/JSON，最多 6 个，单文件 ≤5MB')),
+              h('div', { className: 'tp-row' }, h('button', { type: 'button', className: 'tp-btn', onClick: () => designFileRef.current?.click() }, '选择导出素材'), h('span', { className: 'tp-hint' }, '支持 PNG/JPG/PDF/JSON，最多 6 个，单文件 ≤ 5 MB')),
               h('input', { ref: designFileRef, type: 'file', accept: '.png,.jpg,.jpeg,.pdf,.json', multiple: true, style: { display: 'none' }, onChange: (event: React.ChangeEvent<HTMLInputElement>) => { pickDesignFiles(event.target.files); if (designFileRef.current) designFileRef.current.value = '' } }),
               designFiles.length > 0 ? h('div', { className: 'tp-hint' }, `已选素材：${designFiles.map((file) => file.name).join('、')}`) : null,
               h('div', { className: 'tp-row' }, h('button', { type: 'button', className: 'tp-btn', onClick: () => setExportOpen(true) }, '查看导出说明')),
