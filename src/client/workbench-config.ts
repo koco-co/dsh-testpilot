@@ -106,8 +106,6 @@ export interface WorkbenchModuleDef {
   id: string
   labelKey: string
   groups: WorkbenchGroupDef[]
-  /** 缺陷管理：无子菜单，内容整块留白。 */
-  blank?: boolean
   /** 设置页：不在顶部菜单显隐开关里，永远显示且排最后。 */
   settings?: boolean
 }
@@ -118,9 +116,9 @@ export interface WorkspaceSettingsData {
   submenus: Record<string, boolean>
 }
 
-/** 与宿主 DEFAULT_WORKSPACE_MODULES 对齐（ADR-0017 修订）：缺陷管理暂时下线，默认不展示，设置页仍可开启。 */
+/** 与宿主 DEFAULT_WORKSPACE_MODULES 对齐（PRD v3.3）：7 大业务模块默认全部可见。 */
 export const DEFAULT_SETTINGS: WorkspaceSettingsData = {
-  modules: { functional: true, api: true, web: true, app: true, perf: true, db: true, defect: false },
+  modules: { functional: true, api: true, web: true, app: true, perf: true, db: true, defect: true },
   submenus: {},
 }
 
@@ -155,10 +153,9 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'PROJECT',
-        title: '项目知识库',
+        title: '项目与概览',
         items: [
-          { id: 'overview', labelKey: 'pageTestsuiteOverview', subtitle: '项目测试资产总览：需求文档、功能模块、业务规则、测试点与近期执行表现。', ownHead: true },
-          { id: 'knowledge', labelKey: 'pageTestsuiteKnowledge', subtitle: '按功能模块汇总文档、规则、测试点与经验沉淀，作为测试设计的统一入口。' },
+          { id: 'overview', labelKey: 'pageTestsuiteOverview', subtitle: '项目测试资产总览、近期 AI 写入批次快捷入口与隐藏模块后台计划异常提醒。', ownHead: true },
           { id: 'docs', labelKey: 'pageTestsuiteDocs', subtitle: '上传或粘贴需求文档，确认后作为测试点与用例的来源依据。' },
           { id: 'experience', labelKey: 'pageTestsuiteExperience', subtitle: '记录可复用的测试经验与踩坑结论，供后续用例设计参考。' },
         ],
@@ -167,35 +164,21 @@ export const MODULES: WorkbenchModuleDef[] = [
         eyebrow: 'DESIGN',
         title: '测试设计',
         items: [
-          { id: 'function-modules', labelKey: 'pageTestsuiteFunctionModules', subtitle: '从需求拆出的功能模块清单，维护状态与规则、用例数量。' },
-          { id: 'business-rules', labelKey: 'pageTestsuiteBusinessRules', subtitle: '按模块沉淀业务规则，作为测试点设计与覆盖审计的依据。' },
-          { id: 'testpoints', labelKey: 'pageTestsuiteTestpoints', subtitle: '从需求与规则拆出的验证点，标注分类、优先级与所属模块。' },
-          { id: 'case-specs', labelKey: 'pageTestsuiteCaseSpecs', subtitle: '上传团队样例用例，由 AI 提炼用例规范草案，人工确认后作为团队规范生效。' },
-          { id: 'cases', labelKey: 'pageTestsuiteCases', subtitle: '按模块维护功能测试用例，支持评审、状态流转与步骤管理。' },
+          { id: 'function-modules', labelKey: 'pageTestsuiteFunctionModules', subtitle: '从需求拆出的功能模块清单，详情内只读聚合规则、测试点与用例并支持跳转编辑。' },
+          { id: 'business-rules', labelKey: 'pageTestsuiteBusinessRules', subtitle: '业务规则唯一主维护入口，按模块沉淀并作为测试点设计与覆盖审计依据。' },
+          { id: 'testpoints', labelKey: 'pageTestsuiteTestpoints', subtitle: '测试点唯一主维护入口，标注验证维度、优先级与所属模块。' },
+          { id: 'case-specs', labelKey: 'pageTestsuiteCaseSpecs', subtitle: '上传团队样例用例，由 AI 提炼用例规范草案，人工确认后按规范族递增版本。' },
+          { id: 'cases', labelKey: 'pageTestsuiteCases', subtitle: '按模块维护结构化功能用例，支持 AI 预评审、L2 批量通过与打回修订。' },
           { id: 'clarifications', labelKey: 'pageTestsuiteClarifications', subtitle: '记录需求中的待澄清问题，跟踪处理状态避免遗漏。' },
         ],
       },
       {
-        eyebrow: 'CODE',
-        title: '代码分析',
-        items: [
-          { id: 'source', labelKey: 'pageTestsuiteSource', subtitle: '查看源码仓库提交记录与工作区状态，作为变更分析与回归的依据。' },
-          { id: 'business-analysis', labelKey: 'pageTestsuiteBusinessAnalysis', subtitle: '按功能模块梳理测试点、规则与代码证据，AI 可基于当前版本补充建议。' },
-          { id: 'change-impact', labelKey: 'pageTestsuiteChangeImpact', subtitle: '基于最近一次提交 diff 分析变更风险与建议补充的测试。' },
-          { id: 'regression', labelKey: 'pageTestsuiteRegression', subtitle: '基于近期失败记录与未覆盖模块自动整理待回归清单。' },
-        ],
-      },
-      {
         eyebrow: 'QUALITY',
-        title: '质量与数据',
+        title: '变更与质量',
         items: [
-          { id: 'coverage', labelKey: 'pageTestsuiteCoverage', subtitle: '审计功能模块的业务规则与测试用例覆盖情况，发现覆盖缺口。' },
-          { id: 'requirement-coverage', labelKey: 'pageTestsuiteRequirementCoverage', subtitle: '从需求到规则、测试点与用例的覆盖率视图，聚焦未被覆盖的部分。' },
-          { id: 'traceability', labelKey: 'pageTestsuiteTraceability', subtitle: '按功能模块串起来源文档、业务规则、测试点与测试用例，定位断开的追溯链路。' },
-          { id: 'standards', labelKey: 'pageTestsuiteStandards', subtitle: '团队级测试设计、评审与追溯规范。' },
-          { id: 'db-design', labelKey: 'pageTestsuiteDbDesign', subtitle: '数据库测试的数据设计与断言约定。' },
-          { id: 'data', labelKey: 'pageTestsuiteData', subtitle: '需求文档的只读索引；用例与经验请到对应页面检索。' },
-          { id: 'settings-data', labelKey: 'pageTestsuiteSettingsData', subtitle: '项目数据表统计、备份恢复与资产导出。' },
+          { id: 'change-impact', labelKey: 'pageTestsuiteChangeImpact', subtitle: '源码仓库配置、AI 变更影响分析、回归清单与多端批次汇总视图。' },
+          { id: 'traceability', labelKey: 'pageTestsuiteTraceability', subtitle: '多标签页承载模块覆盖审计、需求覆盖率与端到端追溯矩阵。' },
+          { id: 'settings-data', labelKey: 'pageTestsuiteSettingsData', subtitle: '项目数据表统计、备份恢复及全局「AI 写入批次与操作审计」。' },
         ],
       },
     ],
@@ -206,43 +189,34 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'WORKSPACE',
-        title: '测试概览',
+        title: '概览与资产',
         items: [
-          { id: 'overview', labelKey: 'pageApiOverview', subtitle: '查看接口用例执行趋势、结果分布与环境表现', ownHead: true },
-          { id: 'interface-coverage', labelKey: 'pageApiInterfaceCoverage', subtitle: '按模块查看接口覆盖率与尚未被用例覆盖的接口。' },
-        ],
-      },
-      {
-        eyebrow: 'CATALOG',
-        title: '接口资产',
-        items: [
-          { id: 'interfaces', labelKey: 'pageApiInterfaces', subtitle: 'OpenAPI / Postman 导入的接口资产，可查看详情、生成用例并批量回放。' },
+          { id: 'overview', labelKey: 'pageApiOverview', subtitle: '查看接口用例执行趋势、接口覆盖率与近期批次快捷入口', ownHead: true },
+          { id: 'interfaces', labelKey: 'pageApiInterfaces', subtitle: '全格式接口资产维护、导入记录与左右分栏单接口调试。' },
           {
             id: 'dependency-graph',
             labelKey: 'pageApiDependencyGraph',
             subtitle: '从响应字段到请求参数，查看每一条数据传递关系',
             ownHead: true,
           },
-          { id: 'standards', labelKey: 'pageApiStandards', subtitle: '接口自动化的命名、断言与安全约定。' },
         ],
       },
       {
         eyebrow: 'COMPOSE',
-        title: '用例编排',
+        title: '编排与夹具',
         items: [
-          { id: 'cases', labelKey: 'pageApiCases', subtitle: '用节点编排接口用例：前置 → 主接口 → 后置。' },
-          { id: 'business-flows', labelKey: 'pageApiBusinessFlows', subtitle: '用业务流程把多个接口串成端到端场景，可引用到节点流。' },
-          { id: 'fixtures', labelKey: 'pageApiFixtures', subtitle: '维护节点流的前置/后置夹具，跨用例复用准备与清理步骤。' },
+          { id: 'cases', labelKey: 'pageApiCases', subtitle: '统一承载单接口校验与多接口业务链路场景编排。' },
+          { id: 'fixtures', labelKey: 'pageApiFixtures', subtitle: '维护场景编排的前置造数与后置清理夹具。' },
         ],
       },
       {
         eyebrow: 'EXECUTE',
-        title: '执行分析',
+        title: '执行与分析',
         items: [
-          { id: 'environments', labelKey: 'pageApiEnvironments', subtitle: '维护接口执行环境：baseUrl、变量与密钥引用。' },
-          { id: 'suites', labelKey: 'pageApiSuites', subtitle: '把节点流或 Web 用例编成测试套件，供执行计划按 cron 触发。' },
-          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '绑定套件与执行环境，按 cron 定时执行或立即执行。' },
-          { id: 'reports', labelKey: 'pageApiReports', subtitle: '查看接口、节点流与 Web 的运行记录，导出报告并做失败归因。' },
+          { id: 'environments', labelKey: 'pageApiEnvironments', subtitle: '独立维护后端服务地址、变量、统一鉴权与默认只读 DB 绑定。' },
+          { id: 'suites', labelKey: 'pageApiSuites', subtitle: '仅纳入已确认场景编排组成测试套件，支持失败自动重试。' },
+          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立定时执行计划（须界面 L2 签发计划授权凭证）。' },
+          { id: 'reports', labelKey: 'pageApiReports', subtitle: '查看接口域运行记录、导出多格式报告并做归因自愈。' },
         ],
       },
     ],
@@ -253,27 +227,20 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'WORKSPACE',
-        title: '工作台',
+        title: '概览与环境',
         items: [
-          { id: 'overview', labelKey: 'pageWebOverview', subtitle: 'Web 自动化执行总览：Web 脚本、回放趋势、通过率与最近活动。', ownHead: true },
-          { id: 'explore', labelKey: 'pageWebExplore', subtitle: '基于视觉理解的页面自动探索测试。', experimental: true },
-          { id: 'env', labelKey: 'pageWebEnv', subtitle: '维护 Web 执行环境地址与变量；浏览器由宿主默认参数启动，无头模式按脚本配置。' },
+          { id: 'overview', labelKey: 'pageWebOverview', subtitle: 'Web 自动化执行总览、脚本覆盖率与近期批次快捷入口。', ownHead: true },
+          { id: 'env', labelKey: 'pageWebEnv', subtitle: '独立维护前端入口域名与页面变量。' },
         ],
       },
       {
         eyebrow: 'LIBRARY',
-        title: '测试资产',
+        title: '资产与执行',
         items: [
           { id: 'cases', labelKey: 'pageWebCases', subtitleKey: 'pageWebCasesSub' },
-          { id: 'suite', labelKey: 'pageWebSuites', subtitle: '把 Web 脚本编成套件，支持顺序回放；如需按 cron 定时触发，可前往「接口自动化 → 执行计划」配置。' },
-          { id: 'flow', labelKey: 'pageWebFlows', subtitle: '沉淀可复用的公共步骤与页面状态。' },
-        ],
-      },
-      {
-        eyebrow: 'ANALYSIS',
-        title: '分析与配置',
-        items: [
-          { id: 'coverage', labelKey: 'pageWebCoverage', subtitle: '按脚本与步骤查看 Web 用例覆盖情况，口径与数据来源在页内说明。' },
+          { id: 'flow', labelKey: 'pageWebFlows', subtitle: '沉淀可复用的公共页面步骤片段。' },
+          { id: 'suite', labelKey: 'pageWebSuites', subtitle: '仅纳入已确认 Web 脚本编排套件，支持顺序回放与自动重试。' },
+          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立维护 Web 套件定时执行计划（须签发计划授权凭证）。' },
           { id: 'report', labelKey: 'pageWebReports', subtitleKey: 'pageWebReportsSub' },
         ],
       },
@@ -295,20 +262,13 @@ export const MODULES: WorkbenchModuleDef[] = [
       },
       {
         eyebrow: 'ASSETS',
-        title: '测试资产',
+        title: '资产与执行',
         items: [
-          { id: 'cases', labelKey: 'pageAppCases', subtitle: '维护 APP 自动化脚本资产：步骤脚本与说明。' },
-          { id: 'flows', labelKey: 'pageAppFlows', subtitle: '沉淀可复用的 APP 步骤片段，供串行套件引用。', ownHead: true },
-          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitle: '按顺序编排多个 APP 脚本资产。', ownHead: true, experimental: true },
-        ],
-      },
-      {
-        eyebrow: 'REPORTS',
-        title: '回归与报告',
-        items: [
-          { id: 'regressions', labelKey: 'pageAppRegressions', subtitle: '按串行套件汇总移动端回归批次。', ownHead: true, experimental: true },
-          { id: 'reports', labelKey: 'pageAppReports', subtitle: 'APP 运行记录与测试报告。', ownHead: true, experimental: true },
-          { id: 'coverage', labelKey: 'pageAppCoverage', subtitle: '按平台统计 APP 脚本资产与套件编排覆盖。', ownHead: true, experimental: true },
+          { id: 'cases', labelKey: 'pageAppCases', subtitle: '维护 Android APP 脚本资产：步骤脚本与说明。' },
+          { id: 'flows', labelKey: 'pageAppFlows', subtitle: '沉淀可复用的 Android 步骤片段，供串行套件引用。', ownHead: true },
+          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitle: '仅纳入已确认 APP 脚本按顺序编排串行套件。', ownHead: true, experimental: true },
+          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立维护 APP 套件定时执行计划（生产标签应用永久禁定时）。' },
+          { id: 'reports', labelKey: 'pageAppReports', subtitle: 'APP 运行记录、设备截图证据与测试报告。', ownHead: true, experimental: true },
         ],
       },
     ],
@@ -350,8 +310,7 @@ export const MODULES: WorkbenchModuleDef[] = [
           { id: 'quickstart', labelKey: 'pageDbQuickstart', subtitle: '数据库测试快速上手与连接概览。', ownHead: true },
           { id: 'connections', labelKey: 'pageDbConnections', subtitle: '管理 PostgreSQL、MySQL 与 SQLite 只读数据库连接。' },
           { id: 'schema', labelKey: 'pageDbSchema', subtitle: '查看表结构与字段，维护字段映射约定。' },
-          { id: 'sql-query', labelKey: 'pageDbSqlQuery', subtitle: '执行单条只读 SQL 查询并支持参数绑定。' },
-          { id: 'shared-sql', labelKey: 'pageDbSharedSql', subtitle: '保存并复用只读 SQL 模板，可绑定连接一键运行。', ownHead: true },
+          { id: 'sql-query', labelKey: 'pageDbSqlQuery', subtitle: '三栏一体 SQL 工作台，内嵌公共 SQL 模板管理与只读查询执行。' },
         ],
       },
     ],

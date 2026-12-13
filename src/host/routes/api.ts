@@ -839,7 +839,10 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------- M2：环境 ---------- */
 
   if (method === 'GET' && path === '/tp/api/environments') {
-    const items = (await collect(environments)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const scopeFilter = url.searchParams.get('scope')?.trim()
+    const items = (await collect(environments))
+      .filter((item) => !scopeFilter || (item.scope ?? 'api') === scopeFilter)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, items: await Promise.all(items.map((item) => describeEnvironment(item))) })
     return true
   }
@@ -852,8 +855,9 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     if (!baseUrlCheck.ok) {
       throw new HttpError(422, baseUrlCheck.message, baseUrlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
     }
+    const scope = input.data.scope ?? 'api'
     const trimmedName = input.data.name.trim()
-    if ((await collect(environments)).some((env) => env.name.trim() === trimmedName)) {
+    if ((await collect(environments)).some((env) => (env.scope ?? 'api') === scope && env.name.trim() === trimmedName)) {
       throw new HttpError(422, `已存在同名测试环境：${trimmedName}`)
     }
     const at = nowIso()
@@ -872,6 +876,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const item: Environment = {
       id,
       projectId: activeProjectId,
+      scope,
       name: input.data.name,
       baseUrl: input.data.baseUrl,
       variables,

@@ -31,8 +31,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
   }
 
   /** 测试环境（复刻视频布局）：环境列表 + 结构化详情编辑器（base_url / 变量表 / 密钥凭据 / JSON 预览）。 */
-  function EnvironmentsTab(): JSX.Element {
-    const list = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+  function EnvironmentsTab(props: { scope?: 'api' | 'web' | 'perf' }): JSX.Element {
+    const scope = props?.scope ?? 'api'
+    const list = useLoad<{ items: EnvItem[] }>(() => call(`/tp/api/environments?scope=${scope}`), [scope])
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [editingName, setEditingName] = useState(false)
     const [draftName, setDraftName] = useState('')
@@ -104,7 +105,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
       try {
         const data = await call('/tp/api/environments', {
           method: 'POST',
-          body: JSON.stringify({ name: newName.trim(), baseUrl: newBaseUrl.trim(), variables: [] }),
+          body: JSON.stringify({ scope, name: newName.trim(), baseUrl: newBaseUrl.trim(), variables: [] }),
         })
         setCreateOpen(false)
         setNewName('')
@@ -168,7 +169,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         }
         const data = await call('/tp/api/environments', {
           method: 'POST',
-          body: JSON.stringify({ name: cloneName, baseUrl: activeEnv.baseUrl, variables: nonSecretVars }),
+          body: JSON.stringify({ scope, name: cloneName, baseUrl: activeEnv.baseUrl, variables: nonSecretVars }),
         })
         setNotice(`已复制环境（密钥变量需单独配置）`)
         list.reload()

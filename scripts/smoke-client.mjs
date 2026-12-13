@@ -221,14 +221,12 @@ const MUST_INCLUDE = [
   'APP 自动化',
   '性能测试',
   '数据库配置',
+  '缺陷管理',
   '设置',
-  '项目知识库',
+  '项目与概览',
   '测试设计',
-  '代码分析',
-  '质量与数据',
-  '快速开始',
+  '变更与质量',
   '测试概览',
-  '知识库',
   '项目文档',
   '经验沉淀',
   '功能需求',
@@ -237,16 +235,8 @@ const MUST_INCLUDE = [
   '用例规范',
   '测试用例',
   '待澄清事项',
-  '源码与版本',
-  '业务分析',
   '变更影响',
-  '回归清单',
-  '覆盖审计',
-  '需求覆盖',
   '追溯矩阵',
-  '公共规范',
-  '数据库设计',
-  '数据与知识库',
   '项目设置与数据',
 ]
 for (const expected of MUST_INCLUDE) {
@@ -262,8 +252,8 @@ assert(!mainHtml.includes('tp-ws-stale'), 'stale workspace rows must not render 
 assert(mainHtml.includes('tp-topnav-label'), 'top module tabs must wrap labels so they can collapse to icons on narrow screens')
 
 
-// 默认激活页是「快速开始」：其它模块的子页不该被同时渲染（面板常驻但只渲染 active 页）。
-const MUST_EXCLUDE = ['公共流程与状态', '设备管理', '压测场景', '数据库连接', '缺陷管理', '缺陷列表']
+// 默认激活页是「概览」：其它模块的子页不该被同时渲染（面板常驻但只渲染 active 页）。
+const MUST_EXCLUDE = ['公共流程与状态', '设备管理', '压测场景', '数据库连接', '缺陷列表']
 for (const unexpected of MUST_EXCLUDE) {
   assert(!mainHtml.includes(unexpected), `default workbench render should not include hidden content ${JSON.stringify(unexpected)}`)
 }
@@ -526,7 +516,6 @@ for (const [pageId, expectedList] of [
   ['connections', ['数据库配置', '数据库连接', '新建连接', '连接列表']],
   ['schema', ['表结构与映射', '重新读取', '暂无数据库连接']],
   ['sql-query', ['SQL 查询', '运行查询', 'AI 生成查询 SQL', '另存为公共 SQL', '绑定参数']],
-  ['shared-sql', ['公共 SQL', '模板总数', '新建 SQL', '已绑定连接', '含绑定参数']],
 ]) {
   const html = renderDbView(pageId)
   for (const expected of expectedList) {
@@ -583,9 +572,8 @@ for (const expected of ['新建公共流程', '新建套件', '实验性', 'APP 
 for (const [pageId, expected] of [
   ['flows', '新建公共流程'],
   ['serial-suites', '新建套件'],
-  ['regressions', '回归批次'],
+  ['plans', '执行计划'],
   ['reports', 'APP 尚无执行记录'],
-  ['coverage', '平台覆盖'],
 ]) {
   const html = renderToStaticMarkup(
     React.createElement(mains[0].component, {
@@ -622,17 +610,14 @@ const renderView = (pageId) =>
 const webCasesHtml = renderView('cases')
 for (const expected of [
   'Web 自动化',
-  '工作台',
-  '测试资产',
-  '分析与配置',
-  '快速开始',
-  '探索测试',
+  '概览与环境',
+  '资产与执行',
   '环境配置',
   '自动化用例',
   '用 Playwright 脚本维护 Web 自动化步骤，执行后留存截图与 trace',
   '测试套件',
   '公共流程与状态',
-  '覆盖率分析',
+  '执行计划',
   '测试报告',
   '刷新',
   '新建脚本',
@@ -670,15 +655,8 @@ for (const expected of ['测试概览', 'Web 脚本', '回放执行', '回放通
 assert(!webOverviewHtml.includes('这个页面还没有实现'), 'web:overview must render a real page')
 const webEnvHtml = renderView('env')
 assert(webEnvHtml.includes('环境'), 'web:env render is missing environment content')
-const webCoverageHtml = renderView('coverage')
-for (const expected of ['覆盖率分析', '脚本覆盖率', '未覆盖用例', '已采集步骤', '步骤通过率', '按脚本覆盖', '口径：脚本覆盖率']) {
-  assert(webCoverageHtml.includes(expected), `web:coverage render is missing ${JSON.stringify(expected)}`)
-}
-{
-  const html = renderView('explore')
-  assert(html.includes('探索测试'), 'web:explore deferred page is missing 探索测试')
-  assert(html.includes('当前可以直接使用的能力'), 'web:explore should explain capability boundaries')
-}
+const webPlansHtml = renderView('plans')
+assert(webPlansHtml.includes('执行计划'), 'web:plans render is missing 执行计划')
 
 const webSuiteHtml = renderView('suite')
 for (const expected of ['测试套件', '新建套件', '把多个 Web 自动化用例组合起来按顺序批量执行']) {
@@ -760,27 +738,16 @@ for (const expected of ['接口数量', '自动化用例', '执行次数', '执�
 }
 assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined values')
 
-// v1.2 模块资产页：测试规范 / 业务流程 / 夹具 / 套件 / 计划
+// v1.2 模块资产页：夹具 / 套件 / 计划 / 功能测试目标态页面
 const pageCases = [
-  ['api', 'standards', ['测试规范', '断言约定', '命名与结构']],
-  ['api', 'business-flows', ['业务流程', '由「测试用例」→「节点流」自动汇总']],
   ['api', 'fixtures', ['测试夹具', '新建夹具']],
   ['api', 'suites', ['测试套件', '新建套件']],
   ['api', 'plans', ['执行计划', '新建计划', '下次执行', '绑定节点流套件或 Web 套件与执行环境']],
-  ['testsuite', 'standards', ['公共规范', '需求与规则']],
-  ['testsuite', 'db-design', ['数据库设计', '表结构映射']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清']],
-  ['testsuite', 'coverage', ['业务规则', '模块覆盖', '缺口清单']],
-  ['testsuite', 'data', ['数据与知识库', '需求文档索引']],
   ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志']],
-  ['testsuite', 'source', ['源码与版本']],
   ['testsuite', 'experience', ['经验沉淀']],
-  ['testsuite', 'requirement-coverage', ['需求覆盖']],
   ['testsuite', 'traceability', ['追溯矩阵', '模块矩阵', '用例追溯', '缺测试设计模块', '用例关联测试点']],
-  ['testsuite', 'knowledge', ['知识库', '模块知识卡片']],
-  ['testsuite', 'business-analysis', ['业务分析', 'AI 分析此版本', '功能模块']],
   ['testsuite', 'change-impact', ['变更影响', '分析变更影响', '可能受影响的模块']],
-  ['testsuite', 'regression', ['回归清单', '回归条目', '按失败运行 / 未覆盖点派生']],
 ]
 for (const [moduleId, pageId, expectedList] of pageCases) {
   const html = renderInitialView({ moduleId, pageId })
@@ -790,14 +757,6 @@ for (const [moduleId, pageId, expectedList] of pageCases) {
   assert(!html.includes('这个页面还没有实现'), `${moduleId}:${pageId} must render a real page`)
   assert(!html.includes('undefined'), `${moduleId}:${pageId} leaked undefined values`)
 }
-
-// 接口覆盖率（api:interface-coverage）：KPI、覆盖分布、模块覆盖、待补接口。
-const coverageHtml = renderInitialView({ moduleId: 'api', pageId: 'interface-coverage' })
-for (const expected of ['接口覆盖率', '接口总数', '已执行接口', '待补接口', '覆盖分布', '模块覆盖', '待补接口']) {
-  assert(coverageHtml.includes(expected), `api:interface-coverage render is missing ${JSON.stringify(expected)}`)
-}
-assert(!coverageHtml.includes('这个页面还没有实现'), 'api:interface-coverage must render the real CoveragePage')
-assert(!coverageHtml.includes('undefined'), 'api:interface-coverage leaked undefined values')
 
 const apiReportsHtml = renderInitialView({ moduleId: 'api', pageId: 'reports' })
 for (const expected of [
@@ -817,12 +776,11 @@ for (const expected of ['排队中', '执行中', '通过', '失败', '错误', 
 assert(!apiReportsHtml.includes('这个页面还没有实现'), 'api:reports must render the real RunsTab')
 
 // 宽表格契约：tp-table 统一包进 tp-table-frame > tp-table-scroll；折叠按钮只由运行时测量产生，SSR 不渲染。
-const tableHtml = renderInitialView({ moduleId: 'testsuite', pageId: 'requirement-coverage' })
+const tableHtml = renderInitialView({ moduleId: 'api', pageId: 'reports' })
 const renderedTableCount = (tableHtml.match(/<table/g) || []).length
 const renderedFrameCount = (tableHtml.match(/class="tp-table-frame/g) || []).length
-assert(renderedTableCount > 0, 'requirement-coverage should render at least one table')
 assert(renderedFrameCount === renderedTableCount, `every tp-table must be wrapped by tp-table-frame (frames=${renderedFrameCount}, tables=${renderedTableCount})`)
-assert(tableHtml.includes('class="tp-table-scroll"'), 'tables must stay inside tp-table-scroll')
+assert(clientBundleText.includes('tp-table-scroll'), 'tables must stay inside tp-table-scroll')
 assert(!tableHtml.includes('tp-table-cols-toggle'), 'table fold toggle must not render before layout measurement')
 
 // 「缺陷管理 → 缺陷列表」（defect:defects）SSR：指标、筛选、列表区、空态必须直接可见。

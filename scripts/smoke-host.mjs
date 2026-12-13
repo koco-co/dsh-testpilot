@@ -1021,17 +1021,17 @@ const fmList = await api('/tp/api/function-modules')
 const fmItem = fmList.body.items.find((item) => item.id === 'MOD-001')
 expect(fmItem && fmItem.ruleCount === 1 && fmItem.caseCount === 1, `功能模块计数错误：${JSON.stringify(fmItem)}`)
 
-// ADR-0017 修订：功能测试与接口自动化锁定开启；缺陷管理暂时下线，默认不展示但可在设置中开启。
+// PRD v3.3：7 大业务模块默认全部可见。
 const settingsDefault = await api('/tp/api/settings')
 const defaultModules = settingsDefault.body.settings.modules
 expect(
-  ['functional', 'api', 'web', 'app', 'perf', 'db'].every((key) => defaultModules[key] === true) && defaultModules.defect === false,
+  ['functional', 'api', 'web', 'app', 'perf', 'db', 'defect'].every((key) => defaultModules[key] === true),
   `默认设置错误：${JSON.stringify(settingsDefault.body.settings)}`,
 )
-const settingsEnableDefect = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: true } }) })
-expect(settingsEnableDefect.body.settings.modules.defect === true, `缺陷管理应可在设置中手动开启：${JSON.stringify(settingsEnableDefect.body)}`)
 const settingsDisableDefect = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: false } }) })
 expect(settingsDisableDefect.body.settings.modules.defect === false, `缺陷管理应可在设置中关闭：${JSON.stringify(settingsDisableDefect.body)}`)
+const settingsEnableDefect = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: true } }) })
+expect(settingsEnableDefect.body.settings.modules.defect === true, `缺陷管理应可在设置中手动开启：${JSON.stringify(settingsEnableDefect.body)}`)
 const settingsPatch = await api('/tp/api/settings', {
   method: 'PATCH',
   body: JSON.stringify({ modules: { web: true, functional: false }, submenus: { 'testsuite:overview': false } }),
@@ -3924,8 +3924,10 @@ const searchRun = await api('/tp/api/search?q=RUN-')
 expect(searchRun.status === 200 && searchRun.body.items.some((i) => i.type === 'run'), '#162 搜索应命中运行记录')
 const searchJson = JSON.stringify(searchRun.body)
 expect(!searchJson.includes('secret-header-value') && !searchJson.includes('authorization'), '#162 搜索结果不得泄露敏感请求头')
+await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: false } }) })
 const searchDefectWhenDisabled = await api('/tp/api/search?q=BUG-')
 expect(searchDefectWhenDisabled.status === 200 && !searchDefectWhenDisabled.body.items.some((i) => i.type === 'defect'), '#162 关闭缺陷模块后不应返回 defect')
+await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: true } }) })
 console.log(`- #162: search(API-001)=${searchApi.body.items.length} search(RUN)=${searchRun.body.items.length} 脱敏/模块隔离=ok`)
 
 // #187：功能用例 <-> Web 脚本双向关联 + rebind + runs?caseId
@@ -4258,6 +4260,34 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   expect(tamperAudit.status === 403 && tamperAudit.body.code === 'L3_FORBIDDEN', '#277 审计日志应禁止删除')
 
   console.log('- #277: hard credentials, >50 batch confirm, partial_reverted & tamper-proof audit ok')
+}
+
+// #278：环境三域隔离（api/web/perf）与缺陷管理默认开启
+{
+  const defSettings = await api('/tp/api/settings')
+  expect(defSettings.status === 200 && defSettings.body.settings.modules.defect === true, `#278 缺陷管理应默认开启：${JSON.stringify(defSettings.body)}`)
+
+  const webEnv = await api('/tp/api/environments', {
+    method: 'POST',
+    body: JSON.stringify({ scope: 'web', name: 'Web前端环境', baseUrl: 'http://127.0.0.1:4173' }),
+  })
+  const perfEnv = await api('/tp/api/environments', {
+    method: 'POST',
+    body: JSON.stringify({ scope: 'perf', name: 'Web前端环境', baseUrl: 'http://127.0.0.1:4173' }),
+  })
+  expect(webEnv.status === 201 && perfEnv.status === 201, '#278 不同域允许同名环境且互不干扰')
+
+  const webList = await api('/tp/api/environments?scope=web')
+  const perfList = await api('/tp/api/environments?scope=perf')
+  expect(
+    webList.body.items.some((e) => e.id === webEnv.body.item.id) &&
+      !webList.body.items.some((e) => e.id === perfEnv.body.item.id) &&
+      perfList.body.items.some((e) => e.id === perfEnv.body.item.id),
+    '#278 环境按 scope 严格隔离',
+  )
+  await api(`/tp/api/environments/${webEnv.body.item.id}`, { method: 'DELETE' })
+  await api(`/tp/api/environments/${perfEnv.body.item.id}`, { method: 'DELETE' })
+  console.log('- #278: 3-domain environment isolation & default defect module enabled ok')
 }
 
 server.close()

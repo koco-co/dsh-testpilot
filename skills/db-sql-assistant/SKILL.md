@@ -29,7 +29,7 @@ entryPoints:
   - db:connections
   - db:schema
   - db:sql-query
-  - db:shared-sql
+  - db:sql-query
 ---
 
 # 数据库查询与断言助手

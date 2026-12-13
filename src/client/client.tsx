@@ -1043,7 +1043,7 @@ window.__ModuleLoader__.load({
       ApiStandardsPage,
       TSuiteStandardsPage,
       DbDesignPage,
-      PlannedPage,
+      // PlannedPage removed (no placeholder pages)
       DbQuickstartPage,
       DefectQuickstartPage,
     } = createGuidesSection(fullKit)
@@ -1077,7 +1077,7 @@ window.__ModuleLoader__.load({
       WebCasesPage,
       WebReportPage,
       WebOverviewPage,
-      WebCoveragePage,
+      // WebCoveragePage merged into WebOverviewPage
       WebFlowsPage,
       WebSuitesPage,
     } = createWebModule(fullKit)
@@ -1139,28 +1139,23 @@ window.__ModuleLoader__.load({
       'api:fixtures': FixturesPage,
       'api:suites': SuitesPage,
       'api:plans': PlansPage,
-      'api:environments': EnvironmentsTab,
+      'api:environments': () => h(EnvironmentsTab, { scope: 'api' }),
       'api:reports': RunsTab,
       'web:cases': WebCasesPage,
       'web:overview': WebOverviewPage,
-      'web:env': EnvironmentsTab,
-      'web:coverage': WebCoveragePage,
-      'web:explore': () => h(PlannedPage, {
-        title: '探索测试',
-        reason: 'AI 探索测试需要浏览器视觉理解与自主操作能力，属于计划中的外部能力。当前版本不内置视觉模型，因此不提供可能误导的「自动探索」按钮。',
-        now: ['自动化用例（Playwright 脚本）可执行，并留存截图与 trace 证据', '覆盖率分析与测试报告可查看每次回放结果', '公共流程与状态可沉淀可复用的页面步骤'],
-        links: [{ label: '去自动化用例', moduleId: 'web', pageId: 'cases' }, { label: '看测试报告', moduleId: 'web', pageId: 'report' }],
-      }),
+      'web:env': () => h(EnvironmentsTab, { scope: 'web' }),
+      'web:plans': PlansPage,
       'web:suite': WebSuitesPage,
       'web:flow': WebFlowsPage,
       'web:report': WebReportPage,
       'defect:defects': DefectPage,
       'app:devices': DevicesPage,
       'app:cases': AppScriptsPage,
+      'app:plans': PlansPage,
       'perf:overview': PerfOverviewPage,
       'perf:scenarios': PerfScenariosPage,
       'perf:records': PerfRecordsPage,
-      'perf:environments': EnvironmentsTab,
+      'perf:environments': () => h(EnvironmentsTab, { scope: 'perf' }),
       'db:connections': DbConnectionsPage,
       'db:schema': DbSchemaPage,
       'db:sql-query': DbQueryPage,
@@ -1332,7 +1327,6 @@ window.__ModuleLoader__.load({
       const currentPage = visiblePages.find((page) => page.id === storedPageId) ?? visiblePages[0] ?? null
 
       useEffect(() => {
-        if (module.blank) return
         if (!currentPage) {
           if (storedPageId) {
             setActivePageByModule((prev) => {
@@ -1350,7 +1344,7 @@ window.__ModuleLoader__.load({
             window.history.replaceState(null, '', nextHash)
           }
         }
-      }, [module.id, module.blank, currentPage, storedPageId])
+      }, [module.id, currentPage, storedPageId])
 
       const saveSettings = async (patch: { modules?: Record<string, boolean>; submenus?: Record<string, boolean> }): Promise<void> => {
         const previous = settings
@@ -1380,7 +1374,7 @@ window.__ModuleLoader__.load({
 
       const topModules = MODULES.filter((item) => !item.settings && moduleEnabled(item.id))
       const renderKey = currentPage ? submenuKey(module.id, currentPage.id) : ''
-      const PageComponent = module.settings || module.blank || !currentPage ? null : PAGE_RENDERERS[renderKey] ?? PlaceholderPage
+      const PageComponent = module.settings || !currentPage ? null : PAGE_RENDERERS[renderKey] ?? PlaceholderPage
       const [subnavCollapsed, setSubnavCollapsed] = useState<boolean>(() => {
         try {
           return typeof window !== 'undefined' && window.localStorage?.getItem('dsh-testpilot:subnav-collapsed') === '1'
@@ -1880,7 +1874,7 @@ window.__ModuleLoader__.load({
             : null,
           h(
             'section',
-            { className: `tp-content${module.blank ? ' tp-content-blank' : ''}`, ref: contentRef },
+            { className: 'tp-content', ref: contentRef },
             h(
               ErrorBoundary,
               {
@@ -1899,7 +1893,7 @@ window.__ModuleLoader__.load({
                 },
                 onNavigateDefault: () => {
                   setActiveModuleId('testsuite')
-                  setActivePageByModule((prev) => ({ ...prev, testsuite: 'quickstart' }))
+                  setActivePageByModule((prev) => ({ ...prev, testsuite: 'overview' }))
                 },
               },
               h(CrashProbe, {
@@ -1948,8 +1942,6 @@ window.__ModuleLoader__.load({
                         '返回默认页',
                       ),
                     })
-                : module.blank
-                  ? h(DefectPage, { key: `${hostWorkspaces.activeId || 'default'}:defect` })
                   : currentPage && PageComponent
                     ? h(
                         React.Fragment,

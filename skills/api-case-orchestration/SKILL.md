@@ -40,7 +40,7 @@ selfCheck:
 entryPoints:
   - api:interfaces
   - api:cases
-  - api:business-flows
+  - api:cases
 ---
 
 # 接口用例设计与编排

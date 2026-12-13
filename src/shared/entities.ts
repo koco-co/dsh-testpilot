@@ -255,7 +255,6 @@ export const KNOWN_WORKSPACE_MODULE_KEY_SET: ReadonlySet<string> = new Set(KNOWN
 
 export const KNOWN_WORKSPACE_SUBMENU_KEYS = [
   'testsuite:overview',
-  'testsuite:knowledge',
   'testsuite:docs',
   'testsuite:experience',
   'testsuite:function-modules',
@@ -264,36 +263,24 @@ export const KNOWN_WORKSPACE_SUBMENU_KEYS = [
   'testsuite:case-specs',
   'testsuite:cases',
   'testsuite:clarifications',
-  'testsuite:source',
-  'testsuite:business-analysis',
   'testsuite:change-impact',
-  'testsuite:regression',
-  'testsuite:coverage',
-  'testsuite:requirement-coverage',
   'testsuite:traceability',
-  'testsuite:standards',
-  'testsuite:db-design',
-  'testsuite:data',
   'testsuite:settings-data',
   'api:overview',
-  'api:interface-coverage',
   'api:interfaces',
   'api:dependency-graph',
-  'api:standards',
   'api:cases',
-  'api:business-flows',
   'api:fixtures',
   'api:environments',
   'api:suites',
   'api:plans',
   'api:reports',
   'web:overview',
-  'web:explore',
   'web:env',
   'web:cases',
-  'web:suite',
   'web:flow',
-  'web:coverage',
+  'web:suite',
+  'web:plans',
   'web:report',
   'app:quickstart',
   'app:devices',
@@ -302,9 +289,8 @@ export const KNOWN_WORKSPACE_SUBMENU_KEYS = [
   'app:cases',
   'app:flows',
   'app:serial-suites',
-  'app:regressions',
+  'app:plans',
   'app:reports',
-  'app:coverage',
   'perf:overview',
   'perf:environments',
   'perf:collectors',
@@ -316,7 +302,6 @@ export const KNOWN_WORKSPACE_SUBMENU_KEYS = [
   'db:connections',
   'db:schema',
   'db:sql-query',
-  'db:shared-sql',
   'defect:quickstart',
   'defect:defects',
 ] as const
@@ -434,9 +419,12 @@ export const interfaceSchema = z.object({
   ...meta,
 })
 
+export const ENV_SCOPE = z.enum(['api', 'web', 'perf'])
+
 export const environmentSchema = z.object({
   id: z.string().regex(/^ENV-\d{3,}$/),
   projectId: z.string(),
+  scope: ENV_SCOPE.default('api'),
   name: z.string().min(1).max(80),
   baseUrl: z.string().url().max(500),
   variables: z
@@ -1110,12 +1098,14 @@ export const interfacePatch = z.object({
 })
 
 export const environmentCreate = z.object({
+  scope: ENV_SCOPE.optional(),
   name: z.string().trim().min(1).max(80),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500),
   variables: environmentSchema.shape.variables.optional(),
 })
 
 export const environmentPatch = z.object({
+  scope: ENV_SCOPE.optional(),
   name: z.string().trim().min(1).max(80).optional(),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500).optional(),
   variables: environmentSchema.shape.variables.optional(),

@@ -893,21 +893,13 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           'div',
           { className: 'tp-tabs', role: 'tablist' },
           tabButton('manual', '人工操作'),
-          tabButton('target', '目标执行'),
           tabButton('evidence', '逐步证据'),
         ),
       ),
       h(
         'div',
         { style: { padding: '12px 16px' } },
-        tab === 'manual'
-          ? manualTab
-          : tab === 'target'
-            ? h(Empty, {
-                text: '目标执行尚未接入',
-                hint: '后续版本将支持按控件或文本定位并执行点击与输入；当前可先维护设备与脚本资产。',
-              })
-            : evidenceTab,
+        tab === 'manual' ? manualTab : evidenceTab,
       ),
     )
 
