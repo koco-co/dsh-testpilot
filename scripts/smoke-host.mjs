@@ -56,6 +56,7 @@ function tableOf(name) {
   }
 }
 
+let capturedDomainTables = null
 const domain = { table: (name) => tableOf(name), async close() {} }
 
 // Web 执行证据写到临时目录，冒烟结束后删除。
@@ -107,7 +108,12 @@ const ctx = {
       credentials.delete(ref)
     },
   },
-  storageDomain: { async open() { return domain } },
+  storageDomain: {
+    async open(opts) {
+      capturedDomainTables = opts?.tables ?? null
+      return domain
+    },
+  },
   webServer: {
     register(value) {
       route = value
@@ -4055,6 +4061,39 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const caseAfter2 = (await api('/tp/api/cases')).body.items.find((c) => c.id === caseId189)
   expect(caseAfter2?.appScriptId === rebind189.body.item.id, '#189 TestCase 应改绑为新 APP 脚本')
   console.log(`- #189: link=${appScriptId1} conflict=409 rebind=${rebind189.body.item.id}`)
+}
+
+// #263：8 张工作区表 Zod Schema 必须保留非默认工作区 projectId，避免反序列化剥离导致串库。
+{
+  const wsId263 = '2f75f3c8-0f53-4796-a01a-6045d810b4d7'
+  const now263 = new Date().toISOString()
+  const meta263 = { createdAt: now263, updatedAt: now263, createdBy: 'human' }
+  const samples263 = {
+    webflows: { id: 'FLOW-901', projectId: wsId263, name: 'flow', content: '//', meta: meta263 },
+    perfscenarios: { id: 'PERF-901', projectId: wsId263, name: 'perf', url: 'http://127.0.0.1:8080', meta: meta263 },
+    perfdatasets: { id: 'PDATA-901', projectId: wsId263, name: 'ds', rows: [{ k: 'v' }], meta: meta263 },
+    devices: { id: 'DEV-901', projectId: wsId263, name: 'dev', meta: meta263 },
+    appscripts: { id: 'APP-901', projectId: wsId263, name: 'app', meta: meta263 },
+    appflows: { id: 'AFLOW-901', projectId: wsId263, name: 'aflow', meta: meta263 },
+    auditlogs: { id: 'AUD-901', projectId: wsId263, at: now263, action: 'test', target: 't' },
+    dependencymaps: {
+      id: 'MAP-ABCD',
+      projectId: wsId263,
+      sourceInterfaceId: 'API-001',
+      sourceField: 'id',
+      targetInterfaceId: 'API-002',
+      targetParam: 'id',
+      targetIn: 'query',
+      meta: meta263,
+    },
+  }
+  for (const [tableName, sample] of Object.entries(samples263)) {
+    const schema = capturedDomainTables?.[tableName]?.valueSchema
+    expect(Boolean(schema), `#263 未找到表 ${tableName} 的 valueSchema`)
+    const parsed = schema.parse(sample)
+    expect(parsed.projectId === wsId263, `#263 ${tableName} 反序列化丢失 projectId：${parsed.projectId}`)
+  }
+  console.log(`- #263: ${Object.keys(samples263).length} tables preserve non-default projectId`)
 }
 
 server.close()

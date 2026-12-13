@@ -616,6 +616,7 @@ export const defectSchema = z.object({
 /** 性能测试场景（v1.6）：本机 HTTP 压测配置。 */
 export const perfScenarioSchema = z.object({
   id: z.string().regex(/^PERF-\d{3,}$/),
+  projectId: z.string().nullable().optional(),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).default(''),
   method: HTTP_METHOD.default('GET'),
@@ -689,6 +690,7 @@ export type PerfScenario = z.infer<typeof perfScenarioSchema>
 /** 压测数据集（v1.13）：每行是一组 {{变量}} 值，压测时按请求轮换使用。 */
 export const perfDatasetSchema = z.object({
   id: z.string().regex(/^PDATA-\d{3,}$/),
+  projectId: z.string().nullable().optional(),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).default(''),
   rows: z.array(z.record(z.string(), z.string())).min(1).max(500),
@@ -819,6 +821,7 @@ export const DEVICE_PLATFORM = z.enum(['android', 'ios'])
 export const DEVICE_STATUS = z.enum(['online', 'offline', 'busy', 'unauthorized'])
 export const deviceSchema = z.object({
   id: z.string().regex(/^DEV-\d{3,}$/),
+  projectId: z.string().nullable().optional(),
   name: z.string().trim().min(1).max(120),
   platform: DEVICE_PLATFORM.default('android'),
   serial: z.string().trim().max(200).default(''),
@@ -846,6 +849,7 @@ export type DeviceRecord = z.infer<typeof deviceSchema>
 /** APP 自动化用例（v1.7）：Appium/WebdriverIO 脚本资产；执行推迟到 v2（需 adb/模拟器）。 */
 export const appScriptSchema = z.object({
   id: z.string().regex(/^APP-\d{3,}$/),
+  projectId: z.string().nullable().optional(),
   name: z.string().trim().min(1).max(120),
   platform: DEVICE_PLATFORM.default('android'),
   description: z.string().max(500).default(''),
@@ -874,6 +878,7 @@ export type AppScript = z.infer<typeof appScriptSchema>
 /** APP 公共流程（v1.14）：可复用的步骤片段，供串行套件/批量回归引用；执行依赖 Appium（v2）。 */
 export const appFlowSchema = z.object({
   id: z.string().regex(/^AFLOW-\d{3,}$/),
+  projectId: z.string().nullable().optional(),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).default(''),
   content: z.string().max(200_000).default(''),
@@ -1245,6 +1250,7 @@ export const sqlSnippetPatch = z.object({
 /** Web 公共流程（v1.5）：可复用的步骤片段，v1 仅做资产登记与复制使用。 */
 export const webFlowSchema = z.object({
   id: z.string().regex(/^FLOW-\d{3,}$/),
+  projectId: z.string().nullable().optional(),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).default(''),
   content: z.string().max(200_000),
@@ -1313,6 +1319,7 @@ export const scenarioExecuteRequest = z.object({
 /** 图表手工映射（v1.8）：补充/修正字段名推断。 */
 export const dependencyMappingSchema = z.object({
   id: z.string().regex(/^MAP-[A-Z0-9]{4,16}$/),
+  projectId: z.string().nullable().optional(),
   sourceInterfaceId: z.string().regex(/^API-\d{3,}$/),
   sourceField: z.string().min(1).max(160),
   targetInterfaceId: z.string().regex(/^API-\d{3,}$/),
@@ -1356,6 +1363,7 @@ export const experiencePatch = experienceCreate.partial()
 /** 审计日志（只读展示）：密钥轮换/批量导入/备份恢复/删除等敏感动作。 */
 export const auditLogSchema = z.object({
   id: z.string(),
+  projectId: z.string().nullable().optional(),
   at: z.string(),
   action: z.string().max(40),
   target: z.string().max(120),
