@@ -279,7 +279,7 @@ const ctx = {
 
 // 更名迁移（dsh-tp-suite → dsh-testpilot）：预置带旧包名路径与旧凭据键的存量记录，
 // 启动时应当改写记录内绝对路径、剔除临时目录里的悬空上传引用，并把密钥搬到新凭据键。
-const legacyBundlePath = '/Users/poco/Projects/dsh-plugins/dsh-tp-suite/artifacts'
+const legacyBundlePath = '/Users/demo/Projects/dsh-plugins/dsh-tp-suite/artifacts'
 const currentBundlePath = legacyBundlePath.replace('dsh-tp-suite', 'dsh-testpilot')
 const deadUploadPath = join(tmpdir(), 'dsh-tp-suite-uploads', 'missing-doc.md')
 await tableOf('docs').put('DOC-LEGACY-1', {
@@ -295,7 +295,7 @@ await tableOf('docs').put('DOC-LEGACY-1', {
 })
 await tableOf('settings').put('migration-probe', {
   key: 'migration-probe',
-  value: { androidSdkRoot: '/Users/poco/.cache/dsh-tp-suite/android-sdk' },
+  value: { androidSdkRoot: '/Users/demo/.cache/dsh-tp-suite/android-sdk' },
 })
 await tableOf('environments').put('ENV-LEGACY-1', {
   projectId: 'PROJ-LEGACY',
@@ -422,7 +422,7 @@ expect(
 )
 const migratedSetting = tables.get('settings').get('migration-probe')
 expect(
-  migratedSetting?.value?.androidSdkRoot === '/Users/poco/.cache/dsh-testpilot/android-sdk',
+  migratedSetting?.value?.androidSdkRoot === '/Users/demo/.cache/dsh-testpilot/android-sdk',
   `更名迁移未改写设置路径：${JSON.stringify(migratedSetting?.value)}`,
 )
 expect(tables.get('settings').get('migration-rename-testpilot')?.value?.at, '更名迁移标记未写入')

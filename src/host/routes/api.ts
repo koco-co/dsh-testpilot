@@ -137,14 +137,14 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
           const reason = chunk.reason as { kind?: string; failure?: { message?: string } } | undefined
           if (reason && reason.kind !== 'stop' && reason.kind !== 'tool-calls') {
             const raw = reason.failure?.message ?? reason.kind ?? '未知原因'
-            console.warn('[dsh-testpilot] ai chat finish failure:', raw)
+            console.warn('[dsh-testpilot] ai chat finish failure:', redactText(raw) ?? raw)
             failure = formatLlmFailure(raw)
           }
         }
       }
     } catch (error) {
       const raw = toErrorMessage(error)
-      console.warn('[dsh-testpilot] ai chat stream error:', raw)
+      console.warn('[dsh-testpilot] ai chat stream error:', redactText(raw) ?? raw)
       throw new HttpError(502, formatLlmFailure(raw))
     }
     if (failure) throw new HttpError(502, failure)

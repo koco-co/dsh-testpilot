@@ -11,7 +11,7 @@
   - 所有页面目前保留「实验性」标识，未经用户验收确认不得移除。
 - **Agent 集成**：`test-mode` 通过 `cordis.patch.yml` 随 bundle 声明；内置 `skills/` 下 7 个技能与 48 个 TestPilot 工具。页面联动 Agent 时，须预填带技能名、关键路径和上下文的中文提示词并开启新会话。
 - **存储与数据库**：
-  - 插件数据存入 DSH `storageDomain`（`testpilot` v22，单条记录存 JSON）。
+  - 插件数据存入 DSH `storageDomain`（`testpilot` v27，43 张表，单条记录存 JSON）。
   - 数据库模块仅做只读查询，支持 PostgreSQL（`pg`）、MySQL（`mysql2`）和 SQLite（调用本机 `sqlite3` CLI）。
 - **运行时硬约束**：
   - 宿主环境：DSH `0.2.2-rc.5` / Electron Node 24，**严禁引入原生编译模块**（如 `better-sqlite3`）。

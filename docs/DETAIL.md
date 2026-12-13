@@ -9,8 +9,8 @@
 ## 架构与核心能力
 
 - **Host 侧（`src/host/index.ts` → `dist/host/index.js`）**：
-  - 打开 `testpilot` 存储域（`storageDomain` v22，JSON per-record），按工作区隔离全部业务资产表。
-  - 暴露仅监听 `127.0.0.1`、带本机令牌校验（`X-DSH-Token`）的 `/tp/api/*` 接口，覆盖资产 CRUD、文件落盘上传（`/tp/api/uploads`）、OpenAPI / Postman 导入、接口与节点流执行、Web Playwright 子进程回放、内置 HTTP 压测与 Prometheus 采集代理、多引擎只读数据库查询、报告导出与备份恢复。
+  - 打开 `testpilot` 存储域（`storageDomain` v27，43 张表，JSON per-record），按工作区隔离全部业务资产表。
+  - 暴露仅监听 `127.0.0.1`、带本机令牌校验（`x-tp-token`）的 `/tp/api/*` 接口，覆盖资产 CRUD、文件落盘上传（`/tp/api/uploads`）、OpenAPI / Postman 导入、接口与节点流执行、Web Playwright 子进程回放、内置 HTTP 压测与 Prometheus 采集代理、多引擎只读数据库查询、报告导出与备份恢复。
   - 提供 48 个 TestPilot 工具供测试模式 Agent 读写测试资产（仅写草稿，需人工确认生效）。
 - **Web Client 侧（`src/client/client.tsx` → `dist/client/client.js`）**：
   - 原生 React 18 工作台面板与「系统设置 → TestPilot」树状菜单显隐配置。
@@ -31,7 +31,7 @@
 
 ## 安全机制
 
-- 本地 HTTP API 仅监听 `127.0.0.1`，写操作强制校验 `X-DSH-Token`。
+- 本地 HTTP API 仅监听 `127.0.0.1`，写操作强制校验 `x-tp-token`。
 - 环境密钥与数据库密码仅以 DSH `credentials` 引用保存，存储域不落明文，运行记录与导出报告统一脱敏。
 - 数据库查询严格限制为只读模式；被测目标默认限制为本机回环 / 白名单地址，后台并发执行设有上限与取消机制。
 

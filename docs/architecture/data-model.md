@@ -5,18 +5,18 @@
 ## 1. 存储域概况
 
 - **存储引擎**：DSH 内置 `storageDomain`（JSON `per-record` 布局，无外部数据库依赖）。
-- **域名与版本**：`testpilot`，当前版本 **`22`**，向后兼容读取 `1..21`（定义见 [src/host/domain.ts](../../src/host/domain.ts)）。
+- **域名与版本**：`testpilot`，当前版本 **`27`**，向后兼容读取 `1..26`（定义见 [src/host/domain.ts](../../src/host/domain.ts)）。
 - **契约校验**：全部实体 schema 由 [src/shared/entities.ts](../../src/shared/entities.ts) 使用 `zod` 统一定义，Host 读写与工具入参共享同一校验规则。
 
 ## 2. 工作区数据隔离
 
-- 除全局表（`projects`、`settings`、`auditlogs`、`smoke`）外，其余 31 张业务表在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-qa-workspace` / `x-qa-workspace-name` 自动过滤与注入 `projectId`。
+- 除全局表（`projects`、`settings`、`auditlogs`、`smoke`）外，其余 39 张业务表在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
 - 历史默认数据（`projectId: 'default'`）自动归属至主工作区 `dsh-testpilot`；切换至其它工作区时，仅可见该工作区所属记录，无数据时返回空列表与 `0` 统计。
-- 测试工作区登记清单：右上角下拉框只展示手动登记的 DSH 工作区。清单存于全局 `settings` 表（key `registered-workspaces`，仅存 `workspaceId`，不分工作区隔离），经 `GET|PUT /qa/api/workspace-registry` 读写；首次升级自动迁入 `dsh-testpilot`；移除只移出清单，不删除该工作区的业务数据；DSH 中已删除的工作区在下拉框中标记「已失效」并可手动清理。
-- 运行产物根目录偏好存于全局 `settings` 表（key `runs-config`，仅含 `artifactsDir`），经 `GET|PATCH /qa/api/runs/config` 读写；留空表示跟随当前工作区路径，`QA_ARTIFACTS_DIR` 环境变量始终优先（见 ADR-0067）。产物文件本身不进入存储域，也不随工作区数据导出/恢复。
+- 测试工作区登记清单：右上角下拉框只展示手动登记的 DSH 工作区。清单存于全局 `settings` 表（key `registered-workspaces`，仅存 `workspaceId`，不分工作区隔离），经 `GET|PUT /tp/api/workspace-registry` 读写；首次升级自动迁入 `dsh-testpilot`；移除只移出清单，不删除该工作区的业务数据；DSH 中已删除的工作区在下拉框中标记「已失效」并可手动清理。
+- 运行产物根目录偏好存于全局 `settings` 表（key `runs-config`，仅含 `artifactsDir`），经 `GET|PATCH /tp/api/runs/config` 读写；留空表示跟随当前工作区路径，`TP_ARTIFACTS_DIR` 环境变量始终优先（见 ADR-0067）。产物文件本身不进入存储域，也不随工作区数据导出/恢复。
 - 实体自增编号（如 `DOC-001`、`API-001`、`CASE-001`）统一在全局计数器单调递增，保证跨工作区主键唯一不冲突。
 
-## 3. 存储表清单（共 35 张表）
+## 3. 存储表清单（共 43 张表）
 
 | 域 / 模块 | 表名 | 编号前缀 | 说明 |
 |---|---|---|---|
@@ -33,8 +33,16 @@
 | | `casespecsuggestions` | `CSUG-` | 规范版本差异建议（批量重新生成按目标版本与范围产出的字段级差异；接受仅更新用例的规范来源，不覆盖用例正文与人工确认用例，v1.19 #106） |
 | | `clarifications` | `CLAR-` | 需求待澄清事项 |
 | | `experiences` | `EXP-` | 可复用的测试经验沉淀 |
+| | `generationrecords` | `GEN-` | 文档到规则/测试点/澄清事项的批量生成记录 |
+| | `aigenerations` | `AIGEN-` | AI 生成批次与采纳/撤销追踪记录 |
+| | `aiinvocations` | `AICALL-` | AI 工具写操作溯源与脱敏调用日志 |
+| | `listviews` | `VIEW-` | 用户保存的自定义列表筛选/排序视图 |
+| | `automationbatches` | `ABATCH-` | 批量生成自动化脚本批次记录 |
 | **接口自动化** | `interfaces` | `API-` | 接口资产（含请求体、内容类型与表单字段、参数及类型/必填、响应字段、断言与变量提取） |
 | | `importrecords` | `IMP-` | OpenAPI / Postman 导入记录（#120）：本次导入的新增 / 补全 / 已存在 / 跳过数量、来源文件与创建者（`human` / `ai`），按工作区隔离，供接口管理中回看导入历史 |
+| | `contractsources` | `CSRC-` | 接口契约来源（OpenAPI / Postman 同步源配置） |
+| | `interfacecontractsnapshots` | — | 接口契约字段基准快照（用于增量差异与冲突检测） |
+| | `contractimportsessions` | `CIMP-` | 契约增量导入预览、应用与回滚会话 |
 | | `dependencymaps` | `DEP-` | 接口依赖图谱手工映射记录 |
 | | `scenarios` | `SCN-` | 节点流编排（多步骤串行 + 夹具引用） |
 | | `fixtures` | `FIX-` | 前置/后置测试夹具（含可执行前置步骤） |
@@ -51,6 +59,7 @@
 | | `perfdatasets` | `PDATA-` | 压测参数化数据集（JSON / CSV） |
 | | `perfplans` | `PPLAN-` | 压测定时计划 |
 | | `perfcollectors` | `PCOLL-` | Prometheus 兼容监控采集器与 PromQL 面板 |
+| | `perfbaselines` | `PBASE-` | 压测性能基线（供历史对比与回归检测） |
 | **数据库配置** | `dbconnections` | `DB-` | PostgreSQL / MySQL / SQLite 只读连接配置；内嵌字段映射约定（表.字段 → 业务字段名/说明） |
 | | `sqlsnippets` | `SQL-` | 可复用只读 SQL 模板（含命名参数） |
 | **缺陷管理** | `defects` | `BUG-` | 缺陷记录、严重级、指派、关联运行与状态流转 |
@@ -68,4 +77,4 @@
 
 - **测试环境密钥**：变量类型为 `secret` 时，值存入 DSH `credentials`（键名 `TESTPILOT_<ENV>_<KEY>`），`environments` 表中 `value` 置空，接口返回掩码。
 - **数据库连接密码**：PostgreSQL / MySQL 密码存入 DSH `credentials`（键名 `testpilot.db.<id>.password`），`dbconnections` 表中仅存 `hasPassword` 布尔标识。
-- **文件上传临时落盘**：`POST /qa/api/uploads` 写入系统临时目录 `dsh-testpilot-uploads/`（`0o700` 目录 / `0o600` 文件），不进入存储域也不污染工作区 Git 仓库。
+- **文件上传临时落盘**：`POST /tp/api/uploads` 写入系统临时目录 `dsh-testpilot-uploads/`（`0o700` 目录 / `0o600` 文件），不进入存储域也不污染工作区 Git 仓库。

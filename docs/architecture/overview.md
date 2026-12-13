@@ -10,9 +10,9 @@
 DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 ┌──────────────────────────────────┐          ┌──────────────────────────────────┐
 │ dist/host/index.js               │  HTTP    │ dist/client/client.js (IIFE)     │
-│  ├─ storageDomain (testpilot v22) │ ◄──────► │  ├─ 单入口「TestPilot」主面板     │
-│  ├─ 127.0.0.1 /qa/api/* + Token  │ loopback │  ├─ 系统设置「TestPilot」菜单配置 │
-│  ├─ 48 个 qa_* 宿主工具           │          │  ├─ 工作区切换与数据隔离请求头     │
+│  ├─ storageDomain (testpilot v27) │ ◄──────► │  ├─ 单入口「TestPilot」主面板     │
+│  ├─ 127.0.0.1 /tp/api/* + Token  │ loopback │  ├─ 系统设置「TestPilot」菜单配置 │
+│  ├─ 48 个 TestPilot 工具          │          │  ├─ 工作区切换与数据隔离请求头     │
 │  ├─ 接口/节点流/压测/DB 执行器    │          │  ├─ 全局浮动 Toast                │
 │  ├─ SSE 实时运行事件流            │          │  └─ 测试模式新会话桥接             │
 │  └─ 子进程 Web Runner 调度        │          └──────────────────────────────────┘
@@ -24,20 +24,21 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
                │
                ▼ (ctx.subprocess)
 ┌──────────────────────────────────┐
-│ dist/runner/web.cjs (CJS)        │
-│  └─ Playwright 脚本回放/截图/trace│
+│ dist/runner/{web,app,scenario-   │
+│   script}.cjs (CJS)              │
+│  └─ Playwright / Appium / 沙箱脚本│
 └──────────────────────────────────┘
 ```
 
 ## 2. 分层与模块职责
 
 ### 2.1 Host 侧（`src/host/`）
-- `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/qa/api/*` 本机路由与鉴权、按请求头实现工作区数据隔离（`createScopedDomain`）、注册 48 个 `qa_*` 工具与 cron 调度器，并将各业务域路由分发至 `routes/*`。
+- `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/tp/api/*` 本机路由与鉴权、按请求头实现工作区数据隔离（`createScopedDomain`）、注册 48 个 TestPilot 工具与 cron 调度器，并将各业务域路由分发至 `routes/*`。
 - `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
-- `routes/`：按业务域拆分的 7 组路由模块——`functional.ts`、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /qa/api/runs/:id/events` SSE 实时步骤/指标流）。
-- `domain.ts`：`testpilot` 存储域 schema 定义（v22，35 张表，JSON per-record）。
+- `routes/`：按业务域拆分的 7 组路由模块——`functional.ts`、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
+- `domain.ts`：`testpilot` 存储域 schema 定义（v27，43 张表，JSON per-record）。
 - `preset-agent.ts`：配合 `cordis.patch.yml` 的 `preset-test-mode` 声明，注入测试模式专属工作流指导。
-- `tools.ts`：48 个 `qa_*` 工具实现，统一经宿主校验与编号，AI 写入资产强制落草稿态，覆盖需求/文档规范化直写、接口、节点流、Web/APP 用例、规范与缺陷全链路。
+- `tools.ts`：48 个 TestPilot 工具实现，统一经宿主校验与编号，AI 写入资产强制落草稿态，覆盖需求/文档规范化直写、接口、节点流、Web/APP 用例、规范与缺陷全链路。
 - `executor.ts` / `scenario.ts` / `http-util.ts`：接口调试、12 种断言（含 header / regex / exists / 数值比较等）、响应头与 JSONPath 变量提取、节点流串行编排（支持步骤级 headers、`continueOnError`、断点调试 `stopAfterStep` 与夹具 `afterSteps` 后置清理）与数据驱动执行。
 - `openapi.ts` / `postman.ts` / `newman.ts` / `docx.ts`：OpenAPI 3 / Swagger / Postman / Newman / Docx 文档解析；OpenAPI 导入会从 `requestBody` 示例或 schema 生成请求体初始值，重复导入时仅补全空字段。
 - `dependency.ts`：接口响应字段到请求参数的依赖图谱推断与手工映射合并。
@@ -51,10 +52,10 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 - `modules/`：按业务域拆分的页面模块，统一以 `createXxxModule(kit)` 形式注入共享上下文：
   - `modules/api.ts` / `modules/functional.ts` 仅保留组合职责，分别聚合 `modules/api/` 与 `modules/functional/` 下的业务域子模块。
   - `modules/api/`：`types`、`interfaces`（接口管理、单接口调试与详情抽屉）、`environments`（测试环境）、`overview`（接口概览与覆盖率）、`dependency`（接口依赖图谱）、`automation`（业务流程、测试夹具、测试套件与执行计划）。
-  - `modules/functional/`：`types`、`overview`、`docs`、`testpoints`、`cases`、`modules`（功能模块与业务规则）、`quality`（待澄清、覆盖审计与追溯矩阵）、`data`（知识库数据、设置、源码与经验沉淀）、`knowledge`（知识库、业务分析与变更影响）。
+  - `modules/functional/`：`types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`（功能模块与业务规则）、`quality`（待澄清、覆盖审计与追溯矩阵）、`data`（知识库数据、设置、源码与经验沉淀）、`knowledge`（知识库、业务分析与变更影响）。
   - `modules/runs.ts`：运行记录页（接口调试、批量列表、汇总报告与 newman 导入），由 `kit` 注入 `RunDrawer` 与运行态组件。
   - `modules/run-detail.ts`：运行详情里的 AI 失败归因与多格式报告导出，由 `RunDrawer` 注入运行记录与回写回调；`modules/run-types.ts` 收口 `RunRecord` / `RunAnalysis` / `RunAssertion` / `RunStepResult` 跨模块类型。
-  - `modules/scenario.ts`（节点流编排与运行抽屉）、`web.ts`、`db.ts`、`perf.ts`、`app.ts`、`defect.ts` 仍为单文件模块。
+  - `modules/app/`（8 个子文件：`overview`、`workbench`、`assets`、`simulator`、`simulator-modals`、`stream`、`types` 等）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（3 个文件），以及单文件模块 `web.ts`、`perf.ts`、`defect.ts`。
 - `styles.ts`：全局 CSS 与 DSH 主题 token 样式表。
 - `locale.ts`：中英文文案字典。
 - `icons.ts`：按钮、顶部 7 大模块与 40+ 子菜单精确独立 SVG 图标工厂。
@@ -63,24 +64,36 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 
 ### 2.3 测试模式与技能集成
 - `cordis.patch.yml` 随 bundle 声明 `preset-test-mode`（id: `test-mode`，name: `测试模式`），工具链对齐内置标准模式（23 项 composition），并通过 `customSkillDirs` 在测试模式作用域内加载 `skills/` 下 7 项专属技能：
-  - `qa-requirement-design`（需求拆解、规则/测试点与变更回归）
-  - `qa-case-spec`（团队用例规范提炼）
-  - `qa-api-case-orchestration`（接口文档导入、接口/节点流用例生成）
-  - `qa-web-automation`（Playwright 脚本编写）
-  - `qa-db-sql-assistant`（只读 SQL 编写与验证）
-  - `qa-perf-analysis`（压测设计与结果分析）
-  - `qa-failure-triage`（运行失败排查与缺陷分析）
-- 前端通过 `uiWorkspace.startSession(workspaceId, { agentPreset: 'test-mode', prompt })` 预填草稿（不自动发送，由用户确认后发送）；导入本地接口文档通过 `POST /qa/api/uploads` 落盘并只向对话传递文件路径。
+  - `requirement-design`（需求拆解、规则/测试点与变更回归）
+  - `case-spec`（团队用例规范提炼）
+  - `api-case-orchestration`（接口文档导入、接口/节点流用例生成）
+  - `web-automation`（Playwright 脚本编写）
+  - `db-sql-assistant`（只读 SQL 编写与验证）
+  - `perf-analysis`（压测设计与结果分析）
+  - `failure-triage`（运行失败排查与缺陷分析）
+- 前端通过 `uiWorkspace.startSession(workspaceId, { agentPreset: 'test-mode', prompt })` 预填草稿（不自动发送，由用户确认后发送）；导入本地接口文档通过 `POST /tp/api/uploads` 落盘并只向对话传递文件路径。
 - `src/host/preset-agent.ts` 通过 `systemPrompt` 注入测试模式工作流约束（技能索引、归属/草稿/安全原则）与工作区文件落地规范：结构化资产写入存储域，文件仅在 `spec/`、`fixtures/`、`artifacts/`、`notes/`、`scripts/` 中按需落盘，工作区 `AGENTS.md` 优先。
 
 ### 2.4 工作区隔离的请求契约
-- `/qa/api/*` 的每次读写都必须携带 `x-qa-workspace`（可附 URL 编码的 `x-qa-workspace-name`）；host 用 `createScopedDomain` 按该标识过滤与落库，缺失时才回退默认工作区 `PROJ-001`。
+- `/tp/api/*` 的每次读写都必须携带 `x-tp-workspace`（可附 URL 编码的 `x-tp-workspace-name`）；host 用 `createScopedDomain` 按该标识过滤与落库，缺失时才回退默认工作区 `PROJ-001`。
 - 页面请求由 `call()` 统一附加当前工作区头。host 内部为套件、计划、压测、场景执行发起 fetch 时，必须显式传入资产自身的 `projectId`（例如 `suite.projectId`、`plan.projectId`），不能依赖请求上下文；运行记录写入时 `projectId` 必须使用资产业务工作区，但 `nextEntityId` 始终使用 `PROJ-001` 的全局计数器分配，不能按工作区从 0 计数（见 ADR-0059）。
-- AI 会话中的 `qa_*` 工具以 `exec.agent.session.header` 为准：优先用显式 `workspaceId`，其次用 `cwd` 经 `workspaceRegistry.resolveByPath` 反查；解析结果经 `AsyncLocalStorage` 绑定到本次工具调用并转发为请求头。无法解析时回退默认工作区，保持旧会话行为可预测。
+- AI 会话中的 TestPilot 工具以 `exec.agent.session.header` 为准：优先用显式 `workspaceId`，其次用 `cwd` 经 `workspaceRegistry.resolveByPath` 反查；解析结果经 `AsyncLocalStorage` 绑定到本次工具调用并转发为请求头。无法解析时回退默认工作区，保持旧会话行为可预测。
 - 该契约由 ADR-0058 固化；实体编号的全局唯一性由 ADR-0059 固化。新增内部 fetch、工具或实体类型时须同步检查，避免数据静默写入默认工作区或产生跨工作区主键冲突。
 
 ## 3. 安全边界
 
-- **本机监听与令牌鉴权**：`/qa/api/*` 仅监听 `127.0.0.1`，写操作必须携带由 `/qa/api/bootstrap` 下发的 `X-QA-Token`。
+- **本机监听与令牌鉴权**：`/tp/api/*` 仅监听 `127.0.0.1`，写操作必须携带由 `/tp/api/bootstrap` 下发的 `x-tp-token`。
 - **密钥隔离与脱敏**：环境变量密钥与数据库密码仅以 DSH `credentials` 引用形式存储，存储域不落明文，运行日志与导出报告统一脱敏为 `***`。
 - **执行与查询限制**：被测目标默认限制为本机回环 / 白名单地址；数据库查询强制只读；后台并发任务受限流与取消机制保护。
+
+## 4. 常用环境变量
+
+| 变量名 | 作用域 | 说明 |
+|---|---|---|
+| `TP_ARTIFACTS_DIR` | Host | 覆盖运行产物根目录（优先级高于设置项 `runs-config.artifactsDir`） |
+| `TP_ANDROID_SDK_ROOT` | Host | 覆盖插件自管 Android SDK 根目录 |
+| `TESTPILOT_SQLITE3` | Host | 指定本机 `sqlite3` CLI 可执行文件路径 |
+| `TESTPILOT_REPO_DIR` | Host | 覆盖源码变更分析使用的 Git 仓库路径 |
+| `SCRCPY_SERVER_PATH` | Host | 指定 `scrcpy-server` 路径以启用高帧率 Android 投屏流 |
+| `TP_COUNTER_FILE` | Host / 测试 | 指定全局计数器持久化文件路径（主要用于冒烟测试验证） |
+| `TP_AUDIT_PORT` / `TP_AUDIT_LOG` / `TP_AUDIT_TOKEN` | 巡检脚本 | 审计宿主端口、日志路径与认证令牌 |

@@ -22,7 +22,6 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - 'src/client/**'
-      - 'src/client/styles.ts'
       - 'scripts/narrow-audit.mjs'
       - '.github/workflows/narrow-audit.yml'
   schedule:
@@ -69,14 +68,14 @@ jobs:
 
       - name: Start DSH host
         run: |
-          mkdir -p /tmp/qa-audit
-          nohup dsh qa-audit --port 7801 --no-open > /tmp/qa-audit/host-7801.log 2>&1 &
-          echo $! > /tmp/qa-audit/host.pid
+          mkdir -p /tmp/tp-audit
+          nohup dsh qa-audit --port 7801 --no-open > /tmp/tp-audit/host-7801.log 2>&1 &
+          echo $! > /tmp/tp-audit/host.pid
           for _ in $(seq 1 90); do
-            grep -q 'dsh web:' /tmp/qa-audit/host-7801.log && break
+            grep -q 'dsh web:' /tmp/tp-audit/host-7801.log && break
             sleep 1
           done
-          grep 'dsh web:' /tmp/qa-audit/host-7801.log | tail -1
+          grep 'dsh web:' /tmp/tp-audit/host-7801.log | tail -1
 
       - name: Audit narrow layouts
         env:
@@ -84,9 +83,10 @@ jobs:
           WIDTHS: ${{ github.event_name == 'schedule' && '1440,1280,1152,1024,960,900,860,820,768' || github.event.inputs.widths || '1440,1024,900' }}
         run: |
           node scripts/narrow-audit.mjs \
+            --host-log /tmp/tp-audit/host-7801.log \
             --widths "$WIDTHS" \
-            --shots /tmp/qa-audit/narrow/ci-shots \
-            --json /tmp/qa-audit/narrow/ci-report.json
+            --shots /tmp/tp-audit/narrow/ci-shots \
+            --json /tmp/tp-audit/narrow/ci-report.json
 
       - name: Upload audit report
         if: always()
@@ -94,11 +94,11 @@ jobs:
         with:
           name: narrow-audit-report-${{ github.run_id }}
           path: |
-            /tmp/qa-audit/narrow/ci-report.json
-            /tmp/qa-audit/narrow/ci-shots
+            /tmp/tp-audit/narrow/ci-report.json
+            /tmp/tp-audit/narrow/ci-shots
           if-no-files-found: ignore
           retention-days: 7
 
       - name: Stop DSH host
         if: always()
-        run: kill "$(cat /tmp/qa-audit/host.pid)" 2>/dev/null || true
+        run: kill "$(cat /tmp/tp-audit/host.pid)" 2>/dev/null || true
