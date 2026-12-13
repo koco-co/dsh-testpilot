@@ -1,65 +1,185 @@
-# TestPilot
+<div align="center">
+  <img src="./icon.svg" alt="TestPilot Logo" width="72" height="72" />
+  <h1>TestPilot</h1>
+  <p><strong>面向 DeepSeek Harness（DSH）的一体化 AI 测试平台插件</strong></p>
 
-基于 [DeepSeek Harness](https://github.com/deepseek-ai/dsh)（DSH）插件体系的 **AI 测试副驾**（`dsh-testpilot`，`v1.18.0`）。
+  <p>
+    <img src="https://img.shields.io/badge/version-v1.18.0-d97757?style=flat-square" alt="Version v1.18.0" />
+    <img src="https://img.shields.io/badge/node-%3E%3D22-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >=22" />
+    <img src="https://img.shields.io/badge/react-18.3-61dafb?style=flat-square&logo=react&logoColor=161616" alt="React 18.3" />
+    <img src="https://img.shields.io/badge/pnpm-10-f69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm 10" />
+    <img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-1f2328?style=flat-square" alt="DSH Plugin" />
+  </p>
 
-将「需求分析 → 测试设计 → 接口 / Web / APP / 性能自动化 → 数据库只读核验 → 测试报告 → 缺陷闭环」整合进 DSH 侧边栏唯一入口「TestPilot」，与「测试模式」Coding Agent 深度联动：AI 负责解析文档、生成草稿与失败归因，执行与断言始终可复现、可追溯。
+  <p>
+    <a href="#核心功能">核心功能</a> ·
+    <a href="#快速开始">快速开始</a> ·
+    <a href="#常用命令">常用命令</a> ·
+    <a href="#架构与目录结构">架构与目录结构</a> ·
+    <a href="#安全机制">安全机制</a> ·
+    <a href="#文档导航">文档导航</a>
+  </p>
+</div>
 
-## 核心能力（v1.18.0）
+---
 
-- **单入口与全局工作区隔离**：侧边栏保留唯一入口「TestPilot」；顶部 7 大模块——`功能测试`、`接口自动化`、`Web 自动化`、`APP 自动化`、`性能测试`、`数据库配置`、`缺陷管理`；右上角工作区下拉框仅展示手动登记的测试工作区（可从 DSH 已有工作区中添加、移除），切换时全部业务数据严格隔离；菜单显隐收口在 DSH「系统设置 → TestPilot」树状配置（`功能测试`为核心基础模块不可关闭）。
-- **测试模式深度集成**：由 `cordis.patch.yml` 随 bundle 声明「测试模式」（`test-mode`）预设并对齐内置标准模式工具链；内置 7 项测试专属技能（`skills/`）与 48 个 TestPilot 工具。支持从各业务页一键携带路径与上下文进入测试模式新会话（导入接口文档自动落盘并仅传递文件路径）。
-- **功能测试**：项目知识库、项目文档（支持 `.md`/`.txt`/`.json`/`.yaml`/`.docx`）、功能需求、业务规则、测试点、测试用例、待澄清事项、源码变更影响、回归清单、覆盖审计与追溯矩阵。
-- **接口自动化**：AI 辅助 / OpenAPI / Postman 文档导入、接口管理与批量执行（含进度与结果弹窗）、接口依赖图谱（自动推断 + 手工映射）、节点流编排与 CSV 数据驱动、测试夹具、结构化测试环境（密钥走 DSH 凭据存储与脱敏）、测试套件、cron 执行计划与多格式报告导出。
-- **Web / APP / 性能自动化**：Web Playwright 脚本编辑与回放（含截图与 trace 证据）、套件与定时计划；APP 设备管理、公共片段与串行套件资产；内置 HTTP 压测引擎、数据集、定时压测计划与 Prometheus 兼容监控采集器。
-- **数据库配置**：支持 PostgreSQL（`pg`）、MySQL（`mysql2`）与 SQLite（本机 `sqlite3` CLI）三引擎只读连接、连接测试、表结构/数据分页筛选、带参数绑定的只读 SQL 编辑器与公共 SQL 模板库（无原生 Node 模块依赖）。
-- **缺陷管理**：支持列表与看板双视图、严重级分布、关联运行记录、失败归因一键建单与状态流转。
+## 简介
 
-## 本地开发与验证
+**TestPilot**（包名 `dsh-testpilot`，当前版本 `v1.18.0`）是运行在 [DeepSeek Harness](https://github.com/deepseek-ai/dsh)（DSH）中的单包双面（Host + Web Client）测试插件。
 
-完整开发、热重载、端到端验证与提交规范见 [AGENTS.md](AGENTS.md)。
+它将「需求分析 → 测试设计 → 接口 / Web / APP / 性能自动化 → 只读数据库核验 → 测试报告 → 缺陷闭环」整合进 DSH 侧边栏唯一入口 **TestPilot**，并与内置的 **测试模式（`test-mode`）Agent** 深度联动：
+
+- **AI 负责提效**：文档规范化解析、业务规则与测试点拆解、用例与脚本草稿生成、失败归因分析。
+- **执行保持确定**：所有 AI 写入默认落草稿态，需人工确认后生效；测试执行、断言、变量提取与报告导出始终可复现、可追溯。
+- **工作区严格隔离**：支持在右上角切换手动登记的 DSH 测试工作区，各工作区测试资产完全隔离。
+
+<p align="center">
+  <img src="./docs/guide/images/01-overview.jpg" alt="TestPilot 工作台总览" width="880" />
+</p>
+
+<details>
+<summary>查看更多模块界面截图</summary>
+
+| 接口管理 | Web 自动化 | 数据库只读查询 | 缺陷看板 |
+| :---: | :---: | :---: | :---: |
+| ![接口管理](./docs/guide/images/04-api-interfaces.jpg) | ![Web 自动化](./docs/guide/images/05-web-cases.jpg) | ![数据库查询](./docs/guide/images/07-db-query.jpg) | ![缺陷看板](./docs/guide/images/09-defect-board.jpg) |
+
+</details>
+
+---
+
+## 核心功能
+
+### 七大业务模块
+
+菜单显隐统一收口于 DSH「**系统设置 → TestPilot**」（`功能测试` 为核心基础模块，不可关闭）：
+
+| 模块 | 核心能力 |
+| :--- | :--- |
+| **功能测试** | 项目知识库、多格式需求文档导入（`.md`/`.txt`/`.json`/`.yaml`/`.docx`/`.pdf` 及设计稿附件）、团队用例规范、功能模块与业务规则、测试点与测试用例、待澄清事项、Git 源码变更影响、回归清单与追溯矩阵 |
+| **接口自动化** | OpenAPI 3 / Postman / AI 辅助导入、契约增量同步、单接口分栏调试与断言/提取、接口依赖图谱（自动推断 + 手工映射）、多步骤节点流编排与 CSV 数据驱动、测试夹具、测试环境（凭据脱敏）、套件与 cron 定时计划、SSE 实时进度与多格式报告 |
+| **Web 自动化** | 基于独立子进程与系统 Chrome 的 Playwright 脚本编辑、回放、公共步骤片段、串行套件、截图与 Trace 证据回看 |
+| **APP 自动化** | Android 工具链探测与一键引导安装、系统镜像与 AVD 虚拟设备管理、真机/模拟器投屏（scrcpy 高帧率流 + adb 轮询降级）与交互录制、Appium 脚本与串行套件 |
+| **性能测试** | 内置 HTTP 压测引擎、参数化数据集、环境变量注入、性能基线对比与 SLA 判定、定时压测计划、Prometheus 兼容监控采集器 |
+| **数据库配置** | PostgreSQL（`pg`）、MySQL（`mysql2`）、SQLite（本机 `sqlite3` CLI）三引擎只读连接、表结构浏览、参数化只读 SQL 编辑器与公共 SQL 模板库 |
+| **缺陷管理** | 列表与看板双视图、严重级分布统计、关联运行记录、失败归因一键建单、状态流转与导出 |
+
+### 测试模式（AI Agent 集成）
+
+- **自动声明预设**：通过 `cordis.patch.yml` 随 bundle 自动注册「测试模式（`test-mode`）」Agent 预设，工具链对齐 DSH 内置标准模式。
+- **7 项专属技能 + 48 个 TestPilot 工具**：内置 `requirement-design`、`case-spec`、`api-case-orchestration`、`web-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage` 技能，页面入口一键携带路径与精简上下文发起新会话。
+
+---
+
+## 快速开始
+
+### 前置要求
+
+- **Node.js**：`>= 22`（宿主运行时为 Electron Node 24）
+- **pnpm**：`10.x`
+- **DeepSeek Harness（DSH）**：`0.2.2-rc.5` 及以上
+- **可选依赖**（按需）：系统 Chrome（Web 自动化与 PDF 导出）、本机 `sqlite3` CLI（SQLite 只读查询）、JDK 17+（Android 工具链引导）
+
+### 1. 克隆并构建
 
 ```bash
-pnpm install                       # 安装依赖
-pnpm typecheck && pnpm build       # 类型检查并构建 dist/（不入库）
-pnpm test                          # 运行 host 与 client 冒烟测试
-pnpm demo:db                       # 可选：生成示例 SQLite 库 examples/target/demo.sqlite
-pnpm target                        # 可选：启动演示靶场（127.0.0.1:4173）
+git clone https://github.com/koco-co/dsh-testpilot.git
+cd dsh-testpilot
+pnpm install
+pnpm typecheck && pnpm build
 ```
 
-在 DSH 中安装与热重载验证：
+### 2. 在 DSH 中安装插件
+
+在 DSH 的「插件管理」中选择本地目录安装（或通过插件管理命令指向本仓库绝对路径），安装完成后重启宿主即可在左侧栏看到 **TestPilot** 入口。
+
+> 禁止手动编辑 `~/.dsh` 目录下的宿主配置文件。
+
+### 3. 本地调试与热重载
 
 ```bash
-# 首次安装：在 DSH 插件管理中使用本地目录安装本仓库绝对路径
-# 修改代码后构建并热重载验证：启动审计宿主，终端只输出一行带 token 的地址
-# （macOS 可在 Finder 中双击 scripts/audit-host.command）
+# 启动审计宿主（默认监听 7801 端口，输出一行带 Token 的访问地址）
+# macOS 亦可在 Finder 中双击 scripts/audit-host.command
 ./scripts/audit-host.command
 # 输出示例：http://127.0.0.1:7801/?token=xxx
 ```
 
-## 文档入口
+- 修改 **Client** 代码：执行 `pnpm build` 后刷新浏览器页面即可生效。
+- 修改 **Host** 代码：执行 `pnpm build` 后重启 DSH 宿主。
 
-| 文档 | 内容 |
-|---|---|
-| [AGENTS.md](AGENTS.md) | 项目现行基准、开发与交付标准工作流、技术与安全约束（唯一规范） |
-| [docs/README.md](docs/README.md) | 现行文档索引与目录维护规则 |
-| [docs/DETAIL.md](docs/DETAIL.md) | DSH 插件包详情页（注册表 `meta.detail` 引用） |
-| [docs/product/roadmap.md](docs/product/roadmap.md) | 版本演进基线与剩余推迟项 |
-| [docs/architecture/overview.md](docs/architecture/overview.md) | 插件架构、数据流与执行引擎 |
-| [docs/architecture/data-model.md](docs/architecture/data-model.md) | 实体模型与存储域映射 |
-| [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR） |
+### 4. 运行冒烟测试
 
-## 仓库目录
+`pnpm test` 依赖本地演示靶场（`127.0.0.1:4173`），可在独立终端先启动靶场：
+
+```bash
+# 终端 1：启动演示靶场
+pnpm target
+
+# 终端 2：运行 Host + Client 全量冒烟测试
+pnpm test
+```
+
+---
+
+## 常用命令
+
+| 命令 | 说明 |
+| :--- | :--- |
+| `pnpm typecheck` | TypeScript 严格类型检查（含 `noUnusedLocals` / `noUnusedParameters`） |
+| `pnpm build` | 构建 Host、Web Client 与 Runner 产物至 `dist/`，并校验文档版本锚点 |
+| `pnpm check` | 构建并对产物执行 `node --check` 语法检查 |
+| `pnpm check:skills` | 校验 `skills/` 技能与 48 个 TestPilot 工具、59 个页面入口的一致性 |
+| `pnpm test` | 运行 Host 与 Client 冒烟测试（需先启动 `pnpm target`） |
+| `pnpm test:host` / `pnpm test:smoke` | 分别运行 Host 冒烟测试 / Client SSR 渲染冒烟测试 |
+| `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |
+| `pnpm demo:db` | 生成示例 SQLite 数据库（`examples/target/demo.sqlite`） |
+| `pnpm audit:ui` | 在审计宿主启动后执行桌面（1600×944）与移动（402×874）布局溢出巡检 |
+| `pnpm audit:narrow` | 执行 9 档窄屏视口布局回归巡检 |
+
+---
+
+## 架构与目录结构
+
+- **零原生编译模块**：完全基于纯 JS 与宿主/本机 CLI 能力构建，严禁引入 `better-sqlite3` 等原生模块，保证跨平台与 Electron 宿主兼容性。
+- **前端外部化**：Web Client 通过 esbuild 打包为单文件 IIFE，external 绑定宿主 **React 18.3.1**。
+- **内置持久化**：全部测试资产存入 DSH `storageDomain`（`testpilot` v27，共 43 张表，单条记录存 JSON），无需部署外部数据库。
 
 ```text
-src/host/        DSH host 侧插件代码（存储域、本机 API、执行引擎、48 个 TestPilot 工具）
-src/client/      DSH web client 插件代码（React 18 单页工作台与系统设置面板）
-src/shared/      跨端类型与 zod 校验契约
-src/runner/      独立子进程执行器（Playwright Web 回放）
-skills/          测试模式内置 7 项专属技能
-locale/          插件多语言文案
-examples/target/ 演示靶场（电商 API + 极简 Web + 示例 SQLite 库）
-scripts/         构建、冒烟测试与示例数据脚本
-docs/            现行产品、架构、ADR 与参考文档
-artifacts/       本地截图与原始证据（gitignored）
-dist/            构建产物（gitignored）
+dsh-testpilot/
+├── src/
+│   ├── host/            # Host 侧插件代码（存储域、本机 API、执行引擎、48 个 TestPilot 工具）
+│   ├── client/          # Web Client 前端代码（React 18 工作台、7 大业务模块、UI 控件库）
+│   ├── shared/          # 跨端类型、Zod 校验契约、SLA 与脱敏纯函数
+│   └── runner/          # 独立子进程执行器（Playwright Web / Appium APP / 沙箱脚本）
+├── skills/              # 测试模式内置 7 项专属技能
+├── locale/              # 插件中英文多语言文案
+├── scripts/             # 构建、技能校验、冒烟测试、UI 巡检与审计宿主脚本
+├── examples/target/     # 本地演示靶场（电商 API + 极简 Web + 示例 SQLite）
+├── docs/                # 产品、架构、ADR、参考资料与使用指南
+├── cordis.patch.yml     # Bundle 声明与 test-mode Agent 预设配置
+└── AGENTS.md            # 项目级开发与协作规范
 ```
+
+---
+
+## 安全机制
+
+- **本机回环鉴权**：本机 HTTP API（`/tp/api/*`）仅监听 `127.0.0.1`，写操作强制校验由 `/tp/api/bootstrap` 下发的 `x-tp-token`。
+- **凭据隔离与脱敏**：环境变量密钥与数据库密码仅以 DSH `credentials` 引用保存，存储域不落明文；运行记录、上游错误日志与导出报告统一脱敏为 `***`。
+- **只读与边界保护**：数据库模块强制只读 SQL 守卫；文件上传落盘于隔离临时目录（`0o700`/`0o600`），不污染工作区仓库；后台并发任务受限流与取消控制器保护。
+
+---
+
+## 文档导航
+
+| 文档 | 说明 |
+| :--- | :--- |
+| [AGENTS.md](AGENTS.md) | 项目运行基准、硬约束与本地调试验证规范 |
+| [docs/guide/usage.md](docs/guide/usage.md) | 完整使用说明与分模块图文指南 |
+| [docs/README.md](docs/README.md) | 现行文档总索引与维护规则 |
+| [docs/DETAIL.md](docs/DETAIL.md) | DSH 插件注册表详情页 |
+| [docs/architecture/overview.md](docs/architecture/overview.md) | 插件整体架构、工作区隔离契约与环境变量说明 |
+| [docs/architecture/data-model.md](docs/architecture/data-model.md) | 存储域 `v27`（43 张表）实体模型与状态机 |
+| [docs/architecture/layout-guidelines.md](docs/architecture/layout-guidelines.md) | UI 布局规范与窄屏适配设计 |
+| [docs/product/roadmap.md](docs/product/roadmap.md) | 版本演进基线与后续规划 |
+| [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引 |
