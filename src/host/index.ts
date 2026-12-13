@@ -41,7 +41,6 @@ import {
   type Clarification,
   type DbConnection,
   type Defect,
-  type DependencyMappingRecord,
   type DeviceRecord,
   type Doc,
   type Environment,
@@ -57,7 +56,6 @@ import {
   type PerfCollector,
   type PerfDataset,
   type PerfPlan,
-  type PerfResult,
   type PerfScenario,
   type Plan,
   type Project,
@@ -78,18 +76,23 @@ import { domainSpec } from "./domain.js"
 import { humanizeHostError } from "./errors.js"
 import { executeApi, executeWithRetry } from "./executor.js"
 import { joinUrl, substitutePathParams } from "./http-util.js"
-import { runPerf } from "./perf.js"
-import { SENSITIVE_HEADERS, redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
+import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
 import { executeScenario } from "./scenario.js"
 import { TOOL_NAMES, registerTools } from "./tools.js"
 import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
-import { cronNext } from "./core/cron.js"
-import { RUN_LEASE_MS, isRunTerminalStatus } from "./core/run-lifecycle.js"
+import { createConsistencyAuditor } from "./core/consistency.js"
+import {
+  applyEnvironmentVariables,
+  collectUnresolvedPlaceholders,
+  createPerfService,
+  validatePerfBody,
+  validatePerfHeaders,
+} from "./core/perf-service.js"
+import { createSchedulers } from "./core/scheduler.js"
 import {
   DEFAULT_PROJECT_ID,
   HttpError,
   PLUGIN_VERSION,
-  errorText,
   extractJsonObject,
   isLoopback,
   nowIso,
@@ -117,7 +120,7 @@ import {
   type SettingsRow,
   type SourceConfig,
 } from "./core/storage.js"
-import { clearAllRunEventChannels, emitRunEvent } from "./core/run-events.js"
+import { clearAllRunEventChannels } from "./core/run-events.js"
 import { failingAssertionEvidence } from "./core/reports.js"
 import type { AgentDefaultModelFacility, LlmFacility, LlmStreamChunkLike, RouteContext } from "./core/route-context.js"
 import { handleFunctionalRoutes } from "./routes/functional.js"
@@ -129,7 +132,7 @@ import { handleWebRoutes } from "./routes/web.js"
 import { handleRunsRoutes } from "./routes/runs.js"
 import { toErrorMessage } from '../shared/utils.js'
 
-export { cronNext }
+export { cronNext } from "./core/cron.js"
 
 export const name = "testpilot"
 export const inject = [
@@ -178,7 +181,6 @@ export function apply(ctx: {
   const token = randomBytes(24).toString('hex')
   let domain: Domain | null = null
   let consistencyTimer: ReturnType<typeof setInterval> | null = null
-  let schedulerInfo: () => { scheduledTimers: number } = () => ({ scheduledTimers: 0 })
   let openError: Error | null = null
   let disposeTools: (() => void) | null = null
 
@@ -714,327 +716,20 @@ export function apply(ctx: {
     return domain.table<T>(tableName)
   }
 
-  interface ConsistencyReport {
-    at: string
-    trigger: 'startup' | 'scheduled' | 'manual'
-    cleanedMappings: number
-    prunedSuiteRefs: number
-    updatedSuites: number
-    disabledPlans: number
-    checkedSuites: number
-    checkedPlans: number
-    reconciledRuns: number
-  }
+  /** 后台运行中的取消控制器：runId -> controller */
+  const activeRuns = new Map<string, AbortController>()
 
-  let lastConsistencyReport: ConsistencyReport | null = null
+  const { runConsistencyAudit, getLastReport: getLastConsistencyReport } = createConsistencyAuditor({
+    tableOf,
+    activeRuns,
+  })
 
-  /**
-   * 一致性巡检：清理悬空依赖映射，并修剪套件/计划中指向已删除资产的引用，
-   * 同时对悬挂的 queued/running 运行记录执行对账回收（#154）。
-   * 手动触发与启动/每 6 小时定时执行共用同一实现。
-   */
-  const runConsistencyAudit = async (trigger: ConsistencyReport['trigger']): Promise<ConsistencyReport> => {
-    const at = nowIso()
-    const report: ConsistencyReport = {
-      at,
-      trigger,
-      cleanedMappings: 0,
-      prunedSuiteRefs: 0,
-      updatedSuites: 0,
-      disabledPlans: 0,
-      checkedSuites: 0,
-      checkedPlans: 0,
-      reconciledRuns: 0,
-    }
-    const interfaces = tableOf<Interface>('interfaces')
-    const mappingTable = tableOf<DependencyMappingRecord>('dependencymaps')
-    for (const mapping of await collect(mappingTable)) {
-      const [source, target] = await Promise.all([interfaces.get(mapping.sourceInterfaceId), interfaces.get(mapping.targetInterfaceId)])
-      if (!source || !target) {
-        await mappingTable.delete?.(mapping.id)
-        report.cleanedMappings += 1
-      }
-    }
-
-    const [scenarioIds, webScriptIds, appScriptIds, suiteIds, environmentIds] = await Promise.all([
-      collect(tableOf<Scenario>('scenarios')).then((rows) => new Set(rows.map((item) => item.id))),
-      collect(tableOf<WebScript>('webscripts')).then((rows) => new Set(rows.map((item) => item.id))),
-      collect(tableOf<AppScript>('appscripts')).then((rows) => new Set(rows.map((item) => item.id))),
-      collect(tableOf<Suite>('suites')).then((rows) => new Set(rows.map((item) => item.id))),
-      collect(tableOf<Environment>('environments')).then((rows) => new Set(rows.map((item) => item.id))),
-    ])
-
-    const suites = tableOf<Suite>('suites')
-    for (const suite of await collect(suites)) {
-      report.checkedSuites += 1
-      const nextScenarioIds = suite.scenarioIds.filter((id) => scenarioIds.has(id))
-      const nextWebScriptIds = suite.webScriptIds.filter((id) => webScriptIds.has(id))
-      const nextAppScriptIds = suite.appScriptIds.filter((id) => appScriptIds.has(id))
-      const pruned = suite.scenarioIds.length + suite.webScriptIds.length + suite.appScriptIds.length - nextScenarioIds.length - nextWebScriptIds.length - nextAppScriptIds.length
-      if (pruned > 0) {
-        report.prunedSuiteRefs += pruned
-        report.updatedSuites += 1
-        await suites.put(suite.id, {
-          ...suite,
-          scenarioIds: nextScenarioIds,
-          webScriptIds: nextWebScriptIds,
-          appScriptIds: nextAppScriptIds,
-          updatedAt: at,
-        })
-      }
-    }
-
-    const plans = tableOf<Plan>('plans')
-    for (const plan of await collect(plans)) {
-      report.checkedPlans += 1
-      const missingSuite = Boolean(plan.suiteId && !suiteIds.has(plan.suiteId))
-      const missingEnvironment = Boolean(plan.environmentId && !environmentIds.has(plan.environmentId))
-      if (!missingSuite && !missingEnvironment) continue
-      report.disabledPlans += 1
-      await plans.put(plan.id, {
-        ...plan,
-        suiteId: missingSuite ? null : plan.suiteId,
-        environmentId: missingEnvironment ? null : plan.environmentId,
-        enabled: false,
-        lastError: missingSuite
-          ? `关联套件不存在：${plan.suiteId}`
-          : `关联测试环境不存在：${plan.environmentId}`,
-        updatedAt: at,
-      })
-    }
-
-    const runsTable = tableOf<Run>('runs')
-    const nowMs = Date.now()
-    for (const run of await collect(runsTable)) {
-      if (run.status === 'queued' || run.status === 'running') {
-        if (activeRuns.has(run.id)) continue
-        const lastBeatMs = Date.parse(run.heartbeatAt || run.updatedAt || run.startedAt || run.createdAt)
-        const expired = trigger === 'startup' || !Number.isFinite(lastBeatMs) || nowMs - lastBeatMs > RUN_LEASE_MS
-        if (!expired) continue
-        await runsTable.put(run.id, {
-          ...run,
-          status: 'error',
-          error: '宿主重启导致中断',
-          interruptedReason: trigger === 'startup' ? 'host_restart' : 'lease_expired',
-          finishedAt: at,
-          updatedAt: at,
-        })
-        report.reconciledRuns += 1
-      } else if (isRunTerminalStatus(run.status) && !run.finishedAt) {
-        await runsTable.put(run.id, {
-          ...run,
-          finishedAt: run.updatedAt || at,
-        })
-        report.reconciledRuns += 1
-      }
-    }
-
-    lastConsistencyReport = report
-    return report
-  }
-
-  /**
-   * #113 变量注入与请求校验：压测场景的 URL、请求头与请求体支持 {{变量}}，
-   * 变量值来自场景绑定的测试环境（密钥由 DSH credentials 在运行时解析，不落库）。
-   */
-  const PERF_HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
-  const PERF_PLACEHOLDER_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/
-
-  /** 用环境变量替换 {{name}}；未定义的占位符原样保留（可能由压测数据集在引擎层替换）。 */
-  const applyEnvironmentVariables = (template: string, variables: Record<string, string>): string =>
-    template.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g, (raw, name: string) => (variables[name] === undefined ? raw : variables[name]))
-
-  /** 收集文本里仍未解析的占位符名称（去重，保持出现顺序）。 */
-  const collectUnresolvedPlaceholders = (texts: string[]): string[] => {
-    const names = new Set<string>()
-    for (const text of texts) {
-      for (const match of text.matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g)) names.add(match[1] as string)
-    }
-    return [...names]
-  }
-
-  /** 校验请求头（#113）：数量/名称/长度/换行；敏感头默认要求引用变量占位符，避免明文保存。 */
-  const validatePerfHeaders = (
-    headers: Record<string, string>,
-    options: { requirePlaceholderForSensitive?: boolean } = {},
-  ): void => {
-    const entries = Object.entries(headers)
-    if (entries.length > 30) throw new HttpError(422, '自定义请求头最多 30 个')
-    for (const [name, value] of entries) {
-      const key = name.trim()
-      if (!key) throw new HttpError(422, '请求头名称不能为空')
-      if (key.length > 100) throw new HttpError(422, '请求头名称不能超过 100 个字符')
-      if (!PERF_HEADER_NAME_RE.test(key)) throw new HttpError(422, `请求头名称不合法：${key}`)
-      if (value.length > 2000) throw new HttpError(422, `请求头 ${key} 的值不能超过 2000 个字符`)
-      if (/[\r\n]/.test(value)) throw new HttpError(422, `请求头 ${key} 的值不能包含换行符`)
-      if (options.requirePlaceholderForSensitive !== false && SENSITIVE_HEADERS.has(key.toLowerCase()) && !PERF_PLACEHOLDER_RE.test(value)) {
-        throw new HttpError(422, `敏感请求头 ${key} 需用变量占位符（如 {{token}}）引用环境变量，避免明文保存`)
-      }
-    }
-  }
-
-  /** 校验请求体（#113）：GET/HEAD 不允许带体；声明 JSON 时体必须是合法 JSON（占位符按 null 预校验）。 */
-  const validatePerfBody = (httpMethod: string, body: string | null, headers: Record<string, string>): void => {
-    if (!body || body.trim() === '') return
-    if (httpMethod === 'GET' || httpMethod === 'HEAD') throw new HttpError(422, `${httpMethod} 请求不能携带请求体`)
-    if (body.length > 200_000) throw new HttpError(422, '请求体不能超过 200000 个字符')
-    const contentType = (Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? '').toLowerCase()
-    if (!contentType.includes('json')) return
-    try {
-      JSON.parse(body.replace(/\{\{\s*[A-Za-z_][A-Za-z0-9_]{0,40}\s*\}\}/g, 'null'))
-    } catch {
-      throw new HttpError(422, '请求体不是合法 JSON')
-    }
-  }
-
-  /** 场景绑定的变量注入环境必须存在（#113）。 */
-  const assertPerfEnvironment = async (environmentId: string | null | undefined): Promise<void> => {
-    if (!environmentId) return
-    const env = (await tableOf<Environment>('environments').get(environmentId)) ?? null
-    if (!env) throw new HttpError(422, `变量注入环境不存在：${environmentId}`)
-  }
-
-  /**
-   * 执行一个压测场景并落 RUN 记录（v1.13 抽出）：手动压测路由与压测计划调度共用同一实现。
-   * 场景绑定数据集时按行轮换替换 {{变量}}；每一行拼出的 URL 都会先做回环/白名单校验。
-   */
-  const runPerfScenarioShared = async (
-    scenario: PerfScenario,
-    workspaceId: string = DEFAULT_PROJECT_ID,
-    signal?: AbortSignal,
-    existingRunId?: string,
-  ): Promise<{ run: Run; result: PerfResult }> => {
-    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪')
-    const scoped = createScopedDomain(domain, workspaceId)
-    let rows: Array<Record<string, string>> = []
-    if (scenario.datasetId) {
-      const dataset = (await scoped.table<PerfDataset>('perfdatasets').get(scenario.datasetId)) ?? null
-      if (!dataset) throw new HttpError(404, `压测数据集不存在：${scenario.datasetId}`)
-      rows = dataset.rows
-    }
-    const secrets: string[] = []
-    let variables: Record<string, string> = {}
-    if (scenario.environmentId) {
-      const stored = (await scoped.table<Environment>('environments').get(scenario.environmentId)) ?? null
-      if (!stored) throw new HttpError(404, `压测场景绑定的环境不存在：${scenario.environmentId}`)
-      const env = await resolveEnvironment(stored)
-      variables = Object.fromEntries(env.variables.map((item) => [item.key, item.value]))
-      for (const item of env.variables) if (item.secret && item.value) secrets.push(item.value)
-    }
-    const url = applyEnvironmentVariables(scenario.url, variables)
-    const headers: Record<string, string> = {}
-    for (const [key, value] of Object.entries(scenario.headers)) headers[key] = applyEnvironmentVariables(value, variables)
-    const body = scenario.body ? applyEnvironmentVariables(scenario.body, variables) : null
-    validatePerfHeaders(headers, { requirePlaceholderForSensitive: false })
-    validatePerfBody(scenario.method, body, headers)
-    if (rows.length === 0) {
-      const unresolved = collectUnresolvedPlaceholders([url, ...Object.values(headers), body ?? ''])
-      if (unresolved.length > 0) {
-        throw new HttpError(422, `变量未解析：${unresolved.join('、')}；请为场景绑定环境并补充变量，或绑定压测数据集提供取值`)
-      }
-    }
-    const startedAt = nowIso()
-    let outcome: { perf: PerfResult; canceled?: boolean }
-    try {
-      outcome = await runPerf(
-        {
-          method: scenario.method,
-          url,
-          headers,
-          body,
-          vus: scenario.vus,
-          durationSec: scenario.durationSec,
-          rows,
-        },
-        signal,
-        existingRunId
-          ? (partial, elapsedMs) => {
-              emitRunEvent(existingRunId, { type: 'perf', runId: existingRunId, perf: partial, elapsedMs, at: nowIso() })
-            }
-          : undefined,
-      )
-    } catch (error) {
-      throw new HttpError(422, error instanceof Error ? error.message : '压测执行失败')
-    }
-    const perf: PerfResult = { ...outcome.perf, injectedHeaders: Object.keys(headers) }
-    const redactedPerfErrors: Record<string, number> = {}
-    for (const [key, count] of Object.entries(perf.errors)) redactedPerfErrors[redactText(key, secrets) ?? key] = count
-    perf.errors = redactedPerfErrors
-    perf.scenarioId = scenario.id
-    const finishedAt = nowIso()
-    const runId = existingRunId ?? (await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run'))
-    const artifactRoot = await resolveArtifactPaths(workspaceId)
-      .then((paths) => paths.root)
-      .catch(() => artifactsRoot())
-    const { comparePerfMetrics, evaluatePerfSla, resolveEffectiveSla } = await import('../shared/perf-sla.js')
-    const baselinesTable = tableOf<import('../shared/entities.js').PerfBaseline>('perfbaselines')
-    let activeBaseline: import('../shared/entities.js').PerfBaseline | undefined
-    for await (const [, b] of baselinesTable.entries()) {
-      if (b.scenarioId === scenario.id && (b.environmentId ?? null) === (scenario.environmentId ?? null)) {
-        activeBaseline = b
-        break
-      }
-    }
-    const baseRun = activeBaseline ? await tableOf<Run>('runs').get(activeBaseline.runId) : undefined
-    const effSla = resolveEffectiveSla(scenario.sla)
-    const baselineDiff =
-      baseRun?.perf ? comparePerfMetrics(perf, baseRun.perf, effSla.degradeThresholdPct, false) : null
-    const slaViolations = evaluatePerfSla(perf, scenario.sla, baselineDiff)
-    const status: Run['status'] = outcome.canceled
-      ? 'canceled'
-      : perf.total === 0
-        ? 'error'
-        : slaViolations.length > 0
-          ? 'failed'
-          : scenario.sla
-            ? 'passed'
-            : perf.failed === 0
-              ? 'passed'
-              : 'failed'
-    const run: Run = {
-      id: runId,
-      projectId: workspaceId,
-      kind: 'perf',
-      artifactsDir: artifactRoot,
-      interfaceId: null,
-      environmentId: scenario.environmentId,
-      dataRow: null,
-      request: {
-        method: scenario.method,
-        url: redactText(url, secrets) ?? url,
-        headers: redactHeaders(headers, secrets),
-        body: redactText(body, secrets),
-      },
-      response: null,
-      assertions: [],
-      extracted: {},
-      steps: [],
-      artifacts: [],
-      defectId: null,
-      analysis: null,
-      perf,
-      status,
-      error: outcome.canceled
-        ? '压测已取消'
-        : perf.total === 0
-          ? '压测未发出任何请求'
-          : slaViolations.length > 0
-            ? slaViolations.join('；')
-            : null,
-      startedAt,
-      finishedAt,
-      createdAt: startedAt,
-      updatedAt: finishedAt,
-      createdBy: 'human',
-    }
-    await scoped.table<Run>('runs').put(runId, run)
-    try {
-      await writeRunLog(artifactRoot, runId, run)
-    } catch {
-      /* 产物目录不可写时保持运行结果可用 */
-    }
-    return { run, result: perf }
-  }
+  const { assertPerfEnvironment, runPerfScenarioShared } = createPerfService({
+    getDomain: () => domain,
+    tableOf,
+    resolveEnvironment,
+    resolveArtifactPaths: (workspaceId) => resolveArtifactPaths(workspaceId),
+  })
 
   const runSuiteScenariosShared = async (
     scenarioIds: string[],
@@ -1089,201 +784,25 @@ export function apply(ctx: {
     return results
   }
 
-    /* ---------------- 执行计划调度（v1.2.1）：进程内定时触发 ---------------- */
-
-    const planTimers = new Map<string, ReturnType<typeof setTimeout>>()
-    const MAX_PLAN_TIMER_DELAY = 24 * 60 * 60 * 1000
-
-    const planScheduleError = (plan: Plan): string | null => {
-      if (!plan.enabled) return null
-      if (!plan.suiteId) return '尚未绑定测试套件'
-      if (!plan.environmentId) return '尚未选择执行环境'
-      try {
-        cronNext(plan.cron)
-        return null
-      } catch (error) {
-        return errorText(error)
-      }
-    }
-
-    const planNextRunAt = (plan: Plan): Date | null => {
-      if (!plan.enabled) return null
-      if (planScheduleError(plan)) return null
-      try {
-        return cronNext(plan.cron)
-      } catch {
-        return null
-      }
-    }
-
-    const clearPlanTimer = (planId: string): void => {
-      const timer = planTimers.get(planId)
-      if (timer) {
-        clearTimeout(timer)
-        planTimers.delete(planId)
-      }
-    }
-
-    const schedulePlan = (plan: Plan): void => {
-      clearPlanTimer(plan.id)
-      const nextAt = planNextRunAt(plan)
-      if (!nextAt) return
-      const targetAtMs = nextAt.getTime()
-      const delay = Math.max(1_000, Math.min(targetAtMs - Date.now(), MAX_PLAN_TIMER_DELAY))
-      const timer = setTimeout(() => {
-        void tickPlan(plan.id, targetAtMs)
-      }, delay)
-      timer.unref?.()
-      planTimers.set(plan.id, timer)
-    }
-
-    const tickPlan = async (planId: string, targetAtMs: number): Promise<void> => {
-      planTimers.delete(planId)
-      try {
-        const plan = (await tableOf<Plan>('plans').get(planId)) ?? null
-        if (!plan || !plan.enabled) return
-        const error = planScheduleError(plan)
-        if (error) {
-          await tableOf<Plan>('plans').put(planId, { ...plan, lastError: error, updatedAt: nowIso() })
-          return
-        }
-        if (Date.now() + 2_000 < targetAtMs) {
-          schedulePlan(plan)
-          return
-        }
-        try {
-          const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
-          if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}`)
-          let lastRunId: string | null = null
-          if (suite.kind === 'web') {
-            if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
-            if (!plan.environmentId) throw new HttpError(422, 'Web 套件计划需要绑定测试环境')
-            const webResults = await runSuiteWebScriptsShared(suite.webScriptIds, plan.environmentId, undefined, undefined, suite.projectId)
-            lastRunId = webResults.at(-1)?.runId ?? null
-          } else {
-            if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
-            const results = await runSuiteScenariosShared(suite.scenarioIds, plan.environmentId as string, undefined, undefined, suite.projectId)
-            lastRunId = results.at(-1)?.runId ?? null
-          }
-          await tableOf<Plan>('plans').put(planId, {
-            ...plan,
-            lastRunId,
-            lastRunAt: nowIso(),
-            lastError: null,
-            updatedAt: nowIso(),
-          })
-        } catch (tickError) {
-          await tableOf<Plan>('plans').put(planId, {
-            ...plan,
-            lastRunAt: nowIso(),
-            lastError: errorText(tickError),
-            updatedAt: nowIso(),
-          })
-        }
-        const fresh = (await tableOf<Plan>('plans').get(planId)) ?? null
-        if (fresh) schedulePlan(fresh)
-      } catch (outerError) {
-        console.warn('[testpilot] tickPlan 调度异常:', errorText(outerError))
-      }
-    }
-
-    const startScheduler = async (): Promise<void> => {
-      schedulerInfo = () => ({ scheduledTimers: planTimers.size + perfPlanTimers.size })
-      if (!domain) return
-      for (const plan of await collect(tableOf<Plan>('plans'))) {
-        if (plan.enabled) schedulePlan(plan)
-      }
-      for (const plan of await collect(tableOf<PerfPlan>('perfplans'))) {
-        if (plan.enabled) schedulePerfPlan(plan)
-      }
-    }
-
-    /* ---------------- 压测计划调度（v1.13）：cron 到点执行压测场景 ---------------- */
-
-    const perfPlanTimers = new Map<string, ReturnType<typeof setTimeout>>()
-
-    const perfPlanScheduleError = (plan: PerfPlan): string | null => {
-      if (!plan.enabled) return null
-      if (!plan.scenarioId) return '尚未绑定压测场景'
-      try {
-        cronNext(plan.cron)
-        return null
-      } catch (error) {
-        return errorText(error)
-      }
-    }
-
-    const perfPlanNextRunAt = (plan: PerfPlan): Date | null => {
-      if (!plan.enabled) return null
-      if (perfPlanScheduleError(plan)) return null
-      try {
-        return cronNext(plan.cron)
-      } catch {
-        return null
-      }
-    }
-
-    const clearPerfPlanTimer = (planId: string): void => {
-      const timer = perfPlanTimers.get(planId)
-      if (timer) {
-        clearTimeout(timer)
-        perfPlanTimers.delete(planId)
-      }
-    }
-
-    const schedulePerfPlan = (plan: PerfPlan): void => {
-      clearPerfPlanTimer(plan.id)
-      const nextAt = perfPlanNextRunAt(plan)
-      if (!nextAt) return
-      const targetAtMs = nextAt.getTime()
-      const delay = Math.max(1_000, Math.min(targetAtMs - Date.now(), MAX_PLAN_TIMER_DELAY))
-      const timer = setTimeout(() => {
-        void tickPerfPlan(plan.id, targetAtMs)
-      }, delay)
-      timer.unref?.()
-      perfPlanTimers.set(plan.id, timer)
-    }
-
-    const tickPerfPlan = async (planId: string, targetAtMs: number): Promise<void> => {
-      perfPlanTimers.delete(planId)
-      try {
-        const plan = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
-        if (!plan || !plan.enabled) return
-        const error = perfPlanScheduleError(plan)
-        if (error) {
-          await tableOf<PerfPlan>('perfplans').put(planId, { ...plan, lastError: error, updatedAt: nowIso() })
-          return
-        }
-        if (Date.now() + 2_000 < targetAtMs) {
-          schedulePerfPlan(plan)
-          return
-        }
-        try {
-          const scenario = (await tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null
-          if (!scenario) throw new HttpError(422, `压测场景不存在：${plan.scenarioId}`)
-          if (scenario.status === 'draft') throw new HttpError(422, `压测场景 ${scenario.id} 为草稿，确认后才能执行计划`)
-          const executed = await runPerfScenarioShared(scenario, plan.projectId || DEFAULT_PROJECT_ID)
-          await tableOf<PerfPlan>('perfplans').put(planId, {
-            ...plan,
-            lastRunId: executed.run.id,
-            lastRunAt: nowIso(),
-            lastError: null,
-            updatedAt: nowIso(),
-          })
-        } catch (tickError) {
-          await tableOf<PerfPlan>('perfplans').put(planId, {
-            ...plan,
-            lastRunAt: nowIso(),
-            lastError: errorText(tickError),
-            updatedAt: nowIso(),
-          })
-        }
-        const fresh = (await tableOf<PerfPlan>('perfplans').get(planId)) ?? null
-        if (fresh) schedulePerfPlan(fresh)
-      } catch (outerError) {
-        console.warn('[testpilot] tickPerfPlan 调度异常:', errorText(outerError))
-      }
-    }
+  const {
+    planScheduleError,
+    planNextRunAt,
+    clearPlanTimer,
+    schedulePlan,
+    perfPlanScheduleError,
+    perfPlanNextRunAt,
+    clearPerfPlanTimer,
+    schedulePerfPlan,
+    startScheduler,
+    clearAllTimers,
+    getSchedulerInfo,
+  } = createSchedulers({
+    getDomain: () => domain,
+    tableOf,
+    runSuiteScenariosShared,
+    runSuiteWebScriptsShared,
+    runPerfScenarioShared,
+  })
 
   if (ctx.tools) {
     try {
@@ -1293,9 +812,6 @@ export function apply(ctx: {
       toolError = toErrorMessage(error)
     }
   }
-
-  /** 后台运行中的取消控制器：runId -> controller */
-  const activeRuns = new Map<string, AbortController>()
 
   const ready = (async () => {
     try {
@@ -1344,8 +860,7 @@ export function apply(ctx: {
   ctx.effect(() => () => {
     for (const controller of activeRuns.values()) controller.abort()
     activeRuns.clear()
-    for (const planId of [...planTimers.keys()]) clearPlanTimer(planId)
-    for (const planId of [...perfPlanTimers.keys()]) clearPerfPlanTimer(planId)
+    clearAllTimers()
     clearAllRunEventChannels()
     disposeTools?.()
     void domain?.close?.()
@@ -1711,7 +1226,7 @@ export function apply(ctx: {
         tools: { count: toolNames.length, names: toolNames, error: toolError },
         preset: presetState,
         activeRuns: activeRuns.size,
-        scheduler: schedulerInfo(),
+        scheduler: getSchedulerInfo(),
         limits: { maxActiveRuns: MAX_ACTIVE_RUNS },
       })
       return
@@ -1813,7 +1328,7 @@ export function apply(ctx: {
 
     if (path === '/tp/api/maintenance/consistency') {
       if (method === 'GET') {
-        send(res, 200, { ok: true, last: lastConsistencyReport })
+        send(res, 200, { ok: true, last: getLastConsistencyReport() })
         return
       }
       if (method === 'POST') {

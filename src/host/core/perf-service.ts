@@ -1,0 +1,226 @@
+/** 性能测试变量注入、请求校验与共享执行服务（#113 / v1.13）。 */
+
+import type { Environment, PerfBaseline, PerfDataset, PerfResult, PerfScenario, Run } from '../../shared/entities.js'
+import { runPerf } from '../perf.js'
+import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
+import { artifactsRoot, writeRunLog } from '../web.js'
+import { DEFAULT_PROJECT_ID, HttpError, nowIso } from './http.js'
+import { emitRunEvent } from './run-events.js'
+import { createScopedDomain, nextEntityId, type Domain, type KvTable } from './storage.js'
+
+const PERF_HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
+const PERF_PLACEHOLDER_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/
+
+/** 用环境变量替换 {{name}}；未定义的占位符原样保留（可能由压测数据集在引擎层替换）。 */
+export const applyEnvironmentVariables = (template: string, variables: Record<string, string>): string =>
+  template.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g, (raw, name: string) =>
+    variables[name] === undefined ? raw : variables[name],
+  )
+
+/** 收集文本里仍未解析的占位符名称（去重，保持出现顺序）。 */
+export const collectUnresolvedPlaceholders = (texts: string[]): string[] => {
+  const names = new Set<string>()
+  for (const text of texts) {
+    for (const match of text.matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g)) names.add(match[1] as string)
+  }
+  return [...names]
+}
+
+/** 校验请求头（#113）：数量/名称/长度/换行；敏感头默认要求引用变量占位符，避免明文保存。 */
+export const validatePerfHeaders = (
+  headers: Record<string, string>,
+  options: { requirePlaceholderForSensitive?: boolean } = {},
+): void => {
+  const entries = Object.entries(headers)
+  if (entries.length > 30) throw new HttpError(422, '自定义请求头最多 30 个')
+  for (const [name, value] of entries) {
+    const key = name.trim()
+    if (!key) throw new HttpError(422, '请求头名称不能为空')
+    if (key.length > 100) throw new HttpError(422, '请求头名称不能超过 100 个字符')
+    if (!PERF_HEADER_NAME_RE.test(key)) throw new HttpError(422, `请求头名称不合法：${key}`)
+    if (value.length > 2000) throw new HttpError(422, `请求头 ${key} 的值不能超过 2000 个字符`)
+    if (/[\r\n]/.test(value)) throw new HttpError(422, `请求头 ${key} 的值不能包含换行符`)
+    if (options.requirePlaceholderForSensitive !== false && SENSITIVE_HEADERS.has(key.toLowerCase()) && !PERF_PLACEHOLDER_RE.test(value)) {
+      throw new HttpError(422, `敏感请求头 ${key} 需用变量占位符（如 {{token}}）引用环境变量，避免明文保存`)
+    }
+  }
+}
+
+/** 校验请求体（#113）：GET/HEAD 不允许带体；声明 JSON 时体必须是合法 JSON（占位符按 null 预校验）。 */
+export const validatePerfBody = (httpMethod: string, body: string | null, headers: Record<string, string>): void => {
+  if (!body || body.trim() === '') return
+  if (httpMethod === 'GET' || httpMethod === 'HEAD') throw new HttpError(422, `${httpMethod} 请求不能携带请求体`)
+  if (body.length > 200_000) throw new HttpError(422, '请求体不能超过 200000 个字符')
+  const contentType = (Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? '').toLowerCase()
+  if (!contentType.includes('json')) return
+  try {
+    JSON.parse(body.replace(/\{\{\s*[A-Za-z_][A-Za-z0-9_]{0,40}\s*\}\}/g, 'null'))
+  } catch {
+    throw new HttpError(422, '请求体不是合法 JSON')
+  }
+}
+
+export interface PerfServiceDeps {
+  getDomain: () => Domain | null
+  tableOf: <T>(name: string) => KvTable<T>
+  resolveEnvironment: (env: Environment) => Promise<Environment>
+  resolveArtifactPaths: (workspaceId: string) => Promise<{ root: string }>
+}
+
+export function createPerfService(deps: PerfServiceDeps) {
+  /** 场景绑定的变量注入环境必须存在（#113）。 */
+  const assertPerfEnvironment = async (environmentId: string | null | undefined): Promise<void> => {
+    if (!environmentId) return
+    const env = (await deps.tableOf<Environment>('environments').get(environmentId)) ?? null
+    if (!env) throw new HttpError(422, `变量注入环境不存在：${environmentId}`)
+  }
+
+  /**
+   * 执行一个压测场景并落 RUN 记录：手动压测路由与压测计划调度共用同一实现。
+   * 场景绑定数据集时按行轮换替换 {{变量}}；每一行拼出的 URL 都会先做回环/白名单校验。
+   */
+  const runPerfScenarioShared = async (
+    scenario: PerfScenario,
+    workspaceId: string = DEFAULT_PROJECT_ID,
+    signal?: AbortSignal,
+    existingRunId?: string,
+  ): Promise<{ run: Run; result: PerfResult }> => {
+    const domain = deps.getDomain()
+    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪')
+    const scoped = createScopedDomain(domain, workspaceId)
+    let rows: Array<Record<string, string>> = []
+    if (scenario.datasetId) {
+      const dataset = (await scoped.table<PerfDataset>('perfdatasets').get(scenario.datasetId)) ?? null
+      if (!dataset) throw new HttpError(404, `压测数据集不存在：${scenario.datasetId}`)
+      rows = dataset.rows
+    }
+    const secrets: string[] = []
+    let variables: Record<string, string> = {}
+    if (scenario.environmentId) {
+      const stored = (await scoped.table<Environment>('environments').get(scenario.environmentId)) ?? null
+      if (!stored) throw new HttpError(404, `压测场景绑定的环境不存在：${scenario.environmentId}`)
+      const env = await deps.resolveEnvironment(stored)
+      variables = Object.fromEntries(env.variables.map((item) => [item.key, item.value]))
+      for (const item of env.variables) if (item.secret && item.value) secrets.push(item.value)
+    }
+    const url = applyEnvironmentVariables(scenario.url, variables)
+    const headers: Record<string, string> = {}
+    for (const [key, value] of Object.entries(scenario.headers)) headers[key] = applyEnvironmentVariables(value, variables)
+    const body = scenario.body ? applyEnvironmentVariables(scenario.body, variables) : null
+    validatePerfHeaders(headers, { requirePlaceholderForSensitive: false })
+    validatePerfBody(scenario.method, body, headers)
+    if (rows.length === 0) {
+      const unresolved = collectUnresolvedPlaceholders([url, ...Object.values(headers), body ?? ''])
+      if (unresolved.length > 0) {
+        throw new HttpError(422, `变量未解析：${unresolved.join('、')}；请为场景绑定环境并补充变量，或绑定压测数据集提供取值`)
+      }
+    }
+    const startedAt = nowIso()
+    let outcome: { perf: PerfResult; canceled?: boolean }
+    try {
+      outcome = await runPerf(
+        {
+          method: scenario.method,
+          url,
+          headers,
+          body,
+          vus: scenario.vus,
+          durationSec: scenario.durationSec,
+          rows,
+        },
+        signal,
+        existingRunId
+          ? (partial, elapsedMs) => {
+              emitRunEvent(existingRunId, { type: 'perf', runId: existingRunId, perf: partial, elapsedMs, at: nowIso() })
+            }
+          : undefined,
+      )
+    } catch (error) {
+      throw new HttpError(422, error instanceof Error ? error.message : '压测执行失败')
+    }
+    const perf: PerfResult = { ...outcome.perf, injectedHeaders: Object.keys(headers) }
+    const redactedPerfErrors: Record<string, number> = {}
+    for (const [key, count] of Object.entries(perf.errors)) redactedPerfErrors[redactText(key, secrets) ?? key] = count
+    perf.errors = redactedPerfErrors
+    perf.scenarioId = scenario.id
+    const finishedAt = nowIso()
+    const runId = existingRunId ?? (await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run'))
+    const artifactRoot = await deps
+      .resolveArtifactPaths(workspaceId)
+      .then((paths) => paths.root)
+      .catch(() => artifactsRoot())
+    const { comparePerfMetrics, evaluatePerfSla, resolveEffectiveSla } = await import('../../shared/perf-sla.js')
+    const baselinesTable = deps.tableOf<PerfBaseline>('perfbaselines')
+    let activeBaseline: PerfBaseline | undefined
+    for await (const [, b] of baselinesTable.entries()) {
+      if (b.scenarioId === scenario.id && (b.environmentId ?? null) === (scenario.environmentId ?? null)) {
+        activeBaseline = b
+        break
+      }
+    }
+    const baseRun = activeBaseline ? await deps.tableOf<Run>('runs').get(activeBaseline.runId) : undefined
+    const effSla = resolveEffectiveSla(scenario.sla)
+    const baselineDiff =
+      baseRun?.perf ? comparePerfMetrics(perf, baseRun.perf, effSla.degradeThresholdPct, false) : null
+    const slaViolations = evaluatePerfSla(perf, scenario.sla, baselineDiff)
+    const status: Run['status'] = outcome.canceled
+      ? 'canceled'
+      : perf.total === 0
+        ? 'error'
+        : slaViolations.length > 0
+          ? 'failed'
+          : scenario.sla
+            ? 'passed'
+            : perf.failed === 0
+              ? 'passed'
+              : 'failed'
+    const run: Run = {
+      id: runId,
+      projectId: workspaceId,
+      kind: 'perf',
+      artifactsDir: artifactRoot,
+      interfaceId: null,
+      environmentId: scenario.environmentId,
+      dataRow: null,
+      request: {
+        method: scenario.method,
+        url: redactText(url, secrets) ?? url,
+        headers: redactHeaders(headers, secrets),
+        body: redactText(body, secrets),
+      },
+      response: null,
+      assertions: [],
+      extracted: {},
+      steps: [],
+      artifacts: [],
+      defectId: null,
+      analysis: null,
+      perf,
+      status,
+      error: outcome.canceled
+        ? '压测已取消'
+        : perf.total === 0
+          ? '压测未发出任何请求'
+          : slaViolations.length > 0
+            ? slaViolations.join('；')
+            : null,
+      startedAt,
+      finishedAt,
+      createdAt: startedAt,
+      updatedAt: finishedAt,
+      createdBy: 'human',
+    }
+    await scoped.table<Run>('runs').put(runId, run)
+    try {
+      await writeRunLog(artifactRoot, runId, run)
+    } catch {
+      /* 产物目录不可写时保持运行结果可用 */
+    }
+    return { run, result: perf }
+  }
+
+  return {
+    assertPerfEnvironment,
+    runPerfScenarioShared,
+  }
+}
