@@ -1,0 +1,354 @@
+/** Web 自动化：业务流程片段与测试套件页面。 */
+import type React from "react"
+import type { ClientKit } from "../../kit.js"
+import { copyText } from "../../ui/clipboard.js"
+import { toErrorMessage } from "../../../shared/utils.js"
+import type { SuiteItem, WebFlowItem, WebScript } from "./types.js"
+
+export function createWebFlowsSuitesSection(kit: ClientKit) {
+  const {
+    h,
+    useState,
+    call,
+    useLoad,
+    confirmDialog,
+    nowText,
+    Select,
+    InfoTip,
+    ErrorBanner,
+    Drawer,
+    Empty,
+    Field,
+  } = kit
+
+  function WebFlowsPage(): JSX.Element {
+    const list = useLoad<{ items: WebFlowItem[] }>(() => call('/tp/api/weflows'), [])
+    const [open, setOpen] = useState(false)
+    const [name, setName] = useState('')
+    const [description, setDescription] = useState('')
+    const [content, setContent] = useState('')
+    const [message, setMessage] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [busy, setBusy] = useState(false)
+    const [editingId, setEditingId] = useState<string | null>(null)
+    const [editContent, setEditContent] = useState('')
+    const items = list.data?.items ?? []
+
+    function startCreate(): void {
+      setOpen(true)
+      setEditingId(null)
+      setName('')
+      setDescription('')
+      setContent('')
+      setMessage(null)
+      setError(null)
+    }
+
+    function startEdit(flow: WebFlowItem): void {
+      setOpen(true)
+      setEditingId(flow.id)
+      setName(flow.name)
+      setDescription(flow.description)
+      setContent(flow.content)
+      setEditContent(flow.content)
+      setMessage(null)
+      setError(null)
+    }
+
+    async function save(event: React.FormEvent): Promise<void> {
+      event.preventDefault()
+      setBusy(true)
+      setError(null)
+      setMessage(null)
+      try {
+        if (editingId) {
+          await call(`/tp/api/weflows/${editingId}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name, description, content }),
+          })
+          setMessage(`公共流程 ${editingId} 已更新`)
+        } else {
+          const data = await call('/tp/api/weflows', {
+            method: 'POST',
+            body: JSON.stringify({ name, description, content }),
+          })
+          setMessage(`公共流程已创建：${(data as { item?: { id?: string } }).item?.id ?? ''}`)
+        }
+        setOpen(false)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    async function remove(flow: WebFlowItem): Promise<void> {
+      if (!(await confirmDialog(`删除公共流程「${flow.name}」？`, { title: '删除公共流程' }))) return
+      try {
+        await call(`/tp/api/weflows/${flow.id}`, { method: 'DELETE' })
+        setMessage(`公共流程「${flow.name}」已删除`)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
+
+    async function copy(flow: WebFlowItem): Promise<void> {
+      if (await copyText(flow.content)) {
+        setMessage(`已复制「${flow.name}」的内容，可粘贴到自动化用例脚本中`)
+      } else {
+        setMessage('复制失败，请打开编辑后手动复制内容')
+      }
+    }
+
+    return h(
+      'div',
+      { className: 'tp-stack' },
+      h(ErrorBanner, { error: list.error ?? error }),
+      h(
+        'div',
+        { className: 'tp-panel' },
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '公共流程与状态'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建公共流程'),
+        ),
+        h('p', { className: 'tp-hint' }, '登记可复用的登录 / 准备数据 / 清理步骤。', h(InfoTip, { text: '用于沉淀公共流程片段并一键复制，执行时由用例脚本直接引用步骤内容。' })),
+        items.length === 0
+          ? h(Empty, { text: '还没有公共流程。把常用的登录/准备数据步骤沉淀到这里，避免每个脚本重复编写。' })
+          : h(
+              'div',
+              { style: { overflowX: 'auto' } },
+              h(
+                'table',
+                { className: 'tp-table' },
+                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                h(
+                  'tbody',
+                  null,
+                  items.map((flow) =>
+                    h(
+                      'tr',
+                      { key: flow.id },
+                      h('td', { className: 'tp-mono' }, flow.id),
+                      h('td', null, flow.name),
+                      h('td', { className: 'tp-hint' }, flow.description || '—'),
+                      h('td', null, String(flow.content.length)),
+                      h('td', { className: 'tp-hint' }, nowText(flow.meta.updatedAt)),
+                      h(
+                        'td',
+                        null,
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => startEdit(flow) }, '编辑'),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copy(flow) } }, '复制'),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void remove(flow) } }, '删除'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        message ? h('div', { className: 'tp-hint' }, message) : null,
+      ),
+      open
+        ? h(
+            'form',
+            { className: 'tp-panel', onSubmit: (event: React.FormEvent) => { void save(event) } },
+            h('div', { className: 'tp-panel-head' }, h('h3', null, editingId ? `编辑 ${editingId}` : '新建公共流程')),
+            h(Field, { label: '名称' }, h('input', { className: 'tp-input', value: name, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value), placeholder: '例如 登录准备数据', required: true })),
+            h(Field, { label: '说明（可选）' }, h('input', { className: 'tp-input', value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value) })),
+            h(Field, { label: '步骤内容' }, h('textarea', { style: { minHeight: 200 }, value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '1. 打开 /login\n2. 输入 demo / demo123\n3. 等待跳转到 /', required: true })),
+            h(
+              'div',
+              { className: 'tp-form-actions' },
+              h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
+              h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+            ),
+            editingId && editContent !== content ? h('div', { className: 'tp-hint' }, '内容已修改') : null,
+          )
+        : null,
+    )
+  }
+
+  /* ---------- Web 自动化（v1.2.3）：测试套件（脚本批量执行） ---------- */
+
+  function WebSuitesPage(): JSX.Element {
+    const list = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=web'), [])
+    const scripts = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts'), [])
+    const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/environments'), [])
+    const [open, setOpen] = useState(false)
+    const [editingId, setEditingId] = useState<string | null>(null)
+    const [name, setName] = useState('')
+    const [description, setDescription] = useState('')
+    const [selected, setSelected] = useState<string[]>([])
+    const [runEnv, setRunEnv] = useState('')
+    const [message, setMessage] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [busy, setBusy] = useState(false)
+    const items = list.data?.items ?? []
+    const scriptItems = scripts.data?.items ?? []
+    const envItems = environments.data?.items ?? []
+    const toggleScript = (id: string): void => {
+      setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
+    }
+    const closeForm = (): void => {
+      setOpen(false)
+      setEditingId(null)
+      setName('')
+      setDescription('')
+      setSelected([])
+    }
+    const startCreate = (): void => {
+      setEditingId(null)
+      setName('')
+      setDescription('')
+      setSelected([])
+      setError(null)
+      setOpen(true)
+    }
+    const startEdit = (item: SuiteItem): void => {
+      setEditingId(item.id)
+      setName(item.name)
+      setDescription(item.description)
+      setSelected(item.webScriptIds)
+      setError(null)
+      setMessage(null)
+      setOpen(true)
+    }
+    const submit = async (event: React.FormEvent): Promise<void> => {
+      event.preventDefault()
+      if (name.trim().length === 0) {
+        setError('请填写套件名称')
+        return
+      }
+      setBusy(true)
+      setError(null)
+      try {
+        if (editingId) {
+          await call(`/tp/api/suites/${editingId}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name: name.trim(), description: description.trim(), webScriptIds: selected }),
+          })
+          setMessage(`测试套件 ${editingId} 已更新`)
+        } else {
+          await call('/tp/api/suites', {
+            method: 'POST',
+            body: JSON.stringify({ name: name.trim(), description: description.trim(), kind: 'web', webScriptIds: selected }),
+          })
+          setMessage('测试套件已创建')
+        }
+        closeForm()
+        await list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+    const removeSuite = async (item: SuiteItem): Promise<void> => {
+      if (!(await confirmDialog(`删除测试套件「${item.name}」？`, { title: '删除测试套件' }))) return
+      setBusy(true)
+      setError(null)
+      try {
+        await call(`/tp/api/suites/${item.id}`, { method: 'DELETE' })
+        setMessage(`测试套件 ${item.id} 已删除`)
+        await list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+    const runSuite = async (item: SuiteItem): Promise<void> => {
+      const environmentId = runEnv || envItems[0]?.id || ''
+      if (!environmentId) {
+        setError('先在「环境配置」创建一个环境再执行套件')
+        return
+      }
+      setBusy(true)
+      setError(null)
+      setMessage(null)
+      try {
+        const res: { results: Array<{ scriptId: string; runId: string; status: string }> } = await call(`/tp/api/suites/${item.id}/run`, {
+          method: 'POST',
+          body: JSON.stringify({ environmentId }),
+        })
+        setMessage(`已执行 ${res.results.length} 个 Web 用例：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`)
+        await list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+    return h(
+      'div',
+      { className: 'tp-stack' },
+      h(ErrorBanner, { error: list.error ?? scripts.error ?? error }),
+      h(
+        'div',
+        { className: 'tp-toolbar' },
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${items.length}）`), h('span', { className: 'tp-hint' }, '把多个 Web 自动化用例组合起来按顺序批量执行；每个用例落一条运行记录')),
+        h(
+          'div',
+          { className: 'tp-toolbar-actions' },
+          h(Select, { className: 'tp-select', value: runEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value), 'aria-label': '批量执行环境' },
+            h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
+            ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
+          ),
+          h('button', { className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建套件'),
+        ),
+      ),
+      message ? h('div', { className: 'tp-success' }, message) : null,
+      items.length === 0
+        ? h(Empty, { text: '还没有 Web 测试套件。新建套件并选择要批量执行的用例。' })
+        : h(
+            'table',
+            { className: 'tp-table' },
+            h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '用例数'), h('th', null, '用例'), h('th', null, '更新时间'), h('th', null, '操作'))),
+            h('tbody', null,
+              items.map((item) => h('tr', { key: item.id },
+                h('td', { className: 'tp-mono' }, item.id),
+                h('td', null, item.name),
+                h('td', { className: 'tp-mono' }, item.webScriptIds.length),
+                h('td', { className: 'tp-mono' }, item.webScriptIds.join('、') || '—'),
+                h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
+                h('td', { className: 'tp-nowrap' },
+                  h('div', { className: 'tp-table-actions', style: { flexWrap: 'nowrap' } },
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { void runSuite(item) }, disabled: busy }, '批量执行'),
+                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => startEdit(item) }, '编辑'),
+                    h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeSuite(item) }, disabled: busy }, '删除'),
+                  ),
+                ),
+              )),
+            ),
+          ),
+      open
+        ? h(
+            Drawer,
+            { title: editingId ? `编辑 ${editingId}` : '新建 Web 测试套件', onClose: closeForm },
+            h(
+              'form',
+              { onSubmit: submit },
+              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
+              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), className: 'tp-textarea', rows: 3 })),
+              h(Field, { label: '选择用例（按顺序执行）' },
+                scriptItems.length === 0
+                  ? h('p', { className: 'tp-hint' }, '还没有 Web 自动化用例，请先到「自动化用例」新建。')
+                  : h('div', { className: 'tp-check-list' },
+                      scriptItems.map((script) => h('label', { key: script.id, className: 'tp-check-item' },
+                        h('input', { type: 'checkbox', checked: selected.includes(script.id), onChange: () => toggleScript(script.id) }),
+                        h('span', null, `${script.id} · ${script.name}`),
+                      )),
+                    ),
+              ),
+              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editingId ? '保存修改' : '保存')),
+            ),
+          )
+        : null,
+    )
+  }
+
+  return { WebFlowsPage, WebSuitesPage }
+}

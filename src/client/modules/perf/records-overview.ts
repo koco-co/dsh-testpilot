@@ -1,0 +1,507 @@
+/** 性能测试：压测记录与模块概览页面。 */
+import type React from "react"
+import type { ClientKit } from "../../kit.js"
+import { isDefectModuleVisible } from "../../workbench-config.js"
+import { toErrorMessage } from "../../../shared/utils.js"
+import { formatLatency, type EnvItem, type PerfDatasetItem, type PerfPlanItem, type PerfResultData, type PerfScenarioItem, type RunRecord } from "./types.js"
+import type { PerfCollectorItem, PerfPanelItem } from "./collectors.js"
+
+export function createPerfRecordsOverviewSection(
+  kit: ClientKit,
+  shared: {
+    PerfRunBadge: (props: { status: string }) => JSX.Element
+    PerfResultPanel: (props: { result: PerfResultData; runId?: string; title?: string }) => JSX.Element
+    PerfSparkline: (props: { collectorId: string; panel: PerfPanelItem }) => JSX.Element
+  },
+) {
+  const {
+    React,
+    h,
+    useState,
+    useEffect,
+    call,
+    useLoad,
+    useAutoRefresh,
+    requestPageAction,
+    navigateWorkbench,
+    startTestModeAiTask,
+    confirmDialog,
+    downloadFile,
+    nowText,
+    isRunActive,
+    Button,
+    Modal,
+    QuickStartGrid,
+    PageHead,
+    ErrorBanner,
+    Drawer,
+    DrawerSection,
+    Empty,
+    StatCard,
+    buildPerfAiTask,
+  } = kit
+  const { PerfRunBadge, PerfResultPanel, PerfSparkline } = shared
+
+  function PerfRecordsPage(): JSX.Element {
+    const list = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?limit=200'), [])
+    const runs = (list.data?.items ?? []).filter((run) => run.kind === 'perf')
+    const [openId, setOpenId] = useState<string | null>(null)
+    const opened = openId ? runs.find((run) => run.id === openId) ?? null : null
+    const exportOpened = (format: 'md' | 'json'): void => {
+      if (!opened?.perf) return
+      const perf = opened.perf as PerfResultData
+      if (format === 'json') {
+        downloadFile(`${opened.id}-perf.json`, JSON.stringify({ run: { id: opened.id, status: opened.status, request: opened.request }, perf }, null, 2), 'application/json')
+        return
+      }
+      const lines = [
+        `# 压测报告 ${opened.id}`,
+        '',
+        `- 目标：${opened.request.method} ${opened.request.url}`,
+        `- 状态：${opened.status}`,
+        `- 请求数：${perf.total}`,
+        `- TPS：${perf.tps ?? perf.rps}`,
+        `- P95：${perf.p95Ms}ms`,
+        `- P99：${perf.p99Ms ?? perf.p95Ms}ms`,
+        `- 错误率：${((perf.errorRate ?? 0) * 100).toFixed(2)}%`,
+      ]
+      downloadFile(`${opened.id}-perf.md`, lines.join('\n'), 'text/markdown;charset=utf-8')
+    }
+    const analyzeOpened = async (): Promise<void> => {
+      if (!opened?.perf) return
+      const perf = opened.perf as PerfResultData
+      try {
+        await startTestModeAiTask({
+          title: `请分析压测记录 ${opened.id} 的结果并给出下一轮压测建议：`,
+          skill: 'perf-analysis',
+          instruction: '请依据 `perf-analysis` 技能分析该次压测：1. 调用 `get_run` 读取完整压测结果；2. 诊断瓶颈并给出 SLA 阈值与负载梯度建议；3. 标注证据不足的部分。',
+          context: [
+            `- 运行：${opened.id}（${opened.status}）`,
+            `- 目标：${opened.request.method} ${opened.request.url}`,
+            `- 请求数 ${perf.total}，TPS ${perf.tps ?? perf.rps}，P95 ${perf.p95Ms}ms，P99 ${perf.p99Ms ?? perf.p95Ms}ms，错误率 ${((perf.errorRate ?? 0) * 100).toFixed(2)}%`,
+          ].join('\n'),
+        })
+        setDeleteMessage('已打开测试模式新会话并预填压测报告分析上下文')
+      } catch (cause) {
+        setDeleteError(toErrorMessage(cause))
+      }
+    }
+    const [refreshing, setRefreshing] = useState(false)
+    const [selectedIds, setSelectedIds] = useState<string[]>([])
+    const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null)
+    const [deleteArtifacts, setDeleteArtifacts] = useState(false)
+    const [deleteBusy, setDeleteBusy] = useState(false)
+    const [deleteError, setDeleteError] = useState<string | null>(null)
+    const [deleteMessage, setDeleteMessage] = useState<string | null>(null)
+    const [compareRunId, setCompareRunId] = useState<string | null>(null)
+    const [compareData, setCompareData] = useState<any>(null)
+    const [compareError, setCompareError] = useState<string | null>(null)
+    const setAsBaseline = async (run: { id: string; perf?: PerfResultData | null }): Promise<void> => {
+      const scenarioId = run.perf?.scenarioId
+      if (!scenarioId) return
+      const ok = await confirmDialog(`将 ${run.id} 设为场景 ${scenarioId} 的性能基线？若当前环境已有基线将被替换。`, { title: '设为性能基线', confirmLabel: '设为基线' })
+      if (!ok) return
+      await call(`/tp/api/perf/scenarios/${encodeURIComponent(scenarioId)}/baseline`, {
+        method: 'POST',
+        body: JSON.stringify({ runId: run.id }),
+      })
+      setDeleteMessage(`已将 ${run.id} 设为 ${scenarioId} 的基线`)
+    }
+    const openCompare = async (runId: string): Promise<void> => {
+      setCompareRunId(runId)
+      setCompareData(null)
+      setCompareError(null)
+      try {
+        const res = await call(`/tp/api/perf/runs/${encodeURIComponent(runId)}/compare`)
+        setCompareData(res)
+      } catch (err) {
+        setCompareError(toErrorMessage(err))
+      }
+    }
+    useEffect(() => {
+      if (!deleteMessage) return undefined
+      const timer = window.setTimeout(() => setDeleteMessage(null), 6000)
+      return () => window.clearTimeout(timer)
+    }, [deleteMessage])
+    const deletableIds = runs.filter((run) => !isRunActive(run.status)).map((run) => run.id)
+    const deletableSet = new Set(deletableIds)
+    const validSelectedIds = selectedIds.filter((id) => deletableSet.has(id))
+    const allSelected = deletableIds.length > 0 && deletableIds.every((id) => validSelectedIds.includes(id))
+    const toggleRowSelect = (id: string, checked: boolean): void => {
+      setSelectedIds((prev) => (checked ? Array.from(new Set([...prev, id])) : prev.filter((item) => item !== id)))
+    }
+    const toggleAllSelect = (): void => {
+      setSelectedIds(allSelected ? [] : deletableIds)
+    }
+    const openDeleteConfirm = (ids: string[]): void => {
+      if (ids.length === 0) return
+      setDeleteError(null)
+      setDeleteArtifacts(false)
+      setDeleteTargetIds(ids)
+    }
+    const confirmDelete = async (): Promise<void> => {
+      if (!deleteTargetIds || deleteTargetIds.length === 0) return
+      setDeleteBusy(true)
+      setDeleteError(null)
+      try {
+        if (deleteTargetIds.length === 1) {
+          const id = deleteTargetIds[0]
+          const data = await call(`/tp/api/runs/${encodeURIComponent(id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`, { method: 'DELETE' })
+          setDeleteMessage(`已删除压测记录 ${id}${data.artifactsDeleted ? '（已同步清理产物目录）' : ''}`)
+          setSelectedIds((prev) => prev.filter((item) => item !== id))
+          if (openId === id) setOpenId(null)
+        } else {
+          const data = await call('/tp/api/runs/batch-delete', {
+            method: 'POST',
+            body: JSON.stringify({ ids: deleteTargetIds, deleteArtifacts }),
+          })
+          const deletedCount = Array.isArray(data.deletedIds) ? data.deletedIds.length : 0
+          const skippedCount = Array.isArray(data.skipped) ? data.skipped.length : 0
+          const cleaned = Number(data.artifactsDeletedCount ?? 0)
+          setDeleteMessage(
+            `已删除 ${deletedCount} 条压测记录${cleaned > 0 ? `（清理 ${cleaned} 个产物目录）` : ''}${skippedCount > 0 ? `，跳过 ${skippedCount} 条` : ''}`,
+          )
+          const deletedSet = new Set<string>(Array.isArray(data.deletedIds) ? data.deletedIds : [])
+          setSelectedIds((prev) => prev.filter((id) => !deletedSet.has(id)))
+          if (openId && deletedSet.has(openId)) setOpenId(null)
+        }
+        setDeleteTargetIds(null)
+        list.reload()
+      } catch (err) {
+        setDeleteError(toErrorMessage(err))
+      } finally {
+        setDeleteBusy(false)
+      }
+    }
+    const refresh = (): void => {
+      setRefreshing(true)
+      list.reload()
+      setTimeout(() => setRefreshing(false), 300)
+    }
+    return h(
+      'div',
+      { className: 'tp-stack' },
+      h(ErrorBanner, { error: list.error }),
+      h(PageHead, {
+        title: '压测记录',
+        subtitle: '每条执行记录都带完整压测报告（SLA 判定、分位延迟、逐秒吞吐），数据来自内置 HTTP 引擎。',
+        actions: h(Button, { size: 'sm', onClick: refresh, disabled: refreshing }, refreshing ? '刷新中…' : '刷新'),
+      }),
+      h(
+        'div',
+        { className: 'tp-panel' },
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '压测记录'),
+          h(
+            'div',
+            { className: 'tp-table-actions' },
+            h('span', { className: 'tp-hint' }, runs.length + ' 条'),
+            deletableIds.length > 0
+              ? h('button', { type: 'button', className: 'tp-btn', onClick: toggleAllSelect }, allSelected ? '取消全选' : '全选')
+              : null,
+            validSelectedIds.length > 0
+              ? h(
+                  'button',
+                  { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) },
+                  `批量删除（${validSelectedIds.length}）`,
+                )
+              : null,
+          ),
+        ),
+        deleteMessage ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, deleteMessage) : null,
+        list.loading
+          ? h(Empty, { text: '加载中…' })
+          : runs.length === 0
+            ? h(Empty, { text: '还没有压测记录。到「压测场景」页点「开始压测」。' })
+            : h(
+                'table',
+                { className: 'tp-table' },
+                h('thead', null, h('tr', null, h('th', null, '选择'), h('th', null, '执行对象'), h('th', null, '引擎'), h('th', null, '状态'), h('th', null, '请求数'), h('th', null, 'P95'), h('th', null, '开始时间'), h('th', null, '操作'))),
+                h('tbody', null, runs.map((run) => h('tr', { key: run.id },
+                  h(
+                    'td',
+                    null,
+                    h('input', {
+                      type: 'checkbox',
+                      'aria-label': `选择压测记录 ${run.id}`,
+                      disabled: isRunActive(run.status),
+                      checked: validSelectedIds.includes(run.id),
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(run.id, event.target.checked),
+                    }),
+                  ),
+                  h('td', null, h('div', null, h('div', null, run.request.method + ' ' + run.request.url), h('div', { className: 'tp-mono tp-hint' }, run.id))),
+                  h('td', null, '内置 HTTP'),
+                  h('td', null, h(PerfRunBadge, { status: run.status })),
+                  h('td', { className: 'tp-mono' }, run.perf ? String(run.perf.total) : '—'),
+                  h('td', { className: 'tp-mono' }, run.perf ? formatLatency(run.perf.p95Ms) : '—'),
+                  h('td', { className: 'tp-mono' }, nowText(run.startedAt)),
+                  h(
+                    'td',
+                    null,
+                    h(
+                      'div',
+                      { className: 'tp-table-actions' },
+                      h(Button, { size: 'sm', onClick: () => setOpenId(run.id) }, '查看报告'),
+                      run.perf?.scenarioId
+                        ? h(Button, { size: 'sm', onClick: () => { void setAsBaseline(run) } }, '设为基线')
+                        : null,
+                      run.perf?.scenarioId
+                        ? h(Button, { size: 'sm', onClick: () => { void openCompare(run.id) } }, '对比基线')
+                        : null,
+                      isRunActive(run.status)
+                        ? null
+                        : h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm([run.id]) }, '删除'),
+                    ),
+                  ),
+                ))),
+              ),
+      ),
+      deleteTargetIds
+        ? h(
+            Modal,
+            {
+              title: deleteTargetIds.length === 1 ? `删除压测记录 ${deleteTargetIds[0]}` : `批量删除 ${deleteTargetIds.length} 条压测记录`,
+              description: isDefectModuleVisible() ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。' : '删除后记录不可恢复。',
+              onClose: () => {
+                if (!deleteBusy) setDeleteTargetIds(null)
+              },
+              footer: h(
+                React.Fragment,
+                null,
+                h('button', { type: 'button', className: 'tp-btn', disabled: deleteBusy, onClick: () => setDeleteTargetIds(null) }, '取消'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: deleteBusy, onClick: confirmDelete }, deleteBusy ? '删除中…' : '确认删除'),
+              ),
+            },
+            h(ErrorBanner, { error: deleteError }),
+            deleteTargetIds.length > 1
+              ? h('div', { className: 'tp-hint' }, `待删除：${deleteTargetIds.slice(0, 6).join('、')}${deleteTargetIds.length > 6 ? ` 等 ${deleteTargetIds.length} 条` : ''}`)
+              : null,
+            h(
+              'label',
+              { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox',
+                checked: deleteArtifacts,
+                disabled: deleteBusy,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDeleteArtifacts(event.target.checked),
+              }),
+              h('span', null, '同步删除磁盘上的运行产物目录（默认仅删除记录，保留本地运行日志）'),
+            ),
+          )
+        : null,
+      compareRunId
+        ? h(
+            Drawer,
+            {
+              title: `基线对比 · ${compareRunId}`,
+              subtitle: '对比当前运行与场景基线的关键延迟、吞吐与错误率变化',
+              wide: true,
+              onClose: () => setCompareRunId(null),
+            },
+            compareError
+              ? h(ErrorBanner, { error: compareError })
+              : !compareData
+                ? h('div', { className: 'tp-hint' }, '加载对比数据中…')
+                : !compareData.hasBaseline
+                  ? h(Empty, { text: compareData.message || '尚未设置基线', hint: '先在压测记录中选一次运行点击「设为基线」。' })
+                  : h(
+                      'div',
+                      { className: 'tp-stack' },
+                      compareData.diff?.envMismatch ? h('div', { className: 'tp-error' }, '当前运行与基线环境不一致，结论仅供参考。') : null,
+                      h(
+                        DrawerSection,
+                        { title: `基线 ${compareData.baseline.id} vs 当前 ${compareData.current.id}` },
+                        h(
+                          'table',
+                          { className: 'tp-table' },
+                          h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, '基线'), h('th', null, '当前'), h('th', null, '变化'))),
+                          h(
+                            'tbody',
+                            null,
+                            h('tr', null, h('td', null, 'P95 延迟'), h('td', { className: 'tp-mono' }, formatLatency(compareData.baseline.perf.p95Ms)), h('td', { className: 'tp-mono' }, formatLatency(compareData.current.perf.p95Ms)), h('td', { className: 'tp-mono' }, `${compareData.diff.p95DeltaMs > 0 ? '+' : ''}${compareData.diff.p95DeltaMs} ms (${compareData.diff.p95DeltaPct > 0 ? '+' : ''}${compareData.diff.p95DeltaPct}%)`)),
+                            h('tr', null, h('td', null, 'TPS'), h('td', { className: 'tp-mono' }, (compareData.baseline.perf.tps ?? 0).toFixed(1)), h('td', { className: 'tp-mono' }, (compareData.current.perf.tps ?? 0).toFixed(1)), h('td', { className: 'tp-mono' }, `${compareData.diff.tpsDelta > 0 ? '+' : ''}${compareData.diff.tpsDelta}`)),
+                            h('tr', null, h('td', null, '错误率'), h('td', { className: 'tp-mono' }, `${(compareData.baseline.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'tp-mono' }, `${(compareData.current.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'tp-mono' }, `${compareData.diff.errorRateDelta > 0 ? '+' : ''}${(compareData.diff.errorRateDelta * 100).toFixed(2)}%`)),
+                          ),
+                        ),
+                      ),
+                    ),
+          )
+        : null,
+      opened
+        ? h(Drawer, {
+            title: '压测报告',
+            subtitle: opened.id + ' · ' + opened.request.method + ' ' + opened.request.url,
+            wide: true,
+            onClose: () => setOpenId(null),
+            headerExtra: h(React.Fragment, null,
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => exportOpened('md') }, '导出 MD'),
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => exportOpened('json') }, '导出 JSON'),
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 分析'),
+            ),
+          },
+            opened.perf
+              ? h(PerfResultPanel, { result: opened.perf as PerfResultData, runId: opened.id })
+              : h(Empty, { text: '这条运行没有压测数据（可能执行失败或运行记录来自旧版本）。' }),
+          )
+        : null,
+    )
+  }
+  function PerfOverviewPage(): JSX.Element {
+    const scenarios = useLoad<{ items: PerfScenarioItem[] }>(() => call('/tp/api/perf/scenarios'), [])
+    const runs = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?limit=200'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const datasets = useLoad<{ items: PerfDatasetItem[] }>(() => call('/tp/api/perf/datasets'), [])
+    const plans = useLoad<{ items: PerfPlanItem[] }>(() => call('/tp/api/perf/plans'), [])
+    const collectors = useLoad<{ items: PerfCollectorItem[] }>(() => call('/tp/api/perf/collectors'), [])
+    const [reportId, setReportId] = useState<string | null>(null)
+    const [aiBusy, setAiBusy] = useState(false)
+    const [aiError, setAiError] = useState<string | null>(null)
+    const [aiSessionId, setAiSessionId] = useState<string | null>(null)
+    const perfRuns = (runs.data?.items ?? []).filter((run) => run.kind === 'perf')
+    const activeRuns = perfRuns.filter((run) => isRunActive(run.status))
+    const last = perfRuns[0]
+    const opened = reportId ? perfRuns.find((run) => run.id === reportId) ?? null : null
+    useAutoRefresh(activeRuns.length > 0, () => runs.reload(), 3000)
+    const refresh = (): void => {
+      scenarios.reload()
+      runs.reload()
+      envs.reload()
+      datasets.reload()
+      plans.reload()
+      collectors.reload()
+    }
+    const launchAi = async (): Promise<void> => {
+      setAiBusy(true)
+      setAiError(null)
+      try {
+        const task = await buildPerfAiTask()
+        setAiSessionId(await startTestModeAiTask(task))
+      } catch (cause) {
+        setAiError(toErrorMessage(cause))
+      } finally {
+        setAiBusy(false)
+      }
+    }
+    return h(
+      'div',
+      { className: 'tp-stack' },
+      h(ErrorBanner, { error: aiError ?? scenarios.error ?? runs.error ?? envs.error ?? datasets.error ?? plans.error }),
+      h(PageHead, {
+        title: '快速开始',
+        subtitle: '快速创建压测场景、配置监控采集或发起性能瓶颈分析，并在下方查看压测概览。',
+        actions: [
+          h('button', { key: 'new', type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario'), title: '打开新建压测场景', 'aria-label': '打开新建压测场景', 'data-testid': 'perf-quick-new-scenario' }, '新建场景'),
+          h('button', { key: 'ai', type: 'button', className: 'tp-btn tp-btn-sm', disabled: aiBusy, onClick: () => { void launchAi() }, title: '新开测试模式会话并预填压测上下文，确认后分析性能瓶颈', 'aria-label': '使用 AI 分析压测瓶颈', 'data-testid': 'perf-quick-ai-analysis' }, aiBusy ? '准备中…' : 'AI 分析瓶颈'),
+          h('button', { key: 'datasets', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('perf', 'datasets'), 'aria-label': '打开压测数据集', 'data-testid': 'perf-quick-datasets' }, '压测数据集'),
+          h('button', { key: 'plans', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('perf', 'plans'), 'aria-label': '打开压测计划', 'data-testid': 'perf-quick-plans' }, '压测计划'),
+          h('button', { key: 'refresh', type: 'button', className: 'tp-btn tp-btn-sm', onClick: refresh, title: '重新拉取场景、数据集、计划、运行与环境', 'aria-label': '刷新压测概览' }, '刷新'),
+        ],
+      }),
+      aiSessionId ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并预填好压测上下文，确认或补充后即可发送分析。') : null,
+      h(QuickStartGrid, {
+        cards: [
+          { title: '配置压测环境与数据', tag: '准备阶段', desc: '复用测试环境地址并准备参数化数据集，支持绑定 Prometheus 监控采集。', cta: '去配置环境 →', onClick: () => navigateWorkbench('perf', 'environments') },
+          { title: '编排压测场景', tag: 'HTTP 压测', desc: '设置目标接口、并发用户数与持续时长，或进入测试模式生成压测方案。', cta: '新建压测场景 →', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario') },
+          { title: '发起压测与分析', tag: '瓶颈诊断', desc: '查看吞吐量、P95/P99 与错误率趋势，一键带入测试模式分析瓶颈。', cta: 'AI 分析瓶颈 →', disabled: aiBusy, onClick: () => { void launchAi() } },
+        ],
+      }),
+      h('h2', { className: 'tp-section-heading' }, '测试概览'),
+      h(
+        'div',
+        { className: 'tp-kpis tp-kpis-5' },
+        h(StatCard, { label: '压测环境', value: envs.data?.items.length ?? 0, hint: '复用接口测试环境' }),
+        h(StatCard, { label: '压测数据集', value: datasets.data?.items.length ?? 0, hint: '数据驱动压测的数据行集合' }),
+        h(StatCard, { label: '压测场景', value: scenarios.data?.items.length ?? 0, hint: '内置 HTTP 引擎场景' }),
+        h(StatCard, { label: '压测计划', value: plans.data?.items.length ?? 0, hint: '按 cron 定时执行场景' }),
+        h(StatCard, { label: '服务器数据采集', value: collectors.data?.items.length ?? 0, hint: 'Prometheus 兼容 HTTP 数据源' }),
+      ),
+      h(
+        'div',
+        { className: 'tp-chart-grid' },
+        h(
+          'div',
+          { className: 'tp-panel' },
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '当前执行'), h('span', { className: 'tp-hint' }, activeRuns.length + ' 个进行中')),
+          activeRuns.length === 0
+            ? h(Empty, { text: '当前没有排队或执行中的压测。' })
+            : h('div', { className: 'tp-stack', style: { padding: '12px 16px' } }, activeRuns.map((run) => h('div', { key: run.id, className: 'tp-kv' },
+                h('span', null, '内置 HTTP · ' + run.request.method + ' ' + run.request.url),
+                h('span', null, nowText(run.startedAt)),
+              ))),
+        ),
+        h(
+          'div',
+          { className: 'tp-panel' },
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '最近完成'), last ? h('span', { className: 'tp-hint' }, last.id) : null),
+          last && last.perf
+            ? h('div', { className: 'tp-stack', style: { padding: '12px 16px' } },
+                h('div', { className: 'tp-kv' }, h('span', null, '请求数'), h('span', { className: 'tp-mono' }, String(last.perf.total))),
+                h('div', { className: 'tp-kv' }, h('span', null, 'TPS'), h('span', { className: 'tp-mono' }, (last.perf.tps ?? last.perf.rps).toFixed(1))),
+                h('div', { className: 'tp-kv' }, h('span', null, 'P95'), h('span', { className: 'tp-mono' }, formatLatency(last.perf.p95Ms))),
+                h('div', { className: 'tp-kv' }, h('span', null, 'P99'), h('span', { className: 'tp-mono' }, formatLatency(last.perf.p99Ms ?? last.perf.p95Ms))),
+                h('div', { className: 'tp-kv' }, h('span', null, '错误率'), h('span', { className: 'tp-mono' }, (last.perf.errorRate * 100).toFixed(2) + '%')),
+                h('div', { className: 'tp-row' }, h(Button, { size: 'sm', onClick: () => setReportId(last.id) }, '查看报告')),
+              )
+            : h(Empty, { text: '还没有已完成的压测。' }),
+        ),
+      ),
+      h(
+        'div',
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近执行'), h('span', { className: 'tp-hint' }, '执行对象 / 引擎 / 状态 / 请求数 / P95 / 开始时间')),
+        perfRuns.length === 0
+          ? h(Empty, { text: '还没有压测执行。到「压测场景」新建场景并运行。' })
+          : h(
+              'table',
+              { className: 'tp-table' },
+              h('thead', null, h('tr', null, h('th', null, '执行对象'), h('th', null, '引擎'), h('th', null, '状态'), h('th', null, '请求数'), h('th', null, 'P95'), h('th', null, '开始时间'), h('th', null, '操作'))),
+              h('tbody', null, perfRuns.slice(0, 8).map((run) => h('tr', { key: run.id },
+                h('td', null, h('div', null, h('div', null, run.request.method + ' ' + run.request.url), h('div', { className: 'tp-mono tp-hint' }, run.id))),
+                h('td', null, '内置 HTTP'),
+                h('td', null, h(PerfRunBadge, { status: run.status })),
+                h('td', { className: 'tp-mono' }, run.perf ? String(run.perf.total) : '—'),
+                h('td', { className: 'tp-mono' }, run.perf ? formatLatency(run.perf.p95Ms) : '—'),
+                h('td', { className: 'tp-mono' }, nowText(run.startedAt)),
+                h('td', null, h(Button, { size: 'sm', onClick: () => setReportId(run.id) }, '查看报告')),
+              ))),
+            ),
+      ),
+      h(
+        'div',
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' },
+          h('h3', null, '服务器数据采集'),
+          h('span', { className: 'tp-hint' }, collectors.loading ? '加载中…' : (collectors.data?.items.length ?? 0) + ' 个 Prometheus 兼容数据源'),
+        ),
+        (collectors.data?.items.length ?? 0) === 0
+          ? h(Empty, {
+              text: '还没有配置服务器数据采集器。',
+              hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
+              action: h(Button, { variant: 'primary', onClick: () => requestPageAction('perf', 'collectors', 'perf:new-collector') }, '新建采集器'),
+            })
+          : h('div', { className: 'tp-stack', style: { padding: '12px 16px' } },
+              (collectors.data?.items ?? []).slice(0, 3).map((collector) => h('div', { key: collector.id, className: 'tp-card tp-stack' },
+                h('div', { className: 'tp-row', style: { justifyContent: 'space-between' } },
+                  h('strong', null, collector.name),
+                  h('span', { className: 'tp-hint' }, collector.panels.length + ' 个面板'),
+                ),
+                h('div', { className: 'tp-hint tp-ellipsis', title: collector.baseUrl }, collector.baseUrl),
+                collector.panels.length > 0
+                  ? h(PerfSparkline, { collectorId: collector.id, panel: collector.panels[0] })
+                  : h('div', { className: 'tp-hint' }, '还没有保存面板；到「服务器数据采集」运行 PromQL 并保存。'),
+              )),
+              h('div', { className: 'tp-row' }, h(Button, { size: 'sm', onClick: () => navigateWorkbench('perf', 'collectors') }, '查看服务器数据采集')),
+            ),
+      ),
+      opened
+        ? h(Drawer, { title: '压测报告', subtitle: opened.id, wide: true, onClose: () => setReportId(null) },
+            opened.perf ? h(PerfResultPanel, { title: '性能指标与 SLA 判定', result: opened.perf as PerfResultData, runId: opened.id }) : h(Empty, { text: '这条运行没有压测数据。' }),
+          )
+        : null,
+    )
+  }
+
+  return { PerfRecordsPage, PerfOverviewPage }
+}

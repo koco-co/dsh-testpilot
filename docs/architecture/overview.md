@@ -55,7 +55,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
   - `modules/functional/`：`types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`（功能模块与业务规则）、`quality`（待澄清、覆盖审计与追溯矩阵）、`data`（知识库数据、设置、源码与经验沉淀）、`knowledge`（知识库、业务分析与变更影响）。
   - `modules/runs.ts`：运行记录页（接口调试、批量列表、汇总报告与 newman 导入），由 `kit` 注入 `RunDrawer` 与运行态组件。
   - `modules/run-detail.ts`：运行详情里的 AI 失败归因与多格式报告导出，由 `RunDrawer` 注入运行记录与回写回调；`modules/run-types.ts` 收口 `RunRecord` / `RunAnalysis` / `RunAssertion` / `RunStepResult` 跨模块类型。
-  - `modules/app/`（8 个子文件：`overview`、`workbench`、`assets`、`simulator`、`simulator-modals`、`stream`、`types` 等）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（3 个文件），以及单文件模块 `web.ts`、`perf.ts`、`defect.ts`。
+  - `modules/app/`（8 个子文件：`overview`、`workbench`、`assets`、`simulator`、`simulator-modals`、`stream`、`types` 等）、`modules/perf/`（4 个子文件：`types`、`datasets-plans`、`records-overview`、`collectors`）、`modules/web/`（3 个子文件：`types`、`reports`、`flows-suites`）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（3 个文件），以及单文件模块 `defect.ts`。
 - `styles.ts`：全局 CSS 与 DSH 主题 token 样式表。
 - `locale.ts`：中英文文案字典。
 - `icons.ts`：按钮、顶部 7 大模块与 40+ 子菜单精确独立 SVG 图标工厂。

@@ -31,6 +31,7 @@ import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
 import { createUiPrimitives } from './ui/primitives.js'
+import { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
@@ -1192,7 +1193,6 @@ window.__ModuleLoader__.load({
 
 
 
-    type RunItem = RunRecord
 
 
     const {
@@ -1306,15 +1306,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'tp-placeholder' }, '这个页面还没有实现，后续版本补齐。')
     }
 
-    function StatCard(props: { label: string; value: string | number; hint?: string }): JSX.Element {
-      return h(
-        'div',
-        { className: 'tp-card' },
-        h('h3', null, props.label),
-        h('div', { className: 'tp-num' }, props.value),
-        props.hint ? h('div', { className: 'tp-hint' }, props.hint) : null,
-      )
-    }
+    const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
 
     const formatMs = (ms: number | null | undefined): string => {
       if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '—'
@@ -1357,151 +1349,6 @@ window.__ModuleLoader__.load({
       usePaged,
       QueryBar,
     })
-
-    interface TrendDay {
-      key: string
-      label: string
-      passed: number
-      failed: number
-    }
-
-    const dayKey = (date: Date): string =>
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-    /** 最近 N 天（含今天，默认 7）按 startedAt 日期分组的回放次数。 */
-    function buildWeekTrend(items: RunItem[], spanDays = 7): TrendDay[] {
-      const days: TrendDay[] = []
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      for (let offset = spanDays - 1; offset >= 0; offset -= 1) {
-        const date = new Date(today)
-        date.setDate(today.getDate() - offset)
-        const key = dayKey(date)
-        days.push({ key, label: key.slice(5), passed: 0, failed: 0 })
-      }
-      for (const item of items) {
-        const date = new Date(item.startedAt)
-        if (Number.isNaN(date.getTime())) continue
-        const bucket = days.find((day) => day.key === dayKey(date))
-        if (!bucket) continue
-        if (item.status === 'passed') bucket.passed += 1
-        else if (item.status === 'failed' || item.status === 'error') bucket.failed += 1
-      }
-      return days
-    }
-
-    function RunTrendPanel(props: { title: string; days: TrendDay[]; loading: boolean; emptyText: string; spanDays: number }): JSX.Element {
-      const { days, loading } = props
-      const trendTotal = days.reduce((sum, day) => sum + day.passed + day.failed, 0)
-      const trendMax = Math.max(1, ...days.map((day) => day.passed + day.failed))
-      return h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, props.title), h('span', { className: 'tp-hint' }, '按开始日期统计')),
-        loading
-          ? h(Skeleton, { rows: 4, label: '加载中…' })
-          : trendTotal === 0
-            ? h(Empty, { text: props.emptyText })
-            : h(
-                'div',
-                { className: 'tp-chart-body' },
-                h(
-                  'div',
-                  { className: 'tp-legend' },
-                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${days.reduce((sum, day) => sum + day.passed, 0)}`),
-                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${days.reduce((sum, day) => sum + day.failed, 0)}`),
-                ),
-                h(
-                  'div',
-                  { className: 'tp-bars' },
-                  days.map((day) => {
-                    const total = day.passed + day.failed
-                    const stackPx = total > 0 ? Math.max(4, Math.round((total / trendMax) * 130)) : 0
-                    const passPx = total > 0 ? Math.round((day.passed / total) * stackPx) : 0
-                    const failPx = Math.max(0, stackPx - passPx)
-                    return h(
-                      'div',
-                      { key: day.key, className: 'tp-bar-col', title: `${day.key}：通过 ${day.passed}，失败 ${day.failed}` },
-                      h('div', { className: 'tp-bar-total' }, total > 0 ? String(total) : ''),
-                      h(
-                        'div',
-                        { className: 'tp-bar-track' },
-                        total > 0
-                          ? h(
-                              'div',
-                              { className: 'tp-bar-stack', style: { height: stackPx } },
-                              passPx > 0 ? h('div', { className: 'tp-bar-pass', style: { height: passPx } }) : null,
-                              failPx > 0 ? h('div', { className: 'tp-bar-fail', style: { height: failPx } }) : null,
-                            )
-                          : null,
-                      ),
-                      h('div', { className: 'tp-bar-label' }, day.label),
-                    )
-                  }),
-                ),
-              ),
-      )
-    }
-
-    /** 结果分布 donut：通过/失败占比，接口概览与 Web 概览共用。 */
-    function ResultDonutPanel(props: { title: string; total: number; passed: number; failed: number; loading: boolean; emptyText: string; unitLabel?: string }): JSX.Element {
-      const { total, passed, failed } = props
-      const passRatio = total > 0 ? passed / total : 0
-      const failRatio = total > 0 ? failed / total : 0
-      const donutRadius = 44
-      const donutCircumference = 2 * Math.PI * donutRadius
-      return h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, props.title), h('span', { className: 'tp-hint' }, '通过率 = 通过 ÷ (通过+失败)')),
-        props.loading
-          ? h(Skeleton, { rows: 3, label: '加载中…' })
-          : total === 0
-            ? h(Empty, { text: props.emptyText })
-            : h(
-                'div',
-                { className: 'tp-donut-body' },
-                h(
-                  'svg',
-                  { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': props.title },
-                  h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--dsw-alias-border-l1,#eef0f3)', strokeWidth: 14 }),
-                  failed > 0
-                    ? h('circle', {
-                        cx: 66,
-                        cy: 66,
-                        r: donutRadius,
-                        fill: 'none',
-                        stroke: 'var(--dsw-alias-state-error-primary,#ef4444)',
-                        strokeWidth: 14,
-                        strokeDasharray: `${donutCircumference * failRatio} ${donutCircumference}`,
-                        transform: 'rotate(-90 66 66)',
-                      })
-                    : null,
-                  passed > 0
-                    ? h('circle', {
-                        cx: 66,
-                        cy: 66,
-                        r: donutRadius,
-                        fill: 'none',
-                        stroke: 'var(--dsw-alias-state-success-primary,#34a86b)',
-                        strokeWidth: 14,
-                        strokeDasharray: `${donutCircumference * passRatio} ${donutCircumference}`,
-                        transform: 'rotate(-90 66 66)',
-                      })
-                    : null,
-                  h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: 'var(--dsw-alias-label-primary,#1f2328)' }, String(total)),
-                  h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: 'var(--dsw-alias-label-secondary,#6b7280)' }, props.unitLabel ?? '已完成回放'),
-                ),
-                h(
-                  'div',
-                  { className: 'tp-donut-legend' },
-                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${passed}`),
-                  h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${failed}`),
-                  h('div', { className: 'tp-hint' }, `通过率 ${(passRatio * 100).toFixed(1)}%`),
-                ),
-              ),
-      )
-    }
 
     const {
       InterfacesTab,
