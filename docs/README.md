@@ -10,6 +10,7 @@
 |---|---|---|
 | [DETAIL.md](DETAIL.md) | 插件包详情页（DSH 注册表 `meta.detail` 引用） | 现行（v1.18.0） |
 | [product/scope-v1.md](product/scope-v1.md) | v1.0 初始产品范围与核心闭环 | 历史归档（v1.0） |
+| [product/dsh_testpilot_prd.md](product/dsh_testpilot_prd.md) | 产品需求规格说明书（v3.3 最终定稿拆单基线） | 现行（v3.3） |
 | [product/roadmap.md](product/roadmap.md) | 版本演进基线、剩余推迟项与遗留问题登记 | 持续维护 |
 | [architecture/overview.md](architecture/overview.md) | 插件架构、数据流、执行引擎与 AI 集成 | 基准参考 |
 | [architecture/narrow-screen.md](architecture/narrow-screen.md) | 桌面/移动两套验收窗口、内容宽度档位（含实测对照）、子菜单图标栏与移动档模块/子页面选择器、宽表格折叠标注清单与弹层宽度规则 | 现行（v1.18.0） |
