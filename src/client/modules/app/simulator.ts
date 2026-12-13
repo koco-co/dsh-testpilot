@@ -1032,7 +1032,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
               Button,
               {
                 size: 'sm',
-                variant: appiumInfo?.installed ? 'secondary' : 'primary',
+                variant: appiumInfo?.installed ? 'default' : 'primary',
                 disabled: appiumBusy || appiumInfo?.installJob.status === 'installing',
                 onClick: () => { void installAppium() },
               },
@@ -1046,7 +1046,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
               Button,
               {
                 size: 'sm',
-                variant: appiumInfo?.serverRunning ? 'secondary' : 'primary',
+                variant: appiumInfo?.serverRunning ? 'default' : 'primary',
                 disabled: appiumBusy || !appiumInfo?.installed || appiumInfo?.installJob.status === 'installing',
                 onClick: () => { void toggleAppiumServer() },
               },
@@ -1140,7 +1140,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 { value: 'installed', label: '已安装' },
                 { value: 'all', label: '全部' },
               ],
-              onChange: (value: 'available' | 'installed' | 'all') => setImageTab(value),
+              onChange: (value: string) => setImageTab(value as 'available' | 'installed' | 'all'),
             }),
             h('input', {
               value: imageQuery,
@@ -1256,7 +1256,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 { value: 'running', label: '运行中' },
                 { value: 'studio', label: '来自 Android Studio' },
               ],
-              onChange: (value: 'all' | 'running' | 'studio') => setAvdTab(value),
+              onChange: (value: string) => setAvdTab(value as 'all' | 'running' | 'studio'),
             }),
             h('input', {
               value: avdQuery,

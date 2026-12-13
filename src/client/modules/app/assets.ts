@@ -630,7 +630,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-stack' },
                     runResult.artifacts.map((file) =>
-                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId())}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--dsw-alias-border-l2,#dedede)' } }),
+                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--dsw-alias-border-l2,#dedede)' } }),
                     ),
                   ),
                 )

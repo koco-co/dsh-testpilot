@@ -678,9 +678,9 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           { value: 'auto', label: streamCap?.available ? 'scrcpy 高帧率' : 'scrcpy（不可用）' },
           { value: 'adb', label: 'adb 标准轮询' },
         ],
-        onChange: (next: 'auto' | 'adb') => {
+        onChange: (next: string) => {
           setStreamFallbackReason(null)
-          setStreamMode(next)
+          setStreamMode(next as 'auto' | 'adb')
         },
       }),
       streamFallbackReason !== null

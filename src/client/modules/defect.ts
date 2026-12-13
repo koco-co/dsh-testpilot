@@ -2,7 +2,7 @@
  * 缺陷管理模块：缺陷列表、看板视图、详情抽屉与状态/严重级徽标。
  */
 import type React from 'react'
-import type { ClientKit } from '../kit.js'
+import type { DefectModuleKit } from '../kit.js'
 import type { SortState } from '../table.js'
 import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
 import { stripStepNumber } from '../step-text.js'
@@ -45,7 +45,7 @@ export const DEFECT_SEVERITY_LABEL: Record<string, string> = {
   minor: '轻微',
 }
 
-export function createDefectModule(kit: ClientKit) {
+export function createDefectModule(kit: DefectModuleKit) {
   const {
     h,
     useState,

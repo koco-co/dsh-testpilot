@@ -181,8 +181,14 @@ export function createCommonComponents(deps: {
     )
   }
 
-  function Field(props: { label: string; children?: React.ReactNode }): JSX.Element {
-    return h('div', { className: 'tp-field' }, h('label', null, props.label), props.children)
+  function Field(props: { label: string; hint?: string; children?: React.ReactNode }): JSX.Element {
+    return h(
+      'div',
+      { className: 'tp-field' },
+      h('label', null, props.label),
+      props.children,
+      props.hint ? h('span', { className: 'tp-hint' }, props.hint) : null,
+    )
   }
 
   /** DSH 风格信息提示气泡（简洁文案 + i 图标，悬停展示详细说明）。 */

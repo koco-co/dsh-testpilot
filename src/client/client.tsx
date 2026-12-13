@@ -472,7 +472,7 @@ window.__ModuleLoader__.load({
      * 实时追踪未结束的运行：优先通过 SSE（GET /tp/api/runs/:id/events）接收实时步骤与压测指标流，
      * 不可用或断流时自动降级为 1.5s 轮询，直到上层把 id 移出列表（终态）或超时。
      */
-    function useRunPolling<T extends RunRecord = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions): void {
+    function useRunPolling<T extends Record<string, any> = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions): void {
       const onUpdateRef = React.useRef(onUpdate)
       onUpdateRef.current = onUpdate
       const onTimeoutRef = React.useRef(options?.onTimeout)
@@ -668,6 +668,8 @@ window.__ModuleLoader__.load({
       Drawer,
       DrawerSection,
       Kv,
+      useDialogDismiss,
+      DialogClose,
     } = createUiPrimitives({
       React,
       h,
@@ -797,6 +799,9 @@ window.__ModuleLoader__.load({
       buildSourceAiTask,
       buildRequirementOrganizeTask,
       buildPerfAiTask,
+      buildCoverageGapAiTask,
+      buildDependencyToScenarioAiTask,
+      buildDefectTriageAiTask,
     } = createPromptBuilders(call)
 
 
@@ -806,58 +811,6 @@ window.__ModuleLoader__.load({
 
 
 
-    const {
-      DEFECT_ACTIONS,
-      DefectStatusBadge,
-      DefectPage,
-    } = createDefectModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs: (ms) => (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`) : '—'),
-      StatCard: (p: any) => h(StatCard, p),
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      Seg,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Kv,
-      Empty,
-      Field,
-      RunDrawer: (p: any) => h(RunDrawer, p),
-      TableFrame,
-      Pager,
-      usePaged,
-    })
-
-    const { AnalysisSection, ReportExportSection } = createRunDetailSection({
-      h,
-      useState,
-      call,
-      DrawerSection,
-      ErrorBanner,
-      startTestModeAiTask,
-      buildFailureTriageAiTask,
-      downloadFile,
-    })
     /** 触发浏览器下载（运行报告导出：Markdown / JSON / HTML）。 */
     function downloadFile(filename: string, content: string | Blob, mime: string): void {
       const blob = content instanceof Blob ? content : new Blob([content], { type: mime })
@@ -871,60 +824,24 @@ window.__ModuleLoader__.load({
       URL.revokeObjectURL(url)
     }
 
-    const { AssertionsTable, DefectSection, RunDrawer } = createRunDrawerSection({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatMs: (ms) => formatMs(ms),
-      jsonText,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      Drawer,
-      DrawerSection,
-      Kv,
-      Empty,
-      Badge,
-      Button,
-      Modal,
-      ErrorBanner,
-      AnalysisSection,
-      ReportExportSection,
-      DefectStatusBadge,
-      DEFECT_ACTIONS,
-    })
-
-    // ---------------------------------------------------------------------
-    // 统一平台 IA：左侧栏只保留一个入口「TestPilot」
-    // 主面板 = 顶部模块菜单（含设置） + 模块标题区 + 左侧子菜单（随模块切换）
-    // 模块/子菜单显隐由 /tp/api/settings 持久化（testsuite↔functional、api 锁定开启）
-    // ---------------------------------------------------------------------
-
-    function PlaceholderPage(): JSX.Element {
-      return h('div', { className: 'tp-placeholder' }, '这个页面还没有实现，后续版本补齐。')
-    }
-
-    const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
-
     const formatMs = (ms: number | null | undefined): string => {
       if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '—'
       return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`
     }
 
-    const { RunsTab } = createRunsSection({
+    const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
+    const { AnalysisPanel, AnalysisSection, ReportExportSection } = createRunDetailSection({
+      h,
+      useState,
+      call,
+      DrawerSection,
+      ErrorBanner,
+      startTestModeAiTask,
+      buildFailureTriageAiTask,
+      downloadFile,
+    })
+
+    const baseKit = {
       React,
       h,
       useState,
@@ -944,22 +861,129 @@ window.__ModuleLoader__.load({
       nowText,
       formatDate,
       formatMs,
-      isRunActive,
       Badge,
+      Button,
       Select,
-      Field,
+      Seg,
+      NavButton,
+      InfoTip,
+      PageHead,
       ErrorBanner,
+      Drawer,
+      DrawerSection,
       Empty,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      RunCancelButton,
-      Modal,
-      TableFrame,
+      Field,
+      StatCard,
+      Kv,
+      useDialogDismiss,
+      DialogClose,
+      FilterBar,
       Pager,
       usePaged,
+      Skeleton,
+      ActionMenu,
+      RowActions,
+      BatchBar,
+      Modal,
+      QuickLinks,
+      QuickStartGrid,
+      ProgressRow,
+      CsvImportButton,
+      RunTrendPanel,
+      ResultDonutPanel,
       QueryBar,
+      TableFrame,
+      RunCancelButton,
+      AnalysisPanel,
+      AnalysisSection,
+      ReportExportSection,
+      WorkspaceRegistrySection,
+      buildFailureTriageAiTask,
+      buildDbSqlAiTask,
+      buildPerfScenarioAiTask,
+      buildWebScriptAiTask,
+      buildWebScriptFromCaseAiTask,
+      buildAppScriptFromCaseAiTask,
+      buildBatchWebScriptsAiTask,
+      buildInterfaceAiTask,
+      buildScenarioAiTask,
+      buildSourceAiTask,
+      buildRequirementOrganizeTask,
+      buildPerfAiTask,
+      buildCoverageGapAiTask,
+      buildDependencyToScenarioAiTask,
+      buildDefectTriageAiTask,
+      getCachedToken: () => cachedToken,
+      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      getSharedSettingsSnap: () => sharedSettingsSnap,
+      publishSharedSettings,
+      settingsListeners,
+      methodClass,
+      jsonText,
+      shortRepoPath,
+      isRunActive,
+      runStatusLabel,
+      statusMeta,
+      dayKey,
+      buildWeekTrend,
+    }
+
+    let runDrawerRef: (props: { runId: string; onClose: () => void; onRunChange?: () => void }) => JSX.Element = () => h('div')
+    let assertionsTableRef: (props: { items: any[] }) => JSX.Element = () => h('div')
+    let defectSectionRef: (props: { run: any; onChange: (run: any) => void }) => JSX.Element | null = () => h('div')
+    let runArtifactsLocationRef: (props: { runId: string }) => JSX.Element = () => h('div')
+    let generateCasesDrawerRef: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element = () => h('div')
+
+    const {
+      DEFECT_ACTIONS,
+      DefectStatusBadge,
+      DefectPage,
+    } = createDefectModule({
+      ...baseKit,
+      AssertionsTable: (p) => h(assertionsTableRef, p),
+      DefectSection: (p) => h(defectSectionRef, p),
+      RunArtifactsLocation: (p) => h(runArtifactsLocationRef, p),
+      RunDrawer: (p) => h(runDrawerRef, p),
+      GenerateCasesDrawer: (p) => h(generateCasesDrawerRef, p),
     })
+
+    const { AssertionsTable, DefectSection, RunArtifactsLocation, RunDrawer } = createRunDrawerSection({
+      ...baseKit,
+      AssertionsTable: (p) => h(assertionsTableRef, p),
+      DefectSection: (p) => h(defectSectionRef, p),
+      RunArtifactsLocation: (p) => h(runArtifactsLocationRef, p),
+      RunDrawer: (p) => h(runDrawerRef, p),
+      GenerateCasesDrawer: (p) => h(generateCasesDrawerRef, p),
+      DefectStatusBadge,
+      DEFECT_ACTIONS,
+    })
+    runDrawerRef = RunDrawer
+    assertionsTableRef = AssertionsTable
+    defectSectionRef = DefectSection
+    runArtifactsLocationRef = RunArtifactsLocation
+
+    const kit = {
+      ...baseKit,
+      DEFECT_ACTIONS,
+      DefectStatusBadge,
+      AssertionsTable,
+      DefectSection,
+      RunArtifactsLocation,
+      RunDrawer,
+      GenerateCasesDrawer: (p: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => h(generateCasesDrawerRef, p),
+    }
+
+    // ---------------------------------------------------------------------
+    // 统一平台 IA：左侧栏只保留一个入口「TestPilot」
+    // 主面板 = 顶部模块菜单（含设置） + 模块标题区 + 左侧子菜单（随模块切换）
+    // 模块/子菜单显隐由 /tp/api/settings 持久化（testsuite↔functional、api 锁定开启）
+    // ---------------------------------------------------------------------
+
+    function PlaceholderPage(): JSX.Element {
+      return h('div', { className: 'tp-placeholder' }, '这个页面还没有实现，后续版本补齐。')
+    }
+
+    const { RunsTab } = createRunsSection(kit)
 
     const {
       InterfacesTab,
@@ -972,67 +996,9 @@ window.__ModuleLoader__.load({
       FixturesPage,
       SuitesPage,
       PlansPage,
-    } = createApiModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      methodClass,
-      jsonText,
-      runStatusLabel,
-      statusMeta,
-      isRunActive,
-      dayKey,
-      buildWeekTrend,
-      Badge,
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      Seg,
-      Modal,
-      InfoTip,
-      NavButton,
-      QuickLinks,
-      QuickStartGrid,
-      PageHead,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Kv,
-      Empty,
-      Field,
-      StatCard,
-      FilterBar,
-      AssertionsTable,
-      CsvImportButton,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      RunCancelButton,
-      RunTrendPanel,
-      ResultDonutPanel,
-      buildInterfaceAiTask,
-      buildScenarioAiTask,
-      TableFrame,
-      Pager,
-      usePaged,
-    })
+    } = createApiModule(kit)
+    generateCasesDrawerRef = GenerateCasesDrawer
+    const fullKit = { ...kit, GenerateCasesDrawer }
 
     // ---------------------------------------------------------------------
     // COMPOSE 用例编排：节点流（Scenario）列表 / 步骤编排抽屉 / 执行进度与结果
@@ -1040,49 +1006,7 @@ window.__ModuleLoader__.load({
 
     const {
       ScenarioPage,
-    } = createScenarioModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      Badge,
-      StatCard,
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      InfoTip,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Kv,
-      Empty,
-      Field,
-      AssertionsTable,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      RunCancelButton,
-      CsvImportButton,
-      GenerateCasesDrawer,
-      ActionMenu,
-      BatchBar,
-    })
+    } = createScenarioModule(fullKit)
 
     const ICON_PROPS = {
       width: 20,
@@ -1122,71 +1046,10 @@ window.__ModuleLoader__.load({
       PlannedPage,
       DbQuickstartPage,
       DefectQuickstartPage,
-    } = createGuidesSection({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatMs,
-      buildDbSqlAiTask,
-      InfoTip,
-      NavButton,
-      Button,
-      PageHead,
-      ErrorBanner,
-      QuickStartGrid,
-      StatCard,
-    })
+    } = createGuidesSection(fullKit)
 
     /** 业务流程：从节点流（测试用例页）派生视图，按视频提供只读清单与步骤预览。 */
-    const { DbConnectionsPage, DbSchemaPage, DbQueryPage, DbSharedSqlPage } = createDbModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      Modal,
-      InfoTip,
-      NavButton,
-      PageHead,
-      ErrorBanner,
-      Drawer,
-      Empty,
-      Field,
-      StatCard,
-      buildDbSqlAiTask,
-    })
+    const { DbConnectionsPage, DbSchemaPage, DbQueryPage, DbSharedSqlPage } = createDbModule(fullKit)
 
     const {
       PerfScenariosPage,
@@ -1195,54 +1058,7 @@ window.__ModuleLoader__.load({
       PerfRecordsPage,
       PerfOverviewPage,
       PerfCollectorsPage,
-    } = createPerfModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      Badge,
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      Modal,
-      InfoTip,
-      NavButton,
-      QuickStartGrid,
-      PageHead,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Empty,
-      Field,
-      StatCard,
-      CsvImportButton,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      RunCancelButton,
-      isRunActive,
-      buildPerfScenarioAiTask,
-      buildPerfAiTask,
-      TableFrame,
-      Pager,
-      usePaged,
-    })
+    } = createPerfModule(fullKit)
 
     const {
       DevicesPage,
@@ -1255,46 +1071,7 @@ window.__ModuleLoader__.load({
       AppQuickstartPage,
       AppDeviceWorkbenchPage,
       AppEnvSimulatorPage,
-    } = createAppModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      Badge,
-      Button,
-      Seg,
-      Select,
-      Modal,
-      InfoTip,
-      NavButton,
-      QuickStartGrid,
-      PageHead,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Empty,
-      Field,
-      StatCard,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      RunCancelButton,
-    })
+    } = createAppModule(fullKit)
 
     const {
       WebCasesPage,
@@ -1303,63 +1080,7 @@ window.__ModuleLoader__.load({
       WebCoveragePage,
       WebFlowsPage,
       WebSuitesPage,
-    } = createWebModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      runStatusLabel,
-      statusMeta,
-      isRunActive,
-      dayKey,
-      buildWeekTrend,
-      Badge,
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      Seg,
-      Modal,
-      InfoTip,
-      NavButton,
-      QuickLinks,
-      QuickStartGrid,
-      PageHead,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Kv,
-      Empty,
-      Field,
-      StatCard,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      RunCancelButton,
-      RunTrendPanel,
-      ResultDonutPanel,
-      AnalysisSection,
-      DefectSection,
-      ReportExportSection,
-      buildWebScriptAiTask,
-      buildWebScriptFromCaseAiTask,
-      buildAppScriptFromCaseAiTask,
-    })
+    } = createWebModule(fullKit)
 
     const {
       OverviewTab,
@@ -1381,63 +1102,7 @@ window.__ModuleLoader__.load({
       BusinessAnalysisPage,
       ChangeImpactPage,
       RegressionPage,
-    } = createFunctionalModule({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      shortRepoPath,
-      runStatusLabel,
-      statusMeta,
-      Badge,
-      Button,
-      RowActions,
-      Select,
-      QueryBar,
-      Seg,
-      Modal,
-      InfoTip,
-      NavButton,
-      QuickLinks,
-      QuickStartGrid,
-      PageHead,
-      ErrorBanner,
-      Drawer,
-      DrawerSection,
-      Kv,
-      Empty,
-      Field,
-      StatCard,
-      ProgressRow,
-      getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
-      RunDrawer,
-      TableFrame,
-      Pager,
-      usePaged,
-      FilterBar,
-      buildRequirementOrganizeTask,
-      buildFailureTriageAiTask,
-      buildSourceAiTask,
-      buildWebScriptFromCaseAiTask,
-      buildAppScriptFromCaseAiTask,
-      buildBatchWebScriptsAiTask,
-    })
+    } = createFunctionalModule(fullKit)
 
     const PAGE_RENDERERS: Record<string, () => JSX.Element> = {
       'app:quickstart': AppQuickstartPage,
@@ -1512,34 +1177,7 @@ window.__ModuleLoader__.load({
       'perf:plans': PerfPlansPage,
     }
 
-    const { WorkbenchSettingsPage, SystemSettingsSection } = createSettingsSection({
-      React,
-      h,
-      useState,
-      useEffect,
-      useCallback,
-      call,
-      fetchRaw,
-      useLoad,
-      useAutoRefresh,
-      useRunPolling,
-      usePageAction,
-      requestPageAction,
-      navigateWorkbench,
-      startTestModeAiTask,
-      confirmDialog,
-      downloadFile,
-      nowText,
-      formatDate,
-      formatMs,
-      Button,
-      ErrorBanner,
-      Empty,
-      WorkspaceRegistrySection,
-      getSharedSettingsSnap: () => sharedSettingsSnap,
-      publishSharedSettings,
-      settingsListeners,
-    })
+    const { WorkbenchSettingsPage, SystemSettingsSection } = createSettingsSection(fullKit)
 
     function CrashProbe(props: { crashKey: string; cleared: boolean; moduleId: string; pageId?: string }): null {
       if (typeof window !== 'undefined' && !props.cleared) {

@@ -923,7 +923,7 @@ export function createModulesSection(kit: ClientKit) {
             h(Seg, {
               value: batchMode,
               onChange: (v: string) => setBatchMode(v === 'doc' ? 'doc' : 'picked'),
-              options: [
+              items: [
                 { value: 'picked', label: `按勾选用例（${items.filter((c) => picked[c.id] && c.status === 'confirmed').length}）` },
                 { value: 'doc', label: '按需求名称' },
               ],
