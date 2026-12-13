@@ -96,6 +96,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       const overview = readGitOverview(sourceDir)
       send(res, 200, {
         ok: true,
+        available: true,
         ...overview,
         sourceDir,
         baseline: config.sourceBaseline,
@@ -103,7 +104,21 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
         range: config.sourceBaseline ? `${config.sourceBaseline}..HEAD` : 'HEAD',
       })
     } catch {
-      throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
+      // 未配置 Git 源码目录属于正常未配置态，返回 200 + available:false 避免浏览器控制台反复输出 503 错误（#260）
+      send(res, 200, {
+        ok: true,
+        available: false,
+        code: 'SOURCE_NOT_GIT',
+        reason: '当前工作区不是 Git 仓库或未登记源码目录',
+        repo: '',
+        branch: '',
+        status: [],
+        commits: [],
+        sourceDir,
+        baseline: config.sourceBaseline,
+        baselineAt: config.sourceBaselineAt,
+        range: '',
+      })
     }
     return true
   }

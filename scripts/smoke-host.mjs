@@ -3080,9 +3080,23 @@ console.log(`- v1.7: 资产导出=YAML/JSON ok`)
 /* v1.8 Wave3：源码与版本、经验沉淀、覆盖率口径、审计、环境变量导入/轮换、缺陷指派 */
 
 const sourceOverview = await api('/tp/api/source/overview')
-expect(sourceOverview.status === 200 && typeof sourceOverview.body.branch === 'string', `源码概览失败：${sourceOverview.status} ${JSON.stringify(sourceOverview.body)}`)
+expect(sourceOverview.status === 200 && sourceOverview.body.available === true && typeof sourceOverview.body.branch === 'string', `源码概览失败：${sourceOverview.status} ${JSON.stringify(sourceOverview.body)}`)
 expect(Array.isArray(sourceOverview.body.commits) && sourceOverview.body.commits.length >= 1, '源码提交列表为空')
 expect(typeof sourceOverview.body.sourceDir === 'string' && sourceOverview.body.sourceDir.length > 0, '源码概览未返回分析目录')
+
+// #260：非 Git 目录时 /tp/api/source/overview 应返回 200 + available:false，不抛 503
+const prevRepoDirEnv = process.env.TESTPILOT_REPO_DIR
+process.env.TESTPILOT_REPO_DIR = tmpdir()
+try {
+  const nonGitOverview = await api('/tp/api/source/overview')
+  expect(
+    nonGitOverview.status === 200 && nonGitOverview.body.available === false && nonGitOverview.body.code === 'SOURCE_NOT_GIT',
+    `#260 非 Git 工作区应返回 200 available:false：${nonGitOverview.status} ${JSON.stringify(nonGitOverview.body)}`,
+  )
+} finally {
+  if (prevRepoDirEnv === undefined) delete process.env.TESTPILOT_REPO_DIR
+  else process.env.TESTPILOT_REPO_DIR = prevRepoDirEnv
+}
 
 // 保存当前版本作为分析基线，并验证目录登记与非法目录校验（issue #30）
 const sourceBaseline = await api('/tp/api/source/baseline', { method: 'POST' })

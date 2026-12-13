@@ -34,6 +34,9 @@ export interface GitCommitItem {
 
 
 export interface SourceOverviewItem {
+  available?: boolean
+  code?: string
+  reason?: string
   repo: string
   branch: string
   status: string[]

@@ -205,7 +205,8 @@ export function createKnowledgeSection(kit: ClientKit) {
     const ruleItems = (rules.data?.items ?? []).filter((item) => item.moduleId === activeId)
     const caseCount = (cases.data?.items ?? []).filter((item) => item.moduleId === activeId).length
     const openClarifications = (clarifications.data?.items ?? []).filter((item) => item.moduleId === activeId && item.status === 'open')
-    const latestCommit = (source.data?.commits ?? [])[0] ?? null
+    const sourceReady = Boolean(source.data && source.data.available !== false)
+    const latestCommit = sourceReady ? ((source.data?.commits ?? [])[0] ?? null) : null
     const analyze = async (): Promise<void> => {
       setBusy(true)
       setError(null)
@@ -237,7 +238,7 @@ export function createKnowledgeSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: source.error ?? modules.error ?? error ?? aiError }),
+      h(ErrorBanner, { error: modules.error ?? error ?? aiError }),
       h(
         'div',
         { className: 'tp-grid' },
@@ -256,7 +257,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
-            h('span', { className: 'tp-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.error ? '源码不可用（非 Git 仓库或未登记源码目录）' : source.data ? '暂无可分析的提交' : '读取中…'),
+            h('span', { className: 'tp-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.loading ? '读取中…' : !sourceReady ? '源码不可用（非 Git 仓库或未登记源码目录）' : '暂无可分析的提交'),
             h('button', {
               className: 'tp-btn tp-btn-primary',
               disabled: busy || !latestCommit,
@@ -483,7 +484,8 @@ export function createKnowledgeSection(kit: ClientKit) {
         setBusy(false)
       }
     }
-    const commits = source.data?.commits ?? []
+    const sourceReady = Boolean(source.data && source.data.available !== false)
+    const commits = sourceReady ? (source.data?.commits ?? []) : []
     const moduleItems = modules.data?.items ?? []
     const analysisText = analysis ? [analysis.summary].concat(analysis.risks, analysis.testSuggestions, hint.trim() ? [hint.trim()] : []).join(' ') : ''
     const affected = analysis ? moduleItems.filter((mod) => analysisText.indexOf(mod.name) >= 0 || analysisText.indexOf(mod.id) >= 0) : []
@@ -491,7 +493,7 @@ export function createKnowledgeSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: source.error ?? modules.error ?? error }),
+      h(ErrorBanner, { error: modules.error ?? error }),
       h(
         'div',
         { className: 'tp-panel' },
@@ -505,41 +507,53 @@ export function createKnowledgeSection(kit: ClientKit) {
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),
           }),
           h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveSourceDir() } }, configBusy ? '保存中…' : '保存目录'),
-          h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
+          h('button', {
+            className: 'tp-btn',
+            disabled: configBusy || !sourceReady,
+            title: !sourceReady ? '当前工作区源码不可用，请先登记 Git 仓库目录' : undefined,
+            onClick: () => { void saveBaseline() },
+          }, configBusy ? '保存中…' : '保存当前版本'),
         ),
         configMsg ? h('div', { className: 'tp-hint' }, configMsg) : null,
-        source.data
-          ? h(
-              'div',
-              { className: 'tp-stack' },
-              h(
-                'dl',
-                { className: 'tp-kv' },
-                h(Kv, { label: '仓库' }, h('span', { title: source.data.repo }, shortRepoPath(source.data.repo))),
-                h(Kv, { label: '分支' }, source.data.branch),
-                h(Kv, { label: '工作区变更' }, source.data.status.length + ' 个文件'),
-                h(Kv, { label: '最新提交' }, latest ? latest.hash + ' · ' + latest.date + ' · ' + latest.subject : '暂无提交'),
-              ),
-              commits.length > 0
-                ? h(
-                    'table',
-                    { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'))),
-                    h('tbody', null, commits.slice(0, 10).map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'tp-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', { className: 'tp-ellipsis', title: commit.subject }, commit.subject)))),
-                  )
-                : null,
-            )
-          : h('div', { className: 'tp-hint' }, '加载中…'),
+        source.loading
+          ? h('div', { className: 'tp-hint' }, '加载中…')
+          : sourceReady && source.data
+            ? h(
+                'div',
+                { className: 'tp-stack' },
+                h(
+                  'dl',
+                  { className: 'tp-kv' },
+                  h(Kv, { label: '仓库' }, h('span', { title: source.data.repo }, shortRepoPath(source.data.repo))),
+                  h(Kv, { label: '分支' }, source.data.branch),
+                  h(Kv, { label: '工作区变更' }, source.data.status.length + ' 个文件'),
+                  h(Kv, { label: '最新提交' }, latest ? latest.hash + ' · ' + latest.date + ' · ' + latest.subject : '暂无提交'),
+                ),
+                commits.length > 0
+                  ? h(
+                      'table',
+                      { className: 'tp-table' },
+                      h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'))),
+                      h('tbody', null, commits.slice(0, 10).map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'tp-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', { className: 'tp-ellipsis', title: commit.subject }, commit.subject)))),
+                    )
+                  : null,
+              )
+            : h(Empty, { text: '源码不可用', hint: (source.data?.reason || source.error || '当前工作区不是 Git 仓库或未登记源码目录') + '；可在上方填写 Git 仓库路径并保存。' }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, 'AI 变更影响分析'), h('span', { className: 'tp-hint' }, source.data?.baseline ? '基于基线 ' + source.data.baseline.slice(0, 8) + '..HEAD 的差异只读分析，不写数据' : '尚未保存版本基线，默认分析最近一次提交')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, 'AI 变更影响分析'), h('span', { className: 'tp-hint' }, sourceReady && source.data?.baseline ? '基于基线 ' + source.data.baseline.slice(0, 8) + '..HEAD 的差异只读分析，不写数据' : '尚未保存版本基线，默认分析最近一次提交')),
         h(
           'div',
           { className: 'tp-row', style: { alignItems: 'flex-end', paddingBottom: 10 } },
           h(Field, { label: '补充说明（可选）' }, h('input', { value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value), style: { width: '100%', maxWidth: 320, minWidth: 0 } })),
-          h('button', { className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void analyze() } }, busy ? '分析中…' : '分析变更影响'),
+          h('button', {
+            className: 'tp-btn tp-btn-primary',
+            disabled: busy || !sourceReady,
+            title: !sourceReady ? '当前工作区源码不可用，请先登记 Git 仓库目录' : undefined,
+            onClick: () => { void analyze() },
+          }, busy ? '分析中…' : '分析变更影响'),
         ),
         analysis
           ? h(
@@ -550,7 +564,7 @@ export function createKnowledgeSection(kit: ClientKit) {
               h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
               h('div', { className: 'tp-analysis-foot' }, '分析模型：' + analysis.model + ' · 结果只读，不回写用例'),
             )
-          : h('div', { className: 'tp-analysis-muted' }, '尚未分析：点击「分析变更影响」后，这里会列出变更摘要、风险与建议补充的测试。LLM 不可用时请检查宿主的模型配置。'),
+          : h('div', { className: 'tp-analysis-muted' }, sourceReady ? '尚未分析：点击「分析变更影响」后，这里会列出变更摘要、风险与建议补充的测试。LLM 不可用时请检查宿主的模型配置。' : '当前工作区源码不可用，请先在上方「版本信息」登记 Git 源码目录后再执行变更影响分析。'),
       ),
       h(
         'div',

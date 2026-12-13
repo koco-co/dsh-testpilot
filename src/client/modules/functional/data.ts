@@ -265,8 +265,9 @@ export function createDataSection(kit: ClientKit) {
 
 
   function SourcePage(): JSX.Element {
-    const overview = useLoad<{ branch: string; repo: string; status: string[]; commits: GitCommitItem[]; sourceDir?: string; baseline?: string; baselineAt?: string; range?: string }>(() => call('/tp/api/source/overview'), [])
-    const commits = overview.data?.commits ?? []
+    const overview = useLoad<{ available?: boolean; reason?: string; branch: string; repo: string; status: string[]; commits: GitCommitItem[]; sourceDir?: string; baseline?: string; baselineAt?: string; range?: string }>(() => call('/tp/api/source/overview'), [])
+    const sourceReady = Boolean(overview.data && overview.data.available !== false)
+    const commits = sourceReady ? (overview.data?.commits ?? []) : []
     const [dirDraft, setDirDraft] = useState('')
     const [configBusy, setConfigBusy] = useState(false)
     const [configMsg, setConfigMsg] = useState<string | null>(null)
@@ -336,13 +337,13 @@ export function createDataSection(kit: ClientKit) {
           ),
           h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
             h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveDir() } }, configBusy ? '保存中…' : '保存目录'),
-            h('button', { className: 'tp-btn', disabled: configBusy || !overview.data, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
+            h('button', { className: 'tp-btn', disabled: configBusy || !sourceReady, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
             h('span', { className: 'tp-hint' }, '「保存当前版本」把当前 HEAD 记为基线，后续只分析新增提交。'),
           ),
           configMsg ? h('div', { className: 'tp-success' }, configMsg) : null,
           configError ? h('div', { className: 'tp-error' }, configError) : null,
         ),
-        overview.data
+        sourceReady && overview.data
           ? h(
               'div',
               { className: 'tp-stack', style: { padding: '0 16px 16px' } },
@@ -360,9 +361,9 @@ export function createDataSection(kit: ClientKit) {
                 h('tbody', null, commits.map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'tp-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', null, commit.subject)))),
               ),
             )
-          : overview.error
-            ? h(Empty, { text: '源码不可用', hint: '当前工作区不是 Git 仓库或未登记源码目录；可在上方填写 Git 仓库路径后重试。' })
-            : h('div', { className: 'tp-hint', style: { padding: '0 16px 16px' } }, '加载中…'),
+          : overview.loading
+            ? h('div', { className: 'tp-hint', style: { padding: '0 16px 16px' } }, '加载中…')
+            : h(Empty, { text: '源码不可用', hint: (overview.data?.reason || overview.error || '当前工作区不是 Git 仓库或未登记源码目录') + '；可在上方填写 Git 仓库路径后重试。' }),
       ),
       h('div', { className: 'tp-analysis-muted' }, '需要基于提交 diff 做变更影响分析？到「变更影响」页发起 AI 分析。'),
     )
