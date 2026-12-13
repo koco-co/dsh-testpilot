@@ -33,6 +33,8 @@ export function createAppAssetsSection(kit: ClientKit) {
     getCachedToken,
     activeWorkspaceId,
     Button,
+    RowActions,
+    TableFrame,
     Select,
     Modal,
     NavButton,
@@ -467,9 +469,20 @@ export function createAppAssetsSection(kit: ClientKit) {
               action: h(Button, { onClick: openCreate }, '新建脚本'),
             })
           : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '平台'), h('th', null, '来源用例'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                columns: [
+                  { label: '编号', width: '92px', compact: true },
+                  { label: '名称', width: '18%', narrow: 'primary' },
+                  { label: '平台', width: '80px', compact: true },
+                  { label: '来源用例', width: '100px', optional: true },
+                  { label: '说明', width: '24%', optional: true },
+                  { label: '字符数', width: '76px', optional: true, compact: true },
+                  { label: '更新时间', width: '140px', optional: true },
+                  { label: '操作', width: '196px' },
+                ],
+              },
               h(
                 'tbody',
                 null,
@@ -477,30 +490,32 @@ export function createAppAssetsSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: item.id },
-                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', { className: 'tp-mono tp-nowrap' }, item.id),
                     h('td', { className: 'tp-ellipsis', title: item.name }, item.name),
-                    h('td', null, h('span', { className: 'tp-badge tp-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android')),
+                    h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge tp-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android')),
                     h(
                       'td',
-                      { className: 'tp-mono' },
+                      { className: 'tp-mono tp-nowrap' },
                       item.sourceCaseId
                         ? h(Button, { size: 'sm', onClick: () => navigateWorkbench('testsuite', 'cases') }, item.sourceCaseId)
                         : h('span', { className: 'tp-hint' }, '—'),
                     ),
-                    h('td', { className: 'tp-hint' }, item.description || '—'),
-                    h('td', { className: 'tp-mono' }, String(item.source.length)),
-                    h('td', { className: 'tp-hint' }, nowText(item.meta.updatedAt)),
+                    h('td', { className: 'tp-hint', title: item.description || undefined }, h('div', { className: 'tp-clamp-2' }, item.description || '—')),
+                    h('td', { className: 'tp-mono tp-nowrap' }, String(item.source.length)),
+                    h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.meta.updatedAt)),
                     h(
                       'td',
-                      null,
-                      h(
-                        'div',
-                        { className: 'tp-table-actions' },
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setViewing(item) }, '查看脚本'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => startEdit(item) }, '编辑'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) }, '执行（实验性）'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void remove(item) } }, '删除'),
-                      ),
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          { label: '查看脚本', onClick: () => setViewing(item) },
+                          { label: '执行（实验性）', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) },
+                        ],
+                        overflow: [
+                          { label: '编辑', onClick: () => startEdit(item) },
+                          { label: '删除', danger: true, onClick: () => { void remove(item) } },
+                        ],
+                      }),
                     ),
                   ),
                 ),

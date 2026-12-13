@@ -546,8 +546,12 @@ export function createKnowledgeSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, 'AI 变更影响分析'), h('span', { className: 'tp-hint' }, sourceReady && source.data?.baseline ? '基于基线 ' + source.data.baseline.slice(0, 8) + '..HEAD 的差异只读分析，不写数据' : '尚未保存版本基线，默认分析最近一次提交')),
         h(
           'div',
-          { className: 'tp-row', style: { alignItems: 'flex-end', paddingBottom: 10 } },
-          h(Field, { label: '补充说明（可选）' }, h('input', { value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value), style: { width: '100%', maxWidth: 320, minWidth: 0 } })),
+          { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', paddingBottom: 10 } },
+          h(
+            'div',
+            { style: { flex: '1 1 280px', maxWidth: 360, minWidth: 0 } },
+            h(Field, { label: '补充说明（可选）' }, h('input', { value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value), style: { width: '100%', boxSizing: 'border-box', minWidth: 0 } })),
+          ),
           h('button', {
             className: 'tp-btn tp-btn-primary',
             disabled: busy || !sourceReady,

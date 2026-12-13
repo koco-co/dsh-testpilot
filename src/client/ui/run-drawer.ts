@@ -329,7 +329,21 @@ export function createRunDrawerSection(kit: ClientKit) {
                   h(
                     'table',
                     { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', null, '步骤'), h('th', null, '名称'), h('th', null, '类型'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '错误'))),
+                    h(
+                      'thead',
+                      null,
+                      h(
+                        'tr',
+                        null,
+                        h('th', { className: 'tp-nowrap' }, '步骤'),
+                        h('th', { style: { minWidth: 140 } }, '名称'),
+                        h('th', { className: 'tp-nowrap' }, '类型'),
+                        h('th', { className: 'tp-nowrap' }, '状态'),
+                        h('th', { className: 'tp-nowrap' }, '状态码'),
+                        h('th', { className: 'tp-nowrap' }, '耗时'),
+                        h('th', null, '错误'),
+                      ),
+                    ),
                     h(
                       'tbody',
                       null,
@@ -337,15 +351,15 @@ export function createRunDrawerSection(kit: ClientKit) {
                         h(
                           'tr',
                           { key: `${step.index}-${step.nodeId}` },
-                          h('td', { className: 'tp-mono' }, step.nodeId),
-                          h('td', null, step.name),
-                          h('td', null, step.kind === 'web' ? 'Web 动作' : step.kind === 'app' ? 'APP 动作' : step.kind === 'wait' ? '等待' : '接口调用'),
-                          h('td', null, h(Badge, { status: step.status })),
-                          h('td', { className: 'tp-mono' }, step.statusCode === null ? '—' : String(step.statusCode)),
-                          h('td', { className: 'tp-mono' }, `${step.ms}ms`),
+                          h('td', { className: 'tp-mono tp-nowrap' }, step.nodeId),
+                          h('td', { style: { minWidth: 140 } }, step.name),
+                          h('td', { className: 'tp-nowrap' }, step.kind === 'web' ? 'Web 动作' : step.kind === 'app' ? 'APP 动作' : step.kind === 'wait' ? '等待' : '接口调用'),
+                          h('td', { className: 'tp-nowrap' }, h(Badge, { status: step.status })),
+                          h('td', { className: 'tp-mono tp-nowrap' }, step.statusCode === null ? '—' : String(step.statusCode)),
+                          h('td', { className: 'tp-mono tp-nowrap' }, `${step.ms}ms`),
                           h(
                             'td',
-                            null,
+                            { style: { maxWidth: 280, whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' } },
                             step.error ?? '—',
                             step.attempts && step.attempts.length > 1
                               ? h(
