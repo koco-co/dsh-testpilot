@@ -6,6 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import { CATEGORY_LABEL } from '../../workbench-config.js'
 import type { TpItem } from './types.js'
 import { createGenerationBanner } from '../../summary.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createTestpointsSection(kit: ClientKit) {
   const {
@@ -36,7 +37,7 @@ export function createTestpointsSection(kit: ClientKit) {
         setPicked({})
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     const [openForm, setOpenForm] = useState(false)
@@ -54,7 +55,7 @@ export function createTestpointsSection(kit: ClientKit) {
         await call(`/tp/api/testpoints/${id}`, { method: 'PATCH', body: JSON.stringify({ moduleId: value === '' ? null : value }) })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -69,7 +70,7 @@ export function createTestpointsSection(kit: ClientKit) {
         setOpenForm(false)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -80,7 +81,7 @@ export function createTestpointsSection(kit: ClientKit) {
         await call(`/tp/api/testpoints/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 

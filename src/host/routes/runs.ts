@@ -34,6 +34,7 @@ import { cronNext } from "../core/cron.js"
 import { ensureDefaultProject, normalizeScenarioSteps } from "../core/storage.js"
 import { buildRunReport, buildRunsReport, deriveDefectFromRun, renderReportPdf } from "../core/reports.js"
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from "../core/run-events.js"
+import { toErrorMessage } from '../../shared/utils.js'
 
 export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, token, activeProjectId, domain, store, activeRuns, idMatch, tableOf } = rc
@@ -313,7 +314,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       } catch (error) {
         skipped.push({
           id,
-          reason: error instanceof HttpError ? error.message : error instanceof Error ? error.message : String(error),
+          reason: error instanceof HttpError ? error.message : toErrorMessage(error),
         })
       }
     }
@@ -336,7 +337,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
         const pdf = await renderReportPdf(html)
         send(res, 200, { ok: true, format: 'pdf', filename: `${item.id}.pdf`, contentType: 'application/pdf', contentBase64: pdf.toString('base64') })
       } catch (error) {
-        throw new HttpError(502, `PDF 渲染失败：${error instanceof Error ? error.message : String(error)}`)
+        throw new HttpError(502, `PDF 渲染失败：${toErrorMessage(error)}`)
       }
       return true
     }
@@ -1215,7 +1216,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       for (const rec of rollbackLog) {
         await rec.table.put(rec.id, rec.prev).catch(() => undefined)
       }
-      throw new HttpError(422, `审阅失败并已回滚：${error instanceof Error ? error.message : String(error)}`)
+      throw new HttpError(422, `审阅失败并已回滚：${toErrorMessage(error)}`)
     }
   }
 

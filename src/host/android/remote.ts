@@ -10,7 +10,9 @@
  * - 设备未连接 / adb 缺失时画面接口返回可轮询的空态（HTTP 200 + available:false + 中文原因），
  *   输入与落盘截图返回 409，避免前端反复报错。
  */
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { execTextCommand } from './exec.js'
+import {formatBytes, toErrorMessage } from '../../shared/utils.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -162,12 +164,7 @@ function adbEnv(info: AndroidToolchainInfo): NodeJS.ProcessEnv {
 }
 
 function runCommand(adb: string, args: string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(adb, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, env }, (error, stdout, stderr) => {
-      const code = error && typeof (error as { code?: unknown }).code === 'number' ? Number((error as { code?: unknown }).code) : error ? 1 : 0
-      resolve({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') })
-    })
-  })
+  return execTextCommand(adb, args, { timeoutMs, env })
 }
 
 /** 读取二进制 stdout（PNG），避免按文本编码破坏画面。 */
@@ -220,10 +217,6 @@ function parsePngSize(buffer: Buffer): { width: number; height: number } | null 
 
 function shellQuote(text: string): string {
   return "'" + text.replace(/'/g, "'\\''") + "'"
-}
-
-function formatBytes(bytes: number): string {
-  return Math.round(bytes / 1024) + 'KB'
 }
 
 export function createAndroidRemoteService(options: AndroidRemoteServiceOptions): AndroidRemoteService {
@@ -306,7 +299,7 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
       }
     } catch (error) {
       // 轮询接口：瞬时失败降级为空态，让前端展示原因而不是持续报错。
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = toErrorMessage(error)
       return { available: false, serial: device.serial, source: device.source, reason, checkedAt }
     }
   }

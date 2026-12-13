@@ -3,6 +3,8 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import {formatBytes as formatByteSize, toErrorMessage } from '../../../shared/utils.js'
+import { copyText as copyToClipboard } from '../../ui/clipboard.js'
 import { createSimulatorModals } from './simulator-modals.js'
 import {
   DEVICE_STATE_CLASS,
@@ -156,7 +158,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const capabilityHint = ready ? 'cmdline-tools、platform-tools 与 emulator 均已可用' : javaReady ? 'JDK 已就绪，待安装 Android 命令行工具与模拟器' : '需要 JDK 17 及以上版本才能安装 Android 工具链'
 
     const copyText = (text: string): void => {
-      void navigator.clipboard?.writeText(text)
+      void copyToClipboard(text)
     }
 
     const openInstall = (): void => {
@@ -175,7 +177,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setLicenseChecked(false)
         setJobOpen(true)
       } catch (cause) {
-        setInstallError(cause instanceof Error ? cause.message : String(cause))
+        setInstallError(toErrorMessage(cause))
         setLicenseOpen(false)
       } finally {
         setInstalling(false)
@@ -188,7 +190,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         const next = (await call('/tp/api/android/jobs/' + job.id + '/cancel', { method: 'POST' })) as { job: AndroidJobView }
         setJob(next.job)
       } catch (cause) {
-        setInstallError(cause instanceof Error ? cause.message : String(cause))
+        setInstallError(toErrorMessage(cause))
       }
     }
 
@@ -200,7 +202,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         toolchain.reload()
         setGuideOpen(false)
       } catch (cause) {
-        setInstallError(cause instanceof Error ? cause.message : String(cause))
+        setInstallError(toErrorMessage(cause))
       } finally {
         setPrefBusy('')
       }
@@ -208,11 +210,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
 
     // #109：系统镜像交互（下载任务、删除保护、磁盘余量提示）。
     const imageJobActive = imageJob !== null && (imageJob.status === 'pending' || imageJob.status === 'running')
-    const formatBytes = (bytes: number | null): string => {
-      if (bytes === null || !Number.isFinite(bytes)) return '未知'
-      if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(1) + ' GB'
-      return Math.max(1, Math.round(bytes / 1024 / 1024)) + ' MB'
-    }
+    const formatBytes = (bytes: number | null): string => formatByteSize(bytes, { minMb: true })
     const freeDiskText = catalog !== null && catalog.disk.freeBytes !== null ? formatBytes(catalog.disk.freeBytes) : '未知'
     const imageTagLabel = (tag: string): string => tag === 'google_apis' ? 'Google APIs' : tag === 'google_apis_playstore' ? 'Google Play' : tag === 'default' ? '默认镜像' : tag
     const visibleImages = imageItems.filter((image) => {
@@ -243,7 +241,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setImageError('')
         setImageNotice('已开始下载 ' + created.job.imageId + '，可在行内查看进度或打开日志。')
       } catch (cause) {
-        setImageStartError(cause instanceof Error ? cause.message : String(cause))
+        setImageStartError(toErrorMessage(cause))
       } finally {
         setImageStarting(false)
       }
@@ -255,7 +253,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         const next = (await call('/tp/api/android/jobs/' + imageJob.id + '/cancel', { method: 'POST' })) as { job: AndroidImageJobView }
         setImageJob(next.job)
       } catch (cause) {
-        setImageError(cause instanceof Error ? cause.message : String(cause))
+        setImageError(toErrorMessage(cause))
       } finally {
         setImageBusy('')
       }
@@ -275,7 +273,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setImageDetail(null)
         images.reload()
       } catch (cause) {
-        setImageError(cause instanceof Error ? cause.message : String(cause))
+        setImageError(toErrorMessage(cause))
       } finally {
         setImageBusy('')
       }
@@ -321,7 +319,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         await call('/tp/api/app/appium/install', { method: 'POST', body: '{}' })
         appium.reload()
       } catch (err) {
-        setAppiumError(err instanceof Error ? err.message : String(err))
+        setAppiumError(toErrorMessage(err))
       } finally {
         setAppiumBusy(false)
       }
@@ -334,7 +332,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         await call(endpoint, { method: 'POST', body: '{}' })
         appium.reload()
       } catch (err) {
-        setAppiumError(err instanceof Error ? err.message : String(err))
+        setAppiumError(toErrorMessage(err))
       } finally {
         setAppiumBusy(false)
       }
@@ -507,7 +505,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         })) as { job: AndroidAppJobView }
         setApkJob(res.job)
       } catch (cause) {
-        setApkError(cause instanceof Error ? cause.message : String(cause))
+        setApkError(toErrorMessage(cause))
         setApkInstalling(false)
       }
     }
@@ -520,7 +518,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setApkInstalling(false)
         setApkNotice('已取消 APK 下载安装，临时文件已清理。')
       } catch (cause) {
-        setApkError(cause instanceof Error ? cause.message : String(cause))
+        setApkError(toErrorMessage(cause))
       }
     }
 
@@ -545,7 +543,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setApkNotice(`已卸载 ${res.result.packageName}（耗时 ${res.result.durationMs} ms）`)
         if (apkResult?.packageName === res.result.packageName) setApkResult(null)
       } catch (cause) {
-        setApkError(cause instanceof Error ? cause.message : String(cause))
+        setApkError(toErrorMessage(cause))
       } finally {
         setApkUninstalling(false)
       }
@@ -648,7 +646,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
           const preferredProfile = result.profiles.find((profile) => profile.id === 'medium_phone') ?? result.profiles[0]
           setAvdProfile(preferredProfile === undefined ? '' : preferredProfile.id)
         } catch (cause) {
-          setAvdFormError(cause instanceof Error ? cause.message : String(cause))
+          setAvdFormError(toErrorMessage(cause))
         }
       })()
     }
@@ -675,7 +673,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setAvdNotice('已创建虚拟设备「' + created.avd.name + '」，可在列表中查看参数或设为当前工作区的默认设备。')
         reloadAvdSources()
       } catch (cause) {
-        setAvdFormError(cause instanceof Error ? cause.message : String(cause))
+        setAvdFormError(toErrorMessage(cause))
       } finally {
         setAvdBusy('')
       }
@@ -694,7 +692,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setAvdRenameTarget(null)
         reloadAvdSources()
       } catch (cause) {
-        setAvdError(cause instanceof Error ? cause.message : String(cause))
+        setAvdError(toErrorMessage(cause))
       } finally {
         setAvdBusy('')
       }
@@ -713,7 +711,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setAvdNotice('已删除虚拟设备「' + avd.name + '」，列表与磁盘目录已同步清理。')
         reloadAvdSources()
       } catch (cause) {
-        setAvdError(cause instanceof Error ? cause.message : String(cause))
+        setAvdError(toErrorMessage(cause))
       } finally {
         setAvdBusy('')
       }
@@ -727,7 +725,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setAvdNotice('已将「' + avd.name + '」设为当前工作区的默认虚拟设备。')
         avds.reload()
       } catch (cause) {
-        setAvdError(cause instanceof Error ? cause.message : String(cause))
+        setAvdError(toErrorMessage(cause))
       } finally {
         setAvdBusy('')
       }
@@ -749,7 +747,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setAvdJob(created.job)
         setAvdJobOpen(true)
       } catch (cause) {
-        setAvdError(cause instanceof Error ? cause.message : String(cause))
+        setAvdError(toErrorMessage(cause))
         sessions.reload()
       } finally {
         setAvdBusy('')
@@ -772,7 +770,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         reloadAvdSources()
         sessions.reload()
       } catch (cause) {
-        setAvdError(cause instanceof Error ? cause.message : String(cause))
+        setAvdError(toErrorMessage(cause))
         reloadAvdSources()
         sessions.reload()
       } finally {
@@ -788,7 +786,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         if (avdJob !== null && avdJob.logPath !== null) {
           setAvdLogTarget({ name, path: avdJob.logPath, tail: avdJob.logs.join('\n') })
         } else {
-          setAvdError(cause instanceof Error ? cause.message : String(cause))
+          setAvdError(toErrorMessage(cause))
         }
       } finally {
         setAvdLogBusy('')
@@ -801,7 +799,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
         setAvdJob(next.job)
         sessions.reload()
       } catch (cause) {
-        setAvdError(cause instanceof Error ? cause.message : String(cause))
+        setAvdError(toErrorMessage(cause))
       }
     }
 

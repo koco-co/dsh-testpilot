@@ -32,7 +32,7 @@ export interface ApiItem {
   extracts: ApiExtract[]
   params?: Array<{ name: string; in: string; type?: string; required?: boolean }>
   responseFields?: string[]
-  docSource?: { title: string; version?: string; fileName?: string } | null
+  docSource?: { title: string; version?: string; fileName?: string; sourceId?: string; lastImportedAt?: string; reviewRequired?: boolean } | null
   responseExamples?: string[]
   /** 请求内容类型：application/json（默认）/ application/x-www-form-urlencoded / multipart/form-data。 */
   contentType?: string
@@ -69,6 +69,8 @@ export interface RunRecord {
   startedAt: string
   finishedAt?: string | null
   durationMs?: number | null
+  ms?: number | null
+  steps?: Array<{ name?: string; title?: string; method?: string; kind?: string; status?: string; statusCode?: number | null; error?: string | null; ms?: number; durationMs?: number }>
   interfaceId?: string | null
   environmentId?: string | null
   error?: string | null

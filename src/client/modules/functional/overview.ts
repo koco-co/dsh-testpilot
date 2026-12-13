@@ -4,6 +4,7 @@
 import type { ClientKit } from '../../kit.js'
 import type { OverviewData, DocItem } from './types.js'
 import { isDefectModuleVisible } from '../../workbench-config.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createOverviewSection(kit: ClientKit) {
   const {
@@ -150,7 +151,7 @@ export function createOverviewSection(kit: ClientKit) {
         const sessionId = await startTestModeAiTask(task)
         setAiSessionId(sessionId)
       } catch (cause) {
-        setAiError(cause instanceof Error ? cause.message : String(cause))
+        setAiError(toErrorMessage(cause))
       } finally {
         setAiBusy(false)
       }

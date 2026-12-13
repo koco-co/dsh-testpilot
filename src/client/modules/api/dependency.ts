@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createDependencySection(kit: ClientKit) {
   const {
@@ -587,7 +588,7 @@ export function createDependencySection(kit: ClientKit) {
         setMapMessage('手工映射已保存（已确认）。')
         graph.reload()
       } catch (err) {
-        setMapMessage(err instanceof Error ? err.message : String(err))
+        setMapMessage(toErrorMessage(err))
       } finally {
         setMapBusy(false)
       }
@@ -599,7 +600,7 @@ export function createDependencySection(kit: ClientKit) {
         await call(`/tp/api/dependencies/${'mappings'}/${id}`, { method: 'DELETE' })
         graph.reload()
       } catch (err) {
-        setMapMessage(err instanceof Error ? err.message : String(err))
+        setMapMessage(toErrorMessage(err))
       }
     }
 

@@ -5,6 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import { isDefectModuleVisible } from '../workbench-config.js'
 import { resolveEffectiveSla, type PerfSlaConfig } from '../../shared/perf-sla.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export interface PerfResultData {
   scenarioId?: string
@@ -281,7 +282,7 @@ export function createPerfModule(kit: ClientKit) {
     try {
       parsed = JSON.parse(trimmed)
     } catch (err) {
-      throw new Error('数据行不是合法 JSON：' + (err instanceof Error ? err.message : String(err)))
+      throw new Error('数据行不是合法 JSON：' + (toErrorMessage(err)))
     }
     if (!Array.isArray(parsed)) throw new Error('数据行必须是 JSON 数组')
     const rows: Array<Record<string, string>> = []
@@ -471,7 +472,7 @@ export function createPerfModule(kit: ClientKit) {
         setShowForm(false)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -483,7 +484,7 @@ export function createPerfModule(kit: ClientKit) {
         await call('/tp/api/perf/scenarios/' + scenario.id, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       }
     }
 
@@ -500,7 +501,7 @@ export function createPerfModule(kit: ClientKit) {
         const response = (await call('/tp/api/perf/scenarios/' + scenario.id + '/run?async=1', { method: 'POST', body: JSON.stringify({}) })) as { run: { id: string } }
         setActiveRunId(response.run.id)
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
         setRunningId(null)
       }
     }
@@ -531,7 +532,7 @@ export function createPerfModule(kit: ClientKit) {
         if (detailId === scenario.id) setDetailId(null)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -555,7 +556,7 @@ export function createPerfModule(kit: ClientKit) {
               onClick: () => {
                 setError(null)
                 void startTestModeAiTask(buildPerfScenarioAiTask(items.length)).catch((err: unknown) =>
-                  setError(err instanceof Error ? err.message : String(err)),
+                  setError(toErrorMessage(err)),
                 )
               },
               title: '新开测试模式会话并预填上下文，让 AI 设计压测场景草稿',
@@ -821,7 +822,7 @@ export function createPerfModule(kit: ClientKit) {
       try {
         rows = parsePerfRows(rowsText)
       } catch (cause) {
-        nextErrors.rows = cause instanceof Error ? cause.message : String(cause)
+        nextErrors.rows = toErrorMessage(cause)
       }
       if (Object.keys(nextErrors).length > 0) {
         setFieldErrors(nextErrors)
@@ -837,7 +838,7 @@ export function createPerfModule(kit: ClientKit) {
         setShowForm(false)
         list.reload()
       } catch (cause) {
-        setFormError(cause instanceof Error ? cause.message : String(cause))
+        setFormError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -852,7 +853,7 @@ export function createPerfModule(kit: ClientKit) {
         if (detailId === dataset.id) setDetailId(null)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1033,7 +1034,7 @@ export function createPerfModule(kit: ClientKit) {
         setShowForm(false)
         list.reload()
       } catch (cause) {
-        setFormError(cause instanceof Error ? cause.message : String(cause))
+        setFormError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1046,7 +1047,7 @@ export function createPerfModule(kit: ClientKit) {
         await call('/tp/api/perf/plans/' + plan.id, { method: 'PATCH', body: JSON.stringify({ enabled: !plan.enabled }) })
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1062,7 +1063,7 @@ export function createPerfModule(kit: ClientKit) {
         setReport({ planName: plan.name, runId: response.run.id, data: response.result })
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1076,7 +1077,7 @@ export function createPerfModule(kit: ClientKit) {
         await call('/tp/api/perf/plans/' + plan.id, { method: 'DELETE' })
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1224,7 +1225,7 @@ export function createPerfModule(kit: ClientKit) {
         })
         setDeleteMessage('已打开测试模式新会话并预填压测报告分析上下文')
       } catch (cause) {
-        setDeleteError(cause instanceof Error ? cause.message : String(cause))
+        setDeleteError(toErrorMessage(cause))
       }
     }
     const [refreshing, setRefreshing] = useState(false)
@@ -1256,7 +1257,7 @@ export function createPerfModule(kit: ClientKit) {
         const res = await call(`/tp/api/perf/runs/${encodeURIComponent(runId)}/compare`)
         setCompareData(res)
       } catch (err) {
-        setCompareError(err instanceof Error ? err.message : String(err))
+        setCompareError(toErrorMessage(err))
       }
     }
     useEffect(() => {
@@ -1309,7 +1310,7 @@ export function createPerfModule(kit: ClientKit) {
         setDeleteTargetIds(null)
         list.reload()
       } catch (err) {
-        setDeleteError(err instanceof Error ? err.message : String(err))
+        setDeleteError(toErrorMessage(err))
       } finally {
         setDeleteBusy(false)
       }
@@ -1520,7 +1521,7 @@ export function createPerfModule(kit: ClientKit) {
         const task = await buildPerfAiTask()
         setAiSessionId(await startTestModeAiTask(task))
       } catch (cause) {
-        setAiError(cause instanceof Error ? cause.message : String(cause))
+        setAiError(toErrorMessage(cause))
       } finally {
         setAiBusy(false)
       }
@@ -1786,7 +1787,7 @@ export function createPerfModule(kit: ClientKit) {
         setMessage(editId ? '采集器已更新。' : '采集器已创建。')
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1802,7 +1803,7 @@ export function createPerfModule(kit: ClientKit) {
         setMessage('已删除采集器：' + item.id)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1827,7 +1828,7 @@ export function createPerfModule(kit: ClientKit) {
         setMessage('查询成功：' + data.series.length + ' 条序列 / ' + data.stats.count + ' 个采样点。')
       } catch (cause) {
         setResult(null)
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1841,7 +1842,7 @@ export function createPerfModule(kit: ClientKit) {
         const data = await call('/tp/api/perf/collectors/' + target.id + '/test', { method: 'POST' }) as { latencyMs: number; samples: number; series: number }
         setMessage('连接成功：' + data.series + ' 条序列 / ' + data.samples + ' 个采样点，耗时 ' + data.latencyMs + 'ms。')
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1876,7 +1877,7 @@ export function createPerfModule(kit: ClientKit) {
         setMessage('已保存面板：' + panel.id + ' · ' + panel.name)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -1894,7 +1895,7 @@ export function createPerfModule(kit: ClientKit) {
         setMessage('已删除面板：' + panel.id)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }

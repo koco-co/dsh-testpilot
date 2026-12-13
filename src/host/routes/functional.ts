@@ -53,10 +53,14 @@ import {
   type AppFlow,
   type Doc,
   type FunctionModule,
+  type Interface,
   type Overview,
   type Project,
+  type Run,
+  type Scenario,
   type TestCase,
   type TestPoint,
+  type WebScript,
   type WorkspaceSettings,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
@@ -68,6 +72,7 @@ import { extractPdfText, isPdfFileName, PdfError } from "../pdf.js"
 import { readGitDiff, readGitOverview, readHeadRef } from "../source.js"
 import { redactHeaders, redactText, redactUnknown } from "../redact.js"
 import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
+import { toErrorMessage } from '../../shared/utils.js'
 
 const BATCH_IDEMPOTENCY_TTL_MS = 15 * 60 * 1000
 const batchIdempotencyCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
@@ -116,7 +121,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       try {
         readGitOverview(next.sourceDir)
       } catch (error) {
-        throw new HttpError(422, `源码目录不可用：${error instanceof Error ? error.message : String(error)}`)
+        throw new HttpError(422, `源码目录不可用：${toErrorMessage(error)}`)
       }
     }
     const saved = await saveSourceConfig(next)
@@ -1712,7 +1717,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     }
 
     if (wanted.has('interface')) {
-      for await (const [, item] of tableOf<any>('interfaces').entries()) {
+      for await (const [, item] of tableOf<Interface>('interfaces').entries()) {
         const extra = `${item.method ?? ''} ${item.path ?? ''} ${item.module ?? ''}`
         const s = scoreOf(item.id, item.name ?? '', extra)
         if (s > 0) {
@@ -1730,7 +1735,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('scenario')) {
-      for await (const [, item] of tableOf<any>('scenarios').entries()) {
+      for await (const [, item] of tableOf<Scenario>('scenarios').entries()) {
         const s = scoreOf(item.id, item.name ?? '', item.description ?? '')
         if (s > 0) {
           pushHit({
@@ -1747,7 +1752,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('case')) {
-      for await (const [, item] of tableOf<any>('cases').entries()) {
+      for await (const [, item] of tableOf<TestCase>('cases').entries()) {
         const s = scoreOf(item.id, item.title ?? '', `${item.priority ?? ''} ${item.status ?? ''}`)
         if (s > 0) {
           pushHit({
@@ -1764,14 +1769,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('webscript')) {
-      for await (const [, item] of tableOf<any>('webscripts').entries()) {
-        const s = scoreOf(item.id, item.name ?? '', item.targetUrl ?? '')
+      for await (const [, item] of tableOf<WebScript>('webscripts').entries()) {
+        const s = scoreOf(item.id, item.name ?? '', item.description ?? '')
         if (s > 0) {
           pushHit({
             type: 'webscript',
             id: item.id,
             title: item.name ?? item.id,
-            subtitle: item.targetUrl ?? 'Web 脚本',
+            subtitle: item.description || 'Web 脚本',
             module: 'Web 自动化',
             updatedAt: item.updatedAt ?? '',
             score: s,
@@ -1781,7 +1786,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('run')) {
-      for await (const [, item] of tableOf<any>('runs').entries()) {
+      for await (const [, item] of tableOf<Run>('runs').entries()) {
         // 仅索引编号、状态、类型与请求 URL，严禁索引请求头/响应体/凭证
         const urlStr = typeof item.request?.url === 'string' ? item.request.url : ''
         const s = scoreOf(item.id, `${item.kind ?? ''} ${item.status ?? ''}`, urlStr)
@@ -1800,7 +1805,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('defect')) {
-      for await (const [, item] of tableOf<any>('defects').entries()) {
+      for await (const [, item] of tableOf<Defect>('defects').entries()) {
         const s = scoreOf(item.id, item.title ?? '', `${item.severity ?? ''} ${item.status ?? ''} ${item.assignee ?? ''}`)
         if (s > 0) {
           pushHit({
@@ -1817,14 +1822,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('doc')) {
-      for await (const [, item] of tableOf<any>('docs').entries()) {
-        const s = scoreOf(item.id, item.title ?? '', item.fileName ?? '')
+      for await (const [, item] of tableOf<Doc>('docs').entries()) {
+        const s = scoreOf(item.id, item.title ?? '', item.source ?? '')
         if (s > 0) {
           pushHit({
             type: 'doc',
             id: item.id,
             title: item.title ?? item.id,
-            subtitle: item.fileName ?? '项目文档',
+            subtitle: item.source || '项目文档',
             module: '功能测试',
             updatedAt: item.updatedAt ?? '',
             score: s,
@@ -1834,7 +1839,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       }
     }
     if (wanted.has('testpoint')) {
-      for await (const [, item] of tableOf<any>('testpoints').entries()) {
+      for await (const [, item] of tableOf<TestPoint>('testpoints').entries()) {
         const s = scoreOf(item.id, item.title ?? '', '')
         if (s > 0) {
           pushHit({

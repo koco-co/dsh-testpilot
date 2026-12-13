@@ -127,6 +127,7 @@ import { handlePerfRoutes } from "./routes/perf.js"
 import { handleAppRoutes } from "./routes/app.js"
 import { handleWebRoutes } from "./routes/web.js"
 import { handleRunsRoutes } from "./routes/runs.js"
+import { toErrorMessage } from '../shared/utils.js'
 
 export { cronNext }
 
@@ -325,7 +326,7 @@ export function apply(ctx: {
           if (chunk.type === 'finish') finish = chunk.reason ?? null
         }
       } catch (error) {
-        const raw = error instanceof Error ? error.message : String(error)
+        const raw = toErrorMessage(error)
         console.warn('[dsh-testpilot] llm stream error:', raw)
         throw new HttpError(502, formatLlmFailure(raw))
       }
@@ -1289,7 +1290,7 @@ export function apply(ctx: {
       disposeTools = registerTools(ctx.tools, { token, getOrigin: origin, resolveWorkspace: resolveToolWorkspace })
       toolNames.push(...TOOL_NAMES)
     } catch (error) {
-      toolError = error instanceof Error ? error.message : String(error)
+      toolError = toErrorMessage(error)
     }
   }
 
@@ -1336,7 +1337,7 @@ export function apply(ctx: {
       }
     } catch (error) {
       presetState.state = 'error'
-      presetState.error = error instanceof Error ? error.message : String(error)
+      presetState.error = toErrorMessage(error)
     }
   })()
 
@@ -1473,7 +1474,7 @@ export function apply(ctx: {
     try {
       probeDir = await probeWritableDir(target)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = toErrorMessage(error)
       if (message.includes('不可写')) {
         return { ok: false, error: `${message}；请换一个可写目录，或留空使用工作区的 artifacts/` }
       }
@@ -1989,7 +1990,7 @@ export function apply(ctx: {
       try {
         await probeWritableDir(artifactRoot)
       } catch (error) {
-        throw new HttpError(422, error instanceof Error ? error.message : String(error))
+        throw new HttpError(422, toErrorMessage(error))
       }
       const startedAt = nowIso()
       const { outcome } = await executeWithRetry(

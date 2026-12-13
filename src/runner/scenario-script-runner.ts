@@ -7,6 +7,7 @@
  */
 import vm from 'node:vm'
 import crypto from 'node:crypto'
+import { toErrorMessage } from '../shared/utils.js'
 
 interface ScriptInput {
   phase: 'pre' | 'post'
@@ -96,7 +97,7 @@ async function main(): Promise<void> {
     script.runInContext(context, { timeout: 2000 })
     process.stdout.write(JSON.stringify({ ok: true, variables: vars, request: reqObj, logs }))
   } catch (err) {
-    process.stdout.write(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err), logs }))
+    process.stdout.write(JSON.stringify({ ok: false, error: toErrorMessage(err), logs }))
   }
 }
 

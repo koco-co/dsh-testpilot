@@ -5,6 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { CaseItem, FunctionModuleItem, BusinessRuleItem, ClarificationItem, TpItem } from './types.js'
 import { createGenerationBanner } from '../../summary.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createQualitySection(kit: ClientKit) {
   const {
@@ -63,7 +64,7 @@ export function createQualitySection(kit: ClientKit) {
         setDetail('')
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -76,7 +77,7 @@ export function createQualitySection(kit: ClientKit) {
         })
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     return h(

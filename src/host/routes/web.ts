@@ -18,6 +18,7 @@ import { artifactsRoot, probeWritableDir, runWebScript, writeRunLog, type WebOut
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
+import { toErrorMessage } from '../../shared/utils.js'
 
 export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, activeProjectId, domain, store, ctx, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS, tableOf } = rc
@@ -214,7 +215,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       try {
         await probeWritableDir(webArtifactRoot)
       } catch (error) {
-        throw new HttpError(422, error instanceof Error ? error.message : String(error))
+        throw new HttpError(422, toErrorMessage(error))
       }
       const createdAt = nowIso()
       const controller = new AbortController()
@@ -325,7 +326,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     try {
       await probeWritableDir(webArtifactRoot)
     } catch (error) {
-      throw new HttpError(422, error instanceof Error ? error.message : String(error))
+      throw new HttpError(422, toErrorMessage(error))
     }
     const startedAt = nowIso()
     const outcome: WebOutcome = await runWebScript({

@@ -24,6 +24,7 @@ import {
   type StepDraft,
 } from './scenario.js'
 import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } from './scenario-shared.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 type ApiItem = any
 type EnvItem = any
@@ -439,7 +440,7 @@ export function createScenarioDrawers(kit: ClientKit) {
         setOutcome(data.run as ScenarioRunRecord)
         props.onChanged()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -653,7 +654,7 @@ export function createScenarioDrawers(kit: ClientKit) {
       } catch (err) {
         setScriptTestOut((prev) => ({
           ...prev,
-          [idx]: { ok: false, logs: [], error: err instanceof Error ? err.message : String(err) },
+          [idx]: { ok: false, logs: [], error: toErrorMessage(err) },
         }))
       }
     }
@@ -793,7 +794,7 @@ export function createScenarioDrawers(kit: ClientKit) {
         props.onChanged()
         runs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -809,7 +810,7 @@ export function createScenarioDrawers(kit: ClientKit) {
         setMessage('已确认')
         props.onChanged()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setConfirming(false)
       }
@@ -828,7 +829,7 @@ export function createScenarioDrawers(kit: ClientKit) {
         runs.reload()
         props.onChanged()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setRunning(false)
       }

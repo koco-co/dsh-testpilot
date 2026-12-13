@@ -8,6 +8,7 @@ import { type QueryCondition } from '../ui/query-bar.js'
 import { RUN_STATUS_FILTERS, isDefectModuleVisible, runStatusLabel } from '../workbench-config.js'
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export function createRunsSection(kit: ClientKit) {
   const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar } = kit
@@ -77,7 +78,7 @@ export function createRunsSection(kit: ClientKit) {
         setNewmanMessage(`已导入 ${data.imported} 条运行记录${data.skipped ? `，跳过 ${data.skipped} 条` : ''}`)
         list.reload()
       } catch (err) {
-        setNewmanMessage(`导入失败：${err instanceof Error ? err.message : String(err)}`)
+        setNewmanMessage(`导入失败：${toErrorMessage(err)}`)
       } finally {
         setNewmanBusy(false)
         if (newmanRef.current) newmanRef.current.value = ''
@@ -91,7 +92,7 @@ export function createRunsSection(kit: ClientKit) {
         const data = await call(`/tp/api/reports/summary?days=7&format=${exportFormat}`)
         downloadFile(String(data.filename ?? `runs-summary.${exportFormat}`), String(data.content ?? ''), String(data.contentType ?? 'text/plain'))
       } catch (err) {
-        setExportError(err instanceof Error ? err.message : String(err))
+        setExportError(toErrorMessage(err))
       } finally {
         setExportBusy(false)
       }
@@ -124,7 +125,7 @@ export function createRunsSection(kit: ClientKit) {
         setResult(data)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -181,7 +182,7 @@ export function createRunsSection(kit: ClientKit) {
         setDeleteTargetIds(null)
         list.reload()
       } catch (err) {
-        setDeleteError(err instanceof Error ? err.message : String(err))
+        setDeleteError(toErrorMessage(err))
       } finally {
         setDeleteBusy(false)
       }

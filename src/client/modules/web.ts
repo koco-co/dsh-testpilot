@@ -3,7 +3,9 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
+import { copyText } from '../ui/clipboard.js'
 import { isDefectModuleVisible } from '../workbench-config.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 interface RunRecord {
   id: string
@@ -345,7 +347,7 @@ export function createWebModule(kit: ClientKit) {
         props.onSaved()
         props.onClose()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -537,7 +539,7 @@ export function createWebModule(kit: ClientKit) {
         setResult((data?.result ?? null) as WebExecuteResult | null)
         props.onFinished()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -775,7 +777,7 @@ export function createWebModule(kit: ClientKit) {
               className: 'tp-btn',
               onClick: () => {
                 void startTestModeAiTask(buildWebScriptAiTask(scripts.length)).catch((err: unknown) =>
-                  setBgNotice(err instanceof Error ? err.message : String(err)),
+                  setBgNotice(toErrorMessage(err)),
                 )
               },
               title: '新开测试模式会话并预填脚本生成提示词，确认后发送',
@@ -961,7 +963,7 @@ export function createWebModule(kit: ClientKit) {
         setDeleteTargetIds(null)
         runsQuery.reload()
       } catch (err) {
-        setDeleteError(err instanceof Error ? err.message : String(err))
+        setDeleteError(toErrorMessage(err))
       } finally {
         setDeleteBusy(false)
       }
@@ -1452,7 +1454,7 @@ export function createWebModule(kit: ClientKit) {
         setOpen(false)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -1465,15 +1467,14 @@ export function createWebModule(kit: ClientKit) {
         setMessage(`公共流程「${flow.name}」已删除`)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
     async function copy(flow: WebFlowItem): Promise<void> {
-      try {
-        await navigator.clipboard.writeText(flow.content)
+      if (await copyText(flow.content)) {
         setMessage(`已复制「${flow.name}」的内容，可粘贴到自动化用例脚本中`)
-      } catch {
+      } else {
         setMessage('复制失败，请打开编辑后手动复制内容')
       }
     }
@@ -1617,7 +1618,7 @@ export function createWebModule(kit: ClientKit) {
         closeForm()
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -1631,7 +1632,7 @@ export function createWebModule(kit: ClientKit) {
         setMessage(`测试套件 ${item.id} 已删除`)
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -1653,7 +1654,7 @@ export function createWebModule(kit: ClientKit) {
         setMessage(`已执行 ${res.results.length} 个 Web 用例：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`)
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }

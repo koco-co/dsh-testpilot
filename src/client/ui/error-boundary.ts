@@ -1,5 +1,6 @@
 import type ReactType from 'react'
 import { redactText } from '../../shared/redact.js'
+import { copyText } from './clipboard.js'
 
 export interface ErrorReportPayload {
   code: string
@@ -150,17 +151,14 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
         pageId: this.props.pageId,
         workspaceId: this.props.workspaceId,
       })
-      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(report).then(
-          () => {
-            this.setState({ copied: true })
-            onCopySuccess?.()
-          },
-          () => onCopyError?.(),
-        )
-      } else {
-        onCopyError?.()
-      }
+      void copyText(report).then((ok) => {
+        if (ok) {
+          this.setState({ copied: true })
+          onCopySuccess?.()
+        } else {
+          onCopyError?.()
+        }
+      })
     }
 
     render() {

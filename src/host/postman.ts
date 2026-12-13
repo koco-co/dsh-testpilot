@@ -8,12 +8,10 @@
  */
 
 import type { ImportResult, ImportedFormField, ImportedInterface, ImportedParam } from './openapi.js'
+import { asRecord } from '../shared/utils.js'
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'] as const
 type Method = (typeof METHODS)[number]
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 
 export const isPostmanCollection = (content: string): boolean => {
   try {

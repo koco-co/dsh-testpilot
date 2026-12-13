@@ -44,6 +44,7 @@ import { artifactsRoot, prepareArtifactDir, writeRunLog } from "../web.js"
 import { normalizeScenarioSteps } from "../core/storage.js"
 import { emitRunEvent } from "../core/run-events.js"
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
+import { toErrorMessage } from '../../shared/utils.js'
 
 export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, activeProjectId, domain, store, ctx, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS, idMatch, tableOf } = rc
@@ -142,7 +143,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         }
       }
     } catch (error) {
-      const raw = error instanceof Error ? error.message : String(error)
+      const raw = toErrorMessage(error)
       console.warn('[dsh-testpilot] ai chat stream error:', raw)
       throw new HttpError(502, formatLlmFailure(raw))
     }
@@ -219,7 +220,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       try {
         rawContent = await readFile(rawBody.filePath.trim(), 'utf8')
       } catch (error) {
-        throw new HttpError(422, `无法读取文件：${error instanceof Error ? error.message : String(error)}`)
+        throw new HttpError(422, `无法读取文件：${toErrorMessage(error)}`)
       }
     }
     const input = interfaceImport.safeParse({ content: rawContent })
@@ -239,7 +240,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         ? parsePostmanCollection(input.data.content, { fileName })
         : parseOpenApi(input.data.content, { fileName })
     } catch (error) {
-      throw new HttpError(422, error instanceof Error ? error.message : String(error))
+      throw new HttpError(422, toErrorMessage(error))
     }
 
     const contractSources = tableOf<import('../../shared/entities.js').ContractSource>('contractsources')
@@ -1406,15 +1407,27 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const script = typeof raw?.script === 'string' ? raw.script : ''
     if (!script.trim()) throw new HttpError(422, '脚本内容不能为空')
     if (Buffer.byteLength(script, 'utf8') > 20 * 1024) throw new HttpError(422, '脚本文本超过 20KB 上限')
+    const reqObj = raw?.request && typeof raw.request === 'object' ? (raw.request as Record<string, unknown>) : null
+    const scriptRequest = {
+      method: typeof reqObj?.method === 'string' ? reqObj.method : 'GET',
+      url: typeof reqObj?.url === 'string' ? reqObj.url : 'http://127.0.0.1:4173/health',
+      headers: (reqObj?.headers && typeof reqObj.headers === 'object' ? reqObj.headers : {}) as Record<string, string>,
+      body: typeof reqObj?.body === 'string' ? reqObj.body : null,
+    }
+    const respObj = raw?.response && typeof raw.response === 'object' ? (raw.response as Record<string, unknown>) : null
+    const scriptResponse = respObj
+      ? {
+          status: typeof respObj.status === 'number' ? respObj.status : null,
+          body: typeof respObj.body === 'string' ? respObj.body : '',
+        }
+      : undefined
     const result = await runScenarioScript({
       phase,
       script,
       variables: (raw?.variables && typeof raw.variables === 'object' ? raw.variables : {}) as Record<string, string>,
       environment: (raw?.environment && typeof raw.environment === 'object' ? raw.environment : {}) as Record<string, string>,
-      request: (raw?.request && typeof raw.request === 'object'
-        ? raw.request
-        : { method: 'GET', url: 'http://127.0.0.1:4173/health', headers: {}, body: null }) as any,
-      response: raw?.response && typeof raw.response === 'object' ? (raw.response as any) : undefined,
+      request: scriptRequest,
+      response: scriptResponse,
     })
     send(res, 200, { ok: true, result })
     return true

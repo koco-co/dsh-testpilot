@@ -6,6 +6,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from './kit.js'
+import { toErrorMessage } from '../shared/utils.js'
 
 export interface SummaryMetric {
   label: string
@@ -179,7 +180,7 @@ export function createGenerationBanner(kit: ClientKit) {
         setVersion((value) => value + 1)
         onConfirmed?.()
       } catch (err) {
-        setFeedback(err instanceof Error ? err.message : String(err))
+        setFeedback(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -193,7 +194,7 @@ export function createGenerationBanner(kit: ClientKit) {
         setVersion((value) => value + 1)
         onConfirmed?.()
       } catch (err) {
-        setFeedback(err instanceof Error ? err.message : String(err))
+        setFeedback(toErrorMessage(err))
       } finally {
         setBusy(false)
       }

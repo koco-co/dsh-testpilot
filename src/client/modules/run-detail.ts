@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { RunAnalysis, RunRecord } from './run-types.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 /** 运行详情子模块所需的最小上下文，避免为拆分而复制整份 ClientKit。 */
 interface RunDetailKit {
@@ -78,7 +79,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
         // host 返回的 run 已带 analysis，优先整体替换本地缓存。
         props.onChange((data.run as RunRecord | undefined) ?? { ...run, analysis: data.analysis as RunAnalysis })
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -103,7 +104,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
             onClick: () => {
               setError(null)
               void startTestModeAiTask(buildFailureTriageAiTask(run)).catch((err: unknown) =>
-                setError(err instanceof Error ? err.message : String(err)),
+                setError(toErrorMessage(err)),
               )
             },
             title: '新开测试模式会话并预填本次失败上下文，确认后发送排查',
@@ -143,7 +144,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
           downloadFile(String(data.filename ?? `${run.id}.${format}`), String(data.content ?? ''), String(data.contentType ?? 'text/plain'))
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(null)
       }

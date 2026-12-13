@@ -17,6 +17,7 @@ import {
   type DeviceItem,
   type WorkbenchDevicePayload,
 } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createAppWorkbenchSection(kit: ClientKit) {
   const { AndroidPhoneBezel } = createAndroidPhoneComponents(kit)
@@ -293,7 +294,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             setScreenError(null)
           }
         } catch (cause) {
-          if (!cancelled) setScreenError(cause instanceof Error ? cause.message : String(cause))
+          if (!cancelled) setScreenError(toErrorMessage(cause))
         } finally {
           if (!cancelled) timer = setTimeout(() => { void tick() }, 1500)
         }
@@ -311,7 +312,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       try {
         setDetect((await call('/tp/api/devices/detect')) as DeviceDetectResult)
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -331,7 +332,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         )
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -356,7 +357,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         list.reload()
         sessions.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -535,7 +536,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         setEvidence((items) => [{ ...data.screenshot, label }, ...items].slice(0, 30))
         return null
       } catch (cause) {
-        return cause instanceof Error ? cause.message : String(cause)
+        return toErrorMessage(cause)
       }
     }
 
@@ -563,7 +564,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         setNotice(label + '已下发。' + (evidenceError ? '留证截图失败：' + evidenceError : '已自动保存证据截图。'))
         return true
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
         return false
       } finally {
         setActionBusy(false)
@@ -633,7 +634,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         if (exportClearAfter) setRecordedSteps([])
         setNotice(`已导出为 APP 自动化用例「${item.name}」${item.id ? `（${item.id}）` : ''}。`)
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setExportBusy(false)
       }

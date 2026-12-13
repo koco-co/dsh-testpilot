@@ -13,6 +13,7 @@ import {
   type WorkbenchPageDef,
   type WorkspaceSettingsData,
 } from '../workbench-config.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 interface ConsistencyAuditReport {
   at: string
@@ -71,7 +72,7 @@ export function createSettingsSection(kit: ClientKit) {
         info.reload()
         setFlash('已保存，之后的运行会写入该目录；本次之前的运行仍按各自记录中的目录打开')
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -85,7 +86,7 @@ export function createSettingsSection(kit: ClientKit) {
         info.reload()
         setFlash('已恢复默认：产物写入当前工作区的 artifacts/ 目录')
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -182,7 +183,7 @@ export function createSettingsSection(kit: ClientKit) {
           setAuditMsg('巡检完成')
         }
       } catch (err) {
-        setAuditError(err instanceof Error ? err.message : String(err))
+        setAuditError(toErrorMessage(err))
       } finally {
         setAuditBusy(false)
       }
@@ -416,7 +417,7 @@ export function createSettingsSection(kit: ClientKit) {
         publishSharedSettings({ data: data?.settings ? normalizeSettings(data.settings) : optimistic, flash: '已保存', error: null })
         window.setTimeout(() => publishSharedSettings({ flash: null }), 1600)
       } catch (err) {
-        publishSharedSettings({ data: previous, error: err instanceof Error ? err.message : String(err) })
+        publishSharedSettings({ data: previous, error: toErrorMessage(err) })
       }
     }
 

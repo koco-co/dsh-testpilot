@@ -9,6 +9,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { coveredCaseSpecFields } from './core/storage.js'
 import { redactText } from '../shared/redact.js'
+import { asRecord } from '../shared/utils.js'
 
 export interface ToolWorkspace {
   id: string
@@ -39,9 +40,6 @@ export interface ToolDefinition {
 export interface ToolHost {
   register(definition: ToolDefinition, options?: { when?: (context: unknown) => boolean | Promise<boolean> }): () => void
 }
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 
 const readString = (value: unknown, field: string): string => {
   if (typeof value === 'string' && value.trim().length > 0) return value.trim()

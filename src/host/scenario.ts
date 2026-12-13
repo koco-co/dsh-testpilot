@@ -16,6 +16,7 @@ import type { Environment, ExtractRule, Interface, RunStep, Scenario, ScenarioSt
 import { executeWithRetry } from './executor.js'
 import { joinUrl, substitutePathParams, substituteVars } from './http-util.js'
 import { redactText } from '../shared/redact.js'
+import { toErrorMessage } from '../shared/utils.js'
 
 const SCENARIO_SCRIPT_RUNNER = resolve(dirname(fileURLToPath(import.meta.url)), '../runner/scenario-script.cjs')
 
@@ -232,7 +233,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       const rawBody = stepBody ?? iface.body
       body = rawBody && rawBody.trim() ? substituteVars(rawBody, variables) : null
     } catch (err) {
-      const errMsg = `第 ${index + 1} 步「${step.name}」失败：${err instanceof Error ? err.message : String(err)}`
+      const errMsg = `第 ${index + 1} 步「${step.name}」失败：${toErrorMessage(err)}`
       steps.push({
         index,
         nodeId: step.nodeId,

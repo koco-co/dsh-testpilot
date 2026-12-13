@@ -8,7 +8,8 @@
  * - 命令参数固定，绝不拼接用户输入；SDK 路径与 JDK 路径只允许来自探测白名单或显式绝对路径；
  * - 许可必须由用户在 UI 明确勾选后，宿主才向 sdkmanager --licenses 写入 y。
  */
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { execTextCommand } from './exec.js'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
@@ -16,6 +17,7 @@ import { chmod, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promi
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { freeDiskBytes } from './fs.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_TOOLCHAIN_SETTINGS_KEY = 'android-toolchain'
 
@@ -183,28 +185,7 @@ function runCommand(
   args: string[],
   options: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    let settled = false
-    const done = (result: { code: number; stdout: string; stderr: string }): void => {
-      if (settled) return
-      settled = true
-      resolve(result)
-    }
-    try {
-      execFile(
-        file,
-        args,
-        { timeout: options.timeoutMs ?? 8_000, env: options.env ?? process.env, maxBuffer: 8 * 1024 * 1024 },
-        (error, stdout, stderr) => {
-          const rawCode = (error as { code?: unknown } | null)?.code
-          const code = typeof rawCode === 'number' ? rawCode : error ? 1 : 0
-          done({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') })
-        },
-      )
-    } catch (error) {
-      done({ code: 1, stdout: '', stderr: error instanceof Error ? error.message : String(error) })
-    }
-  })
+  return execTextCommand(file, args, { timeoutMs: options.timeoutMs ?? 8_000, env: options.env, maxBuffer: 8 * 1024 * 1024 })
 }
 
 async function findExecutableInPath(name: string): Promise<string | null> {
@@ -695,7 +676,7 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
       appendLog(internal, '安装完成')
     } catch (error) {
       await cleanupArtifacts(internal, true)
-      const message = error instanceof Error ? error.message : String(error)
+      const message = toErrorMessage(error)
       if (internal.cancelRequested || (error instanceof AndroidToolchainError && error.status === 499)) {
         job.status = 'canceled'
         job.message = '安装已取消'

@@ -6,6 +6,7 @@ import type { ClientKit } from '../kit.js'
 import type { SortState } from '../table.js'
 import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
 import { stripStepNumber } from '../step-text.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
 
@@ -188,7 +189,7 @@ export function createDefectModule(kit: ClientKit) {
         })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -201,7 +202,7 @@ export function createDefectModule(kit: ClientKit) {
         const exported = (await call('/tp/api/defects/export')) as { filename: string; content: string; contentType: string }
         downloadFile(exported.filename, exported.content, exported.contentType || 'text/markdown; charset=utf-8')
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -236,7 +237,7 @@ export function createDefectModule(kit: ClientKit) {
         setSteps('')
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -283,7 +284,7 @@ export function createDefectModule(kit: ClientKit) {
         setEditId(null)
         list.reload()
       } catch (err) {
-        setEditError(err instanceof Error ? err.message : String(err))
+        setEditError(toErrorMessage(err))
       } finally {
         setEditBusy(false)
       }
@@ -304,7 +305,7 @@ export function createDefectModule(kit: ClientKit) {
         if (editId === item.id) setEditId(null)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }

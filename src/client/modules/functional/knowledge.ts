@@ -7,6 +7,7 @@ import { CATEGORY_LABEL, isDefectModuleVisible } from '../../workbench-config.js
 import { DEFECT_SEVERITY_LABEL, DEFECT_STATUS_LABEL } from '../defect.js'
 import type { DefectRecord } from '../defect.js'
 import type { OverviewData, DocItem, CaseItem, ClarificationItem, SourceOverviewItem, ExperienceItem, RunRecord } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createKnowledgeSection(kit: ClientKit) {
   const {
@@ -212,7 +213,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: selected ? '重点分析功能模块：' + selected.name : undefined }) })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -227,7 +228,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         const sessionId = await startTestModeAiTask(task)
         setAiSessionId(sessionId)
       } catch (err) {
-        setAiError(err instanceof Error ? err.message : String(err))
+        setAiError(toErrorMessage(err))
       } finally {
         setAiBusy(false)
       }
@@ -452,7 +453,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         setConfigMsg('源码目录已保存：' + (data.sourceDir ?? dirDraft.trim()))
         source.reload()
       } catch (err) {
-        setConfigMsg(err instanceof Error ? err.message : String(err))
+        setConfigMsg(toErrorMessage(err))
       } finally {
         setConfigBusy(false)
       }
@@ -465,7 +466,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         setConfigMsg('已保存当前版本作为分析基线：' + (data.baseline ?? ''))
         source.reload()
       } catch (err) {
-        setConfigMsg(err instanceof Error ? err.message : String(err))
+        setConfigMsg(toErrorMessage(err))
       } finally {
         setConfigBusy(false)
       }
@@ -477,7 +478,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined }) })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }

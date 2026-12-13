@@ -13,6 +13,7 @@ import {
   type SqlSnippetItem,
   type SqlSnippetListData,
 } from './db-shared.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export type { DbConnectionItem, DbFieldMapping }
 
@@ -116,7 +117,7 @@ export function createDbModule(kit: ClientKit) {
         setNotice(editingId ? '已保存修改' : '已新建公共 SQL')
         snippets.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -130,7 +131,7 @@ export function createDbModule(kit: ClientKit) {
         setNotice(`已删除 ${item.id}`)
         snippets.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -455,7 +456,7 @@ export function createDbModule(kit: ClientKit) {
         if (kind === 'sqlite' && result.path) setDbPath(result.path)
         setTestState({ ok: true, count: result.count, detail: result.path || `${host}:${port}/${database}` })
       } catch (cause) {
-        const text = cause instanceof Error ? cause.message : String(cause)
+        const text = toErrorMessage(cause)
         if (!applySqlitePathError(text)) setTestState({ ok: false, message: text })
       } finally {
         setBusy(false)
@@ -479,7 +480,7 @@ export function createDbModule(kit: ClientKit) {
         setEditingId(null)
         list.reload()
       } catch (err) {
-        const text = err instanceof Error ? err.message : String(err)
+        const text = toErrorMessage(err)
         if (!applySqlitePathError(text)) setTestState({ ok: false, message: text })
       } finally {
         setBusy(false)
@@ -494,7 +495,7 @@ export function createDbModule(kit: ClientKit) {
         setMessage(`已删除连接「${item.name}」`)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 

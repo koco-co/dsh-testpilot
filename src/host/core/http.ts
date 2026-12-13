@@ -5,12 +5,13 @@ import { readFile, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MissingVariablesError, substituteVars } from '../http-util.js'
 import { pluginRoot } from '../web.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export const DEFAULT_PROJECT_ID = 'PROJ-001'
 
 export const nowIso = (): string => new Date().toISOString()
 
-export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+export const errorText = toErrorMessage
 
 /** 代码分析的仓库目录：默认插件仓库根（linked 安装时指向源仓库），可用 TESTPILOT_REPO_DIR 覆盖。 */
 export function repoDir(): string {

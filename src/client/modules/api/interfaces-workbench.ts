@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { copyText } from '../../ui/clipboard.js'
 import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import { SOURCE_LABEL } from '../../workbench-config.js'
 import {
@@ -15,6 +16,7 @@ import {
   type RulesErrors,
 } from '../../rules-editor.js'
 import { bodyFieldWarnings, topLevelBodyFields, MENU_ITEM_STYLE } from './interfaces-form.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createInterfacesWorkbenchSection(
   kit: ClientKit,
@@ -165,7 +167,7 @@ export function createInterfacesWorkbenchSection(
         JSON.parse(trimmed)
         return null
       } catch (err) {
-        return `请求体不是合法 JSON：${err instanceof Error ? err.message : String(err)}`
+        return `请求体不是合法 JSON：${toErrorMessage(err)}`
       }
     }
 
@@ -179,7 +181,7 @@ export function createInterfacesWorkbenchSection(
         setBodyText(JSON.stringify(JSON.parse(trimmed), null, 2))
         setBodyError(null)
       } catch (err) {
-        setBodyError(`请求体不是合法 JSON，无法格式化：${err instanceof Error ? err.message : String(err)}`)
+        setBodyError(`请求体不是合法 JSON，无法格式化：${toErrorMessage(err)}`)
       }
     }
 
@@ -252,7 +254,7 @@ export function createInterfacesWorkbenchSection(
         }
         if (finished) props.onChanged()
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setDataBusy(false)
         setDataConfirmStop(false)
@@ -264,7 +266,7 @@ export function createInterfacesWorkbenchSection(
       try {
         await call(`/tp/api/runs/${encodeURIComponent(dataRunId)}/cancel`, { method: 'POST' })
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setDataConfirmStop(false)
       }
@@ -281,7 +283,7 @@ export function createInterfacesWorkbenchSection(
         detail.reload()
         props.onChanged()
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setConfirming(false)
       }
@@ -343,7 +345,7 @@ export function createInterfacesWorkbenchSection(
         try {
           parseOverrideObject(text, label)
         } catch (err) {
-          return { field, message: err instanceof Error ? err.message : String(err) }
+          return { field, message: toErrorMessage(err) }
         }
       }
       const bodyInvalid = validateBodyText(bodyText)
@@ -383,7 +385,7 @@ export function createInterfacesWorkbenchSection(
         setExecResult(data.run as RunRecord)
         revealResult()
       } catch (err) {
-        setRequestError(err instanceof Error ? err.message : String(err))
+        setRequestError(toErrorMessage(err))
         revealResult()
       } finally {
         setRunning(false)
@@ -405,12 +407,11 @@ export function createInterfacesWorkbenchSection(
       const text =
         [execResult?.error, requestError, ...failed].filter((line): line is string => Boolean(line && String(line).trim())).join('\n') ||
         '本次执行没有可复制的错误信息。'
-      try {
-        await navigator.clipboard.writeText(text)
+      if (await copyText(text)) {
         setExecCopied(true)
         setExecNotice('已复制错误信息')
         window.setTimeout(() => setExecCopied(false), 2000)
-      } catch {
+      } else {
         setExecNotice('浏览器未允许写入剪贴板，请手动选择错误文本复制。')
       }
     }
@@ -430,7 +431,7 @@ export function createInterfacesWorkbenchSection(
         detail.reload()
         props.onChanged()
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setSavingBody(false)
       }
@@ -492,7 +493,7 @@ export function createInterfacesWorkbenchSection(
         detail.reload()
         props.onChanged()
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setAdoptingKey(null)
       }
@@ -523,7 +524,7 @@ export function createInterfacesWorkbenchSection(
         detail.reload()
         props.onChanged()
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setAdoptingKey(null)
       }
@@ -546,7 +547,7 @@ export function createInterfacesWorkbenchSection(
         detail.reload()
         props.onChanged()
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setActionError(toErrorMessage(err))
       } finally {
         setRulesSaving(false)
       }
@@ -560,7 +561,7 @@ export function createInterfacesWorkbenchSection(
       try {
         headers = parseOverrideObject(headersText, '请求头')
       } catch (err) {
-        setHeadersError(err instanceof Error ? err.message : String(err))
+        setHeadersError(toErrorMessage(err))
         return
       }
       if (!headers) {
@@ -575,7 +576,7 @@ export function createInterfacesWorkbenchSection(
         detail.reload()
         props.onChanged()
       } catch (err) {
-        setHeadersError(err instanceof Error ? err.message : String(err))
+        setHeadersError(toErrorMessage(err))
       } finally {
         setHeadersSaving(false)
       }
@@ -585,25 +586,12 @@ export function createInterfacesWorkbenchSection(
     const copyPath = async (): Promise<void> => {
       if (!item) return
       setMoreOpen(false)
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(item.path)
-        } else {
-          const helper = document.createElement('textarea')
-          helper.value = item.path
-          helper.style.position = 'fixed'
-          helper.style.opacity = '0'
-          document.body.appendChild(helper)
-          helper.select()
-          const copied = document.execCommand('copy')
-          helper.remove()
-          if (!copied) throw new Error('浏览器未授权剪贴板写入')
-        }
+      if (await copyText(item.path)) {
         setActionMessage('已复制接口路径')
         setActionError(null)
-      } catch (err) {
+      } else {
         setActionMessage(null)
-        setActionError(`复制失败：${err instanceof Error ? err.message : String(err)}`)
+        setActionError('复制失败：浏览器未授权剪贴板写入')
       }
     }
 
@@ -622,7 +610,7 @@ export function createInterfacesWorkbenchSection(
         props.onDeleted?.(item)
         props.onClose()
       } catch (err) {
-        setActionError(`删除失败：${err instanceof Error ? err.message : String(err)}`)
+        setActionError(`删除失败：${toErrorMessage(err)}`)
       }
     }
 
@@ -889,9 +877,9 @@ export function createInterfacesWorkbenchSection(
                       h(Kv, { label: '来源文档' }, item.docSource.title),
                       item.docSource.version ? h(Kv, { label: '文档版本' }, item.docSource.version) : null,
                       item.docSource.fileName ? h(Kv, { label: '文件名' }, h('span', { className: 'tp-mono' }, item.docSource.fileName)) : null,
-                      (item.docSource as any).sourceId ? h(Kv, { label: '契约来源' }, h('span', { className: 'tp-mono' }, (item.docSource as any).sourceId)) : null,
-                      (item.docSource as any).lastImportedAt ? h(Kv, { label: '上次同步' }, nowText((item.docSource as any).lastImportedAt)) : null,
-                      (item.docSource as any).reviewRequired ? h(Kv, { label: '契约状态' }, h('span', { className: 'tp-badge tp-badge-draft' }, '契约已变更，相关用例待复核')) : null,
+                      item.docSource.sourceId ? h(Kv, { label: '契约来源' }, h('span', { className: 'tp-mono' }, item.docSource.sourceId)) : null,
+                      item.docSource.lastImportedAt ? h(Kv, { label: '上次同步' }, nowText(item.docSource.lastImportedAt)) : null,
+                      item.docSource.reviewRequired ? h(Kv, { label: '契约状态' }, h('span', { className: 'tp-badge tp-badge-draft' }, '契约已变更，相关用例待复核')) : null,
                     )
                   : h('div', { className: 'tp-hint' }, '手工登记的接口没有来源文档信息。'),
                 h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '请求参数（路径 / 查询 / 请求头）'),

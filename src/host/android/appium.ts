@@ -13,6 +13,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { artifactsRoot, pluginRoot, prepareArtifactDir } from '../web.js'
 import type { AppAssertionResult, AppRunnerResult, AppStepResult } from '../../runner/app-runner.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export interface AppiumInstallJob {
   status: 'idle' | 'installing' | 'ready' | 'error'
@@ -86,7 +87,7 @@ export async function probeAppiumUrl(appiumUrl = DEFAULT_APPIUM_URL): Promise<{ 
     const data = (await res.json().catch(() => ({}))) as { value?: { ready?: boolean; message?: string } }
     return { reachable: true, ready: data?.value?.ready !== false, message: data?.value?.message }
   } catch (err) {
-    return { reachable: false, ready: false, message: err instanceof Error ? err.message : String(err) }
+    return { reachable: false, ready: false, message: toErrorMessage(err) }
   } finally {
     clearTimeout(timer)
   }
@@ -205,7 +206,7 @@ export async function startAppiumInstall(resolveExecutable?: (cmd: string) => st
         finishedAt: new Date().toISOString(),
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
+      const msg = toErrorMessage(err)
       appendInstallLog(`安装失败：${msg}`)
       installJob = {
         ...installJob,
@@ -396,7 +397,7 @@ export async function runAppScriptProcess(options: RunAppOptions): Promise<AppOu
         status: 'error',
         steps: [],
         assertions: [],
-        error: `APP 执行器输出的 result.json 解析失败：${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+        error: `APP 执行器输出的 result.json 解析失败：${toErrorMessage(parseErr)}`,
         artifacts: [],
         durationMs: Date.now() - startedAt,
       }

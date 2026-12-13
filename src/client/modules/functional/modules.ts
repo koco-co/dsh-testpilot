@@ -6,6 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import { STATUS_LABEL } from '../../workbench-config.js'
 import { createGenerationBanner } from '../../summary.js'
 import type { CaseItem, FunctionModuleItem, BusinessRuleItem } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createModulesSection(kit: ClientKit) {
   const {
@@ -102,7 +103,7 @@ export function createModulesSection(kit: ClientKit) {
         setDescription('')
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -113,7 +114,7 @@ export function createModulesSection(kit: ClientKit) {
         await call(`/tp/api/function-modules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     return h(
@@ -231,7 +232,7 @@ export function createModulesSection(kit: ClientKit) {
         setModuleId('')
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -250,7 +251,7 @@ export function createModulesSection(kit: ClientKit) {
         setMessage(`已删除业务规则 ${item.id}`)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     const confirmItem = async (id: string): Promise<void> => {
@@ -259,7 +260,7 @@ export function createModulesSection(kit: ClientKit) {
         await call(`/tp/api/business-rules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     return h(
@@ -448,7 +449,7 @@ export function createModulesSection(kit: ClientKit) {
         await call(`/tp/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
@@ -464,7 +465,7 @@ export function createModulesSection(kit: ClientKit) {
         setTestPointId('')
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -529,7 +530,7 @@ export function createModulesSection(kit: ClientKit) {
         batchesQuery.reload()
         await startTestModeAiTask(buildBatchWebScriptsAiTask(res.item, targetCases))
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBatchBusy(false)
       }
@@ -577,7 +578,7 @@ export function createModulesSection(kit: ClientKit) {
         list.reload()
         testpointsQuery.reload()
       } catch (err) {
-        setEditError(err instanceof Error ? err.message : String(err))
+        setEditError(toErrorMessage(err))
       } finally {
         setEditBusy(false)
       }
@@ -597,7 +598,7 @@ export function createModulesSection(kit: ClientKit) {
         if (editId === item.id) setEditId(null)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }

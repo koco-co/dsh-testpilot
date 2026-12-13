@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { DocItem } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 const DOC_NORMALIZED_KEYS = [
   'background',
@@ -135,7 +136,7 @@ export function createDocsSection(kit: ClientKit) {
         if (!silent) setNormNotice(`已保存规范化草稿：${item.id}`)
         return item
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
         return null
       } finally {
         setNormBusy(false)
@@ -155,7 +156,7 @@ export function createDocsSection(kit: ClientKit) {
         docs.reload()
         setNormDoc(null)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setNormBusy(false)
       }
@@ -192,7 +193,7 @@ export function createDocsSection(kit: ClientKit) {
           ].filter(Boolean).join('\n'),
         })
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -217,7 +218,7 @@ export function createDocsSection(kit: ClientKit) {
           ].filter(Boolean).join('\n'),
         })
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -253,7 +254,7 @@ export function createDocsSection(kit: ClientKit) {
         setNormImportText('')
         setNormNotice(`已导入 ${filled} 个章节的规范化草稿，请校对后确认`)
       } catch (err) {
-        setNormImportError(err instanceof Error ? err.message : String(err))
+        setNormImportError(toErrorMessage(err))
       }
     }
 
@@ -279,7 +280,7 @@ export function createDocsSection(kit: ClientKit) {
         setPendingFile(null)
         docs.reload()
       } catch (err) {
-        setPendingError(err instanceof Error ? err.message : String(err))
+        setPendingError(toErrorMessage(err))
       } finally {
         setImportBusy(false)
         if (fileRef.current) fileRef.current.value = ''
@@ -327,7 +328,7 @@ export function createDocsSection(kit: ClientKit) {
         setSourceHint('图片来源已保存为需求附件；AI 解析结果会在规范化章节中标注「来自图片」，无法识别的部分会进入开放问题。')
         docs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setImageBusy(false)
         if (imageRef.current) imageRef.current.value = ''
@@ -358,7 +359,7 @@ export function createDocsSection(kit: ClientKit) {
         setLinkNote('')
         docs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setLinkBusy(false)
       }
@@ -461,7 +462,7 @@ export function createDocsSection(kit: ClientKit) {
         setDesignDocId('')
         docs.reload()
       } catch (err) {
-        setDesignError(err instanceof Error ? err.message : String(err))
+        setDesignError(toErrorMessage(err))
       } finally {
         setDesignBusy(false)
       }
@@ -515,7 +516,7 @@ export function createDocsSection(kit: ClientKit) {
         if (selected?.id === doc.id) setSelected(null)
         docs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -531,7 +532,7 @@ export function createDocsSection(kit: ClientKit) {
         setOpenForm(false)
         docs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -542,7 +543,7 @@ export function createDocsSection(kit: ClientKit) {
         await call(`/tp/api/docs/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         docs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -566,7 +567,7 @@ export function createDocsSection(kit: ClientKit) {
         setSelected(data.item as DocItem)
         docs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setSaveBusy(false)
       }

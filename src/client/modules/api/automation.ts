@@ -5,6 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { ApiItem, SuiteItem, FixtureItem, PlanItem } from './types.js'
 import { emptyStepDraft, stepDraftOf, stepDraftPayload, WAIT_MAX_MS, type StepDraft, type ScenarioRecord } from '../scenario.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createAutomationSection(kit: ClientKit) {
   const {
@@ -135,7 +136,7 @@ export function createAutomationSection(kit: ClientKit) {
         await call(`/tp/api/fixtures/${item.id}`, { method: 'DELETE' })
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
@@ -155,7 +156,7 @@ export function createAutomationSection(kit: ClientKit) {
         setOpen(false)
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -378,7 +379,7 @@ export function createAutomationSection(kit: ClientKit) {
         setOpen(false)
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -405,7 +406,7 @@ export function createAutomationSection(kit: ClientKit) {
         setResult(`已执行 ${res.results.length} ${unitLabel(kind)}：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`)
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -609,7 +610,7 @@ export function createAutomationSection(kit: ClientKit) {
         resetForm()
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -635,7 +636,7 @@ export function createAutomationSection(kit: ClientKit) {
         setMessage('已执行 ' + res.results.length + ' ' + unit + '（环境 ' + envLabel + '）：' + res.results.map((entry) => entry.runId + '(' + entry.status + ')').join('、'))
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -649,7 +650,7 @@ export function createAutomationSection(kit: ClientKit) {
         })
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     const removePlan = async (item: PlanItem): Promise<void> => {
@@ -661,7 +662,7 @@ export function createAutomationSection(kit: ClientKit) {
         setMessage('执行计划已删除')
         await list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     return h(

@@ -6,6 +6,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import {formatBytes, toErrorMessage } from '../../../shared/utils.js'
 
 const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
 type FieldKey = (typeof CASE_SPEC_FIELD_KEYS)[number]
@@ -91,7 +92,7 @@ interface ParsedDraft {
   sourceFiles: string[]
 }
 
-const fileSizeText = (size: number): string => (size >= 1024 ? `${(size / 1024).toFixed(1)} KB` : `${size} B`)
+const fileSizeText = (size: number): string => formatBytes(size)
 const fieldLabel = (key: string): string => FIELD_LABELS[key as FieldKey] ?? key
 
 export function createCaseSpecsSection(kit: ClientKit) {
@@ -208,7 +209,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
             content: '',
             path: '',
             status: 'error',
-            error: err instanceof Error ? err.message : String(err),
+            error: toErrorMessage(err),
           })
         }
       }
@@ -327,7 +328,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         setNotice(`已保存并确认团队用例规范：${id}（v${version}）`)
         specs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setSaving(false)
       }
@@ -346,7 +347,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         setNotice(`已确认团队用例规范：${pendingDraft.id}（v${pendingDraft.version}）`)
         specs.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -363,7 +364,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         skill: 'case-spec',
         instruction: '请依据 `case-spec` 技能的字段契约，读取上面列出的样例文件，输出团队用例规范的 JSON 草案（title、notes、confidence、fields、evidence），用一个 JSON 代码块返回，便于我复制回页面「导入 AI 回复」；不要直接写入正式资产，用户确认后会在用例规范页面保存。',
         context: `- 样例文件（工作区临时目录）：\n${fileList}\n${assets}`,
-      }).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      }).catch((err: unknown) => setError(toErrorMessage(err)))
     }
 
     const suggestions = suggestionsLoad.data?.items ?? []
@@ -385,7 +386,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         )
         suggestionsLoad.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -395,7 +396,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         setNotice(`建议 ${id} 已重置为待处理，可重新接受`)
         suggestionsLoad.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 
@@ -429,7 +430,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         })
         setRegenImpact(result.impact as RegenImpact)
       } catch (err) {
-        setRegenError(err instanceof Error ? err.message : String(err))
+        setRegenError(toErrorMessage(err))
       } finally {
         setRegenBusy(false)
       }
@@ -454,7 +455,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
         setRegenCaseText('')
         suggestionsLoad.reload()
       } catch (err) {
-        setRegenError(err instanceof Error ? err.message : String(err))
+        setRegenError(toErrorMessage(err))
       } finally {
         setRegenBusy(false)
       }

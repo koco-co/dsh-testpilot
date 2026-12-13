@@ -34,6 +34,7 @@ import {
 } from "../android/appium.js"
 import { probeWritableDir } from "../web.js"
 import { resolveActiveProjectId } from "../core/storage.js"
+import { toErrorMessage } from '../../shared/utils.js'
 
 const withAndroidToolchain = async <T>(work: () => Promise<T>): Promise<T> => {
   try {
@@ -84,7 +85,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       send(res, 200, { ok: true, status })
       return true
     } catch (err) {
-      throw new HttpError(422, err instanceof Error ? err.message : String(err))
+      throw new HttpError(422, toErrorMessage(err))
     }
   }
 
@@ -427,7 +428,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         if (!subprocess?.resolveExecutable) throw new Error('当前宿主未提供 subprocess 服务')
         adbPath = await subprocess.resolveExecutable('adb')
       } catch (error) {
-        detectError = error instanceof Error ? error.message : String(error)
+        detectError = toErrorMessage(error)
       }
     }
     if (adbPath) {
@@ -464,7 +465,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
           })
         }
       } catch (error) {
-        detectError = error instanceof Error ? error.message : String(error)
+        detectError = toErrorMessage(error)
       }
     }
     // 探测结果回写已登记设备状态，避免「刷新设备」后资产仍停留在离线。

@@ -16,6 +16,7 @@ import { basename, delimiter, join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
 import { pathExists } from './fs.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_AVD_NAME_PATTERN = /^[A-Za-z0-9._-]{1,48}$/
 export const ANDROID_AVD_RAM_OPTIONS = [2048, 4096, 6144, 8192] as const
@@ -165,7 +166,7 @@ function runFile(
         },
       )
     } catch (error) {
-      done({ code: 1, stdout: '', stderr: error instanceof Error ? error.message : String(error) })
+      done({ code: 1, stdout: '', stderr: toErrorMessage(error) })
     }
   })
 }
@@ -189,7 +190,7 @@ function runAvdManagerInteractive(
     try {
       child = spawn(file, args, { env: options.env ?? process.env, stdio: ['pipe', 'pipe', 'pipe'] })
     } catch (error) {
-      finish({ code: 1, stdout: '', stderr: error instanceof Error ? error.message : String(error) })
+      finish({ code: 1, stdout: '', stderr: toErrorMessage(error) })
       return
     }
     let stdout = ''
@@ -477,7 +478,7 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       await writeFile(join(dirPath, AVD_MARKER_FILE), JSON.stringify(marker, null, 2) + '\n', 'utf8')
     } catch (error) {
       await cleanupAvd(name)
-      throw new AndroidAvdsError(500, '写入虚拟设备配置失败：' + (error instanceof Error ? error.message : String(error)))
+      throw new AndroidAvdsError(500, '写入虚拟设备配置失败：' + (toErrorMessage(error)))
     }
     const created = await readAvd(name, await runningAvdNames())
     if (!created) {
@@ -552,7 +553,7 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       } catch {
         // 回滚失败时保留现场，交给用户手动处理。
       }
-      throw new AndroidAvdsError(500, '改名失败：' + (error instanceof Error ? error.message : String(error)) + '（已尝试回滚，请刷新列表确认）')
+      throw new AndroidAvdsError(500, '改名失败：' + (toErrorMessage(error)) + '（已尝试回滚，请刷新列表确认）')
     }
     const updated = await readAvd(newName, await runningAvdNames())
     if (!updated) throw new AndroidAvdsError(500, '改名后无法读取虚拟设备，请刷新列表确认。')
@@ -574,7 +575,7 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       try {
         await cleanupAvd(name)
       } catch (error) {
-        throw new AndroidAvdsError(500, '删除虚拟设备失败：' + (error instanceof Error ? error.message : String(error)) + '；请稍后重试或手动清理 ' + current.path)
+        throw new AndroidAvdsError(500, '删除虚拟设备失败：' + (toErrorMessage(error)) + '；请稍后重试或手动清理 ' + current.path)
       }
     }
     if (result.code !== 0) removed = true // 命令行失败但目录已清理，仍视为已删除。

@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { DocItem, GitCommitItem, ExperienceItem } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createDataSection(kit: ClientKit) {
   const {
@@ -103,7 +104,7 @@ export function createDataSection(kit: ClientKit) {
         downloadFile(exported.filename, exported.content, exported.contentType || 'application/yaml; charset=utf-8')
         setMessage('已导出资产 YAML（含接口/用例/文档等，不含密钥）。')
       } catch (err) {
-        setLocalError(err instanceof Error ? err.message : String(err))
+        setLocalError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -116,7 +117,7 @@ export function createDataSection(kit: ClientKit) {
         const res = (await call('/tp/api/artifacts/sanitize-traces', { method: 'POST' })) as { scanned?: number; sanitized?: number }
         setMessage(`历史 trace 扫描完成：共扫描 ${res.scanned ?? 0} 个，已脱敏更新 ${res.sanitized ?? 0} 个。`)
       } catch (err) {
-        setLocalError(err instanceof Error ? err.message : String(err))
+        setLocalError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -148,7 +149,7 @@ export function createDataSection(kit: ClientKit) {
         setConfirmText('')
         backup.reload()
       } catch (err) {
-        setLocalError(err instanceof Error ? err.message : String(err))
+        setLocalError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -283,7 +284,7 @@ export function createDataSection(kit: ClientKit) {
         setConfigMsg('源码目录已保存：' + (data.sourceDir ?? dirDraft.trim()) + '；后续变更影响按该仓库分析。')
         overview.reload()
       } catch (error) {
-        setConfigError(error instanceof Error ? error.message : String(error))
+        setConfigError(toErrorMessage(error))
       } finally {
         setConfigBusy(false)
       }
@@ -297,7 +298,7 @@ export function createDataSection(kit: ClientKit) {
         setConfigMsg('已保存当前版本作为分析基线：' + (data.baseline ?? '') + '；之后的分析会比较「基线..HEAD」。')
         overview.reload()
       } catch (error) {
-        setConfigError(error instanceof Error ? error.message : String(error))
+        setConfigError(toErrorMessage(error))
       } finally {
         setConfigBusy(false)
       }
@@ -390,7 +391,7 @@ export function createDataSection(kit: ClientKit) {
         setCreateOpen(false)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -401,7 +402,7 @@ export function createDataSection(kit: ClientKit) {
         if (detailId === id) setDetailId(null)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
     const items = list.data?.items ?? []

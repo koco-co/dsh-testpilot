@@ -11,6 +11,7 @@
  */
 
 import { parse as parseYaml } from 'yaml'
+import { asRecord } from '../shared/utils.js'
 
 export type ParamIn = 'path' | 'query' | 'header' | 'body'
 
@@ -60,9 +61,6 @@ export interface ImportResult {
 }
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'] as const
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 
 const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 

@@ -6,6 +6,7 @@ import type { ClientKit } from '../kit.js'
 import type { RunAssertion, RunRecord } from '../modules/run-types.js'
 import { isDefectModuleVisible, isRunActive } from '../workbench-config.js'
 import { stripStepNumber } from '../step-text.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
 
@@ -93,7 +94,7 @@ export function createRunDrawerSection(kit: ClientKit) {
           setDefect((data.items ?? []).find((item) => item.id === defectId) ?? null)
         })
         .catch((err: unknown) => {
-          if (alive) setError(err instanceof Error ? err.message : String(err))
+          if (alive) setError(toErrorMessage(err))
         })
         .finally(() => {
           if (alive) setLoading(false)
@@ -111,7 +112,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         setDefect(data.item as DefectRecord)
         props.onChange((data.run as RunRecord | undefined) ?? { ...run, defectId: data.item.id as string })
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
+        const message = toErrorMessage(err)
         const existing = /BUG-\d{3,}/.exec(message)
         if (existing) {
           setError('该运行已关联缺陷')
@@ -135,7 +136,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         })
         setDefect(data.item as DefectRecord)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -215,7 +216,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         const data = await call(`/tp/api/runs/${encodeURIComponent(props.runId)}/reveal`, { method: 'POST' })
         setMessage(`已在文件管理器中打开：${String(data?.dir ?? '')}`)
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error))
+        setMessage(toErrorMessage(error))
       } finally {
         setBusy(false)
       }
@@ -500,7 +501,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                               props.onRunChange?.()
                               props.onClose()
                             } catch (err) {
-                              setDeleteError(err instanceof Error ? err.message : String(err))
+                              setDeleteError(toErrorMessage(err))
                             } finally {
                               setDeleteBusy(false)
                             }

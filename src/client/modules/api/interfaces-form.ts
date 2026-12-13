@@ -5,6 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import type { DbConnectionItem } from '../db.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 /** 手工登记与编辑接口时可选用的 HTTP 方法（与 shared/entities.ts 的 HTTP_METHOD 对齐）。 */
 export const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
@@ -100,7 +101,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
         const data = await call('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: props.apiId, environmentId: environmentId || null }) })
         setResult(data.run as RunRecord)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setRunning(false)
       }
@@ -181,7 +182,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
       try {
         parsed = JSON.parse(trimmed)
       } catch (err) {
-        return `请求头不是合法 JSON：${err instanceof Error ? err.message : String(err)}`
+        return `请求头不是合法 JSON：${toErrorMessage(err)}`
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '请求头必须是 JSON 对象，例如 {"Authorization":"Bearer token"}'
       const headers: Record<string, string> = {}
@@ -231,7 +232,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
         }
         props.onClose()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setSaving(false)
       }
@@ -421,7 +422,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
         })
         props.onClose()
       } catch (err) {
-        setAiError(err instanceof Error ? err.message : String(err))
+        setAiError(toErrorMessage(err))
       } finally {
         setAiBusy(false)
       }

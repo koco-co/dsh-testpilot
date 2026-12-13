@@ -7,7 +7,8 @@
  * - URL 下载安装复用 job 模型（阶段 / 百分比 / 日志 / 可取消），取消或失败时清理半成品与临时文件；
  * - 包名与版本优先通过 SDK build-tools 中的 `aapt2` / `aapt` 解析，缺失时回退 `adb shell pm list packages -f`。
  */
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { execTextCommand } from './exec.js'
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { access, constants, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
@@ -17,6 +18,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_APK_INSTALL_TIMEOUT_MS = 120_000
 const ANDROID_APK_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000
@@ -128,18 +130,7 @@ function execCmd(
   timeoutMs: number,
   env: NodeJS.ProcessEnv,
 ): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
-  return new Promise((resolve) => {
-    execFile(bin, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, env }, (error, stdout, stderr) => {
-      if (!error) {
-        resolve({ code: 0, stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), timedOut: false })
-        return
-      }
-      const errObj = error as { code?: number | string; killed?: boolean; signal?: string }
-      const timedOut = Boolean(errObj.killed && errObj.signal === 'SIGTERM')
-      const code = typeof errObj.code === 'number' ? errObj.code : 1
-      resolve({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), timedOut })
-    })
-  })
+  return execTextCommand(bin, args, { timeoutMs, env })
 }
 
 function extractAdbErrorLines(stdout: string, stderr: string): string {
@@ -406,7 +397,7 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
       if (code === 'ENOENT') {
         throw new AndroidAppsError(422, `APK 文件不存在：${apkPath}`)
       }
-      throw new AndroidAppsError(422, `无法读取 APK 文件：${error instanceof Error ? error.message : String(error)}`)
+      throw new AndroidAppsError(422, `无法读取 APK 文件：${toErrorMessage(error)}`)
     }
     return apkPath
   }
@@ -563,7 +554,7 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
             entry.job.message = '已取消下载安装并清理临时文件。'
             entry.job.error = null
           } else {
-            const message = error instanceof Error ? error.message : String(error)
+            const message = toErrorMessage(error)
             entry.job.status = 'failed'
             entry.job.stage = 'failed'
             entry.job.message = message

@@ -12,6 +12,7 @@ import {
   type SqlQueryResult,
   type SqlSnippetListData,
 } from './db-shared.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export function createDbQueryPage(kit: ClientKit) {
   const {
@@ -536,7 +537,7 @@ export function createDbQueryPage(kit: ClientKit) {
       try {
         parsedParams = parseBindParams(runParamsText)
       } catch (err) {
-        setParamError(err instanceof Error ? err.message : String(err))
+        setParamError(toErrorMessage(err))
         return
       }
       setBusy(true)
@@ -550,7 +551,7 @@ export function createDbQueryPage(kit: ClientKit) {
         })
         setResult(data as SqlQueryResult)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -590,7 +591,7 @@ export function createDbQueryPage(kit: ClientKit) {
         setNotice('已另存为公共 SQL，可在「公共 SQL」页复用。')
         snippets.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setSaving(false)
       }
@@ -622,7 +623,7 @@ export function createDbQueryPage(kit: ClientKit) {
       setPendingAutoRun(null)
       setConnectionId(target)
       void run({ connectionId: target, sql: pendingAutoRun.sql, paramsText: '[]' })
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // 仅在待自动执行请求或连接列表就绪时触发一次，避免 run 回调变更导致重复执行
     }, [pendingAutoRun, connections.data])
 
     const filteredSidebarTables = sidebarTables.filter((row) =>
@@ -800,7 +801,7 @@ export function createDbQueryPage(kit: ClientKit) {
                 setError(null)
                 void startTestModeAiTask(
                   buildDbSqlAiTask(activeConn ? { id: activeConn.id, name: activeConn.name } : null, sql),
-                ).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+                ).catch((err: unknown) => setError(toErrorMessage(err)))
               },
             },
             'AI 生成查询 SQL',

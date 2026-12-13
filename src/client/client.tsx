@@ -34,6 +34,7 @@ import { createUiPrimitives } from './ui/primitives.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
+import { toErrorMessage } from '../shared/utils.js'
 
 interface ModuleLoader {
   load(mod: { id: string; factory: (req: (id: string) => unknown) => unknown }): void
@@ -414,7 +415,7 @@ window.__ModuleLoader__.load({
             if (alive) setData(value)
           })
           .catch((err: unknown) => {
-            if (alive) setError(err instanceof Error ? err.message : String(err))
+            if (alive) setError(toErrorMessage(err))
           })
           .finally(() => {
             if (alive) setLoading(false)
@@ -422,7 +423,7 @@ window.__ModuleLoader__.load({
         return () => {
           alive = false
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // 仅按调用方显式传入的 deps 与 tick 触发重新拉取，避免 loader 闭包引用变化导致循环请求
       }, [tick, ...deps])
       return { data, error, loading, reload }
     }
@@ -512,7 +513,7 @@ window.__ModuleLoader__.load({
                 }
               } catch (err) {
                 if (!alive || stopped) return
-                onErrorRef.current?.(err instanceof Error ? err.message : String(err))
+                onErrorRef.current?.(toErrorMessage(err))
               }
             }
           }
@@ -638,7 +639,7 @@ window.__ModuleLoader__.load({
           const data = await call(`/tp/api/runs/${encodeURIComponent(props.runId)}/cancel`, { method: 'POST' })
           props.onCanceled(data.item as RunRecord)
         } catch (err) {
-          props.onError?.(err instanceof Error ? err.message : String(err))
+          props.onError?.(toErrorMessage(err))
         } finally {
           setBusy(false)
         }
@@ -1052,7 +1053,7 @@ window.__ModuleLoader__.load({
                 props.onRows(parseCsvRows(content))
                 props.onError(null)
               })
-              .catch((err: unknown) => props.onError(err instanceof Error ? err.message : String(err)))
+              .catch((err: unknown) => props.onError(toErrorMessage(err)))
           },
         }),
       )
@@ -2266,7 +2267,7 @@ window.__ModuleLoader__.load({
           window.setTimeout(() => setSettingsFlash(null), 1600)
         } catch (err) {
           setSettings(previous)
-          setSettingsError(err instanceof Error ? err.message : String(err))
+          setSettingsError(toErrorMessage(err))
         }
       }
 
@@ -2999,9 +3000,22 @@ window.__ModuleLoader__.load({
           const t = ctx.locale.bind('testpilot')
           // AI 会话联动：宿主提供 uiWorkspace / sessions 时，点击 AI 按钮可新开「测试模式」会话
           // 并自动预填提示词草稿（不自动发送，由用户确认或补充后再发送）。
-          const ctxAny = ctx as any
-          if (typeof ctxAny.inject === 'function') {
-            ctxAny.inject(['sessions', 'uiWorkspace'], (scope: any) => {
+          const ctxBridge = ctx as unknown as {
+            inject?: (deps: string[], callback: (scope: {
+              sessions?: { create?: (opts?: Record<string, unknown>) => Promise<string> }
+              uiWorkspace?: {
+                startSession?: (workspaceId: string | undefined, opts: Record<string, unknown>) => Promise<unknown> | unknown
+                openSession?: (id: string) => Promise<unknown> | unknown
+                selectSession?: (id: string) => void
+                setDraft?: (id: string, text: string) => void
+              }
+              workspaces?: {
+                list?: { getSnapshot?: () => { items?: Array<Record<string, unknown>> }; subscribe?: (fn: () => void) => () => void }
+              }
+            }) => unknown) => void
+          }
+          if (typeof ctxBridge.inject === 'function') {
+            ctxBridge.inject(['sessions', 'uiWorkspace'], (scope) => {
               try {
                 const sessions = scope.sessions
                 const uiWorkspace = scope.uiWorkspace
@@ -3022,12 +3036,12 @@ window.__ModuleLoader__.load({
                       console.warn('[dsh-testpilot] startSession failed, fallback to explicit create:', error)
                     }
                   }
-                  const sessionId = await sessions.create({
+                  const sessionId = await sessions?.create?.({
                     agentPreset: 'test-mode',
                     ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
                   })
-                  await uiWorkspace.openSession(sessionId)
-                  return String(sessionId)
+                  if (sessionId) await uiWorkspace?.openSession?.(sessionId)
+                  return String(sessionId ?? '')
                 }
               } catch (error) {
                 aiSessionBridge = null
@@ -3037,7 +3051,7 @@ window.__ModuleLoader__.load({
                 aiSessionBridge = null
               }
             })
-            ctxAny.inject(['workspaces'], (scope: any) => {
+            ctxBridge.inject(['workspaces'], (scope) => {
               const workspaces = scope.workspaces
               const syncWorkspaces = (): void => {
                 try {

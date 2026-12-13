@@ -8,7 +8,8 @@
  * - 停止先走 adb emu kill，超时后升级为进程信号，并确认 adb 与进程都消失；
  * - 运行状态由 ps 中 emulator -avd 进程与 adb devices 合并得出，孤儿进程单独标注。
  */
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { execTextCommand } from './exec.js'
 import { randomUUID } from 'node:crypto'
 import { openSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises'
@@ -17,6 +18,7 @@ import { delimiter, join } from 'node:path'
 
 import { ANDROID_AVD_NAME_PATTERN, type AndroidAvd } from './avds.js'
 import type { AndroidToolchainInfo } from './toolchain.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_LOG_DIR = join(homedir(), '.cache', 'dsh-testpilot', 'android', 'logs')
 export const ANDROID_BOOT_TIMEOUT_MS = 180_000
@@ -141,12 +143,7 @@ interface StartContext {
 }
 
 function runCommand(command: string, args: string[], timeoutMs: number, env?: NodeJS.ProcessEnv): Promise<CommandResult> {
-  return new Promise((resolve) => {
-    execFile(command, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, env: env ?? process.env }, (error, stdout, stderr) => {
-      const code = error && typeof (error as { code?: unknown }).code === 'number' ? Number((error as { code?: unknown }).code) : error ? 1 : 0
-      resolve({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') })
-    })
-  })
+  return execTextCommand(command, args, { timeoutMs, env })
 }
 
 function delay(ms: number): Promise<void> {
@@ -421,7 +418,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
           env,
         })
       } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error)
+        lastError = toErrorMessage(error)
         appendLog(internal, '启动进程失败：' + lastError)
         continue
       }
@@ -516,7 +513,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const logPath = join(logDir, avdName + '-' + now().toISOString().replace(/[:.]/g, '-') + '.log')
     internal.job.logPath = logPath
     void runStart({ internal, info, avd: target, logPath, headless }).catch((error) => {
-      finalize(internal, 'failed', 'failed', '启动失败：' + (error instanceof Error ? error.message : String(error)), error instanceof Error ? error.message : String(error))
+      finalize(internal, 'failed', 'failed', '启动失败：' + (toErrorMessage(error)), toErrorMessage(error))
       activeStarts.delete(avdName)
     })
     return internal.job

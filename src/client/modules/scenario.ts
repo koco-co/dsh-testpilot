@@ -12,6 +12,7 @@ import {
   type AssertionDraft,
   type ExtractDraft,
 } from '../rules-editor.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 type RunAssertion = any
 type RunRecord = any
@@ -416,7 +417,7 @@ export function createScenarioModule(kit: ClientKit) {
         if (failedIds.length > 0) {
           const reason = results.find((result) => result.status === 'rejected')
           const detail = reason && reason.status === 'rejected' ? reason.reason : '未知错误'
-          setCaseError(`${failedIds.length} 条用例更新失败：${detail instanceof Error ? detail.message : String(detail)}`)
+          setCaseError(`${failedIds.length} 条用例更新失败：${toErrorMessage(detail)}`)
         }
       } finally {
         setCaseBusy(false)
@@ -441,7 +442,7 @@ export function createScenarioModule(kit: ClientKit) {
           setCaseError(`撤销失败 ${failures.length} 条：${failures.map((item) => `${item.id}（${item.reason}）`).join('、')}`)
         }
       } catch (error) {
-        setCaseError(`撤销失败：${error instanceof Error ? error.message : String(error)}`)
+        setCaseError(`撤销失败：${toErrorMessage(error)}`)
       } finally {
         setUndoBusy(false)
       }
@@ -496,7 +497,7 @@ export function createScenarioModule(kit: ClientKit) {
         setBgNotice(message)
         cases.reload()
       } catch (err) {
-        setCaseError(err instanceof Error ? err.message : String(err))
+        setCaseError(toErrorMessage(err))
       } finally {
         setCaseBusy(false)
       }
@@ -510,7 +511,7 @@ export function createScenarioModule(kit: ClientKit) {
         setCaseSelected((prev) => prev.filter((id) => id !== item.id))
         cases.reload()
       } catch (err) {
-        setCaseError(err instanceof Error ? err.message : String(err))
+        setCaseError(toErrorMessage(err))
       } finally {
         setCaseBusy(false)
       }
@@ -522,7 +523,7 @@ export function createScenarioModule(kit: ClientKit) {
         await call(`/tp/api/scenarios/${scenario.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       }
     }
 

@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { copyText } from '../../ui/clipboard.js'
 import { createAndroidPhoneComponents } from './phone-frame.js'
 import {
   DEVICE_STATE_CLASS,
@@ -16,6 +17,7 @@ import {
   type DeviceItem,
   type SuiteItem,
 } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createAppAssetsSection(kit: ClientKit) {
   const {
@@ -87,7 +89,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setShowForm(false)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -106,7 +108,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setDetect((await call('/tp/api/devices/detect')) as typeof detect)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -121,7 +123,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setNotice(`已将「${target?.name ?? id}」标记为「${DEVICE_STATUS_LABEL[status] ?? status}」。`)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -142,7 +144,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setNotice(`设备「${item.name}」已删除，设备列表已刷新。`)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -386,7 +388,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setRunResult(res.run)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setRunBusy(false)
       }
@@ -423,7 +425,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setFormOpen(false)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -435,7 +437,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         await call(`/tp/api/appscripts/${item.id}`, { method: 'DELETE' })
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       }
     }
 
@@ -558,7 +560,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             Drawer,
             { title: `${viewing.id} · ${viewing.name}`, subtitle: `${viewing.platform === 'ios' ? 'iOS' : 'Android'} · ${viewing.source.length} 字符${viewing.sourceCaseId ? ` · 来源用例 ${viewing.sourceCaseId}` : ''}`, wide: true, onClose: () => setViewing(null) },
             h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--dsw-alias-bg-layer-1,#fafafa)', border: '0.5px solid var(--dsw-alias-border-l2,#dedede)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
-            h('div', { className: 'tp-row' }, h(Button, { onClick: () => { void navigator.clipboard?.writeText(viewing.source) } }, '复制脚本'), h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
+            h('div', { className: 'tp-row' }, h(Button, { onClick: () => { void copyText(viewing.source) } }, '复制脚本'), h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
           )
         : null,
       runningTarget
@@ -693,7 +695,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setFormOpen(false)
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -705,7 +707,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         await call('/tp/api/appflows/' + item.id, { method: 'DELETE' })
         list.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       }
     }
 
@@ -810,7 +812,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             Drawer,
             { title: `${viewing.id} · ${viewing.name}`, subtitle: viewing.description || '公共流程步骤片段', wide: true, onClose: () => setViewing(null) },
             h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--dsw-alias-bg-layer-1,#fafafa)', border: '0.5px solid var(--dsw-alias-border-l2,#dedede)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.content || '（空流程）')),
-            h('div', { className: 'tp-row' }, h(Button, { onClick: () => { void navigator.clipboard?.writeText(viewing.content) } }, '复制内容'), h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
+            h('div', { className: 'tp-row' }, h(Button, { onClick: () => { void copyText(viewing.content) } }, '复制内容'), h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑')),
           )
         : null,
     )
@@ -877,7 +879,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setRunningSuite(null)
         setSuiteResults(res)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setSuiteRunBusy(false)
       }
@@ -899,7 +901,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           results: suiteResults.results.map((r) => (r.scriptId === scriptId ? { scriptId, runId: res.run.id, status: res.run.status, error: res.run.error } : r)),
         })
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setSuiteRunBusy(false)
       }
@@ -936,7 +938,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         setFormOpen(false)
         suites.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -950,7 +952,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         await call(`/tp/api/suites/${item.id}`, { method: 'DELETE' })
         suites.reload()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }

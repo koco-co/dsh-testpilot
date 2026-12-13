@@ -10,6 +10,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import type { Assertion, ExtractRule, FormField, RetryPolicy, RunStepAttempt } from '../shared/entities.js'
 import { humanizeHostError } from './errors.js'
+import { toErrorMessage } from '../shared/utils.js'
 
 export interface ExecRequest {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | string
@@ -349,7 +350,7 @@ export function evaluateAssertions(
         }
       }
     } catch (error) {
-      return { ...base, ok: false, actual: null, message: error instanceof Error ? error.message : String(error) }
+      return { ...base, ok: false, actual: null, message: toErrorMessage(error) }
     }
     return { ...base, ok: false, actual: null, message: '未知断言类型' }
   })
@@ -442,7 +443,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       bodyPreview: '',
       assertions: [],
       extracted: {},
-      error: prepareError instanceof Error ? prepareError.message : String(prepareError),
+      error: toErrorMessage(prepareError),
       binary: null,
     }
   }

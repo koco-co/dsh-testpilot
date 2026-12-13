@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { toErrorMessage } from '../shared/utils.js'
 
 export interface WebStepOutcome {
   name: string
@@ -96,13 +97,13 @@ export async function probeWritableDir(root: string, ...segments: string[]): Pro
   try {
     dir = await prepareArtifactDir(root, ...segments)
   } catch (error) {
-    throw new Error(`无法创建产物目录：${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`无法创建产物目录：${toErrorMessage(error)}`)
   }
   const probe = join(dir, `.tp-write-probe-${process.pid}-${Date.now()}`)
   try {
     await writeFile(probe, 'ok', { encoding: 'utf8', mode: 0o600 })
   } catch (error) {
-    throw new Error(`产物目录不可写：${dir}（${error instanceof Error ? error.message : String(error)}）`)
+    throw new Error(`产物目录不可写：${dir}（${toErrorMessage(error)}）`)
   } finally {
     await rm(probe, { force: true }).catch(() => undefined)
   }
@@ -255,7 +256,7 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
     return {
       status: 'error',
       steps: [],
-      error: error instanceof Error ? error.message : String(error),
+      error: toErrorMessage(error),
       artifacts: [],
       durationMs: Date.now() - startedAt,
       browser: 'unknown',

@@ -3,6 +3,7 @@
  * AddWorkspaceModal / WorkspaceSwitcher / WorkspaceRegistrySection。
  */
 import type React from 'react'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export interface WorkspaceOption {
   workspaceId: string
@@ -65,7 +66,7 @@ export function createWorkspaceSwitcher(deps: {
         await addWorkspaces(picked)
         props.onClose()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
         setBusy(false)
       }
     }
@@ -340,7 +341,7 @@ export function createWorkspaceSwitcher(deps: {
         await removeWorkspace(pending.id)
         setPending(null)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
         setPending(null)
       } finally {
         setBusy(false)

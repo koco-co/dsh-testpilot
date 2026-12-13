@@ -16,6 +16,7 @@ import { delimiter, join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
 import { pathExists, freeDiskBytes } from './fs.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_IMAGES_CACHE_TTL_MS = 30_000
 export const ANDROID_IMAGE_MIN_FREE_DISK_BYTES = 8 * 1024 * 1024 * 1024
@@ -549,7 +550,7 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     } catch (error) {
       job.status = internal.cancelRequested ? 'canceled' : 'failed'
       job.stage = job.status === 'canceled' ? '已取消' : '安装失败'
-      job.error = job.status === 'canceled' ? null : error instanceof Error ? error.message : String(error)
+      job.error = job.status === 'canceled' ? null : toErrorMessage(error)
       job.message = job.status === 'canceled' ? '安装已取消' : '安装失败'
     } finally {
       internal.child = null

@@ -6,7 +6,8 @@
  * 通过 SSE（`text/event-stream`）实时推送到前端 `VideoDecoder` 硬件解码渲染，
  * 不依赖 ffmpeg，也无需弹出任何桌面窗口；若缺少 scrcpy 或设备离线则返回明确状态供前端降级。
  */
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { execTextCommand } from './exec.js'
 import { access } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { connect, createServer, type Socket } from 'node:net'
@@ -41,12 +42,7 @@ async function isExecutable(filePath: string): Promise<boolean> {
 }
 
 function runText(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(cmd, args, { timeout: 8_000, env }, (err, stdout, stderr) => {
-      const code = err && typeof (err as { code?: unknown }).code === 'number' ? Number((err as { code?: unknown }).code) : err ? 1 : 0
-      resolve({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') })
-    })
-  })
+  return execTextCommand(cmd, args, { timeoutMs: 8_000, env })
 }
 
 async function resolveScrcpyServer(scrcpyPath: string, env: NodeJS.ProcessEnv): Promise<{ serverPath: string; version: string } | null> {

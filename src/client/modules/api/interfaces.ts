@@ -11,6 +11,7 @@ import { createSummarySection } from '../../summary.js'
 import { SOURCE_LABEL } from '../../workbench-config.js'
 import { createInterfacesFormSection, bodyFieldWarnings } from './interfaces-form.js'
 import { createInterfacesWorkbenchSection } from './interfaces-workbench.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export { bodyFieldWarnings }
 
@@ -83,7 +84,7 @@ export function createInterfacesSection(kit: ClientKit) {
         const data = (await call('/tp/api/imports?limit=50')) as { items?: ImportRecordItem[] }
         setHistoryItems(data.items ?? [])
       } catch (err) {
-        setHistoryError(err instanceof Error ? err.message : String(err))
+        setHistoryError(toErrorMessage(err))
       } finally {
         setHistoryLoading(false)
       }
@@ -102,7 +103,7 @@ export function createInterfacesSection(kit: ClientKit) {
         setMessage(`接口 ${item.id} 已删除`)
         list.reload()
       } catch (err) {
-        setRowError(err instanceof Error ? err.message : String(err))
+        setRowError(toErrorMessage(err))
       }
     }
 
@@ -226,8 +227,8 @@ export function createInterfacesSection(kit: ClientKit) {
                 body: JSON.stringify({ ...(effectiveRunEnvId ? { environmentId: effectiveRunEnvId } : {}) }),
               })
               const run = data.run as RunRecord
-              const runSteps = Array.isArray((run as any).steps)
-                ? ((run as any).steps as Array<Record<string, any>>).map((s) => ({
+              const runSteps = Array.isArray(run.steps)
+                ? run.steps.map((s) => ({
                     name: String(s.name ?? '步骤'),
                     method: s.method ? String(s.method) : undefined,
                     kind: s.kind ? String(s.kind) : '业务',
@@ -243,7 +244,7 @@ export function createInterfacesSection(kit: ClientKit) {
                 runId: run.id,
                 status: run.status === 'passed' ? 'passed' : run.status === 'error' ? 'error' : 'failed',
                 startedAt: run.startedAt,
-                ms: Number((run as any).ms ?? Date.now() - started),
+                ms: Number(run.ms ?? Date.now() - started),
                 error: run.error ?? null,
                 steps: runSteps,
               })
@@ -255,7 +256,7 @@ export function createInterfacesSection(kit: ClientKit) {
                 status: 'error',
                 startedAt: new Date().toISOString(),
                 ms: Date.now() - started,
-                error: err instanceof Error ? err.message : String(err),
+                error: toErrorMessage(err),
                 steps: [],
               })
             }
@@ -269,7 +270,7 @@ export function createInterfacesSection(kit: ClientKit) {
         list.reload()
       } catch (err) {
         setBatchProgress(null)
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setRunningId(null)
       }
@@ -307,7 +308,7 @@ export function createInterfacesSection(kit: ClientKit) {
         setUploadSize(uploaded.size ?? file.size)
         setContent('')
       } catch (err) {
-        setImportFileError(`上传文件失败：${err instanceof Error ? err.message : String(err)}`)
+        setImportFileError(`上传文件失败：${toErrorMessage(err)}`)
       } finally {
         setUploading(false)
       }
@@ -361,7 +362,7 @@ export function createInterfacesSection(kit: ClientKit) {
         setShowImport(false)
         setMessage('已打开测试模式新会话并预填文档路径与任务说明，确认后即可发送解析。')
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -380,7 +381,7 @@ export function createInterfacesSection(kit: ClientKit) {
         setImportSummary((current) => (current?.id === item.id ? null : current))
         setHistoryError(null)
       } catch (error) {
-        setHistoryError(error instanceof Error ? error.message : String(error))
+        setHistoryError(toErrorMessage(error))
       }
     }
 
@@ -403,7 +404,7 @@ export function createInterfacesSection(kit: ClientKit) {
         }
         setSelectedDiffFields(defaults)
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -457,7 +458,7 @@ export function createInterfacesSection(kit: ClientKit) {
         setShowImport(false)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }

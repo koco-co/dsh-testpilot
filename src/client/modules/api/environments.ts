@@ -3,8 +3,10 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { copyText } from '../../ui/clipboard.js'
 import { checkTargetUrl } from '../../../shared/target-url.js'
 import type { EnvItem } from './types.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createEnvironmentsSection(kit: ClientKit) {
   const {
@@ -76,10 +78,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
     /** 复制 {{变量名}} 引用，不暴露变量值本身。 */
     const copyVarRef = async (key: string): Promise<void> => {
       const reference = `{{${key.trim()}}}`
-      try {
-        await navigator.clipboard.writeText(reference)
+      if (await copyText(reference)) {
         setNotice(`已复制变量引用 ${reference}`)
-      } catch {
+      } else {
         setNotice(`变量引用为 ${reference}，请手动复制`)
       }
     }
@@ -113,7 +114,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         list.reload()
         if (data?.item) openEnvDetail(data.item as EnvItem)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -146,7 +147,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         setNotice('环境配置已保存')
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -173,7 +174,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         list.reload()
         if (data?.item) openEnvDetail(data.item as EnvItem)
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
@@ -190,7 +191,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         setNotice(`已删除环境「${env.name}」`)
         list.reload()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(toErrorMessage(err))
       } finally {
         setBusy(false)
       }
