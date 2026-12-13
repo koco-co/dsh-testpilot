@@ -10,7 +10,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getWorkspaceSecurityConfig, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
@@ -184,14 +184,10 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       webSecrets = env.variables.filter((item) => item.secret).map((item) => item.value)
     }
     if (!baseUrl) throw new HttpError(422, '请选择测试环境或提供 baseUrl')
-    let targetHost: string
-    try {
-      targetHost = new URL(baseUrl).hostname
-    } catch {
-      throw new HttpError(422, `baseUrl 不合法：${baseUrl}`)
-    }
-    if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(targetHost)) {
-      throw new HttpError(422, `当前仅允许执行本机回环地址（收到 ${targetHost}）`)
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const urlCheck = await checkTargetUrlStrict(baseUrl, wsSec.allowlist)
+    if (!urlCheck.ok) {
+      throw new HttpError(422, urlCheck.message, urlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
     }
     if (!ctx.subprocess) throw new HttpError(503, '当前宿主未提供 subprocess 服务，无法执行 Web 脚本')
 

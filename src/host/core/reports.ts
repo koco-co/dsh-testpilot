@@ -279,7 +279,7 @@ export function buildRunsReport(
   const days = opts.days
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
   const inWindow = items.filter((run) => run.startedAt >= cutoff).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-  const byStatus = { queued: 0, running: 0, passed: 0, failed: 0, error: 0, canceled: 0 }
+  const byStatus = { queued: 0, running: 0, passed: 0, failed: 0, error: 0, canceled: 0, interrupted: 0 }
   const byKind: Record<string, number> = {}
   for (const run of inWindow) {
     byStatus[run.status] += 1

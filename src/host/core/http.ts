@@ -1,15 +1,122 @@
 /** Host HTTP / 基础常量与通用辅助函数。 */
 
 import { readFileSync } from 'node:fs'
+import { lookup } from 'node:dns/promises'
 import { readFile, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MissingVariablesError, substituteVars } from '../http-util.js'
 import { pluginRoot } from '../web.js'
 import { toErrorMessage } from '../../shared/utils.js'
+import {
+  globalSecurityLimitsSchema,
+  workspaceSecurityConfigSchema,
+  type AllowlistEntry,
+  type GlobalSecurityLimits,
+  type WorkspaceSecurityConfig,
+} from '../../shared/entities.js'
+import { checkTargetUrl, isLoopbackIp, isResolvedIpAllowed, type TargetUrlCheck } from '../../shared/target-url.js'
 
 export const DEFAULT_PROJECT_ID = 'PROJ-001'
 
 export const nowIso = (): string => new Date().toISOString()
+
+/** 判断请求是否来自 AI 会话工具或 CLI 通道。 */
+export function isAiOrCliRequest(req: Pick<IncomingMessage, 'headers'>): boolean {
+  const session = String(req.headers['x-tp-session'] ?? '').trim()
+  const cli = String(req.headers['x-tp-cli'] ?? '').trim()
+  const actor = String(req.headers['x-tp-actor'] ?? '').trim().toLowerCase()
+  return session.length > 0 || cli.length > 0 || actor === 'ai' || actor === 'cli'
+}
+
+/** 区分操作者（ai / human）。 */
+export function createdByOf(req: Pick<IncomingMessage, 'headers'>): 'ai' | 'human' {
+  return isAiOrCliRequest(req) ? 'ai' : 'human'
+}
+
+/** L3 硬防线：高危配置仅限界面人工操作，永久拒绝 AI 工具与命令行写入。 */
+export function assertHumanUiOrigin(req: Pick<IncomingMessage, 'headers'>, actionLabel = '该 L3 安全配置'): void {
+  if (isAiOrCliRequest(req)) {
+    throw new HttpError(403, `L3 安全红线：${actionLabel}仅限界面人工维护，禁止 AI 或命令行写入`, 'L3_FORBIDDEN')
+  }
+}
+
+/** 乐观锁版本号校验：传入 expectedVersion 且与现有记录不一致时拒绝静默覆盖。 */
+export function assertVersionMatch(existing: { version?: number } | null | undefined, expectedVersion: unknown): void {
+  if (expectedVersion === undefined || expectedVersion === null) return
+  const expected = Number(expectedVersion)
+  if (!Number.isInteger(expected) || expected < 1) {
+    throw new HttpError(422, '版本号必须是大于等于 1 的整数')
+  }
+  const current = existing?.version ?? 1
+  if (expected !== current) {
+    throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+  }
+}
+
+export function nextVersion(existing: { version?: number } | null | undefined): number {
+  return (existing?.version ?? 1) + 1
+}
+
+export const GLOBAL_SECURITY_LIMITS_KEY = 'global-security-limits'
+export const workspaceSecurityKey = (projectId: string): string => `security:${projectId}`
+
+export async function getGlobalSecurityLimits(rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } }): Promise<GlobalSecurityLimits> {
+  const saved = await rawDomain.table<unknown>('settings').get(GLOBAL_SECURITY_LIMITS_KEY)
+  const parsed = globalSecurityLimitsSchema.safeParse(saved ?? {})
+  return parsed.success ? parsed.data : globalSecurityLimitsSchema.parse({})
+}
+
+export async function saveGlobalSecurityLimits(
+  rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
+  limits: GlobalSecurityLimits,
+): Promise<GlobalSecurityLimits> {
+  const valid = globalSecurityLimitsSchema.parse(limits)
+  await rawDomain.table('settings').put(GLOBAL_SECURITY_LIMITS_KEY, valid)
+  return valid
+}
+
+export async function getWorkspaceSecurityConfig(
+  rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
+  projectId: string,
+): Promise<WorkspaceSecurityConfig> {
+  const saved = await rawDomain.table<unknown>('settings').get(workspaceSecurityKey(projectId))
+  const parsed = workspaceSecurityConfigSchema.safeParse(saved ?? {})
+  return parsed.success ? parsed.data : workspaceSecurityConfigSchema.parse({})
+}
+
+export async function saveWorkspaceSecurityConfig(
+  rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
+  projectId: string,
+  config: WorkspaceSecurityConfig,
+): Promise<WorkspaceSecurityConfig> {
+  const valid = workspaceSecurityConfigSchema.parse(config)
+  await rawDomain.table('settings').put(workspaceSecurityKey(projectId), valid)
+  return valid
+}
+
+/** 严格目标地址校验：在同步规则校验基础上，补充 DNS 解析实际 IP 校验防重绑定绕过。 */
+export async function checkTargetUrlStrict(rawUrl: string, allowlist: AllowlistEntry[] = []): Promise<TargetUrlCheck> {
+  const basic = checkTargetUrl(rawUrl, allowlist)
+  if (!basic.ok) return basic
+  try {
+    const url = new URL(rawUrl.trim())
+    const host = url.hostname.replace(/^\[|\]$/g, '')
+    if (isLoopbackIp(host)) return basic
+    const records = await lookup(host, { all: true }).catch(() => [])
+    for (const rec of records) {
+      if (!isResolvedIpAllowed(rec.address, allowlist)) {
+        return {
+          ok: false,
+          allowlistBlocked: true,
+          message: `目标域名（${host}）解析后的实际地址（${rec.address}）未在当前工作区白名单内，已拦截防绕过`,
+        }
+      }
+    }
+  } catch {
+    // Fallback to basic check if URL parse already succeeded
+  }
+  return basic
+}
 
 export const errorText = toErrorMessage
 

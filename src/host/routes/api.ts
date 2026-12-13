@@ -24,7 +24,7 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getWorkspaceSecurityConfig, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -32,7 +32,6 @@ import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
-import { checkTargetUrl } from "../../shared/target-url.js"
 import { buildDependencyGraph } from "../dependency.js"
 import { humanizeHostError } from "../errors.js"
 import { parseNewmanReport } from "../newman.js"
@@ -846,8 +845,11 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/environments') {
     const input = environmentCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const baseUrlCheck = checkTargetUrl(input.data.baseUrl)
-    if (!baseUrlCheck.ok) throw new HttpError(422, baseUrlCheck.message)
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const baseUrlCheck = await checkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
+    if (!baseUrlCheck.ok) {
+      throw new HttpError(422, baseUrlCheck.message, baseUrlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+    }
     const trimmedName = input.data.name.trim()
     if ((await collect(environments)).some((env) => env.name.trim() === trimmedName)) {
       throw new HttpError(422, `已存在同名测试环境：${trimmedName}`)
@@ -887,8 +889,11 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const input = environmentPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (input.data.baseUrl !== undefined) {
-      const baseUrlCheck = checkTargetUrl(input.data.baseUrl)
-      if (!baseUrlCheck.ok) throw new HttpError(422, baseUrlCheck.message)
+      const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+      const baseUrlCheck = await checkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
+      if (!baseUrlCheck.ok) {
+        throw new HttpError(422, baseUrlCheck.message, baseUrlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+      }
     }
     if (input.data.name !== undefined) {
       const trimmedName = input.data.name.trim()

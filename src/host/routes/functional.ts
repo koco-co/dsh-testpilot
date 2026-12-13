@@ -63,7 +63,7 @@ import {
   type WebScript,
   type WorkspaceSettings,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
@@ -480,6 +480,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'PATCH' && path === '/tp/api/settings') {
+    assertHumanUiOrigin(req, '模块显隐与工作台设置')
     const input = workspaceSettingsPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const unknownModules = Object.keys(input.data.modules ?? {}).filter((key) => !KNOWN_WORKSPACE_MODULE_KEY_SET.has(key))

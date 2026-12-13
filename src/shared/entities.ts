@@ -54,7 +54,7 @@ export const CASE_PRIORITY = z.enum(['P0', 'P1', 'P2', 'P3'])
 export const CASE_STATUS = z.enum(['draft', 'confirmed', 'deprecated'])
 export const HTTP_METHOD = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
 export const INTERFACE_SOURCE = z.enum(['openapi', 'manual'])
-export const RUN_STATUS = z.enum(['queued', 'running', 'passed', 'failed', 'error', 'canceled'])
+export const RUN_STATUS = z.enum(['queued', 'running', 'passed', 'failed', 'error', 'canceled', 'interrupted'])
 export const ASSERTION_TYPE = z.enum([
   'status',
   'jsonpath',
@@ -77,6 +77,7 @@ const meta = {
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   createdBy: CREATED_BY,
+  version: z.number().int().min(1).optional(),
 }
 
 export const projectSchema = z.object({
@@ -148,11 +149,11 @@ export const docSchema = z.object({
   normalizeStatus: NORMALIZE_STATUS.default('draft'),
   /** 迭代需求标记（#99）。 */
   isIteration: z.boolean().default(false),
-  /** 规范化版本：每次确认 +1。 */
-  version: z.number().int().nonnegative().default(0),
   /** 迭代需求来源文档（可选）。 */
   sourceDocId: z.string().regex(/^DOC-\d{3,}$/).nullable().default(null),
   ...meta,
+  /** 规范化版本：每次确认 +1。 */
+  version: z.number().int().nonnegative().default(0),
 })
 
 export const testPointSchema = z.object({
@@ -1168,6 +1169,7 @@ export const dbFieldMappingSchema = z.object({
   column: z.string().trim().min(1).max(200),
   businessName: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).default(''),
+  sensitive: z.boolean().default(false),
   updatedAt: z.string().default(''),
 })
 
@@ -1578,7 +1580,6 @@ export const caseSpecSchema = z.object({
   projectId: z.string(),
   /** 版本谱系：同一份规范的各版本共享首个版本的编号。 */
   lineage: z.string().regex(/^CSPEC-\d{3,}$/),
-  version: z.number().int().min(1),
   title: z.string().trim().min(1).max(120),
   status: CASE_SPEC_STATUS,
   /** 来源：人工整理或 AI 从样例解析。 */
@@ -1590,6 +1591,7 @@ export const caseSpecSchema = z.object({
   confidence: z.number().min(0).max(1).nullable().default(null),
   fields: caseSpecFieldSet,
   ...meta,
+  version: z.number().int().min(1),
 })
 
 export const caseSpecCreate = z.object({
@@ -2106,6 +2108,70 @@ export const automationBatchSchema = z.object({
   createdBy: z.enum(['human', 'ai']).default('human'),
 })
 export type AutomationBatch = z.infer<typeof automationBatchSchema>
+
+export const ALLOWLIST_KIND = z.enum(['domain', 'cidr', 'web_third_party'])
+export const allowlistEntrySchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().nullable().default(null),
+  kind: ALLOWLIST_KIND,
+  pattern: z.string().trim().min(1).max(255),
+  note: z.string().max(300).default(''),
+  allowSlash16Confirmed: z.boolean().default(false),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type AllowlistEntry = z.infer<typeof allowlistEntrySchema>
+
+export const aiEgressSwitchSchema = z.object({
+  docsAndText: z.boolean().default(true),
+  redactedLogs: z.boolean().default(true),
+  sqlResults: z.boolean().default(false),
+  screenshotsAndTraces: z.boolean().default(false),
+})
+export type AiEgressSwitch = z.infer<typeof aiEgressSwitchSchema>
+
+export const customRedactRuleSchema = z.object({
+  id: z.string().min(1),
+  fieldName: z.string().trim().min(1).max(80),
+  pattern: z.string().max(200).default(''),
+  note: z.string().max(200).default(''),
+})
+export type CustomRedactRuleItem = z.infer<typeof customRedactRuleSchema>
+
+export const workspaceSecurityConfigSchema = z.object({
+  allowlist: z.array(allowlistEntrySchema).default([]),
+  aiEgress: aiEgressSwitchSchema.default({
+    docsAndText: true,
+    redactedLogs: true,
+    sqlResults: false,
+    screenshotsAndTraces: false,
+  }),
+  customRedactRules: z.array(customRedactRuleSchema).default([]),
+})
+export type WorkspaceSecurityConfig = z.infer<typeof workspaceSecurityConfigSchema>
+
+export const globalSecurityLimitsSchema = z.object({
+  dbMaxRows: z.number().int().min(100).max(2000).default(500),
+  dbTimeoutSec: z.number().int().min(5).max(60).default(15),
+  perfMaxVus: z.number().int().min(10).max(500).default(200),
+  perfConfirmVus: z.number().int().min(10).max(200).default(50),
+  perfCircuitBreakerErrorPct: z.number().min(1).max(100).default(50),
+  perfCircuitBreakerSec: z.number().int().min(1).max(300).default(10),
+  selfHealMaxRetries: z.number().int().min(1).max(3).default(2),
+  l1BatchConfirmThreshold: z.number().int().min(20).max(200).default(50),
+  gitChangedFilesLimit: z.number().int().min(50).max(500).default(200),
+  dataDrivenMaxRows: z.number().int().min(100).max(5000).default(1000),
+  planMinIntervalMin: z.number().int().min(1).max(60).default(5),
+  planAuthValidDays: z.number().int().min(7).max(90).default(30),
+  maxQueueLength: z.number().int().min(1).max(50).default(10),
+  artifactsRetentionDays: z.number().int().min(7).max(180).default(30),
+  runsRetentionDays: z.number().int().min(30).max(365).default(90),
+  runsMaxCount: z.number().int().min(100).max(20000).default(2000),
+  auditRetentionDays: z.number().int().min(90).max(365).default(180),
+  defectDedupWindowDays: z.number().int().min(7).max(90).default(30),
+  appProdExecutionEnabled: z.boolean().default(false),
+})
+export type GlobalSecurityLimits = z.infer<typeof globalSecurityLimitsSchema>
 
 export const ID_WIDTH = 3
 

@@ -13,6 +13,10 @@ import {
   type WorkbenchPageDef,
   type WorkspaceSettingsData,
 } from '../workbench-config.js'
+import type {
+  AllowlistEntryKind,
+} from '../../shared/target-url.js'
+import type { GlobalSecurityLimits, WorkspaceSecurityConfig } from '../../shared/entities.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 interface ConsistencyAuditReport {
@@ -378,6 +382,269 @@ export function createSettingsSection(kit: ClientKit) {
           : h('span', { className: 'tp-hint', style: { margin: 0 } }, consistency.error ? `巡检状态读取失败：${consistency.error}` : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。'),
         auditMsg ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, auditMsg) : null,
         auditError ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, `巡检失败：${auditError}`) : null,
+      ),
+      h(SecuritySettingsCard, null),
+    )
+  }
+
+  function SecuritySettingsCard(): JSX.Element {
+    const secQuery = useLoad<{ globalLimits: GlobalSecurityLimits; workspaceSecurity: WorkspaceSecurityConfig }>(
+      () => call('/tp/api/security/config'),
+      [],
+    )
+    const [secMsg, setSecMsg] = useState<string | null>(null)
+    const [secErr, setSecErr] = useState<string | null>(null)
+    const [wlKind, setWlKind] = useState<AllowlistEntryKind>('domain')
+    const [wlPattern, setWlPattern] = useState('')
+    const [wlNote, setWlNote] = useState('')
+    const [wlSlash16, setWlSlash16] = useState(false)
+    const [redField, setRedField] = useState('')
+    const [redPattern, setRedPattern] = useState('')
+
+    const limits = secQuery.data?.globalLimits
+    const wsSec = secQuery.data?.workspaceSecurity
+
+    const patchLimits = async (patch: Partial<GlobalSecurityLimits>): Promise<void> => {
+      setSecErr(null)
+      setSecMsg(null)
+      try {
+        await call('/tp/api/security/limits', { method: 'PATCH', body: JSON.stringify(patch) })
+        setSecMsg('全局 L3 安全配置已保存')
+        secQuery.reload()
+      } catch (err) {
+        setSecErr(toErrorMessage(err))
+      }
+    }
+
+    const patchEgress = async (patch: Partial<WorkspaceSecurityConfig['aiEgress']>): Promise<void> => {
+      setSecErr(null)
+      setSecMsg(null)
+      try {
+        await call('/tp/api/security/egress', { method: 'PATCH', body: JSON.stringify(patch) })
+        setSecMsg('当前工作区 AI 外发开关已更新')
+        secQuery.reload()
+      } catch (err) {
+        setSecErr(toErrorMessage(err))
+      }
+    }
+
+    const addAllowlist = async (): Promise<void> => {
+      if (!wlPattern.trim()) return
+      setSecErr(null)
+      setSecMsg(null)
+      try {
+        await call('/tp/api/security/allowlist', {
+          method: 'POST',
+          body: JSON.stringify({ kind: wlKind, pattern: wlPattern.trim(), note: wlNote.trim(), allowSlash16Confirmed: wlSlash16 }),
+        })
+        setWlPattern('')
+        setWlNote('')
+        setWlSlash16(false)
+        setSecMsg('已添加工作区白名单规则')
+        secQuery.reload()
+      } catch (err) {
+        setSecErr(toErrorMessage(err))
+      }
+    }
+
+    const removeAllowlist = async (id: string): Promise<void> => {
+      setSecErr(null)
+      try {
+        await call(`/tp/api/security/allowlist/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        secQuery.reload()
+      } catch (err) {
+        setSecErr(toErrorMessage(err))
+      }
+    }
+
+    const addRedactRule = async (): Promise<void> => {
+      if (!redField.trim()) return
+      setSecErr(null)
+      try {
+        await call('/tp/api/security/redact-rules', {
+          method: 'POST',
+          body: JSON.stringify({ fieldName: redField.trim(), pattern: redPattern.trim() }),
+        })
+        setRedField('')
+        setRedPattern('')
+        secQuery.reload()
+      } catch (err) {
+        setSecErr(toErrorMessage(err))
+      }
+    }
+
+    const removeRedactRule = async (id: string): Promise<void> => {
+      setSecErr(null)
+      try {
+        await call(`/tp/api/security/redact-rules/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        secQuery.reload()
+      } catch (err) {
+        setSecErr(toErrorMessage(err))
+      }
+    }
+
+    return h(
+      'div',
+      { className: 'tp-stack', style: { gap: 12 } },
+      secMsg ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, secMsg) : null,
+      secErr ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, secErr) : null,
+      h(
+        'div',
+        { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
+        h('div', { style: { fontWeight: 600, fontSize: 13 } }, '全局配置（L3 仅限界面人工维护，AI 与命令行永不可写）'),
+        limits
+          ? h(
+              'div',
+              { className: 'tp-stack', style: { gap: 8 } },
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
+                h('span', { style: { fontSize: 12 } }, 'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'switch',
+                    'aria-checked': limits.appProdExecutionEnabled,
+                    className: `tp-switch${limits.appProdExecutionEnabled ? ' tp-switch-on' : ''}`,
+                    onClick: () => void patchLimits({ appProdExecutionEnabled: !limits.appProdExecutionEnabled }),
+                  },
+                  h('span', { className: 'tp-switch-thumb' }),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `DB 查询上限：${limits.dbMaxRows} 行 / ${limits.dbTimeoutSec} 秒`),
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `压测上限：${limits.perfMaxVus} 并发（>${limits.perfConfirmVus} 强确认）`),
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `自愈上限：${limits.selfHealMaxRetries} 次`),
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, `审计保留：${limits.auditRetentionDays} 天`),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    onClick: () => void patchLimits({ dbMaxRows: limits.dbMaxRows === 500 ? 1000 : 500 }),
+                  },
+                  limits.dbMaxRows === 500 ? '切换 DB 上限至 1000 行' : '恢复 DB 上限 500 行',
+                ),
+              ),
+            )
+          : h('span', { className: 'tp-hint', style: { margin: 0 } }, '正在加载全局安全配置…'),
+      ),
+      h(
+        'div',
+        { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 } },
+        h('div', { style: { fontWeight: 600, fontSize: 13 } }, '当前工作区配置（L3 仅限界面人工维护，随工作区严格隔离）'),
+        wsSec
+          ? h(
+              'div',
+              { className: 'tp-stack', style: { gap: 10 } },
+              h('div', { style: { fontWeight: 500, fontSize: 12 } }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                h(
+                  'select',
+                  {
+                    className: 'tp-input',
+                    style: { width: 'auto', minWidth: 130 },
+                    value: wlKind,
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setWlKind(e.target.value as AllowlistEntryKind),
+                  },
+                  h('option', { value: 'domain' }, '域名规则'),
+                  h('option', { value: 'cidr' }, 'IP 网段 (CIDR)'),
+                  h('option', { value: 'web_third_party' }, 'Web 第三方依赖域'),
+                ),
+                h('input', {
+                  className: 'tp-input',
+                  style: { flex: '1 1 200px' },
+                  placeholder: wlKind === 'cidr' ? '例如 10.20.30.0/24' : '例如 *.test.internal',
+                  value: wlPattern,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWlPattern(e.target.value),
+                }),
+                h(
+                  'label',
+                  { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 } },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: wlSlash16,
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWlSlash16(e.target.checked),
+                  }),
+                  '确认 /16 宽网段',
+                ),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void addAllowlist() }, '添加白名单'),
+              ),
+              wsSec.allowlist.length > 0
+                ? h(
+                    'div',
+                    { className: 'tp-stack', style: { gap: 4 } },
+                    wsSec.allowlist.map((entry) =>
+                      h(
+                        'div',
+                        { key: entry.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 } },
+                        h('span', null, `[${entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`),
+                        h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeAllowlist(entry.id) }, '移除'),
+                      ),
+                    ),
+                  )
+                : h('span', { className: 'tp-hint', style: { margin: 0 } }, '当前工作区未登记额外白名单，仅放行本机回环地址。'),
+              h('div', { style: { fontWeight: 500, fontSize: 12, marginTop: 4 } }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
+              ...(
+                [
+                  ['docsAndText', '需求文档与文本资产（默认开启）'],
+                  ['redactedLogs', '脱敏后的运行日志与报错（默认开启）'],
+                  ['sqlResults', '脱敏后的 SQL 查询结果（默认关闭）'],
+                  ['screenshotsAndTraces', '页面截图与交互追踪包（默认关闭，开启后发送仍需确认）'],
+                ] as const
+              ).map(([key, label]) =>
+                h(
+                  'div',
+                  { key, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
+                  h('span', { style: { fontSize: 12 } }, label),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'switch',
+                      'aria-checked': wsSec.aiEgress[key],
+                      className: `tp-switch${wsSec.aiEgress[key] ? ' tp-switch-on' : ''}`,
+                      onClick: () => void patchEgress({ [key]: !wsSec.aiEgress[key] }),
+                    },
+                    h('span', { className: 'tp-switch-thumb' }),
+                  ),
+                ),
+              ),
+              h('div', { style: { fontWeight: 500, fontSize: 12, marginTop: 4 } }, '3. 自定义脱敏字段规则'),
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                h('input', {
+                  className: 'tp-input',
+                  style: { flex: '1 1 150px' },
+                  placeholder: '字段名（如 id_number）',
+                  value: redField,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRedField(e.target.value),
+                }),
+                h('input', {
+                  className: 'tp-input',
+                  style: { flex: '1 1 150px' },
+                  placeholder: '可选正则（如 \\d{18}）',
+                  value: redPattern,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRedPattern(e.target.value),
+                }),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => void addRedactRule() }, '添加规则'),
+              ),
+              wsSec.customRedactRules.map((rule) =>
+                h(
+                  'div',
+                  { key: rule.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 } },
+                  h('span', null, `${rule.fieldName}${rule.pattern ? ` / ${rule.pattern}` : ''}`),
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeRedactRule(rule.id) }, '移除'),
+                ),
+              ),
+            )
+          : h('span', { className: 'tp-hint', style: { margin: 0 } }, '正在加载工作区安全配置…'),
       ),
     )
   }

@@ -9,6 +9,7 @@ import Ajv from 'ajv'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import type { Assertion, ExtractRule, FormField, RetryPolicy, RunStepAttempt } from '../shared/entities.js'
+import { checkTargetUrl, type AllowlistRuleInput } from '../shared/target-url.js'
 import { humanizeHostError } from './errors.js'
 import { toErrorMessage } from '../shared/utils.js'
 
@@ -24,6 +25,7 @@ export interface ExecRequest {
   assertions?: Assertion[]
   extracts?: ExtractRule[]
   timeoutMs?: number
+  allowlist?: AllowlistRuleInput[]
 }
 
 export interface AssertionOutcome {
@@ -49,7 +51,6 @@ export interface ExecOutcome {
   binary: { contentType: string; bytes: number; data: Uint8Array } | null
 }
 
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 const TIMEOUT_MS = 15_000
 const MAX_BODY_CHARS = 2_000_000
 const PREVIEW_CHARS = 20_000
@@ -145,18 +146,10 @@ async function buildMultipartBody(spec: ExecRequest): Promise<FormData> {
 }
 
 
-export function assertUrlAllowed(rawUrl: string): URL {
-  let url: URL
-  try {
-    url = new URL(rawUrl)
-  } catch {
-    throw new Error(`URL 不合法：${rawUrl.slice(0, 200)}`)
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('仅支持 http/https')
-  if (!LOOPBACK_HOSTS.has(url.hostname)) {
-    throw new Error(`当前仅允许访问本机回环地址（收到 ${url.hostname}），请在允许范围内配置目标地址`)
-  }
-  return url
+export function assertUrlAllowed(rawUrl: string, allowlist: AllowlistRuleInput[] = []): URL {
+  const check = checkTargetUrl(rawUrl, allowlist)
+  if (!check.ok) throw new Error(check.message)
+  return new URL(rawUrl.trim())
 }
 
 /** 极简 JSONPath 子集：$ 开头，支持 .prop 与 [index]。 */
@@ -385,7 +378,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
   const started = performance.now()
   let url: URL
   try {
-    url = assertUrlAllowed(spec.url)
+    url = assertUrlAllowed(spec.url, spec.allowlist ?? [])
   } catch (error) {
     return {
       ok: false,
@@ -456,6 +449,12 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       signal: signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal,
       redirect: 'follow',
     })
+    if (res.url) {
+      const redirCheck = checkTargetUrl(res.url, spec.allowlist ?? [])
+      if (!redirCheck.ok) {
+        throw new Error(`HTTP 重定向最终目的地（${res.url}）未在当前工作区白名单内，已拦截防绕过`)
+      }
+    }
     status = res.status
     res.headers.forEach((value, key) => {
       responseHeaders[key] = value

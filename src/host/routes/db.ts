@@ -9,7 +9,17 @@ import {
   type DbConnection,
   type SqlSnippet,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, readJson, send } from "../core/http.js"
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  assertHumanUiOrigin,
+  getGlobalSecurityLimits,
+  getWorkspaceSecurityConfig,
+  nowIso,
+  readJson,
+  send,
+} from "../core/http.js"
+import { redactRowValues } from '../../shared/redact.js'
 import { collect, credentialRef, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { checkSqliteFile } from "../sqlite.js"
@@ -126,6 +136,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     }
 
     if (method === 'POST' && path === '/tp/api/db/connections') {
+      assertHumanUiOrigin(req, '数据库连接新建与修改')
       const input = dbConnectionCreate.safeParse(await readJson(req))
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
       const kind = input.data.kind ?? 'sqlite'
@@ -179,6 +190,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       const segments = dbMatch[2] ? dbMatch[2].split('/').map((part) => decodeURIComponent(part)) : []
       try {
         if (method === 'PATCH' && segments.length === 0) {
+          assertHumanUiOrigin(req, '数据库连接新建与修改')
           const input = dbConnectionPatch.safeParse(await readJson(req))
           if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
           const nextKind = input.data.kind ?? connection.kind ?? 'sqlite'
@@ -212,6 +224,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           return true
         }
         if (method === 'DELETE' && segments.length === 0) {
+          assertHumanUiOrigin(req, '数据库连接删除')
           if (connection.passwordCredentialKey) {
             await ctx.credentials?.unset(connection.passwordCredentialKey).catch(() => { /* 关联凭据可能未写入，删除失败不阻断连接删除 */ })
           }
@@ -230,7 +243,14 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           const filterValue = url.searchParams.get('filterValue') ?? undefined
           const page = Number(url.searchParams.get('page') ?? '1') || 1
           const pageSize = Number(url.searchParams.get('pageSize') ?? '20') || 20
-          send(res, 200, { ok: true, ...(await describeDbTable(cfg, segments[1], { filterColumn, filterValue, page, pageSize })) })
+          const detail = await describeDbTable(cfg, segments[1], { filterColumn, filterValue, page, pageSize })
+          const wsSec = await getWorkspaceSecurityConfig(rc.domain, activeProjectId)
+          const sensitiveCols = (connection.fieldMappings ?? []).filter((m) => m.sensitive).map((m) => m.column)
+          send(res, 200, {
+            ok: true,
+            ...detail,
+            rows: redactRowValues(detail.rows, wsSec.customRedactRules, sensitiveCols),
+          })
           return true
         }
       } catch (error) {
@@ -244,10 +264,20 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       const input = dbQueryRequest.safeParse(await readJson(req))
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
       const connection = await requireDbConnection(input.data.connectionId)
+      const [limits, wsSec] = await Promise.all([
+        getGlobalSecurityLimits(rc.domain),
+        getWorkspaceSecurityConfig(rc.domain, activeProjectId),
+      ])
+      const effectiveLimit = Math.min(input.data.limit ?? limits.dbMaxRows, limits.dbMaxRows)
       try {
         const cfg = await toConnectConfig(connection)
-        const result = await runDbQuery(cfg, input.data.sql, { params: input.data.params, limit: input.data.limit })
-        send(res, 200, { ok: true, ...result })
+        const result = await runDbQuery(cfg, input.data.sql, { params: input.data.params, limit: effectiveLimit })
+        const sensitiveCols = (connection.fieldMappings ?? []).filter((m) => m.sensitive).map((m) => m.column)
+        send(res, 200, {
+          ok: true,
+          ...result,
+          rows: redactRowValues(result.rows, wsSec.customRedactRules, sensitiveCols),
+        })
       } catch (error) {
         throw new HttpError(422, humanizeHostError(error, { fallback: 'SQL 执行失败' }))
       }

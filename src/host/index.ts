@@ -116,6 +116,7 @@ import {
 import { clearAllRunEventChannels } from "./core/run-events.js"
 import type { AgentDefaultModelFacility, LlmFacility, RouteContext } from "./core/route-context.js"
 import { handleFunctionalRoutes } from "./routes/functional.js"
+import { handleSecurityRoutes } from "./routes/security.js"
 import { handleApiRoutes } from "./routes/api.js"
 import { handleDbRoutes } from "./routes/db.js"
 import { handlePerfRoutes } from "./routes/perf.js"
@@ -1342,6 +1343,7 @@ export function apply(ctx: {
     }
 
     const routeHandlers = [
+      handleSecurityRoutes,
       handleFunctionalRoutes,
       handleApiRoutes,
       handleDbRoutes,

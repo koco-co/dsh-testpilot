@@ -659,8 +659,8 @@ expect(
 
 const outOfScopeEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '外部地址', baseUrl: 'http://example.com' }) })
 expect(
-  outOfScopeEnv.status === 422 && String(outOfScopeEnv.body.error).includes('回环地址'),
-  `非回环 base_url 应返回中文 422：${JSON.stringify(outOfScopeEnv.body)}`,
+  outOfScopeEnv.status === 422 && outOfScopeEnv.body.code === 'ALLOWLIST_BLOCKED',
+  `非白名单 base_url 应返回 ALLOWLIST_BLOCKED 422：${JSON.stringify(outOfScopeEnv.body)}`,
 )
 
 const badPatchEnv = await api('/tp/api/environments/ENV-001', { method: 'PATCH', body: JSON.stringify({ baseUrl: 'ftp://127.0.0.1' }) })
@@ -681,7 +681,7 @@ expect(failed.body.run.status === 'failed', `断言失败应 failed：${JSON.str
 expect(failed.body.result.assertions[0].ok === false, '断言结果应为不通过')
 
 const blocked = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ method: 'GET', url: 'http://example.com/' }) })
-expect(blocked.body.result.ok === false && blocked.body.result.error.includes('回环'), `非回环地址应被拒绝：${JSON.stringify(blocked.body)}`)
+expect(blocked.body.result.ok === false && blocked.body.result.error.includes('白名单'), `非回环地址应被拒绝：${JSON.stringify(blocked.body)}`)
 
 const runsList = await api('/tp/api/runs')
 expect(runsList.status === 200 && runsList.body.items.length >= 3, `运行记录应 >=3：${runsList.status}`)
@@ -4094,6 +4094,66 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
     expect(parsed.projectId === wsId263, `#263 ${tableName} 反序列化丢失 projectId：${parsed.projectId}`)
   }
   console.log(`- #263: ${Object.keys(samples263).length} tables preserve non-default projectId`)
+}
+
+// #275：全局安全硬防线（L3 不可写、工作区白名单粒度、默认 AI 外发开关）
+{
+  const secInit = await api('/tp/api/security/config')
+  expect(
+    secInit.status === 200 &&
+      secInit.body.globalLimits.dbMaxRows === 500 &&
+      secInit.body.globalLimits.appProdExecutionEnabled === false &&
+      secInit.body.workspaceSecurity.aiEgress.sqlResults === false &&
+      secInit.body.workspaceSecurity.aiEgress.screenshotsAndTraces === false,
+    `#275 默认安全配置应取最严默认值：${JSON.stringify(secInit.body)}`,
+  )
+
+  const aiLimit = await api('/tp/api/security/limits', {
+    method: 'PATCH',
+    headers: { 'x-tp-session': 'sess-ai-l3' },
+    body: JSON.stringify({ dbMaxRows: 1000 }),
+  })
+  expect(aiLimit.status === 403 && aiLimit.body.code === 'L3_FORBIDDEN', `#275 AI 写全局限流应 403 L3_FORBIDDEN：${JSON.stringify(aiLimit.body)}`)
+
+  const cliDb = await api('/tp/api/db/connections', {
+    method: 'POST',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({ name: 'CLI禁止建库', kind: 'sqlite', path: '/tmp/nonexistent.db' }),
+  })
+  expect(cliDb.status === 403 && cliDb.body.code === 'L3_FORBIDDEN', `#275 CLI 建库应 403 L3_FORBIDDEN：${JSON.stringify(cliDb.body)}`)
+
+  const badTld = await api('/tp/api/security/allowlist', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'domain', pattern: '*.com' }),
+  })
+  expect(badTld.status === 422, `#275 禁止顶级域通配：${JSON.stringify(badTld.body)}`)
+
+  const badSlash8 = await api('/tp/api/security/allowlist', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'cidr', pattern: '10.0.0.0/8' }),
+  })
+  expect(badSlash8.status === 422, `#275 禁止 /8 超宽网段：${JSON.stringify(badSlash8.body)}`)
+
+  const needConfirm16 = await api('/tp/api/security/allowlist', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'cidr', pattern: '10.20.0.0/16' }),
+  })
+  expect(needConfirm16.status === 422 && needConfirm16.body.code === 'REQUIRE_STRONG_CONFIRM', `#275 /16 需强确认：${JSON.stringify(needConfirm16.body)}`)
+
+  const ok24 = await api('/tp/api/security/allowlist', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'cidr', pattern: '10.20.30.0/24', note: '测试内网' }),
+  })
+  expect(ok24.status === 201 && ok24.body.entry.pattern === '10.20.30.0/24', `#275 /24 白名单添加失败：${JSON.stringify(ok24.body)}`)
+
+  const badEnv = await api('/tp/api/environments', {
+    method: 'POST',
+    body: JSON.stringify({ name: '未放行外网', baseUrl: 'https://unlisted.example.org' }),
+  })
+  expect(badEnv.status === 422 && badEnv.body.code === 'ALLOWLIST_BLOCKED', `#275 未在白名单应返回 ALLOWLIST_BLOCKED：${JSON.stringify(badEnv.body)}`)
+
+  await api(`/tp/api/security/allowlist/${ok24.body.entry.id}`, { method: 'DELETE' })
+  console.log('- #275: L3 origin guard, allowlist CIDR/domain rules & AI egress defaults ok')
 }
 
 server.close()
