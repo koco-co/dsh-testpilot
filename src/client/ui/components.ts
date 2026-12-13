@@ -1,0 +1,439 @@
+/** 跨模块通用基础 UI 控件（Empty / Pager / Field / InfoTip / PageHead / QuickStartGrid / CsvImportButton / Skeleton / ErrorBanner / ProgressRow）。 */
+import type React from 'react'
+import { toErrorMessage } from '../../shared/utils.js'
+import { resolveErrorAction } from '../workbench-config.js'
+
+export interface QuickStartCardDef {
+  title: string
+  tag?: string
+  desc: string
+  status?: string
+  cta: string
+  extraAction?: { label: string; onClick: () => void; disabled?: boolean }
+  disabled?: boolean
+  onClick: () => void
+}
+
+/** 仓库绝对路径对使用者是噪音：展示末两级并保留完整路径到 title。 */
+export function shortRepoPath(value: string): string {
+  const parts = String(value).split('/').filter(Boolean)
+  return parts.length > 2 ? '…/' + parts.slice(-2).join('/') : value
+}
+
+/** JSON.stringify 的展示兜底：undefined / 循环引用不抛错。 */
+export function jsonText(value: unknown): string {
+  if (value === undefined) return 'undefined'
+  try {
+    const text = JSON.stringify(value)
+    return text === undefined ? String(value) : text
+  } catch {
+    return String(value)
+  }
+}
+
+/** 接口列表卡片行：请求方法色标（沿用现有色板），未知方法回退灰色。 */
+export function methodClass(method: string): string {
+  const value = method.toLowerCase()
+  return ['get', 'post', 'put', 'patch', 'delete'].includes(value) ? value : 'other'
+}
+
+/** 极简 CSV 解析：第一行为表头，每行输出一组 {{变量}}；支持引号包裹与 "" 转义。 */
+export function parseCsvRows(text: string): Array<Record<string, string>> {
+  const content = text.replace(/^\uFEFF/, '')
+  const rows: string[][] = []
+  let row: string[] = []
+  let field = ''
+  let quoted = false
+  for (let index = 0; index < content.length; index += 1) {
+    const char = content[index]
+    if (quoted) {
+      if (char === '"') {
+        if (content[index + 1] === '"') {
+          field += '"'
+          index += 1
+        } else {
+          quoted = false
+        }
+      } else {
+        field += char
+      }
+    } else if (char === '"') {
+      quoted = true
+    } else if (char === ',') {
+      row.push(field)
+      field = ''
+    } else if (char === '\n') {
+      row.push(field)
+      rows.push(row)
+      row = []
+      field = ''
+    } else if (char !== '\r') {
+      field += char
+    }
+  }
+  row.push(field)
+  rows.push(row)
+  const useful = rows.filter((entry) => entry.some((cell) => cell.trim() !== ''))
+  if (useful.length < 2) throw new Error('CSV 至少需要一行表头和一行数据')
+  const headers = useful[0].map((cell, column) => cell.trim() || 'column_' + String(column + 1))
+  return useful.slice(1).map((cells) => {
+    const record: Record<string, string> = {}
+    headers.forEach((header, column) => {
+      record[header] = (cells[column] ?? '').trim()
+    })
+    return record
+  })
+}
+
+export function createCommonComponents(deps: {
+  React: typeof React
+  h: typeof React.createElement
+  useState: typeof React.useState
+  Button: (props: {
+    children?: React.ReactNode
+    variant?: 'default' | 'primary' | 'danger'
+    size?: 'sm' | 'md'
+    disabled?: boolean
+    title?: string
+    type?: 'button' | 'submit'
+    onClick?: () => void
+  }) => JSX.Element
+  navigateWorkbench: (moduleId: string, pageId: string) => void
+}) {
+  const { React, h, useState, Button, navigateWorkbench } = deps
+
+  /** 空态：图标 + 标题 + 可选说明/CTA，几何对齐内置「自动化任务」空态。 */
+  function Empty(props: { text: string; hint?: string; action?: React.ReactNode }): JSX.Element {
+    return h(
+      'div',
+      { className: 'tp-empty' },
+      h(
+        'div',
+        { className: 'tp-empty-icon', 'aria-hidden': 'true' },
+        h(
+          'svg',
+          { width: 44, height: 44, viewBox: '0 0 44 44', fill: 'none', xmlns: 'http://www.w3.org/2000/svg' },
+          h('rect', { x: 9.5, y: 12.5, width: 25, height: 19, rx: 4, stroke: 'currentColor', strokeWidth: 1.4 }),
+          h('path', { d: 'M14.5 20h15M14.5 25h9', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
+          h('circle', { cx: 31, cy: 31, r: 7, fill: 'var(--dsw-alias-bg-base, #fff)', stroke: 'currentColor', strokeWidth: 1.4 }),
+          h('path', { d: 'M31 27.5v3.6l2.6 1.6', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
+        ),
+      ),
+      h('div', { className: 'tp-empty-title' }, props.text),
+      props.hint ? h('div', { className: 'tp-empty-desc' }, props.hint) : null,
+      props.action ? h('div', { className: 'tp-empty-action' }, props.action) : null,
+    )
+  }
+
+  /** 长列表分页（#62）：每页 20 条，筛选结果变化时回到第 1 页。 */
+  function usePaged<T>(items: T[], pageSize = 20): { page: number; setPage: (page: number) => void; items: T[]; pageCount: number } {
+    const [page, setPage] = React.useState(1)
+    const pageCount = Math.max(1, Math.ceil(items.length / pageSize))
+    React.useEffect(() => {
+      setPage((prev) => (prev > pageCount ? pageCount : prev))
+    }, [pageCount])
+    React.useEffect(() => {
+      setPage(1)
+    }, [items.length])
+    const safePage = Math.min(Math.max(1, page), pageCount)
+    return { page: safePage, setPage, items: items.slice((safePage - 1) * pageSize, safePage * pageSize), pageCount }
+  }
+
+  function Pager(props: { page: number; total: number; pageSize?: number; onPage: (page: number) => void }): JSX.Element | null {
+    const pageSize = props.pageSize ?? 20
+    const pageCount = Math.max(1, Math.ceil(props.total / pageSize))
+    const [jumpInput, setJumpInput] = React.useState('')
+    if (props.total <= pageSize) return null
+    const page = Math.min(Math.max(1, props.page), pageCount)
+    return h(
+      'div',
+      { className: 'tp-pager' },
+      h('span', { className: 'tp-hint' }, `第 ${page} / ${pageCount} 页 · 共 ${props.total} 条`),
+      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: page <= 1, onClick: () => props.onPage(page - 1) }, '上一页'),
+      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: page >= pageCount, onClick: () => props.onPage(page + 1) }, '下一页'),
+      pageCount > 10
+        ? h(
+            'form',
+            {
+              className: 'tp-pager-jump',
+              style: { display: 'inline-flex', alignItems: 'center', gap: 4 },
+              onSubmit: (e: React.FormEvent) => {
+                e.preventDefault()
+                const num = Number.parseInt(jumpInput, 10)
+                if (Number.isFinite(num) && num >= 1 && num <= pageCount) {
+                  props.onPage(num)
+                  setJumpInput('')
+                }
+              },
+            },
+            h('input', {
+              type: 'number',
+              min: 1,
+              max: pageCount,
+              placeholder: '页码',
+              value: jumpInput,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setJumpInput(e.target.value),
+              style: { width: 56, padding: '2px 6px', fontSize: 12 },
+            }),
+            h('button', { type: 'submit', className: 'tp-btn tp-btn-sm' }, '跳转'),
+          )
+        : null,
+    )
+  }
+
+  function Field(props: { label: string; children?: React.ReactNode }): JSX.Element {
+    return h('div', { className: 'tp-field' }, h('label', null, props.label), props.children)
+  }
+
+  /** DSH 风格信息提示气泡（简洁文案 + i 图标，悬停展示详细说明）。 */
+  function InfoTip(props: { text: string; label?: string }): JSX.Element {
+    const placePop = (event: React.FocusEvent<HTMLSpanElement> | React.MouseEvent<HTMLSpanElement>): void => {
+      const host = event.currentTarget
+      const pop = host.lastElementChild as HTMLElement | null
+      if (!pop || typeof window === 'undefined') return
+      const hostRect = host.getBoundingClientRect()
+      const popRect = pop.getBoundingClientRect()
+      const maxLeft = Math.max(8, window.innerWidth - popRect.width - 8)
+      const left = Math.min(Math.max(hostRect.left, 8), maxLeft)
+      const below = hostRect.bottom + 8
+      const top = below + popRect.height > window.innerHeight - 8 ? Math.max(8, hostRect.top - popRect.height - 8) : below
+      pop.style.left = `${Math.round(left)}px`
+      pop.style.top = `${Math.round(top)}px`
+    }
+    return h(
+      'span',
+      { className: 'tp-info-tip', tabIndex: 0, 'aria-label': props.label ?? '详细说明', onMouseEnter: placePop, onFocus: placePop },
+      h(
+        'span',
+        { className: 'tp-info-tip-btn', 'aria-hidden': 'true' },
+        h(
+          'svg',
+          { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none' },
+          h('circle', { cx: 8, cy: 8, r: 6.25, stroke: 'currentColor', strokeWidth: 1.3 }),
+          h('path', { d: 'M8 7.2v3.6', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
+          h('circle', { cx: 8, cy: 5.1, r: 0.85, fill: 'currentColor' }),
+        ),
+      ),
+      h('span', { className: 'tp-info-tip-pop', role: 'tooltip' }, props.text),
+    )
+  }
+
+  /** 平台内部跳转按钮：把新手从概览/只读页直接带到可操作页面。 */
+  function NavButton(props: {
+    children?: React.ReactNode
+    moduleId: string
+    pageId: string
+    variant?: 'default' | 'primary'
+    size?: 'sm' | 'md'
+  }): JSX.Element {
+    const variant = props.variant ?? 'default'
+    const classes = 'tp-btn' + (variant === 'primary' ? ' tp-btn-primary' : '') + (props.size === 'sm' ? ' tp-btn-sm' : '')
+    return h(
+      'button',
+      { type: 'button', className: classes, onClick: () => navigateWorkbench(props.moduleId, props.pageId) },
+      props.children ?? '打开',
+    )
+  }
+
+  /** 只读页的下一步入口：把新手引到可以真正修改/执行数据的页面。 */
+  function QuickLinks(props: {
+    links: Array<{ label: string; moduleId: string; pageId: string }>
+    hint?: string
+  }): JSX.Element {
+    return h(
+      'div',
+      { className: 'tp-quick-links' },
+      props.hint ? h('span', { className: 'tp-hint' }, props.hint) : null,
+      props.links.map((link) => h(NavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
+    )
+  }
+
+  /** 页面级头部：标题 + 实验性标签 + 悬浮提示图标 + 右侧快捷按钮组。 */
+  function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode }): JSX.Element {
+    const tipText = [props.subtitle, props.tooltip].map((s) => (s ?? '').trim()).filter(Boolean).join('\n')
+    return h(
+      'div',
+      { className: 'tp-content-head tp-page-head' },
+      h(
+        'div',
+        { className: 'tp-page-head-text' },
+        h(
+          'h1',
+          { className: 'tp-major-heading' },
+          props.title,
+          h('span', { className: 'tp-exp-badge' }, '实验性'),
+          tipText ? h(InfoTip, { text: tipText }) : null,
+        ),
+      ),
+      props.actions ? h('div', { className: 'tp-page-actions' }, props.actions) : null,
+    )
+  }
+
+  /** 通用快速开始大方框步骤引导（单一大方框包裹全部步骤，带序号、说明、操作入口与箭头指引）。 */
+  function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string }): JSX.Element {
+    const [collapsed, setCollapsed] = useState(false)
+    const useThreeCols = props.cards.length === 3 || props.cards.length >= 5
+    const firstTitle = props.cards[0]?.title ?? '第一步'
+    return h(
+      'div',
+      { className: 'tp-qs-box', 'aria-label': '快速开始引导' },
+      h(
+        'div',
+        { className: 'tp-qs-box-head' },
+        h(
+          'div',
+          null,
+          h('h3', { className: 'tp-qs-box-title' }, props.title ?? '推荐路径'),
+          h('p', { className: 'tp-qs-box-sub' }, props.subtitle ?? `首次使用，从「${firstTitle}」开始。`),
+        ),
+        h(
+          'button',
+          { type: 'button', className: 'tp-qs-box-toggle', onClick: () => setCollapsed((v) => !v) },
+          collapsed ? '展开' : '收起',
+        ),
+      ),
+      !collapsed
+        ? h(
+            'div',
+            { className: `tp-qs-steps-grid${useThreeCols ? ' tp-qs-steps-grid-3' : ''}`, role: 'list' },
+            props.cards.map((card, idx) =>
+              h(
+                'div',
+                { key: idx, className: `tp-qs-step-item${idx === 0 ? ' tp-qs-step-item-first' : ''}`, role: 'listitem' },
+                h(
+                  'div',
+                  { className: 'tp-qs-step-main' },
+                  h('span', { className: 'tp-qs-step-badge' }, String(idx + 1)),
+                  h(
+                    'div',
+                    { className: 'tp-qs-step-body' },
+                    h(
+                      'div',
+                      { className: 'tp-qs-step-head' },
+                      h('div', { className: 'tp-qs-step-title' }, card.title),
+                      card.status ? h('span', { className: 'tp-qs-step-status' }, card.status) : null,
+                    ),
+                    h('div', { className: 'tp-qs-step-desc' }, card.desc),
+                    h(
+                      'div',
+                      { className: 'tp-qs-step-actions' },
+                      idx === 0
+                        ? h(Button, { size: 'sm', variant: 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
+                        : h('button', { type: 'button', className: 'tp-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
+                      card.extraAction
+                        ? h('button', { type: 'button', className: 'tp-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
+                        : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null,
+    )
+  }
+
+  /** 组件层：CSV 导入按钮（隐藏 file input，解析成数据行后交给调用方填充 JSON）。 */
+  function CsvImportButton(props: { onRows: (rows: Array<Record<string, string>>) => void; onError: (message: string | null) => void; disabled?: boolean }): JSX.Element {
+    return h(
+      'label',
+      { className: 'tp-btn tp-btn-sm tp-file-btn', title: '导入 CSV：第一行是表头，每行生成一组 {{变量}}' },
+      '导入 CSV',
+      h('input', {
+        type: 'file',
+        accept: '.csv,text/csv',
+        disabled: props.disabled,
+        style: { display: 'none' },
+        onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (!file) return
+          void file
+            .text()
+            .then((content) => {
+              props.onRows(parseCsvRows(content))
+              props.onError(null)
+            })
+            .catch((err: unknown) => props.onError(toErrorMessage(err)))
+        },
+      }),
+    )
+  }
+
+  /** Shimmer 骨架屏：用于图表与面板加载态，避免显示空态时钟图标；保留屏幕阅读器「加载中…」文本。 */
+  function Skeleton(props: { rows?: number; label?: string }): JSX.Element {
+    const count = props.rows ?? 3
+    const widths = ['68%', '92%', '54%', '82%']
+    return h(
+      'div',
+      { className: 'tp-skeleton-wrap', role: 'status', 'aria-busy': 'true' },
+      h('span', { className: 'tp-sr-only' }, props.label ?? '加载中…'),
+      Array.from({ length: count }, (_, idx) =>
+        h('div', { key: idx, className: 'tp-skeleton-bar', style: { width: widths[idx % widths.length] } }),
+      ),
+    )
+  }
+
+  function ErrorBanner({ error, action }: { error: string | null; action?: { label: string; moduleId: string; pageId: string } | null }): JSX.Element | null {
+    if (!error) return null
+    const jump = action ?? resolveErrorAction(error)
+    return h(
+      'div',
+      { className: `tp-alert-bar${jump ? ' tp-alert-actionable' : ''}`, role: 'alert' },
+      h(
+        'div',
+        { className: 'tp-alert-main' },
+        h(
+          'svg',
+          { className: 'tp-alert-ico', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+          h('circle', { cx: 8, cy: 8, r: 6.5, stroke: 'currentColor', strokeWidth: 1.4 }),
+          h('path', { d: 'M8 4.8v3.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+          h('circle', { cx: 8, cy: 11.2, r: 0.9, fill: 'currentColor' }),
+        ),
+        h('span', { className: 'tp-alert-text' }, error),
+      ),
+      jump
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-alert-jump',
+              onClick: () => navigateWorkbench(jump.moduleId, jump.pageId),
+            },
+            `${jump.label} →`,
+          )
+        : null,
+    )
+  }
+
+  function ProgressRow(props: { label: string; current: number; total: number }): JSX.Element {
+    const percent = props.total > 0 ? Math.round((props.current / props.total) * 100) : 0
+    return h(
+      'div',
+      { className: 'tp-progress-row' },
+      h(
+        'div',
+        { className: 'tp-progress-label' },
+        h('span', null, props.label),
+        h('span', { className: 'tp-mono' }, `${props.current} / ${props.total}`),
+      ),
+      h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${percent}%` } })),
+    )
+  }
+
+  return {
+    Empty,
+    usePaged,
+    Pager,
+    Field,
+    InfoTip,
+    NavButton,
+    QuickLinks,
+    PageHead,
+    QuickStartGrid,
+    CsvImportButton,
+    Skeleton,
+    ErrorBanner,
+    ProgressRow,
+  }
+}
