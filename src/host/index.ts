@@ -9,11 +9,10 @@
  * 约束：禁止引入原生 Node 模块；环境与数据库密钥仅以 DSH credentials 引用保存。
  */
 
-import { randomBytes, randomUUID } from "node:crypto"
-import { spawn } from "node:child_process"
+import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
-import { readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { readdir, readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { sanitizeTraceZipBuffer } from "../shared/zip-redact.js"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import {
@@ -29,9 +28,6 @@ import { createAndroidRemoteService, type AndroidRemoteService } from "./android
 import { createAndroidStreamService, type AndroidStreamService } from "./android/stream.js"
 import { createAndroidAppsService, type AndroidAppsService } from "./android/apps.js"
 import {
-  generatedCasesSchema,
-  runAnalysisSchema,
-  runsConfig,
   sourceConfig,
   type Assertion,
   type AuditLogRecord,
@@ -60,7 +56,6 @@ import {
   type Plan,
   type Project,
   type Run,
-  type RunAnalysis,
   type Scenario,
   type ScenarioStep,
   type SqlSnippet,
@@ -79,7 +74,9 @@ import { joinUrl, substitutePathParams } from "./http-util.js"
 import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
 import { executeScenario } from "./scenario.js"
 import { TOOL_NAMES, registerTools } from "./tools.js"
-import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
+import { artifactsRoot, cleanupStaleWebJobs, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
+import { createAiService } from "./core/ai-service.js"
+import { createArtifactService } from "./core/artifacts.js"
 import { createConsistencyAuditor } from "./core/consistency.js"
 import {
   applyEnvironmentVariables,
@@ -93,7 +90,6 @@ import {
   DEFAULT_PROJECT_ID,
   HttpError,
   PLUGIN_VERSION,
-  extractJsonObject,
   isLoopback,
   nowIso,
   repoDir,
@@ -103,11 +99,8 @@ import {
 } from "./core/http.js"
 import {
   CREDENTIAL_PREFIX,
-  RUNS_CONFIG_KEY,
   SOURCE_CONFIG_KEY,
-  caseSpecPromptLines,
   collect,
-  coveredCaseSpecFields,
   createScopedDomain,
   credentialRef,
   ensureDefaultProject,
@@ -121,8 +114,7 @@ import {
   type SourceConfig,
 } from "./core/storage.js"
 import { clearAllRunEventChannels } from "./core/run-events.js"
-import { failingAssertionEvidence } from "./core/reports.js"
-import type { AgentDefaultModelFacility, LlmFacility, LlmStreamChunkLike, RouteContext } from "./core/route-context.js"
+import type { AgentDefaultModelFacility, LlmFacility, RouteContext } from "./core/route-context.js"
 import { handleFunctionalRoutes } from "./routes/functional.js"
 import { handleApiRoutes } from "./routes/api.js"
 import { handleDbRoutes } from "./routes/db.js"
@@ -271,337 +263,11 @@ export function apply(ctx: {
   }
   const toolNames: string[] = []
   let toolError: string | null = null
-
-  const formatLlmFailure = (rawMessage: string): string => {
-    const raw = rawMessage.trim()
-    const lower = raw.toLowerCase()
-    if (lower.includes('missingsessionid') || lower.includes('x-opencode-session')) {
-      return '模型服务缺少有效会话上下文，请在宿主设置中检查模型供应商配置或切换默认模型后重试'
-    }
-    if (lower.includes('401') || lower.includes('403') || lower.includes('unauthorized') || lower.includes('invalid api key') || lower.includes('authentication')) {
-      return '模型供应商鉴权失败，请在宿主设置中检查 API 密钥或账号登录状态'
-    }
-    if (lower.includes('429') || lower.includes('rate limit') || lower.includes('quota') || lower.includes('too many requests')) {
-      return '模型调用频率或额度受限，请稍后重试或切换默认模型'
-    }
-    if (lower.includes('timeout') || lower.includes('aborted') || lower.includes('etimedout')) {
-      return '模型响应超时，请稍后重试或更换响应更快的默认模型'
-    }
-    if (lower.includes('fetch failed') || lower.includes('econnrefused') || lower.includes('enotfound') || lower.includes('network')) {
-      return '无法连接到模型服务，请检查网络连接与供应商地址配置'
-    }
-    if (lower.includes('500') || lower.includes('502') || lower.includes('503') || lower.includes('504') || lower.includes('overloaded')) {
-      return '模型服务暂时不可用，请稍后重试或切换默认模型'
-    }
-    return '模型调用失败，请稍后重试或在宿主设置中切换默认模型'
-  }
-
-  /** 调用默认模型并解析 JSON：解析失败自动重试一次（追加更严格的「只输出 JSON」提示），最终错误用中文，不暴露底层英文校验信息。 */
-  const callModelForJson = async <T>(options: {
-    selection: { provider: string; model: string }
-    system: string
-    prompt: string
-    temperature: number
-    schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false } }
-    label: string
-  }): Promise<T> => {
-    if (!ctx.llm) throw new HttpError(503, '当前宿主未提供 llm 服务，无法执行 AI 分析')
-    const sessionId = `tp-${randomUUID()}`
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
-      const prompt =
-        attempt === 1
-          ? options.prompt
-          : `${options.prompt}\n\n重要：上一次输出没有解析成目标 JSON。请严格只输出一个 JSON 对象：不要 Markdown 代码围栏，不要任何解释文字，不要省略引号。`
-      let text = ''
-      let finish: LlmStreamChunkLike['reason'] | null = null
-      try {
-        const stream = ctx.llm.stream({
-          provider: options.selection.provider,
-          model: options.selection.model,
-          system: options.system,
-          messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
-          temperature: options.temperature,
-          sessionId,
-        })
-        for await (const chunk of stream) {
-          if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
-          if (chunk.type === 'finish') finish = chunk.reason ?? null
-        }
-      } catch (error) {
-        const raw = toErrorMessage(error)
-        console.warn('[dsh-testpilot] llm stream error:', redactText(raw) ?? raw)
-        throw new HttpError(502, formatLlmFailure(raw))
-      }
-      if (!finish || (finish.kind !== 'stop' && finish.kind !== 'tool-calls')) {
-        const raw = finish?.failure?.message ?? finish?.kind ?? '未收到完成事件'
-        console.warn('[dsh-testpilot] llm finish failure:', redactText(raw) ?? raw)
-        throw new HttpError(502, formatLlmFailure(raw))
-      }
-      const parsed = options.schema.safeParse(extractJsonObject(text))
-      if (parsed.success) return parsed.data
-    }
-    throw new HttpError(502, `模型输出无法解析为${options.label} JSON：已自动重试一次仍未得到合法结果，请稍后重试；若持续失败可更换默认模型。`)
-  }
-
-  /** 用当前默认模型做一次失败归因；只读执行证据，不修改运行记录。 */
-  const analyzeRun = async (run: Run): Promise<RunAnalysis> => {
-    if (!ctx.llm || !ctx.agentDefaultModel) {
-      throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法执行失败归因')
-    }
-    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
-    const selection = ctx.agentDefaultModel.currentSelection()
-    if (!selection?.provider || !selection?.model) {
-      throw new HttpError(503, '未配置默认模型，请先在 DSH 设置中选择模型后再试')
-    }
-    const scoped = createScopedDomain(domain, run.projectId || DEFAULT_PROJECT_ID)
-    const iface = run.interfaceId ? await scoped.table<Interface>('interfaces').get(run.interfaceId) : null
-    const env = run.environmentId ? await scoped.table<Environment>('environments').get(run.environmentId) : null
-    const evidence = {
-      runId: run.id,
-      kind: run.kind,
-      status: run.status,
-      error: run.error,
-      interface: iface ? { id: iface.id, name: iface.name, method: iface.method, path: iface.path } : null,
-      environment: env ? { id: env.id, name: env.name, baseUrl: env.baseUrl } : null,
-      request: run.request,
-      response: run.response,
-      failingAssertions: failingAssertionEvidence(run),
-      steps: run.steps.map((step) => ({
-        nodeId: step.nodeId,
-        name: step.name,
-        kind: step.kind,
-        status: step.status,
-        statusCode: step.statusCode,
-        ms: step.ms,
-        error: step.error,
-        extracted: step.extracted,
-      })),
-      extracted: run.extracted,
-    }
-    const system =
-      '你是一名资深软件测试工程师，负责根据真实执行证据做失败归因。只输出一个 JSON 对象，不要 Markdown 代码围栏、不要额外解释；不要臆测证据里不存在的接口、字段或数据。'
-    const prompt = [
-      `请分析下面这次测试运行为什么失败，并给出可执行的排查建议。`,
-      `要求：`,
-      `1. cause：失败三因归类，只能是 "case"（用例/断言本身写错）、"env"（环境、数据、网络、配置问题）、"product"（被测系统缺陷）；`,
-      `2. summary：一句话概括失败现象；`,
-      `3. rootCause：最可能的根因，必须引用证据，无法确定时明确写「证据不足」；`,
-      `4. evidence：逐条引用关键证据（请求、响应、断言差异、步骤状态），不要编造；`,
-      `5. suggestions：1-4 条下一步动作，不得建议降低或删除断言；`,
-      `6. 只输出 JSON：{"cause":"case|env|product","summary":"...","rootCause":"...","evidence":["..."],"suggestions":["..."]}`,
-      ``,
-      `执行证据：`,
-      JSON.stringify(evidence, null, 2),
-    ].join('\n')
-
-    const data = await callModelForJson({
-      selection: { provider: selection.provider, model: selection.model },
-      system,
-      prompt,
-      temperature: 0,
-      schema: runAnalysisSchema.omit({ model: true, at: true }),
-      label: '归因',
-    })
-    return { ...data, model: `${selection.provider}/${selection.model}`, at: nowIso() }
-  }
-
-  /** #102：解析本次生成要应用的团队用例规范（显式优先，其次当前工作区已确认的最新版本）。 */
-  const resolveTeamCaseSpec = async (
-    workspaceId: string,
-    requestedId?: string,
-  ): Promise<{ spec: CaseSpec; from: 'requested' | 'latest' } | null> => {
-    if (!domain) return null
-    const scoped = createScopedDomain(domain, workspaceId)
-    const specTable = scoped.table<CaseSpec>('casespecs')
-    if (requestedId) {
-      const found = await specTable.get(requestedId)
-      if (!found || found.projectId !== workspaceId) throw new HttpError(422, `用例规范 ${requestedId} 不存在`)
-      if (found.status !== 'confirmed') throw new HttpError(422, `用例规范 ${requestedId} 尚未确认，不能用于生成`)
-      return { spec: found, from: 'requested' }
-    }
-    const all = await collect(specTable)
-    const latest = all.filter((item) => item.status === 'confirmed').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
-    return latest ? { spec: latest, from: 'latest' } : null
-  }
-
-  /** #112：确定性推导团队规范实际覆盖的字段键（rule 或 sample 非空即视为覆盖），其余字段按内置规范兜底。 */
-  const generateCasesForInterface = async (
-    iface: Interface,
-    input: { count?: number; focus?: string; caseSpecId?: string },
-    workspaceId: string = DEFAULT_PROJECT_ID,
-  ): Promise<{ created: TestCase[]; model: string; notes: string | null }> => {
-    if (!ctx.llm || !ctx.agentDefaultModel) {
-      throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法生成测试用例')
-    }
-    const teamSpec = await resolveTeamCaseSpec(workspaceId, input.caseSpecId)
-    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
-    const scoped = createScopedDomain(domain, workspaceId)
-    const caseTable = scoped.table<TestCase>('cases')
-    const selection = ctx.agentDefaultModel.currentSelection()
-    if (!selection?.provider || !selection?.model) {
-      throw new HttpError(503, '未配置默认模型，请先在 DSH 设置中选择模型后再试')
-    }
-    const count = input.count ?? 3
-    const definition = {
-      id: iface.id,
-      name: iface.name,
-      method: iface.method,
-      path: iface.path,
-      module: iface.module || null,
-      summary: iface.summary || null,
-      headers: iface.headers,
-      params: iface.params,
-      responseFields: iface.responseFields,
-      existingAssertions: iface.assertions,
-    }
-    const system =
-      '你是一名资深软件测试工程师，负责根据接口定义生成测试用例草稿。只输出一个 JSON 对象，不要 Markdown 代码围栏、不要额外解释；不要编造接口定义里不存在的路径、参数或字段。'
-    const prompt = [
-      `请为下面这个接口设计 ${count} 条高价值测试用例，覆盖正常、边界与异常场景。`,
-      `要求：`,
-      `1. 每条用例 title 用中文、以「验证」或「请求」开头，一语说明场景与预期；`,
-      `2. priority 取 P0/P1/P2/P3；kind 取 api；`,
-      `3. steps 为可执行步骤数组（每条一句话，含请求参数与预期结果），2-8 步；`,
-      `4. 中文输出；不要重复覆盖同一场景；`,
-      `5. 只输出 JSON：{"cases":[{"title":"...","priority":"P1","kind":"api","steps":["..."],"summary":"..."}],"notes":"可选说明"}`,
-      input.focus ? `额外关注点：${input.focus}` : '',
-      teamSpec ? `` : '',
-      ...(teamSpec ? caseSpecPromptLines(teamSpec.spec) : ['团队用例规范：当前工作区未配置已确认的规范，按内置规范生成。']),
-      ``,
-      `接口定义：`,
-      JSON.stringify(definition, null, 2),
-    ]
-      .filter((line) => line !== '')
-      .join('\n')
-
-    const data = await callModelForJson({
-      selection: { provider: selection.provider, model: selection.model },
-      system,
-      prompt,
-      temperature: 0.3,
-      schema: generatedCasesSchema,
-      label: '用例',
-    })
-    const created: TestCase[] = []
-    for (const item of data.cases.slice(0, count)) {
-      const at = nowIso()
-      const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'case')
-      const testCase: TestCase = {
-        id,
-        projectId: workspaceId,
-        testPointId: null,
-        moduleId: null,
-        interfaceId: iface.id,
-        scenarioId: null,
-        caseSpecId: teamSpec?.spec.id ?? null,
-        caseSpecVersion: teamSpec?.spec.version ?? 0,
-        caseSpecCoveredFields: coveredCaseSpecFields(teamSpec?.spec),
-        title: item.title,
-        kind: 'api',
-        priority: item.priority ?? 'P2',
-        steps: item.steps,
-        status: 'draft',
-        review: 'pending',
-        createdAt: at,
-        updatedAt: at,
-        createdBy: 'ai',
-      }
-      await caseTable.put(id, testCase)
-      created.push(testCase)
-    }
-    return { created, model: `${selection.provider}/${selection.model}`, notes: data.notes ?? null }
-  }
-
-  /** 根据节点流步骤用当前默认模型生成端到端用例草稿（只写 draft，回链 scenarioId，ADR-0023）。 */
-  const generateCasesForScenario = async (
-    scenario: Scenario,
-    input: { count?: number; focus?: string; caseSpecId?: string },
-    workspaceId: string = DEFAULT_PROJECT_ID,
-  ): Promise<{ created: TestCase[]; model: string; notes: string | null }> => {
-    if (!ctx.llm || !ctx.agentDefaultModel) {
-      throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法生成测试用例')
-    }
-    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
-    const teamSpec = await resolveTeamCaseSpec(workspaceId, input.caseSpecId)
-    const scoped = createScopedDomain(domain, workspaceId)
-    const interfaceTable = scoped.table<Interface>('interfaces')
-    const caseTable = scoped.table<TestCase>('cases')
-    const selection = ctx.agentDefaultModel.currentSelection()
-    if (!selection?.provider || !selection?.model) {
-      throw new HttpError(503, '未配置默认模型，请先在 DSH 设置中选择模型后再试')
-    }
-    const count = input.count ?? 3
-    const evidenceSteps: Array<Record<string, unknown>> = []
-    for (const step of scenario.steps) {
-      const iface = step.interfaceId ? await Promise.resolve(interfaceTable.get(step.interfaceId)) : null
-      evidenceSteps.push({
-        nodeId: step.nodeId,
-        name: step.name,
-        kind: step.kind,
-        waitMs: step.waitMs ?? null,
-        interface: iface
-          ? { id: iface.id, name: iface.name, method: iface.method, path: iface.path, module: iface.module || null, assertions: iface.assertions }
-          : null,
-        assertions: step.assertions ?? [],
-        extracts: step.extracts ?? [],
-      })
-    }
-    const definition = { id: scenario.id, name: scenario.name, description: scenario.description || null, steps: evidenceSteps }
-    const system =
-      '你是一名资深软件测试工程师，负责根据业务流程（节点流）生成端到端测试用例草稿。只输出一个 JSON 对象，不要 Markdown 代码围栏、不要额外解释；不要编造流程里不存在的接口、参数或字段。'
-    const prompt = [
-      `请为下面这个业务流程设计 ${count} 条端到端测试用例，覆盖主流程、失败中断与边界条件。`,
-      `要求：`,
-      `1. 每条用例 title 用中文、以「验证」或「流程」开头，说明流程目标与预期；`,
-      `2. priority 取 P0/P1/P2/P3；kind 取 api；`,
-      `3. steps 为可执行步骤数组（按节点顺序，每条一句话，含请求与预期结果），2-10 步；`,
-      `4. 中文输出；用例之间不要重复同一流程；`,
-      `5. 只输出 JSON：{"cases":[{"title":"...","priority":"P1","kind":"api","steps":["..."],"summary":"..."}],"notes":"可选说明"}`,
-      input.focus ? `额外关注点：${input.focus}` : '',
-      ``,
-      `业务流程定义：`,
-      JSON.stringify(definition, null, 2),
-    ]
-      .filter((line) => line !== '')
-      .join('\n')
-
-    const data = await callModelForJson({
-      selection: { provider: selection.provider, model: selection.model },
-      system,
-      prompt,
-      temperature: 0.3,
-      schema: generatedCasesSchema,
-      label: '用例',
-    })
-    const created: TestCase[] = []
-    for (const item of data.cases.slice(0, count)) {
-      const at = nowIso()
-      const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'case')
-      const testCase: TestCase = {
-        id,
-        projectId: workspaceId,
-        testPointId: null,
-        moduleId: null,
-        interfaceId: null,
-        scenarioId: scenario.id,
-        caseSpecId: teamSpec?.spec.id ?? null,
-        caseSpecVersion: teamSpec?.spec.version ?? 0,
-        caseSpecCoveredFields: coveredCaseSpecFields(teamSpec?.spec),
-        title: item.title,
-        kind: 'api',
-        priority: item.priority ?? 'P2',
-        steps: item.steps,
-        status: 'draft',
-        review: 'pending',
-        createdAt: at,
-        updatedAt: at,
-        createdBy: 'ai',
-      }
-      await caseTable.put(id, testCase)
-      created.push(testCase)
-    }
-    return { created, model: `${selection.provider}/${selection.model}`, notes: data.notes ?? null }
-  }
+  const { formatLlmFailure, callModelForJson, analyzeRun, resolveTeamCaseSpec, generateCasesForInterface, generateCasesForScenario } = createAiService({
+    getDomain: () => domain,
+    llm: ctx.llm,
+    agentDefaultModel: ctx.agentDefaultModel,
+  })
 
   /** 合并节点流绑定的测试夹具步骤：前置步骤在前（P1…），后置清理步骤返回于 teardownSteps（T1…，在 finally 中执行）。 */
   const scenarioWithFixture = async (
@@ -881,160 +547,11 @@ export function apply(ctx: {
 
   /* ---------- 运行产物根目录（#122） ---------- */
 
-  /**
-   * 产物根目录解析优先级：
-   * 1. `TP_ARTIFACTS_DIR` 环境变量（运维级覆盖，最高优先）；
-   * 2. 系统设置里的「运行产物根目录」；
-   * 3. 当前测试工作区根目录下的 `artifacts/`；
-   * 4. 无工作区路径时回退旧全局缓存目录，保证功能不中断。
-   */
-  const workspaceRootOf = async (workspaceId: string): Promise<string | null> => {
-    const readPath = (value: object | null | undefined): string | null => {
-      const path = (value as { path?: unknown } | null | undefined)?.path
-      return typeof path === 'string' && path.trim().length > 0 ? resolve(path) : null
-    }
-    try {
-      if (ctx.workspaceRegistry?.get) {
-        const direct = readPath(await ctx.workspaceRegistry.get(workspaceId))
-        if (direct) return direct
-      }
-      // 默认工作区（本插件仓库）在 DSH 注册表里可能没有直接别名，按插件仓库路径反查一次。
-      if (workspaceId === DEFAULT_PROJECT_ID && ctx.workspaceRegistry?.resolveByPath) {
-        const byPath = readPath(await ctx.workspaceRegistry.resolveByPath(repoDir()))
-        if (byPath) return byPath
-      }
-      return null
-    } catch {
-      return null
-    }
-  }
-
-  const readRunsConfig = async (): Promise<{ artifactsDir: string }> => {
-    if (!domain) return { artifactsDir: '' }
-    const row = await domain.table<SettingsRow>('settings').get(RUNS_CONFIG_KEY)
-    const parsed = runsConfig.safeParse(row?.value ?? {})
-    return parsed.success ? parsed.data : { artifactsDir: '' }
-  }
-
-  const saveRunsConfig = async (next: { artifactsDir: string }): Promise<{ artifactsDir: string }> => {
-    if (!domain) throw new HttpError(503, '存储尚未就绪')
-    await domain.table<SettingsRow>('settings').put(RUNS_CONFIG_KEY, { key: RUNS_CONFIG_KEY, value: next })
-    return next
-  }
-
-  const resolveArtifactPaths = async (
-    workspaceId: string,
-  ): Promise<{
-    root: string
-    source: 'env' | 'setting' | 'workspace' | 'legacy'
-    legacyRoot: string
-    workspaceRoot: string | null
-  }> => {
-    const legacyRoot = legacyArtifactsRoot()
-    const workspaceRoot = await workspaceRootOf(workspaceId)
-    const envDir = process.env.TP_ARTIFACTS_DIR?.trim()
-    if (envDir) return { root: resolve(envDir), source: 'env', legacyRoot, workspaceRoot }
-    const config = await readRunsConfig()
-    if (config.artifactsDir) {
-      // 设置项存的是相对工作区根的路径（历史数据可能是绝对路径），两种都兼容（#122 返修）。
-      const base = workspaceRoot ?? repoDir()
-      const root = isAbsolute(config.artifactsDir) ? resolve(config.artifactsDir) : resolve(base, config.artifactsDir)
-      return { root, source: 'setting', legacyRoot, workspaceRoot }
-    }
-    if (workspaceRoot) return { root: join(workspaceRoot, 'artifacts'), source: 'workspace', legacyRoot, workspaceRoot }
-    return { root: legacyRoot, source: 'legacy', legacyRoot, workspaceRoot }
-  }
-
-  /** 找到最深的已存在祖先目录，用于在创建前做 realpath 比对。 */
-  const nearestExistingAncestor = (target: string): string => {
-    let probe = resolve(target)
-    while (!existsSync(probe)) {
-      const parent = dirname(probe)
-      if (parent === probe) return probe
-      probe = parent
-    }
-    return probe
-  }
-
-  const insideWorkspace = (target: string, realBase: string): boolean =>
-    target === realBase || target.startsWith(realBase + sep)
-
-  /**
-   * 设置项校验（#122 返修）：产物根目录只允许落在当前测试工作区内。
-   * - 相对路径按工作区根解析，绝对路径必须仍在工作区根之内；
-   * - 创建前用已存在祖先的 realpath 比对，创建后再比对一次，挡住符号链接逃逸；
-   * - 保存前做一次 mkdir + 写入探针，不可写直接拒绝（/etc 这类当场拦下）。
-   * 成功时返回归一化的「工作区相对路径」，便于切换工作区后继续跟随。
-   */
-  const normalizeArtifactsDir = async (
-    raw: string,
-    workspaceId: string,
-  ): Promise<{ ok: true; value: string } | { ok: false; error: string }> => {
-    const value = raw.trim()
-    if (!value) return { ok: true, value: '' }
-    const base = (await workspaceRootOf(workspaceId)) ?? repoDir()
-    const realBase = await realpath(base).catch(() => base)
-    const target = isAbsolute(value) ? resolve(value) : resolve(base, value)
-    const outsideHint = `产物目录必须位于当前工作区内（${base}）；要放到工作区外请用 TP_ARTIFACTS_DIR 环境变量`
-    const ancestor = nearestExistingAncestor(target)
-    const realAncestor = await realpath(ancestor).catch(() => ancestor)
-    if (!insideWorkspace(target, base) || !insideWorkspace(realAncestor, realBase)) {
-      return { ok: false, error: outsideHint }
-    }
-    if (existsSync(target)) {
-      const info = await stat(target).catch(() => null)
-      if (!info || !info.isDirectory()) return { ok: false, error: '该路径已存在但不是目录，请换一个目录' }
-    }
-    let probeDir: string
-    try {
-      probeDir = await probeWritableDir(target)
-    } catch (error) {
-      const message = toErrorMessage(error)
-      if (message.includes('不可写')) {
-        return { ok: false, error: `${message}；请换一个可写目录，或留空使用工作区的 artifacts/` }
-      }
-      return { ok: false, error: message }
-    }
-    const realTarget = await realpath(probeDir).catch(() => probeDir)
-    if (!insideWorkspace(realTarget, realBase)) return { ok: false, error: outsideHint }
-    const rel = relative(realBase, realTarget)
-    return { ok: true, value: rel === '' ? '.' : rel }
-  }
-
-  /**
-   * 一次运行的产物目录信息：优先使用记录里固化的根目录（#122 返修），
-   * 其次当前根目录，最后回退旧缓存目录（只读兼容）。
-   */
-  const describeRunArtifacts = async (
-    workspaceId: string,
-    runId: string,
-    recordDir?: string | null,
-  ): Promise<{ dir: string; exists: boolean; legacy: boolean; root: string; pinned: boolean }> => {
-    if (recordDir && recordDir.trim()) {
-      const pinnedRoot = resolve(recordDir.trim())
-      const dir = join(pinnedRoot, 'runs', runId)
-      return { dir, exists: existsSync(dir), legacy: false, root: pinnedRoot, pinned: true }
-    }
-    const paths = await resolveArtifactPaths(workspaceId)
-    const current = join(paths.root, 'runs', runId)
-    if (existsSync(current)) return { dir: current, exists: true, legacy: false, root: paths.root, pinned: false }
-    const former = join(paths.legacyRoot, 'runs', runId)
-    if (existsSync(former)) return { dir: former, exists: true, legacy: true, root: paths.legacyRoot, pinned: false }
-    return { dir: current, exists: false, legacy: false, root: paths.root, pinned: false }
-  }
-
-  /** 在系统文件管理器里打开目录；失败给明确提示。 */
-  const revealInFileManager = async (dir: string): Promise<void> => {
-    const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open'
-    await new Promise<void>((resolvePromise, rejectPromise) => {
-      const child = spawn(command, [dir], { stdio: 'ignore', detached: false })
-      child.once('error', (error) => rejectPromise(new HttpError(422, `无法打开目录：${error.message}`)))
-      child.once('exit', (code) => {
-        if (code === 0) resolvePromise()
-        else rejectPromise(new HttpError(422, `打开目录失败（${command} 退出码 ${String(code)}）`))
-      })
+  const { readRunsConfig, saveRunsConfig, resolveArtifactPaths, normalizeArtifactsDir, describeRunArtifacts, revealInFileManager } =
+    createArtifactService({
+      getDomain: () => domain,
+      workspaceRegistry: ctx.workspaceRegistry,
     })
-  }
 
   /** Android 运行环境设置（全局，不随测试工作区隔离；#108）。 */
   let androidToolchain: AndroidToolchainService | null = null
