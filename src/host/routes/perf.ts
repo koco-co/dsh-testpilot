@@ -14,6 +14,7 @@ import {
   type PerfPlan,
   type PerfCollector,
   type Run,
+  type Scenario,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, errorText, getGlobalSecurityLimits, nowIso, readJson, send } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
@@ -50,6 +51,13 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/perf/scenarios') {
     const input = perfScenarioCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (input.data.scenarioId) {
+      const linked = await tableOf<Scenario>('scenarios').get(input.data.scenarioId)
+      if (!linked) throw new HttpError(404, `关联接口场景不存在：${input.data.scenarioId}`)
+      if (linked.steps.some((st) => st.kind === 'condition' || st.kind === 'loop')) {
+        throw new HttpError(422, '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排', 'COMPLEX_SCENARIO_BLOCKED')
+      }
+    }
     try {
       assertUrlAllowed(input.data.url)
     } catch (error) {
@@ -76,6 +84,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       headers: scenarioHeaders,
       body: scenarioBody,
       vus: input.data.vus ?? 5,
+      rampUpSec: input.data.rampUpSec ?? 0,
+      scenarioId: input.data.scenarioId ?? null,
       durationSec: input.data.durationSec ?? 10,
       datasetId: input.data.datasetId ?? null,
       environmentId: input.data.environmentId ?? null,

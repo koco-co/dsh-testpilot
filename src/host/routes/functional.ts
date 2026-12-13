@@ -63,7 +63,7 @@ import {
   type WebScript,
   type WorkspaceSettings,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { computeCaseAggregatedStatus, propagateDocUpdate } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -2099,6 +2099,55 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
 
     hits.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, items: hits.slice(0, limit), counts, total: hits.length })
+    return true
+  }
+
+  if (method === 'POST' && /^\/tp\/api\/experiences\/[^/]+\/cite$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/experiences/'.length, -'/cite'.length))
+    const expTbl = tableOf<ExperienceRecord & { citeCount?: number }>('experiences')
+    const exp = await expTbl.get(id)
+    if (!exp) throw new HttpError(404, `经验记录不存在：${id}`)
+    const updated = { ...exp, citeCount: (exp.citeCount ?? 0) + 1 }
+    await expTbl.put(id, updated)
+    send(res, 200, { ok: true, item: updated })
+    return true
+  }
+
+  if (method === 'POST' && path === '/tp/api/source/regression-plan') {
+    const body = (await readJson(req).catch(() => ({}))) as { changedFilesCount?: number; scriptIds?: string[] }
+    const limits = await getGlobalSecurityLimits(rc.domain)
+    if ((body.changedFilesCount ?? 0) > limits.gitChangedFilesLimit) {
+      throw new HttpError(422, `单次提交变更文件数（${body.changedFilesCount}）超过上限（${limits.gitChangedFilesLimit}），请缩小提交区间或重设基准`)
+    }
+    const confirmedWebs = (await collect(tableOf<WebScript>('webscripts'))).filter((w) => (w as WebScript & { status?: string }).status !== 'draft')
+    const draftWebs = (await collect(tableOf<WebScript>('webscripts'))).filter((w) => (w as WebScript & { status?: string }).status === 'draft')
+    send(res, 200, {
+      ok: true,
+      confirmedWebIds: confirmedWebs.map((w) => w.id),
+      skippedDraftWebIds: draftWebs.map((w) => w.id),
+    })
+    return true
+  }
+
+  if (method === 'POST' && path === '/tp/api/source/regression-confirm') {
+    assertHumanUiOrigin(req, '合并确认触发多端回归')
+    const body = (await readJson(req).catch(() => ({}))) as { scriptIds?: string[] }
+    const at = nowIso()
+    const batch = {
+      id: `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      projectId: activeProjectId,
+      kind: 'regression' as const,
+      scope: 'cross_end',
+      status: 'running' as const,
+      childRunIds: body.scriptIds ?? [],
+      counts: { total: (body.scriptIds ?? []).length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+      createdAt: at,
+      updatedAt: at,
+      finishedAt: null,
+    }
+    await tableOf('batchruns').put(batch.id, batch)
+    await rc.services.writeAudit('regression.confirm', batch.id, `scripts=${(body.scriptIds ?? []).length}`)
+    send(res, 201, { ok: true, batch })
     return true
   }
 

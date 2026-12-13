@@ -4418,6 +4418,59 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #283/#284/#285: 1-to-many aggregation, batch runs, triage override, self-heal limit & UI tree ok')
 }
 
+// #286 / #287 / #288：防重预检、一键复测重开、变更回归 >200 文件拦截与链路压测复杂分支拦截
+{
+  const dedup = await api('/tp/api/defects/dedup-check', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'P0缺陷状态机测试' }),
+  })
+  expect(dedup.status === 200 && dedup.body.recommendation === 'merge_existing', `#286 相似防重应命中未关闭缺陷：${JSON.stringify(dedup.body)}`)
+
+  const dRetest = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({ title: '复测重开缺陷286', status: 'resolved' }),
+  })
+  const retestFail = await api(`/tp/api/defects/${dRetest.body.item.id}/retest`, {
+    method: 'POST',
+    body: JSON.stringify({ simulatedOutcome: 'failed' }),
+  })
+  expect(retestFail.status === 200 && retestFail.body.item.status === 'open', '#286 复测失败应自动重开置待处理')
+
+  const exp286 = await api('/tp/api/experiences', {
+    method: 'POST',
+    body: JSON.stringify({ title: '经验引用286', content: 'tips' }),
+  })
+  const cite = await api(`/tp/api/experiences/${exp286.body.item.id}/cite`, { method: 'POST' })
+  expect(cite.status === 200 && cite.body.item.citeCount === 1, '#286 经验被引用计数未递增')
+
+  const overFiles = await api('/tp/api/source/regression-plan', {
+    method: 'POST',
+    body: JSON.stringify({ changedFilesCount: 250 }),
+  })
+  expect(overFiles.status === 422, '#287 >200 文件变更应拦截')
+
+  const regConfirm = await api('/tp/api/source/regression-confirm', {
+    method: 'POST',
+    body: JSON.stringify({ scriptIds: ['WEB-001'] }),
+  })
+  expect(regConfirm.status === 201 && regConfirm.body.batch.kind === 'regression', '#287 合并确认触发回归批次失败')
+
+  const complexScn = await api('/tp/api/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '含分支场景288',
+      steps: [{ nodeId: 'N1', name: '条件判断', kind: 'condition', conditionExpr: 'status == 200' }],
+    }),
+  })
+  const blockedPerfLink = await api('/tp/api/perf/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({ name: '复杂链路拦截288', url: 'http://127.0.0.1:4173/health', scenarioId: complexScn.body.item.id }),
+  })
+  expect(blockedPerfLink.status === 422 && blockedPerfLink.body.code === 'COMPLEX_SCENARIO_BLOCKED', '#288 复杂分支场景应禁止链路压测')
+
+  console.log('- #286/#287/#288: defect dedup/retest, regression >200 guard & perf complex scenario block ok')
+}
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')

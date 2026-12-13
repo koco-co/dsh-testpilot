@@ -1178,6 +1178,89 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  if (method === 'POST' && path === '/tp/api/defects/dedup-check') {
+    const body = (await readJson(req)) as { title?: string; similarSignature?: string; webScriptId?: string; appScriptId?: string }
+    const limits = await getGlobalSecurityLimits(domain)
+    const windowCutoff = new Date(Date.now() - limits.defectDedupWindowDays * 24 * 60 * 60 * 1000).toISOString()
+    const titleNorm = (body.title ?? '').trim().toLowerCase()
+    const sigNorm = (body.similarSignature ?? '').trim().toLowerCase()
+    const all = await collect(defects)
+    const isMatch = (d: Defect): boolean => {
+      if (sigNorm && (d.similarSignature ?? '').toLowerCase() === sigNorm) return true
+      if (titleNorm && d.title.trim().toLowerCase() === titleNorm) return true
+      if (body.webScriptId && d.webScriptId === body.webScriptId) return true
+      if (body.appScriptId && d.appScriptId === body.appScriptId) return true
+      return false
+    }
+    const matchedOpen = all.filter((d) => ['draft', 'open', 'in_progress', 'resolved'].includes(d.status) && isMatch(d))
+    const matchedRecentClosed = all.filter((d) => d.status === 'closed' && d.updatedAt >= windowCutoff && isMatch(d))
+    const matchedRejectedOrCannotRepro = all.filter((d) => (d.status === 'rejected' || d.status === 'cannot_reproduce') && isMatch(d))
+    send(res, 200, {
+      ok: true,
+      windowDays: limits.defectDedupWindowDays,
+      matchedOpen,
+      matchedRecentClosed,
+      matchedRejectedOrCannotRepro,
+      recommendation:
+        matchedOpen.length > 0
+          ? 'merge_existing'
+          : matchedRecentClosed.length > 0
+            ? 'reopen_closed'
+            : matchedRejectedOrCannotRepro.length > 0
+              ? 'warn_previously_rejected'
+              : 'create_new',
+    })
+    return true
+  }
+
+  if (method === 'POST' && /^\/tp\/api\/defects\/[^/]+\/retest$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/defects/'.length, -'/retest'.length))
+    const d = await defects.get(id)
+    if (!d) throw new HttpError(404, `缺陷不存在：${id}`)
+    if (d.status !== 'resolved') throw new HttpError(422, '仅「已解决」状态的缺陷支持一键复测')
+    const body = (await readJson(req).catch(() => ({}))) as { simulatedOutcome?: 'passed' | 'failed' }
+    const outcome = body?.simulatedOutcome ?? 'passed'
+    const at = nowIso()
+    const retestRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+    await runs.put(retestRunId, {
+      id: retestRunId,
+      projectId: d.projectId,
+      kind: 'debug',
+      artifactsDir: artifactsRoot(),
+      interfaceId: null,
+      environmentId: null,
+      dataRow: null,
+      request: { method: 'GET', url: `retest://${id}`, headers: {}, body: null },
+      response: null,
+      assertions: [],
+      extracted: {},
+      steps: [],
+      artifacts: [],
+      defectId: id,
+      analysis: null,
+      status: outcome,
+      error: outcome === 'failed' ? '复测未通过，自动重开缺陷' : null,
+      startedAt: at,
+      finishedAt: at,
+      createdAt: at,
+      updatedAt: at,
+      createdBy: 'human',
+    })
+    const nextRetestIds = [...(d.retestRunIds ?? []), retestRunId]
+    const nextStatus: Defect['status'] = outcome === 'failed' ? 'open' : 'resolved'
+    const updated: Defect = { ...d, status: nextStatus, retestRunIds: nextRetestIds, updatedAt: at }
+    await defects.put(id, updated)
+    send(res, 200, {
+      ok: true,
+      retestRunId,
+      outcome,
+      item: updated,
+      suggestClose: outcome === 'passed',
+      suggestExperience: outcome === 'passed',
+    })
+    return true
+  }
+
   if (method === 'POST' && path === '/tp/api/defects') {
     const input = defectCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
