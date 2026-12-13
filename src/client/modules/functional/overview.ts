@@ -1,15 +1,12 @@
 /**
  * 功能测试概览视图。
  */
-import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import type { AiSessionTask } from '../../prompts.js'
 import type { OverviewData, DocItem } from './types.js'
 import { isDefectModuleVisible } from '../../workbench-config.js'
 
 export function createOverviewSection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
     call,
@@ -27,7 +24,6 @@ export function createOverviewSection(kit: ClientKit) {
     Empty,
     ProgressRow,
     buildRequirementOrganizeTask,
-    buildFailureTriageAiTask,
   } = kit
 
   /** 近 N 天运行趋势折线图：Y 轴刻度、水平网格线、逐点 Tooltip 与峰值标注。 */
@@ -151,37 +147,6 @@ export function createOverviewSection(kit: ClientKit) {
       setAiSessionId(null)
       try {
         const task = await buildRequirementOrganizeTask()
-        const sessionId = await startTestModeAiTask(task)
-        setAiSessionId(sessionId)
-      } catch (cause) {
-        setAiError(cause instanceof Error ? cause.message : String(cause))
-      } finally {
-        setAiBusy(false)
-      }
-    }
-    const startFreeTestChat = async (): Promise<void> => {
-      setAiBusy(true)
-      setAiError(null)
-      setAiSessionId(null)
-      try {
-        const latestFailed = failedRuns[0]
-        const task: AiSessionTask = latestFailed
-          ? buildFailureTriageAiTask(latestFailed)
-          : {
-              title: '请结合当前工作区测试资产协助完成以下测试任务：',
-              skill: 'requirement-design',
-              instruction: [
-                '请依据 `requirement-design` 技能的工作流协助处理，具体要求如下：',
-                '',
-                '1. **资产复用**：优先结合当前工作区已有的文档、规则、测试点与接口资产进行分析。',
-                '2. **草稿沉淀**：涉及新增规则、测试点或用例时，统一以草稿形式写入，等待人工确认。',
-                '',
-                '测试目标：（请补充具体任务，例如：将新需求拆解为测试点、为登录接口设计异常用例或排查某次运行报错）',
-              ].join('\n'),
-              context: [
-                `- 当前资产：需求文档 ${counts?.docs ?? 0} 份、功能模块 ${counts?.functionModules ?? 0} 个、业务规则 ${counts?.businessRules ?? 0} 条、测试点 ${counts?.testpoints ?? 0} 个、接口 ${counts?.interfaces ?? 0} 个`,
-              ].join('\n'),
-            }
         const sessionId = await startTestModeAiTask(task)
         setAiSessionId(sessionId)
       } catch (cause) {

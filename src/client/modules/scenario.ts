@@ -3,17 +3,14 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
-import { isRunActive, runStatusLabel } from '../workbench-config.js'
+import { isRunActive } from '../workbench-config.js'
 import { createScenarioDrawers } from './scenario-drawers.js'
 import {
   assertionDraftsOf,
-  createRulesEditor,
   extractDraftsOf,
-  rulesDirty,
   validateRules,
   type AssertionDraft,
   type ExtractDraft,
-  type RulesErrors,
 } from '../rules-editor.js'
 
 type RunAssertion = any
@@ -172,26 +169,18 @@ export function createScenarioModule(kit: ClientKit) {
     React,
     h,
     useState,
-    useEffect,
     call,
     useLoad,
-    useAutoRefresh,
     useRunPolling,
     nowText,
     Badge,
     StatCard,
-    Button,
     Select,
-    InfoTip,
     ErrorBanner,
     Drawer,
-    DrawerSection,
     Kv,
     Empty,
-    Field,
-    AssertionsTable,
     RunCancelButton,
-    CsvImportButton,
     GenerateCasesDrawer,
     RowActions,
     ActionMenu,
@@ -202,9 +191,7 @@ export function createScenarioModule(kit: ClientKit) {
 
   const { ScenarioResultView, ScenarioHistory, ScenarioExecuteDrawer, ScenarioResultDrawer, ScenarioEditor } = createScenarioDrawers(kit)
 
-  const STEP_KIND_LABEL: Record<string, string> = { request: '调用接口', wait: '等待' }
   /** 与 host 的 scenarioStepInput 上限一致（steps.max(30)）。 */
-  const MAX_SCENARIO_STEPS = 30
 
   function MethodPill({ method }: { method: string }): JSX.Element {
     const upper = String(method || 'GET').toUpperCase()

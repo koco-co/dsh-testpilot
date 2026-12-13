@@ -444,36 +444,6 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     }
   }
 
-  /** 构造「节点流失败排查与断言补全」任务。 */
-  async function buildScenarioDebugAiTask(
-    scenario: Record<string, any>,
-    failedStep?: Record<string, any> | null,
-  ): Promise<AiSessionTask> {
-    const steps = Array.isArray(scenario.steps) ? scenario.steps : []
-    const contextLines = [
-      `- 节点流：${String(scenario.id ?? '')} ${String(scenario.name ?? '')}（共 ${steps.length} 步）`,
-      failedStep
-        ? `- 失败步骤：${String(failedStep.nodeId ?? '')} ${String(failedStep.name ?? '')}（状态 ${String(failedStep.status ?? '')}，状态码 ${String(failedStep.statusCode ?? '—')}，错误：${String(failedStep.error ?? '断言未通过')}）`
-        : '- 目标：检查节点流步骤串联、变量提取与断言配置',
-    ]
-    return {
-      title: failedStep
-        ? `请排查节点流 ${String(scenario.id ?? '')} 第 ${String(failedStep.nodeId ?? '')} 步失败原因并给出修复方案：`
-        : `请审查并优化节点流 ${String(scenario.id ?? '')} 的步骤断言与变量提取：`,
-      skill: failedStep ? 'failure-triage' : 'api-case-orchestration',
-      instruction: [
-        failedStep
-          ? '请依据 `failure-triage` 技能结合真实请求与响应证据定位失败原因：'
-          : '请依据 `api-case-orchestration` 技能优化该节点流编排：',
-        '',
-        '1. **诊断定位**：检查前置变量提取、请求参数/请求体与断言期望是否匹配。',
-        '2. **直接修正建议**：若为编排/断言问题，可调用 `update_scenario` 优化草稿；若为产品缺陷，可起草缺陷单。',
-        '3. **闭环验证**：获得确认后可调用 `run_scenario` 复测验证。',
-      ].join('\n'),
-      context: contextLines.join('\n'),
-    }
-  }
-
   /** 构造「从接口依赖链路生成节点流」任务。 */
   async function buildDependencyToScenarioAiTask(chainSummary: string): Promise<AiSessionTask> {
     return {
@@ -527,7 +497,6 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     buildRequirementOrganizeTask,
     buildPerfAiTask,
     buildCoverageGapAiTask,
-    buildScenarioDebugAiTask,
     buildDependencyToScenarioAiTask,
     buildDefectTriageAiTask,
   }

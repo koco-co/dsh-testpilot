@@ -12,7 +12,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
+import { readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { sanitizeTraceZipBuffer } from "../shared/zip-redact.js"
 import type { IncomingMessage, ServerResponse } from "node:http"
@@ -29,7 +29,6 @@ import { createAndroidRemoteService, type AndroidRemoteService } from "./android
 import { createAndroidStreamService, type AndroidStreamService } from "./android/stream.js"
 import { createAndroidAppsService, type AndroidAppsService } from "./android/apps.js"
 import {
-  CASE_SPEC_FIELD_KEYS,
   generatedCasesSchema,
   runAnalysisSchema,
   runsConfig,
@@ -83,7 +82,7 @@ import { runPerf } from "./perf.js"
 import { SENSITIVE_HEADERS, redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
 import { executeScenario } from "./scenario.js"
 import { TOOL_NAMES, registerTools } from "./tools.js"
-import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog, type WebSpawnFn } from "./web.js"
+import { artifactsRoot, cleanupStaleWebJobs, legacyArtifactsRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
 import { cronNext } from "./core/cron.js"
 import { RUN_LEASE_MS, isRunTerminalStatus } from "./core/run-lifecycle.js"
 import {

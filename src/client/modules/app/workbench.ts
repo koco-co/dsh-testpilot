@@ -10,7 +10,6 @@ import {
   DEVICE_STATUS_LABEL,
   focusField,
   type AndroidEvidenceItem,
-  type AndroidScreenFrameView,
   type AndroidScreenView,
   type AndroidScreenshotView,
   type AndroidSessionView,
@@ -26,33 +25,20 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     React,
     useState,
     useEffect,
-    useCallback,
     call,
     fetchRaw,
     useLoad,
     usePageAction,
-    requestPageAction,
     navigateWorkbench,
-    startTestModeAiTask,
-    confirmDialog,
     nowText,
-    formatMs,
-    Badge,
     Button,
     Seg,
     Select,
     Modal,
-    InfoTip,
     NavButton,
-    QuickStartGrid,
     PageHead,
     ErrorBanner,
-    Drawer,
-    DrawerSection,
     Empty,
-    Field,
-    StatCard,
-    RunCancelButton,
   } = kit
 
   /**
@@ -77,7 +63,6 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const streamCap = streamCapLoad.data
     const [streamMode, setStreamMode] = useState<'auto' | 'adb'>('auto')
     const [streamFallbackReason, setStreamFallbackReason] = useState<string | null>(null)
-    const [streamImageUrl, setStreamImageUrl] = useState<string | null>(null)
     const [streamSize, setStreamSize] = useState<{ width: number; height: number } | null>(null)
     const [streamFps, setStreamFps] = useState(0)
     const [streamReady, setStreamReady] = useState(false)
@@ -122,7 +107,6 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const selected = selectedEmulator !== null ? null : selectedDevice
     const selectedStatusLabel = selected ? DEVICE_STATUS_LABEL[selected.status] ?? selected.status : selectedEmulator ? '模拟器 · ' + sessionLabel(selectedEmulator) : '未选择'
     const detected = detect?.devices ?? []
-    const onlineCount = devices.filter((item) => item.status === 'online').length
     // 画面序列号：优先运行中的模拟器，其次已登记且平台为 Android 的设备；iOS 与无序列号设备不提供画面。
     const screenSerial = selectedEmulator?.serial ?? (selected?.platform === 'android' && selected.serial ? selected.serial : null)
     const screenSourceLabel = screen?.source === 'emulator'

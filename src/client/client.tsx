@@ -12,25 +12,25 @@ import { STYLE_ID, CSS_TEXT } from './styles.js'
 import { dictionaries } from './locale.js'
 import { createIconHelpers } from './icons.js'
 import { createTableFrame } from './table.js'
-import { type AiSessionTask, aiTaskPrompt, DEFAULT_IMPORT_PROMPT, createPromptBuilders } from './prompts.js'
-import { STATUS_LABEL, RUN_STATUS_CLASS, statusMeta, runStatusLabel, isRunActive, RUN_STATUS_FILTERS, SOURCE_LABEL, CATEGORY_LABEL, KIND_LABEL, resolveErrorAction, DEFAULT_SETTINGS, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, setDefectModuleVisible, MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchGroupDef, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
+import { type AiSessionTask, aiTaskPrompt, createPromptBuilders } from './prompts.js'
+import { statusMeta, runStatusLabel, isRunActive, resolveErrorAction, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, setDefectModuleVisible, MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
 import { createDefectModule } from './modules/defect.js'
-import { createDbModule, type DbConnectionItem } from './modules/db.js'
-import { createScenarioModule, emptyStepDraft, stepDraftPayload, WAIT_MAX_MS, type StepDraft, type ScenarioStepRecord, type ScenarioRecord, type ScenarioRunStep, type ScenarioRunRecord, type ScenarioResultData } from './modules/scenario.js'
-import { createPerfModule, type PerfResultData } from './modules/perf.js'
+import { createDbModule } from './modules/db.js'
+import { createScenarioModule } from './modules/scenario.js'
+import { createPerfModule } from './modules/perf.js'
 import { createAppModule } from './modules/app.js'
 import { createWebModule } from './modules/web.js'
 import { createApiModule } from './modules/api.js'
 import { createFunctionalModule } from './modules/functional.js'
 import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunsSection } from './modules/runs.js'
-import type { RunAnalysis, RunAssertion, RunRecord, RunStepResult } from './modules/run-types.js'
+import type { RunRecord } from './modules/run-types.js'
 import { parseHashRoute, buildHashRoute } from './ui/hash-route.js'
 import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
-import { createUiPrimitives, type RowAction } from './ui/primitives.js'
+import { createUiPrimitives } from './ui/primitives.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
@@ -744,8 +744,6 @@ window.__ModuleLoader__.load({
       Select,
       Seg,
       FilterBar,
-      useDialogDismiss,
-      DialogClose,
       Modal,
       Drawer,
       DrawerSection,
@@ -771,7 +769,6 @@ window.__ModuleLoader__.load({
     })
 
     const {
-      AddWorkspaceModal,
       WorkspaceSwitcher,
       WorkspaceRegistrySection,
     } = createWorkspaceSwitcher({
@@ -854,12 +851,6 @@ window.__ModuleLoader__.load({
         h('span', { className: 'tp-info-tip-pop', role: 'tooltip' }, props.text),
       )
     }
-
-    /** 组件层：加载态（spinner + 文案），供异步面板统一使用。 */
-    function Loading(props: { text?: string }): JSX.Element {
-      return h('div', { className: 'tp-loading' }, h('span', { className: 'tp-spinner' }), props.text ?? '加载中…')
-    }
-
 
     /** 极简 CSV 解析：第一行为表头，每行输出一组 {{变量}}；支持引号包裹与 "" 转义。 */
     /** 平台内部跳转按钮：把新手从概览/只读页直接带到可操作页面。 */
@@ -1124,10 +1115,6 @@ window.__ModuleLoader__.load({
       buildSourceAiTask,
       buildRequirementOrganizeTask,
       buildPerfAiTask,
-      buildCoverageGapAiTask,
-      buildScenarioDebugAiTask,
-      buildDependencyToScenarioAiTask,
-      buildDefectTriageAiTask,
     } = createPromptBuilders(call)
 
     function ErrorBanner({ error, action }: { error: string | null; action?: { label: string; moduleId: string; pageId: string } | null }): JSX.Element | null {
@@ -1162,35 +1149,9 @@ window.__ModuleLoader__.load({
       )
     }
 
-    interface ApiAssertion {
-      type: string
-      path?: string
-      expected?: unknown
-      message?: string
-    }
 
-    interface ApiExtract {
-      name: string
-      from: string
-      expr: string
-    }
 
-    type DefectStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
 
-    interface DefectRecord {
-      id: string
-      runId: string | null
-      title: string
-      severity: string
-      status: DefectStatus
-      description: string
-      expected: string
-      actual: string
-      steps: string[]
-      assignee: string
-      createdAt: string
-      updatedAt: string
-    }
 
     /** JSON.stringify 的展示兜底：undefined / 循环引用不抛错。 */
     const jsonText = (value: unknown): string => {
@@ -1203,34 +1164,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    interface OverviewData {
-      project: { id: string; key: string; name: string } | null
-      counts: {
-        docs: number
-        testpoints: number
-        cases: number
-        projects: number
-        interfaces: number
-        environments: number
-        runs: number
-        functionModules: number
-        businessRules: number
-        defects: number
-        openDefects: number
-        clarifications?: number
-        openClarifications?: number
-      }
-      progress: {
-        rules: { total: number; confirmed: number }
-        testpoints: { total: number; confirmed: number }
-        cases: { total: number; confirmed: number }
-      }
-      modules: Array<{ id: string; name: string; status: string; ruleCount: number; caseCount: number; testpointCount?: number; openClarificationCount?: number; updatedAt: string }>
-      recentDocs: Array<{ id: string; title: string; status: string; updatedAt: string }>
-      recentRuns: Array<{ id: string; kind: string; status: string; startedAt: string }>
-      runsTrend: Array<{ date: string; passed: number; failed: number }>
-      defectSeverity: Record<string, number>
-    }
 
     function ProgressRow(props: { label: string; current: number; total: number }): JSX.Element {
       const percent = props.total > 0 ? Math.round((props.current / props.total) * 100) : 0
@@ -1247,22 +1180,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    interface ApiItem {
-      id: string
-      name: string
-      method: string
-      path: string
-      module: string
-      summary: string
-      status: string
-      source: string
-      headers: Record<string, string>
-      assertions: ApiAssertion[]
-      extracts: ApiExtract[]
-      /** OpenAPI 参数定义：调试时按 in=body 预填请求体模板。 */
-      params?: Array<{ name: string; in: string }>
-      updatedAt: string
-    }
 
     /** 接口列表卡片行：请求方法色标（沿用现有色板），未知方法回退灰色。 */
     const methodClass = (method: string): string => {
@@ -1270,53 +1187,17 @@ window.__ModuleLoader__.load({
       return ['get', 'post', 'put', 'patch', 'delete'].includes(value) ? value : 'other'
     }
 
-    interface EnvItem {
-      id: string
-      name: string
-      baseUrl: string
-      variables: Array<{ key: string; value: string; secret: boolean; masked?: string | null }>
-      updatedAt: string
-    }
 
-    interface GitCommitItem {
-      hash: string
-      date: string
-      author: string
-      subject: string
-    }
 
-    interface SourceOverviewItem {
-      repo: string
-      branch: string
-      status: string[]
-      commits: GitCommitItem[]
-      sourceDir?: string
-      baseline?: string
-      baselineAt?: string
-      range?: string
-    }
 
-    interface ExperienceItem {
-      id: string
-      title: string
-      content: string
-      tags: string[]
-      meta: { createdAt: string; updatedAt: string; createdBy?: string }
-    }
 
     type RunItem = RunRecord
 
 
     const {
-      DEFECT_STATUS_LABEL,
-      DEFECT_STATUS_CLASS,
       DEFECT_ACTIONS,
-      DEFECT_SEVERITY_LABEL,
-      DEFECT_SEVERITY_CLASS,
       DefectStatusBadge,
-      DefectSeverityBadge,
       DefectPage,
-      DefectDrawer,
     } = createDefectModule({
       React,
       h,
@@ -1623,8 +1504,6 @@ window.__ModuleLoader__.load({
 
     const {
       InterfacesTab,
-      InterfaceInlineDebug,
-      InterfaceDrawer,
       GenerateCasesDrawer,
       EnvironmentsTab,
       ApiOverviewPage,
@@ -1701,11 +1580,6 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
 
     const {
-      ScenarioResultView,
-      ScenarioHistory,
-      ScenarioExecuteDrawer,
-      ScenarioResultDrawer,
-      ScenarioEditor,
       ScenarioPage,
     } = createScenarioModule({
       React,
@@ -2033,7 +1907,6 @@ window.__ModuleLoader__.load({
       DocsTab,
       TestPointsTab,
       CaseSpecsPage,
-      ReviewBadge,
       FunctionModulesPage,
       BusinessRulesPage,
       FunctionalCasesPage,
@@ -2530,44 +2403,6 @@ window.__ModuleLoader__.load({
       // 选择器入口高 44px，保证触控目标；当前模块名与当前子页面名始终可见。
       const compactNav = moduleWidth > 0 && moduleWidth < 706
       const tightTop = !compactNav && moduleWidth > 0 && moduleWidth < 760
-
-      const launchContextAi = (): void => {
-        const runTask = async () => {
-          try {
-            let task: AiSessionTask
-            if (module.id === 'testsuite') {
-              task =
-                currentPage?.id === 'coverage' || currentPage?.id === 'requirement-coverage' || currentPage?.id === 'traceability'
-                  ? await buildCoverageGapAiTask()
-                  : currentPage?.id === 'change-impact' || currentPage?.id === 'source'
-                    ? await buildSourceAiTask()
-                    : await buildRequirementOrganizeTask()
-            } else if (module.id === 'api') {
-              task =
-                currentPage?.id === 'cases'
-                  ? await buildScenarioAiTask('请根据当前接口资产编排或优化接口节点流')
-                  : currentPage?.id === 'dependency-graph'
-                    ? await buildDependencyToScenarioAiTask('请读取当前工作区接口依赖图谱并编排核心业务流')
-                    : await buildScenarioAiTask('请结合当前工作区已导入的接口定义，补全单接口断言、提取变量与核心业务流草稿')
-            } else if (module.id === 'web') {
-              task = buildWebScriptAiTask(0)
-            } else if (module.id === 'perf') {
-              task = currentPage?.id === 'records' ? await buildPerfAiTask() : buildPerfScenarioAiTask(0)
-            } else if (module.id === 'db') {
-              task = buildDbSqlAiTask(null, '')
-            } else if (module.id === 'defect') {
-              task = await buildDefectTriageAiTask({ id: '当前工作区', title: '缺陷台账分析与回归建议' })
-            } else {
-              task = await buildRequirementOrganizeTask()
-            }
-            await startTestModeAiTask(task)
-          } catch (error) {
-            showToast.error(error instanceof Error ? error.message : '启动 AI 副驾失败')
-          }
-        }
-        void runTask()
-      }
-
 
       const [mobileNavOpen, setMobileNavOpen] = useState<'module' | 'page' | null>(null)
       const [apkDragOverlay, setApkDragOverlay] = useState<{ title: string; desc: string; reject: boolean } | null>(null)

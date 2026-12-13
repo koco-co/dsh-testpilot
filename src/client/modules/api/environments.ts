@@ -8,7 +8,6 @@ import type { EnvItem } from './types.js'
 
 export function createEnvironmentsSection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
     call,

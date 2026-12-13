@@ -51,7 +51,6 @@ export function createWebModule(kit: ClientKit) {
     h,
     useState,
     useEffect,
-    useCallback,
     call,
     useLoad,
     useAutoRefresh,
@@ -61,7 +60,6 @@ export function createWebModule(kit: ClientKit) {
     navigateWorkbench,
     startTestModeAiTask,
     confirmDialog,
-    downloadFile,
     nowText,
     formatMs,
     runStatusLabel,
@@ -75,7 +73,6 @@ export function createWebModule(kit: ClientKit) {
     Seg,
     Modal,
     InfoTip,
-    NavButton,
     QuickLinks,
     QuickStartGrid,
     PageHead,
@@ -1189,7 +1186,6 @@ export function createWebModule(kit: ClientKit) {
     const passed = settled.filter((run) => run.status === 'passed').length
     const failed = settled.length - passed
     const passRate = settled.length > 0 ? ((passed / settled.length) * 100).toFixed(1) + '%' : '—'
-    const envName = new Map(envItems.map((env) => [env.id, env.name]))
     const pickedEnv = envFilter ? envItems.find((env) => env.id === envFilter) : null
     const recent = (envFilter ? allRuns.filter((run) => run.environmentId === envFilter) : allRuns).slice(0, 8)
     useAutoRefresh(allRuns.some((run) => isRunActive(run.status)), () => runs.reload(), 3000)

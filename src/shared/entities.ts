@@ -745,7 +745,6 @@ export const perfCollectorPanelSchema = z.object({
   category: PERF_PANEL_CATEGORY.default('custom'),
   unit: z.string().max(40).default(''),
 })
-export type PerfCollectorPanel = z.infer<typeof perfCollectorPanelSchema>
 
 /**
  * 服务器数据采集器（v1.15）：Prometheus 兼容 HTTP 数据源（/api/v1/query_range）。
@@ -784,7 +783,6 @@ export const perfSeriesPointSchema = z.object({
   failed: z.number().int().nonnegative(),
   avgMs: z.number().nonnegative(),
 })
-export type PerfSeriesPoint = z.infer<typeof perfSeriesPointSchema>
 export const perfResultSchema = z.object({
   scenarioId: z.string().optional(),
   vus: z.number().int().nonnegative(),
@@ -1048,7 +1046,6 @@ export const generateAndRunRequest = generateCasesRequest.extend({
   variables: z.record(z.string(), z.string()).optional(),
   timeoutMs: z.number().int().min(1000).max(60000).optional(),
 })
-export type GenerateAndRunRequest = z.infer<typeof generateAndRunRequest>
 
 export const testCaseCreate = z.object({
   title: z.string().trim().min(1).max(200),
@@ -1116,19 +1113,6 @@ export const environmentPatch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500).optional(),
   variables: environmentSchema.shape.variables.optional(),
-})
-
-export const executeInput = z.object({
-  method: HTTP_METHOD,
-  url: z.string().url().max(2000),
-  headers: z.record(z.string(), z.string()).optional(),
-  body: z.string().max(200_000).nullable().optional(),
-  /** 请求内容类型覆盖；不传时沿用接口定义（默认 application/json）。 */
-  contentType: z.string().trim().min(1).max(120).optional(),
-  /** 表单字段定义覆盖；不传时沿用接口定义。 */
-  formData: z.array(formFieldSchema).max(50).optional(),
-  assertions: z.array(assertionSchema).max(20).optional(),
-  extracts: z.array(extractRuleSchema).max(20).optional(),
 })
 
 /** 调试执行请求（M2）：可直接给 url，也可由 interfaceId + environmentId 推导。 */
@@ -1277,12 +1261,6 @@ export const webFlowPatch = z.object({
   content: z.string().max(200_000).optional(),
 })
 
-export const runCreate = z.object({
-  interfaceId: z.string().regex(/^API-\d{3,}$/),
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
-  variables: z.record(z.string(), z.string()).optional(),
-})
-
 /** 节点流输入步骤（nodeId 由 host 按顺序分配 N1、N2…）。 */
 export const scenarioStepInput = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -1383,7 +1361,6 @@ export const auditLogSchema = z.object({
   target: z.string().max(120),
   detail: z.string().max(300).default(''),
 })
-export const auditLogList = z.object({ items: z.array(auditLogSchema), count: z.number().int().nonnegative() })
 
 /** 源码变更影响分析（AI，只读结果不落表）。 */
 export const sourceAnalysisSchema = z.object({
@@ -1664,16 +1641,6 @@ export const caseSpecDraftSchema = z.object({
     .default([]),
 })
 
-/** AI 解析响应。 */
-export const caseSpecParseResult = z.object({
-  ok: z.literal(true),
-  draft: caseSpecDraftSchema,
-  model: z.string(),
-})
-
-export type CaseSpecParseRequest = z.infer<typeof caseSpecParseRequest>
-export type CaseSpecDraft = z.infer<typeof caseSpecDraftSchema>
-
 export type CaseSpec = z.infer<typeof caseSpecSchema>
 
 /** 用例规范建议状态（#106）：待处理 / 已接受 / 已忽略 / 失败可重试 / 跳过（人工已确认用例）。 */
@@ -1718,8 +1685,6 @@ export type Project = z.infer<typeof projectSchema>
 export type Doc = z.infer<typeof docSchema>
 export type TestPoint = z.infer<typeof testPointSchema>
 export type TestCase = z.infer<typeof testCaseSchema>
-export type GenerateCasesRequest = z.infer<typeof generateCasesRequest>
-export type GeneratedCaseItem = z.infer<typeof generatedCaseItem>
 export type FunctionModule = z.infer<typeof functionModuleSchema>
 export type BusinessRule = z.infer<typeof businessRuleSchema>
 export type WorkspaceSettings = z.infer<typeof workspaceSettingsSchema>
@@ -1870,36 +1835,24 @@ export const clarificationPatch = z.object({
 })
 
 export type Defect = z.infer<typeof defectSchema>
-export type DefectSeverity = z.infer<typeof DEFECT_SEVERITY>
 export type DefectStatus = z.infer<typeof DEFECT_STATUS>
 export type RunStep = z.infer<typeof runStepSchema>
-export type ExecuteRequest = z.infer<typeof executeRequest>
-export type DataDrivenRequest = z.infer<typeof dataDrivenRequest>
 export type WebFlow = z.infer<typeof webFlowSchema>
 
 
 export type DbFieldMapping = z.infer<typeof dbFieldMappingSchema>
 export type DbConnection = z.infer<typeof dbConnectionSchema>
 export type SqlSnippet = z.infer<typeof sqlSnippetSchema>
-export type DbConnectionCreate = z.infer<typeof dbConnectionCreate>
-export type DbQueryRequest = z.infer<typeof dbQueryRequest>
 export type Scenario = z.infer<typeof scenarioSchema>
 export type ScenarioStep = z.infer<typeof scenarioStepSchema>
 export type ScenarioStepInput = z.infer<typeof scenarioStepInput>
-export type ScenarioExecuteRequest = z.infer<typeof scenarioExecuteRequest>
 export type DependencyMappingRecord = z.infer<typeof dependencyMappingSchema>
-export type DependencyMappingCreate = z.infer<typeof dependencyMappingCreate>
-export type BulkStatusRequest = z.infer<typeof bulkStatusRequest>
-export type NewmanImportRequest = z.infer<typeof newmanImportRequest>
 export type ExperienceRecord = z.infer<typeof experienceSchema>
-export type ExperienceCreate = z.infer<typeof experienceCreate>
 export type AuditLogRecord = z.infer<typeof auditLogSchema>
-export type SourceAnalysis = z.infer<typeof sourceAnalysisSchema>
 export type Fixture = z.infer<typeof fixtureSchema>
 export type Suite = z.infer<typeof suiteSchema>
 export type Plan = z.infer<typeof planSchema>
 export type Clarification = z.infer<typeof clarificationSchema>
-export type ClarificationStatus = z.infer<typeof CLARIFICATION_STATUS>
 
 export type Overview = {
   project: Project | null
@@ -2155,10 +2108,6 @@ export function formatId(
     | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH' | 'PBASE' | 'CSRC' | 'CIMP',
   n: number): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
-}
-
-export function nextCounter(current: number): number {
-  return current + 1
 }
 
 /** 解析编号尾部数字；非法返回 null。 */

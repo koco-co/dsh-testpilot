@@ -9,7 +9,6 @@ export function createDependencySection(kit: ClientKit) {
     React,
     h,
     useState,
-    useEffect,
     call,
     useLoad,
     startTestModeAiTask,

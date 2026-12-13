@@ -205,11 +205,6 @@ export const emptyAssertionDraft = (): AssertionDraft => ({ type: 'status', path
 
 export const emptyExtractDraft = (): ExtractDraft => ({ name: '', from: 'jsonpath', expr: '' })
 
-export const rulesDraftOf = (record: { assertions?: unknown; extracts?: unknown } | null | undefined): RulesDraft => ({
-  assertions: assertionDraftsOf(record?.assertions),
-  extracts: extractDraftsOf(record?.extracts),
-})
-
 /** 草稿与已保存规则的差异比较；草稿不合法时视为已修改，避免误判为「未改动」。 */
 export const rulesDirty = (draft: RulesDraft, saved: { assertions?: unknown; extracts?: unknown } | null | undefined): boolean => {
   const result = validateRules(draft)

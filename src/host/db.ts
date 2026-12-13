@@ -159,7 +159,7 @@ function applySafeSelectLimit(sql: string, limit: number): string {
   const trimmed = sql.trim().replace(/;+\s*$/, '')
   if (!/^(select|with)\b/i.test(trimmed)) return sql
   if (/\blimit\s+\d+/i.test(trimmed)) return sql
-  return `SELECT * FROM (${trimmed}) AS _qa_limited LIMIT ${limit}`
+  return `SELECT * FROM (${trimmed}) AS _tp_limited LIMIT ${limit}`
 }
 
 /** 将 SQLite 的 ? 占位符参数做安全字面量替换（sqlite3 CLI 不支持直接传 bind 数组）。 */

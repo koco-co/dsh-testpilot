@@ -4,13 +4,13 @@
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import type { SortState } from '../table.js'
-import { matchesQueryConditions, type QueryCondition } from '../ui/query-bar.js'
-import { RUN_STATUS_FILTERS, isDefectModuleVisible, isRunActive, runStatusLabel } from '../workbench-config.js'
+import { type QueryCondition } from '../ui/query-bar.js'
+import { RUN_STATUS_FILTERS, isDefectModuleVisible, runStatusLabel } from '../workbench-config.js'
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, usePaged, Modal, QueryBar } = kit
+  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 

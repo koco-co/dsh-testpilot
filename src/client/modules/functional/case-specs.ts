@@ -146,7 +146,6 @@ export function createCaseSpecsSection(kit: ClientKit) {
     const [importOpen, setImportOpen] = useState(false)
     const [importText, setImportText] = useState('')
     const [importError, setImportError] = useState<string | null>(null)
-    const [diffOpen, setDiffOpen] = useState(false)
     const [diffBase, setDiffBase] = useState('')
     const [diffTarget, setDiffTarget] = useState('')
     const [regenOpen, setRegenOpen] = useState(false)
@@ -165,11 +164,6 @@ export function createCaseSpecsSection(kit: ClientKit) {
     const items = specs.data?.items ?? []
     const current = items.find((item) => item.status === 'confirmed') ?? null
     const pendingDraft = items.find((item) => item.status === 'draft') ?? null
-
-    const pickFiles = (): void => {
-      setError(null)
-      inputRef.current?.click()
-    }
 
     const onFilesPicked = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
       const picked = Array.from(event.target.files ?? [])

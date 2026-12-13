@@ -12,10 +12,10 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
-import { chmod, mkdir, readdir, realpath, rename, rm, stat, statfs } from 'node:fs/promises'
+import { chmod, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
-import { pathExists, freeDiskBytes } from './fs.js'
+import { freeDiskBytes } from './fs.js'
 
 export const ANDROID_TOOLCHAIN_SETTINGS_KEY = 'android-toolchain'
 
@@ -161,7 +161,6 @@ interface JobInternal {
   sdkRoot: string
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function fileExists(path: string): Promise<boolean> {
   try {

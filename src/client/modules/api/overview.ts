@@ -7,7 +7,6 @@ import type { ApiItem, EnvItem, CaseItem, RunItem, TrendDay, OverviewData } from
 
 export function createOverviewSection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
     call,
@@ -43,7 +42,6 @@ export function createOverviewSection(kit: ClientKit) {
     const [progressRunId, setProgressRunId] = useState<string | null>(null)
     const [rangeDays, setRangeDays] = useState(7)
     const [envFilter, setEnvFilter] = useState('')
-    const [showFlow, setShowFlow] = useState(true)
     const [showAllEnvs, setShowAllEnvs] = useState(false)
     const counts = overview.data?.counts
     // 接口自动化概览只统计接口调试与节点流运行，Web / APP 运行归各自模块，避免跨模块串数据。
@@ -98,7 +96,6 @@ export function createOverviewSection(kit: ClientKit) {
       envs.reload()
       deps.reload()
     }
-    const depCount = deps.data ? ((deps.data.relations ?? []).length || (deps.data.mappings ?? []).length) : null
     const runName = (run: RunItem): string => {
       const api = run.interfaceId ? apiMap.get(run.interfaceId) : undefined
       if (api) return api.id + ' ' + api.method + ' ' + api.path
@@ -108,8 +105,6 @@ export function createOverviewSection(kit: ClientKit) {
       return url ? (run.id + ' ' + (run.request?.method ?? '') + ' ' + url).trim() : run.id
     }
     const runKindLabel = (run: RunItem): string => (run.kind === 'scenario' ? '节点流' : run.kind === 'web' ? 'Web 用例' : run.kind === 'app' ? 'APP 用例' : '接口调试')
-    const stepAction = (label: string, onClick: () => void, primary?: boolean): JSX.Element =>
-      h(Button, { size: 'sm', variant: primary ? 'primary' : 'default', onClick }, label)
     return h(
       'div',
       { className: 'tp-stack' },

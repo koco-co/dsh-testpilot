@@ -3,14 +3,13 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import { CATEGORY_LABEL, STATUS_LABEL, isDefectModuleVisible } from '../../workbench-config.js'
+import { CATEGORY_LABEL, isDefectModuleVisible } from '../../workbench-config.js'
 import { DEFECT_SEVERITY_LABEL, DEFECT_STATUS_LABEL } from '../defect.js'
 import type { DefectRecord } from '../defect.js'
 import type { OverviewData, DocItem, CaseItem, ClarificationItem, SourceOverviewItem, ExperienceItem, RunRecord } from './types.js'
 
 export function createKnowledgeSection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
     call,

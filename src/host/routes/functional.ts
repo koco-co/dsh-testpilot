@@ -1,83 +1,27 @@
 /** Host 路由模块：functional */
 
 import {
-  newmanImportRequest,
-  dependencyMappingCreate,
   bulkStatusRequest,
   businessRuleCreate,
   businessRulePatch,
   clarificationCreate,
   clarificationPatch,
-  fixtureCreate,
-  fixturePatch,
   KNOWN_WORKSPACE_MODULE_KEY_SET,
   KNOWN_WORKSPACE_SUBMENU_KEY_SET,
-  planCreate,
-  planPatch,
-  suiteCreate,
-  suitePatch,
   docCreate,
   docPatch,
   docNormalizeSave,
-  environmentCreate,
-  environmentPatch,
-  executeRequest,
-  dataDrivenRequest,
-  dbConnectionCreate,
-  dbConnectionPatch,
-  dbQueryRequest,
-  sqlSnippetCreate,
-  sqlSnippetPatch,
-  webFlowCreate,
-  webFlowPatch,
-  perfScenarioCreate,
-  perfScenarioPatch,
-  perfDatasetCreate,
-  perfDatasetPatch,
-  perfPlanCreate,
-  perfPlanPatch,
-  perfCollectorCreate,
-  perfCollectorPatch,
-  deviceCreate,
-  devicePatch,
-  appScriptCreate,
-  appScriptPatch,
-  appFlowCreate,
-  appFlowPatch,
-  type Assertion,
-  type ExtractRule,
-  type FormField,
   formatId,
   functionModuleCreate,
   functionModulePatch,
-  generateCasesRequest,
-  generateAndRunRequest,
-  generatedCasesSchema,
-  interfaceCreate,
-  interfaceImport,
-  interfacePatch,
-  parseIdNumber,
-  defectCreate,
-  defectPatch,
   projectCreate,
-  runAnalysisSchema,
-  scenarioCreate,
-  scenarioExecuteRequest,
   sourceAnalyzeRequest,
   sourceAnalysisSchema,
-  runsConfig,
-  runsConfigPatch,
-  sourceConfig,
   sourceConfigPatch,
   experienceCreate,
   experiencePatch,
-  environmentImportRequest,
-  rotateSecretRequest,
-  scenarioPatch,
   LOCKED_MODULES,
   workspaceSettingsPatch,
-  workspaceSettingsSchema,
-  WORKSPACE_SETTINGS_KEY,
   REGISTERED_WORKSPACES_KEY,
   registeredWorkspacesPut,
   testCaseCreate,
@@ -92,7 +36,6 @@ import {
   caseSpecRegenerateRequest,
   caseSpecSuggestionApply,
   CASE_SPEC_FIELD_KEYS,
-  CASE_SPEC_SUGGESTION_STATUS,
   testPointCreate,
   testPointPatch,
   type BusinessRule,
@@ -100,82 +43,43 @@ import {
   type CaseSpecSuggestion,
   type Clarification,
   type Defect,
-  type DependencyMappingRecord,
   type ExperienceRecord,
   type AuditLogRecord,
-  type ImportRecord,
-  type GenerationRecord,
   type DbConnection,
-  type SqlSnippet,
   type WebFlow,
   type PerfScenario,
-  type PerfResult,
-  type PerfDataset,
-  type PerfPlan,
-  type PerfCollector,
   type DeviceRecord,
   type AppScript,
   type AppFlow,
   type Doc,
-  type Environment,
-  type Fixture,
   type FunctionModule,
-  type Interface,
-  type Plan,
-  type Suite,
   type Overview,
   type Project,
-  type Run,
-  type RunAnalysis,
-  type RunStep,
-  type Scenario,
-  type ScenarioStep,
-  type ScenarioStepInput,
   type TestCase,
   type TestPoint,
   type WorkspaceSettings,
-  type WebScript,
-  webScriptCreate,
-  webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
-import { randomUUID } from "node:crypto"
-import { mkdir, writeFile } from "node:fs/promises"
-import { basename, join } from "node:path"
 import { stringify as toYaml } from "yaml"
 import { extractDocxText, isDocxFileName } from "../docx.js"
 import { extractPdfText, isPdfFileName, PdfError } from "../pdf.js"
 import { readGitDiff, readGitOverview, readHeadRef } from "../source.js"
 import { redactHeaders, redactText, redactUnknown } from "../redact.js"
-import { artifactsRoot } from "../web.js"
-import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, caseSpecPromptLines, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
-import { extractJsonObject } from "../core/http.js"
+import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
 
 const BATCH_IDEMPOTENCY_TTL_MS = 15 * 60 * 1000
 const batchIdempotencyCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
 
 export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean> {
-  const { req, res, url, path, method, token, activeProjectId, domain, store, ctx, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS, idMatch, tableOf } = rc
+  const { req, res, url, path, method, activeProjectId, domain, store, ctx, idMatch, tableOf } = rc
   const {
     projects, docs, testpoints, cases, functionModules, businessRules, interfaces, environments,
-    webscripts, scenarios, runs, fixtures, suites, plans, clarifications, defects,
-    caseSpecs, caseSpecSuggestions, importRecords, generationRecords, smoke,
+    webscripts, scenarios, runs, fixtures, suites, plans, clarifications, caseSpecs, caseSpecSuggestions, generationRecords,
   } = rc.tables
   const {
-    credentialName, describeEnvironment, resolveEnvironment, formatLlmFailure, callModelForJson, analyzeRun,
-    resolveTeamCaseSpec, generateCasesForInterface, generateCasesForScenario,
-    scenarioWithFixture, executeScenarioAndRecord, runInterfaceAttempt, writeAudit,
-    applyEnvironmentVariables, collectUnresolvedPlaceholders, validatePerfHeaders, validatePerfBody,
-    assertPerfEnvironment, runPerfScenarioShared, runSuiteScenariosShared, runSuiteWebScriptsShared,
-    schedulePlan, clearPlanTimer, planNextRunAt, planScheduleError,
-    schedulePerfPlan, clearPerfPlanTimer, perfPlanNextRunAt, perfPlanScheduleError,
-    readSourceConfig, saveSourceConfig, resolveSourceDir, readRunsConfig, saveRunsConfig,
-    resolveArtifactPaths, normalizeArtifactsDir, describeRunArtifacts, revealInFileManager,
-    readAndroidToolchainState, saveAndroidToolchainState, getAndroidToolchain, getAndroidImages,
-    getAndroidAvds, getAndroidSessions, getAndroidRemote, readAndroidDefaultAvd,
-    saveAndroidDefaultAvd, clearAndroidDefaultAvd, recordGenerated, describeGeneration,
+    callModelForJson, readSourceConfig, saveSourceConfig, resolveSourceDir, recordGenerated, describeGeneration,
   } = rc.services
 
   /* ---------------- v1.8 Wave3：源码与版本、经验沉淀、覆盖率口径、审计、密钥轮换 ---------------- */

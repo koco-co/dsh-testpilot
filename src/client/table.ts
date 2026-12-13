@@ -106,14 +106,6 @@ function writeColumnPref(key: string, value: boolean): void {
 export const normalizeColumnName = (text: string): string =>
   text.replace(/\s+/g, '').replace(/[＊*]$/, '')
 
-/** 由声明式列定义生成 `data-optional-cols` 等价值，便于兼容写法复用。 */
-export function optionalColumnsAttr(columns: TableColumn[]): string {
-  return columns
-    .filter((column) => column.optional)
-    .map((column) => column.label)
-    .join(',')
-}
-
 function columnsKeyOf(columns: TableColumn[] | undefined): string {
   if (!columns) return ''
   return columns

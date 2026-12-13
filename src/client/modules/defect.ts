@@ -61,8 +61,6 @@ export function createDefectModule(kit: ClientKit) {
     startTestModeAiTask,
     ErrorBanner,
     Drawer,
-    DrawerSection,
-    Kv,
     Empty,
     Field,
     RunDrawer,

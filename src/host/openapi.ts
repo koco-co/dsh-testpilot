@@ -172,7 +172,7 @@ function formBodyExampleOf(doc: Record<string, unknown>, media: Record<string, u
 }
 
 /** 解析文档内 $ref（#/components/...）。 */
-function resolveRef(doc: Record<string, unknown>, node: unknown, depth = 0): unknown {
+function resolveRef(doc: Record<string, unknown>, node: unknown, _depth = 0): unknown {
   let current = node
   let guard = 0
   while (current && typeof current === 'object' && typeof (current as Record<string, unknown>).$ref === 'string' && guard < 8) {

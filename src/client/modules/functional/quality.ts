@@ -8,7 +8,6 @@ import { createGenerationBanner } from '../../summary.js'
 
 export function createQualitySection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
     call,

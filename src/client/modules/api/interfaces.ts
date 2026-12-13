@@ -15,20 +15,6 @@ import { createInterfacesWorkbenchSection } from './interfaces-workbench.js'
 export { bodyFieldWarnings }
 
 /** 「更多」动作菜单项的内联样式：宿主未提供菜单组件，按需在此维护。 */
-const MENU_ITEM_STYLE: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  width: '100%',
-  padding: '7px 10px',
-  border: 0,
-  borderRadius: 8,
-  background: 'transparent',
-  color: 'var(--dsw-alias-label-primary,#161616)',
-  font: 'inherit',
-  fontSize: 12.5,
-  textAlign: 'left',
-  cursor: 'pointer',
-}
 
 /** 导入记录（#120）：与宿主 importRecordSchema 同形，仅取页面需要的字段。 */
 interface ImportRecordItem {
@@ -48,35 +34,24 @@ interface ImportRecordItem {
 
 export function createInterfacesSection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
-    useEffect,
     call,
     useLoad,
     usePageAction,
-    navigateWorkbench,
     confirmDialog,
     startTestModeAiTask,
     nowText,
     methodClass,
-    jsonText,
     Badge,
     Button,
     Select,
     Modal,
     ErrorBanner,
     Drawer,
-    DrawerSection,
-    Kv,
     Empty,
-    Field,
     StatCard,
     FilterBar,
-    AssertionsTable,
-    CsvImportButton,
-    buildInterfaceAiTask,
-    buildScenarioAiTask,
     TableFrame,
     Pager,
     usePaged,

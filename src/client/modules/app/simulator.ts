@@ -30,32 +30,22 @@ export function createAppSimulatorSection(kit: ClientKit) {
     h,
     useState,
     useEffect,
-    useCallback,
     call,
     useLoad,
     usePageAction,
     requestPageAction,
-    navigateWorkbench,
-    startTestModeAiTask,
     confirmDialog,
     nowText,
     formatMs,
-    Badge,
     Button,
     Seg,
     Select,
-    Modal,
-    InfoTip,
     NavButton,
-    QuickStartGrid,
     PageHead,
     ErrorBanner,
-    Drawer,
-    DrawerSection,
     Empty,
     Field,
     StatCard,
-    RunCancelButton,
   } = kit
 
   /**
@@ -160,7 +150,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
       return () => { cancelled = true; clearTimeout(timer) }
     }, [job?.id])
 
-    const jobStatusLabel = (status: string): string => status === 'succeeded' ? '已完成' : status === 'failed' ? '安装失败' : status === 'canceled' ? '已取消' : status === 'running' ? '安装中' : '等待开始'
     const stageLabel = (status: string): string => status === 'done' ? '完成' : status === 'active' ? '进行中' : status === 'failed' ? '失败' : '等待'
     const stageTone = (status: string): string => status === 'done' ? 'tp-badge-confirmed' : status === 'active' ? 'tp-badge-running' : status === 'failed' ? 'tp-badge-failed' : 'tp-badge-draft'
     const capabilityLabel = info === null ? (toolchain.loading ? '检测中' : '未接入') : ready ? '已就绪' : javaReady ? '待安装组件' : '待配置 JDK'

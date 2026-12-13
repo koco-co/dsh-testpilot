@@ -183,27 +183,6 @@ export async function listSqliteTables(filePath: string): Promise<{ tables: Arra
   return { tables }
 }
 
-const quoteIdentifier = (name: string): string => `"${name.replace(/"/g, '""')}"`
-
-export async function describeSqliteTable(
-  filePath: string,
-  table: string,
-): Promise<{ name: string; columns: Array<Record<string, unknown>>; rows: Array<Record<string, unknown>>; rowCount: number }> {
-  const { tables } = await listSqliteTables(filePath)
-  const found = tables.find((item) => item.name === table)
-  if (!found) throw new Error(`表不存在：${table}`)
-  const quoted = quoteIdentifier(found.name)
-  const info = await runSqlite(filePath, `PRAGMA table_info(${quoted})`, 200)
-  const sample = await runSqlite(filePath, `SELECT * FROM ${quoted} LIMIT 5`, 5)
-  const count = await runSqlite(filePath, `SELECT COUNT(*) AS total FROM ${quoted}`, 1)
-  return {
-    name: found.name,
-    columns: info.rows,
-    rows: sample.rows,
-    rowCount: Number(count.rows[0]?.total ?? 0),
-  }
-}
-
 const READONLY_PREFIX = /^(select|with|explain|pragma)\b/i
 
 /** 只读 SQL 守卫：只允许查询类语句、单条语句。 */

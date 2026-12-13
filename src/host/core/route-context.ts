@@ -22,7 +22,6 @@ import type {
   Project,
   Run,
   RunAnalysis,
-  RunStep,
   Scenario,
   ScenarioStep,
   Suite,
@@ -234,4 +233,3 @@ export interface RouteContext {
   }
 }
 
-export type RouteHandler = (rc: RouteContext) => Promise<boolean>

@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import type { ApiItem, EnvItem, RunRecord, RunItem } from './types.js'
+import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import { SOURCE_LABEL } from '../../workbench-config.js'
 import {
   assertionDraftsOf,
@@ -34,7 +34,6 @@ export function createInterfacesWorkbenchSection(
     navigateWorkbench,
     nowText,
     methodClass,
-    jsonText,
     Badge,
     Button,
     Select,

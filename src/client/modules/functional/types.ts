@@ -12,22 +12,6 @@ export interface OverviewData {
 }
 
 
-export interface TestPointItem {
-  id: string
-  docId?: string | null
-  moduleId?: string | null
-  title: string
-  category?: string
-  priority?: string
-  status: string
-  reviewStatus?: string
-  description?: string
-  updatedAt?: string
-  meta?: { createdAt: string; updatedAt: string }
-  [key: string]: any
-}
-
-
 export interface ClarificationItem {
   id: string
   moduleId?: string | null

@@ -3,7 +3,6 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
-import { isRunActive, runStatusLabel } from '../workbench-config.js'
 import {
   assertionDraftsOf,
   createRulesEditor,
@@ -24,7 +23,7 @@ import {
   type ScenarioRunStep,
   type StepDraft,
 } from './scenario.js'
-import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario, scenarioRunUrl } from './scenario-shared.js'
+import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } from './scenario-shared.js'
 
 type ApiItem = any
 type EnvItem = any
@@ -38,12 +37,9 @@ export function createScenarioDrawers(kit: ClientKit) {
     useEffect,
     call,
     useLoad,
-    useRunPolling,
     nowText,
     Badge,
-    Button,
     Select,
-    InfoTip,
     ErrorBanner,
     Drawer,
     DrawerSection,
@@ -52,7 +48,6 @@ export function createScenarioDrawers(kit: ClientKit) {
     Field,
     AssertionsTable,
     CsvImportButton,
-    RunCancelButton,
   } = kit
 
   const rulesEditor = createRulesEditor(kit)

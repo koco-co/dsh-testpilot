@@ -8,7 +8,6 @@ import { emptyStepDraft, stepDraftOf, stepDraftPayload, WAIT_MAX_MS, type StepDr
 
 export function createAutomationSection(kit: ClientKit) {
   const {
-    React,
     h,
     useState,
     call,
@@ -321,7 +320,6 @@ export function createAutomationSection(kit: ClientKit) {
     const [picked, setPicked] = useState<string[]>([])
     const [pickedWeb, setPickedWeb] = useState<string[]>([])
     const [pickedApp, setPickedApp] = useState<string[]>([])
-    const [runId, setRunId] = useState<string | null>(null)
     const [envId, setEnvId] = useState('')
     const [result, setResult] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
@@ -404,7 +402,6 @@ export function createAutomationSection(kit: ClientKit) {
           method: 'POST',
           body: JSON.stringify({ environmentId }),
         })
-        setRunId(null)
         setResult(`已执行 ${res.results.length} ${unitLabel(kind)}：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`)
         await list.reload()
       } catch (err) {
