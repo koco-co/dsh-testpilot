@@ -64,6 +64,7 @@ import {
   type WorkspaceSettings,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { computeCaseAggregatedStatus, propagateDocUpdate } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
@@ -1361,6 +1362,57 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
+  if (method === 'POST' && path.startsWith('/tp/api/docs/') && path.endsWith('/propagate-update')) {
+    const id = decodeURIComponent(path.slice('/tp/api/docs/'.length, -'/propagate-update'.length))
+    const existing = await docs.get(id)
+    if (!existing) throw new HttpError(404, `文档不存在：${id}`)
+    const counts = await propagateDocUpdate(tableOf, id)
+    send(res, 200, { ok: true, docId: id, ...counts })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/confirm-no-update')) {
+    assertHumanUiOrigin(req, '确认功能用例无需修订')
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/confirm-no-update'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const item: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+    await cases.put(id, item)
+    await rc.services.writeAudit('case.confirm_no_update', id, 'L2 确认无需修订，清除待更新标记')
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'GET' && path.startsWith('/tp/api/cases/') && path.endsWith('/aggregated-status')) {
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/aggregated-status'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const agg = await computeCaseAggregatedStatus(tableOf, existing)
+    send(res, 200, { ok: true, caseId: id, ...agg })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/link-scripts')) {
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/link-scripts'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    if (existing.pendingUpdate) {
+      throw new HttpError(409, `用例 ${id} 带有「待更新」标记，请先修订或确认无需修订后再发起转自动化`, 'PENDING_UPDATE_BLOCKED')
+    }
+    const body = (await readJson(req)) as { scenarioIds?: string[]; webScriptIds?: string[]; appScriptIds?: string[] }
+    const item: TestCase = {
+      ...existing,
+      linkedScenarios: Array.from(new Set([...(existing.linkedScenarios ?? []), ...(body.scenarioIds ?? [])])),
+      linkedWebScripts: Array.from(new Set([...(existing.linkedWebScripts ?? []), ...(body.webScriptIds ?? [])])),
+      linkedAppScripts: Array.from(new Set([...(existing.linkedAppScripts ?? []), ...(body.appScriptIds ?? [])])),
+      version: nextVersion(existing),
+      updatedAt: nowIso(),
+    }
+    await cases.put(id, item)
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
   if (method === 'PATCH' && idMatch('/tp/api/cases')) {
     const id = idMatch('/tp/api/cases') as string
     const existing = await cases.get(id)
@@ -1407,6 +1459,57 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       ...(!isAiOrCliRequest(req) ? { humanEdited: true } : {}),
       version: nextVersion(existing),
       updatedAt: at,
+    }
+    await cases.put(id, item)
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/docs/') && path.endsWith('/propagate-update')) {
+    const id = decodeURIComponent(path.slice('/tp/api/docs/'.length, -'/propagate-update'.length))
+    const existing = await docs.get(id)
+    if (!existing) throw new HttpError(404, `文档不存在：${id}`)
+    const counts = await propagateDocUpdate(tableOf, id)
+    send(res, 200, { ok: true, docId: id, ...counts })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/confirm-no-update')) {
+    assertHumanUiOrigin(req, '确认功能用例无需修订')
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/confirm-no-update'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const item: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+    await cases.put(id, item)
+    await rc.services.writeAudit('case.confirm_no_update', id, 'L2 确认无需修订，清除待更新标记')
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'GET' && path.startsWith('/tp/api/cases/') && path.endsWith('/aggregated-status')) {
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/aggregated-status'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const agg = await computeCaseAggregatedStatus(tableOf, existing)
+    send(res, 200, { ok: true, caseId: id, ...agg })
+    return true
+  }
+
+  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/link-scripts')) {
+    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/link-scripts'.length))
+    const existing = await cases.get(id)
+    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    if (existing.pendingUpdate) {
+      throw new HttpError(409, `用例 ${id} 带有「待更新」标记，请先修订或确认无需修订后再发起转自动化`, 'PENDING_UPDATE_BLOCKED')
+    }
+    const body = (await readJson(req)) as { scenarioIds?: string[]; webScriptIds?: string[]; appScriptIds?: string[] }
+    const item: TestCase = {
+      ...existing,
+      linkedScenarios: Array.from(new Set([...(existing.linkedScenarios ?? []), ...(body.scenarioIds ?? [])])),
+      linkedWebScripts: Array.from(new Set([...(existing.linkedWebScripts ?? []), ...(body.webScriptIds ?? [])])),
+      linkedAppScripts: Array.from(new Set([...(existing.linkedAppScripts ?? []), ...(body.appScriptIds ?? [])])),
+      version: nextVersion(existing),
+      updatedAt: nowIso(),
     }
     await cases.put(id, item)
     send(res, 200, { ok: true, item })

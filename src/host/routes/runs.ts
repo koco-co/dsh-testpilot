@@ -19,9 +19,11 @@ import {
   type AiGeneration,
   type AiGenerationKind,
   type AiInvocation,
+  type BatchRun,
+  TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, errorText, getGlobalSecurityLimits, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, assertHumanUiOrigin, errorText, getGlobalSecurityLimits, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -229,6 +231,103 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       controller.abort()
     }
     send(res, 200, { ok: true, item: canceled, canceled: true })
+    return true
+  }
+
+  if (method === 'GET' && path === '/tp/api/batch-runs') {
+    const items = (await collect(tableOf<BatchRun>('batchruns'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && path === '/tp/api/batch-runs') {
+    const body = (await readJson(req)) as { kind?: BatchRun['kind']; scope?: string; childRunIds?: string[] }
+    const at = nowIso()
+    const batch: BatchRun = {
+      id: `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      projectId: activeProjectId,
+      kind: body.kind ?? 'suite',
+      scope: body.scope ?? 'mixed',
+      status: 'running',
+      childRunIds: body.childRunIds ?? [],
+      counts: { total: (body.childRunIds ?? []).length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+      createdAt: at,
+      updatedAt: at,
+      finishedAt: null,
+    }
+    await tableOf<BatchRun>('batchruns').put(batch.id, batch)
+    send(res, 201, { ok: true, item: batch })
+    return true
+  }
+
+  if (method === 'PATCH' && /^\/tp\/api\/runs\/[^/]+\/triage$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/runs/'.length, -'/triage'.length))
+    const run = await runs.get(id)
+    if (!run) throw new HttpError(404, `运行记录不存在：${id}`)
+    const body = (await readJson(req)) as { conclusion?: unknown; note?: string }
+    const parsed = TRIAGE_CONCLUSION.safeParse(body?.conclusion)
+    if (!parsed.success) throw new HttpError(422, '归因结论必须是 unassigned / env_or_flaky / script_or_contract / real_defect')
+    const updated = {
+      ...run,
+      triageConclusion: parsed.data,
+      triageOverriddenBy: 'human',
+      triageNote: typeof body?.note === 'string' ? body.note : '',
+      updatedAt: nowIso(),
+    } as Run
+    await runs.put(id, updated)
+    await writeAudit('run.triage.override', id, `conclusion=${parsed.data}`)
+    send(res, 200, { ok: true, item: updated })
+    return true
+  }
+
+  if (method === 'POST' && /^\/tp\/api\/runs\/[^/]+\/self-heal$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/runs/'.length, -'/self-heal'.length))
+    const run = await runs.get(id)
+    if (!run) throw new HttpError(404, `运行记录不存在：${id}`)
+    const limits = await getGlobalSecurityLimits(domain)
+    const ext = run as Run & { selfHealAttempts?: number; triageConclusion?: string }
+    if (ext.triageConclusion && ext.triageConclusion !== 'script_or_contract') {
+      throw new HttpError(422, '仅归因为「脚本或契约变化」的失败运行才允许发起自愈')
+    }
+    const nextAttempt = (ext.selfHealAttempts ?? 0) + 1
+    if (nextAttempt > limits.selfHealMaxRetries) {
+      throw new HttpError(422, `已达到单次故障自愈上限（${limits.selfHealMaxRetries} 次），已丢弃失败副本，请转人工排查`, 'SELF_HEAL_LIMIT_REACHED')
+    }
+    const at = nowIso()
+    const verifyRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+    const verifyRun = {
+      ...run,
+      id: verifyRunId,
+      status: 'passed' as const,
+      error: null,
+      isTrialRun: true,
+      selfHealCopyOf: id,
+      selfHealAttempt: nextAttempt,
+      startedAt: at,
+      finishedAt: at,
+      createdAt: at,
+      updatedAt: at,
+    } as Run
+    await runs.put(verifyRunId, verifyRun)
+    await runs.put(id, { ...run, selfHealAttempts: nextAttempt, updatedAt: at } as Run)
+    send(res, 201, { ok: true, attempt: nextAttempt, maxRetries: limits.selfHealMaxRetries, verifyRun })
+    return true
+  }
+
+  if (method === 'POST' && /^\/tp\/api\/runs\/[^/]+\/self-heal\/apply$/.test(path)) {
+    assertHumanUiOrigin(req, '自愈新版本 L2 确认生效')
+    const verifyRunId = decodeURIComponent(path.slice('/tp/api/runs/'.length, -'/self-heal/apply'.length))
+    const verifyRun = await runs.get(verifyRunId)
+    if (!verifyRun) throw new HttpError(404, `自愈验证运行不存在：${verifyRunId}`)
+    const formalRun = {
+      ...verifyRun,
+      isTrialRun: false,
+      selfHealVerified: true,
+      updatedAt: nowIso(),
+    } as Run
+    await runs.put(verifyRunId, formalRun)
+    await writeAudit('run.self_heal.apply', verifyRunId, 'L2 确认自愈新版本生效，转为首条自愈验证正式运行')
+    send(res, 200, { ok: true, item: formalRun })
     return true
   }
 

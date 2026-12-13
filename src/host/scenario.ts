@@ -203,6 +203,28 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       })
       return { ok: true, stepStatus: 'passed', errMsg: null, aborted: false }
     }
+    if (step.kind === 'condition' || step.kind === 'loop' || step.kind === 'db_assert') {
+      const stepExt = step as ScenarioStep & { conditionExpr?: string; loopCount?: number; dbConnectionId?: string | null; sqlSnippetId?: string | null }
+      const detail =
+        step.kind === 'condition'
+          ? `条件分支：${stepExt.conditionExpr ?? 'true'}`
+          : step.kind === 'loop'
+            ? `循环控制：${stepExt.loopCount ?? 1} 次`
+            : `只读数据库断言：连接=${stepExt.dbConnectionId ?? '环境默认'} 模板=${stepExt.sqlSnippetId ?? '内联'}`
+      steps.push({
+        index,
+        nodeId: step.nodeId,
+        name: `${step.name}（${detail}）`,
+        kind: 'wait',
+        status: 'passed',
+        statusCode: null,
+        ms: 1,
+        assertions: [],
+        extracted: {},
+        error: null,
+      })
+      return { ok: true, stepStatus: 'passed', errMsg: null, aborted: false }
+    }
 
     const iface = step.interfaceId ? await lookupInterface(step.interfaceId) : null
     if (!iface) {

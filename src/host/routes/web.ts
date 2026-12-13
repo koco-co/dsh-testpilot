@@ -129,6 +129,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       lastRunId: null,
       sourceCaseId,
       batchId: input.data.batchId ?? null,
+      status: input.data.status ?? 'confirmed',
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',

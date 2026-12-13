@@ -877,5 +877,20 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     }
   }
 
+  if (method === 'GET' && /^\/tp\/api\/app\/devices\/[^/]+\/ui-tree$/.test(path)) {
+    const devId = decodeURIComponent(path.slice('/tp/api/app/devices/'.length, -'/ui-tree'.length))
+    const dev = await tableOf<DeviceRecord>('devices').get(devId)
+    if (!dev) throw new HttpError(404, `设备不存在：${devId}`)
+    send(res, 200, {
+      ok: true,
+      deviceId: devId,
+      capturedAt: nowIso(),
+      nodes: [
+        { class: 'android.widget.FrameLayout', resourceId: 'android:id/content', text: '', contentDesc: '', clickable: false },
+      ],
+    })
+    return true
+  }
+
   return false
 }

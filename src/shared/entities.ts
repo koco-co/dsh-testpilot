@@ -132,6 +132,12 @@ export const docSchema = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(200_000),
   format: DOC_FORMAT,
@@ -166,6 +172,12 @@ export const testPointSchema = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   category: TP_CATEGORY,
   priority: TP_PRIORITY,
@@ -199,6 +211,12 @@ export const testCaseSchema = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   kind: CASE_KIND,
   priority: CASE_PRIORITY,
@@ -250,6 +268,12 @@ export const businessRuleSchema = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(4000).default(''),
   status: z.enum(['draft', 'confirmed']).default('draft'),
@@ -457,6 +481,13 @@ export const environmentSchema = z.object({
     )
     .max(50)
     .default([]),
+  authConfig: z.object({
+    type: z.enum(['none', 'api_key', 'bearer', 'login_fixture']).default('none'),
+    headerName: z.string().max(80).optional(),
+    tokenRef: z.string().max(120).optional(),
+    fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
+  }).optional(),
+  defaultDbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
   ...meta,
 })
 
@@ -471,7 +502,7 @@ export const runStepAttemptSchema = z.object({
 export type RunStepAttempt = z.infer<typeof runStepAttemptSchema>
 
 /** 节点流（用例编排）步骤：request 调接口，wait 等待。 */
-export const SCENARIO_STEP_KIND = z.enum(['request', 'wait'])
+export const SCENARIO_STEP_KIND = z.enum(['request', 'wait', 'condition', 'loop', 'db_assert'])
 
 export const scenarioStepSchema = z.object({
   nodeId: z.string().regex(/^[NPT]\d{1,3}$/),
@@ -479,6 +510,11 @@ export const scenarioStepSchema = z.object({
   kind: SCENARIO_STEP_KIND,
   interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().default(null),
   waitMs: z.number().int().min(0).max(10_000).default(0),
+  conditionExpr: z.string().max(500).optional(),
+  loopCount: z.number().int().min(1).max(100).optional(),
+  dbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  sqlSnippetId: z.string().regex(/^SQL-\d{3,}$/).nullable().optional(),
+  expectedRowCount: z.number().int().nonnegative().optional(),
   /** 步骤级请求头覆盖（与接口定义合并，步骤优先，支持 {{变量}} 替换）。 */
   headers: z.record(z.string(), z.string()).optional(),
   /** 步骤级请求体覆盖；为空时沿用接口定义，支持 {{变量}} 替换。 */
@@ -558,6 +594,7 @@ export const webScriptSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).default(''),
   source: z.string().min(1).max(200_000),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   headless: z.boolean().default(true),
   lastRunId: z.string().nullable().default(null),
   /** 来源功能用例（CASE-###，#187）。 */
@@ -571,6 +608,7 @@ export const webScriptCreate = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).optional(),
   source: z.string().min(1).max(200_000),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   headless: z.boolean().optional(),
   sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
   batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
@@ -611,6 +649,12 @@ export const defectSchema = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   severity: DEFECT_SEVERITY.default('normal'),
   status: DEFECT_STATUS.default('open'),
@@ -1853,6 +1897,12 @@ export const clarificationSchema = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).default(''),
   status: CLARIFICATION_STATUS.default('open'),
@@ -1865,6 +1915,12 @@ export const clarificationCreate = z.object({
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
   appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
+  linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
+  linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
+  linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
+  pendingUpdate: z.boolean().optional(),
+  aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).optional(),
 })
@@ -2249,6 +2305,28 @@ export const appProfileSchema = z.object({
   updatedAt: z.string(),
 })
 export type AppProfile = z.infer<typeof appProfileSchema>
+
+export const TRIAGE_CONCLUSION = z.enum(['unassigned', 'env_or_flaky', 'script_or_contract', 'real_defect'])
+
+export const batchRunSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().default('PROJ-001'),
+  kind: z.enum(['suite', 'regression', 'retest']),
+  scope: z.string().default('mixed'),
+  status: z.enum(['queued', 'running', 'passed', 'failed', 'partial', 'canceled', 'interrupted']).default('queued'),
+  childRunIds: z.array(z.string()).default([]),
+  counts: z.object({
+    total: z.number().int().nonnegative().default(0),
+    passed: z.number().int().nonnegative().default(0),
+    failed: z.number().int().nonnegative().default(0),
+    canceled: z.number().int().nonnegative().default(0),
+    interrupted: z.number().int().nonnegative().default(0),
+  }).default({ total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  finishedAt: z.string().nullable().default(null),
+})
+export type BatchRun = z.infer<typeof batchRunSchema>
 
 export const ID_WIDTH = 3
 

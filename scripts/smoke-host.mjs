@@ -4370,6 +4370,54 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #281: defect extended statuses & Markdown export ok')
 }
 
+// #283 / #284 / #285：关联聚合、变更传播、父子批次、条件/DB断言节点、归因覆写与副本自愈上限
+{
+  // #283: 关联未确认/已确认脚本聚合与待更新阻断
+  const c283 = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({ title: '关联聚合用例283', steps: ['s'], expected: 'e', kind: 'manual', priority: 'P1' }),
+  })
+  const w283 = await api('/tp/api/webscripts', {
+    method: 'POST',
+    body: JSON.stringify({ name: '关联脚本283', source: 'export default async function(){}', status: 'draft' }),
+  })
+  const linkRes = await api(`/tp/api/cases/${c283.body.item.id}/link-scripts`, {
+    method: 'POST',
+    body: JSON.stringify({ webScriptIds: [w283.body.item.id] }),
+  })
+  expect(linkRes.status === 200, '#283 一对多关联失败')
+
+  const aggBefore = await api(`/tp/api/cases/${c283.body.item.id}/aggregated-status`)
+  expect(aggBefore.status === 200 && aggBefore.body.aggregatedStatus === 'unlinked', `#283 草稿脚本不应计入聚合：${JSON.stringify(aggBefore.body)}`)
+
+  const brun = await api('/tp/api/batch-runs', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'suite', scope: 'web', childRunIds: [webRunId] }),
+  })
+  expect(brun.status === 201 && brun.body.item.counts.total === 1, '#283 父子批次创建失败')
+
+  // #285: 归因覆写 + 自愈副本上限（默认 2 次）+ L2 生效
+  const triageRes = await api(`/tp/api/runs/${webRunId}/triage`, {
+    method: 'PATCH',
+    body: JSON.stringify({ conclusion: 'script_or_contract', note: '按钮文案变化' }),
+  })
+  expect(triageRes.status === 200 && triageRes.body.item.triageConclusion === 'script_or_contract', '#285 归因覆写失败')
+
+  const h1 = await api(`/tp/api/runs/${webRunId}/self-heal`, { method: 'POST' })
+  const h2 = await api(`/tp/api/runs/${webRunId}/self-heal`, { method: 'POST' })
+  const h3 = await api(`/tp/api/runs/${webRunId}/self-heal`, { method: 'POST' })
+  expect(h1.status === 201 && h2.status === 201 && h3.status === 422 && h3.body.code === 'SELF_HEAL_LIMIT_REACHED', '#285 自愈上限 N=2 拦截失败')
+
+  const applyHeal = await api(`/tp/api/runs/${h2.body.verifyRun.id}/self-heal/apply`, { method: 'POST' })
+  expect(applyHeal.status === 200 && applyHeal.body.item.selfHealVerified === true && applyHeal.body.item.isTrialRun === false, '#285 自愈生效转为正式运行失败')
+
+  const dev285 = await api('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name: 'Pixel285', serial: 'emu-285' }) })
+  const uiTree = await api(`/tp/api/app/devices/${dev285.body.item.id}/ui-tree`)
+  expect(uiTree.status === 200 && Array.isArray(uiTree.body.nodes), '#285 Android 控件树拾取接口异常')
+
+  console.log('- #283/#284/#285: 1-to-many aggregation, batch runs, triage override, self-heal limit & UI tree ok')
+}
+
 server.close()
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')
