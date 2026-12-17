@@ -26,6 +26,7 @@ import {
   saveGlobalSecurityLimits,
   saveWorkspaceSecurityConfig,
   send,
+  unwrapSettingValue,
 } from '../core/http.js'
 import { buildPerfPlanBindingPayload, buildPlanBindingPayload, consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
 import { assertCanDeleteAutomationAsset, assertCanDeleteFunctionalAsset } from '../core/references.js'
@@ -134,7 +135,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const allowlistId = idMatch('/tp/api/security/allowlist/')
+  const allowlistId = idMatch('/tp/api/security/allowlist')
   if (allowlistId && method === 'DELETE') {
     assertHumanUiOrigin(req, '工作区安全白名单')
     const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
@@ -227,7 +228,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
-  const redactId = idMatch('/tp/api/security/redact-rules/')
+  const redactId = idMatch('/tp/api/security/redact-rules')
   if (redactId && method === 'DELETE') {
     assertHumanUiOrigin(req, '自定义脱敏规则')
     const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
@@ -275,8 +276,9 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'GET' && path === '/tp/api/credentials') {
     const items: CredentialRecord[] = []
-    for await (const [k, v] of domain.table<CredentialRecord>('settings').entries()) {
-      if (k.startsWith('cred:') && v && typeof v === 'object') {
+    for await (const [k, raw] of domain.table<unknown>('settings').entries()) {
+      const v = unwrapSettingValue<CredentialRecord>(raw)
+      if ((k.startsWith('cred-') || k.startsWith('cred:')) && v && typeof v === 'object') {
         if (!v.projectId || v.projectId === activeProjectId) items.push(v)
       }
     }

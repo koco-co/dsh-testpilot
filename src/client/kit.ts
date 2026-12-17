@@ -88,6 +88,7 @@ export interface ClientKit
   DefectStatusBadge: (props: { status: DefectStatus }) => JSX.Element
   getCachedToken: () => string | null
   activeWorkspaceId: () => string
+  useActiveWorkspaceId: () => string
   getSharedSettingsSnap: () => SharedSettingsSnap
   publishSharedSettings: (next: Partial<SharedSettingsSnap>) => void
   settingsListeners: Set<() => void>

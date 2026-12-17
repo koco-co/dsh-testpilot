@@ -43,6 +43,7 @@ export function createSettingsSection(kit: ClientKit) {
     ErrorBanner,
     Empty,
     WorkspaceRegistrySection,
+    useActiveWorkspaceId,
     getSharedSettingsSnap,
     publishSharedSettings,
     settingsListeners,
@@ -50,12 +51,13 @@ export function createSettingsSection(kit: ClientKit) {
 
   /** 运行产物根目录设置卡片：默认跟随当前工作区的 artifacts/，仅允许工作区内路径。 */
   function RunsArtifactsCard(): JSX.Element {
+    const activeWorkspaceId = useActiveWorkspaceId()
     const info = useLoad<{
       config: { artifactsDir: string }
       effective: { root: string; source: 'env' | 'setting' | 'workspace' | 'legacy'; workspaceRoot: string | null }
       legacyRoot: string
       envOverride: boolean
-    }>(() => call('/tp/api/runs/config'), [])
+    }>(() => call('/tp/api/runs/config'), [activeWorkspaceId])
     const [draft, setDraft] = useState('')
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
@@ -166,8 +168,9 @@ export function createSettingsSection(kit: ClientKit) {
     const [auditBusy, setAuditBusy] = useState(false)
     const [auditMsg, setAuditMsg] = useState('')
     const [auditError, setAuditError] = useState('')
+    const activeWorkspaceId = useActiveWorkspaceId()
     const health = useLoad<{ version?: string }>(() => call('/tp/api/health'), [])
-    const consistency = useLoad<{ last: ConsistencyAuditReport | null }>(() => call('/tp/api/maintenance/consistency'), [])
+    const consistency = useLoad<{ last: ConsistencyAuditReport | null }>(() => call('/tp/api/maintenance/consistency'), [activeWorkspaceId])
     const runConsistencyNow = async (): Promise<void> => {
       setAuditBusy(true)
       setAuditError('')
@@ -387,10 +390,17 @@ export function createSettingsSection(kit: ClientKit) {
     )
   }
 
+  const ALLOWLIST_KIND_LABEL: Record<AllowlistEntryKind, string> = {
+    domain: '域名规则',
+    cidr: 'IP 网段 (CIDR)',
+    web_third_party: 'Web 第三方依赖域',
+  }
+
   function SecuritySettingsCard(): JSX.Element {
+    const activeWorkspaceId = useActiveWorkspaceId()
     const secQuery = useLoad<{ globalLimits: GlobalSecurityLimits; workspaceSecurity: WorkspaceSecurityConfig }>(
       () => call('/tp/api/security/config'),
-      [],
+      [activeWorkspaceId],
     )
     const [secMsg, setSecMsg] = useState<string | null>(null)
     const [secErr, setSecErr] = useState<string | null>(null)
@@ -429,13 +439,17 @@ export function createSettingsSection(kit: ClientKit) {
     }
 
     const addAllowlist = async (): Promise<void> => {
-      if (!wlPattern.trim()) return
+      if (!wlPattern.trim()) {
+        setSecMsg(null)
+        setSecErr(wlKind === 'cidr' ? '请先输入 IP 网段（如 10.20.30.0/24）' : '请先输入域名规则（如 *.test.internal）')
+        return
+      }
       setSecErr(null)
       setSecMsg(null)
       try {
         await call('/tp/api/security/allowlist', {
           method: 'POST',
-          body: JSON.stringify({ kind: wlKind, pattern: wlPattern.trim(), note: wlNote.trim(), allowSlash16Confirmed: wlSlash16 }),
+          body: JSON.stringify({ kind: wlKind, pattern: wlPattern.trim(), note: wlNote.trim(), allowSlash16Confirmed: wlKind === 'cidr' ? wlSlash16 : false }),
         })
         setWlPattern('')
         setWlNote('')
@@ -449,8 +463,10 @@ export function createSettingsSection(kit: ClientKit) {
 
     const removeAllowlist = async (id: string): Promise<void> => {
       setSecErr(null)
+      setSecMsg(null)
       try {
         await call(`/tp/api/security/allowlist/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        setSecMsg('已移除白名单规则')
         secQuery.reload()
       } catch (err) {
         setSecErr(toErrorMessage(err))
@@ -458,8 +474,13 @@ export function createSettingsSection(kit: ClientKit) {
     }
 
     const addRedactRule = async (): Promise<void> => {
-      if (!redField.trim()) return
+      if (!redField.trim()) {
+        setSecMsg(null)
+        setSecErr('请先输入需要脱敏的字段名（如 id_number）')
+        return
+      }
       setSecErr(null)
+      setSecMsg(null)
       try {
         await call('/tp/api/security/redact-rules', {
           method: 'POST',
@@ -467,6 +488,7 @@ export function createSettingsSection(kit: ClientKit) {
         })
         setRedField('')
         setRedPattern('')
+        setSecMsg('已添加自定义脱敏规则')
         secQuery.reload()
       } catch (err) {
         setSecErr(toErrorMessage(err))
@@ -475,8 +497,10 @@ export function createSettingsSection(kit: ClientKit) {
 
     const removeRedactRule = async (id: string): Promise<void> => {
       setSecErr(null)
+      setSecMsg(null)
       try {
         await call(`/tp/api/security/redact-rules/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        setSecMsg('已移除自定义脱敏规则')
         secQuery.reload()
       } catch (err) {
         setSecErr(toErrorMessage(err))
@@ -563,16 +587,18 @@ export function createSettingsSection(kit: ClientKit) {
                   value: wlPattern,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWlPattern(e.target.value),
                 }),
-                h(
-                  'label',
-                  { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 } },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: wlSlash16,
-                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWlSlash16(e.target.checked),
-                  }),
-                  '确认 /16 宽网段',
-                ),
+                wlKind === 'cidr'
+                  ? h(
+                      'label',
+                      { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 } },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: wlSlash16,
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWlSlash16(e.target.checked),
+                      }),
+                      '确认 /16 宽网段',
+                    )
+                  : null,
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void addAllowlist() }, '添加白名单'),
               ),
               wsSec.allowlist.length > 0
@@ -583,7 +609,7 @@ export function createSettingsSection(kit: ClientKit) {
                       h(
                         'div',
                         { key: entry.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 } },
-                        h('span', null, `[${entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`),
+                        h('span', null, `[${ALLOWLIST_KIND_LABEL[entry.kind] ?? entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`),
                         h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeAllowlist(entry.id) }, '移除'),
                       ),
                     ),

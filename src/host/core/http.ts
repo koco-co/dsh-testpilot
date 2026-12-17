@@ -73,10 +73,20 @@ export function nextVersion(existing: { version?: number } | null | undefined): 
 }
 
 export const GLOBAL_SECURITY_LIMITS_KEY = 'global-security-limits'
-export const workspaceSecurityKey = (projectId: string): string => `security:${projectId}`
+export const safeStorageKeyPart = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, '_')
+export const workspaceSecurityKey = (projectId: string): string => `security-${safeStorageKeyPart(projectId)}`
+export const appProfileKeyPrefix = (projectId: string): string => `app_profile-${safeStorageKeyPart(projectId)}-`
+
+/** 兼容读取 settings 表的 `{ key, value }` 包装行与历史未包装对象。 */
+export function unwrapSettingValue<T>(raw: unknown): T | undefined {
+  if (raw && typeof raw === 'object' && typeof (raw as { key?: unknown }).key === 'string' && 'value' in raw) {
+    return (raw as { value?: T }).value
+  }
+  return raw as T | undefined
+}
 
 export async function getGlobalSecurityLimits(rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } }): Promise<GlobalSecurityLimits> {
-  const saved = await rawDomain.table<unknown>('settings').get(GLOBAL_SECURITY_LIMITS_KEY)
+  const saved = unwrapSettingValue<unknown>(await rawDomain.table<unknown>('settings').get(GLOBAL_SECURITY_LIMITS_KEY))
   const parsed = globalSecurityLimitsSchema.safeParse(saved ?? {})
   return parsed.success ? parsed.data : globalSecurityLimitsSchema.parse({})
 }
@@ -86,7 +96,7 @@ export async function saveGlobalSecurityLimits(
   limits: GlobalSecurityLimits,
 ): Promise<GlobalSecurityLimits> {
   const valid = globalSecurityLimitsSchema.parse(limits)
-  await rawDomain.table('settings').put(GLOBAL_SECURITY_LIMITS_KEY, valid)
+  await rawDomain.table('settings').put(GLOBAL_SECURITY_LIMITS_KEY, { key: GLOBAL_SECURITY_LIMITS_KEY, value: valid })
   return valid
 }
 
@@ -94,7 +104,7 @@ export async function getWorkspaceSecurityConfig(
   rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
   projectId: string,
 ): Promise<WorkspaceSecurityConfig> {
-  const saved = await rawDomain.table<unknown>('settings').get(workspaceSecurityKey(projectId))
+  const saved = unwrapSettingValue<unknown>(await rawDomain.table<unknown>('settings').get(workspaceSecurityKey(projectId)))
   const parsed = workspaceSecurityConfigSchema.safeParse(saved ?? {})
   return parsed.success ? parsed.data : workspaceSecurityConfigSchema.parse({})
 }
@@ -105,7 +115,8 @@ export async function saveWorkspaceSecurityConfig(
   config: WorkspaceSecurityConfig,
 ): Promise<WorkspaceSecurityConfig> {
   const valid = workspaceSecurityConfigSchema.parse(config)
-  await rawDomain.table('settings').put(workspaceSecurityKey(projectId), valid)
+  const key = workspaceSecurityKey(projectId)
+  await rawDomain.table('settings').put(key, { key, value: valid })
   return valid
 }
 

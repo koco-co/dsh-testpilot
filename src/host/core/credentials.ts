@@ -9,7 +9,7 @@
 
 import { createHash } from 'node:crypto'
 import type { AppScript, CredentialRecord, Environment, PerfPlan, PerfScenario, Plan, Scenario, Suite, WebScript } from '../../shared/entities.js'
-import { HttpError, getGlobalSecurityLimits, nowIso } from './http.js'
+import { HttpError, getGlobalSecurityLimits, nowIso, unwrapSettingValue } from './http.js'
 
 type SettingsTableLike = {
   get(key: string): Promise<unknown>
@@ -21,7 +21,7 @@ type DomainLike = {
   table(name: string): SettingsTableLike
 }
 
-export const credentialStorageKey = (id: string): string => `cred:${id}`
+export const credentialStorageKey = (id: string): string => `cred-${id.replace(/[^A-Za-z0-9._-]/g, '_')}`
 
 export function computeBindingHash(payload: unknown): string {
   return createHash('sha256').update(JSON.stringify(payload ?? {})).digest('hex').slice(0, 24)
@@ -55,7 +55,8 @@ export async function issueHardCredential(
     usedAt: null,
     revokedAt: null,
   }
-  await domain.table('settings').put(credentialStorageKey(record.id), record)
+  const key = credentialStorageKey(record.id)
+  await domain.table('settings').put(key, { key, value: record })
   return record
 }
 
@@ -70,7 +71,8 @@ export async function consumeOneTimeCredential(
     throw new HttpError(403, `操作 ${expectedAction} 需要界面签发的确认凭证`, 'L2_CREDENTIAL_REQUIRED')
   }
   const table = domain.table('settings')
-  const raw = (await table.get(credentialStorageKey(credentialId))) as CredentialRecord | undefined
+  const key = credentialStorageKey(credentialId)
+  const raw = unwrapSettingValue<CredentialRecord>(await table.get(key))
   if (!raw || raw.kind !== expectedKind) {
     throw new HttpError(403, `确认凭证 ${credentialId} 无效或类型不匹配`, 'L2_CREDENTIAL_INVALID')
   }
@@ -81,7 +83,7 @@ export async function consumeOneTimeCredential(
     throw new HttpError(403, `确认凭证 ${credentialId} 绑定动作或目标不匹配`, 'L2_CREDENTIAL_MISMATCH')
   }
   const used: CredentialRecord = { ...raw, usedAt: nowIso() }
-  await table.put(credentialStorageKey(credentialId), used)
+  await table.put(key, { key, value: used })
   return used
 }
 
@@ -92,7 +94,7 @@ export async function verifyPlanAuthCredential(
   bindingPayload: unknown,
 ): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
   if (!credentialId) return { ok: false, reason: '缺少计划授权凭证' }
-  const raw = (await domain.table('settings').get(credentialStorageKey(credentialId))) as CredentialRecord | undefined
+  const raw = unwrapSettingValue<CredentialRecord>(await domain.table('settings').get(credentialStorageKey(credentialId)))
   if (!raw || raw.kind !== 'l2_plan_auth') return { ok: false, reason: '计划授权凭证无效' }
   if (raw.revokedAt) return { ok: false, reason: '计划授权凭证已作废' }
   if (raw.expiresAt < nowIso()) return { ok: false, reason: '计划授权凭证已到期，请重新签发' }
@@ -105,9 +107,10 @@ export async function verifyPlanAuthCredential(
 
 export async function revokeCredential(domain: DomainLike, credentialId: string): Promise<void> {
   const table = domain.table('settings')
-  const raw = (await table.get(credentialStorageKey(credentialId))) as CredentialRecord | undefined
+  const key = credentialStorageKey(credentialId)
+  const raw = unwrapSettingValue<CredentialRecord>(await table.get(key))
   if (!raw) throw new HttpError(404, `凭证 ${credentialId} 不存在`)
-  await table.put(credentialStorageKey(credentialId), { ...raw, revokedAt: nowIso() })
+  await table.put(key, { key, value: { ...raw, revokedAt: nowIso() } })
 }
 
 export async function buildPlanBindingPayload(

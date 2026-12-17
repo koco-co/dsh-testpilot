@@ -6,7 +6,7 @@
  * 非回环拒绝）、运行记录、TestPilot 接口工具。运行：node scripts/smoke-host.mjs
  */
 
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -44,6 +44,16 @@ function tableOf(name) {
       return map.entries()
     },
     async put(key, value) {
+      // 模拟真实 DSH storageDomain（per-record 文件布局）对 key 字符集与 settings 表 settingSchema 的强校验，
+      // 避免包含 `:` 或裸对象的写入在真实宿主报 500。
+      if (typeof key !== 'string' || !/^[A-Za-z0-9._-]+$/.test(key)) {
+        throw new Error(`storageDomain key 包含非法字符（仅允许 [A-Za-z0-9._-]）: table=${name}, key=${key}`)
+      }
+      if (name === 'settings') {
+        if (!value || typeof value !== 'object' || typeof value.key !== 'string' || !('value' in value)) {
+          throw new Error(`settings 表写入违反 settingSchema ({ key, value }): key=${key}`)
+        }
+      }
       // #125：模拟真实存储的写延迟。读立即返回、写延后，三个并发请求会读到同一个旧计数，
       // 不串行化编号分配就会拿到重复编号；串行化后每次都读到上一次写入的值。
       if (name === 'projects' && projectWriteDelayMs > 0) {
@@ -334,6 +344,39 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const port = server.address().port
 const base = `http://127.0.0.1:${port}`
 originRef = base
+
+// 若 127.0.0.1:4173 演示靶场未启动，自动拉起并在进程退出时清理，保证 pnpm test 零前置依赖。
+let ownedTargetProc = null
+const isDemoTargetReady = async () => {
+  try {
+    const r = await fetch('http://127.0.0.1:4173/health')
+    return r.ok
+  } catch {
+    return false
+  }
+}
+if (!(await isDemoTargetReady())) {
+  ownedTargetProc = spawn(process.execPath, [new URL('../examples/target/server.mjs', import.meta.url).pathname], {
+    stdio: 'ignore',
+  })
+  const stopOwnedTarget = () => {
+    try {
+      ownedTargetProc?.kill()
+    } catch {
+      /* ignore */
+    }
+  }
+  process.on('exit', stopOwnedTarget)
+  let ready = false
+  for (let i = 0; i < 40; i += 1) {
+    if (await isDemoTargetReady()) {
+      ready = true
+      break
+    }
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  if (!ready) throw new Error('自动拉起演示靶场 examples/target/server.mjs (127.0.0.1:4173) 失败')
+}
 
 // 媒体靶场：回显请求体（校验 multipart / urlencoded）并返回 PNG，用于二进制响应与文件上传冒烟。
 const mediaServer = createServer((req, res) => {
@@ -4232,7 +4275,17 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(badEnv.status === 422 && badEnv.body.code === 'ALLOWLIST_BLOCKED', `#275 未在白名单应返回 ALLOWLIST_BLOCKED：${JSON.stringify(badEnv.body)}`)
 
-  await api(`/tp/api/security/allowlist/${ok24.body.entry.id}`, { method: 'DELETE' })
+  const delOk24 = await api(`/tp/api/security/allowlist/${ok24.body.entry.id}`, { method: 'DELETE' })
+  expect(delOk24.status === 200 && delOk24.body.ok === true, `#275 删除白名单失败：${JSON.stringify(delOk24)}`)
+
+  const redAdd = await api('/tp/api/security/redact-rules', {
+    method: 'POST',
+    body: JSON.stringify({ fieldName: 'id_number', pattern: '\\d{18}' }),
+  })
+  expect(redAdd.status === 201 && redAdd.body.rule?.id, `#275 新增脱敏规则失败：${JSON.stringify(redAdd)}`)
+  const redDel = await api(`/tp/api/security/redact-rules/${redAdd.body.rule.id}`, { method: 'DELETE' })
+  expect(redDel.status === 200 && redDel.body.ok === true, `#275 删除脱敏规则失败：${JSON.stringify(redDel)}`)
+
   console.log('- #275: L3 origin guard, allowlist CIDR/domain rules & AI egress defaults ok')
 }
 
@@ -5567,6 +5620,13 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 }
 
 server.close()
+if (ownedTargetProc) {
+  try {
+    ownedTargetProc.kill()
+  } catch {
+    /* ignore */
+  }
+}
 rmSync(artifactsDir, { recursive: true, force: true })
 expect(disposed === false, 'effect 未执行不应触发 dispose')
 

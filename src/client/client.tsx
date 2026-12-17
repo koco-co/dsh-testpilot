@@ -827,6 +827,7 @@ window.__ModuleLoader__.load({
       buildDefectTriageAiTask,
       getCachedToken: () => cachedToken,
       activeWorkspaceId: () => workspaceSnapshot.activeId,
+      useActiveWorkspaceId: () => useHostWorkspaces().activeId,
       getSharedSettingsSnap: () => sharedSettingsSnap,
       publishSharedSettings,
       settingsListeners,

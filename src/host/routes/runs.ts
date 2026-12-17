@@ -26,7 +26,7 @@ import {
   TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, assertHumanUiOrigin, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefix, assertHumanUiOrigin, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
 import { verifyPlanBinding } from "../core/credentials.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
@@ -1126,10 +1126,10 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(403, 'L2 安全红线：APP 生产环境（prod）永久禁止定时执行计划', 'APP_PROD_SCHEDULE_FORBIDDEN')
       }
     }
-    const profileKeyPrefix = `app_profile:${activeProjectId}:`
+    const profileKeyPrefix = appProfileKeyPrefix(activeProjectId)
     const trimmedProfileId = typeof appProfileId === 'string' ? appProfileId.trim() : ''
     if (trimmedProfileId) {
-      const profile = (await domain.table<AppProfile>('settings').get(`${profileKeyPrefix}${trimmedProfileId}`)) ?? null
+      const profile = unwrapSettingValue<AppProfile>(await domain.table<unknown>('settings').get(`${profileKeyPrefix}${trimmedProfileId}`)) ?? null
       if (!profile || profile.projectId !== activeProjectId) {
         throw new HttpError(404, `APP 被测应用档案不存在：${trimmedProfileId}`)
       }
@@ -1142,7 +1142,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       }
       return
     }
-    for await (const [k, v] of domain.table<AppProfile>('settings').entries()) {
+    for await (const [k, row] of domain.table<unknown>('settings').entries()) {
+      const v = unwrapSettingValue<AppProfile>(row)
       if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId && v.envTag === 'prod') {
         throw new HttpError(403, `L2 安全红线：工作区存在 APP 生产环境档案「${v.name}」，APP 生产环境永久禁止定时执行计划`, 'APP_PROD_SCHEDULE_FORBIDDEN')
       }

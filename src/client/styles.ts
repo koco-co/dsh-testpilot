@@ -937,8 +937,10 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-sql-tree-col { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: var(--tp-radius-sm); border: 0; background: transparent; cursor: pointer; font-size: var(--tp-fs-sm); text-align: left; width: 100%; color: var(--tp-text-secondary); font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); }
 .tp-sql-tree-col:hover { background: var(--tp-fill-hover); color: var(--tp-text-primary); }
 .tp-sql-main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.tp-device-preview-card { display: flex; gap: 14px; align-items: flex-start; }
+.tp-device-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.tp-device-preview-card { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
 .tp-device-preview-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.tp-device-preview-info strong, .tp-device-preview-info .tp-mono { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
 .tp-phone-bezel { display: flex; flex-direction: column; align-items: center; background: var(--tp-text-secondary); border: 1px solid rgba(255,255,255,.12); box-shadow: inset 0 0 0 .5px var(--tp-border-3); box-sizing: border-box; }
 .tp-phone-bezel.is-compact { width: 132px; flex: 0 0 132px; border-radius: var(--tp-radius-lg); padding: 7px 5px 6px; }
 .tp-phone-bezel.is-workbench { width: 100%; max-width: 360px; margin: 0 auto; border-radius: var(--tp-radius-lg); padding: 12px 8px 10px; }

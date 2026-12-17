@@ -201,7 +201,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             detect.error ? h('p', { className: 'tp-error', style: { padding: '0 16px' } }, detect.error) : null,
             detected.length === 0
               ? null
-              : h('div', { className: 'tp-grid', style: { padding: '12px 16px' } }, detected.map((device) => h('div', { key: device.serial, className: 'tp-card tp-device-preview-card' },
+              : h('div', { className: 'tp-device-grid', style: { padding: '12px 16px' } }, detected.map((device) => h('div', { key: device.serial, className: 'tp-card tp-device-preview-card' },
                   h(AndroidDeviceLivePreview, {
                     serial: device.serial,
                     online: device.state === 'device',
@@ -239,7 +239,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
             ? h(Empty, { text: '还没有登记设备。点「检查执行环境」检测 adb，或手动「登记设备」。' })
-            : h('div', { className: 'tp-grid', style: { padding: '12px 16px' } }, items.map((item) => h('div', { key: item.id, className: 'tp-card tp-device-preview-card' },
+            : h('div', { className: 'tp-device-grid', style: { padding: '12px 16px' } }, items.map((item) => h('div', { key: item.id, className: 'tp-card tp-device-preview-card' },
                 h(AndroidDeviceLivePreview, {
                   serial: item.platform === 'android' ? (item.serial || null) : null,
                   online: item.platform === 'android' && item.status === 'online' && Boolean(item.serial),
@@ -275,7 +275,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             'div',
             { className: 'tp-panel' },
             h('div', { className: 'tp-panel-head' }, h('h3', null, '运行中的模拟器'), h('span', { className: 'tp-hint' }, sessionItems.length + ' 台（平台内嵌显示）')),
-            h('div', { className: 'tp-grid', style: { padding: '12px 16px' } }, sessionItems.map((session) => h('div', { key: 'session:' + session.name, className: 'tp-card tp-device-preview-card' },
+            h('div', { className: 'tp-device-grid', style: { padding: '12px 16px' } }, sessionItems.map((session) => h('div', { key: 'session:' + session.name, className: 'tp-card tp-device-preview-card' },
               h(AndroidDeviceLivePreview, {
                 serial: session.serial,
                 online: session.state === 'online' && Boolean(session.serial),
