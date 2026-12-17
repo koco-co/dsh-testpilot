@@ -379,6 +379,8 @@ export function createPerfRecordsOverviewSection(
               h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 瓶颈诊断'),
             ),
           },
+            deleteError ? h(ErrorBanner, { error: deleteError }) : null,
+            deleteMessage ? h('div', { className: 'tp-alert-bar', role: 'status', style: { marginBottom: 12 } }, deleteMessage) : null,
             opened.perf
               ? h(PerfResultPanel, { result: opened.perf as PerfResultData, runId: opened.id })
               : h(Empty, { text: '这条运行没有压测数据（可能执行失败或运行记录来自旧版本）。' }),

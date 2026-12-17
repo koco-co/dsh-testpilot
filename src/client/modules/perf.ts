@@ -203,6 +203,31 @@ export function createPerfModule(kit: ClientKit) {
                 hint: 'Prometheus 采集面板数',
               }),
             ),
+            result.monitorSnapshot.degradeReason
+              ? h('div', { className: 'tp-hint' }, `降级说明：${result.monitorSnapshot.degradeReason}`)
+              : null,
+            result.monitorSnapshot.panels && result.monitorSnapshot.panels.length > 0
+              ? h(
+                  'table',
+                  { className: 'tp-table' },
+                  h('thead', null, h('tr', null, h('th', null, 'Prometheus 面板'), h('th', null, 'PromQL'), h('th', null, '均值'), h('th', null, '峰值'), h('th', null, '末值'))),
+                  h(
+                    'tbody',
+                    null,
+                    result.monitorSnapshot.panels.map((p, idx) =>
+                      h(
+                        'tr',
+                        { key: idx },
+                        h('td', null, p.title),
+                        h('td', { className: 'tp-mono tp-hint' }, p.expr),
+                        h('td', { className: 'tp-mono' }, `${p.avg}${p.unit ? ' ' + p.unit : ''}`),
+                        h('td', { className: 'tp-mono' }, `${p.max}${p.unit ? ' ' + p.unit : ''}`),
+                        h('td', { className: 'tp-mono' }, `${p.last}${p.unit ? ' ' + p.unit : ''}`),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           )
         : null,
       Object.keys(errorsMap).length > 0

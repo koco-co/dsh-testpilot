@@ -57,7 +57,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   } = rc.tables
   const {
     credentialName, describeEnvironment, resolveEnvironment, formatLlmFailure, generateCasesForInterface, generateCasesForScenario,
-    scenarioWithFixture, executeScenarioAndRecord, runInterfaceAttempt, writeAudit,
+    scenarioWithFixture, createDbAssertRunner, executeScenarioAndRecord, runInterfaceAttempt, writeAudit,
     resolveArtifactPaths, recordGenerated,
   } = rc.services
 
@@ -1081,7 +1081,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const input = scenarioExecuteRequest.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const isTrial = scenario.status === 'draft' || rawBody?.trialRun === true
-    if (rawBody?.trialRun === true && scenario.status === 'draft') {
+    if (scenario.status === 'draft') {
       await consumeOneTimeCredential(
         domain,
         typeof rawBody.credentialId === 'string' ? rawBody.credentialId : null,
@@ -1141,8 +1141,39 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             childRunIds.push(executed.run.id)
             if (patchedRun.status === 'passed') passed += 1
             else failed += 1
-          } catch {
+          } catch (err) {
             failed += 1
+            const errAt = nowIso()
+            const errRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run').catch(() => `RUN-ERR-${Date.now()}-${index}`)
+            const errRun: Run = {
+              id: errRunId,
+              projectId: activeProjectId,
+              kind: 'scenario',
+              artifactsDir: artifactsRoot(),
+              interfaceId: null,
+              environmentId: env.id,
+              parentBatchId: batchId,
+              dataRow: { name: row.name ?? `第 ${index + 1} 行`, index: index + 1 },
+              request: { method: 'GET', url: `scenario://${scenario.id}`, headers: {}, body: null },
+              ...(isTrial ? { isTrialRun: true } : {}),
+              response: null,
+              assertions: [],
+              extracted: {},
+              steps: [],
+              artifacts: [],
+              defectId: null,
+              analysis: null,
+              status: 'error',
+              error: redactText(humanizeHostError(err, { fallback: '数据驱动单行执行异常' }), envSecrets),
+              startedAt: errAt,
+              finishedAt: errAt,
+              createdAt: errAt,
+              updatedAt: errAt,
+              createdBy: 'human',
+            }
+            await runs.put(errRunId, errRun).catch(() => undefined)
+            childRunIds.push(errRunId)
+            if (!isTrial) await recomputeCasesForRun(rc.tableOf, errRun).catch(() => undefined)
           }
         }
         const finishedAt = nowIso()
@@ -1204,7 +1235,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
           const runningRun: Run = { ...stub, status: 'running', heartbeatAt: startedAt, workerId: RUN_WORKER_ID, startedAt, updatedAt: startedAt }
           await putRunIfNotTerminal(runs, runningRun)
           emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
-          const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, activeProjectId)
+          const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, activeProjectId, env)
           const prefixCount = effective.steps.length - scenario.steps.length
           const adjustedStopAfter =
             typeof input.data.stopAfterStep === 'number' ? input.data.stopAfterStep + prefixCount : undefined
@@ -1217,6 +1248,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
               timeoutMs: input.data.timeoutMs,
               teardownSteps,
               stopAfterStep: adjustedStopAfter,
+              runDbAssert: createDbAssertRunner(activeProjectId),
               onStep: (step, totalSteps) => {
                 const safeStep = redactRunSteps([step], envSecrets)[0] ?? step
                 emitRunEvent(runId, { type: 'step', runId, step: safeStep, totalSteps, at: nowIso() })
@@ -1238,6 +1270,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             updatedAt: finishedAt,
           }
           const persisted = await putRunIfNotTerminal(runs, finalRun)
+          if (!isTrial) await recomputeCasesForRun(rc.tableOf, persisted).catch(() => undefined)
           await writeRunLog(scenarioArtifactRoot, runId, persisted).catch(() => undefined)
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
@@ -1255,6 +1288,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             updatedAt: finishedAt,
           }
           const persisted = await putRunIfNotTerminal(runs, failedRun)
+          if (!isTrial) await recomputeCasesForRun(rc.tableOf, persisted).catch(() => undefined)
           await writeRunLog(scenarioArtifactRoot, runId, persisted).catch(() => undefined)
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } finally {
@@ -1274,12 +1308,19 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
           timeoutMs: input.data.timeoutMs,
           dataRow: { name: row.name ?? `第 ${index + 1} 行`, index: index + 1 },
         }, activeProjectId)
+        let rowRun = executed.run
+        if (isTrial && !rowRun.isTrialRun) {
+          rowRun = { ...rowRun, isTrialRun: true }
+          await runs.put(rowRun.id, rowRun)
+        } else if (!isTrial) {
+          await recomputeCasesForRun(rc.tableOf, rowRun)
+        }
         rows.push({
           index: index + 1,
-          name: executed.run.dataRow?.name ?? `第 ${index + 1} 行`,
-          runId: executed.run.id,
-          status: executed.run.status,
-          error: executed.run.error,
+          name: rowRun.dataRow?.name ?? `第 ${index + 1} 行`,
+          runId: rowRun.id,
+          status: rowRun.status,
+          error: rowRun.error,
         })
       }
       const passed = rows.filter((row) => row.status === 'passed').length

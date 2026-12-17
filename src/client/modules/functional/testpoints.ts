@@ -79,7 +79,14 @@ export function createTestpointsSection(kit: ClientKit) {
     const confirmNoUpdate = async (id: string): Promise<void> => {
       setError(null)
       try {
-        await call(`/tp/api/testpoints/${encodeURIComponent(id)}/confirm-no-update`, { method: 'POST' })
+        const cred = (await call('/tp/api/credentials/issue', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'l2_onetime', action: 'testpoint_confirm_no_update', targetId: id }),
+        })) as { credential?: { id: string } }
+        await call(`/tp/api/testpoints/${encodeURIComponent(id)}/confirm-no-update`, {
+          method: 'POST',
+          body: JSON.stringify({ credentialId: cred.credential?.id }),
+        })
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))

@@ -839,6 +839,7 @@ expect(
   scenario.body.item.steps.length === 5 && scenario.body.item.steps[0].nodeId === 'N1',
   `节点流步骤规范化错误：${JSON.stringify(scenario.body.item.steps)}`,
 )
+await api('/tp/api/scenarios/SCN-001', { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const scenarioRun = await api('/tp/api/scenarios/SCN-001/execute', {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
@@ -951,6 +952,7 @@ const slowScenario = await api('/tp/api/scenarios', {
 })
 expect(slowScenario.status === 200 && /^SCN-\d{3,}$/.test(slowScenario.body.item.id), `可取消节点流创建失败：${JSON.stringify(slowScenario.body)}`)
 const slowScenarioId = slowScenario.body.item.id
+await api(`/tp/api/scenarios/${slowScenarioId}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const cancelTarget = await api(`/tp/api/scenarios/${slowScenarioId}/execute?async=1`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
@@ -1475,6 +1477,7 @@ const bodyScenario = await api('/tp/api/scenarios', {
   method: 'POST',
   body: JSON.stringify({ name: '登录请求体节点流', steps: [{ kind: 'request', interfaceId: 'API-007', name: '登录' }] }),
 })
+await api(`/tp/api/scenarios/${bodyScenario.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const bodyScenarioRun = await api(`/tp/api/scenarios/${bodyScenario.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-002' }),
@@ -1503,6 +1506,7 @@ expect(
   overrideScenario.body.item.steps[0].body === stepBodyOverride,
   `节点流步骤请求体未保存：${JSON.stringify(overrideScenario.body.item)}`,
 )
+await api(`/tp/api/scenarios/${overrideScenario.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const overrideScenarioRun = await api(`/tp/api/scenarios/${overrideScenario.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-002' }),
@@ -1521,6 +1525,7 @@ const congestionScenario = await api('/tp/api/scenarios', {
   body: JSON.stringify({ name: '并发占位', steps: [{ nodeId: 'N1', name: '等待', waitMs: 1500, kind: 'wait' }] }),
 })
 expect(congestionScenario.status === 200, `并发场景创建失败：${JSON.stringify(congestionScenario.body)}`)
+await api(`/tp/api/scenarios/${congestionScenario.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const congestionRuns = []
 for (let index = 0; index < 4; index += 1) {
   congestionRuns.push(
@@ -1579,6 +1584,7 @@ const fixtureScenario = await api('/tp/api/scenarios', {
   }),
 })
 expect(fixtureScenario.status === 200 && fixtureScenario.body.item.fixtureId === fixture.body.item.id, `绑定夹具失败：${JSON.stringify(fixtureScenario.body)}`)
+await api(`/tp/api/scenarios/${fixtureScenario.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const fixtureRun = await api(`/tp/api/scenarios/${fixtureScenario.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: 'ENV-001' }),
@@ -3802,6 +3808,7 @@ const retryScn = await api('/tp/api/scenarios', {
     ],
   }),
 })
+await api(`/tp/api/scenarios/${retryScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const retryRun = await api(`/tp/api/scenarios/${retryScn.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
@@ -3826,6 +3833,7 @@ const noRetry400Scn = await api('/tp/api/scenarios', {
     ],
   }),
 })
+await api(`/tp/api/scenarios/${noRetry400Scn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const noRetry400Run = await api(`/tp/api/scenarios/${noRetry400Scn.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
@@ -3845,6 +3853,7 @@ const timeoutScn = await api('/tp/api/scenarios', {
     ],
   }),
 })
+await api(`/tp/api/scenarios/${timeoutScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const timeoutRun = await api(`/tp/api/scenarios/${timeoutScn.body.item.id}/execute`, {
   method: 'POST',
   body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
@@ -4495,15 +4504,28 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(dedup.status === 200 && dedup.body.recommendation === 'merge_existing', `#286 相似防重应命中未关闭缺陷：${JSON.stringify(dedup.body)}`)
 
+  // 关联一个真实必然失败的节点流，验证复测真实重跑失败后自动重开缺陷
+  const failScn286 = await api('/tp/api/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '复测失败场景286',
+      steps: [{ kind: 'request', interfaceId: 'API-005', name: '故意失败断言', assertions: [{ type: 'status', expected: 599 }] }],
+    }),
+  })
+  await api(`/tp/api/scenarios/${failScn286.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+  const failRun286 = await api(`/tp/api/scenarios/${failScn286.body.item.id}/execute`, {
+    method: 'POST',
+    body: JSON.stringify({ environmentId: 'ENV-001' }),
+  })
   const dRetest = await api('/tp/api/defects', {
     method: 'POST',
-    body: JSON.stringify({ title: '复测重开缺陷286', status: 'resolved' }),
+    body: JSON.stringify({ title: '复测重开缺陷286', status: 'resolved', runId: failRun286.body.run.id }),
   })
   const retestFail = await api(`/tp/api/defects/${dRetest.body.item.id}/retest`, {
     method: 'POST',
-    body: JSON.stringify({ simulatedOutcome: 'failed' }),
+    body: JSON.stringify({}),
   })
-  expect(retestFail.status === 200 && retestFail.body.item.status === 'open', '#286 复测失败应自动重开置待处理')
+  expect(retestFail.status === 200 && retestFail.body.outcome === 'failed' && retestFail.body.item.status === 'open', `#286 复测失败应自动重开置待处理：${JSON.stringify(retestFail.body)}`)
 
   const exp286 = await api('/tp/api/experiences', {
     method: 'POST',
@@ -4873,10 +4895,34 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
       `待更新规则/测试点应阻断 AI 预评审：${JSON.stringify(blockedPreReview.body)}`,
     )
 
+    // 无 L2 凭证清除待更新应被拦截；AI PATCH 不得自动清除 pendingUpdate
+    const clearRuleNoCred = await api(`/tp/api/business-rules/${p1Rule.body.item.id}/confirm-no-update`, { method: 'POST', body: JSON.stringify({}) })
+    expect(clearRuleNoCred.status === 403, `无凭证清除规则待更新应 403：${JSON.stringify(clearRuleNoCred.body)}`)
+    const aiPatchRule = await api(`/tp/api/business-rules/${p1Rule.body.item.id}`, {
+      method: 'PATCH',
+      headers: { 'x-tp-actor': 'ai' },
+      body: JSON.stringify({ title: 'AI尝试编辑清除待更新' }),
+    })
+    expect(aiPatchRule.status === 200 && aiPatchRule.body.item.pendingUpdate === true, `AI PATCH 不得自动清除 pendingUpdate：${JSON.stringify(aiPatchRule.body)}`)
+
     // L2 清除规则与测试点待更新标记 -> 放行新建用例与提交评审
-    const clearRule = await api(`/tp/api/business-rules/${p1Rule.body.item.id}/confirm-no-update`, { method: 'POST' })
+    const credRuleClear = await api('/tp/api/credentials/issue', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'l2_onetime', action: 'rule_confirm_no_update', targetId: p1Rule.body.item.id }),
+    })
+    const clearRule = await api(`/tp/api/business-rules/${p1Rule.body.item.id}/confirm-no-update`, {
+      method: 'POST',
+      body: JSON.stringify({ credentialId: credRuleClear.body.credential.id }),
+    })
     expect(clearRule.status === 200 && clearRule.body.item.pendingUpdate === false, `清除规则待更新失败：${JSON.stringify(clearRule.body)}`)
-    const clearTp = await api(`/tp/api/testpoints/${p1Tp.body.item.id}/confirm-no-update`, { method: 'POST' })
+    const credTpClear = await api('/tp/api/credentials/issue', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'l2_onetime', action: 'testpoint_confirm_no_update', targetId: p1Tp.body.item.id }),
+    })
+    const clearTp = await api(`/tp/api/testpoints/${p1Tp.body.item.id}/confirm-no-update`, {
+      method: 'POST',
+      body: JSON.stringify({ credentialId: credTpClear.body.credential.id }),
+    })
     expect(clearTp.status === 200 && clearTp.body.item.pendingUpdate === false, `清除测试点待更新失败：${JSON.stringify(clearTp.body)}`)
     const unblockedCase = await api('/tp/api/cases', {
       method: 'POST',
@@ -5154,6 +5200,7 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
           steps: [{ name: '携带登录态请求', kind: 'request', interfaceId: echoApi.body.item.id, headers: { Authorization: 'Bearer {{loginTok}}' } }],
         }),
       })
+      await api(`/tp/api/scenarios/${loginScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
       const loginRun = await api(`/tp/api/scenarios/${loginScn.body.item.id}/execute`, {
         method: 'POST',
         body: JSON.stringify({ environmentId: loginEnv.body.item.id }),
@@ -5177,6 +5224,7 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
           ],
         }),
       })
+      await api(`/tp/api/scenarios/${engineScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
       const engineRun = await api(`/tp/api/scenarios/${engineScn.body.item.id}/execute`, {
         method: 'POST',
         body: JSON.stringify({ environmentId: bearerEnv.body.item.id, variables: { mode: 'skip' } }),
@@ -5188,6 +5236,17 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
           loopHits === 3 &&
           engineRun.body.run?.extracted?.__dbRowCount === '2',
         `流程引擎 condition/loop/db_assert 验证失败：skipHits=${skipHits} loopHits=${loopHits} body=${JSON.stringify(engineRun.body)}`,
+      )
+      // 4b) 异步单场景分支同样支持 env 登录夹具 + db_assert
+      const engineAsyncStart = await api(`/tp/api/scenarios/${engineScn.body.item.id}/execute?async=1`, {
+        method: 'POST',
+        body: JSON.stringify({ environmentId: bearerEnv.body.item.id, variables: { mode: 'skip' } }),
+      })
+      expect(engineAsyncStart.status === 202 && engineAsyncStart.body.run?.id, `异步流程引擎启动失败：${JSON.stringify(engineAsyncStart.body)}`)
+      const engineAsyncDone = await pollRun(engineAsyncStart.body.run.id)
+      expect(
+        engineAsyncDone.status === 'passed' && engineAsyncDone.extracted?.__dbRowCount === '2',
+        `异步单场景 db_assert 未生效：${JSON.stringify(engineAsyncDone)}`,
       )
 
       // 5) 数据驱动后台异步执行（?async=1 + dataRows -> 202 + 父子 BatchRun）
@@ -5233,10 +5292,15 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
   /* ---------------- P1-4 / P1-5 / Android 控件树真实 XML 解析专项验收 ---------------- */
   {
-    // 1. P1-4: 缺陷防重与已解决一键复测 + 变更回归计划与合并 L2 确认
+    // 1. P1-4: 缺陷防重（仅 scriptId 相同不误合并）与已解决真实重跑一键复测 + 脚本已删 409 + 变更回归计划与合并 L2 确认
     const bugA = await api('/tp/api/defects', {
       method: 'POST',
-      body: JSON.stringify({ title: 'P1-4 登录按钮无响应', severity: 'critical', status: 'open' }),
+      body: JSON.stringify({
+        title: 'P1-4 登录按钮无响应',
+        severity: 'critical',
+        status: 'open',
+        webScriptId: 'WEB-001',
+      }),
     })
     expect(bugA.status === 201 && bugA.body.item?.id, `创建缺陷 A 失败：${JSON.stringify(bugA.body)}`)
     const dedupRes = await api('/tp/api/defects/dedup-check', {
@@ -5249,11 +5313,29 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
         (dedupRes.body.matchedOpen ?? []).some((d) => d.id === bugA.body.item.id),
       `相似缺陷防重未命中：${JSON.stringify(dedupRes.body)}`,
     )
-    await api(`/tp/api/defects/${bugA.body.item.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'resolved' }),
+    const dedupDifferent = await api('/tp/api/defects/dedup-check', {
+      method: 'POST',
+      body: JSON.stringify({ title: '完全不相关的支付超时问题', webScriptId: 'WEB-001' }),
     })
-    const retestRes = await api(`/tp/api/defects/${bugA.body.item.id}/retest`, {
+    expect(
+      dedupDifferent.status === 200 &&
+        !(dedupDifferent.body.matchedOpen ?? []).some((d) => d.id === bugA.body.item.id),
+      `仅 webScriptId 相同不应误合并不同缺陷：${JSON.stringify(dedupDifferent.body)}`,
+    )
+    // 无关联脚本的缺陷复测应返回 409
+    const bugNoScript = await api('/tp/api/defects', {
+      method: 'POST',
+      body: JSON.stringify({ title: '无脚本缺陷409测试', status: 'resolved' }),
+    })
+    const retest409 = await api(`/tp/api/defects/${bugNoScript.body.item.id}/retest`, { method: 'POST', body: JSON.stringify({}) })
+    expect(retest409.status === 409, `无关联脚本复测应返回 409：${JSON.stringify(retest409.body)}`)
+
+    // 关联真实通过场景的缺陷：修改为不关联 webScriptId（仅 runId -> SCN-001）以验证真实场景重跑通过
+    const bugRealPass = await api('/tp/api/defects', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'P1-4 真实重跑通过测试', status: 'resolved', runId: scenarioRun.body.run.id }),
+    })
+    const retestRes = await api(`/tp/api/defects/${bugRealPass.body.item.id}/retest`, {
       method: 'POST',
       body: JSON.stringify({}),
     })
@@ -5263,7 +5345,24 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
         retestRes.body.outcome === 'passed' &&
         retestRes.body.suggestClose === true &&
         (retestRes.body.item?.retestRunIds ?? []).includes(retestRes.body.retestRunId),
-      `已解决缺陷一键复测失败：${JSON.stringify(retestRes.body)}`,
+      `已解决缺陷真实一键复测失败：${JSON.stringify(retestRes.body)}`,
+    )
+
+    // 验证草稿节点流未传 trialRun 也必须强制 L2 凭证（不可绕过）
+    const draftScnGuard = await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: '草稿防绕过节点流',
+        steps: [{ kind: 'request', interfaceId: 'API-005', name: '健康检查' }],
+      }),
+    })
+    const bypassAttempt = await api(`/tp/api/scenarios/${draftScnGuard.body.item.id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ environmentId: 'ENV-001' }),
+    })
+    expect(
+      bypassAttempt.status === 403 && bypassAttempt.body.code === 'L2_CREDENTIAL_REQUIRED',
+      `草稿节点流不传 trialRun 也应被 L2 拦截：${JSON.stringify(bypassAttempt.body)}`,
     )
 
     const regPlan = await api('/tp/api/source/regression-plan', {
@@ -5312,11 +5411,108 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
     expect(
       perfExec.status === 200 &&
         perfExec.body.run?.perf?.linkedScenarioId === 'SCN-001' &&
-        perfExec.body.run?.perf?.monitorSnapshot?.source === 'host' &&
+        (perfExec.body.run?.perf?.monitorSnapshot?.source === 'host' || perfExec.body.run?.perf?.monitorSnapshot?.source === 'hybrid') &&
         typeof perfExec.body.run?.perf?.monitorSnapshot?.capturedAt === 'string' &&
         typeof perfExec.body.run?.perf?.monitorSnapshot?.rssMb === 'number',
       `P1-5 压测运行未固化监控快照或链路标识：${JSON.stringify(perfExec.body.run?.perf)}`,
     )
+
+    // 2b. 有限步接口链路真实多步执行（step1 提取 token -> step2 携带校验）+ Mock Prometheus hybrid 快照
+    let chainStep2Hits = 0
+    let promQueries = 0
+    const chainPromServer = createServer((req, res) => {
+      const u = new URL(req.url ?? '/', 'http://127.0.0.1')
+      if (u.pathname === '/chain/login') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ token: 'chain-tok-99' }))
+        return
+      }
+      if (u.pathname === '/chain/profile') {
+        if (req.headers['x-chain-token'] === 'chain-tok-99') {
+          chainStep2Hits += 1
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ ok: true }))
+        } else {
+          res.writeHead(401, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ ok: false }))
+        }
+        return
+      }
+      if (u.pathname === '/api/v1/query_range') {
+        promQueries += 1
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({
+          status: 'success',
+          data: {
+            resultType: 'matrix',
+            result: [{ metric: { job: 'demo' }, values: [[1700000000, '42.5'], [1700000015, '55.0']] }],
+          },
+        }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise((resolve) => chainPromServer.listen(0, '127.0.0.1', resolve))
+    const cpPort = chainPromServer.address().port
+    try {
+      const cpEnv = await api('/tp/api/environments', {
+        method: 'POST',
+        body: JSON.stringify({ name: '链路压测环境', baseUrl: `http://127.0.0.1:${cpPort}`, scope: 'api' }),
+      })
+      const apiStep1 = await api('/tp/api/interfaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: '链路登录', method: 'GET', path: '/chain/login' }),
+      })
+      const apiStep2 = await api('/tp/api/interfaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: '链路详情', method: 'GET', path: '/chain/profile' }),
+      })
+      const chainScn = await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: '两步链路压测场景',
+          steps: [
+            { kind: 'request', interfaceId: apiStep1.body.item.id, name: '取令牌', extracts: [{ name: 'tk', from: 'jsonpath', expr: '$.token' }] },
+            { kind: 'request', interfaceId: apiStep2.body.item.id, name: '查详情', headers: { 'x-chain-token': '{{tk}}' } },
+          ],
+        }),
+      })
+      await api(`/tp/api/scenarios/${chainScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+      const promColl = await api('/tp/api/perf/collectors', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'MockProm', baseUrl: `http://127.0.0.1:${cpPort}` }),
+      })
+      const chainPerf = await api('/tp/api/perf/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: '真实两步链路压测',
+          method: 'GET',
+          url: `http://127.0.0.1:${cpPort}/chain/login`,
+          environmentId: cpEnv.body.item.id,
+          scenarioId: chainScn.body.item.id,
+          vus: 2,
+          durationSec: 1,
+        }),
+      })
+      const chainPerfRun = await api(`/tp/api/perf/scenarios/${chainPerf.body.item.id}/run`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
+      expect(
+        chainPerfRun.status === 200 &&
+          chainStep2Hits > 0 &&
+          chainPerfRun.body.run?.perf?.success > 0 &&
+          chainPerfRun.body.run?.perf?.failed === 0 &&
+          promQueries > 0 &&
+          chainPerfRun.body.run?.perf?.monitorSnapshot?.source === 'hybrid' &&
+          (chainPerfRun.body.run?.perf?.monitorSnapshot?.panels ?? []).length > 0,
+        `有限步链路压测或 Prometheus hybrid 快照验证失败：hits=${chainStep2Hits} prom=${promQueries} perf=${JSON.stringify(chainPerfRun.body.run?.perf)}`,
+      )
+      await api(`/tp/api/perf/collectors/${promColl.body.item.id}`, { method: 'DELETE' })
+    } finally {
+      await new Promise((resolve) => chainPromServer.close(resolve))
+    }
 
     // 3. Android 控件树真实 XML 解析 + /ui-tree 路由回退
     const { parseAndroidUiHierarchyXml } = await import('../dist/host/index.js')

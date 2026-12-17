@@ -40,7 +40,7 @@ import type { AndroidSessionsService } from '../android/sessions.js'
 import type { AndroidStreamService } from '../android/stream.js'
 import type { AndroidToolchainService, AndroidToolchainState } from '../android/toolchain.js'
 import type { executeApi } from '../executor.js'
-import type { executeScenario } from '../scenario.js'
+import type { DbAssertOutcome, DbAssertRequest, executeScenario } from '../scenario.js'
 import type { WebSpawnFn } from '../web.js'
 import type { CredentialFacility, Domain, KvTable, SourceConfig } from './storage.js'
 
@@ -143,7 +143,8 @@ export interface RouteContext {
       input: { count?: number; focus?: string; caseSpecId?: string },
       workspaceId?: string,
     ) => Promise<{ created: TestCase[]; model: string; notes: string | null }>
-    scenarioWithFixture: (scenario: Scenario, workspaceId?: string) => Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }>
+    scenarioWithFixture: (scenario: Scenario, workspaceId?: string, env?: Environment) => Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }>
+    createDbAssertRunner: (workspaceId: string) => (req: DbAssertRequest) => Promise<DbAssertOutcome>
     executeScenarioAndRecord: (
       scenario: Scenario,
       env: Environment,

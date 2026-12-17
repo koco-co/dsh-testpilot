@@ -9,6 +9,15 @@ import { assertUrlAllowed } from './executor.js'
 import { humanizeHostError } from './errors.js'
 import type { PerfResult } from '../shared/entities.js'
 
+export interface PerfChainStep {
+  name: string
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
+  url: string
+  headers: Record<string, string>
+  body: string | null
+  extract?: Array<{ name: string; from: 'header' | 'jsonpath' | 'regex'; expr: string }>
+}
+
 export interface PerfRequest {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
   url: string
@@ -20,6 +29,8 @@ export interface PerfRequest {
   durationSec: number
   /** 数据驱动压测（v1.13）：每行一组 {{变量}}，请求按行轮换。 */
   rows?: Array<Record<string, string>>
+  /** 有限步接口链路压测（P1-5）：存在时按序执行链路内各 HTTP 步骤与变量提取。 */
+  chainSteps?: PerfChainStep[]
 }
 
 /**
@@ -63,31 +74,52 @@ interface SecondBucket {
   sumMs: number
 }
 
+function extractJsonPath(data: unknown, expr: string): unknown {
+  const normalized = expr.replace(/^\$\.?/, '').trim()
+  if (!normalized) return data
+  let cur: unknown = data
+  for (const seg of normalized.split('.')) {
+    if (cur == null || typeof cur !== 'object') return undefined
+    const bracket = /^([^\[]+)\[(\d+)\]$/.exec(seg)
+    if (bracket) {
+      cur = (cur as Record<string, unknown>)[bracket[1]]
+      if (Array.isArray(cur)) cur = cur[Number(bracket[2])]
+      else return undefined
+    } else {
+      cur = (cur as Record<string, unknown>)[seg]
+    }
+  }
+  return cur
+}
+
 export async function runPerf(
   spec: PerfRequest,
   signal?: AbortSignal,
   onProgress?: (partial: Partial<PerfResult>, elapsedMs: number) => void,
 ): Promise<{ perf: PerfResult; canceled?: boolean }> {
   const rows = spec.rows ?? []
+  const chainSteps = spec.chainSteps && spec.chainSteps.length > 0 ? spec.chainSteps : null
   // 每个数据行先做 URL 白名单校验，避免某一行拼出非回环地址后才在 worker 里失败。
   const variants: RequestVariant[] = []
   const missing = new Set<string>()
-  if (rows.length === 0) {
-    variants.push({ target: assertUrlAllowed(spec.url).toString(), headers: spec.headers, body: spec.body ?? null })
-  } else {
-    for (const row of rows) {
-      const headers: Record<string, string> = {}
-      for (const [key, value] of Object.entries(spec.headers)) headers[applyRow(key, row, missing)] = applyRow(value, row, missing)
-      variants.push({
-        target: assertUrlAllowed(applyRow(spec.url, row, missing)).toString(),
-        headers,
-        body: spec.body ? applyRow(spec.body, row, missing) : null,
-      })
+  if (!chainSteps) {
+    if (rows.length === 0) {
+      variants.push({ target: assertUrlAllowed(spec.url).toString(), headers: spec.headers, body: spec.body ?? null })
+    } else {
+      for (const row of rows) {
+        const headers: Record<string, string> = {}
+        for (const [key, value] of Object.entries(spec.headers)) headers[applyRow(key, row, missing)] = applyRow(value, row, missing)
+        variants.push({
+          target: assertUrlAllowed(applyRow(spec.url, row, missing)).toString(),
+          headers,
+          body: spec.body ? applyRow(spec.body, row, missing) : null,
+        })
+      }
     }
-  }
-  // #113：数据行没提供的占位符不能带着 {{x}} 发出去，否则会得到无意义的 404/401 假结果。
-  if (missing.size > 0) {
-    throw new Error(`变量未解析：${[...missing].join('、')}；请在压测数据集的数据行中补充这些字段`)
+    // #113：数据行没提供的占位符不能带着 {{x}} 发出去，否则会得到无意义的 404/401 假结果。
+    if (missing.size > 0) {
+      throw new Error(`变量未解析：${[...missing].join('、')}；请在压测数据集的数据行中补充这些字段`)
+    }
   }
   const started = Date.now()
   // 逐秒分桶必须用同一时钟基准：started 是 epoch 毫秒，performance.now() 是进程内相对时间，混用会得到负秒数。
@@ -139,6 +171,86 @@ export async function runPerf(
     }
     while (!signal?.aborted && Date.now() < deadline && issued < MAX_TOTAL_REQUESTS) {
       issued += 1
+      if (chainSteps) {
+        const begin = performance.now()
+        const vars: Record<string, string> = rows.length > 0 ? { ...(rows[(issued - 1) % rows.length] ?? {}) } : {}
+        let chainOk = true
+        let chainErr = ''
+        for (const step of chainSteps) {
+          if (signal?.aborted) {
+            chainOk = false
+            break
+          }
+          try {
+            const stepUrl = assertUrlAllowed(applyRow(step.url, vars)).toString()
+            const stepHeaders: Record<string, string> = {}
+            for (const [k, v] of Object.entries(step.headers)) {
+              stepHeaders[applyRow(k, vars)] = applyRow(v, vars)
+            }
+            const stepBody = step.body ? applyRow(step.body, vars) : null
+            const timeoutSig = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+            const response = await fetch(stepUrl, {
+              method: step.method,
+              headers: stepHeaders,
+              body: stepBody && step.method !== 'GET' && step.method !== 'HEAD' ? stepBody : undefined,
+              signal: signal ? AbortSignal.any([timeoutSig, signal]) : timeoutSig,
+            })
+            const text = await response.text()
+            if (!response.ok) {
+              chainOk = false
+              chainErr = `${step.name}: HTTP ${response.status}`
+              break
+            }
+            if (step.extract && step.extract.length > 0) {
+              let parsedJson: unknown = undefined
+              let jsonTried = false
+              for (const rule of step.extract) {
+                if (rule.from === 'header') {
+                  const hv = response.headers.get(rule.expr)
+                  if (hv !== null) vars[rule.name] = hv
+                } else if (rule.from === 'regex') {
+                  try {
+                    const m = new RegExp(rule.expr).exec(text)
+                    if (m) vars[rule.name] = m[1] ?? m[0] ?? ''
+                  } catch {
+                    // 忽略非法正则
+                  }
+                } else if (rule.from === 'jsonpath') {
+                  if (!jsonTried) {
+                    jsonTried = true
+                    try {
+                      parsedJson = JSON.parse(text)
+                    } catch {
+                      parsedJson = undefined
+                    }
+                  }
+                  const val = extractJsonPath(parsedJson, rule.expr)
+                  if (val !== undefined && val !== null) vars[rule.name] = typeof val === 'string' ? val : String(val)
+                }
+              }
+            }
+          } catch (error) {
+            if (signal?.aborted) {
+              chainOk = false
+              break
+            }
+            chainOk = false
+            chainErr = `${step.name}: ${humanizeHostError(error, { fallback: '请求失败' })}`
+            break
+          }
+        }
+        if (signal?.aborted) break
+        const elapsedMs = performance.now() - begin
+        latencies.push(elapsedMs)
+        if (chainOk) {
+          success += 1
+        } else {
+          failed += 1
+          recordError(chainErr || '链路执行失败')
+        }
+        recordSample(elapsedMs, chainOk)
+        continue
+      }
       const variant = variants[(issued - 1) % variants.length] as RequestVariant
       const begin = performance.now()
       try {

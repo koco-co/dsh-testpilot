@@ -188,7 +188,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     if (!script) throw new HttpError(404, `Web 脚本不存在：${id}`)
     const body = (await readJson(req)) as Record<string, unknown>
     const isTrial = script.status === 'draft' || body.trialRun === true
-    if (body.trialRun === true && script.status === 'draft') {
+    if (script.status === 'draft') {
       await consumeOneTimeCredential(
         domain,
         typeof body.credentialId === 'string' ? body.credentialId : null,

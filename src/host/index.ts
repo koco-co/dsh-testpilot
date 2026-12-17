@@ -1419,6 +1419,7 @@ export function apply(ctx: {
         generateCasesForInterface,
         generateCasesForScenario,
         scenarioWithFixture,
+        createDbAssertRunner,
         executeScenarioAndRecord,
         runInterfaceAttempt,
         writeAudit,

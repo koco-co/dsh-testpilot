@@ -257,7 +257,14 @@ export function createModulesSection(kit: ClientKit) {
     const confirmNoUpdate = async (id: string): Promise<void> => {
       setError(null)
       try {
-        await call(`/tp/api/business-rules/${encodeURIComponent(id)}/confirm-no-update`, { method: 'POST' })
+        const cred = (await call('/tp/api/credentials/issue', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'l2_onetime', action: 'rule_confirm_no_update', targetId: id }),
+        })) as { credential?: { id: string } }
+        await call(`/tp/api/business-rules/${encodeURIComponent(id)}/confirm-no-update`, {
+          method: 'POST',
+          body: JSON.stringify({ credentialId: cred.credential?.id }),
+        })
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -788,7 +795,14 @@ export function createModulesSection(kit: ClientKit) {
                                     void (async () => {
                                       setError(null)
                                       try {
-                                        await call(`/tp/api/cases/${encodeURIComponent(item.id)}/confirm-no-update`, { method: 'POST' })
+                                        const cred = (await call('/tp/api/credentials/issue', {
+                                          method: 'POST',
+                                          body: JSON.stringify({ kind: 'l2_onetime', action: 'case_confirm_no_update', targetId: item.id }),
+                                        })) as { credential?: { id: string } }
+                                        await call(`/tp/api/cases/${encodeURIComponent(item.id)}/confirm-no-update`, {
+                                          method: 'POST',
+                                          body: JSON.stringify({ credentialId: cred.credential?.id }),
+                                        })
                                         list.reload()
                                       } catch (err) {
                                         setError(toErrorMessage(err))

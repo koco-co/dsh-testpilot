@@ -5,6 +5,7 @@ import { toErrorMessage } from "../../../shared/utils.js"
 export interface PerfMonitorSnapshotData {
   capturedAt: string
   source?: 'host' | 'prometheus' | 'hybrid'
+  degradeReason?: string
   cpuCores?: number
   loadAvg1m?: number | null
   cpuLoadPct?: number | null

@@ -64,6 +64,7 @@ import {
   type WorkspaceSettings,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { consumeOneTimeCredential } from "../core/credentials.js"
 import { computeCaseAggregatedStatus, findPendingUpdateBlocker, propagateCaseSyncStatus, propagateDocUpdate } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -626,6 +627,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(path.slice('/tp/api/business-rules/'.length, -'/confirm-no-update'.length))
     const existing = await businessRules.get(id)
     if (!existing) throw new HttpError(404, `业务规则不存在：${id}`)
+    const body = (await readJson(req).catch(() => ({}))) as { credentialId?: unknown }
+    await consumeOneTimeCredential(
+      domain,
+      typeof body?.credentialId === 'string' ? body.credentialId : null,
+      'l2_onetime',
+      'rule_confirm_no_update',
+      id,
+    )
     const item: BusinessRule = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
     await businessRules.put(id, item)
     await rc.services.writeAudit('rule.confirm_no_update', id, 'L2 确认无需修订，清除业务规则待更新标记')
@@ -641,7 +650,10 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = businessRulePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const clearPending = existing.pendingUpdate && (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.content !== undefined)
+    const clearPending =
+      !isAiOrCliRequest(req) &&
+      existing.pendingUpdate &&
+      (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.content !== undefined)
     const item: BusinessRule = {
       ...existing,
       ...input.data,
@@ -1237,6 +1249,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(path.slice('/tp/api/testpoints/'.length, -'/confirm-no-update'.length))
     const existing = await testpoints.get(id)
     if (!existing) throw new HttpError(404, `测试点不存在：${id}`)
+    const body = (await readJson(req).catch(() => ({}))) as { credentialId?: unknown }
+    await consumeOneTimeCredential(
+      domain,
+      typeof body?.credentialId === 'string' ? body.credentialId : null,
+      'l2_onetime',
+      'testpoint_confirm_no_update',
+      id,
+    )
     const item: TestPoint = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
     await testpoints.put(id, item)
     await rc.services.writeAudit('testpoint.confirm_no_update', id, 'L2 确认无需修订，清除测试点待更新标记')
@@ -1252,7 +1272,10 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testPointPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const clearPending = existing.pendingUpdate && (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.description !== undefined)
+    const clearPending =
+      !isAiOrCliRequest(req) &&
+      existing.pendingUpdate &&
+      (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.description !== undefined)
     const item: TestPoint = {
       ...existing,
       ...input.data,
@@ -1455,6 +1478,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/confirm-no-update'.length))
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const body = (await readJson(req).catch(() => ({}))) as { credentialId?: unknown }
+    await consumeOneTimeCredential(
+      domain,
+      typeof body?.credentialId === 'string' ? body.credentialId : null,
+      'l2_onetime',
+      'case_confirm_no_update',
+      id,
+    )
     const cleared: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
     const agg = await computeCaseAggregatedStatus(tableOf, cleared)
     const item: TestCase = { ...cleared, aggregatedStatus: agg.aggregatedStatus }

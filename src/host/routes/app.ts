@@ -658,7 +658,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
 
       const isTrial = existing.status === 'draft' || body.trialRun === true
-      if (body.trialRun === true && existing.status === 'draft') {
+      if (existing.status === 'draft') {
         await consumeOneTimeCredential(
           store,
           typeof body.credentialId === 'string' ? body.credentialId : null,

@@ -977,6 +977,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       timeoutMs?: unknown
       deviceId?: unknown
       appiumUrl?: unknown
+      appProfileId?: unknown
+      credentialId?: unknown
     }
     const variables =
       body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
@@ -1074,6 +1076,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
           {
             deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
             appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+            appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
+            credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
             variables,
             timeoutMs,
           },
@@ -1433,10 +1437,18 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const sigNorm = (body.similarSignature ?? '').trim().toLowerCase()
     const all = await collect(defects)
     const isMatch = (d: Defect): boolean => {
-      if (sigNorm && (d.similarSignature ?? '').toLowerCase() === sigNorm) return true
-      if (titleNorm && d.title.trim().toLowerCase() === titleNorm) return true
-      if (body.webScriptId && d.webScriptId === body.webScriptId) return true
-      if (body.appScriptId && d.appScriptId === body.appScriptId) return true
+      const dSig = (d.similarSignature ?? '').trim().toLowerCase()
+      const dTitle = d.title.trim().toLowerCase()
+      if (sigNorm && dSig === sigNorm) return true
+      if (titleNorm && dTitle === titleNorm) return true
+      if (body.webScriptId && d.webScriptId === body.webScriptId) {
+        if (sigNorm && dSig && dSig === sigNorm) return true
+        if (titleNorm && dTitle && (dTitle.includes(titleNorm) || titleNorm.includes(dTitle))) return true
+      }
+      if (body.appScriptId && d.appScriptId === body.appScriptId) {
+        if (sigNorm && dSig && dSig === sigNorm) return true
+        if (titleNorm && dTitle && (dTitle.includes(titleNorm) || titleNorm.includes(dTitle))) return true
+      }
       return false
     }
     const matchedOpen = all.filter((d) => ['draft', 'open', 'in_progress', 'resolved'].includes(d.status) && isMatch(d))
@@ -1465,38 +1477,111 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const d = await defects.get(id)
     if (!d) throw new HttpError(404, `缺陷不存在：${id}`)
     if (d.status !== 'resolved') throw new HttpError(422, '仅「已解决」状态的缺陷支持一键复测')
-    const body = (await readJson(req).catch(() => ({}))) as { simulatedOutcome?: 'passed' | 'failed' }
-    const outcome = body?.simulatedOutcome ?? 'passed'
+    const body = (await readJson(req).catch(() => ({}))) as {
+      environmentId?: unknown
+      deviceId?: unknown
+      appiumUrl?: unknown
+      appProfileId?: unknown
+      credentialId?: unknown
+    }
+    const origRun = d.runId ? ((await runs.get(d.runId)) ?? null) : null
+    const envIdArg = typeof body?.environmentId === 'string' && body.environmentId.trim() ? body.environmentId.trim() : ''
+    const resolveEnvId = async (): Promise<string> => {
+      if (envIdArg) return envIdArg
+      if (origRun?.environmentId) return origRun.environmentId
+      const allEnvs = await collect(environments)
+      if (allEnvs.length > 0) return allEnvs[0].id
+      throw new HttpError(422, '复测缺少可用测试环境（environmentId），请先配置测试环境')
+    }
+
+    const webFromRun =
+      origRun?.kind === 'web' ? /^web:\/\/([^/?#]+)/.exec(origRun.request.url)?.[1] ?? null : null
+    const webScriptId = d.webScriptId ?? webFromRun ?? d.linkedWebScripts?.[0] ?? null
+    const appScriptId = d.appScriptId ?? origRun?.app?.scriptId ?? d.linkedAppScripts?.[0] ?? null
+    const scenarioFromRun =
+      origRun?.kind === 'scenario' ? /^scenario:\/\/([^/?#]+)/.exec(origRun.request.url)?.[1] ?? null : null
+    const scenarioId = scenarioFromRun ?? d.linkedScenarios?.[0] ?? null
+    const interfaceId = origRun?.interfaceId ?? null
+
+    let retestRunId = ''
+    let outcome: 'passed' | 'failed' = 'failed'
+
+    if (webScriptId) {
+      const ws = await webscripts.get(webScriptId)
+      if (!ws) throw new HttpError(409, '脚本已删除，复测不可用', 'SCRIPT_DELETED')
+      const envId = await resolveEnvId()
+      const list = await runSuiteWebScriptsShared([webScriptId], envId, undefined, undefined, d.projectId)
+      const first = list[0]
+      if (!first) throw new HttpError(500, 'Web 脚本复测未产生运行记录')
+      retestRunId = first.runId
+      outcome = first.status === 'passed' ? 'passed' : 'failed'
+    } else if (appScriptId) {
+      const appScript = await tableOf<import('../../shared/entities.js').AppScript>('appscripts').get(appScriptId)
+      if (!appScript) throw new HttpError(409, '脚本已删除，复测不可用', 'SCRIPT_DELETED')
+      const syntheticSuite: Suite = {
+        id: 'SUITE-000',
+        projectId: d.projectId,
+        name: `retest-${id}`,
+        description: '',
+        kind: 'app',
+        scenarioIds: [],
+        webScriptIds: [],
+        appScriptIds: [appScriptId],
+        retryCount: 0,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+        createdBy: 'human',
+      }
+      const list = await runAppSuiteScripts(syntheticSuite, {
+        deviceId: (typeof body?.deviceId === 'string' && body.deviceId.trim()) || origRun?.app?.deviceId || undefined,
+        appiumUrl: (typeof body?.appiumUrl === 'string' && body.appiumUrl.trim()) || origRun?.app?.appiumUrl || undefined,
+        appProfileId: typeof body?.appProfileId === 'string' ? body.appProfileId : undefined,
+        credentialId: typeof body?.credentialId === 'string' ? body.credentialId : undefined,
+      })
+      const first = list[0]
+      if (!first) throw new HttpError(500, 'APP 脚本复测未产生运行记录')
+      retestRunId = first.runId
+      outcome = first.status === 'passed' ? 'passed' : 'failed'
+    } else if (scenarioId) {
+      const scn = await scenarios.get(scenarioId)
+      if (!scn) throw new HttpError(409, '脚本已删除，复测不可用', 'SCRIPT_DELETED')
+      const envId = await resolveEnvId()
+      const list = await runSuiteScenariosShared([scenarioId], envId, undefined, undefined, d.projectId)
+      const first = list[0]
+      if (!first) throw new HttpError(500, '接口节点流复测未产生运行记录')
+      retestRunId = first.runId
+      outcome = first.status === 'passed' ? 'passed' : 'failed'
+    } else if (interfaceId) {
+      const iface = await interfaces.get(interfaceId)
+      if (!iface) throw new HttpError(409, '脚本已删除，复测不可用', 'SCRIPT_DELETED')
+      const envId = await resolveEnvId()
+      const baseOrigin = req.headers.host ? `http://${req.headers.host}` : ''
+      if (!baseOrigin) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
+      const response = await fetch(`${baseOrigin}/tp/api/interfaces/${encodeURIComponent(interfaceId)}/run`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-tp-token': token,
+          ...(d.projectId ? { 'x-tp-workspace': d.projectId } : {}),
+        },
+        body: JSON.stringify({ environmentId: envId }),
+      })
+      const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
+      if (!response.ok || !data.run) {
+        throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? '接口复测执行失败')
+      }
+      retestRunId = data.run.id
+      outcome = data.run.status === 'passed' ? 'passed' : 'failed'
+    } else {
+      throw new HttpError(409, '脚本已删除或未关联可执行脚本，复测不可用', 'SCRIPT_DELETED')
+    }
+
     const at = nowIso()
-    const retestRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
-    await runs.put(retestRunId, {
-      id: retestRunId,
-      projectId: d.projectId,
-      kind: 'debug',
-      artifactsDir: artifactsRoot(),
-      interfaceId: null,
-      environmentId: null,
-      dataRow: null,
-      request: { method: 'GET', url: `retest://${id}`, headers: {}, body: null },
-      response: null,
-      assertions: [],
-      extracted: {},
-      steps: [],
-      artifacts: [],
-      defectId: id,
-      analysis: null,
-      status: outcome,
-      error: outcome === 'failed' ? '复测未通过，自动重开缺陷' : null,
-      startedAt: at,
-      finishedAt: at,
-      createdAt: at,
-      updatedAt: at,
-      createdBy: 'human',
-    })
     const nextRetestIds = [...(d.retestRunIds ?? []), retestRunId]
     const nextStatus: Defect['status'] = outcome === 'failed' ? 'open' : 'resolved'
     const updated: Defect = { ...d, status: nextStatus, retestRunIds: nextRetestIds, updatedAt: at }
     await defects.put(id, updated)
+    await writeAudit('defect.retest', id, `run=${retestRunId} outcome=${outcome} nextStatus=${nextStatus}`).catch(() => undefined)
     send(res, 200, {
       ok: true,
       retestRunId,

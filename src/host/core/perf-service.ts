@@ -1,8 +1,9 @@
 /** 性能测试变量注入、请求校验与共享执行服务（#113 / v1.13）。 */
 
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
-import type { Environment, PerfBaseline, PerfDataset, PerfMonitorSnapshot, PerfResult, PerfScenario, Run } from '../../shared/entities.js'
-import { runPerf } from '../perf.js'
+import type { Environment, Interface, PerfBaseline, PerfCollector, PerfDataset, PerfMonitorSnapshot, PerfResult, PerfScenario, Run, Scenario } from '../../shared/entities.js'
+import { assertUrlAllowed } from '../executor.js'
+import { runPerf, type PerfChainStep } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
 import { artifactsRoot, writeRunLog } from '../web.js'
 import { DEFAULT_PROJECT_ID, HttpError, getGlobalSecurityLimits, nowIso } from './http.js'
@@ -97,12 +98,57 @@ export function createPerfService(deps: PerfServiceDeps) {
     }
     const secrets: string[] = []
     let variables: Record<string, string> = {}
+    let envBaseUrl = ''
     if (scenario.environmentId) {
       const stored = (await scoped.table<Environment>('environments').get(scenario.environmentId)) ?? null
       if (!stored) throw new HttpError(404, `压测场景绑定的环境不存在：${scenario.environmentId}`)
       const env = await deps.resolveEnvironment(stored)
+      envBaseUrl = env.baseUrl.replace(/\/+$/, '')
       variables = Object.fromEntries(env.variables.map((item) => [item.key, item.value]))
       for (const item of env.variables) if (item.secret && item.value) secrets.push(item.value)
+    }
+
+    // 有限步接口链路压测：当 scenario.scenarioId 存在时，按序装配关联接口场景中的 HTTP 步骤与变量提取
+    let chainSteps: PerfChainStep[] | undefined
+    if (scenario.scenarioId) {
+      const linked = (await scoped.table<Scenario>('scenarios').get(scenario.scenarioId)) ?? null
+      if (!linked) throw new HttpError(404, `关联接口场景不存在：${scenario.scenarioId}`)
+      if (linked.steps.some((st) => st.kind === 'condition' || st.kind === 'loop')) {
+        throw new HttpError(422, '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排', 'COMPLEX_SCENARIO_BLOCKED')
+      }
+      const ifacesTbl = scoped.table<Interface>('interfaces')
+      const resolvedSteps: PerfChainStep[] = []
+      let fallbackOrigin = envBaseUrl
+      if (!fallbackOrigin) {
+        try {
+          fallbackOrigin = new URL(scenario.url).origin
+        } catch {
+          fallbackOrigin = ''
+        }
+      }
+      for (const st of linked.steps) {
+        if (st.kind !== 'request' || !st.interfaceId) continue
+        const iface = (await ifacesTbl.get(st.interfaceId)) ?? null
+        if (!iface) throw new HttpError(404, `链路步骤引用的接口不存在：${st.interfaceId}`)
+        const rawPath = iface.path.startsWith('http://') || iface.path.startsWith('https://')
+          ? iface.path
+          : `${fallbackOrigin}${iface.path.startsWith('/') ? '' : '/'}${iface.path}`
+        const stepUrl = applyEnvironmentVariables(rawPath, variables)
+        const stepHeaders: Record<string, string> = {}
+        for (const [k, v] of Object.entries(st.headers ?? {})) {
+          stepHeaders[k] = applyEnvironmentVariables(v, variables)
+        }
+        const stepBody = st.body ? applyEnvironmentVariables(st.body, variables) : null
+        resolvedSteps.push({
+          name: st.name || `${iface.method} ${iface.path}`,
+          method: iface.method,
+          url: stepUrl,
+          headers: stepHeaders,
+          body: stepBody,
+          extract: st.extracts ?? [],
+        })
+      }
+      if (resolvedSteps.length > 0) chainSteps = resolvedSteps
     }
     const url = applyEnvironmentVariables(scenario.url, variables)
     const headers: Record<string, string> = {}
@@ -139,6 +185,7 @@ export function createPerfService(deps: PerfServiceDeps) {
           rampUpSec: scenario.rampUpSec ?? 0,
           durationSec: scenario.durationSec,
           rows,
+          ...(chainSteps ? { chainSteps } : {}),
         },
         combinedSignal,
         (partial, elapsedMs) => {
@@ -161,7 +208,8 @@ export function createPerfService(deps: PerfServiceDeps) {
     } catch (error) {
       throw new HttpError(422, error instanceof Error ? error.message : '压测执行失败')
     }
-    const captureHostMonitorSnapshot = (): PerfMonitorSnapshot => {
+    const finishedAt = nowIso()
+    const captureMonitorSnapshot = async (): Promise<PerfMonitorSnapshot> => {
       const cpuCores = Math.max(1, cpus().length)
       const load1m = loadavg()[0] ?? 0
       const totalMem = totalmem()
@@ -169,7 +217,7 @@ export function createPerfService(deps: PerfServiceDeps) {
       const memUsedPct = totalMem > 0 ? Math.round(((totalMem - freeMem) / totalMem) * 1000) / 10 : null
       const cpuLoadPct = Math.round(Math.min(100, (load1m / cpuCores) * 100) * 10) / 10
       const memUsage = process.memoryUsage()
-      return {
+      const hostBase: PerfMonitorSnapshot = {
         capturedAt: nowIso(),
         source: 'host',
         cpuCores,
@@ -179,18 +227,93 @@ export function createPerfService(deps: PerfServiceDeps) {
         rssMb: Math.round((memUsage.rss / (1024 * 1024)) * 10) / 10,
         heapUsedMb: Math.round((memUsage.heapUsed / (1024 * 1024)) * 10) / 10,
       }
+
+      const collectors: PerfCollector[] = []
+      for await (const [, c] of scoped.table<PerfCollector>('perfcollectors').entries()) {
+        collectors.push(c)
+      }
+      if (collectors.length === 0) {
+        return { ...hostBase, degradeReason: '未配置 Prometheus 采集器，已降级为本机宿主快照' }
+      }
+
+      const startSec = Math.max(0, Math.floor(Date.parse(startedAt) / 1000) - 5)
+      const endSec = Math.max(startSec + 5, Math.ceil(Date.parse(finishedAt) / 1000) + 5)
+      const panelsOut: NonNullable<PerfMonitorSnapshot['panels']> = []
+      let lastErr = ''
+
+      for (const collector of collectors.slice(0, 3)) {
+        let base: URL
+        try {
+          base = assertUrlAllowed(collector.baseUrl)
+        } catch (err) {
+          lastErr = err instanceof Error ? err.message : '采集器地址不合法'
+          continue
+        }
+        const raw = base.toString().replace(/\/+$/, '')
+        const endpoint = /\/api\/v1\/query_range$/.test(raw) ? raw : `${raw}/api/v1/query_range`
+        const panelTargets =
+          collector.panels && collector.panels.length > 0
+            ? collector.panels.slice(0, 4).map((p) => ({ title: p.name, expr: p.expr, unit: p.unit }))
+            : [{ title: `${collector.name} (up)`, expr: 'up', unit: '' }]
+        for (const p of panelTargets) {
+          try {
+            const qUrl = new URL(endpoint)
+            qUrl.searchParams.set('query', p.expr)
+            qUrl.searchParams.set('start', String(startSec))
+            qUrl.searchParams.set('end', String(endSec))
+            qUrl.searchParams.set('step', '15')
+            const response = await fetch(qUrl, { signal: AbortSignal.timeout(3_500) })
+            if (!response.ok) {
+              lastErr = `HTTP ${response.status}`
+              continue
+            }
+            const bodyJson = (await response.json()) as {
+              status?: string
+              data?: { result?: Array<{ values?: Array<[unknown, unknown]>; value?: [unknown, unknown] }> }
+            }
+            if (bodyJson?.status !== 'success') {
+              lastErr = 'Prometheus 返回非 success'
+              continue
+            }
+            const vals: number[] = []
+            for (const series of bodyJson.data?.result ?? []) {
+              const pts = Array.isArray(series.values) ? series.values : series.value ? [series.value] : []
+              for (const pt of pts) {
+                const v = Number(pt?.[1])
+                if (Number.isFinite(v)) vals.push(v)
+              }
+            }
+            if (vals.length > 0) {
+              const avg = Math.round((vals.reduce((s, n) => s + n, 0) / vals.length) * 100) / 100
+              const max = Math.round(Math.max(...vals) * 100) / 100
+              const last = Math.round((vals[vals.length - 1] ?? 0) * 100) / 100
+              panelsOut.push({ title: p.title, expr: p.expr, avg, max, last, ...(p.unit ? { unit: p.unit } : {}) })
+            }
+          } catch (err) {
+            lastErr = err instanceof Error ? err.message : '采集器查询超时或不可达'
+          }
+        }
+      }
+
+      if (panelsOut.length > 0) {
+        return { ...hostBase, source: 'hybrid', panels: panelsOut }
+      }
+      return {
+        ...hostBase,
+        source: 'host',
+        degradeReason: `Prometheus 采集器查询未返回有效样本（${lastErr || '空结果'}），已降级为本机宿主快照`,
+      }
     }
     const perf: PerfResult = {
       ...outcome.perf,
       injectedHeaders: Object.keys(headers),
       ...(scenario.scenarioId ? { linkedScenarioId: scenario.scenarioId } : {}),
-      monitorSnapshot: captureHostMonitorSnapshot(),
+      monitorSnapshot: await captureMonitorSnapshot(),
     }
     const redactedPerfErrors: Record<string, number> = {}
     for (const [key, count] of Object.entries(perf.errors)) redactedPerfErrors[redactText(key, secrets) ?? key] = count
     perf.errors = redactedPerfErrors
     perf.scenarioId = scenario.id
-    const finishedAt = nowIso()
     const runId = existingRunId ?? (await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run'))
     const artifactRoot = await deps
       .resolveArtifactPaths(workspaceId)

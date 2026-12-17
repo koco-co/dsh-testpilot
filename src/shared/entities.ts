@@ -864,6 +864,7 @@ export const perfSeriesPointSchema = z.object({
 export const perfMonitorSnapshotSchema = z.object({
   capturedAt: z.string(),
   source: z.enum(['host', 'prometheus', 'hybrid']).default('host'),
+  degradeReason: z.string().max(300).optional(),
   cpuCores: z.number().int().positive().optional(),
   loadAvg1m: z.number().nonnegative().nullable().optional(),
   cpuLoadPct: z.number().nonnegative().nullable().optional(),
@@ -1451,11 +1452,11 @@ export const scenarioExecuteRequest = z.object({
   timeoutMs: z.number().int().min(1000).max(60_000).optional(),
   /** 单步/断点调试：仅执行到第 stopAfterStep 步（0-based，含该步）。 */
   stopAfterStep: z.number().int().min(0).max(30).optional(),
-  /** 数据驱动：每个数据行执行一次节点流，variables 合并后覆盖环境变量。 */
+  /** 数据驱动：每个数据行执行一次节点流，variables 合并后覆盖环境变量（上限 1000 行）。 */
   dataRows: z
     .array(z.object({ name: z.string().max(60).optional(), variables: z.record(z.string(), z.string()) }))
     .min(1)
-    .max(50)
+    .max(1000)
     .optional(),
 })
 
