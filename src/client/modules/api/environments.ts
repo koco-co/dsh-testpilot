@@ -18,6 +18,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
     nowText,
     Button,
     Select,
+    Field,
     Modal,
     ErrorBanner,
     Empty,
@@ -34,11 +35,24 @@ export function createEnvironmentsSection(kit: ClientKit) {
   function EnvironmentsTab(props: { scope?: 'api' | 'web' | 'perf' }): JSX.Element {
     const scope = props?.scope ?? 'api'
     const list = useLoad<{ items: EnvItem[] }>(() => call(`/tp/api/environments?scope=${scope}`), [scope])
+    const dbConns = useLoad<{ items: Array<{ id: string; name: string; kind: string; envTag?: string }> }>(
+      () => (scope === 'api' ? call('/tp/api/db/connections') : Promise.resolve({ items: [] })),
+      [scope],
+    )
+    const fixturesLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(
+      () => (scope === 'api' ? call('/tp/api/fixtures') : Promise.resolve({ items: [] })),
+      [scope],
+    )
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [editingName, setEditingName] = useState(false)
     const [draftName, setDraftName] = useState('')
     const [draftBaseUrl, setDraftBaseUrl] = useState('')
     const [draftVars, setDraftVars] = useState<EnvVarDraft[]>([])
+    const [draftAuthType, setDraftAuthType] = useState<'none' | 'bearer' | 'api_key' | 'login_fixture'>('none')
+    const [draftAuthHeaderName, setDraftAuthHeaderName] = useState('X-API-Key')
+    const [draftAuthTokenRef, setDraftAuthTokenRef] = useState('')
+    const [draftAuthFixtureId, setDraftAuthFixtureId] = useState('')
+    const [draftDefaultDbId, setDraftDefaultDbId] = useState('')
     const [varSearch, setVarSearch] = useState('')
     const [showJson, setShowJson] = useState(false)
     /** 已配置密钥默认只展示胶囊，点「重置」后才允许录入新值。 */
@@ -69,6 +83,15 @@ export function createEnvironmentsSection(kit: ClientKit) {
           masked: v.masked ?? undefined,
         })),
       )
+      const extEnv = env as EnvItem & {
+        authConfig?: { type?: 'none' | 'bearer' | 'api_key' | 'login_fixture'; headerName?: string; tokenRef?: string; fixtureId?: string | null }
+        defaultDbConnectionId?: string | null
+      }
+      setDraftAuthType(extEnv.authConfig?.type ?? 'none')
+      setDraftAuthHeaderName(extEnv.authConfig?.headerName || 'X-API-Key')
+      setDraftAuthTokenRef(extEnv.authConfig?.tokenRef ?? '')
+      setDraftAuthFixtureId(extEnv.authConfig?.fixtureId ?? '')
+      setDraftDefaultDbId(extEnv.defaultDbConnectionId ?? '')
       setEditingName(false)
       setDirty(false)
       setDetailErrors({})
@@ -140,9 +163,21 @@ export function createEnvironmentsSection(kit: ClientKit) {
       setNotice(null)
       try {
         const payloadVars = draftVars.map((v) => ({ key: v.key.trim(), value: v.value, secret: v.secret }))
+        const apiExtra =
+          scope === 'api'
+            ? {
+                authConfig: {
+                  type: draftAuthType,
+                  ...(draftAuthType === 'api_key' ? { headerName: draftAuthHeaderName.trim() || 'X-API-Key' } : {}),
+                  ...(draftAuthType === 'bearer' || draftAuthType === 'api_key' ? { tokenRef: draftAuthTokenRef.trim() } : {}),
+                  ...(draftAuthType === 'login_fixture' ? { fixtureId: draftAuthFixtureId || null } : {}),
+                },
+                defaultDbConnectionId: draftDefaultDbId || null,
+              }
+            : {}
         const data = await call(`/tp/api/environments/${encodeURIComponent(activeEnv.id)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ name: draftName.trim(), baseUrl: draftBaseUrl.trim(), variables: payloadVars }),
+          body: JSON.stringify({ name: draftName.trim(), baseUrl: draftBaseUrl.trim(), variables: payloadVars, ...apiExtra }),
         })
         if (data?.item) loadIntoDraft(data.item as EnvItem)
         setNotice('环境配置已保存')
@@ -441,6 +476,104 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 ),
             h('div', { className: 'tp-hint' }, '在请求参数或用例中使用 {{变量名}} 引用当前执行环境中的值；密钥类型仅存于 DSH 凭据，运行记录自动脱敏。'),
           ),
+          scope === 'api'
+            ? h(
+                'div',
+                { className: 'tp-stack', style: { gap: 10, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 12 } },
+                h('strong', null, '统一鉴权与默认只读数据库连接'),
+                h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 10, flexWrap: 'wrap' } },
+                  h(
+                    Field,
+                    { label: '统一鉴权方式' },
+                    h(
+                      Select,
+                      {
+                        className: 'tp-select',
+                        value: draftAuthType,
+                        onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                          setDraftAuthType(e.target.value as 'none' | 'bearer' | 'api_key' | 'login_fixture')
+                          setDirty(true)
+                        },
+                      },
+                      h('option', { value: 'none' }, '不启用统一鉴权'),
+                      h('option', { value: 'bearer' }, 'Bearer Token（Authorization 头）'),
+                      h('option', { value: 'api_key' }, 'API Key（自定义请求头）'),
+                      h('option', { value: 'login_fixture' }, '前置登录夹具（提取登录态）'),
+                    ),
+                  ),
+                  draftAuthType === 'api_key'
+                    ? h(
+                        Field,
+                        { label: '鉴权请求头名称' },
+                        h('input', {
+                          className: 'tp-input',
+                          value: draftAuthHeaderName,
+                          placeholder: 'X-API-Key',
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                            setDraftAuthHeaderName(e.target.value)
+                            setDirty(true)
+                          },
+                        }),
+                      )
+                    : null,
+                  draftAuthType === 'bearer' || draftAuthType === 'api_key'
+                    ? h(
+                        Field,
+                        { label: '令牌变量引用（推荐填写密钥变量名）' },
+                        h('input', {
+                          className: 'tp-input',
+                          value: draftAuthTokenRef,
+                          placeholder: '例如 apiToken 或 {{apiToken}}',
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                            setDraftAuthTokenRef(e.target.value)
+                            setDirty(true)
+                          },
+                        }),
+                      )
+                    : null,
+                  draftAuthType === 'login_fixture'
+                    ? h(
+                        Field,
+                        { label: '前置登录夹具' },
+                        h(
+                          Select,
+                          {
+                            className: 'tp-select',
+                            value: draftAuthFixtureId,
+                            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                              setDraftAuthFixtureId(e.target.value)
+                              setDirty(true)
+                            },
+                          },
+                          h('option', { value: '' }, '选择登录夹具…'),
+                          ...(fixturesLoad.data?.items ?? []).map((f) => h('option', { key: f.id, value: f.id }, `${f.id} · ${f.name}`)),
+                        ),
+                      )
+                    : null,
+                  h(
+                    Field,
+                    { label: '默认只读数据库连接（供节点流 DB 断言复用）' },
+                    h(
+                      Select,
+                      {
+                        className: 'tp-select',
+                        value: draftDefaultDbId,
+                        onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                          setDraftDefaultDbId(e.target.value)
+                          setDirty(true)
+                        },
+                      },
+                      h('option', { value: '' }, '不绑定默认数据库连接'),
+                      ...(dbConns.data?.items ?? []).map((c) =>
+                        h('option', { key: c.id, value: c.id }, `${c.id} · ${c.name}（${c.kind}${c.envTag ? '/' + c.envTag : ''}）`),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
           h(
             'div',
             { style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },

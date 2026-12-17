@@ -618,6 +618,10 @@ export function createScenarioDrawers(kit: ClientKit) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [steps, setSteps] = useState<StepDraft[]>([])
+    const dbConnsLoad = useLoad<{ items: Array<{ id: string; name: string; kind: string }> }>(() => call('/tp/api/db/connections'), [])
+    const sqlSnippetsLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/sqlsnippets'), [])
+    const dbConnItems = dbConnsLoad.data?.items ?? []
+    const sqlSnippetItems = sqlSnippetsLoad.data?.items ?? []
     const [fixtureId, setFixtureId] = useState('')
     const [busy, setBusy] = useState(false)
     const [confirming, setConfirming] = useState(false)
@@ -1013,6 +1017,9 @@ export function createScenarioDrawers(kit: ClientKit) {
                                     },
                                     h('option', { value: 'request' }, '调用接口'),
                                     h('option', { value: 'wait' }, '等待'),
+                                    h('option', { value: 'condition' }, '条件分支'),
+                                    h('option', { value: 'loop' }, '循环控制'),
+                                    h('option', { value: 'db_assert' }, '只读 DB 断言'),
                                   ),
                                   h(
                                     'div',
@@ -1053,19 +1060,156 @@ export function createScenarioDrawers(kit: ClientKit) {
                                         }),
                                       ),
                                     )
-                                  : h(
-                                      Field,
-                                      { label: '等待毫秒（0–10000）' },
-                                      h('input', {
-                                        type: 'number',
-                                        min: 0,
-                                        max: WAIT_MAX_MS,
-                                        step: 100,
-                                        value: step.waitMs,
-                                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { waitMs: event.target.value }),
-                                        'aria-label': `第 ${index + 1} 步等待毫秒`,
-                                      }),
-                                    ),
+                                  : step.kind === 'condition'
+                                    ? h(
+                                        'div',
+                                        { className: 'tp-stack', style: { gap: 8 } },
+                                        h(
+                                          'div',
+                                          { className: 'tp-step-grid' },
+                                          h(
+                                            Field,
+                                            { label: '条件表达式（不命中时自动跳过下一步）' },
+                                            h('input', {
+                                              value: step.conditionExpr ?? '',
+                                              placeholder: '例如 {{status}} == "ok" 或 {{count}} >= 1',
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                updateStep(index, { conditionExpr: event.target.value }),
+                                              'aria-label': `第 ${index + 1} 步条件表达式`,
+                                            }),
+                                          ),
+                                          h(
+                                            Field,
+                                            { label: '步骤名（可选）' },
+                                            h('input', {
+                                              value: step.name,
+                                              maxLength: 120,
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                updateStep(index, { name: event.target.value }),
+                                              placeholder: '例如：判断订单是否已支付',
+                                            }),
+                                          ),
+                                        ),
+                                      )
+                                    : step.kind === 'loop'
+                                      ? h(
+                                          'div',
+                                          { className: 'tp-step-grid' },
+                                          h(
+                                            Field,
+                                            { label: '循环次数（1–100，对下一步循环执行并注入 {{__loopIndex}}）' },
+                                            h('input', {
+                                              type: 'number',
+                                              min: 1,
+                                              max: 100,
+                                              value: step.loopCount ?? '2',
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                updateStep(index, { loopCount: event.target.value }),
+                                              'aria-label': `第 ${index + 1} 步循环次数`,
+                                            }),
+                                          ),
+                                          h(
+                                            Field,
+                                            { label: '步骤名（可选）' },
+                                            h('input', {
+                                              value: step.name,
+                                              maxLength: 120,
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                updateStep(index, { name: event.target.value }),
+                                              placeholder: '例如：轮询查询结果',
+                                            }),
+                                          ),
+                                        )
+                                      : step.kind === 'db_assert'
+                                        ? h(
+                                            'div',
+                                            { className: 'tp-stack', style: { gap: 8 } },
+                                            h(
+                                              'div',
+                                              { className: 'tp-step-grid' },
+                                              h(
+                                                Field,
+                                                { label: '只读数据库连接（留空复用环境默认连接）' },
+                                                h(
+                                                  Select,
+                                                  {
+                                                    value: step.dbConnectionId ?? '',
+                                                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                      updateStep(index, { dbConnectionId: event.target.value }),
+                                                    'aria-label': `第 ${index + 1} 步数据库连接`,
+                                                  },
+                                                  h('option', { value: '' }, '复用环境默认只读连接'),
+                                                  dbConnItems.map((c) => h('option', { key: c.id, value: c.id }, `${c.id} · ${c.name}（${c.kind}）`)),
+                                                ),
+                                              ),
+                                              h(
+                                                Field,
+                                                { label: '公共 SQL 模板（可选）' },
+                                                h(
+                                                  Select,
+                                                  {
+                                                    value: step.sqlSnippetId ?? '',
+                                                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                      updateStep(index, { sqlSnippetId: event.target.value }),
+                                                    'aria-label': `第 ${index + 1} 步SQL模板`,
+                                                  },
+                                                  h('option', { value: '' }, '不使用模板（填写下方内联 SQL）'),
+                                                  sqlSnippetItems.map((s) => h('option', { key: s.id, value: s.id }, `${s.id} · ${s.name}`)),
+                                                ),
+                                              ),
+                                            ),
+                                            h(
+                                              'div',
+                                              { className: 'tp-step-grid' },
+                                              h(
+                                                Field,
+                                                { label: '预期返回行数（留空默认校验 > 0 行）' },
+                                                h('input', {
+                                                  type: 'number',
+                                                  min: 0,
+                                                  value: step.expectedRowCount ?? '',
+                                                  placeholder: '例如 1',
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { expectedRowCount: event.target.value }),
+                                                }),
+                                              ),
+                                              h(
+                                                Field,
+                                                { label: '步骤名（可选）' },
+                                                h('input', {
+                                                  value: step.name,
+                                                  maxLength: 120,
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { name: event.target.value }),
+                                                  placeholder: '例如：核对订单落库记录',
+                                                }),
+                                              ),
+                                            ),
+                                            h(
+                                              Field,
+                                              { label: '内联只读 SQL（未选模板时必填，仅允许 SELECT / WITH）' },
+                                              h('textarea', {
+                                                value: step.body,
+                                                rows: 2,
+                                                placeholder: 'SELECT id FROM orders WHERE id = {{orderId}}',
+                                                onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) =>
+                                                  updateStep(index, { body: event.target.value }),
+                                              }),
+                                            ),
+                                          )
+                                        : h(
+                                            Field,
+                                            { label: '等待毫秒（0–10000）' },
+                                            h('input', {
+                                              type: 'number',
+                                              min: 0,
+                                              max: WAIT_MAX_MS,
+                                              step: 100,
+                                              value: step.waitMs,
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { waitMs: event.target.value }),
+                                              'aria-label': `第 ${index + 1} 步等待毫秒`,
+                                            }),
+                                          ),
                                 step.kind === 'request'
                                   ? h(
                                       Field,

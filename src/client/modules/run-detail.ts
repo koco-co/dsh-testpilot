@@ -60,15 +60,24 @@ export function createRunDetailSection(kit: RunDetailKit) {
     )
   }
 
-  /** AI 失败归因区：失败的运行可分析 / 重新分析；通过的运行只给灰色提示。 */
+  /** AI 失败归因与副本自愈区：失败的运行可分析 / 重新分析 / 发起副本自愈（≤N 次）及 L2 确认生效。 */
   function AnalysisSection(props: { run: RunRecord; onChange: (run: RunRecord) => void }): JSX.Element {
     const [busy, setBusy] = useState(false)
+    const [healBusy, setHealBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [healNotice, setHealNotice] = useState<string | null>(null)
+    const [pendingVerifyRunId, setPendingVerifyRunId] = useState<string | null>(null)
     const run = props.run
     const analysis = run.analysis ?? null
+    const runExt = run as RunRecord & { isTrialRun?: boolean; selfHealCopyOf?: string | null; selfHealVerified?: boolean }
+    const activeVerifyRunId = pendingVerifyRunId ?? (runExt.isTrialRun && runExt.selfHealCopyOf ? run.id : null)
 
-    if (run.status === 'passed') {
-      return h(DrawerSection, { title: 'AI 失败归因' }, h('div', { className: 'tp-analysis-muted' }, '通过的运行无需归因'))
+    if (run.status === 'passed' && !activeVerifyRunId) {
+      return h(
+        DrawerSection,
+        { title: 'AI 失败归因与自愈' },
+        h('div', { className: 'tp-analysis-muted' }, runExt.selfHealVerified ? '该记录为 L2 确认生效后的「自愈验证」正式运行，已通过' : '通过的运行无需归因'),
+      )
     }
 
     const analyze = async (): Promise<void> => {
@@ -85,22 +94,82 @@ export function createRunDetailSection(kit: RunDetailKit) {
       }
     }
 
+    const triggerSelfHeal = async (): Promise<void> => {
+      setHealBusy(true)
+      setError(null)
+      setHealNotice(null)
+      try {
+        const data = await call(`/tp/api/runs/${encodeURIComponent(run.id)}/self-heal`, { method: 'POST' })
+        const vid = String(data.verifyRun?.id ?? '')
+        if (vid) setPendingVerifyRunId(vid)
+        setHealNotice(`副本自愈复跑已通过（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid}），请点击「L2 确认生效」转为首条正式运行。`)
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setHealBusy(false)
+      }
+    }
+
+    const applySelfHeal = async (): Promise<void> => {
+      if (!activeVerifyRunId) return
+      setHealBusy(true)
+      setError(null)
+      setHealNotice(null)
+      try {
+        const data = await call(`/tp/api/runs/${encodeURIComponent(activeVerifyRunId)}/self-heal/apply`, { method: 'POST' })
+        setPendingVerifyRunId(null)
+        const recomputed = Array.isArray(data.recomputedCases) ? data.recomputedCases.length : 0
+        setHealNotice(`已 L2 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}。`)
+        if (data.item) props.onChange(data.item as RunRecord)
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setHealBusy(false)
+      }
+    }
+
     return h(
       DrawerSection,
-      { title: 'AI 失败归因' },
+      { title: 'AI 失败归因与副本自愈' },
       h(
         'div',
-        { className: 'tp-analysis-actions' },
-        h(
-          'button',
-          { className: 'tp-btn tp-btn-primary', disabled: busy, onClick: analyze },
-          busy ? '分析中…' : analysis ? '重新分析' : '快速归因',
-        ),
+        { className: 'tp-analysis-actions', style: { flexWrap: 'wrap' } },
+        run.status !== 'passed'
+          ? h(
+              'button',
+              { className: 'tp-btn tp-btn-primary', disabled: busy || healBusy, onClick: analyze },
+              busy ? '分析中…' : analysis ? '重新分析' : '快速归因',
+            )
+          : null,
+        run.status !== 'passed'
+          ? h(
+              'button',
+              {
+                className: 'tp-btn',
+                disabled: busy || healBusy,
+                onClick: () => { void triggerSelfHeal() },
+                title: '在不覆盖已确认原版的前提下产出修复副本并复跑验证（受自愈上限 N 次约束）',
+              },
+              healBusy ? '自愈复跑中…' : '发起副本自愈',
+            )
+          : null,
+        activeVerifyRunId
+          ? h(
+              'button',
+              {
+                className: 'tp-btn tp-btn-primary',
+                disabled: healBusy,
+                onClick: () => { void applySelfHeal() },
+                title: 'L2 人工确认自愈副本生效为新版本，并将验证记录转为首条自愈验证正式运行',
+              },
+              healBusy ? '确认生效中…' : 'L2 确认生效（转自愈验证）',
+            )
+          : null,
         h(
           'button',
           {
             className: 'tp-btn',
-            disabled: busy,
+            disabled: busy || healBusy,
             onClick: () => {
               setError(null)
               void startTestModeAiTask(buildFailureTriageAiTask(run)).catch((err: unknown) =>
@@ -111,8 +180,9 @@ export function createRunDetailSection(kit: RunDetailKit) {
           },
           '在测试模式排查',
         ),
-        h('span', { className: 'tp-hint' }, '只读执行证据，不改动用例与断言'),
+        h('span', { className: 'tp-hint' }, '只读执行证据，不改动用例与断言；副本自愈不覆盖已确认原版'),
       ),
+      healNotice ? h('div', { className: 'tp-success', style: { marginTop: 8 } }, healNotice) : null,
       h(ErrorBanner, { error }),
       analysis
         ? h(AnalysisPanel, { analysis })

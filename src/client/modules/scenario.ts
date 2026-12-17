@@ -24,12 +24,17 @@ type EnvItem = any
 type FixtureItem = any
 
 export interface StepDraft {
-  kind: 'request' | 'wait'
+  kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert'
   interfaceId: string
   name: string
   waitMs: string
-  /** 步骤级请求体覆盖；留空时沿用接口定义。 */
+  /** 步骤级请求体覆盖（request）或内联只读 SQL（db_assert）。 */
   body: string
+  conditionExpr?: string
+  loopCount?: string
+  dbConnectionId?: string
+  sqlSnippetId?: string
+  expectedRowCount?: string
   /** 步骤级断言；为空时沿用接口定义。 */
   assertions: AssertionDraft[]
   /** 步骤级变量提取；为空时沿用接口定义。 */
@@ -48,6 +53,11 @@ export const emptyStepDraft = (): StepDraft => ({
   name: '',
   waitMs: '0',
   body: '',
+  conditionExpr: '',
+  loopCount: '2',
+  dbConnectionId: '',
+  sqlSnippetId: '',
+  expectedRowCount: '',
   assertions: [],
   extracts: [],
   preScript: '',
@@ -68,17 +78,30 @@ export const stepDraftOf = (step: {
   name?: string | null
   waitMs?: number | null
   body?: string | null
+  conditionExpr?: string | null
+  loopCount?: number | null
+  dbConnectionId?: string | null
+  sqlSnippetId?: string | null
+  expectedRowCount?: number | null
   assertions?: unknown
   extracts?: unknown
   preScript?: string | null
   postScript?: string | null
   postScriptAlways?: boolean | null
 }): StepDraft => ({
-  kind: step.kind === 'wait' ? 'wait' : 'request',
+  kind:
+    step.kind === 'wait' || step.kind === 'condition' || step.kind === 'loop' || step.kind === 'db_assert'
+      ? step.kind
+      : 'request',
   interfaceId: step.interfaceId ?? '',
   name: step.name ?? '',
   waitMs: String(step.waitMs ?? 0),
   body: step.body ?? '',
+  conditionExpr: step.conditionExpr ?? '',
+  loopCount: String(step.loopCount ?? 2),
+  dbConnectionId: step.dbConnectionId ?? '',
+  sqlSnippetId: step.sqlSnippetId ?? '',
+  expectedRowCount: step.expectedRowCount !== undefined && step.expectedRowCount !== null ? String(step.expectedRowCount) : '',
   assertions: assertionDraftsOf(step.assertions),
   extracts: extractDraftsOf(step.extracts),
   preScript: step.preScript ?? '',
@@ -93,6 +116,25 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
   if (step.kind === 'wait') {
     payload.interfaceId = null
     payload.waitMs = clampWaitMs(step.waitMs)
+  } else if (step.kind === 'condition') {
+    payload.interfaceId = null
+    payload.waitMs = 0
+    payload.conditionExpr = (step.conditionExpr ?? '').trim() || 'true'
+  } else if (step.kind === 'loop') {
+    payload.interfaceId = null
+    payload.waitMs = 0
+    const parsedLoop = Number(step.loopCount ?? '1')
+    payload.loopCount = Number.isFinite(parsedLoop) ? Math.min(Math.max(Math.round(parsedLoop), 1), 100) : 1
+  } else if (step.kind === 'db_assert') {
+    payload.interfaceId = null
+    payload.waitMs = 0
+    payload.dbConnectionId = step.dbConnectionId?.trim() || null
+    payload.sqlSnippetId = step.sqlSnippetId?.trim() || null
+    payload.body = step.body.trim() ? step.body : null
+    if (step.expectedRowCount?.trim()) {
+      const parsedCount = Number(step.expectedRowCount.trim())
+      if (Number.isFinite(parsedCount) && parsedCount >= 0) payload.expectedRowCount = Math.round(parsedCount)
+    }
   } else {
     payload.interfaceId = step.interfaceId || null
     payload.waitMs = 0
@@ -110,10 +152,15 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
 export interface ScenarioStepRecord {
   nodeId: string
   name: string
-  kind: 'request' | 'wait'
+  kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert'
   interfaceId: string | null
   waitMs: number
   body?: string | null
+  conditionExpr?: string
+  loopCount?: number
+  dbConnectionId?: string | null
+  sqlSnippetId?: string | null
+  expectedRowCount?: number
   assertions: ApiAssertion[]
   extracts: ApiExtract[]
 }
@@ -871,6 +918,12 @@ export function createScenarioModule(kit: ClientKit) {
                       for (const st of scenario.steps.slice(0, 4)) {
                         if (st.kind === 'wait') {
                           chainNodes.push({ method: 'WAIT', label: `${st.waitMs}ms` })
+                        } else if (st.kind === 'condition') {
+                          chainNodes.push({ method: 'IF', label: st.conditionExpr || st.name || '条件分支' })
+                        } else if (st.kind === 'loop') {
+                          chainNodes.push({ method: 'LOOP', label: `${st.loopCount ?? 1}次` })
+                        } else if (st.kind === 'db_assert') {
+                          chainNodes.push({ method: 'DB', label: st.sqlSnippetId || st.name || 'DB 断言' })
                         } else {
                           const api = st.interfaceId ? apiMap.get(st.interfaceId) : null
                           chainNodes.push({

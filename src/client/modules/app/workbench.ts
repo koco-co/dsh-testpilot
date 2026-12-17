@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { copyText } from '../../ui/clipboard.js'
 import { createAndroidPhoneComponents } from './phone-frame.js'
 import { buildRecordedAppScriptSource, createRecordedStep, type RecordedAppStep } from './recording.js'
 import {
@@ -83,6 +84,37 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const [exportNameError, setExportNameError] = useState('')
     const [exportBusy, setExportBusy] = useState(false)
     const [exportClearAfter, setExportClearAfter] = useState(true)
+    const [uiTreeBusy, setUiTreeBusy] = useState(false)
+    const [uiTreeNodes, setUiTreeNodes] = useState<
+      Array<{ class?: string; resourceId?: string; text?: string; contentDesc?: string; clickable?: boolean }>
+    >([])
+    const [uiTreeCapturedAt, setUiTreeCapturedAt] = useState<string | null>(null)
+
+    const captureUiTree = async (): Promise<void> => {
+      if (!selected) {
+        setError('请先选择一个已登记设备后再抓取控件树')
+        return
+      }
+      setUiTreeBusy(true)
+      setError(null)
+      try {
+        const res = await call(`/tp/api/app/devices/${encodeURIComponent(selected.id)}/ui-tree`)
+        setUiTreeNodes(Array.isArray(res.nodes) ? res.nodes : [])
+        setUiTreeCapturedAt(typeof res.capturedAt === 'string' ? res.capturedAt : null)
+        setNotice(`已抓取设备 ${selected.name} 控件树（${Array.isArray(res.nodes) ? res.nodes.length : 0} 个节点）`)
+      } catch (cause) {
+        setError(toErrorMessage(cause))
+      } finally {
+        setUiTreeBusy(false)
+      }
+    }
+
+    const semanticLocatorOf = (node: { class?: string; resourceId?: string; text?: string; contentDesc?: string }): string => {
+      if (node.contentDesc?.trim()) return `~${node.contentDesc.trim()}`
+      if (node.resourceId?.trim()) return `id=${node.resourceId.trim()}`
+      if (node.text?.trim()) return `android=new UiSelector().text("${node.text.trim()}")`
+      return node.class ?? 'android.view.View'
+    }
     const [exportedScript, setExportedScript] = useState<{ id: string; name: string } | null>(null)
 
     // 设备管理页点「在工作台使用」后跳转到这里，并携带 deviceId 选中对应设备；模拟器则携带 emulatorSerial。
@@ -989,6 +1021,84 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               statusPanel,
               detectPanel,
               operationPanel,
+              h(
+                'div',
+                { className: 'tp-panel' },
+                h(
+                  'div',
+                  { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 8 } },
+                  h('h3', null, '控件树语义拾取（Android）'),
+                  h(
+                    Button,
+                    {
+                      size: 'sm',
+                      variant: 'primary',
+                      disabled: uiTreeBusy || !selected,
+                      title: selected ? '抓取当前设备控件树并生成语义定位器' : '请先选择已登记设备',
+                      onClick: () => { void captureUiTree() },
+                    },
+                    uiTreeBusy ? '抓取中…' : '抓取控件树',
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-stack', style: { padding: '0 16px 14px', gap: 8 } },
+                  h(
+                    'div',
+                    { className: 'tp-hint' },
+                    uiTreeCapturedAt
+                      ? `最近抓取：${nowText(uiTreeCapturedAt)}（共 ${uiTreeNodes.length} 个节点；优先采用 ~accessibilityId / id= 语义定位器）`
+                      : '点击「抓取控件树」获取当前页面 Android 控件层次结构，一键复制语义定位器用于编写或修复 APP 脚本。',
+                  ),
+                  uiTreeNodes.length > 0
+                    ? h(
+                        'div',
+                        { className: 'tp-stack', style: { gap: 6 } },
+                        ...uiTreeNodes.slice(0, 30).map((node, idx) => {
+                          const locator = semanticLocatorOf(node)
+                          return h(
+                            'div',
+                            {
+                              key: idx,
+                              style: {
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: 8,
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '6px 10px',
+                                border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)',
+                                borderRadius: 6,
+                              },
+                            },
+                            h(
+                              'div',
+                              { style: { minWidth: 0 } },
+                              h('div', { className: 'tp-mono', style: { overflowWrap: 'anywhere' } }, locator),
+                              h(
+                                'div',
+                                { className: 'tp-hint' },
+                                `${node.class ?? 'View'}${node.text ? ` · 文本「${node.text}」` : ''}${node.clickable ? ' · 可点击' : ''}`,
+                              ),
+                            ),
+                            h(
+                              Button,
+                              {
+                                size: 'sm',
+                                onClick: () => {
+                                  void copyText(locator).then((ok) =>
+                                    setNotice(ok ? `已复制语义定位器：${locator}` : `语义定位器：${locator}`),
+                                  )
+                                },
+                              },
+                              '复制定位器',
+                            ),
+                          )
+                        }),
+                      )
+                    : null,
+                ),
+              ),
             ),
       exportOpen
         ? h(
