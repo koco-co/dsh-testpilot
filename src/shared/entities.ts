@@ -781,7 +781,9 @@ export const perfPlanSchema = z.object({
   name: z.string().trim().min(1).max(120),
   scenarioId: z.string().regex(/^PERF-\d{3,}$/),
   cron: z.string().trim().min(1).max(120),
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().default(false),
+  paused: z.boolean().default(false).optional(),
+  authCredentialId: z.string().nullable().default(null).optional(),
   lastRunAt: z.string().nullable().default(null),
   lastRunId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
   lastError: z.string().max(500).nullable().default(null),
@@ -794,12 +796,16 @@ export const perfPlanCreate = z.object({
   scenarioId: z.string().regex(/^PERF-\d{3,}$/),
   cron: z.string().trim().min(1).max(120),
   enabled: z.boolean().optional(),
+  authCredentialId: z.string().nullable().optional(),
+  credentialId: z.string().nullable().optional(),
 })
 export const perfPlanPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   scenarioId: z.string().regex(/^PERF-\d{3,}$/).optional(),
   cron: z.string().trim().min(1).max(120).optional(),
   enabled: z.boolean().optional(),
+  authCredentialId: z.string().nullable().optional(),
+  credentialId: z.string().nullable().optional(),
 })
 export type PerfPlan = z.infer<typeof perfPlanSchema>
 

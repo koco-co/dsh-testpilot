@@ -365,7 +365,7 @@ window.__ModuleLoader__.load({
 
     async function fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
       if (!cachedToken || cachedUiNonce === null) {
-        const boot = await fetch('/tp/api/bootstrap')
+        const boot = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
         const data = await boot.json()
         if (!boot.ok || !data?.token) throw new Error(data?.error ?? '无法获取本机令牌（请通过 127.0.0.1 打开）')
         cachedToken = data.token as string
@@ -536,7 +536,7 @@ window.__ModuleLoader__.load({
           }
           if (!cachedToken) {
             try {
-              const boot = await fetch('/tp/api/bootstrap')
+              const boot = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
               const data = await boot.json()
               if (boot.ok && data?.token) {
                 cachedToken = data.token as string

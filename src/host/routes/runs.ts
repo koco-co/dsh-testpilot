@@ -11,6 +11,7 @@ import {
   defectPatch,
   runsConfigPatch,
   type Defect,
+  type AppProfile,
   type AppScript,
   type Fixture,
   type Plan,
@@ -926,6 +927,39 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  const runAppSuiteScripts = async (
+    suite: Suite,
+    opts: { deviceId?: string; appiumUrl?: string; appProfileId?: string; credentialId?: string; variables?: Record<string, string>; timeoutMs?: number },
+  ): Promise<Array<{ scriptId: string; runId: string; status: string; error: string | null }>> => {
+    const baseOrigin = req.headers.host ? `http://${req.headers.host}` : ''
+    if (!baseOrigin) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
+    const results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> = []
+    for (const scriptId of suite.appScriptIds) {
+      const response = await fetch(`${baseOrigin}/tp/api/appscripts/${encodeURIComponent(scriptId)}/run`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-tp-token': token,
+          ...(suite.projectId ? { 'x-tp-workspace': suite.projectId } : {}),
+        },
+        body: JSON.stringify({
+          deviceId: opts.deviceId,
+          appiumUrl: opts.appiumUrl,
+          appProfileId: opts.appProfileId,
+          credentialId: opts.credentialId,
+          variables: opts.variables,
+          timeoutMs: opts.timeoutMs,
+        }),
+      })
+      const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
+      if (!response.ok || !data.run) {
+        throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'APP 用例执行失败')
+      }
+      results.push({ scriptId, runId: data.run.id, status: data.run.status, error: data.run.error ?? null })
+    }
+    return results
+  }
+
   if (method === 'POST' && /^\/tp\/api\/suites\/[^/]+\/run$/.test(path)) {
     const id = decodeURIComponent(path.slice('/tp/api/suites/'.length, path.length - '/run'.length))
     const suite = (await suites.get(id)) ?? null
@@ -945,30 +979,12 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined
     if (suite.kind === 'app') {
       if (suite.appScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 APP 用例')
-      const baseOrigin = req.headers.host ? `http://${req.headers.host}` : ''
-      if (!baseOrigin) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
-      const results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> = []
-      for (const scriptId of suite.appScriptIds) {
-        const response = await fetch(`${baseOrigin}/tp/api/appscripts/${encodeURIComponent(scriptId)}/run`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-tp-token': token,
-            ...(suite.projectId ? { 'x-tp-workspace': suite.projectId } : {}),
-          },
-          body: JSON.stringify({
-            deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
-            appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
-            variables,
-            timeoutMs,
-          }),
-        })
-        const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
-        if (!response.ok || !data.run) {
-          throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'APP 用例执行失败')
-        }
-        results.push({ scriptId, runId: data.run.id, status: data.run.status, error: data.run.error ?? null })
-      }
+      const results = await runAppSuiteScripts(suite, {
+        deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
+        appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+        variables,
+        timeoutMs,
+      })
       send(res, 200, { ok: true, suite, results })
       return true
     }
@@ -988,6 +1004,24 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   /* ---------------- 执行计划（v1.2）：保存套件与执行时间，支持立即执行 ---------------- */
+
+  const assertNonProdAppSchedule = async (suiteId: string | null, environmentId: string | null): Promise<void> => {
+    if (!suiteId) return
+    const suite = (await suites.get(suiteId)) ?? null
+    if (!suite || suite.kind !== 'app') return
+    if (environmentId) {
+      const env = (await environments.get(environmentId)) ?? null
+      if ((env as (typeof env & { envTag?: string }) | null)?.envTag === 'prod') {
+        throw new HttpError(403, 'L2 安全红线：APP 生产环境（prod）永久禁止定时执行计划', 'APP_PROD_SCHEDULE_FORBIDDEN')
+      }
+    }
+    const profileKeyPrefix = `app_profile:${activeProjectId}:`
+    for await (const [k, v] of domain.table<AppProfile>('settings').entries()) {
+      if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId && v.envTag === 'prod') {
+        throw new HttpError(403, `L2 安全红线：工作区存在 APP 生产环境档案「${v.name}」，APP 生产环境永久禁止定时执行计划`, 'APP_PROD_SCHEDULE_FORBIDDEN')
+      }
+    }
+  }
 
   if (method === 'GET' && path === '/tp/api/plans') {
     const rawItems = (await collect(plans)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -1051,6 +1085,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const createError = planScheduleError(item)
     if (item.enabled && createError) throw new HttpError(422, `启用定时执行前需先完善计划：${createError}`)
     if (item.enabled) {
+      await assertNonProdAppSchedule(item.suiteId, item.environmentId)
       const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
       if (!auth.ok) {
         throw new HttpError(403, auth.reason, item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
@@ -1092,6 +1127,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const patchError = planScheduleError(item)
     if (item.enabled && patchError) throw new HttpError(422, `启用定时执行前需先完善计划：${patchError}`)
     if (item.enabled) {
+      await assertNonProdAppSchedule(item.suiteId, item.environmentId)
       const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
       if (!auth.ok) {
         const pausedPlan: Plan = { ...item, enabled: false, paused: true, lastError: auth.reason }
@@ -1138,7 +1174,14 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const suite = (await suites.get(plan.suiteId)) ?? null
     if (!suite) throw new HttpError(404, `测试套件不存在：${plan.suiteId}`)
     await assertConfirmedSuiteScripts(tableOf, suite.kind, suite, true)
-    const body = (await readJson(req).catch(() => ({}))) as { environmentId?: unknown; timeoutMs?: unknown }
+    const body = (await readJson(req).catch(() => ({}))) as {
+      environmentId?: unknown
+      timeoutMs?: unknown
+      deviceId?: unknown
+      appiumUrl?: unknown
+      appProfileId?: unknown
+      credentialId?: unknown
+    }
     const environmentId =
       typeof body.environmentId === 'string' && body.environmentId.length > 0
         ? body.environmentId
@@ -1147,37 +1190,13 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     let results: Array<{ runId: string; status: string }>
     if (suite.kind === 'app') {
       if (suite.appScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 APP 脚本')
-      results = await Promise.all(
-        suite.appScriptIds.map(async (appScriptId) => {
-          const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
-          const at = nowIso()
-          await runs.put(runId, {
-            id: runId,
-            projectId: suite.projectId,
-            kind: 'app',
-            artifactsDir: artifactsRoot(),
-            interfaceId: null,
-            environmentId: null,
-            dataRow: null,
-            request: { method: 'GET', url: `app://${appScriptId}`, headers: {}, body: null },
-            response: null,
-            assertions: [],
-            extracted: {},
-            steps: [],
-            artifacts: [],
-            defectId: null,
-            analysis: null,
-            status: 'queued',
-            error: null,
-            startedAt: at,
-            finishedAt: at,
-            createdAt: at,
-            updatedAt: at,
-            createdBy: 'human',
-          })
-          return { runId, status: 'queued' }
-        }),
-      )
+      results = await runAppSuiteScripts(suite, {
+        deviceId: typeof body.deviceId === 'string' ? body.deviceId : plan.deviceId ?? undefined,
+        appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+        appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
+        credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
+        timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
+      })
     } else if (suite.kind === 'web') {
       if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
       results = await runSuiteWebScriptsShared(

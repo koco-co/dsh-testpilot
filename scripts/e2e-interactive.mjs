@@ -54,7 +54,14 @@ let activeWorkspaceId = ''
 
 async function ensureTpToken() {
   if (tpToken) return tpToken
-  const res = await fetch(`${BASE}/tp/api/bootstrap`)
+  const res = await fetch(`${BASE}/tp/api/bootstrap`, {
+    headers: {
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-mode': 'cors',
+      origin: BASE,
+      referer: `${BASE}/`,
+    },
+  })
   const data = await res.json()
   if (!res.ok || !data?.token) {
     throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${JSON.stringify(data)}`)

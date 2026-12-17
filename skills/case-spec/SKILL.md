@@ -72,7 +72,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先调用 `list_case_specs` 检查已有规范版本
+- [ ] 已先通过 `node dist/cli/tp.cjs case-specs list` 检查已有规范版本
 - [ ] 十个核心字段均给出可判定规则或明确标注缺口
 - [ ] 输出符合 JSON 结构且未直接写库
 

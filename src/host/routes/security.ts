@@ -10,8 +10,12 @@ import {
   type AiWriteBatch,
   type AuditLogRecord,
   type CredentialRecord,
+  type Environment,
+  type PerfPlan,
+  type PerfScenario,
+  type Scenario,
 } from '../../shared/entities.js'
-import { validateAllowlistPattern } from '../../shared/target-url.js'
+import { checkTargetUrl, validateAllowlistPattern } from '../../shared/target-url.js'
 import {
   HttpError,
   assertHumanUiOrigin,
@@ -23,8 +27,8 @@ import {
   saveWorkspaceSecurityConfig,
   send,
 } from '../core/http.js'
-import { buildPlanBindingPayload, consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
-import { assertCanDeleteAutomationAsset } from '../core/references.js'
+import { buildPerfPlanBindingPayload, buildPlanBindingPayload, consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
+import { assertCanDeleteAutomationAsset, assertCanDeleteFunctionalAsset } from '../core/references.js'
 import { collect } from '../core/storage.js'
 import type { RouteContext } from '../core/route-context.js'
 
@@ -140,8 +144,59 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
       ...current,
       allowlist: current.allowlist.filter((item) => item.id !== allowlistId),
     })
-    await services.writeAudit('security.allowlist.delete', allowlistId, `${target.kind}:${target.pattern}`)
-    send(res, 200, { ok: true, workspaceSecurity: saved })
+    // 白名单收紧时，主动扫描并立即暂停不再满足白名单的已启用执行计划与压测计划
+    const pausedPlanIds: string[] = []
+    for (const plan of await collect(rc.tables.plans)) {
+      if (!plan.enabled) continue
+      const urlsToCheck: string[] = []
+      if (plan.environmentId) {
+        const env = (await rc.tables.environments.get(plan.environmentId)) ?? null
+        if (env?.baseUrl) urlsToCheck.push(env.baseUrl)
+      }
+      if (plan.suiteId) {
+        const suite = (await rc.tables.suites.get(plan.suiteId)) ?? null
+        if (suite?.kind === 'scenario') {
+          for (const sid of suite.scenarioIds) {
+            const scn = (await tableOf<Scenario>('scenarios').get(sid)) ?? null
+            for (const step of scn?.steps ?? []) {
+              const rawUrl = (step as { request?: { url?: string }; url?: string }).request?.url ?? (step as { url?: string }).url
+              if (rawUrl && /^https?:/i.test(rawUrl)) urlsToCheck.push(rawUrl)
+            }
+          }
+        }
+      }
+      const violated = urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)
+      if (violated) {
+        await rc.tables.plans.put(plan.id, {
+          ...plan,
+          enabled: false,
+          paused: true,
+          lastError: '工作区安全白名单已收紧，目标地址不再满足白名单要求，计划已自动暂停',
+          updatedAt: nowIso(),
+        })
+        services.clearPlanTimer(plan.id)
+        pausedPlanIds.push(plan.id)
+      }
+    }
+    for (const pplan of await collect(tableOf<PerfPlan>('perfplans'))) {
+      if (!pplan.enabled) continue
+      const scn = (await tableOf<PerfScenario>('perfscenarios').get(pplan.scenarioId)) ?? null
+      const env = scn?.environmentId ? (await tableOf<Environment>('environments').get(scn.environmentId)) ?? null : null
+      const urlsToCheck = [scn?.url, env?.baseUrl].filter((u): u is string => Boolean(u && /^https?:/i.test(u)))
+      if (urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)) {
+        await tableOf<PerfPlan>('perfplans').put(pplan.id, {
+          ...pplan,
+          enabled: false,
+          paused: true,
+          lastError: '工作区安全白名单已收紧，压测目标不再满足白名单要求，计划已自动暂停',
+          updatedAt: nowIso(),
+        })
+        services.clearPerfPlanTimer(pplan.id)
+        pausedPlanIds.push(pplan.id)
+      }
+    }
+    await services.writeAudit('security.allowlist.delete', allowlistId, `${target.kind}:${target.pattern}${pausedPlanIds.length > 0 ? `,paused=${pausedPlanIds.join('|')}` : ''}`)
+    send(res, 200, { ok: true, workspaceSecurity: saved, pausedPlanIds })
     return true
   }
 
@@ -196,9 +251,15 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '凭证参数不合法')
     let bindingPayload = parsed.data.bindingPayload
     if (parsed.data.kind === 'l2_plan_auth' && bindingPayload === undefined) {
-      const plan = await rc.tables.plans.get(parsed.data.targetId)
-      if (!plan) throw new HttpError(404, `执行计划不存在：${parsed.data.targetId}`)
-      bindingPayload = await buildPlanBindingPayload(domain, rc.tableOf, activeProjectId, plan)
+      if (parsed.data.targetId.startsWith('PPLAN-')) {
+        const pplan = await tableOf<PerfPlan>('perfplans').get(parsed.data.targetId)
+        if (!pplan) throw new HttpError(404, `压测计划不存在：${parsed.data.targetId}`)
+        bindingPayload = await buildPerfPlanBindingPayload(domain, rc.tableOf, activeProjectId, pplan)
+      } else {
+        const plan = await rc.tables.plans.get(parsed.data.targetId)
+        if (!plan) throw new HttpError(404, `执行计划不存在：${parsed.data.targetId}`)
+        bindingPayload = await buildPlanBindingPayload(domain, rc.tableOf, activeProjectId, plan)
+      }
     }
     const credential = await issueHardCredential(domain, {
       projectId: activeProjectId,
@@ -339,6 +400,14 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
               await assertCanDeleteAutomationAsset(rc.tableOf, refKind, targetId)
             } catch (refErr) {
               refBlockedReason = refErr instanceof Error ? refErr.message : '存在强引用禁止撤销删除'
+            }
+          } else if (tblName === 'docs' || tblName === 'businessrules' || tblName === 'testpoints' || tblName === 'cases') {
+            const refKind =
+              tblName === 'docs' ? 'doc' : tblName === 'businessrules' ? 'rule' : tblName === 'testpoints' ? 'testpoint' : 'case'
+            try {
+              await assertCanDeleteFunctionalAsset(rc.tableOf, refKind, targetId)
+            } catch (refErr) {
+              refBlockedReason = refErr instanceof Error ? refErr.message : '存在下游强引用禁止撤销删除'
             }
           }
           if (refBlockedReason) {

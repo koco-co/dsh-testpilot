@@ -18,7 +18,7 @@ import {
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
-import { markDeletedAssetReferences } from "../core/references.js"
+import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { execFileSync } from "node:child_process"
@@ -624,6 +624,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'DELETE') {
+        await assertCanDeleteAutomationAsset(rc.tableOf, 'app', scriptId)
         await table.delete?.(scriptId)
         await markDeletedAssetReferences(rc.tableOf, 'app', scriptId)
         send(res, 200, { ok: true })
@@ -663,12 +664,24 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
           throw new HttpError(404, `APP 被测应用档案不存在：${profileIdArg}`)
         }
         matchedProfile = raw
-      } else if (typeof body.appPackage === 'string' && body.appPackage.trim()) {
+      } else {
+        const profiles: AppProfile[] = []
         for await (const [k, v] of store.table<AppProfile>('settings').entries()) {
-          if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId && v.packageName === body.appPackage.trim()) {
-            matchedProfile = v
-            break
+          if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId) {
+            profiles.push(v)
           }
+        }
+        if (typeof body.appPackage === 'string' && body.appPackage.trim()) {
+          matchedProfile = profiles.find((p) => p.packageName === body.appPackage?.toString().trim()) ?? null
+        } else if (profiles.length === 1) {
+          matchedProfile = profiles[0]
+        }
+        if (!matchedProfile) {
+          throw new HttpError(
+            403,
+            '安全红线：未指定被测应用档案且无法唯一确认为非生产环境，禁止直接执行 APP 脚本，请先登记或选择 dev/test 应用档案（appProfileId）',
+            'APP_PROFILE_REQUIRED',
+          )
         }
       }
       if (matchedProfile) {

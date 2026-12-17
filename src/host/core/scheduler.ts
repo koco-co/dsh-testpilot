@@ -31,6 +31,7 @@ export interface SchedulerDeps {
     existingRunId?: string,
   ) => Promise<{ run: Run; result: PerfResult }>
   verifyPlanAuth?: (plan: Plan) => Promise<{ ok: true } | { ok: false; reason: string }>
+  verifyPerfPlanAuth?: (plan: PerfPlan) => Promise<{ ok: true } | { ok: false; reason: string }>
 }
 
 export function createSchedulers(deps: SchedulerDeps) {
@@ -198,6 +199,19 @@ export function createSchedulers(deps: SchedulerDeps) {
       if (Date.now() + 2_000 < targetAtMs) {
         schedulePerfPlan(plan)
         return
+      }
+      if (deps.verifyPerfPlanAuth) {
+        const auth = await deps.verifyPerfPlanAuth(plan)
+        if (!auth.ok) {
+          await deps.tableOf<PerfPlan>('perfplans').put(planId, {
+            ...plan,
+            enabled: false,
+            paused: true,
+            lastError: auth.reason,
+            updatedAt: nowIso(),
+          })
+          return
+        }
       }
       try {
         const scenario = (await deps.tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null

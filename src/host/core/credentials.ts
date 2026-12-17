@@ -8,8 +8,8 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { AppScript, CredentialRecord, Environment, Plan, Scenario, Suite, WebScript } from '../../shared/entities.js'
-import { HttpError, getGlobalSecurityLimits, getWorkspaceSecurityConfig, nowIso } from './http.js'
+import type { AppScript, CredentialRecord, Environment, PerfPlan, PerfScenario, Plan, Scenario, Suite, WebScript } from '../../shared/entities.js'
+import { HttpError, getGlobalSecurityLimits, nowIso } from './http.js'
 
 type SettingsTableLike = {
   get(key: string): Promise<unknown>
@@ -111,9 +111,9 @@ export async function revokeCredential(domain: DomainLike, credentialId: string)
 }
 
 export async function buildPlanBindingPayload(
-  domain: DomainLike,
+  _domain: DomainLike,
   tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
-  projectId: string,
+  _projectId: string,
   plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'deviceId' | 'concurrency'>,
 ): Promise<Record<string, unknown>> {
   const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
@@ -137,7 +137,6 @@ export async function buildPlanBindingPayload(
     }
   }
   const env = plan.environmentId ? (await tableOf<Environment>('environments').get(plan.environmentId)) ?? null : null
-  const wsSec = await getWorkspaceSecurityConfig(domain as Parameters<typeof getWorkspaceSecurityConfig>[0], projectId)
   return {
     planId: plan.id,
     suiteId: plan.suiteId ?? null,
@@ -149,7 +148,6 @@ export async function buildPlanBindingPayload(
     envAuthHash: computeBindingHash({ authConfig: env?.authConfig ?? null, variables: env?.variables ?? [] }),
     deviceId: plan.deviceId ?? null,
     concurrency: plan.concurrency ?? 1,
-    allowlistHash: computeBindingHash(wsSec.allowlist),
   }
 }
 
@@ -160,5 +158,35 @@ export async function verifyPlanBinding(
   plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'deviceId' | 'concurrency' | 'authCredentialId'>,
 ): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
   const payload = await buildPlanBindingPayload(domain, tableOf, projectId, plan)
+  return verifyPlanAuthCredential(domain, plan.authCredentialId, plan.id, payload)
+}
+
+export async function buildPerfPlanBindingPayload(
+  _domain: DomainLike,
+  tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
+  _projectId: string,
+  plan: Pick<PerfPlan, 'id' | 'scenarioId'>,
+): Promise<Record<string, unknown>> {
+  const scenario = plan.scenarioId ? (await tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null : null
+  const env = scenario?.environmentId ? (await tableOf<Environment>('environments').get(scenario.environmentId)) ?? null : null
+  return {
+    planId: plan.id,
+    scenarioId: plan.scenarioId,
+    scenarioVersion: scenario?.meta?.version ?? 1,
+    scenarioUpdatedAt: scenario?.meta?.updatedAt ?? null,
+    scenarioUrl: scenario?.url ?? null,
+    scenarioVus: scenario?.vus ?? null,
+    environmentId: scenario?.environmentId ?? null,
+    envBaseUrl: env?.baseUrl ?? null,
+  }
+}
+
+export async function verifyPerfPlanBinding(
+  domain: DomainLike,
+  tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
+  projectId: string,
+  plan: Pick<PerfPlan, 'id' | 'scenarioId' | 'authCredentialId'>,
+): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
+  const payload = await buildPerfPlanBindingPayload(domain, tableOf, projectId, plan)
   return verifyPlanAuthCredential(domain, plan.authCredentialId, plan.id, payload)
 }

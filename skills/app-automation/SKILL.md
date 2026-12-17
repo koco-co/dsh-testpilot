@@ -87,4 +87,4 @@ export default async function ({ driver }) {
 
 - 已确认导出签名符合 `export default async function ({ driver, step, assert })`。
 - 已确认未引入 `child_process`、`fs`、明文密码或 iOS 定位器。
-- 已确认通过 `create_app_case` 保存为草稿态并建立与来源功能用例的关联。
+- 已确认通过 `node dist/cli/tp.cjs app create` 保存为草稿态并建立与来源功能用例的关联。

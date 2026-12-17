@@ -77,7 +77,7 @@ entryPoints:
 
 ### 正例 2
 - **输入**：`WEB-001` 在 `RUN-013` 定位按钮超时，帮忙修复
-- **输出**：先 `get_run('RUN-013')` 定位失败步骤，再用 `update_web_case` 将脆弱 CSS 选择器替换为 `getByRole('button', ...)`。
+- **输出**：先 `get_run('RUN-013')` 定位失败步骤，再用 `node dist/cli/tp.cjs web update` 将脆弱 CSS 选择器替换为 `getByRole('button', ...)`。
 
 ### 反例（禁止）
 - **输入**：在脚本里写 `require('fs').writeFileSync('/tmp/out', ...)` 并用 `waitForTimeout(5000)` 代替断言

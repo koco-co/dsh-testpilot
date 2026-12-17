@@ -97,7 +97,7 @@ entryPoints:
 ## 自检清单
 
 - [ ] 已先调用 `list_documents` / `list_business_rules` / `list_test_points` 查重
-- [ ] 已绑定有效 `moduleId`（缺失时先 `create_function_module`）
+- [ ] 已绑定有效 `moduleId`（缺失时先用 `node dist/cli/tp.cjs modules create` 创建）
 - [ ] 覆盖正常主流程、边界值、异常、安全、并发五个维度
 
 ## Few-Shot 示例

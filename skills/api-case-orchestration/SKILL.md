@@ -29,7 +29,7 @@ failureModes:
   - code: UNRESOLVED_VARIABLE
     action: 提醒用户在测试环境配置对应变量，禁止硬编码明文密钥。
 selfCheck:
-  - 已先调用 list_case_specs 与 list_test_cases 对齐规范并查重
+  - 已先通过 `node dist/cli/tp.cjs case-specs list` 与 `list_test_cases` 对齐规范并查重
   - 鉴权头均使用 {{变量名}} 占位符，未出现明文密钥
 entryPoints:
   - api:interfaces
@@ -90,11 +90,11 @@ entryPoints:
 
 ### 正例 1
 - **输入**：为 `API-001`（POST /login）生成接口测试用例
-- **输出**：先查 `list_case_specs` 与 `list_test_cases`，再用 `create_test_cases` 写入正常登录、密码错误 401、缺参 422、限流 429 四类草稿用例。
+- **输出**：先查 `node dist/cli/tp.cjs case-specs list` 与 `list_test_cases`，再用 `create_test_cases` 写入正常登录、密码错误 401、缺参 422、限流 429 四类草稿用例。
 
 ### 正例 2
 - **输入**：把登录（API-001）与查订单（API-002）串成节点流
-- **输出**：调用 `create_scenario` 编排 N1 登录提取 `token`、N2 携带 `Authorization: Bearer {{token}}` 查询订单。
+- **输出**：通过 `node dist/cli/tp.cjs scenarios create` 编排 N1 登录提取 `token`、N2 携带 `Authorization: Bearer {{token}}` 查询订单。
 
 ### 反例（禁止）
 - **输入**：在节点流 header 里直接写死真实生产 `Bearer eyJhbGci...`

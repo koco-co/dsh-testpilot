@@ -412,7 +412,18 @@ const expect = (condition, message) => {
   if (!condition) throw new Error(message)
 }
 
-const boot = await fetch(`${base}/tp/api/bootstrap`).then((r) => r.json())
+const bareBoot = await fetch(`${base}/tp/api/bootstrap`).then((r) => r.json())
+expect(typeof bareBoot.token === 'string' && bareBoot.token.length > 20, 'bootstrap 未返回令牌')
+expect(!bareBoot.uiNonce, `无浏览器同源头 bootstrap 不应返回 uiNonce：${JSON.stringify(bareBoot)}`)
+
+const boot = await fetch(`${base}/tp/api/bootstrap`, {
+  headers: {
+    'sec-fetch-site': 'same-origin',
+    'sec-fetch-mode': 'cors',
+    origin: base,
+    referer: `${base}/`,
+  },
+}).then((r) => r.json())
 token = boot.token
 uiNonce = boot.uiNonce ?? ''
 expect(typeof token === 'string' && token.length > 20, 'bootstrap 未返回令牌')
@@ -2576,18 +2587,38 @@ const p13DataScenario = await api('/tp/api/perf/scenarios', {
 expect(p13DataScenario.status === 201 && p13DataScenario.body.item.datasetId === 'PDATA-001', `数据驱动场景创建失败：${JSON.stringify(p13DataScenario.body).slice(0, 200)}`)
 const p13DataRun = await api('/tp/api/perf/scenarios/PERF-002/run', { method: 'POST', body: JSON.stringify({}) })
 expect(p13DataRun.status === 200 && p13DataRun.body.result.datasetRows === 2 && p13DataRun.body.run.perf.datasetRows === 2, `数据驱动压测未按行轮换：${JSON.stringify(p13DataRun.body).slice(0, 300)}`)
+const p13PlanNoCred = await api('/tp/api/perf/plans', {
+  method: 'POST',
+  body: JSON.stringify({ name: '无凭证禁启用', scenarioId: 'PERF-002', cron: '0 3 * * *', enabled: true }),
+})
+expect(p13PlanNoCred.status === 403 && p13PlanNoCred.body.code === 'L2_CREDENTIAL_REQUIRED', `perfplan 无凭证禁启用应 403：${JSON.stringify(p13PlanNoCred.body)}`)
+
 const p13PlanCreated = await api('/tp/api/perf/plans', {
   method: 'POST',
-  body: JSON.stringify({ name: '夜间基线', scenarioId: 'PERF-002', cron: '0 3 * * *', enabled: true }),
+  body: JSON.stringify({ name: '夜间基线', scenarioId: 'PERF-002', cron: '0 3 * * *', enabled: false }),
 })
 expect(p13PlanCreated.status === 201 && p13PlanCreated.body.item.id === 'PPLAN-001', `压测计划创建失败：${JSON.stringify(p13PlanCreated.body).slice(0, 200)}`)
+const p13PlanAuth = await api('/tp/api/credentials/issue', {
+  method: 'POST',
+  body: JSON.stringify({ kind: 'l2_plan_auth', action: 'perf_plan_enable', targetId: 'PPLAN-001' }),
+})
+expect(p13PlanAuth.status === 201, `签发压测计划凭证失败：${JSON.stringify(p13PlanAuth.body)}`)
+const p13PlanEnabled = await api('/tp/api/perf/plans/PPLAN-001', {
+  method: 'PATCH',
+  body: JSON.stringify({ enabled: true, authCredentialId: p13PlanAuth.body.credential.id }),
+})
+expect(p13PlanEnabled.status === 200 && p13PlanEnabled.body.item.enabled === true, `启用压测计划失败：${JSON.stringify(p13PlanEnabled.body)}`)
 const p13PlanList = await api('/tp/api/perf/plans')
 expect(p13PlanList.body.items.length === 1 && typeof p13PlanList.body.items[0].nextRunAt === 'string', '压测计划列表/下次执行时间异常')
 const p13PlanBadCron = await api('/tp/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: '坏 cron', scenarioId: 'PERF-002', cron: 'bad' }) })
 expect(p13PlanBadCron.status === 422, `非法 cron 应 422，实际 ${p13PlanBadCron.status}`)
 const p13PlanRun = await api('/tp/api/perf/plans/PPLAN-001/run', { method: 'POST', body: JSON.stringify({}) })
 expect(p13PlanRun.status === 200 && p13PlanRun.body.item.lastRunId === p13PlanRun.body.run.id && p13PlanRun.body.result.datasetRows === 2, `压测计划立即执行失败：${JSON.stringify(p13PlanRun.body).slice(0, 300)}`)
-const p13PlanPatched = await api('/tp/api/perf/plans/PPLAN-001', { method: 'PATCH', body: JSON.stringify({ enabled: true, cron: '0 4 * * *' }) })
+const p13PlanAuth2 = await api('/tp/api/credentials/issue', {
+  method: 'POST',
+  body: JSON.stringify({ kind: 'l2_plan_auth', action: 'perf_plan_enable', targetId: 'PPLAN-001' }),
+})
+const p13PlanPatched = await api('/tp/api/perf/plans/PPLAN-001', { method: 'PATCH', body: JSON.stringify({ enabled: true, cron: '0 4 * * *', authCredentialId: p13PlanAuth2.body.credential.id }) })
 expect(p13PlanPatched.status === 200 && p13PlanPatched.body.item.enabled === true, '压测计划更新失败')
 const pdataBusy = await api('/tp/api/perf/datasets/PDATA-001', { method: 'DELETE' })
 expect(pdataBusy.status === 409, `被引用数据集删除应 409，实际 ${pdataBusy.status}`)
@@ -2900,6 +2931,16 @@ const appSuiteBadScript = await api('/tp/api/suites', {
   body: JSON.stringify({ name: '坏套件', kind: 'app', appScriptIds: ['APP-999'] }),
 })
 expect(appSuiteBadScript.status === 404, `引用不存在脚本应 404，实际 ${appSuiteBadScript.status}`)
+const noProfileBlocked = await api(`/tp/api/appscripts/${appScriptId}/run`, {
+  method: 'POST',
+  body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: 'http://127.0.0.1:47999' }),
+})
+expect(noProfileBlocked.status === 403 && noProfileBlocked.body.code === 'APP_PROFILE_REQUIRED', `无应用档案应阻断 APP 执行：${JSON.stringify(noProfileBlocked.body)}`)
+const testAppProf = await api('/tp/api/app/profiles', {
+  method: 'POST',
+  body: JSON.stringify({ name: '冒烟测试档案', packageName: 'com.example.smoke', envTag: 'test' }),
+})
+expect(testAppProf.status === 201, `创建测试应用档案失败：${testAppProf.status}`)
 const appSuiteRun = await api(`/tp/api/suites/${appSuiteCreated.body.item.id}/run`, { method: 'POST', body: JSON.stringify({ appiumUrl: 'http://127.0.0.1:47999' }) })
 expect(appSuiteRun.status === 422 && String(appSuiteRun.body.error).includes('Appium'), `APP 套件执行应 422 并说明 Appium 依赖，实际 ${appSuiteRun.status}`)
 const appSuiteList = await api('/tp/api/suites?kind=app')
@@ -2967,7 +3008,7 @@ console.log(`- v1.14: 公共流程=AFLOW-001 串行套件=${appSuiteCreated.body
     })
     const appRunRes = await api(`/tp/api/appscripts/${appScriptId}/run`, {
       method: 'POST',
-      body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: mockAppiumUrl }),
+      body: JSON.stringify({ deviceId: 'emulator-5554', appiumUrl: mockAppiumUrl, appProfileId: testAppProf.body.item.id }),
     })
     expect(appRunRes.status === 200 && appRunRes.body.run?.status === 'passed', `APP 脚本执行应通过，实际 ${appRunRes.status} ${JSON.stringify(appRunRes.body)}`)
     const pngArtifact = appRunRes.body.run.artifacts.find((a) => a.endsWith('final.png'))
@@ -4593,7 +4634,50 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(versionConflict.status === 409 && versionConflict.body.code === 'VERSION_CONFLICT', `传入错误版本号应报 409 冲突：${JSON.stringify(versionConflict.body)}`)
 
-  console.log('- P0 security closure: uiNonce L3 guard, plan auth auto-pause, DNS private rebind block, APP prod block & optimistic lock ok')
+  // 5. 302 跳私网发包前阻断
+  const redirServer = createServer((_req, rRes) => {
+    rRes.writeHead(302, { Location: 'http://169.254.169.254/latest/meta-data/' })
+    rRes.end()
+  })
+  await new Promise((resolve) => redirServer.listen(0, '127.0.0.1', resolve))
+  try {
+    const redirPort = redirServer.address().port
+    const redirExec = await api('/tp/api/execute', {
+      method: 'POST',
+      body: JSON.stringify({ method: 'GET', url: `http://127.0.0.1:${redirPort}/jump` }),
+    })
+    expect(
+      redirExec.status === 200 &&
+        redirExec.body.run?.status === 'error' &&
+        String(redirExec.body.run?.error ?? '').includes('HTTP 重定向目标'),
+      `302 跳私网应在发包前阻断：${JSON.stringify(redirExec.body)}`,
+    )
+  } finally {
+    await new Promise((resolve) => redirServer.close(resolve))
+  }
+
+  // 6. 生产 APP 永久禁定时（即使环境非 prod，存在 prod 档案即阻断）
+  const prodAppSuite = await api('/tp/api/suites', {
+    method: 'POST',
+    body: JSON.stringify({ name: '生产APP套件', kind: 'app', appScriptIds: [appScriptP0.body.item.id] }),
+  })
+  expect(prodAppSuite.status === 201, `创建生产APP套件失败：${JSON.stringify(prodAppSuite.body)}`)
+  const prodAppPlan = await api('/tp/api/plans', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '生产APP禁定时',
+      suiteId: prodAppSuite.body.item.id,
+      environmentId: p0Env.body.item.id,
+      cron: '0 9 * * 1-5',
+      enabled: true,
+    }),
+  })
+  expect(
+    prodAppPlan.status === 403 && prodAppPlan.body.code === 'APP_PROD_SCHEDULE_FORBIDDEN',
+    `生产 APP 应永久禁定时：${JSON.stringify(prodAppPlan.body)}`,
+  )
+
+  console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfplan auth & optimistic lock ok')
 }
 
 server.close()

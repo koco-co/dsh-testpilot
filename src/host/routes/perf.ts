@@ -16,8 +16,8 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, errorText, getGlobalSecurityLimits, nextVersion, nowIso, readJson, send } from "../core/http.js"
-import { consumeOneTimeCredential } from "../core/credentials.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
+import { consumeOneTimeCredential, verifyPerfPlanBinding } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
@@ -139,11 +139,6 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           if (!dataset) throw new HttpError(422, `压测数据集不存在：${input.data.datasetId}`)
         }
         await assertPerfEnvironment(input.data.environmentId)
-    const createLimits = await getGlobalSecurityLimits(domain)
-    const createVus = input.data.vus ?? 5
-    if (createVus > createLimits.perfMaxVus) {
-      throw new HttpError(422, `并发数（${createVus}）超过全局安全上限（${createLimits.perfMaxVus}）`)
-    }
         const nextMethod = input.data.method ?? existing.method
         const nextHeaders = input.data.headers ?? existing.headers
         const nextBody = input.data.body !== undefined ? input.data.body : existing.body
@@ -353,6 +348,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/perf/plans') {
     const input = perfPlanCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (input.data.enabled === true && isAiOrCliRequest(req)) {
+      throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用压测定时计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+    }
+    if (input.data.enabled === true && !input.data.authCredentialId) {
+      throw new HttpError(403, 'L2 安全红线：启用压测定时计划必须提供有效的 L2 计划授权凭证（authCredentialId）', 'L2_CREDENTIAL_REQUIRED')
+    }
     const scenario = (await tableOf<PerfScenario>('perfscenarios').get(input.data.scenarioId)) ?? null
     if (!scenario) throw new HttpError(422, `压测场景不存在：${input.data.scenarioId}`)
     try {
@@ -368,11 +369,28 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       name: input.data.name,
       scenarioId: input.data.scenarioId,
       cron: input.data.cron,
-      enabled: input.data.enabled ?? true,
+      enabled: input.data.enabled ?? false,
+      paused: false,
+      authCredentialId: input.data.authCredentialId ?? null,
       lastRunAt: null,
       lastRunId: null,
       lastError: null,
       meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+    }
+    if (plan.enabled) {
+      const auth = await verifyPerfPlanBinding(store, tableOf, activeProjectId, plan)
+      if (!auth.ok) {
+        throw new HttpError(403, auth.reason, plan.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+      }
+      if (scenario.vus > 50) {
+        await consumeOneTimeCredential(
+          store,
+          input.data.credentialId ?? null,
+          'l2_onetime',
+          'perf_high_vus_plan_enable',
+          scenario.id,
+        )
+      }
     }
     await tableOf<PerfPlan>('perfplans').put(id, plan)
     schedulePerfPlan(plan)
@@ -394,10 +412,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       if (method === 'PATCH') {
         const input = perfPlanPatch.safeParse(await readJson(req))
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-        if (input.data.scenarioId) {
-          const scenario = (await tableOf<PerfScenario>('perfscenarios').get(input.data.scenarioId)) ?? null
-          if (!scenario) throw new HttpError(422, `压测场景不存在：${input.data.scenarioId}`)
+        if (input.data.enabled === true && isAiOrCliRequest(req)) {
+          throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用压测定时计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
         }
+        const targetScenarioId = input.data.scenarioId ?? existing.scenarioId
+        const scenario = (await tableOf<PerfScenario>('perfscenarios').get(targetScenarioId)) ?? null
+        if (!scenario) throw new HttpError(422, `压测场景不存在：${targetScenarioId}`)
         if (input.data.cron) {
           try {
             cronNext(input.data.cron)
@@ -411,10 +431,38 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.scenarioId !== undefined ? { scenarioId: input.data.scenarioId } : {}),
           ...(input.data.cron !== undefined ? { cron: input.data.cron } : {}),
           ...(input.data.enabled !== undefined ? { enabled: input.data.enabled } : {}),
+          ...(input.data.authCredentialId !== undefined ? { authCredentialId: input.data.authCredentialId } : {}),
           meta: { ...existing.meta, updatedAt: nowIso() },
         }
+        if (updated.enabled) {
+          const auth = await verifyPerfPlanBinding(store, tableOf, activeProjectId, updated)
+          if (!auth.ok) {
+            const pausedPlan: PerfPlan = { ...updated, enabled: false, paused: true, lastError: auth.reason }
+            await table.put(planId, pausedPlan)
+            clearPerfPlanTimer(planId)
+            throw new HttpError(403, auth.reason, updated.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+          }
+          if (!existing.enabled && scenario.vus > 50) {
+            await consumeOneTimeCredential(
+              store,
+              input.data.credentialId ?? null,
+              'l2_onetime',
+              'perf_high_vus_plan_enable',
+              scenario.id,
+            )
+          }
+          updated.paused = false
+          updated.lastError = null
+        } else {
+          updated.paused = false
+          if (input.data.enabled === false) updated.lastError = null
+        }
         await table.put(planId, updated)
-        schedulePerfPlan(updated)
+        if (updated.enabled) {
+          schedulePerfPlan(updated)
+        } else {
+          clearPerfPlanTimer(planId)
+        }
         send(res, 200, { ok: true, item: updated })
         return true
       }

@@ -175,10 +175,13 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     }
     await page.route('**/*', async (route) => {
       const req = route.request()
-      if (req.isNavigationRequest()) {
+      const resourceType = req.resourceType()
+      if (req.isNavigationRequest() || resourceType === 'fetch' || resourceType === 'xhr') {
         const err = await verifyNavUrl(req.url())
         if (err) {
-          navigationBlockedMessage = err
+          if (req.isNavigationRequest()) {
+            navigationBlockedMessage = err
+          }
           await route.abort('blockedbyclient')
           return
         }

@@ -2,6 +2,7 @@
 
 import type {
   AppScript,
+  BusinessRule,
   Defect,
   PerfBaseline,
   PerfScenario,
@@ -9,6 +10,8 @@ import type {
   Run,
   Scenario,
   Suite,
+  TestCase,
+  TestPoint,
   WebScript,
 } from '../../shared/entities.js'
 import { HttpError, nowIso } from './http.js'
@@ -99,6 +102,62 @@ export async function assertCanDeleteAutomationAsset(
   }
   if (refs.length > 0) {
     throw new HttpError(409, `资产 ${assetId} 存在强引用，请先解除关联后再删除：${refs.join('、')}`, 'STRONG_REFERENCE_BLOCKED')
+  }
+}
+
+/** 功能测试域下游强引用校验：文档→规则/测试点/用例，规则→测试点/用例，测试点→用例，用例→自动化脚本/未关闭缺陷。 */
+export async function assertCanDeleteFunctionalAsset(
+  tableOf: TableOfFn,
+  kind: 'doc' | 'rule' | 'testpoint' | 'case',
+  assetId: string,
+): Promise<void> {
+  const refs: string[] = []
+  if (kind === 'doc') {
+    const [rules, testpoints, cases] = await Promise.all([
+      collect(tableOf<BusinessRule>('businessrules')),
+      collect(tableOf<TestPoint>('testpoints')),
+      collect(tableOf<TestCase>('cases')),
+    ])
+    for (const r of rules) if ((r as BusinessRule & { docId?: string }).docId === assetId) refs.push(`业务规则 ${r.id}`)
+    for (const tp of testpoints) if (tp.docId === assetId) refs.push(`测试点 ${tp.id}`)
+    for (const c of cases) if ((c as TestCase & { docId?: string }).docId === assetId) refs.push(`功能用例 ${c.id}`)
+  } else if (kind === 'rule') {
+    const [testpoints, cases] = await Promise.all([
+      collect(tableOf<TestPoint>('testpoints')),
+      collect(tableOf<TestCase>('cases')),
+    ])
+    for (const tp of testpoints) {
+      if ((tp as TestPoint & { ruleId?: string; ruleIds?: string[] }).ruleId === assetId || (tp as TestPoint & { ruleIds?: string[] }).ruleIds?.includes(assetId)) {
+        refs.push(`测试点 ${tp.id}`)
+      }
+    }
+    for (const c of cases) {
+      if ((c as TestCase & { ruleId?: string; ruleIds?: string[] }).ruleId === assetId || (c as TestCase & { ruleIds?: string[] }).ruleIds?.includes(assetId)) {
+        refs.push(`功能用例 ${c.id}`)
+      }
+    }
+  } else if (kind === 'testpoint') {
+    const cases = await collect(tableOf<TestCase>('cases'))
+    for (const c of cases) {
+      if (c.testPointId === assetId || (c as TestCase & { testPointIds?: string[] }).testPointIds?.includes(assetId)) {
+        refs.push(`功能用例 ${c.id}`)
+      }
+    }
+  } else if (kind === 'case') {
+    const [webScripts, appScripts, defects] = await Promise.all([
+      collect(tableOf<WebScript>('webscripts')),
+      collect(tableOf<AppScript>('appscripts')),
+      collect(tableOf<Defect>('defects')),
+    ])
+    for (const w of webScripts) if (w.sourceCaseId === assetId) refs.push(`Web 脚本 ${w.id}`)
+    for (const a of appScripts) if (a.sourceCaseId === assetId) refs.push(`APP 脚本 ${a.id}`)
+    for (const d of defects) {
+      if (CLOSED_DEFECT_STATUSES.has(d.status)) continue
+      if (d.caseIds?.includes(assetId) || (d as Defect & { caseId?: string }).caseId === assetId) refs.push(`未关闭缺陷 ${d.id}`)
+    }
+  }
+  if (refs.length > 0) {
+    throw new HttpError(409, `资产 ${assetId} 存在下游强引用，请先解除关联后再删除：${refs.join('、')}`, 'STRONG_REFERENCE_BLOCKED')
   }
 }
 

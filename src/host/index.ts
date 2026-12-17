@@ -86,7 +86,7 @@ import {
   validatePerfHeaders,
 } from "./core/perf-service.js"
 import { createSchedulers } from "./core/scheduler.js"
-import { verifyPlanBinding } from "./core/credentials.js"
+import { verifyPerfPlanBinding, verifyPlanBinding } from "./core/credentials.js"
 import {
   DEFAULT_PROJECT_ID,
   HttpError,
@@ -481,6 +481,12 @@ export function apply(ctx: {
       const scoped = createScopedDomain(domain, pid)
       return verifyPlanBinding(domain, (name) => scoped.table(name), pid, plan)
     },
+    verifyPerfPlanAuth: async (plan) => {
+      if (!domain) return { ok: false, reason: '存储域未就绪' }
+      const pid = plan.projectId || DEFAULT_PROJECT_ID
+      const scoped = createScopedDomain(domain, pid)
+      return verifyPerfPlanBinding(domain, (name) => scoped.table(name), pid, plan)
+    },
   })
 
   if (ctx.tools) {
@@ -764,7 +770,37 @@ export function apply(ctx: {
 
     if (path === '/tp/api/bootstrap') {
       if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
-      send(res, 200, { ok: true, token, ...(isAiOrCliRequest(req) ? {} : { uiNonce }) })
+      const secFetchSite = String(req.headers['sec-fetch-site'] ?? '').trim().toLowerCase()
+      const secFetchMode = String(req.headers['sec-fetch-mode'] ?? '').trim().toLowerCase()
+      const hostHeader = String(req.headers.host ?? '').trim().toLowerCase()
+      const matchesLoopbackOrigin = (raw: string | undefined): boolean => {
+        const value = String(raw ?? '').trim()
+        if (!value) return false
+        try {
+          const u = new URL(value)
+          if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+          const hostname = u.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+          if (hostname !== '127.0.0.1' && hostname !== 'localhost' && hostname !== '::1') return false
+          return !hostHeader || u.host.toLowerCase() === hostHeader
+        } catch {
+          return false
+        }
+      }
+      const originHeader = req.headers.origin
+      const refererHeader = req.headers.referer
+      const hasSameOriginHeader =
+        (originHeader ? matchesLoopbackOrigin(originHeader) : false) ||
+        (refererHeader ? matchesLoopbackOrigin(refererHeader) : false)
+      const originOk =
+        (!originHeader || matchesLoopbackOrigin(originHeader)) &&
+        (!refererHeader || matchesLoopbackOrigin(refererHeader)) &&
+        hasSameOriginHeader
+      const canIssueUiNonce =
+        !isAiOrCliRequest(req) &&
+        secFetchSite === 'same-origin' &&
+        secFetchMode === 'cors' &&
+        originOk
+      send(res, 200, { ok: true, token, ...(canIssueUiNonce ? { uiNonce } : {}) })
       return
     }
 

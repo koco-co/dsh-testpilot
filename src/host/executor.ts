@@ -447,18 +447,63 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
   }
   try {
     const timeoutSignal = AbortSignal.timeout(timeoutMs)
-    const res = await fetch(url, {
-      method,
-      headers: requestHeaders,
-      body: requestBody,
-      signal: signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal,
-      redirect: 'follow',
-    })
-    if (res.url) {
-      const redirCheck = await checkTargetUrlStrict(res.url, spec.allowlist ?? [])
-      if (!redirCheck.ok) {
-        throw new Error(`HTTP 重定向最终目的地（${res.url}）未在当前工作区白名单内，已拦截防绕过：${redirCheck.message}`)
+    const combinedSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal
+    const MAX_REDIRECTS = 5
+    let currentUrl = url
+    let currentMethod = method
+    let currentHeaders: Record<string, string> = { ...requestHeaders }
+    let currentBody: BodyInit | undefined = requestBody
+    let res!: Response
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      res = await fetch(currentUrl, {
+        method: currentMethod,
+        headers: currentHeaders,
+        body: currentBody,
+        signal: combinedSignal,
+        redirect: 'manual',
+      })
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location')
+        if (!location) break
+        if (hop >= MAX_REDIRECTS) {
+          await res.body?.cancel().catch(() => undefined)
+          throw new Error(`HTTP 重定向次数超过上限（最多 ${MAX_REDIRECTS} 跳），已中止`)
+        }
+        let nextUrl: URL
+        try {
+          nextUrl = new URL(location, currentUrl)
+        } catch {
+          await res.body?.cancel().catch(() => undefined)
+          throw new Error(`HTTP 重定向 Location 非法：${location}`)
+        }
+        const redirCheck = await checkTargetUrlStrict(nextUrl.toString(), spec.allowlist ?? [])
+        if (!redirCheck.ok) {
+          await res.body?.cancel().catch(() => undefined)
+          throw new Error(`HTTP 重定向目标（${nextUrl.toString()}）未在当前工作区白名单内，已拦截防绕过：${redirCheck.message}`)
+        }
+        await res.body?.cancel().catch(() => undefined)
+        if (nextUrl.origin !== currentUrl.origin) {
+          for (const key of Object.keys(currentHeaders)) {
+            const lower = key.toLowerCase()
+            if (lower === 'authorization' || lower === 'cookie') {
+              delete currentHeaders[key]
+            }
+          }
+        }
+        if ((res.status === 301 || res.status === 302 || res.status === 303) && currentMethod !== 'GET' && currentMethod !== 'HEAD') {
+          currentMethod = 'GET'
+          currentBody = undefined
+          for (const key of Object.keys(currentHeaders)) {
+            const lower = key.toLowerCase()
+            if (lower === 'content-type' || lower === 'content-length') {
+              delete currentHeaders[key]
+            }
+          }
+        }
+        currentUrl = nextUrl
+        continue
       }
+      break
     }
     status = res.status
     res.headers.forEach((value, key) => {
