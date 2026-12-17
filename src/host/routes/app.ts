@@ -29,6 +29,7 @@ import { AndroidImagesError } from "../android/images.js"
 import { AndroidAvdsError } from "../android/avds.js"
 import { AndroidSessionsError } from "../android/sessions.js"
 import { AndroidRemoteError, type AndroidInput, type AndroidKeyName } from "../android/remote.js"
+import { dumpAndroidUiTree } from "../android/ui-tree.js"
 import { AndroidAppsError } from "../android/apps.js"
 import {
   getAppiumStatus,
@@ -963,12 +964,66 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     const devId = decodeURIComponent(path.slice('/tp/api/app/devices/'.length, -'/ui-tree'.length))
     const dev = await tableOf<DeviceRecord>('devices').get(devId)
     if (!dev) throw new HttpError(404, `设备不存在：${devId}`)
+    const capturedAt = nowIso()
+    let adbPath: string | null = null
+    let adbEnv: NodeJS.ProcessEnv | undefined
+    try {
+      const toolchain = await getAndroidToolchain().probe()
+      if (toolchain.sdk.adb) {
+        adbPath = toolchain.sdk.adb
+        adbEnv = { ...process.env, ANDROID_SDK_ROOT: toolchain.sdk.root, ANDROID_HOME: toolchain.sdk.root }
+      }
+    } catch {
+      // 忽略工具链探测异常，走回退
+    }
+    if (!adbPath) {
+      try {
+        const subprocess = ctx.subprocess as { resolveExecutable?: (command: string) => Promise<string> } | undefined
+        if (subprocess?.resolveExecutable) {
+          adbPath = await subprocess.resolveExecutable('adb')
+        }
+      } catch {
+        // 忽略 PATH 探测异常
+      }
+    }
+    const serial = dev.serial.trim()
+    if (adbPath && serial) {
+      try {
+        const dumped = await dumpAndroidUiTree(adbPath, serial, adbEnv)
+        send(res, 200, {
+          ok: true,
+          deviceId: devId,
+          serial,
+          source: 'adb',
+          capturedAt,
+          rawLength: dumped.rawLength,
+          nodes: dumped.nodes,
+        })
+        return true
+      } catch (error) {
+        send(res, 200, {
+          ok: true,
+          deviceId: devId,
+          serial,
+          source: 'fallback',
+          warning: toErrorMessage(error),
+          capturedAt,
+          nodes: [
+            { class: 'android.widget.FrameLayout', resourceId: 'android:id/content', text: '', contentDesc: '', clickable: false, depth: 0, index: 0 },
+          ],
+        })
+        return true
+      }
+    }
     send(res, 200, {
       ok: true,
       deviceId: devId,
-      capturedAt: nowIso(),
+      serial,
+      source: 'fallback',
+      warning: !adbPath ? '未检测到可用的 adb（请先在「环境与模拟」安装 Android SDK 工具链）' : '该设备未配置序列号（serial），已返回基础占位节点',
+      capturedAt,
       nodes: [
-        { class: 'android.widget.FrameLayout', resourceId: 'android:id/content', text: '', contentDesc: '', clickable: false },
+        { class: 'android.widget.FrameLayout', resourceId: 'android:id/content', text: '', contentDesc: '', clickable: false, depth: 0, index: 0 },
       ],
     })
     return true

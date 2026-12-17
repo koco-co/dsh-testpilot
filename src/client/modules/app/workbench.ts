@@ -86,9 +86,11 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     const [exportClearAfter, setExportClearAfter] = useState(true)
     const [uiTreeBusy, setUiTreeBusy] = useState(false)
     const [uiTreeNodes, setUiTreeNodes] = useState<
-      Array<{ class?: string; resourceId?: string; text?: string; contentDesc?: string; clickable?: boolean }>
+      Array<{ class?: string; resourceId?: string; text?: string; contentDesc?: string; bounds?: string; clickable?: boolean; depth?: number }>
     >([])
     const [uiTreeCapturedAt, setUiTreeCapturedAt] = useState<string | null>(null)
+    const [uiTreeSource, setUiTreeSource] = useState<string | null>(null)
+    const [uiTreeWarning, setUiTreeWarning] = useState<string | null>(null)
 
     const captureUiTree = async (): Promise<void> => {
       if (!selected) {
@@ -101,7 +103,13 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         const res = await call(`/tp/api/app/devices/${encodeURIComponent(selected.id)}/ui-tree`)
         setUiTreeNodes(Array.isArray(res.nodes) ? res.nodes : [])
         setUiTreeCapturedAt(typeof res.capturedAt === 'string' ? res.capturedAt : null)
-        setNotice(`已抓取设备 ${selected.name} 控件树（${Array.isArray(res.nodes) ? res.nodes.length : 0} 个节点）`)
+        setUiTreeSource(typeof res.source === 'string' ? res.source : null)
+        setUiTreeWarning(typeof res.warning === 'string' ? res.warning : null)
+        setNotice(
+          res.source === 'adb'
+            ? `已通过 adb 实时抓取设备 ${selected.name} 控件树（${Array.isArray(res.nodes) ? res.nodes.length : 0} 个节点）`
+            : `已获取设备 ${selected.name} 控件树回退节点（${res.warning ?? '设备离线或未配置 adb'}）`,
+        )
       } catch (cause) {
         setError(toErrorMessage(cause))
       } finally {
@@ -1047,15 +1055,17 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-hint' },
                     uiTreeCapturedAt
-                      ? `最近抓取：${nowText(uiTreeCapturedAt)}（共 ${uiTreeNodes.length} 个节点；优先采用 ~accessibilityId / id= 语义定位器）`
-                      : '点击「抓取控件树」获取当前页面 Android 控件层次结构，一键复制语义定位器用于编写或修复 APP 脚本。',
+                      ? `最近抓取：${nowText(uiTreeCapturedAt)}（${uiTreeSource === 'adb' ? 'adb 实时 XML 解析' : '离线回退'} · 共 ${uiTreeNodes.length} 个节点；优先采用 ~accessibilityId / id= 语义定位器）`
+                      : '点击「抓取控件树」通过插件自管 adb 获取当前页面 Android 控件层次结构，一键复制语义定位器用于编写或修复 APP 脚本。',
                   ),
+                  uiTreeWarning ? h('div', { className: 'tp-alert-bar' }, uiTreeWarning) : null,
                   uiTreeNodes.length > 0
                     ? h(
                         'div',
                         { className: 'tp-stack', style: { gap: 6 } },
                         ...uiTreeNodes.slice(0, 30).map((node, idx) => {
                           const locator = semanticLocatorOf(node)
+                          const indentPx = Math.min(48, Math.max(0, (node.depth ?? 0) * 10))
                           return h(
                             'div',
                             {
@@ -1067,6 +1077,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 padding: '6px 10px',
+                                marginLeft: indentPx,
                                 border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)',
                                 borderRadius: 6,
                               },
@@ -1078,7 +1089,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                               h(
                                 'div',
                                 { className: 'tp-hint' },
-                                `${node.class ?? 'View'}${node.text ? ` · 文本「${node.text}」` : ''}${node.clickable ? ' · 可点击' : ''}`,
+                                `${node.class ?? 'View'}${node.text ? ` · 文本「${node.text}」` : ''}${node.bounds ? ` · ${node.bounds}` : ''}${node.clickable ? ' · 可点击' : ''}`,
                               ),
                             ),
                             h(

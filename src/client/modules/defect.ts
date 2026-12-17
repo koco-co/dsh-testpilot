@@ -26,6 +26,9 @@ export interface DefectRecord {
   actual: string
   steps: string[]
   evidencePaths: string[]
+  similarSignature?: string
+  reproduceCount?: number
+  retestRunIds?: string[]
   createdAt: string
   updatedAt: string
 }
@@ -694,6 +697,8 @@ export function createDefectModule(kit: DefectModuleKit) {
             onStatus: (status) => void patchStatus(selected.id, status),
             onEdit: () => openEdit(selected),
             onDelete: () => void removeDefect(selected),
+            onReload: () => list.reload(),
+            onSelectDefect: (id) => setSelectedId(id),
           })
         : null,
       editId
@@ -743,7 +748,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     )
   }
 
-  /** 缺陷详情抽屉：字段只读展示 + 合法状态流转 + 跳转关联运行。 */
+  /** 缺陷详情抽屉：字段只读展示 + 相似防重提示 + 已解决一键复测 + 合法状态流转 + 跳转关联运行。 */
   function DefectDrawer(props: {
     defect: DefectRecord
     busy: boolean
@@ -751,26 +756,208 @@ export function createDefectModule(kit: DefectModuleKit) {
     onStatus: (status: DefectStatus) => void
     onEdit: () => void
     onDelete: () => void
+    onReload?: () => void
+    onSelectDefect?: (id: string) => void
   }): JSX.Element {
     const defect = props.defect
     const [openRun, setOpenRun] = useState<string | null>(null)
+    const [retestBusy, setRetestBusy] = useState(false)
+    const [retestErr, setRetestErr] = useState<string | null>(null)
+    const [retestResult, setRetestResult] = useState<{
+      retestRunId: string
+      outcome: 'passed' | 'failed'
+      suggestClose?: boolean
+      suggestExperience?: boolean
+    } | null>(null)
+
+    const dedup = useLoad<{
+      windowDays: number
+      matchedOpen: DefectRecord[]
+      matchedRecentClosed: DefectRecord[]
+      matchedRejectedOrCannotRepro: DefectRecord[]
+      recommendation: string
+    }>(
+      () =>
+        call('/tp/api/defects/dedup-check', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: defect.title,
+            ...(defect.similarSignature ? { similarSignature: defect.similarSignature } : {}),
+          }),
+        }),
+      [defect.id, defect.title, defect.similarSignature],
+    )
+
+    const similarOpen = (dedup.data?.matchedOpen ?? []).filter((d) => d.id !== defect.id)
+    const similarClosed = (dedup.data?.matchedRecentClosed ?? []).filter((d) => d.id !== defect.id)
+    const similarRejected = (dedup.data?.matchedRejectedOrCannotRepro ?? []).filter((d) => d.id !== defect.id)
+    const hasSimilar = similarOpen.length > 0 || similarClosed.length > 0 || similarRejected.length > 0
+
+    const triggerRetest = async (): Promise<void> => {
+      setRetestBusy(true)
+      setRetestErr(null)
+      try {
+        const res = (await call(`/tp/api/defects/${encodeURIComponent(defect.id)}/retest`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        })) as {
+          retestRunId: string
+          outcome: 'passed' | 'failed'
+          suggestClose?: boolean
+          suggestExperience?: boolean
+        }
+        setRetestResult(res)
+        props.onReload?.()
+      } catch (err) {
+        setRetestErr(toErrorMessage(err))
+      } finally {
+        setRetestBusy(false)
+      }
+    }
+
+    const retestIds = Array.from(
+      new Set([...(defect.retestRunIds ?? []), ...(retestResult ? [retestResult.retestRunId] : [])]),
+    )
+
     return h(
       Drawer,
       { title: defect.title, subtitle: `${defect.id} · ${DEFECT_STATUS_LABEL[defect.status]}`, wide: true, onClose: props.onClose,
         footer: h('div', { className: 'tp-form-actions' },
           h('button', { className: 'tp-btn tp-btn-primary', onClick: props.onEdit }, '编辑'),
+          defect.status === 'resolved'
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-primary',
+                  disabled: props.busy || retestBusy,
+                  onClick: () => { void triggerRetest() },
+                },
+                retestBusy ? '复测中…' : '一键复测',
+              )
+            : null,
           h('button', { className: 'tp-btn tp-btn-danger', disabled: props.busy, onClick: props.onDelete }, '删除'),
           ...DEFECT_ACTIONS[defect.status].map((action) =>
             h('button', { key: action.next, className: 'tp-btn', disabled: props.busy, onClick: () => props.onStatus(action.next) }, action.label),
           ),
         ) },
+      retestErr ? h(ErrorBanner, { error: retestErr }) : null,
+      hasSimilar
+        ? h(
+            'div',
+            {
+              className: 'tp-alert-bar',
+              role: 'status',
+              style: { marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 },
+            },
+            h(
+              'strong',
+              null,
+              `相似缺陷防重提示（窗口 ${dedup.data?.windowDays ?? 30} 天）：检测到 ${similarOpen.length + similarClosed.length + similarRejected.length} 条疑似关联缺陷`,
+            ),
+            similarOpen.length > 0
+              ? h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                  h('span', { className: 'tp-pill tp-pill-amber' }, '未关闭相似'),
+                  ...similarOpen.slice(0, 4).map((d) =>
+                    h(
+                      'button',
+                      {
+                        key: d.id,
+                        type: 'button',
+                        className: 'tp-link tp-mono',
+                        onClick: () => props.onSelectDefect?.(d.id),
+                      },
+                      `${d.id}（${DEFECT_STATUS_LABEL[d.status]}）${d.title.slice(0, 28)}`,
+                    ),
+                  ),
+                )
+              : null,
+            similarClosed.length > 0
+              ? h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                  h('span', { className: 'tp-pill tp-pill-gray' }, '近期已关闭'),
+                  ...similarClosed.slice(0, 4).map((d) =>
+                    h(
+                      'button',
+                      {
+                        key: d.id,
+                        type: 'button',
+                        className: 'tp-link tp-mono',
+                        onClick: () => props.onSelectDefect?.(d.id),
+                      },
+                      `${d.id} ${d.title.slice(0, 28)}`,
+                    ),
+                  ),
+                )
+              : null,
+            similarRejected.length > 0
+              ? h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                  h('span', { className: 'tp-pill tp-pill-red' }, '曾拒绝/无法复现'),
+                  ...similarRejected.slice(0, 4).map((d) =>
+                    h(
+                      'button',
+                      {
+                        key: d.id,
+                        type: 'button',
+                        className: 'tp-link tp-mono',
+                        onClick: () => props.onSelectDefect?.(d.id),
+                      },
+                      `${d.id}（${DEFECT_STATUS_LABEL[d.status]}）${d.title.slice(0, 28)}`,
+                    ),
+                  ),
+                )
+              : null,
+          )
+        : null,
+      retestResult
+        ? h(
+            'div',
+            {
+              className: 'tp-alert-bar',
+              role: 'status',
+              style: { marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
+            },
+            h(
+              'span',
+              null,
+              retestResult.outcome === 'passed'
+                ? `一键复测已通过（${retestResult.retestRunId}）：建议关闭该缺陷并沉淀回归经验。`
+                : `一键复测未通过（${retestResult.retestRunId}）：已自动重开缺陷为待处理。`,
+            ),
+            h(
+              'div',
+              { className: 'tp-row', style: { gap: 6 } },
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setOpenRun(retestResult.retestRunId) }, `查看复测 ${retestResult.retestRunId}`),
+              retestResult.suggestClose && defect.status === 'resolved'
+                ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: props.busy, onClick: () => props.onStatus('closed') }, '立即关闭缺陷')
+                : null,
+            ),
+          )
+        : null,
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8 } },
+        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
         h(DefectSeverityBadge, { severity: defect.severity }),
         h(DefectStatusBadge, { status: defect.status }),
         defect.runId
           ? h('button', { className: 'tp-btn tp-btn-sm', onClick: () => setOpenRun(defect.runId as string) }, `查看运行 ${defect.runId}`)
+          : null,
+        defect.status === 'resolved'
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm tp-btn-primary',
+                disabled: props.busy || retestBusy,
+                onClick: () => { void triggerRetest() },
+              },
+              retestBusy ? '复测中…' : '一键复测',
+            )
           : null,
         h(
           'button',
@@ -798,6 +985,20 @@ export function createDefectModule(kit: DefectModuleKit) {
           'AI 排查与回归建议',
         ),
       ),
+      retestIds.length > 0
+        ? h(
+            'div',
+            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' } },
+            h('span', { className: 'tp-hint' }, '复测记录：'),
+            ...retestIds.map((rid) =>
+              h(
+                'button',
+                { key: rid, type: 'button', className: 'tp-btn tp-btn-sm tp-mono', onClick: () => setOpenRun(rid) },
+                rid,
+              ),
+            ),
+          )
+        : null,
       h(
         'dl',
         { className: 'tp-defect-fields' },

@@ -16,6 +16,8 @@ export function createKnowledgeSection(kit: ClientKit) {
     call,
     useLoad,
     useEffect,
+    navigateWorkbench,
+    confirmDialog,
     startTestModeAiTask,
     nowText,
     formatDate,
@@ -436,6 +438,17 @@ export function createKnowledgeSection(kit: ClientKit) {
   function ChangeImpactPage(): JSX.Element {
     const source = useLoad<SourceOverviewItem>(() => call('/tp/api/source/overview'), [])
     const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const batchRuns = useLoad<{
+      items: Array<{
+        id: string
+        kind: string
+        scope?: string
+        status: string
+        childRunIds: string[]
+        counts: { total: number; passed: number; failed: number }
+        createdAt: string
+      }>
+    }>(() => call('/tp/api/batch-runs'), [])
     const [hint, setHint] = useState('')
     const [busy, setBusy] = useState(false)
     const [analysis, setAnalysis] = useState<SourceAnalyzeResult | null>(null)
@@ -443,9 +456,54 @@ export function createKnowledgeSection(kit: ClientKit) {
     const [dirDraft, setDirDraft] = useState('')
     const [configBusy, setConfigBusy] = useState(false)
     const [configMsg, setConfigMsg] = useState('')
+    const [regPlanBusy, setRegPlanBusy] = useState(false)
+    const [regConfirmBusy, setRegConfirmBusy] = useState(false)
+    const [regPlan, setRegPlan] = useState<{ confirmedWebIds: string[]; skippedDraftWebIds: string[] } | null>(null)
+    const [selectedScripts, setSelectedScripts] = useState<string[]>([])
+    const [regNotice, setRegNotice] = useState<string | null>(null)
     useEffect(() => {
       if (source.data?.sourceDir) setDirDraft(source.data.sourceDir)
     }, [source.data?.sourceDir])
+    const buildRegressionPlan = async (): Promise<void> => {
+      setRegPlanBusy(true)
+      setError(null)
+      setRegNotice(null)
+      try {
+        const res = (await call('/tp/api/source/regression-plan', {
+          method: 'POST',
+          body: JSON.stringify({ changedFilesCount: source.data?.status?.length ?? 0 }),
+        })) as { confirmedWebIds: string[]; skippedDraftWebIds: string[] }
+        setRegPlan(res)
+        setSelectedScripts(res.confirmedWebIds ?? [])
+        setRegNotice(`已生成回归范围：${(res.confirmedWebIds ?? []).length} 个已确认脚本纳入候选，已跳过 ${(res.skippedDraftWebIds ?? []).length} 个草稿脚本。`)
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setRegPlanBusy(false)
+      }
+    }
+    const confirmRegressionBatch = async (): Promise<void> => {
+      const ok = await confirmDialog(
+        `确认执行合并 L2 回归确认？将创建变更回归父批次（共 ${selectedScripts.length} 个已确认脚本）并写入审计日志。`,
+        { title: '合并 L2 确认：变更精准回归', confirmLabel: '确认并创建回归批次' },
+      )
+      if (!ok) return
+      setRegConfirmBusy(true)
+      setError(null)
+      try {
+        const res = (await call('/tp/api/source/regression-confirm', {
+          method: 'POST',
+          body: JSON.stringify({ scriptIds: selectedScripts }),
+        })) as { batch?: { id: string } }
+        setRegNotice(`已通过合并 L2 确认创建回归批次 ${res.batch?.id ?? ''}，可前往「测试报告」查看父子批次汇总。`)
+        batchRuns.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setRegConfirmBusy(false)
+      }
+    }
+    const regressionBatches = (batchRuns.data?.items ?? []).filter((b) => b.kind === 'regression')
     const saveSourceDir = async (): Promise<void> => {
       setConfigBusy(true)
       setConfigMsg('')
@@ -584,6 +642,112 @@ export function createKnowledgeSection(kit: ClientKit) {
                 h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '编号'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '状态'))),
                 h('tbody', null, affected.map((mod) => h('tr', { key: mod.id }, h('td', null, mod.name), h('td', { className: 'tp-mono' }, mod.id), h('td', null, mod.ruleCount), h('td', null, mod.caseCount), h('td', null, h(Badge, { status: mod.status }))))),
               ),
+      ),
+      h(
+        'div',
+        { className: 'tp-panel' },
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('div', null, h('h3', null, '变更与回归（合并 L2 确认与批次汇总）'), h('span', { className: 'tp-hint' }, '自动过滤草稿脚本，由人工合并 L2 确认后生成跨端回归父批次并跳转报告汇总')),
+          h(
+            'div',
+            { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm',
+                disabled: regPlanBusy,
+                onClick: () => { void buildRegressionPlan() },
+              },
+              regPlanBusy ? '计算中…' : '生成回归计划',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm tp-btn-primary',
+                disabled: regConfirmBusy || !regPlan,
+                title: !regPlan ? '请先点击「生成回归计划」筛选已确认脚本' : undefined,
+                onClick: () => { void confirmRegressionBatch() },
+              },
+              regConfirmBusy ? '确认中…' : `合并 L2 确认触发回归（${selectedScripts.length}）`,
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm',
+                onClick: () => navigateWorkbench('api', 'reports'),
+              },
+              '前往批次汇总报告 →',
+            ),
+          ),
+        ),
+        regNotice ? h('div', { className: 'tp-alert-bar', style: { marginBottom: 10 } }, regNotice) : null,
+        regPlan
+          ? h(
+              'div',
+              { className: 'tp-stack', style: { marginBottom: 12 } },
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${regPlan.confirmedWebIds.length}`),
+                h('span', { className: 'tp-pill tp-pill-amber' }, `已跳过草稿 ${regPlan.skippedDraftWebIds.length}`),
+              ),
+              regPlan.confirmedWebIds.length > 0
+                ? h(
+                    'div',
+                    { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                    ...regPlan.confirmedWebIds.map((sid) =>
+                      h(
+                        'label',
+                        { key: sid, className: 'tp-row', style: { gap: 4, alignItems: 'center', cursor: 'pointer' } },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: selectedScripts.includes(sid),
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                            setSelectedScripts((prev) => (e.target.checked ? Array.from(new Set([...prev, sid])) : prev.filter((id) => id !== sid))),
+                        }),
+                        h('span', { className: 'tp-mono' }, sid),
+                      ),
+                    ),
+                  )
+                : h('div', { className: 'tp-hint' }, '当前工作区暂无已确认的自动化脚本可纳入精准回归。'),
+            )
+          : h('div', { className: 'tp-hint', style: { marginBottom: 12 } }, '点击「生成回归计划」将按全局变更文件上限校验并筛选已确认脚本，草稿脚本会自动跳过。'),
+        regressionBatches.length > 0
+          ? h(
+              'table',
+              { className: 'tp-table' },
+              h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '脚本数'), h('th', null, '创建时间'), h('th', null, '操作'))),
+              h(
+                'tbody',
+                null,
+                regressionBatches.slice(0, 6).map((b) =>
+                  h(
+                    'tr',
+                    { key: b.id },
+                    h('td', { className: 'tp-mono' }, b.id),
+                    h('td', null, b.scope ?? 'cross_end'),
+                    h('td', null, h(Badge, { status: b.status })),
+                    h('td', { className: 'tp-mono' }, `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`),
+                    h('td', { className: 'tp-mono' }, nowText(b.createdAt)),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') },
+                        '查看汇总',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : h('div', { className: 'tp-hint' }, '暂无历史变更回归批次；完成合并 L2 确认后将在此显示并支持一键跳转批次汇总报告。'),
       ),
     )
   }

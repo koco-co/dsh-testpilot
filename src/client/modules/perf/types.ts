@@ -2,9 +2,23 @@
 import type { PerfSlaConfig } from "../../../shared/perf-sla.js"
 import { toErrorMessage } from "../../../shared/utils.js"
 
+export interface PerfMonitorSnapshotData {
+  capturedAt: string
+  source?: 'host' | 'prometheus' | 'hybrid'
+  cpuCores?: number
+  loadAvg1m?: number | null
+  cpuLoadPct?: number | null
+  memUsedPct?: number | null
+  rssMb?: number | null
+  heapUsedMb?: number | null
+  panels?: Array<{ title: string; expr: string; avg: number; max: number; last: number; unit?: string }>
+}
+
 export interface PerfResultData {
   scenarioId?: string
+  linkedScenarioId?: string | null
   vus: number
+  rampUpSec?: number
   durationSec: number
   total: number
   success: number
@@ -20,6 +34,7 @@ export interface PerfResultData {
   errorRate: number
   errors: Record<string, number>
   series?: Array<{ sec: number; total: number; success: number; failed: number; avgMs: number }>
+  monitorSnapshot?: PerfMonitorSnapshotData | null
   datasetRows?: number
   /** 本次请求实际注入的请求头名称（#113）：只展示名称，值不回传。 */
   injectedHeaders?: string[]
@@ -65,6 +80,8 @@ export interface PerfScenarioItem {
   headers: Record<string, string>
   body: string | null
   vus: number
+  rampUpSec?: number
+  scenarioId?: string | null
   durationSec: number
   datasetId: string | null
   environmentId?: string | null

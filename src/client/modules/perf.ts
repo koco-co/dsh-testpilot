@@ -94,7 +94,7 @@ export function createPerfModule(kit: ClientKit) {
         'div',
         { className: 'tp-panel-head' },
         h('h3', null, props.title ?? '压测报告'),
-        h('span', { className: 'tp-hint' }, (props.runId ? '运行 ' + props.runId + ' · ' : '') + '执行引擎：内置 HTTP · ' + result.vus + ' 并发 · ' + result.durationSec + 's' + (result.datasetRows ? ' · 数据行 ' + result.datasetRows : '') + (result.injectedHeaders && result.injectedHeaders.length > 0 ? ' · 已注入请求头 ' + result.injectedHeaders.join('、') : '')),
+        h('span', { className: 'tp-hint' }, (props.runId ? '运行 ' + props.runId + ' · ' : '') + '执行引擎：内置 HTTP · ' + result.vus + ' 并发' + (result.rampUpSec ? '（阶梯 ' + result.rampUpSec + 's）' : '') + ' · ' + result.durationSec + 's' + (result.linkedScenarioId ? ' · 链路 ' + result.linkedScenarioId : '') + (result.datasetRows ? ' · 数据行 ' + result.datasetRows : '') + (result.injectedHeaders && result.injectedHeaders.length > 0 ? ' · 已注入请求头 ' + result.injectedHeaders.join('、') : '')),
       ),
       result.capped
         ? h(
@@ -164,6 +164,47 @@ export function createPerfModule(kit: ClientKit) {
             ),
           )
         : h('p', { className: 'tp-hint' }, '该运行记录来自旧版本，没有逐秒序列；重新执行一次压测即可生成吞吐图。'),
+      result.monitorSnapshot
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h('h3', null, '固化监控快照'),
+              h('span', { className: 'tp-hint' }, `采集源：${result.monitorSnapshot.source ?? 'host'} · 采样于 ${result.monitorSnapshot.capturedAt}`),
+            ),
+            h(
+              'div',
+              { className: 'tp-grid tp-kpis-5' },
+              h(StatCard, {
+                label: 'CPU 负载率',
+                value: result.monitorSnapshot.cpuLoadPct != null ? `${result.monitorSnapshot.cpuLoadPct}%` : '—',
+                hint: result.monitorSnapshot.cpuCores ? `${result.monitorSnapshot.cpuCores} 核 · 1m 负载 ${result.monitorSnapshot.loadAvg1m ?? '—'}` : '宿主机估算负载',
+              }),
+              h(StatCard, {
+                label: '内存占用',
+                value: result.monitorSnapshot.memUsedPct != null ? `${result.monitorSnapshot.memUsedPct}%` : '—',
+                hint: '系统内存使用率',
+              }),
+              h(StatCard, {
+                label: '进程 RSS',
+                value: result.monitorSnapshot.rssMb != null ? `${result.monitorSnapshot.rssMb} MB` : '—',
+                hint: '压测执行进程常驻内存',
+              }),
+              h(StatCard, {
+                label: 'JS 堆内存',
+                value: result.monitorSnapshot.heapUsedMb != null ? `${result.monitorSnapshot.heapUsedMb} MB` : '—',
+                hint: 'Node 运行时堆占用',
+              }),
+              h(StatCard, {
+                label: '扩展面板',
+                value: result.monitorSnapshot.panels?.length ?? 0,
+                hint: 'Prometheus 采集面板数',
+              }),
+            ),
+          )
+        : null,
       Object.keys(errorsMap).length > 0
         ? h('div', { className: 'tp-hint' }, '错误分布：' + Object.entries(errorsMap).map(([key, value]) => key + ' × ' + value).join('；'))
         : h('div', { className: 'tp-hint' }, '全部请求成功。'),
@@ -174,11 +215,14 @@ export function createPerfModule(kit: ClientKit) {
     const list = useLoad<{ items: PerfScenarioItem[] }>(() => call('/tp/api/perf/scenarios'), [])
     const datasets = useLoad<{ items: PerfDatasetItem[] }>(() => call('/tp/api/perf/datasets'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const apiScenarios = useLoad<{ items: Array<{ id: string; name: string; steps?: Array<{ kind?: string }> }> }>(() => call('/tp/api/scenarios'), [])
     const [showForm, setShowForm] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [name, setName] = useState('')
     const [url, setUrl] = useState('http://127.0.0.1:4173/health')
     const [vus, setVus] = useState('5')
+    const [rampUpSec, setRampUpSec] = useState('0')
+    const [linkedScenarioId, setLinkedScenarioId] = useState('')
     const [durationSec, setDurationSec] = useState('10')
     const [slaP95, setSlaP95] = useState('')
     const [slaP99, setSlaP99] = useState('')
@@ -201,6 +245,9 @@ export function createPerfModule(kit: ClientKit) {
     const items = list.data?.items ?? []
     const datasetItems = datasets.data?.items ?? []
     const envItems = envs.data?.items ?? []
+    const apiScenarioItems = (apiScenarios.data?.items ?? []).filter(
+      (sc) => !(sc.steps ?? []).some((st) => st.kind === 'condition' || st.kind === 'loop'),
+    )
     const opened = detailId ? items.find((item) => item.id === detailId) ?? null : null
     const openedResult = result && opened && result.scenarioId === opened.id ? result : null
     const datasetOf = (id: string | null): PerfDatasetItem | null => (id ? datasetItems.find((item) => item.id === id) ?? null : null)
@@ -217,6 +264,8 @@ export function createPerfModule(kit: ClientKit) {
       setName('')
       setUrl('http://127.0.0.1:4173/health')
       setVus('5')
+      setRampUpSec('0')
+      setLinkedScenarioId('')
       setDurationSec('10')
       setDescription('')
       setDatasetId('')
@@ -234,6 +283,8 @@ export function createPerfModule(kit: ClientKit) {
       setName(scenario.name)
       setUrl(scenario.url)
       setVus(String(scenario.vus))
+      setRampUpSec(String(scenario.rampUpSec ?? 0))
+      setLinkedScenarioId(scenario.scenarioId ?? '')
       setDurationSec(String(scenario.durationSec))
       setSlaP95(scenario.sla?.maxP95Ms !== undefined ? String(scenario.sla.maxP95Ms) : '')
       setSlaP99(scenario.sla?.maxP99Ms !== undefined ? String(scenario.sla.maxP99Ms) : '')
@@ -257,8 +308,10 @@ export function createPerfModule(kit: ClientKit) {
       if (name.trim() === '') nextErrors.name = '请填写场景名称'
       if (url.trim() === '') nextErrors.url = '请填写目标 URL'
       const vusNumber = Number(vus)
+      const rampUpNumber = Number(rampUpSec || '0')
       const durationNumber = Number(durationSec)
-      if (!Number.isInteger(vusNumber) || vusNumber < 1 || vusNumber > 50) nextErrors.vus = '并发需为 1-50 的整数'
+      if (!Number.isInteger(vusNumber) || vusNumber < 1 || vusNumber > 500) nextErrors.vus = '并发需为 1-500 的整数'
+      if (!Number.isInteger(rampUpNumber) || rampUpNumber < 0 || rampUpNumber > 600) nextErrors.rampUpSec = '阶梯加压需为 0-600 的整数秒'
       if (!Number.isInteger(durationNumber) || durationNumber < 1 || durationNumber > 120) nextErrors.durationSec = '时长需为 1-120 的整数'
       // #113：请求头逐行校验（名称、重复、长度、换行；敏感头必须引用变量占位符）。
       const headers: Record<string, string> = {}
@@ -331,6 +384,8 @@ export function createPerfModule(kit: ClientKit) {
           body: trimmedBody === '' ? null : body,
           environmentId: environmentId === '' ? null : environmentId,
           vus: vusNumber,
+          rampUpSec: rampUpNumber,
+          scenarioId: linkedScenarioId === '' ? null : linkedScenarioId,
           durationSec: durationNumber,
           description,
           datasetId: datasetId === '' ? null : datasetId,
@@ -479,7 +534,7 @@ export function createPerfModule(kit: ClientKit) {
                 ),
                 h('td', null, datasetOf(scenario.datasetId) ? h('span', null, datasetOf(scenario.datasetId)?.name + '（' + (datasetOf(scenario.datasetId)?.rows.length ?? 0) + ' 行）') : h('span', { className: 'tp-hint' }, '未绑定')),
                 h('td', null, '内置 HTTP'),
-                h('td', { className: 'tp-mono' }, scenario.vus + ' 并发 · ' + scenario.durationSec + 's'),
+                h('td', { className: 'tp-mono' }, scenario.vus + ' 并发' + (scenario.rampUpSec ? ' / 阶梯 ' + scenario.rampUpSec + 's' : '') + ' · ' + scenario.durationSec + 's' + (scenario.scenarioId ? ' · ' + scenario.scenarioId : '')),
                 h('td', null, scenario.source === 'ai'
                   ? h('span', { className: 'tp-pill tp-pill-amber', title: '由 AI 生成，确认后才能开始压测' }, 'AI')
                   : h('span', { className: 'tp-pill tp-pill-gray' }, '人工')),
@@ -589,19 +644,37 @@ export function createPerfModule(kit: ClientKit) {
               h('option', { value: '' }, '不使用数据集（单 URL 固定压测）'),
               datasetItems.map((dataset) => h('option', { key: dataset.id, value: dataset.id }, dataset.id + ' · ' + dataset.name + '（' + dataset.rows.length + ' 行）')),
             )),
+            h('label', null, '有限步接口链路（可选）',
+              h(Select, { value: linkedScenarioId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setLinkedScenarioId(event.target.value) },
+                h('option', { value: '' }, '不关联接口场景（单请求压测）'),
+                apiScenarioItems.map((sc) => h('option', { key: sc.id, value: sc.id }, `${sc.id} · ${sc.name}（${sc.steps?.length ?? 0} 步）`)),
+              ),
+              h('p', { className: 'tp-hint' }, '仅列出不含条件分支与循环的线性接口场景，可用于有限步链路压测。'),
+            ),
             h('div', { className: 'tp-row', style: { gap: 12 } },
-              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '并发',
+              h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '并发',
                 h('input', {
                   type: 'number',
                   min: 1,
-                  max: 50,
+                  max: 500,
                   value: vus,
                   className: fieldErrors.vus ? 'tp-input-err' : undefined,
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setVus(event.target.value); clearFieldError('vus') },
                 }),
                 fieldErrors.vus ? h('div', { className: 'tp-field-err' }, fieldErrors.vus) : null,
               ),
-              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '时长（秒）',
+              h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '阶梯加压（秒）',
+                h('input', {
+                  type: 'number',
+                  min: 0,
+                  max: 600,
+                  value: rampUpSec,
+                  className: fieldErrors.rampUpSec ? 'tp-input-err' : undefined,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setRampUpSec(event.target.value); clearFieldError('rampUpSec') },
+                }),
+                fieldErrors.rampUpSec ? h('div', { className: 'tp-field-err' }, fieldErrors.rampUpSec) : null,
+              ),
+              h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '时长（秒）',
                 h('input', {
                   type: 'number',
                   min: 1,
@@ -630,6 +703,8 @@ export function createPerfModule(kit: ClientKit) {
               error ? h(ErrorBanner, { error }) : null,
               h(DrawerSection, { title: '场景定义' },
                 h('div', { className: 'tp-kv' }, h('span', null, '目标'), h('code', { className: 'tp-mono' }, opened.method + ' ' + opened.url)),
+                h('div', { className: 'tp-kv' }, h('span', null, '阶梯加压'), h('span', null, opened.rampUpSec ? `${opened.rampUpSec} 秒线性爬坡` : '立即满载（0 秒）')),
+                h('div', { className: 'tp-kv' }, h('span', null, '关联接口链路'), h('span', { className: 'tp-mono' }, opened.scenarioId ?? '未绑定（单请求压测）')),
                 h('div', { className: 'tp-kv' }, h('span', null, '压测数据集'), h('span', null, datasetOf(opened.datasetId) ? datasetOf(opened.datasetId)?.id + ' · ' + datasetOf(opened.datasetId)?.name : '未绑定')),
                 h('div', { className: 'tp-kv' }, h('span', null, '变量环境'), h('span', null, environmentLabelOf(opened))),
                 h('div', { className: 'tp-kv' }, h('span', null, '请求头'), h('code', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap' } }, Object.keys(opened.headers ?? {}).length > 0

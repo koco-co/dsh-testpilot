@@ -134,6 +134,13 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
             throw new HttpError(422, error instanceof Error ? error.message : '压测地址不合法')
           }
         }
+        if (input.data.scenarioId) {
+          const linked = await tableOf<Scenario>('scenarios').get(input.data.scenarioId)
+          if (!linked) throw new HttpError(404, `关联接口场景不存在：${input.data.scenarioId}`)
+          if (linked.steps.some((st) => st.kind === 'condition' || st.kind === 'loop')) {
+            throw new HttpError(422, '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排', 'COMPLEX_SCENARIO_BLOCKED')
+          }
+        }
         if (input.data.datasetId) {
           const dataset = (await tableOf<PerfDataset>('perfdatasets').get(input.data.datasetId)) ?? null
           if (!dataset) throw new HttpError(422, `压测数据集不存在：${input.data.datasetId}`)
@@ -152,6 +159,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.headers !== undefined ? { headers: input.data.headers } : {}),
           ...(input.data.body !== undefined ? { body: input.data.body } : {}),
           ...(input.data.vus !== undefined ? { vus: input.data.vus } : {}),
+          ...(input.data.rampUpSec !== undefined ? { rampUpSec: input.data.rampUpSec } : {}),
+          ...(input.data.scenarioId !== undefined ? { scenarioId: input.data.scenarioId } : {}),
           ...(input.data.durationSec !== undefined ? { durationSec: input.data.durationSec } : {}),
           ...(input.data.datasetId !== undefined ? { datasetId: input.data.datasetId } : {}),
           ...(input.data.environmentId !== undefined ? { environmentId: input.data.environmentId } : {}),

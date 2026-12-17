@@ -15,6 +15,8 @@ export interface PerfRequest {
   headers: Record<string, string>
   body?: string | null
   vus: number
+  /** 阶梯加压时长（秒，P1-5）：>0 时将各并发 worker 线性错峰启动。 */
+  rampUpSec?: number
   durationSec: number
   /** 数据驱动压测（v1.13）：每行一组 {{变量}}，请求按行轮换。 */
   rows?: Array<Record<string, string>>
@@ -114,7 +116,27 @@ export async function runPerf(
     errors[key] = (errors[key] ?? 0) + 1
   }
 
-  const worker = async (): Promise<void> => {
+  const rampUpMs = Math.max(0, Math.min(spec.durationSec * 1_000, (spec.rampUpSec ?? 0) * 1_000))
+  const waitAbortable = (ms: number): Promise<void> =>
+    ms <= 0 || signal?.aborted
+      ? Promise.resolve()
+      : new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort)
+            resolve()
+          }, ms)
+          const onAbort = (): void => {
+            clearTimeout(timer)
+            resolve()
+          }
+          signal?.addEventListener('abort', onAbort, { once: true })
+        })
+
+  const worker = async (workerIndex: number): Promise<void> => {
+    if (rampUpMs > 0 && spec.vus > 1 && workerIndex > 0) {
+      const delayMs = Math.round((rampUpMs * workerIndex) / (spec.vus - 1))
+      await waitAbortable(delayMs)
+    }
     while (!signal?.aborted && Date.now() < deadline && issued < MAX_TOTAL_REQUESTS) {
       issued += 1
       const variant = variants[(issued - 1) % variants.length] as RequestVariant
@@ -184,7 +206,7 @@ export async function runPerf(
   progressTimer?.unref?.()
 
   try {
-    await Promise.all(Array.from({ length: spec.vus }, () => worker()))
+    await Promise.all(Array.from({ length: spec.vus }, (_, idx) => worker(idx)))
   } finally {
     if (progressTimer) clearInterval(progressTimer)
   }
@@ -208,6 +230,7 @@ export async function runPerf(
   return {
     perf: {
       vus: spec.vus,
+      ...(spec.rampUpSec ? { rampUpSec: spec.rampUpSec } : {}),
       durationSec: spec.durationSec,
       total,
       success,

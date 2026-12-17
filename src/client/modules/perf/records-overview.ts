@@ -70,20 +70,55 @@ export function createPerfRecordsOverviewSection(
     const analyzeOpened = async (): Promise<void> => {
       if (!opened?.perf) return
       const perf = opened.perf as PerfResultData
+      const snap = perf.monitorSnapshot
       try {
         await startTestModeAiTask({
-          title: `请分析压测记录 ${opened.id} 的结果并给出下一轮压测建议：`,
+          title: `请结合监控快照诊断压测记录 ${opened.id} 的性能瓶颈并给出调优建议：`,
           skill: 'perf-analysis',
-          instruction: '请依据 `perf-analysis` 技能分析该次压测：1. 调用 `get_run` 读取完整压测结果；2. 诊断瓶颈并给出 SLA 阈值与负载梯度建议；3. 标注证据不足的部分。',
+          instruction: '请依据 `perf-analysis` 技能分析该次压测：\n1. 调用 `get_run` 读取完整压测结果与固化监控快照；\n2. 结合 P95/P99、错误率与 CPU/内存快照定位瓶颈；\n3. 给出 SLA 阈值、负载梯度与是否需要起草性能缺陷的建议。',
           context: [
             `- 运行：${opened.id}（${opened.status}）`,
             `- 目标：${opened.request.method} ${opened.request.url}`,
-            `- 请求数 ${perf.total}，TPS ${perf.tps ?? perf.rps}，P95 ${perf.p95Ms}ms，P99 ${perf.p99Ms ?? perf.p95Ms}ms，错误率 ${((perf.errorRate ?? 0) * 100).toFixed(2)}%`,
+            `- 指标：请求数 ${perf.total}，TPS ${perf.tps ?? perf.rps}，P95 ${perf.p95Ms}ms，P99 ${perf.p99Ms ?? perf.p95Ms}ms，错误率 ${((perf.errorRate ?? 0) * 100).toFixed(2)}%`,
+            snap ? `- 监控快照（${snap.capturedAt}）：CPU 负载 ${snap.cpuLoadPct ?? '—'}%，内存占用 ${snap.memUsedPct ?? '—'}%，进程 RSS ${snap.rssMb ?? '—'}MB，JS 堆 ${snap.heapUsedMb ?? '—'}MB` : '- 监控快照：暂无',
           ].join('\n'),
         })
-        setDeleteMessage('已打开测试模式新会话并预填压测报告分析上下文')
+        setDeleteMessage('已打开测试模式新会话并预填压测瓶颈诊断与监控快照上下文')
       } catch (cause) {
         setDeleteError(toErrorMessage(cause))
+      }
+    }
+    const [defectBusy, setDefectBusy] = useState(false)
+    const draftPerfDefect = async (): Promise<void> => {
+      if (!opened?.perf) return
+      const perf = opened.perf as PerfResultData
+      const snap = perf.monitorSnapshot
+      setDefectBusy(true)
+      setDeleteError(null)
+      try {
+        const res = (await call('/tp/api/defects', {
+          method: 'POST',
+          body: JSON.stringify({
+            runId: opened.id,
+            status: 'draft',
+            severity: perf.errorRate > 0.05 ? 'critical' : 'normal',
+            title: `[性能瓶颈] ${opened.request.method} ${opened.request.url}（P95 ${Math.round(perf.p95Ms)}ms / 错误率 ${(perf.errorRate * 100).toFixed(2)}%）`.slice(0, 190),
+            description: [
+              `来源于压测运行 ${opened.id}（${perf.vus} 并发${perf.rampUpSec ? ` / 阶梯 ${perf.rampUpSec}s` : ''} / ${perf.durationSec}s）。`,
+              `核心指标：请求数 ${perf.total}，TPS ${perf.tps ?? perf.rps}，P95 ${perf.p95Ms}ms，P99 ${perf.p99Ms ?? perf.p95Ms}ms，错误率 ${(perf.errorRate * 100).toFixed(2)}%。`,
+              snap ? `监控快照：CPU ${snap.cpuLoadPct ?? '—'}%，内存 ${snap.memUsedPct ?? '—'}%，RSS ${snap.rssMb ?? '—'}MB，Heap ${snap.heapUsedMb ?? '—'}MB。` : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            expected: '压测响应延迟与错误率满足 SLA 阈值要求',
+            actual: opened.error || `P95=${perf.p95Ms}ms, 错误率=${(perf.errorRate * 100).toFixed(2)}%`,
+          }),
+        })) as { item?: { id: string } }
+        setDeleteMessage(`已基于压测记录 ${opened.id} 起草性能缺陷 ${res.item?.id ?? ''}，可在「缺陷管理」中确认入库。`)
+      } catch (cause) {
+        setDeleteError(toErrorMessage(cause))
+      } finally {
+        setDefectBusy(false)
       }
     }
     const [refreshing, setRefreshing] = useState(false)
@@ -338,7 +373,10 @@ export function createPerfRecordsOverviewSection(
             headerExtra: h(React.Fragment, null,
               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => exportOpened('md') }, '导出 MD'),
               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => exportOpened('json') }, '导出 JSON'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 分析'),
+              isDefectModuleVisible()
+                ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !opened.perf || defectBusy, onClick: () => { void draftPerfDefect() } }, defectBusy ? '起草中…' : '一键起草缺陷')
+                : null,
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 瓶颈诊断'),
             ),
           },
             opened.perf

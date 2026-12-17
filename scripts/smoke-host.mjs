@@ -5230,6 +5230,133 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
     console.log('- P1-2 closure: Bearer/API-Key/LoginFixture auth, default DB binding, condition/loop/db_assert engine & async data-driven batchRun ok')
   }
+
+  /* ---------------- P1-4 / P1-5 / Android 控件树真实 XML 解析专项验收 ---------------- */
+  {
+    // 1. P1-4: 缺陷防重与已解决一键复测 + 变更回归计划与合并 L2 确认
+    const bugA = await api('/tp/api/defects', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'P1-4 登录按钮无响应', severity: 'critical', status: 'open' }),
+    })
+    expect(bugA.status === 201 && bugA.body.item?.id, `创建缺陷 A 失败：${JSON.stringify(bugA.body)}`)
+    const dedupRes = await api('/tp/api/defects/dedup-check', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'P1-4 登录按钮无响应' }),
+    })
+    expect(
+      dedupRes.status === 200 &&
+        dedupRes.body.recommendation === 'merge_existing' &&
+        (dedupRes.body.matchedOpen ?? []).some((d) => d.id === bugA.body.item.id),
+      `相似缺陷防重未命中：${JSON.stringify(dedupRes.body)}`,
+    )
+    await api(`/tp/api/defects/${bugA.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'resolved' }),
+    })
+    const retestRes = await api(`/tp/api/defects/${bugA.body.item.id}/retest`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+    expect(
+      retestRes.status === 200 &&
+        /^RUN-\d{3,}$/.test(retestRes.body.retestRunId) &&
+        retestRes.body.outcome === 'passed' &&
+        retestRes.body.suggestClose === true &&
+        (retestRes.body.item?.retestRunIds ?? []).includes(retestRes.body.retestRunId),
+      `已解决缺陷一键复测失败：${JSON.stringify(retestRes.body)}`,
+    )
+
+    const regPlan = await api('/tp/api/source/regression-plan', {
+      method: 'POST',
+      body: JSON.stringify({ changedFilesCount: 3 }),
+    })
+    expect(regPlan.status === 200 && Array.isArray(regPlan.body.confirmedWebIds), `生成变更回归计划失败：${JSON.stringify(regPlan.body)}`)
+    const regConfirm = await api('/tp/api/source/regression-confirm', {
+      method: 'POST',
+      body: JSON.stringify({ scriptIds: regPlan.body.confirmedWebIds }),
+    })
+    expect(
+      regConfirm.status === 201 && regConfirm.body.batch?.kind === 'regression',
+      `变更回归合并 L2 确认失败：${JSON.stringify(regConfirm.body)}`,
+    )
+
+    // 2. P1-5: 压测阶梯加压 rampUpSec + 有限步接口链路 scenarioId + 固化监控快照
+    const perfScn = await api('/tp/api/perf/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'P1-5 阶梯链路压测',
+        method: 'GET',
+        url: 'http://127.0.0.1:4173/health',
+        vus: 2,
+        rampUpSec: 1,
+        scenarioId: 'SCN-001',
+        durationSec: 2,
+      }),
+    })
+    expect(
+      perfScn.status === 201 && perfScn.body.item?.rampUpSec === 1 && perfScn.body.item?.scenarioId === 'SCN-001',
+      `创建 P1-5 压测场景失败：${JSON.stringify(perfScn.body)}`,
+    )
+    const perfPatch = await api(`/tp/api/perf/scenarios/${perfScn.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ rampUpSec: 0, scenarioId: 'SCN-001' }),
+    })
+    expect(
+      perfPatch.status === 200 && perfPatch.body.item?.rampUpSec === 0 && perfPatch.body.item?.scenarioId === 'SCN-001',
+      `更新 P1-5 压测场景失败：${JSON.stringify(perfPatch.body)}`,
+    )
+    const perfExec = await api(`/tp/api/perf/scenarios/${perfScn.body.item.id}/run`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+    expect(
+      perfExec.status === 200 &&
+        perfExec.body.run?.perf?.linkedScenarioId === 'SCN-001' &&
+        perfExec.body.run?.perf?.monitorSnapshot?.source === 'host' &&
+        typeof perfExec.body.run?.perf?.monitorSnapshot?.capturedAt === 'string' &&
+        typeof perfExec.body.run?.perf?.monitorSnapshot?.rssMb === 'number',
+      `P1-5 压测运行未固化监控快照或链路标识：${JSON.stringify(perfExec.body.run?.perf)}`,
+    )
+
+    // 3. Android 控件树真实 XML 解析 + /ui-tree 路由回退
+    const { parseAndroidUiHierarchyXml } = await import('../dist/host/index.js')
+    const sampleXml = `UI hierchary dumped to: /data/local/tmp/tp_window_dump.xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="com.demo.app" content-desc="" clickable="false" enabled="true" scrollable="false" bounds="[0,0][1080,2400]">
+    <node index="0" text="登录 &amp; 注册" resource-id="com.demo.app:id/btn_login" class="android.widget.Button" package="com.demo.app" content-desc="login_button" clickable="true" enabled="true" scrollable="false" bounds="[120,800][960,940]" />
+  </node>
+</hierarchy>`
+    const parsedNodes = parseAndroidUiHierarchyXml(sampleXml)
+    expect(
+      parsedNodes.length === 2 &&
+        parsedNodes[0].depth === 0 &&
+        parsedNodes[0].resourceId === 'android:id/content' &&
+        parsedNodes[1].depth === 1 &&
+        parsedNodes[1].resourceId === 'com.demo.app:id/btn_login' &&
+        parsedNodes[1].contentDesc === 'login_button' &&
+        parsedNodes[1].text === '登录 & 注册' &&
+        parsedNodes[1].clickable === true &&
+        parsedNodes[1].bounds === '[120,800][960,940]',
+      `Android UI 树 XML 解析结果不符合预期：${JSON.stringify(parsedNodes)}`,
+    )
+    const devCreate = await api('/tp/api/devices', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'UI树测试设备', platform: 'android', serial: '' }),
+    })
+    expect(devCreate.status === 201 && devCreate.body.item?.id, `创建测试设备失败：${JSON.stringify(devCreate.body)}`)
+    const uiTreeRes = await api(`/tp/api/app/devices/${devCreate.body.item.id}/ui-tree`)
+    expect(
+      uiTreeRes.status === 200 &&
+        uiTreeRes.body.source === 'fallback' &&
+        typeof uiTreeRes.body.warning === 'string' &&
+        Array.isArray(uiTreeRes.body.nodes) &&
+        uiTreeRes.body.nodes.length >= 1,
+      `Android /ui-tree 回退响应异常：${JSON.stringify(uiTreeRes.body)}`,
+    )
+
+    console.log('- P1-4/P1-5/Android UI-Tree: defect dedup/retest, regression L2 batch, perf rampUp/scenario/monitorSnapshot & adb XML parser ok')
+  }
 }
 
 server.close()

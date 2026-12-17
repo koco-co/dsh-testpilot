@@ -1507,3 +1507,4 @@ export function apply(ctx: {
 }
 
 export { isResolvedIpAllowed } from "../shared/target-url.js"
+export { parseAndroidUiHierarchyXml } from "./android/ui-tree.js"

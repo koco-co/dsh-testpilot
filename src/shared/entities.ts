@@ -861,9 +861,36 @@ export const perfSeriesPointSchema = z.object({
   failed: z.number().int().nonnegative(),
   avgMs: z.number().nonnegative(),
 })
+export const perfMonitorSnapshotSchema = z.object({
+  capturedAt: z.string(),
+  source: z.enum(['host', 'prometheus', 'hybrid']).default('host'),
+  cpuCores: z.number().int().positive().optional(),
+  loadAvg1m: z.number().nonnegative().nullable().optional(),
+  cpuLoadPct: z.number().nonnegative().nullable().optional(),
+  memUsedPct: z.number().min(0).max(100).nullable().optional(),
+  rssMb: z.number().nonnegative().nullable().optional(),
+  heapUsedMb: z.number().nonnegative().nullable().optional(),
+  panels: z
+    .array(
+      z.object({
+        title: z.string().max(120),
+        expr: z.string().max(500),
+        avg: z.number(),
+        max: z.number(),
+        last: z.number(),
+        unit: z.string().max(40).optional(),
+      }),
+    )
+    .max(12)
+    .optional(),
+})
+export type PerfMonitorSnapshot = z.infer<typeof perfMonitorSnapshotSchema>
+
 export const perfResultSchema = z.object({
   scenarioId: z.string().optional(),
+  linkedScenarioId: z.string().nullable().optional(),
   vus: z.number().int().nonnegative(),
+  rampUpSec: z.number().int().min(0).max(600).optional(),
   durationSec: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   success: z.number().int().nonnegative(),
@@ -881,6 +908,8 @@ export const perfResultSchema = z.object({
   errors: z.record(z.string(), z.number().int().nonnegative()).default({}),
   /** 逐秒吞吐/延迟序列，用于压测报告的吞吐与分位图。 */
   series: z.array(perfSeriesPointSchema).max(600).optional(),
+  /** 固化在运行记录中的系统/采集器监控快照（P1-5）。 */
+  monitorSnapshot: perfMonitorSnapshotSchema.nullable().optional(),
   /** 本次压测使用的数据行数（v1.13，数据驱动压测）。 */
   datasetRows: z.number().int().nonnegative().optional(),
   /** 本次请求实际注入的请求头名称（#113）：仅名称，值不回传，用于报告说明鉴权头已生效。 */

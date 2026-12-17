@@ -1,6 +1,7 @@
 /** 性能测试变量注入、请求校验与共享执行服务（#113 / v1.13）。 */
 
-import type { Environment, PerfBaseline, PerfDataset, PerfResult, PerfScenario, Run } from '../../shared/entities.js'
+import { cpus, freemem, loadavg, totalmem } from 'node:os'
+import type { Environment, PerfBaseline, PerfDataset, PerfMonitorSnapshot, PerfResult, PerfScenario, Run } from '../../shared/entities.js'
 import { runPerf } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
 import { artifactsRoot, writeRunLog } from '../web.js'
@@ -135,6 +136,7 @@ export function createPerfService(deps: PerfServiceDeps) {
           headers,
           body,
           vus: scenario.vus,
+          rampUpSec: scenario.rampUpSec ?? 0,
           durationSec: scenario.durationSec,
           rows,
         },
@@ -159,7 +161,31 @@ export function createPerfService(deps: PerfServiceDeps) {
     } catch (error) {
       throw new HttpError(422, error instanceof Error ? error.message : '压测执行失败')
     }
-    const perf: PerfResult = { ...outcome.perf, injectedHeaders: Object.keys(headers) }
+    const captureHostMonitorSnapshot = (): PerfMonitorSnapshot => {
+      const cpuCores = Math.max(1, cpus().length)
+      const load1m = loadavg()[0] ?? 0
+      const totalMem = totalmem()
+      const freeMem = freemem()
+      const memUsedPct = totalMem > 0 ? Math.round(((totalMem - freeMem) / totalMem) * 1000) / 10 : null
+      const cpuLoadPct = Math.round(Math.min(100, (load1m / cpuCores) * 100) * 10) / 10
+      const memUsage = process.memoryUsage()
+      return {
+        capturedAt: nowIso(),
+        source: 'host',
+        cpuCores,
+        loadAvg1m: Math.round(load1m * 100) / 100,
+        cpuLoadPct,
+        memUsedPct,
+        rssMb: Math.round((memUsage.rss / (1024 * 1024)) * 10) / 10,
+        heapUsedMb: Math.round((memUsage.heapUsed / (1024 * 1024)) * 10) / 10,
+      }
+    }
+    const perf: PerfResult = {
+      ...outcome.perf,
+      injectedHeaders: Object.keys(headers),
+      ...(scenario.scenarioId ? { linkedScenarioId: scenario.scenarioId } : {}),
+      monitorSnapshot: captureHostMonitorSnapshot(),
+    }
     const redactedPerfErrors: Record<string, number> = {}
     for (const [key, count] of Object.entries(perf.errors)) redactedPerfErrors[redactText(key, secrets) ?? key] = count
     perf.errors = redactedPerfErrors
