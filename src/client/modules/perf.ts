@@ -460,9 +460,23 @@ export function createPerfModule(kit: ClientKit) {
                 ],
               },
               h('tbody', null, items.map((scenario) => h('tr', { key: scenario.id },
-                h('td', null, h('div', null, h('div', null, scenario.name, ' ', scenario.status === 'draft'
-                  ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
-                  : h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认')), h('div', { className: 'tp-mono tp-hint' }, scenario.id + ' · ' + scenario.method + ' ' + scenario.url))),
+                h(
+                  'td',
+                  null,
+                  h(
+                    'div',
+                    { style: { minWidth: 0 } },
+                    h(
+                      'div',
+                      { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, minWidth: 0 } },
+                      h('span', { style: { overflowWrap: 'anywhere', minWidth: 0 } }, scenario.name),
+                      scenario.status === 'draft'
+                        ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
+                        : h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认'),
+                    ),
+                    h('div', { className: 'tp-mono tp-hint', style: { overflowWrap: 'anywhere' } }, scenario.id + ' · ' + scenario.method + ' ' + scenario.url),
+                  ),
+                ),
                 h('td', null, datasetOf(scenario.datasetId) ? h('span', null, datasetOf(scenario.datasetId)?.name + '（' + (datasetOf(scenario.datasetId)?.rows.length ?? 0) + ' 行）') : h('span', { className: 'tp-hint' }, '未绑定')),
                 h('td', null, '内置 HTTP'),
                 h('td', { className: 'tp-mono' }, scenario.vus + ' 并发 · ' + scenario.durationSec + 's'),

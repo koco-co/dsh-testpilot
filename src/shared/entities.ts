@@ -663,7 +663,7 @@ export const defectSchema = z.object({
   description: z.string().max(4000).default(''),
   expected: z.string().max(2000).default(''),
   actual: z.string().max(2000).default(''),
-  steps: z.array(z.string().max(500)).max(30).default([]),
+  steps: z.array(z.string().max(2000)).max(30).default([]),
   assignee: z.string().max(40).default(''),
   caseIds: z.array(z.string().regex(/^CASE-\d{3,}$/)).optional(),
   similarSignature: z.string().max(300).optional(),
@@ -1501,7 +1501,7 @@ export const defectCreate = z.object({
   description: z.string().max(4000).optional(),
   expected: z.string().max(2000).optional(),
   actual: z.string().max(2000).optional(),
-  steps: z.array(z.string().max(500)).max(30).optional(),
+  steps: z.array(z.string().max(2000)).max(30).optional(),
   runId: z.string().regex(/^RUN-\d{3,}$/).nullable().optional(),
   assignee: z.string().max(40).optional(),
 })
@@ -1513,7 +1513,7 @@ export const defectPatch = z.object({
   description: z.string().max(4000).optional(),
   expected: z.string().max(2000).optional(),
   actual: z.string().max(2000).optional(),
-  steps: z.array(z.string().max(500)).max(30).optional(),
+  steps: z.array(z.string().max(2000)).max(30).optional(),
   assignee: z.string().max(40).optional(),
 })
 

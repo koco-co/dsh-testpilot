@@ -112,6 +112,7 @@ export interface PlanItem {
   name: string
   suiteId: string
   environmentId: string
+  appProfileId?: string | null
   cron: string
   enabled: boolean
   lastRunId: string | null

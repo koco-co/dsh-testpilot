@@ -543,6 +543,10 @@ export function createAutomationSection(kit: ClientKit) {
     const list = useLoad<{ items: PlanItem[] }>(() => call('/tp/api/plans'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
     const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/environments'), [])
+    const appProfiles = useLoad<{ items: Array<{ id: string; name: string; packageName: string; envTag: string }> }>(
+      () => call('/tp/api/app/profiles'),
+      [],
+    )
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<PlanItem | null>(null)
     const [name, setName] = useState('')
@@ -550,6 +554,7 @@ export function createAutomationSection(kit: ClientKit) {
     const [cron, setCron] = useState('0 9 * * 1-5')
     const [enabled, setEnabled] = useState(false)
     const [scheduleEnv, setScheduleEnv] = useState('')
+    const [appProfileId, setAppProfileId] = useState('')
     const [runEnv, setRunEnv] = useState('')
     const [errs, setErrs] = useState<Record<string, string>>({})
     const [message, setMessage] = useState<string | null>(null)
@@ -558,6 +563,10 @@ export function createAutomationSection(kit: ClientKit) {
     const items = list.data?.items ?? []
     const suiteItems = suites.data?.items ?? []
     const envItems = environments.data?.items ?? []
+    const appProfileItems = appProfiles.data?.items ?? []
+    const selectedSuite = suiteItems.find((entry) => entry.id === suiteId)
+    const isAppSuite = selectedSuite?.kind === 'app'
+    const selectedProfile = appProfileItems.find((entry) => entry.id === appProfileId)
     const kindOf = (suite: SuiteItem | undefined): 'scenario' | 'web' | 'app' => (suite?.kind === 'web' ? 'web' : suite?.kind === 'app' ? 'app' : 'scenario')
     const kindLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件')
     const unitLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流')
@@ -568,6 +577,7 @@ export function createAutomationSection(kit: ClientKit) {
       setCron('0 9 * * 1-5')
       setEnabled(false)
       setScheduleEnv('')
+      setAppProfileId('')
       setErrs({})
     }
     const openCreate = (): void => {
@@ -581,6 +591,7 @@ export function createAutomationSection(kit: ClientKit) {
       setCron(item.cron)
       setEnabled(item.enabled)
       setScheduleEnv(item.environmentId ?? '')
+      setAppProfileId(item.appProfileId ?? '')
       setErrs({})
       setOpen(true)
     }
@@ -602,7 +613,14 @@ export function createAutomationSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const body = JSON.stringify({ name: name.trim(), suiteId, environmentId: scheduleEnv || null, cron: cron.trim(), enabled })
+        const body = JSON.stringify({
+          name: name.trim(),
+          suiteId,
+          environmentId: scheduleEnv || null,
+          appProfileId: isAppSuite ? (appProfileId || null) : null,
+          cron: cron.trim(),
+          enabled,
+        })
         if (editing) await call('/tp/api/plans/' + editing.id, { method: 'PATCH', body })
         else await call('/tp/api/plans', { method: 'POST', body })
         setOpen(false)
@@ -646,7 +664,11 @@ export function createAutomationSection(kit: ClientKit) {
       try {
         await call('/tp/api/plans/' + item.id, {
           method: 'PATCH',
-          body: JSON.stringify({ enabled: !item.enabled, environmentId: item.environmentId ?? (runEnv || null) }),
+          body: JSON.stringify({
+            enabled: !item.enabled,
+            environmentId: item.environmentId ?? (runEnv || null),
+            ...(item.appProfileId !== undefined ? { appProfileId: item.appProfileId } : {}),
+          }),
         })
         await list.reload()
       } catch (err) {
@@ -712,7 +734,17 @@ export function createAutomationSection(kit: ClientKit) {
                   h('td', { className: 'tp-mono' }, item.id),
                   h('td', null, item.name),
                   h('td', { className: 'tp-mono' }, item.suiteId || '—'),
-                  h('td', { className: 'tp-mono' }, item.environmentId || '—'),
+                  h('td', { className: 'tp-mono' },
+                    item.environmentId || '—',
+                    item.appProfileId
+                      ? h(
+                          'div',
+                          { className: 'tp-hint' },
+                          'APP档案：' +
+                            (appProfileItems.find((p) => p.id === item.appProfileId)?.name ?? item.appProfileId),
+                        )
+                      : null,
+                  ),
                   h('td', { className: 'tp-mono' }, item.cron),
                   h('td', { className: 'tp-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
                   h('td', null,
@@ -759,6 +791,27 @@ export function createAutomationSection(kit: ClientKit) {
                 ),
                 errs.scheduleEnv ? h('div', { className: 'tp-field-err' }, errs.scheduleEnv) : null,
               ),
+              isAppSuite || Boolean(editing?.appProfileId)
+                ? h(
+                    Field,
+                    { label: '被测应用档案（APP 计划，dev/test 可定时，prod 永久禁定时）' },
+                    h(
+                      Select,
+                      {
+                        value: appProfileId,
+                        onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAppProfileId(e.target.value),
+                        className: 'tp-select',
+                      },
+                      h('option', { value: '' }, appProfileItems.length > 0 ? '不指定档案（按工作区校验）' : '暂无已登记应用档案'),
+                      ...appProfileItems.map((p) =>
+                        h('option', { key: p.id, value: p.id }, p.name + '（' + p.packageName + ' · ' + p.envTag + '）'),
+                      ),
+                    ),
+                    selectedProfile?.envTag === 'prod'
+                      ? h('div', { className: 'tp-field-err' }, '生产环境（prod）应用档案永久禁止启用定时计划，请切换为 dev/test 档案')
+                      : null,
+                  )
+                : null,
               h(Field, { label: '执行时间（5 段 cron，如 0 9 * * 1-5）' },
                 h('input', { value: cron, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCron(e.target.value), className: 'tp-input' + (errs.cron ? ' tp-input-err' : '') }),
                 errs.cron ? h('div', { className: 'tp-field-err' }, errs.cron) : null,
