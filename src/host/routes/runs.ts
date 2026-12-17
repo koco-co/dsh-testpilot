@@ -1005,7 +1005,11 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- 执行计划（v1.2）：保存套件与执行时间，支持立即执行 ---------------- */
 
-  const assertNonProdAppSchedule = async (suiteId: string | null, environmentId: string | null): Promise<void> => {
+  const assertNonProdAppSchedule = async (
+    suiteId: string | null,
+    environmentId: string | null,
+    appProfileId: string | null | undefined,
+  ): Promise<void> => {
     if (!suiteId) return
     const suite = (await suites.get(suiteId)) ?? null
     if (!suite || suite.kind !== 'app') return
@@ -1016,6 +1020,21 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       }
     }
     const profileKeyPrefix = `app_profile:${activeProjectId}:`
+    const trimmedProfileId = typeof appProfileId === 'string' ? appProfileId.trim() : ''
+    if (trimmedProfileId) {
+      const profile = (await domain.table<AppProfile>('settings').get(`${profileKeyPrefix}${trimmedProfileId}`)) ?? null
+      if (!profile || profile.projectId !== activeProjectId) {
+        throw new HttpError(404, `APP 被测应用档案不存在：${trimmedProfileId}`)
+      }
+      if (profile.envTag === 'prod') {
+        throw new HttpError(
+          403,
+          `L2 安全红线：APP 应用档案「${profile.name}」为生产环境（prod），永久禁止定时执行计划`,
+          'APP_PROD_SCHEDULE_FORBIDDEN',
+        )
+      }
+      return
+    }
     for await (const [k, v] of domain.table<AppProfile>('settings').entries()) {
       if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId && v.envTag === 'prod') {
         throw new HttpError(403, `L2 安全红线：工作区存在 APP 生产环境档案「${v.name}」，APP 生产环境永久禁止定时执行计划`, 'APP_PROD_SCHEDULE_FORBIDDEN')
@@ -1064,6 +1083,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       enabled: input.data.enabled ?? false,
       paused: false,
       authCredentialId: input.data.authCredentialId ?? null,
+      appProfileId: input.data.appProfileId ?? null,
       deviceId: input.data.deviceId ?? null,
       concurrency: input.data.concurrency ?? 1,
       lastRunId: null,
@@ -1085,7 +1105,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const createError = planScheduleError(item)
     if (item.enabled && createError) throw new HttpError(422, `启用定时执行前需先完善计划：${createError}`)
     if (item.enabled) {
-      await assertNonProdAppSchedule(item.suiteId, item.environmentId)
+      await assertNonProdAppSchedule(item.suiteId, item.environmentId, item.appProfileId)
       const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
       if (!auth.ok) {
         throw new HttpError(403, auth.reason, item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
@@ -1127,7 +1147,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const patchError = planScheduleError(item)
     if (item.enabled && patchError) throw new HttpError(422, `启用定时执行前需先完善计划：${patchError}`)
     if (item.enabled) {
-      await assertNonProdAppSchedule(item.suiteId, item.environmentId)
+      await assertNonProdAppSchedule(item.suiteId, item.environmentId, item.appProfileId)
       const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
       if (!auth.ok) {
         const pausedPlan: Plan = { ...item, enabled: false, paused: true, lastError: auth.reason }

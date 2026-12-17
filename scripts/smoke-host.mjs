@@ -6,7 +6,8 @@
  * 非回环拒绝）、运行记录、TestPilot 接口工具。运行：node scripts/smoke-host.mjs
  */
 
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -4677,7 +4678,125 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
     `生产 APP 应永久禁定时：${JSON.stringify(prodAppPlan.body)}`,
   )
 
-  console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfplan auth & optimistic lock ok')
+  // 6b. 存在 prod 档案时，绑定 test 档案的 APP 计划不应被误伤，绑定 prod 档案仍被阻断
+  const testAppProf = await api('/tp/api/app/profiles', {
+    method: 'POST',
+    body: JSON.stringify({ name: '测试APP档案', packageName: 'com.test.wallet', envTag: 'test' }),
+  })
+  expect(testAppProf.status === 201, `创建测试APP档案失败：${JSON.stringify(testAppProf.body)}`)
+  const testAppPlanDraft = await api('/tp/api/plans', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '测试APP计划',
+      suiteId: prodAppSuite.body.item.id,
+      environmentId: p0Env.body.item.id,
+      appProfileId: testAppProf.body.item.id,
+      cron: '0 9 * * 1-5',
+      enabled: false,
+    }),
+  })
+  expect(testAppPlanDraft.status === 201, `创建测试APP计划失败：${JSON.stringify(testAppPlanDraft.body)}`)
+  const testAppCred = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'l2_plan_auth', action: 'plan_enable', targetId: testAppPlanDraft.body.item.id }),
+  })
+  const testAppPlanEnabled = await api(`/tp/api/plans/${testAppPlanDraft.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled: true, authCredentialId: testAppCred.body.credential.id }),
+  })
+  expect(
+    testAppPlanEnabled.status === 200 && testAppPlanEnabled.body.item.enabled === true,
+    `绑定 test 档案的 APP 计划应允许启用：${JSON.stringify(testAppPlanEnabled.body)}`,
+  )
+  const prodProfilePlanBlocked = await api(`/tp/api/plans/${testAppPlanDraft.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled: true, appProfileId: prodAppProf.body.item.id, authCredentialId: testAppCred.body.credential.id }),
+  })
+  expect(
+    prodProfilePlanBlocked.status === 403 && prodProfilePlanBlocked.body.code === 'APP_PROD_SCHEDULE_FORBIDDEN',
+    `绑定 prod 档案的 APP 计划应阻断：${JSON.stringify(prodProfilePlanBlocked.body)}`,
+  )
+
+  // 7. 压测定时计划高并发强确认阈值应读取 limits.perfConfirmVus（而非硬编码 50）
+  const limitsLower = await api('/tp/api/security/limits', {
+    method: 'PATCH',
+    body: JSON.stringify({ perfConfirmVus: 15 }),
+  })
+  expect(limitsLower.status === 200 && limitsLower.body.globalLimits?.perfConfirmVus === 15, `更新 perfConfirmVus 失败：${JSON.stringify(limitsLower.body)}`)
+  const perfScn20 = await api('/tp/api/perf/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '动态阈值20VU压测',
+      url: `http://127.0.0.1:${port}/tp/api/health`,
+      method: 'GET',
+      vus: 20,
+      durationSec: 5,
+    }),
+  })
+  expect(perfScn20.status === 201, `创建压测场景失败：${JSON.stringify(perfScn20.body)}`)
+  const perfPlanDraft = await api('/tp/api/perf/plans', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '动态阈值压测计划',
+      scenarioId: perfScn20.body.item.id,
+      cron: '0 9 * * 1-5',
+      enabled: false,
+    }),
+  })
+  expect(perfPlanDraft.status === 201, `创建压测计划草稿失败：${JSON.stringify(perfPlanDraft.body)}`)
+  const perfPlanAuth = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'l2_plan_auth', action: 'perf_plan_enable', targetId: perfPlanDraft.body.item.id }),
+  })
+  const perfPlanNeedConfirm = await api(`/tp/api/perf/plans/${perfPlanDraft.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled: true, authCredentialId: perfPlanAuth.body.credential.id }),
+  })
+  expect(
+    perfPlanNeedConfirm.status === 403 && perfPlanNeedConfirm.body.code === 'L2_CREDENTIAL_REQUIRED',
+    `scenario.vus(20) > perfConfirmVus(15) 启用计划应要求强确认凭证：${JSON.stringify(perfPlanNeedConfirm.body)}`,
+  )
+  await api('/tp/api/security/limits', {
+    method: 'PATCH',
+    body: JSON.stringify({ perfConfirmVus: 50 }),
+  })
+
+  // 8. 真实 node dist/cli/tp.cjs 命令执行测试（query / draft / update 及常用别名）
+  const execFileAsync = promisify(execFile)
+  const cliEnv = { ...process.env, TP_BASE_URL: base, TP_TOKEN: token }
+  const runCli = async (args) => {
+    const { stdout } = await execFileAsync(process.execPath, ['dist/cli/tp.cjs', ...args], {
+      cwd: process.cwd(),
+      env: cliEnv,
+      encoding: 'utf8',
+    })
+    return stdout
+  }
+  const cliHelp = await runCli(['help'])
+  expect(cliHelp.includes('tp update <resource> --id <id>'), `CLI help 应包含 update 用法：${cliHelp}`)
+  const cliModDraft = JSON.parse(await runCli(['draft', 'modules', '--data', JSON.stringify({ name: 'CLI烟测模块' })]))
+  expect(cliModDraft.ok === true && cliModDraft.item?.id, `CLI draft modules 失败：${JSON.stringify(cliModDraft)}`)
+  const cliModQuery = JSON.parse(await runCli(['query', 'modules']))
+  expect(
+    cliModQuery.ok === true && cliModQuery.items?.some((m) => m.id === cliModDraft.item.id && m.name === 'CLI烟测模块'),
+    `CLI query modules 失败：${JSON.stringify(cliModQuery)}`,
+  )
+  const cliModUpdate = JSON.parse(
+    await runCli(['update', 'modules', '--id', cliModDraft.item.id, '--data', JSON.stringify({ name: 'CLI烟测模块-已更新' })]),
+  )
+  expect(cliModUpdate.ok === true && cliModUpdate.item?.name === 'CLI烟测模块-已更新', `CLI update modules 失败：${JSON.stringify(cliModUpdate)}`)
+  const cliSpecs = JSON.parse(await runCli(['query', 'case-specs']))
+  expect(cliSpecs.ok === true && Array.isArray(cliSpecs.items), `CLI query case-specs 失败：${JSON.stringify(cliSpecs)}`)
+  const cliWebDraft = JSON.parse(
+    await runCli(['draft', 'web', '--data', JSON.stringify({ name: 'CLI脚本草稿', source: 'export default async function () {}' })]),
+  )
+  expect(cliWebDraft.ok === true && cliWebDraft.item?.id, `CLI draft web 失败：${JSON.stringify(cliWebDraft)}`)
+  const cliWebUpdate = JSON.parse(
+    await runCli(['update', 'web', '--id', cliWebDraft.item.id, '--data', JSON.stringify({ name: 'CLI脚本草稿-已更新' })]),
+  )
+  expect(cliWebUpdate.ok === true && cliWebUpdate.item?.name === 'CLI脚本草稿-已更新', `CLI update web 失败：${JSON.stringify(cliWebUpdate)}`)
+
+  console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfConfirmVus dynamic threshold, CLI query/draft/update & optimistic lock ok')
 }
 
 server.close()

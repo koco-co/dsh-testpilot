@@ -1883,6 +1883,7 @@ export const planSchema = z.object({
   enabled: z.boolean().default(false),
   paused: z.boolean().default(false).optional(),
   authCredentialId: z.string().nullable().optional(),
+  appProfileId: z.string().nullable().optional(),
   deviceId: z.string().nullable().optional(),
   concurrency: z.number().int().min(1).max(500).optional(),
   lastRunId: z.string().nullable().default(null),
@@ -1898,6 +1899,7 @@ export const planCreate = z.object({
   cron: z.string().max(120).optional(),
   enabled: z.boolean().optional(),
   authCredentialId: z.string().nullable().optional(),
+  appProfileId: z.string().nullable().optional(),
   deviceId: z.string().nullable().optional(),
   concurrency: z.number().int().min(1).max(500).optional(),
 })
@@ -1910,6 +1912,7 @@ export const planPatch = z.object({
   enabled: z.boolean().optional(),
   paused: z.boolean().optional(),
   authCredentialId: z.string().nullable().optional(),
+  appProfileId: z.string().nullable().optional(),
   deviceId: z.string().nullable().optional(),
   concurrency: z.number().int().min(1).max(500).optional(),
   expectedVersion: z.number().int().min(1).optional(),

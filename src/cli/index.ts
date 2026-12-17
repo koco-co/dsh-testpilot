@@ -37,12 +37,16 @@ const RESOURCE_PATH: Record<string, string> = {
   clarifications: '/tp/api/clarifications',
   experiences: '/tp/api/experiences',
   specs: '/tp/api/case-specs',
+  'case-specs': '/tp/api/case-specs',
   interfaces: '/tp/api/interfaces',
+  dependencies: '/tp/api/dependencies',
   scenarios: '/tp/api/scenarios',
   fixtures: '/tp/api/fixtures',
   environments: '/tp/api/environments',
   webscripts: '/tp/api/webscripts',
+  web: '/tp/api/webscripts',
   appscripts: '/tp/api/appscripts',
+  app: '/tp/api/appscripts',
   suites: '/tp/api/suites',
   plans: '/tp/api/plans',
   runs: '/tp/api/runs',
@@ -64,6 +68,7 @@ async function main(): Promise<void> {
         '用法:',
         '  tp query <resource> [--id <id>] [--q <keyword>]',
         '  tp draft <resource> (--data <json> | --file <path>) [--batch <batchId>]',
+        '  tp update <resource> --id <id> (--data <json> | --file <path>) [--batch <batchId>]',
         '  tp batch-create --skill <name> --object-type <type> --count <n> [--credential <credId>]',
         '  tp audit-list [--actor ai|human]',
         '环境变量: TP_BASE_URL, TP_TOKEN, TP_PROJECT_ID',
@@ -121,6 +126,17 @@ async function main(): Promise<void> {
     const raw = flags.file ? readFileSync(flags.file, 'utf8') : flags.data
     if (!raw) throw new Error('请通过 --data 或 --file 提供 JSON 草稿数据')
     await request('POST', base, JSON.parse(raw))
+    return
+  }
+
+  if (cmd === 'update') {
+    const resource = args[1]
+    const base = RESOURCE_PATH[resource]
+    if (!base) throw new Error(`未知资源类型：${resource}`)
+    if (!flags.id) throw new Error('请通过 --id 指定待更新的资源 ID')
+    const raw = flags.file ? readFileSync(flags.file, 'utf8') : flags.data
+    if (!raw) throw new Error('请通过 --data 或 --file 提供 JSON 更新数据')
+    await request('PATCH', `${base}/${encodeURIComponent(flags.id)}`, JSON.parse(raw))
     return
   }
 

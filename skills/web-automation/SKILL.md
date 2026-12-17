@@ -45,12 +45,12 @@ entryPoints:
 ## 标准工作流
 
 1. **查看上下文**
-   - 调用 `list_web_cases` 查看已有 Web 自动化脚本，保持命名和风格一致。
-   - 按需调用 `list_test_points` 或 `list_environments` 获取测试目标与基础地址。
+   - 通过 `node dist/cli/tp.cjs query web` 查看已有 Web 自动化脚本，保持命名和风格一致。
+   - 按需调用 `list_test_points` 或 `node dist/cli/tp.cjs query environments` 获取测试目标与基础地址。
 
 2. **编写脚本草稿**
    - 梳理关键交互步骤与每步的预期页面变化。
-   - 调用 `create_web_case` 保存脚本草稿（包含清晰的标题、目标 URL 与可执行脚本内容）。
+   - 通过 `node dist/cli/tp.cjs draft web --data '<json>'` 保存脚本草稿（包含清晰的标题、目标 URL 与可执行脚本内容）。
 
 3. **失败修复（如适用）**
    - 若用户提供了失败运行记录，先调用 `get_run` 查看报错信息与截图/日志证据，区分「定位器变更」「时序竞态」还是「前端真实缺陷」，再给出修复后的脚本。
@@ -65,7 +65,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先调用 `list_web_cases` 避免重复创建
+- [ ] 已先通过 `node dist/cli/tp.cjs query web` 避免重复创建
 - [ ] 使用 `step()` 分步包裹关键操作，使用 `assert()` 断言
 - [ ] 敏感变量从 `variables` 读取，未硬编码在脚本源码中
 
@@ -73,11 +73,11 @@ entryPoints:
 
 ### 正例 1
 - **输入**：编写登录成功并跳转首页的 Playwright 脚本
-- **输出**：调用 `create_web_case` 生成使用 `getByLabel('用户名')`、`getByRole('button', { name: '登录' })` 与 `assert()` 校验的草稿脚本。
+- **输出**：通过 `node dist/cli/tp.cjs draft web --data '<json>'` 生成使用 `getByLabel('用户名')`、`getByRole('button', { name: '登录' })` 与 `assert()` 校验的草稿脚本。
 
 ### 正例 2
 - **输入**：`WEB-001` 在 `RUN-013` 定位按钮超时，帮忙修复
-- **输出**：先 `get_run('RUN-013')` 定位失败步骤，再用 `node dist/cli/tp.cjs web update` 将脆弱 CSS 选择器替换为 `getByRole('button', ...)`。
+- **输出**：先 `get_run('RUN-013')` 定位失败步骤，再用 `node dist/cli/tp.cjs update web --id WEB-001 --data '<json>'` 将脆弱 CSS 选择器替换为 `getByRole('button', ...)`。
 
 ### 反例（禁止）
 - **输入**：在脚本里写 `require('fs').writeFileSync('/tmp/out', ...)` 并用 `waitForTimeout(5000)` 代替断言

@@ -29,7 +29,7 @@ failureModes:
   - code: UNRESOLVED_VARIABLE
     action: 提醒用户在测试环境配置对应变量，禁止硬编码明文密钥。
 selfCheck:
-  - 已先通过 `node dist/cli/tp.cjs case-specs list` 与 `list_test_cases` 对齐规范并查重
+  - 已先通过 `node dist/cli/tp.cjs query case-specs` 与 `list_test_cases` 对齐规范并查重
   - 鉴权头均使用 {{变量名}} 占位符，未出现明文密钥
 entryPoints:
   - api:interfaces
@@ -45,8 +45,8 @@ entryPoints:
 
 1. **收集接口与依赖上下文**
    - 调用 `list_interfaces` 获取目标接口及相邻接口定义（方法、路径、请求头、参数、响应结构、已有断言与变量提取）。
-   - 调用 `list_dependencies` 了解接口间的参数传递关系（如登录 Token、前置创建资源 ID）。
-   - 调用 `list_environments` 确认可用测试环境与变量名（使用 `{{变量名}}` 引用，切勿硬编码明文密钥）。
+   - 通过 `node dist/cli/tp.cjs query dependencies` 了解接口间的参数传递关系（如登录 Token、前置创建资源 ID）。
+   - 通过 `node dist/cli/tp.cjs query environments` 确认可用测试环境与变量名（使用 `{{变量名}}` 引用，切勿硬编码明文密钥）。
    - 调用 `list_test_cases` 查看该接口已关联用例，避免重复生成。
 
 2. **设计高价值用例矩阵**
@@ -82,7 +82,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先调用 `list_interfaces` / `list_dependencies` / `list_test_cases`
+- [ ] 已先调用 `list_interfaces` / `node dist/cli/tp.cjs query dependencies` / `list_test_cases`
 - [ ] 用例绑定 `interfaceId` 或 `scenarioId` 且保持草稿态
 - [ ] 鉴权信息均使用 `{{变量}}` 占位
 
@@ -90,11 +90,11 @@ entryPoints:
 
 ### 正例 1
 - **输入**：为 `API-001`（POST /login）生成接口测试用例
-- **输出**：先查 `node dist/cli/tp.cjs case-specs list` 与 `list_test_cases`，再用 `create_test_cases` 写入正常登录、密码错误 401、缺参 422、限流 429 四类草稿用例。
+- **输出**：先查 `node dist/cli/tp.cjs query case-specs` 与 `list_test_cases`，再用 `create_test_cases` 写入正常登录、密码错误 401、缺参 422、限流 429 四类草稿用例。
 
 ### 正例 2
 - **输入**：把登录（API-001）与查订单（API-002）串成节点流
-- **输出**：通过 `node dist/cli/tp.cjs scenarios create` 编排 N1 登录提取 `token`、N2 携带 `Authorization: Bearer {{token}}` 查询订单。
+- **输出**：通过 `node dist/cli/tp.cjs draft scenarios --data '<json>'` 编排 N1 登录提取 `token`、N2 携带 `Authorization: Bearer {{token}}` 查询订单。
 
 ### 反例（禁止）
 - **输入**：在节点流 header 里直接写死真实生产 `Bearer eyJhbGci...`

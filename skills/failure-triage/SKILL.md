@@ -58,7 +58,7 @@ entryPoints:
 
 4. **推动闭环**
    - 若判断为系统缺陷，向用户确认严重程度后调用 `create_defect` 创建缺陷草稿（附带关联 `runId` 与复现步骤）。
-   - 若属于团队可复用的排障经验或环境坑点，可调用 `save_experience` 沉淀到经验库。
+   - 若属于团队可复用的排障经验或环境坑点，可通过 `node dist/cli/tp.cjs draft experiences --data '<json>'` 沉淀到经验库。
 
 ## 失败处理
 

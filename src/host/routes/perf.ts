@@ -382,7 +382,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       if (!auth.ok) {
         throw new HttpError(403, auth.reason, plan.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
       }
-      if (scenario.vus > 50) {
+      const limits = await getGlobalSecurityLimits(store)
+      if (scenario.vus > limits.perfConfirmVus) {
         await consumeOneTimeCredential(
           store,
           input.data.credentialId ?? null,
@@ -442,7 +443,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
             clearPerfPlanTimer(planId)
             throw new HttpError(403, auth.reason, updated.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
           }
-          if (!existing.enabled && scenario.vus > 50) {
+          const limits = await getGlobalSecurityLimits(store)
+          if (!existing.enabled && scenario.vus > limits.perfConfirmVus) {
             await consumeOneTimeCredential(
               store,
               input.data.credentialId ?? null,

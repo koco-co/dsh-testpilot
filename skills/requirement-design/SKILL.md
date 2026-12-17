@@ -47,7 +47,7 @@ entryPoints:
 1. **摸清上下文，避免重复造轮子**
    - 调用 `list_documents` 查看已有需求文档，必要时用 `read_document` 读取完整正文。
    - 若涉及源码分析或变更影响，调用 `get_source_overview` 获取当前分支、提交记录与变更摘要。
-   - 调用 `list_function_modules`、`list_business_rules`、`list_test_points` 检查已有资产，禁止重复创建语义相同的条目。
+   - 通过 `node dist/cli/tp.cjs query modules`、`node dist/cli/tp.cjs query rules` 与 `list_test_points` 检查已有资产，禁止重复创建语义相同的条目。
 
 2. **结构化拆解**
    - 按功能模块梳理核心业务规则（前置条件、状态流转、数据校验、权限边界）。
@@ -55,7 +55,7 @@ entryPoints:
    - 标注优先级：`P0`（核心阻塞）、`P1`（重要边界）、`P2/P3`（一般异常与边缘场景）。
 
 3. **规范写回草稿**
-   - 使用 `create_business_rules` 和 `create_test_points` 写入平台。
+   - 使用 `node dist/cli/tp.cjs draft rules --data '<json>'` 和 `create_test_points` 写入平台。
    - **必须带上 `moduleId`（以及可用的来源文档 ID）**，确保测试点自动挂接到对应模块并纳入覆盖率与追溯矩阵。
    - 所有新增条目一律保持 `draft` 草稿态；除非用户明确要求，否则不要调用 `set_status` 批量确认。
 
@@ -83,7 +83,7 @@ entryPoints:
 
 当文档被标记为「迭代需求」（只有简要描述或截图，不是完整 PRD）时，按以下协议执行：
 
-1. **先核查再提问**：调用 `list_documents`、`list_function_modules`、`list_business_rules`、`list_test_points` 了解既有资产，必要时用 `get_source_overview` 查看源码现状；调用 `list_clarifications` 避免重复提问。
+1. **先核查再提问**：调用 `list_documents`、`list_test_points` 并通过 `node dist/cli/tp.cjs query modules`、`node dist/cli/tp.cjs query rules` 了解既有资产，必要时用 `get_source_overview` 查看源码现状；调用 `list_clarifications` 避免重复提问。
 2. **输出变更信息**：本次变更点、受影响功能模块（给出 MOD 编号或建议新建）、可能受影响的既有规则、建议核查的源码位置。
 3. **主动提问（最多 5 个）**：只问高价值问题，每个问题必须包含「为什么问 / 影响哪个模块 / 可选答案」；用 `create_clarifications` 写入待澄清事项草稿（moduleId 可选，detail 里带全三项），不要只写在聊天里。
 4. **守住边界**：用户回答问题前不生成正式测试点或业务规则；需求原文没有的信息标为「假设」；不编造接口字段、错误码或页面行为。
@@ -96,15 +96,15 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先调用 `list_documents` / `list_business_rules` / `list_test_points` 查重
-- [ ] 已绑定有效 `moduleId`（缺失时先用 `node dist/cli/tp.cjs modules create` 创建）
+- [ ] 已先调用 `list_documents` / `node dist/cli/tp.cjs query rules` / `list_test_points` 查重
+- [ ] 已绑定有效 `moduleId`（缺失时先用 `node dist/cli/tp.cjs draft modules --data '<json>'` 创建）
 - [ ] 覆盖正常主流程、边界值、异常、安全、并发五个维度
 
 ## Few-Shot 示例
 
 ### 正例 1
 - **输入**：整理 DOC-001「用户登录」需求并生成测试点
-- **输出**：先查 `list_function_modules` 定位 `MOD-001`，再调用 `create_business_rules` 写入登录锁定规则，并调用 `create_test_points` 生成 5 维度草稿。
+- **输出**：先用 `node dist/cli/tp.cjs query modules` 定位 `MOD-001`，再用 `node dist/cli/tp.cjs draft rules --data '<json>'` 写入登录锁定规则，并调用 `create_test_points` 生成 5 维度草稿。
 
 ### 正例 2
 - **输入**：文档对验证码有效期未说明，如何处理？

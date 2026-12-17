@@ -114,7 +114,7 @@ export async function buildPlanBindingPayload(
   _domain: DomainLike,
   tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
   _projectId: string,
-  plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'deviceId' | 'concurrency'>,
+  plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency'>,
 ): Promise<Record<string, unknown>> {
   const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
   const scriptFingerprints: Array<{ id: string; version: number; updatedAt: string; status: string }> = []
@@ -144,6 +144,7 @@ export async function buildPlanBindingPayload(
     suiteUpdatedAt: suite?.updatedAt ?? null,
     scripts: scriptFingerprints,
     environmentId: plan.environmentId ?? null,
+    appProfileId: plan.appProfileId ?? null,
     envBaseUrl: env?.baseUrl ?? null,
     envAuthHash: computeBindingHash({ authConfig: env?.authConfig ?? null, variables: env?.variables ?? [] }),
     deviceId: plan.deviceId ?? null,
@@ -155,7 +156,7 @@ export async function verifyPlanBinding(
   domain: DomainLike,
   tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
   projectId: string,
-  plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'deviceId' | 'concurrency' | 'authCredentialId'>,
+  plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency' | 'authCredentialId'>,
 ): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
   const payload = await buildPlanBindingPayload(domain, tableOf, projectId, plan)
   return verifyPlanAuthCredential(domain, plan.authCredentialId, plan.id, payload)
