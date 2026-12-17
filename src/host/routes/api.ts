@@ -24,7 +24,7 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getWorkspaceSecurityConfig, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { markDeletedAssetReferences } from "../core/references.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
@@ -613,9 +613,11 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const id = idMatch('/tp/api/interfaces') as string
     const existing = await interfaces.get(id)
     if (!existing) throw new HttpError(404, `接口不存在：${id}`)
-    const input = interfacePatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = interfacePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: Interface = { ...existing, ...input.data, updatedAt: nowIso() }
+    const item: Interface = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await interfaces.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -893,7 +895,9 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const id = idMatch('/tp/api/environments') as string
     const existing = await environments.get(id)
     if (!existing) throw new HttpError(404, `环境不存在：${id}`)
-    const input = environmentPatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = environmentPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (input.data.baseUrl !== undefined) {
       const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
@@ -908,7 +912,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(422, `已存在同名测试环境：${trimmedName}`)
       }
     }
-    const item: Environment = { ...existing, ...input.data, updatedAt: nowIso() }
+    const item: Environment = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     if (input.data.variables) {
       if (input.data.variables.some((variable) => variable.secret) && !ctx.credentials) {
         throw new HttpError(503, '当前宿主未提供 credentials 服务，无法保存环境密钥')
@@ -1039,7 +1043,9 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(scenarioMatch[1])
     const existing = await scenarios.get(id)
     if (!existing) throw new HttpError(404, `节点流不存在：${id}`)
-    const input = scenarioPatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = scenarioPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const steps =
       input.data.steps === undefined
@@ -1054,6 +1060,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       ...input.data,
       steps,
       updatedAt: nowIso(),
+      version: nextVersion(existing),
     }
     await scenarios.put(id, item)
     await recordGenerated('scenario', [id], { op: 'update' })

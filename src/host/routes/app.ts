@@ -16,7 +16,9 @@ import {
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
+import { consumeOneTimeCredential } from "../core/credentials.js"
+import { markDeletedAssetReferences } from "../core/references.js"
 import { nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { execFileSync } from "node:child_process"
@@ -580,9 +582,10 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       platform: input.data.platform ?? 'android',
       description: input.data.description ?? '',
       source: input.data.source ?? '',
+      status: input.data.status ?? (isAiOrCliRequest(req) ? 'draft' : 'confirmed'),
       sourceCaseId,
       lastRunId: null,
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: isAiOrCliRequest(req) ? 'ai' : 'human', version: 1 },
     }
     await tableOf<AppScript>('appscripts').put(id, item)
     if (existingCase && sourceCaseId) {
@@ -606,13 +609,15 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       if (method === 'PATCH') {
         const input = appScriptPatch.safeParse(await readJson(req))
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        assertVersionMatch({ version: existing.meta.version }, input.data.expectedVersion)
         const updated: AppScript = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
           ...(input.data.platform !== undefined ? { platform: input.data.platform } : {}),
           ...(input.data.description !== undefined ? { description: input.data.description } : {}),
           ...(input.data.source !== undefined ? { source: input.data.source } : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          ...(input.data.status !== undefined ? { status: input.data.status } : {}),
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: existing.meta.version }) },
         }
         await table.put(scriptId, updated)
         send(res, 200, { ok: true, item: updated })
@@ -620,6 +625,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
       if (method === 'DELETE') {
         await table.delete?.(scriptId)
+        await markDeletedAssetReferences(rc.tableOf, 'app', scriptId)
         send(res, 200, { ok: true })
         return true
       }
@@ -643,6 +649,54 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         variables?: unknown
         appPackage?: unknown
         appActivity?: unknown
+        appProfileId?: unknown
+        credentialId?: unknown
+      }
+
+      // 接入 AppProfile.envTag 与全局 allowAppProdExecution 开关：生产默认禁执行，预发强确认
+      let matchedProfile: AppProfile | null = null
+      const profileKeyPrefix = `app_profile:${activeProjectId}:`
+      const profileIdArg = typeof body.appProfileId === 'string' ? body.appProfileId.trim() : ''
+      if (profileIdArg) {
+        const raw = await store.table<AppProfile>('settings').get(`${profileKeyPrefix}${profileIdArg}`)
+        if (!raw || raw.projectId !== activeProjectId) {
+          throw new HttpError(404, `APP 被测应用档案不存在：${profileIdArg}`)
+        }
+        matchedProfile = raw
+      } else if (typeof body.appPackage === 'string' && body.appPackage.trim()) {
+        for await (const [k, v] of store.table<AppProfile>('settings').entries()) {
+          if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId && v.packageName === body.appPackage.trim()) {
+            matchedProfile = v
+            break
+          }
+        }
+      }
+      if (matchedProfile) {
+        if (matchedProfile.envTag === 'prod') {
+          const limits = await getGlobalSecurityLimits(store)
+          if (!limits.appProdExecutionEnabled) {
+            throw new HttpError(
+              403,
+              `安全红线：被测应用档案「${matchedProfile.name}」为生产环境（prod），默认禁止执行。如需临时允许请先在全局安全设置开启 appProdExecutionEnabled`,
+              'APP_PROD_BLOCKED',
+            )
+          }
+          await consumeOneTimeCredential(
+            store,
+            typeof body.credentialId === 'string' ? body.credentialId : null,
+            'l2_onetime',
+            'app_prod_execute',
+            matchedProfile.id,
+          )
+        } else if (matchedProfile.envTag === 'staging') {
+          await consumeOneTimeCredential(
+            store,
+            typeof body.credentialId === 'string' ? body.credentialId : null,
+            'l2_onetime',
+            'app_staging_execute',
+            matchedProfile.id,
+          )
+        }
       }
       const appiumUrl = typeof body.appiumUrl === 'string' && body.appiumUrl.trim() ? body.appiumUrl.trim() : 'http://127.0.0.1:4723'
       const probe = await probeAppiumUrl(appiumUrl)

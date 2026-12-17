@@ -10,11 +10,10 @@ import { toErrorMessage } from '../../shared/utils.js'
 import {
   globalSecurityLimitsSchema,
   workspaceSecurityConfigSchema,
-  type AllowlistEntry,
   type GlobalSecurityLimits,
   type WorkspaceSecurityConfig,
 } from '../../shared/entities.js'
-import { checkTargetUrl, isLoopbackIp, isResolvedIpAllowed, type TargetUrlCheck } from '../../shared/target-url.js'
+import { checkTargetUrl, isLoopbackIp, isResolvedIpAllowed, type AllowlistRuleInput, type TargetUrlCheck } from '../../shared/target-url.js'
 
 export const DEFAULT_PROJECT_ID = 'PROJ-001'
 
@@ -33,10 +32,26 @@ export function createdByOf(req: Pick<IncomingMessage, 'headers'>): 'ai' | 'huma
   return isAiOrCliRequest(req) ? 'ai' : 'human'
 }
 
-/** L3 硬防线：高危配置仅限界面人工操作，永久拒绝 AI 工具与命令行写入。 */
+let activeUiNonce: string | null = null
+
+export function setActiveUiNonce(nonce: string | null): void {
+  activeUiNonce = nonce
+}
+
+export function getActiveUiNonce(): string | null {
+  return activeUiNonce
+}
+
+/** L3 硬防线：高危配置与凭证签发仅限授权界面人工操作，校验内存态 uiNonce 防直接端口绕过。 */
 export function assertHumanUiOrigin(req: Pick<IncomingMessage, 'headers'>, actionLabel = '该 L3 安全配置'): void {
   if (isAiOrCliRequest(req)) {
     throw new HttpError(403, `L3 安全红线：${actionLabel}仅限界面人工维护，禁止 AI 或命令行写入`, 'L3_FORBIDDEN')
+  }
+  if (activeUiNonce) {
+    const provided = String(req.headers['x-tp-ui-nonce'] ?? '').trim()
+    if (provided !== activeUiNonce) {
+      throw new HttpError(403, `L3 安全红线：${actionLabel}仅限已授权界面会话操作，缺少或无效的界面校验凭证`, 'L3_FORBIDDEN')
+    }
   }
 }
 
@@ -95,7 +110,7 @@ export async function saveWorkspaceSecurityConfig(
 }
 
 /** 严格目标地址校验：在同步规则校验基础上，补充 DNS 解析实际 IP 校验防重绑定绕过。 */
-export async function checkTargetUrlStrict(rawUrl: string, allowlist: AllowlistEntry[] = []): Promise<TargetUrlCheck> {
+export async function checkTargetUrlStrict(rawUrl: string, allowlist: AllowlistRuleInput[] = []): Promise<TargetUrlCheck> {
   const basic = checkTargetUrl(rawUrl, allowlist)
   if (!basic.ok) return basic
   try {

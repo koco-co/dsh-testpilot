@@ -280,7 +280,13 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       const effectiveLimit = Math.min(input.data.limit ?? limits.dbMaxRows, limits.dbMaxRows)
       try {
         const cfg = await toConnectConfig(connection)
-        const result = await runDbQuery(cfg, input.data.sql, { params: input.data.params, limit: effectiveLimit })
+        const result = await runDbQuery(cfg, input.data.sql, {
+          params: input.data.params,
+          limit: effectiveLimit,
+          maxRows: limits.dbMaxRows,
+          timeoutMs: limits.dbTimeoutSec * 1000,
+          domain: rc.domain,
+        })
         const sensitiveCols = (connection.fieldMappings ?? []).filter((m) => m.sensitive).map((m) => m.column)
         send(res, 200, {
           ok: true,

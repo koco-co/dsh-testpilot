@@ -4,7 +4,6 @@ description: 解析团队提供的高质量样例用例（Markdown / CSV / TXT /
 whenToUse: 当用户上传或引用团队样例用例、要求提炼团队用例规范、评审规范一致性，或需要把规范草稿整理为可确认的团队资产时使用。
 version: 1.0.0
 tools:
-  - list_case_specs
   - list_test_cases
 outputSchema:
   type: object

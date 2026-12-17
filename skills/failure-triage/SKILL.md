@@ -10,8 +10,6 @@ tools:
   - list_defects
   - create_defect
   - update_defect_status
-  - list_experiences
-  - save_experience
 outputSchema:
   type: object
   required:

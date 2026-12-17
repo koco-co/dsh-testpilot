@@ -9,8 +9,8 @@
 
 import mysql from 'mysql2/promise'
 import pg from 'pg'
+import { getGlobalSecurityLimits } from './core/http.js'
 import {
-  MAX_QUERY_ROWS,
   assertReadOnlySql,
   checkSqliteFile,
   listSqliteTables,
@@ -57,7 +57,8 @@ export interface DbTableDetail {
 }
 
 const CONNECT_TIMEOUT_MS = 8_000
-const QUERY_TIMEOUT_MS = 10_000
+const DEFAULT_MAX_ROWS = 500
+const QUERY_TIMEOUT_MS = 15_000
 
 const quoteSqliteIdent = (name: string): string => `"${name.replace(/"/g, '""')}"`
 const quoteMysqlIdent = (name: string): string => `\`${name.replace(/`/g, '``')}\``
@@ -194,7 +195,7 @@ async function withMysql<T>(config: DbConnectConfig, fn: (conn: mysql.Connection
   }
 }
 
-async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Promise<T>): Promise<T> {
+async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Promise<T>, timeoutMs = QUERY_TIMEOUT_MS): Promise<T> {
   const remote = validateRemoteConfig(config)
   const client = new pg.Client({
     host: remote.host,
@@ -203,7 +204,7 @@ async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Pro
     password: remote.password,
     database: remote.database,
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
-    query_timeout: QUERY_TIMEOUT_MS,
+    query_timeout: timeoutMs,
   })
   await client.connect()
   try {
@@ -425,23 +426,45 @@ export async function describeDbTable(
 export async function runDbQuery(
   config: DbConnectConfig,
   sql: string,
-  options: { params?: unknown[]; limit?: number } = {},
+  options: {
+    params?: unknown[]
+    limit?: number
+    maxRows?: number
+    timeoutMs?: number
+    domain?: Parameters<typeof getGlobalSecurityLimits>[0]
+  } = {},
 ): Promise<SqlResult> {
   assertReadOnlySql(sql)
-  const limit = Math.min(MAX_QUERY_ROWS, Math.max(1, options.limit ?? MAX_QUERY_ROWS))
+  const limits = options.domain ? await getGlobalSecurityLimits(options.domain) : null
+  const effectiveMaxRows = Math.min(2000, Math.max(100, options.maxRows ?? limits?.dbMaxRows ?? DEFAULT_MAX_ROWS))
+  const effectiveTimeoutMs = Math.min(
+    60_000,
+    Math.max(5_000, options.timeoutMs ?? (limits ? limits.dbTimeoutSec * 1000 : QUERY_TIMEOUT_MS)),
+  )
+  const limit = Math.min(effectiveMaxRows, Math.max(1, options.limit ?? effectiveMaxRows))
   const params = Array.isArray(options.params) ? options.params : []
   const started = Date.now()
 
   if (config.kind === 'sqlite') {
     const full = checkSqliteFile(config.path ?? '')
-    return runSqlite(full, bindSqliteParams(sql, params), limit)
+    return await Promise.race([
+      runSqlite(full, bindSqliteParams(sql, params), limit),
+      new Promise<SqlResult>((_, reject) =>
+        setTimeout(() => reject(new Error(`SQLite 查询超时（>${Math.round(effectiveTimeoutMs / 1000)}s）`)), effectiveTimeoutMs),
+      ),
+    ])
   }
 
   if (config.kind === 'mysql') {
     return withMysql(config, async (conn) => {
       await conn.query('SET SESSION TRANSACTION READ ONLY')
       const safeSql = applySafeSelectLimit(sql, limit)
-      const [rows] = await conn.query(safeSql, params)
+      const [rows] = await Promise.race([
+        conn.query(safeSql, params),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`MySQL 查询超时（>${Math.round(effectiveTimeoutMs / 1000)}s）`)), effectiveTimeoutMs),
+        ),
+      ])
       const list = Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : []
       return {
         rows: list.slice(0, limit),
@@ -474,5 +497,5 @@ export async function runDbQuery(
       await client.query('ROLLBACK').catch(() => { /* 事务回滚失败时连接即将释放，可忽略 */ })
       throw err
     }
-  })
+  }, effectiveTimeoutMs)
 }

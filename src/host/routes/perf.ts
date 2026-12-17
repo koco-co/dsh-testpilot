@@ -16,7 +16,8 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, errorText, getGlobalSecurityLimits, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, errorText, getGlobalSecurityLimits, nextVersion, nowIso, readJson, send } from "../core/http.js"
+import { consumeOneTimeCredential } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
@@ -68,6 +69,11 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       if (!dataset) throw new HttpError(422, `压测数据集不存在：${input.data.datasetId}`)
     }
     await assertPerfEnvironment(input.data.environmentId)
+    const createLimits = await getGlobalSecurityLimits(domain)
+    const createVus = input.data.vus ?? 5
+    if (createVus > createLimits.perfMaxVus) {
+      throw new HttpError(422, `并发数（${createVus}）超过全局安全上限（${createLimits.perfMaxVus}）`)
+    }
     const scenarioMethod = input.data.method ?? 'GET'
     const scenarioHeaders = input.data.headers ?? {}
     const scenarioBody = input.data.body ?? null
@@ -114,6 +120,13 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       if (method === 'PATCH') {
         const input = perfScenarioPatch.safeParse(await readJson(req))
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        assertVersionMatch({ version: existing.meta.version }, (input.data as { expectedVersion?: number }).expectedVersion)
+        if (input.data.vus !== undefined) {
+          const patchLimits = await getGlobalSecurityLimits(domain)
+          if (input.data.vus > patchLimits.perfMaxVus) {
+            throw new HttpError(422, `并发数（${input.data.vus}）超过全局安全上限（${patchLimits.perfMaxVus}）`)
+          }
+        }
         if (input.data.url !== undefined) {
           try {
             assertUrlAllowed(input.data.url)
@@ -126,6 +139,11 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           if (!dataset) throw new HttpError(422, `压测数据集不存在：${input.data.datasetId}`)
         }
         await assertPerfEnvironment(input.data.environmentId)
+    const createLimits = await getGlobalSecurityLimits(domain)
+    const createVus = input.data.vus ?? 5
+    if (createVus > createLimits.perfMaxVus) {
+      throw new HttpError(422, `并发数（${createVus}）超过全局安全上限（${createLimits.perfMaxVus}）`)
+    }
         const nextMethod = input.data.method ?? existing.method
         const nextHeaders = input.data.headers ?? existing.headers
         const nextBody = input.data.body !== undefined ? input.data.body : existing.body
@@ -144,7 +162,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.environmentId !== undefined ? { environmentId: input.data.environmentId } : {}),
           ...(input.data.status !== undefined ? { status: input.data.status } : {}),
           ...(input.data.sla !== undefined ? (input.data.sla === null ? { sla: undefined } : { sla: input.data.sla }) : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: existing.meta.version }) },
         }
         await table.put(scenarioId, updated)
         send(res, 200, { ok: true, item: updated })
@@ -171,10 +189,14 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(422, `并发数（${scenario.vus}）超过全局安全上限（${limits.perfMaxVus}）`)
       }
       if (scenario.vus > limits.perfConfirmVus) {
-        const body = (await readJson(req).catch(() => ({}))) as { strongConfirmed?: boolean }
-        if (body?.strongConfirmed !== true) {
-          throw new HttpError(422, `并发数（${scenario.vus}）超过 ${limits.perfConfirmVus}，需经界面强二次确认`, 'REQUIRE_STRONG_CONFIRM')
-        }
+        const body = (await readJson(req).catch(() => ({}))) as { credentialId?: unknown }
+        await consumeOneTimeCredential(
+          domain,
+          typeof body?.credentialId === 'string' ? body.credentialId : null,
+          'l2_onetime',
+          'perf_high_vus',
+          scenario.id,
+        )
       }
       if (url.searchParams.get('async') === '1') {
         if (activeRuns.size >= MAX_ACTIVE_RUNS) {

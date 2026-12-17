@@ -4,7 +4,6 @@ description: 基于功能用例、Android 控件树与被测应用档案编写�
 whenToUse: 当用户要求生成 Android APP 自动化脚本、修复定位失败的 APP 脚本、或结合设备工作台控件树编写移动端断言时使用。
 version: 1.0.0
 tools:
-  - create_app_case
   - list_test_cases
   - get_run
 outputSchema:

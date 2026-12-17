@@ -14,8 +14,10 @@ import {
   type AppScript,
   type Fixture,
   type Plan,
+  type Scenario,
   type Suite,
   type Run,
+  type WebScript,
   type AiGeneration,
   type AiGenerationKind,
   type AiInvocation,
@@ -23,7 +25,8 @@ import {
   TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, assertHumanUiOrigin, errorText, getGlobalSecurityLimits, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, assertHumanUiOrigin, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
+import { verifyPlanBinding } from "../core/credentials.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -39,6 +42,50 @@ import { ensureDefaultProject, normalizeScenarioSteps } from "../core/storage.js
 import { buildRunReport, buildRunsReport, deriveDefectFromRun, renderReportPdf } from "../core/reports.js"
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from "../core/run-events.js"
 import { toErrorMessage } from '../../shared/utils.js'
+
+async function assertConfirmedSuiteScripts(
+  tableOf: RouteContext['tableOf'],
+  kind: Suite['kind'],
+  ids: { scenarioIds: string[]; webScriptIds: string[]; appScriptIds: string[] },
+  requireExists = false,
+): Promise<void> {
+  if (kind === 'app') {
+    for (const scriptId of ids.appScriptIds) {
+      const script = await tableOf<AppScript>('appscripts').get(scriptId)
+      if (!script) {
+        if (requireExists) throw new HttpError(404, `APP 脚本不存在：${scriptId}`)
+        continue
+      }
+      if ((script.status ?? 'confirmed') !== 'confirmed') {
+        throw new HttpError(422, `套件仅允许纳入已确认（confirmed）APP 脚本，${scriptId} 当前状态为 ${script.status}`, 'SCRIPT_NOT_CONFIRMED')
+      }
+    }
+    return
+  }
+  if (kind === 'web') {
+    for (const scriptId of ids.webScriptIds) {
+      const script = await tableOf<WebScript>('webscripts').get(scriptId)
+      if (!script) {
+        if (requireExists) throw new HttpError(404, `Web 脚本不存在：${scriptId}`)
+        continue
+      }
+      if ((script.status ?? 'confirmed') !== 'confirmed') {
+        throw new HttpError(422, `套件仅允许纳入已确认（confirmed）Web 脚本，${scriptId} 当前状态为 ${script.status}`, 'SCRIPT_NOT_CONFIRMED')
+      }
+    }
+    return
+  }
+  for (const scenarioId of ids.scenarioIds) {
+    const scn = await tableOf<Scenario>('scenarios').get(scenarioId)
+    if (!scn) {
+      if (requireExists) throw new HttpError(404, `节点流不存在：${scenarioId}`)
+      continue
+    }
+    if (scn.status !== 'confirmed') {
+      throw new HttpError(422, `套件仅允许纳入已确认（confirmed）节点流，${scenarioId} 当前状态为 ${scn.status ?? 'draft'}`, 'SCRIPT_NOT_CONFIRMED')
+    }
+  }
+}
 
 export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, token, activeProjectId, domain, store, activeRuns, idMatch, tableOf } = rc
@@ -511,7 +558,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings'])
   const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits'])
-  const isExcludedSecuritySettingKey = (key: string): boolean => key.startsWith('security:') || PROTECTED_SETTING_KEYS.has(key)
+  const isExcludedSecuritySettingKey = (key: string): boolean =>
+    key.startsWith('security:') || key.startsWith('cred:') || key.startsWith('app_profile:') || PROTECTED_SETTING_KEYS.has(key)
   const computeBackupChecksum = (tables: Record<string, Record<string, unknown>>): string => {
     const sorted: Record<string, Record<string, unknown>> = {}
     for (const name of Object.keys(tables).sort()) {
@@ -765,7 +813,9 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(path.slice('/tp/api/fixtures/'.length))
     const current = (await fixtures.get(id)) ?? null
     if (!current) throw new HttpError(404, `测试夹具不存在：${id}`)
-    const input = fixturePatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = fixturePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const steps =
       input.data.steps === undefined
@@ -775,7 +825,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       input.data.afterSteps === undefined
         ? (current.afterSteps ?? [])
         : await normalizeScenarioSteps(input.data.afterSteps, (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
-    const item: Fixture = { ...current, ...input.data, steps, afterSteps, updatedAt: nowIso() }
+    const item: Fixture = { ...current, ...input.data, steps, afterSteps, updatedAt: nowIso(), version: nextVersion(current) }
     await fixtures.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -807,11 +857,17 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/suites') {
     const input = suiteCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    if (input.data.kind === 'app') {
-      for (const scriptId of input.data.appScriptIds ?? []) {
-        if (!(await tableOf<AppScript>('appscripts').get(scriptId))) throw new HttpError(404, `APP 脚本不存在：${scriptId}`)
-      }
-    }
+    const kind = input.data.kind ?? 'scenario'
+    await assertConfirmedSuiteScripts(
+      tableOf,
+      kind,
+      {
+        scenarioIds: input.data.scenarioIds ?? [],
+        webScriptIds: input.data.webScriptIds ?? [],
+        appScriptIds: input.data.appScriptIds ?? [],
+      },
+      kind === 'app',
+    )
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'suite')
     const item: Suite = {
@@ -819,13 +875,14 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       projectId: activeProjectId,
       name: input.data.name,
       description: input.data.description ?? '',
-      kind: input.data.kind ?? 'scenario',
+      kind,
       scenarioIds: input.data.scenarioIds ?? [],
       webScriptIds: input.data.webScriptIds ?? [],
       appScriptIds: input.data.appScriptIds ?? [],
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',
+      version: 1,
     }
     await suites.put(id, item)
     send(res, 201, { ok: true, item })
@@ -838,14 +895,19 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (!current) throw new HttpError(404, `测试套件不存在：${id}`)
     const input = suitePatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    assertVersionMatch(current, (input.data as { expectedVersion?: number }).expectedVersion)
     const nextKind = input.data.kind ?? current.kind
+    const nextScenarioIds = input.data.scenarioIds ?? current.scenarioIds
+    const nextWebScriptIds = input.data.webScriptIds ?? current.webScriptIds
     const nextAppScriptIds = input.data.appScriptIds ?? current.appScriptIds
-    if (nextKind === 'app') {
-      for (const scriptId of nextAppScriptIds) {
-        if (!(await tableOf<AppScript>('appscripts').get(scriptId))) throw new HttpError(404, `APP 脚本不存在：${scriptId}`)
-      }
-    }
-    const item: Suite = { ...current, ...input.data, updatedAt: nowIso() }
+    await assertConfirmedSuiteScripts(
+      tableOf,
+      nextKind,
+      { scenarioIds: nextScenarioIds, webScriptIds: nextWebScriptIds, appScriptIds: nextAppScriptIds },
+      nextKind === 'app',
+    )
+    const { expectedVersion: _ev, ...patch } = input.data as typeof input.data & { expectedVersion?: number }
+    const item: Suite = { ...current, ...patch, updatedAt: nowIso(), version: nextVersion(current) }
     await suites.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -868,6 +930,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(path.slice('/tp/api/suites/'.length, path.length - '/run'.length))
     const suite = (await suites.get(id)) ?? null
     if (!suite) throw new HttpError(404, `测试套件不存在：${id}`)
+    await assertConfirmedSuiteScripts(tableOf, suite.kind, suite, true)
     const body = (await readJson(req).catch(() => ({}))) as {
       environmentId?: unknown
       variables?: unknown
@@ -927,13 +990,24 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------------- 执行计划（v1.2）：保存套件与执行时间，支持立即执行 ---------------- */
 
   if (method === 'GET' && path === '/tp/api/plans') {
-    const items = (await collect(plans))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((plan) => ({
-        ...plan,
-        nextRunAt: planNextRunAt(plan)?.toISOString() ?? null,
-        scheduleError: planScheduleError(plan),
-      }))
+    const rawItems = (await collect(plans)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const items = []
+    for (const plan of rawItems) {
+      let currentPlan = plan
+      if (currentPlan.enabled) {
+        const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, currentPlan)
+        if (!auth.ok) {
+          currentPlan = { ...currentPlan, enabled: false, paused: true, lastError: auth.reason, updatedAt: nowIso() }
+          await plans.put(currentPlan.id, currentPlan)
+          clearPlanTimer(currentPlan.id)
+        }
+      }
+      items.push({
+        ...currentPlan,
+        nextRunAt: planNextRunAt(currentPlan)?.toISOString() ?? null,
+        scheduleError: planScheduleError(currentPlan),
+      })
+    }
     send(res, 200, { ok: true, items, total: items.length })
     return true
   }
@@ -941,6 +1015,9 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/plans') {
     const input = planCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (input.data.enabled === true && isAiOrCliRequest(req)) {
+      throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用定时执行计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+    }
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'plan')
     const item: Plan = {
@@ -951,12 +1028,17 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       environmentId: input.data.environmentId ?? null,
       cron: input.data.cron ?? '0 9 * * 1-5',
       enabled: input.data.enabled ?? false,
+      paused: false,
+      authCredentialId: input.data.authCredentialId ?? null,
+      deviceId: input.data.deviceId ?? null,
+      concurrency: input.data.concurrency ?? 1,
       lastRunId: null,
       lastRunAt: null,
       lastError: null,
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',
+      version: 1,
     }
     if (item.environmentId && !(await environments.get(item.environmentId))) {
       throw new HttpError(404, `测试环境不存在：${item.environmentId}`)
@@ -968,6 +1050,12 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     }
     const createError = planScheduleError(item)
     if (item.enabled && createError) throw new HttpError(422, `启用定时执行前需先完善计划：${createError}`)
+    if (item.enabled) {
+      const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
+      if (!auth.ok) {
+        throw new HttpError(403, auth.reason, item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+      }
+    }
     await plans.put(id, item)
     schedulePlan(item)
     send(res, 201, {
@@ -987,7 +1075,12 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (!current) throw new HttpError(404, `执行计划不存在：${id}`)
     const input = planPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: Plan = { ...current, ...input.data, updatedAt: nowIso() }
+    assertVersionMatch(current, input.data.expectedVersion)
+    if (input.data.enabled === true && isAiOrCliRequest(req)) {
+      throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用定时执行计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+    }
+    const { expectedVersion: _ev, ...patch } = input.data
+    const item: Plan = { ...current, ...patch, updatedAt: nowIso(), version: nextVersion(current) }
     if (item.environmentId && !(await environments.get(item.environmentId))) {
       throw new HttpError(404, `测试环境不存在：${item.environmentId}`)
     }
@@ -998,12 +1091,23 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     }
     const patchError = planScheduleError(item)
     if (item.enabled && patchError) throw new HttpError(422, `启用定时执行前需先完善计划：${patchError}`)
+    if (item.enabled) {
+      const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
+      if (!auth.ok) {
+        const pausedPlan: Plan = { ...item, enabled: false, paused: true, lastError: auth.reason }
+        await plans.put(id, pausedPlan)
+        clearPlanTimer(id)
+        throw new HttpError(403, auth.reason, item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+      }
+      item.paused = false
+      item.lastError = null
+    }
     await plans.put(id, item)
     if (item.enabled) {
       schedulePlan(item)
     } else {
       clearPlanTimer(item.id)
-      await plans.put(id, { ...item, lastError: null })
+      if (!item.paused) await plans.put(id, { ...item, lastError: null })
     }
     send(res, 200, {
       ok: true,
@@ -1033,6 +1137,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (!plan.suiteId) throw new HttpError(422, '执行计划尚未绑定测试套件')
     const suite = (await suites.get(plan.suiteId)) ?? null
     if (!suite) throw new HttpError(404, `测试套件不存在：${plan.suiteId}`)
+    await assertConfirmedSuiteScripts(tableOf, suite.kind, suite, true)
     const body = (await readJson(req).catch(() => ({}))) as { environmentId?: unknown; timeoutMs?: unknown }
     const environmentId =
       typeof body.environmentId === 'string' && body.environmentId.length > 0
@@ -1332,10 +1437,12 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'PATCH' && idMatch('/tp/api/defects')) {
     const id = idMatch('/tp/api/defects') as string
-    const input = defectPatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    const input = defectPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const existing = await defects.get(id)
     if (!existing) throw new HttpError(404, `缺陷不存在：${id}`)
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const next = input.data.status
     if (next && next !== existing.status) {
       const allowed = DEFECT_TRANSITIONS[existing.status] ?? []
@@ -1343,7 +1450,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(422, `缺陷状态不能从 ${existing.status} 直接变为 ${next}`)
       }
     }
-    const updated: Defect = { ...existing, ...input.data, updatedAt: nowIso() }
+    const updated: Defect = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await defects.put(id, updated)
     send(res, 200, { ok: true, item: updated })
     return true

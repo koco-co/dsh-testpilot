@@ -30,6 +30,7 @@ export interface SchedulerDeps {
     signal?: AbortSignal,
     existingRunId?: string,
   ) => Promise<{ run: Run; result: PerfResult }>
+  verifyPlanAuth?: (plan: Plan) => Promise<{ ok: true } | { ok: false; reason: string }>
 }
 
 export function createSchedulers(deps: SchedulerDeps) {
@@ -92,6 +93,19 @@ export function createSchedulers(deps: SchedulerDeps) {
       if (Date.now() + 2_000 < targetAtMs) {
         schedulePlan(plan)
         return
+      }
+      if (deps.verifyPlanAuth) {
+        const auth = await deps.verifyPlanAuth(plan)
+        if (!auth.ok) {
+          await deps.tableOf<Plan>('plans').put(planId, {
+            ...plan,
+            enabled: false,
+            paused: true,
+            lastError: auth.reason,
+            updatedAt: nowIso(),
+          })
+          return
+        }
       }
       try {
         const suite = plan.suiteId ? (await deps.tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null

@@ -392,11 +392,18 @@ const authServer = createServer((req, res) => {
 await new Promise((resolve) => authServer.listen(0, '127.0.0.1', resolve))
 const authBase = `http://127.0.0.1:${authServer.address().port}`
 let token = ''
+let uiNonce = ''
 
 const api = async (path, init = {}) => {
+  const headers = {
+    'content-type': 'application/json',
+    'x-tp-token': token,
+    ...(uiNonce ? { 'x-tp-ui-nonce': uiNonce } : {}),
+    ...(init.headers ?? {}),
+  }
   const res = await fetch(`${base}${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(init.headers ?? {}), 'x-tp-token': token },
+    headers,
   })
   return { status: res.status, body: await res.json() }
 }
@@ -407,7 +414,9 @@ const expect = (condition, message) => {
 
 const boot = await fetch(`${base}/tp/api/bootstrap`).then((r) => r.json())
 token = boot.token
+uiNonce = boot.uiNonce ?? ''
 expect(typeof token === 'string' && token.length > 20, 'bootstrap 未返回令牌')
+expect(typeof uiNonce === 'string' && uiNonce.length > 20, 'bootstrap 未返回 uiNonce')
 
 const noToken = await fetch(`${base}/tp/api/overview`)
 expect(noToken.status === 401, `无令牌应 401，实际 ${noToken.status}`)
@@ -584,7 +593,7 @@ const notFound = await api('/tp/api/docs/NOPE')
 expect(notFound.status === 404, '未知文档应 404')
 
 // TestPilot tools：工具注册 + 经 HTTP 调回 /tp/api 的闭环
-expect(registeredTools.size === 48, `应有 48 个 TestPilot 工具，实际 ${registeredTools.size}`)
+expect(registeredTools.size === 30, `应有 30 个 TestPilot 工具，实际 ${registeredTools.size}`)
 // preset-agent：只注入测试模式提示词；6 个测试技能改由 skill-filesystem 在 preset 作用域加载
 const presetMod = await import('../dist/host/preset-agent.js')
 const promptSections = []
@@ -1607,6 +1616,10 @@ const clarMissingModule = await api('/tp/api/clarifications', {
 })
 expect(clarMissingModule.status === 404, `待澄清模块校验错误：${JSON.stringify(clarMissingModule.body)}`)
 
+await api(`/tp/api/scenarios/${scenario.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ status: 'confirmed' }),
+})
 const suite = await api('/tp/api/suites', {
   method: 'POST',
   body: JSON.stringify({ name: '冒烟套件', description: '按顺序执行节点流', scenarioIds: [scenario.body.item.id] }),
@@ -1648,9 +1661,18 @@ const planBadCron = await api(`/tp/api/plans/${plan.body.item.id}`, {
   body: JSON.stringify({ cron: 'bad cron' }),
 })
 expect(planBadCron.status === 422, `非法 cron 应 422：${JSON.stringify(planBadCron.body)}`)
+await api(`/tp/api/plans/${plan.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ environmentId: 'ENV-001' }),
+})
+const planAuthIssue = await api('/tp/api/credentials/issue', {
+  method: 'POST',
+  body: JSON.stringify({ kind: 'l2_plan_auth', action: 'plan_enable', targetId: plan.body.item.id }),
+})
+expect(planAuthIssue.status === 201, `签发计划授权凭证失败：${JSON.stringify(planAuthIssue.body)}`)
 const planEnable = await api(`/tp/api/plans/${plan.body.item.id}`, {
   method: 'PATCH',
-  body: JSON.stringify({ enabled: true, environmentId: 'ENV-001' }),
+  body: JSON.stringify({ enabled: true, environmentId: 'ENV-001', authCredentialId: planAuthIssue.body.credential.id }),
 })
 expect(
   planEnable.status === 200 && planEnable.body.item.enabled === true && typeof planEnable.body.item.nextRunAt === 'string',
@@ -2121,7 +2143,7 @@ expect(
 const health2 = await api('/tp/api/health')
 expect(
   health2.body.version === packageVersion &&
-    health2.body.tools.count === 48 &&
+    health2.body.tools.count === 30 &&
     health2.body.preset.state === 'ok' &&
     health2.body.storage.tables.webScripts >= 1 &&
     health2.body.storage.tables.runs >= 2 &&
@@ -4040,14 +4062,19 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(appCase.status === 201, `#189 创建功能用例失败：${appCase.status}`)
   const caseId189 = appCase.body.item.id
-  const toolRes189 = await registeredTools.get('create_app_case').execute({
-    name: '联动生成的 APP 脚本',
-    platform: 'android',
-    sourceCaseId: caseId189,
-    source: 'export default async function ({ driver }) { await driver.$("~login").click() }',
+  const cliRes189 = await api('/tp/api/appscripts', {
+    method: 'POST',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({
+      name: '联动生成的 APP 脚本',
+      platform: 'android',
+      sourceCaseId: caseId189,
+      source: 'export default async function ({ driver }) { await driver.$("~login").click() }',
+    }),
   })
-  const appScriptId1 = toolRes189.item.id
-  expect(toolRes189.item.sourceCaseId === caseId189, '#189 AppScript 应记录 sourceCaseId')
+  expect(cliRes189.status === 201, `#189 CLI 创建 APP 脚本失败：${JSON.stringify(cliRes189.body)}`)
+  const appScriptId1 = cliRes189.body.item.id
+  expect(cliRes189.body.item.sourceCaseId === caseId189, '#189 AppScript 应记录 sourceCaseId')
   const caseAfter1 = (await api('/tp/api/cases')).body.items.find((c) => c.id === caseId189)
   expect(caseAfter1?.appScriptId === appScriptId1, '#189 TestCase 应回填 appScriptId')
   const conflict189 = await api('/tp/api/appscripts', {
@@ -4350,8 +4377,8 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(highVus.status === 201, '#280 应允许创建 >50 并发（≤200）场景')
   const needConfirm = await api(`/tp/api/perf/scenarios/${highVus.body.item.id}/run`, { method: 'POST' })
-  expect(needConfirm.status === 422 && needConfirm.body.code === 'REQUIRE_STRONG_CONFIRM', '#280 >50 并发未确认应拦截')
-  console.log('- #280: APP L3 profiles & perf >50 VUs strong confirm ok')
+  expect(needConfirm.status === 403 && needConfirm.body.code === 'L2_CREDENTIAL_REQUIRED', `#280 >50 并发未带 L2 凭证应拦截：${JSON.stringify(needConfirm.body)}`)
+  console.log('- #280: APP L3 profiles & perf >50 VUs l2_onetime credential ok')
 }
 
 // #281：缺陷管理 P0（完整状态机、Markdown 导出）
@@ -4469,6 +4496,104 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   expect(blockedPerfLink.status === 422 && blockedPerfLink.body.code === 'COMPLEX_SCENARIO_BLOCKED', '#288 复杂分支场景应禁止链路压测')
 
   console.log('- #286/#287/#288: defect dedup/retest, regression >200 guard & perf complex scenario block ok')
+}
+
+// P0 安全与闭环收口验证：L3 uiNonce 绕过拦截、计划授权失效暂停、DNS 私网重绑定拦截、APP 生产禁执行、乐观锁 409
+{
+  // 1. 直接请求本地端口未带 uiNonce 必须被 L3 拦截，且 AI/CLI 请求 bootstrap 不返回 uiNonce
+  const bypassL3 = await api('/tp/api/security/limits', {
+    method: 'PATCH',
+    headers: { 'x-tp-ui-nonce': '' },
+    body: JSON.stringify({ dbMaxRows: 600 }),
+  })
+  expect(bypassL3.status === 403 && bypassL3.body.code === 'L3_FORBIDDEN', `无 uiNonce 应拦截 L3：${JSON.stringify(bypassL3.body)}`)
+
+  const bypassCred = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    headers: { 'x-tp-ui-nonce': 'invalid-nonce' },
+    body: JSON.stringify({ kind: 'l2_onetime', action: 'test_act', targetId: 'T-1' }),
+  })
+  expect(bypassCred.status === 403 && bypassCred.body.code === 'L3_FORBIDDEN', `无效 uiNonce 应拦截签发凭证：${JSON.stringify(bypassCred.body)}`)
+
+  const cliBoot = await fetch(`${base}/tp/api/bootstrap`, { headers: { 'x-tp-cli': '1' } }).then((r) => r.json())
+  expect(!cliBoot.uiNonce, 'CLI 请求 bootstrap 不应下发 uiNonce')
+
+  // 2. 计划授权失效自动暂停 & draft 脚本不可纳入套件
+  const draftScn = await api('/tp/api/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({ name: '草稿节点流阻断', steps: [] }),
+  })
+  const draftSuiteBlocked = await api('/tp/api/suites', {
+    method: 'POST',
+    body: JSON.stringify({ name: '包含草稿的套件', kind: 'scenario', scenarioIds: [draftScn.body.item.id] }),
+  })
+  expect(draftSuiteBlocked.status === 422 && draftSuiteBlocked.body.code === 'SCRIPT_NOT_CONFIRMED', `套件纳入 draft 脚本应拦截：${JSON.stringify(draftSuiteBlocked.body)}`)
+
+  const p0Env = await api('/tp/api/environments', {
+    method: 'POST',
+    body: JSON.stringify({ scope: 'api', name: 'P0计划测试环境', baseUrl: 'http://127.0.0.1:4173' }),
+  })
+  const p0Plan = await api('/tp/api/plans', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'P0授权计划', suiteId: suite.body.item.id, environmentId: p0Env.body.item.id, cron: '0 9 * * 1-5', enabled: false }),
+  })
+  const cliEnableBlocked = await api(`/tp/api/plans/${p0Plan.body.item.id}`, {
+    method: 'PATCH',
+    headers: { 'x-tp-cli': '1' },
+    body: JSON.stringify({ enabled: true }),
+  })
+  expect(cliEnableBlocked.status === 403 && cliEnableBlocked.body.code === 'L2_FORBIDDEN', `CLI 禁止启用计划：${JSON.stringify(cliEnableBlocked.body)}`)
+
+  const p0Cred = await api('/tp/api/credentials/issue', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'l2_plan_auth', action: 'plan_enable', targetId: p0Plan.body.item.id }),
+  })
+  const p0Enabled = await api(`/tp/api/plans/${p0Plan.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled: true, authCredentialId: p0Cred.body.credential.id }),
+  })
+  expect(p0Enabled.status === 200 && p0Enabled.body.item.enabled === true, `带授权凭证启用计划失败：${JSON.stringify(p0Enabled.body)}`)
+
+  // 变更环境 baseUrl 端口/地址，绑定哈希失效 -> 计划查询时自动置为 paused
+  await api(`/tp/api/environments/${p0Env.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ baseUrl: 'http://localhost:4173' }),
+  })
+  const plansAfterDrift = await api('/tp/api/plans')
+  const drifted = plansAfterDrift.body.items.find((p) => p.id === p0Plan.body.item.id)
+  expect(drifted && drifted.enabled === false && drifted.paused === true, `绑定环境变更后计划应自动暂停：${JSON.stringify(drifted)}`)
+
+  // 3. DNS 私网重绑定拦截：域名白名单不得放行私网/保留 IP，必须显式 CIDR
+  const { isResolvedIpAllowed } = await import('../dist/host/index.js')
+  const domainOnlyRules = [{ kind: 'domain', pattern: 'api.internal.example' }]
+  for (const badIp of ['10.0.0.1', '172.16.0.5', '192.168.1.10', '169.254.169.254', 'fe80::1', '::ffff:127.0.0.1']) {
+    expect(isResolvedIpAllowed(badIp, domainOnlyRules) === false, `域名白名单不得自动放行私网/保留 IP：${badIp}`)
+  }
+  expect(isResolvedIpAllowed('10.20.30.5', [{ kind: 'cidr', pattern: '10.20.30.0/24' }]) === true, '显式 CIDR 白名单应放行匹配私网 IP')
+  expect(isResolvedIpAllowed('93.184.216.34', domainOnlyRules) === true, '域名白名单应放行公网 IP')
+
+  // 4. APP 生产标签默认禁执行 & 乐观锁 409
+  const prodAppProf = await api('/tp/api/app/profiles', {
+    method: 'POST',
+    body: JSON.stringify({ name: '生产APP档案', packageName: 'com.prod.wallet', envTag: 'prod' }),
+  })
+  const appScriptP0 = await api('/tp/api/appscripts', {
+    method: 'POST',
+    body: JSON.stringify({ name: '生产禁止脚本', source: 'export default async function () {}' }),
+  })
+  const prodAppRun = await api(`/tp/api/appscripts/${appScriptP0.body.item.id}/run`, {
+    method: 'POST',
+    body: JSON.stringify({ appProfileId: prodAppProf.body.item.id, appiumUrl: 'http://127.0.0.1:47999' }),
+  })
+  expect(prodAppRun.status === 403 && prodAppRun.body.code === 'APP_PROD_BLOCKED', `APP 生产标签应默认禁执行：${JSON.stringify(prodAppRun.body)}`)
+
+  const versionConflict = await api(`/tp/api/environments/${p0Env.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name: '冲突覆盖', expectedVersion: 999 }),
+  })
+  expect(versionConflict.status === 409 && versionConflict.body.code === 'VERSION_CONFLICT', `传入错误版本号应报 409 冲突：${JSON.stringify(versionConflict.body)}`)
+
+  console.log('- P0 security closure: uiNonce L3 guard, plan auth auto-pause, DNS private rebind block, APP prod block & optimistic lock ok')
 }
 
 server.close()

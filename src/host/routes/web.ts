@@ -10,7 +10,8 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getWorkspaceSecurityConfig, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
@@ -159,10 +160,23 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     if (!existing) throw new HttpError(404, `Web 脚本不存在：${id}`)
     const input = webScriptPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: WebScript = { ...existing, ...input.data, updatedAt: nowIso() }
+    assertVersionMatch(existing, input.data.expectedVersion)
+    const { expectedVersion: _ev, ...patch } = input.data
+    const item: WebScript = { ...existing, ...patch, updatedAt: nowIso(), version: nextVersion(existing) }
     await webscripts.put(id, item)
     await recordGenerated('webscript', [id], { op: 'update' })
     send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'DELETE' && webMatch && !webMatch[2]) {
+    const id = decodeURIComponent(webMatch[1])
+    const existing = await webscripts.get(id)
+    if (!existing) throw new HttpError(404, `Web 脚本不存在：${id}`)
+    await assertCanDeleteAutomationAsset(rc.tableOf, 'web', id)
+    await webscripts.delete?.(id)
+    await markDeletedAssetReferences(rc.tableOf, 'web', id)
+    send(res, 200, { ok: true, id })
     return true
   }
 
@@ -262,6 +276,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             spawn: ctx.subprocess!.spawn.bind(ctx.subprocess) as unknown as WebSpawnFn,
             resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
             artifactsRoot: webArtifactRoot,
+            allowlist: wsSec.allowlist,
             signal: controller.signal,
           })
           const finishedAt = nowIso()

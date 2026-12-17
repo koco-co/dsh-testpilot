@@ -4,7 +4,7 @@ import type { Environment, PerfBaseline, PerfDataset, PerfResult, PerfScenario, 
 import { runPerf } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
 import { artifactsRoot, writeRunLog } from '../web.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso } from './http.js'
+import { DEFAULT_PROJECT_ID, HttpError, getGlobalSecurityLimits, nowIso } from './http.js'
 import { emitRunEvent } from './run-events.js'
 import { createScopedDomain, nextEntityId, type Domain, type KvTable } from './storage.js'
 
@@ -115,7 +115,17 @@ export function createPerfService(deps: PerfServiceDeps) {
         throw new HttpError(422, `变量未解析：${unresolved.join('、')}；请为场景绑定环境并补充变量，或绑定压测数据集提供取值`)
       }
     }
+    const limits = await getGlobalSecurityLimits(domain)
+    if (scenario.vus > limits.perfMaxVus) {
+      throw new HttpError(422, `并发数（${scenario.vus}）超过全局安全上限（${limits.perfMaxVus}）`)
+    }
     const startedAt = nowIso()
+    const circuitController = new AbortController()
+    const combinedSignal = signal ? AbortSignal.any([signal, circuitController.signal]) : circuitController.signal
+    const errorThreshold = limits.perfCircuitBreakerErrorPct / 100
+    const sustainMs = limits.perfCircuitBreakerSec * 1000
+    let exceedStartedAtMs: number | null = null
+    let circuitTrippedReason: string | null = null
     let outcome: { perf: PerfResult; canceled?: boolean }
     try {
       outcome = await runPerf(
@@ -128,12 +138,23 @@ export function createPerfService(deps: PerfServiceDeps) {
           durationSec: scenario.durationSec,
           rows,
         },
-        signal,
-        existingRunId
-          ? (partial, elapsedMs) => {
-              emitRunEvent(existingRunId, { type: 'perf', runId: existingRunId, perf: partial, elapsedMs, at: nowIso() })
+        combinedSignal,
+        (partial, elapsedMs) => {
+          if (existingRunId) {
+            emitRunEvent(existingRunId, { type: 'perf', runId: existingRunId, perf: partial, elapsedMs, at: nowIso() })
+          }
+          const totalNow = partial.total ?? 0
+          const rateNow = partial.errorRate ?? 0
+          if (totalNow > 0 && rateNow > errorThreshold) {
+            if (exceedStartedAtMs === null) exceedStartedAtMs = elapsedMs
+            if (elapsedMs - exceedStartedAtMs >= sustainMs && !circuitTrippedReason) {
+              circuitTrippedReason = `压测自动熔断：错误率（${Math.round(rateNow * 100)}%）连续超过阈值（${limits.perfCircuitBreakerErrorPct}%）已达 ${limits.perfCircuitBreakerSec} 秒`
+              circuitController.abort()
             }
-          : undefined,
+          } else {
+            exceedStartedAtMs = null
+          }
+        },
       )
     } catch (error) {
       throw new HttpError(422, error instanceof Error ? error.message : '压测执行失败')
@@ -163,17 +184,19 @@ export function createPerfService(deps: PerfServiceDeps) {
     const baselineDiff =
       baseRun?.perf ? comparePerfMetrics(perf, baseRun.perf, effSla.degradeThresholdPct, false) : null
     const slaViolations = evaluatePerfSla(perf, scenario.sla, baselineDiff)
-    const status: Run['status'] = outcome.canceled
-      ? 'canceled'
-      : perf.total === 0
-        ? 'error'
-        : slaViolations.length > 0
-          ? 'failed'
-          : scenario.sla
-            ? 'passed'
-            : perf.failed === 0
+    const status: Run['status'] = circuitTrippedReason
+      ? 'failed'
+      : outcome.canceled
+        ? 'canceled'
+        : perf.total === 0
+          ? 'error'
+          : slaViolations.length > 0
+            ? 'failed'
+            : scenario.sla
               ? 'passed'
-              : 'failed'
+              : perf.failed === 0
+                ? 'passed'
+                : 'failed'
     const run: Run = {
       id: runId,
       projectId: workspaceId,
@@ -197,13 +220,15 @@ export function createPerfService(deps: PerfServiceDeps) {
       analysis: null,
       perf,
       status,
-      error: outcome.canceled
-        ? '压测已取消'
-        : perf.total === 0
-          ? '压测未发出任何请求'
-          : slaViolations.length > 0
-            ? slaViolations.join('；')
-            : null,
+      error: circuitTrippedReason
+        ? circuitTrippedReason
+        : outcome.canceled
+          ? '压测已取消'
+          : perf.total === 0
+            ? '压测未发出任何请求'
+            : slaViolations.length > 0
+              ? slaViolations.join('；')
+              : null,
       startedAt,
       finishedAt,
       createdAt: startedAt,

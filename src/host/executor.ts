@@ -10,6 +10,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import type { Assertion, ExtractRule, FormField, RetryPolicy, RunStepAttempt } from '../shared/entities.js'
 import { checkTargetUrl, type AllowlistRuleInput } from '../shared/target-url.js'
+import { checkTargetUrlStrict } from './core/http.js'
 import { humanizeHostError } from './errors.js'
 import { toErrorMessage } from '../shared/utils.js'
 
@@ -379,6 +380,10 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
   let url: URL
   try {
     url = assertUrlAllowed(spec.url, spec.allowlist ?? [])
+    const strictInit = await checkTargetUrlStrict(url.toString(), spec.allowlist ?? [])
+    if (!strictInit.ok) {
+      throw new Error(strictInit.message)
+    }
   } catch (error) {
     return {
       ok: false,
@@ -450,9 +455,9 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       redirect: 'follow',
     })
     if (res.url) {
-      const redirCheck = checkTargetUrl(res.url, spec.allowlist ?? [])
+      const redirCheck = await checkTargetUrlStrict(res.url, spec.allowlist ?? [])
       if (!redirCheck.ok) {
-        throw new Error(`HTTP 重定向最终目的地（${res.url}）未在当前工作区白名单内，已拦截防绕过`)
+        throw new Error(`HTTP 重定向最终目的地（${res.url}）未在当前工作区白名单内，已拦截防绕过：${redirCheck.message}`)
       }
     }
     status = res.status

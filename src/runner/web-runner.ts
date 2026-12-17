@@ -13,6 +13,7 @@
  */
 
 import { createDecipheriv } from 'node:crypto'
+import { lookup } from 'node:dns/promises'
 import { writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import vm from 'node:vm'
@@ -20,6 +21,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { transformSync } from 'esbuild'
 import { ensureDir, toMessage } from './shared.js'
 import { sanitizeTraceZipBuffer } from '../shared/zip-redact.js'
+import { checkTargetUrl, isLoopbackIp, isResolvedIpAllowed, type AllowlistRuleInput } from '../shared/target-url.js'
 
 export interface WebRunnerJob {
   script: string
@@ -28,6 +30,7 @@ export interface WebRunnerJob {
   timeoutMs: number
   outDir: string
   variables?: Record<string, string>
+  allowlist?: AllowlistRuleInput[]
 }
 
 export interface WebStepResult {
@@ -150,6 +153,38 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     context = await browser.newContext()
     page = await context.newPage()
     page.setDefaultTimeout(Math.min(timeoutMs, 30_000))
+    let navigationBlockedMessage: string | null = null
+    const verifyNavUrl = async (rawUrl: string): Promise<string | null> => {
+      if (!rawUrl || !/^https?:/i.test(rawUrl)) return null
+      const check = checkTargetUrl(rawUrl, job.allowlist ?? [])
+      if (!check.ok) return `Web 导航/重定向目的地（${rawUrl}）未在当前工作区白名单内，已拦截防绕过`
+      try {
+        const host = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '')
+        if (!isLoopbackIp(host)) {
+          const recs = await lookup(host, { all: true }).catch(() => [])
+          for (const rec of recs) {
+            if (!isResolvedIpAllowed(rec.address, job.allowlist ?? [])) {
+              return `Web 导航域名（${host}）解析至未授权 IP（${rec.address}），已拦截防绕过`
+            }
+          }
+        }
+      } catch {
+        // ignore URL parse error already handled
+      }
+      return null
+    }
+    await page.route('**/*', async (route) => {
+      const req = route.request()
+      if (req.isNavigationRequest()) {
+        const err = await verifyNavUrl(req.url())
+        if (err) {
+          navigationBlockedMessage = err
+          await route.abort('blockedbyclient')
+          return
+        }
+      }
+      await route.continue()
+    })
     await context.tracing.start({ screenshots: true, snapshots: true, sources: false })
     tracingStarted = true
 
@@ -161,6 +196,14 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       step,
       assert,
     })
+
+    if (navigationBlockedMessage) {
+      throw new Error(navigationBlockedMessage)
+    }
+    const finalUrlErr = await verifyNavUrl(page.url())
+    if (finalUrlErr) {
+      throw new Error(finalUrlErr)
+    }
 
     const finalShot = await capture(page, job.outDir, 'final')
     if (finalShot) artifacts.push(finalShot)

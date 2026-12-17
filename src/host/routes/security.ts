@@ -23,7 +23,8 @@ import {
   saveWorkspaceSecurityConfig,
   send,
 } from '../core/http.js'
-import { consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
+import { buildPlanBindingPayload, consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
+import { assertCanDeleteAutomationAsset } from '../core/references.js'
 import { collect } from '../core/storage.js'
 import type { RouteContext } from '../core/route-context.js'
 
@@ -193,12 +194,18 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     assertHumanUiOrigin(req, '确认凭证签发')
     const parsed = credentialIssueSchema.safeParse(await readJson(req))
     if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '凭证参数不合法')
+    let bindingPayload = parsed.data.bindingPayload
+    if (parsed.data.kind === 'l2_plan_auth' && bindingPayload === undefined) {
+      const plan = await rc.tables.plans.get(parsed.data.targetId)
+      if (!plan) throw new HttpError(404, `执行计划不存在：${parsed.data.targetId}`)
+      bindingPayload = await buildPlanBindingPayload(domain, rc.tableOf, activeProjectId, plan)
+    }
     const credential = await issueHardCredential(domain, {
       projectId: activeProjectId,
       kind: parsed.data.kind,
       action: parsed.data.action,
       targetId: parsed.data.targetId,
-      bindingPayload: parsed.data.bindingPayload,
+      bindingPayload,
     })
     await services.writeAudit('credential.issue', credential.id, `${credential.kind}:${credential.action}:${credential.targetId}`)
     send(res, 201, { ok: true, credential })
@@ -265,7 +272,9 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------------- AI 写入批次与界面 L2 整批/部分撤销 ---------------- */
 
   if (method === 'GET' && path === '/tp/api/ai-batches') {
-    const items = (await collect(tableOf<AiWriteBatch>('aiwritebatches'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const items = (await collect(tableOf<AiWriteBatch>('aiwritebatches')))
+      .filter((b) => !b.projectId || b.projectId === activeProjectId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     send(res, 200, { ok: true, items })
     return true
   }
@@ -323,8 +332,21 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
         } else if (rec.humanEdited === true || rec.updatedBy === 'human') {
           skippedItems.push({ id: targetId, reason: '已被人工编辑' })
         } else {
-          await tbl.delete?.(targetId)
-          revertedCount += 1
+          let refBlockedReason: string | null = null
+          if (tblName === 'scenarios' || tblName === 'webscripts' || tblName === 'appscripts') {
+            const refKind = tblName === 'scenarios' ? 'scenario' : tblName === 'webscripts' ? 'web' : 'app'
+            try {
+              await assertCanDeleteAutomationAsset(rc.tableOf, refKind, targetId)
+            } catch (refErr) {
+              refBlockedReason = refErr instanceof Error ? refErr.message : '存在强引用禁止撤销删除'
+            }
+          }
+          if (refBlockedReason) {
+            skippedItems.push({ id: targetId, reason: refBlockedReason })
+          } else {
+            await tbl.delete?.(targetId)
+            revertedCount += 1
+          }
         }
         break
       }

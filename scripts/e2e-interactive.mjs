@@ -60,13 +60,17 @@ async function ensureTpToken() {
     throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${JSON.stringify(data)}`)
   }
   tpToken = data.token
+  tpUiNonce = typeof data.uiNonce === 'string' ? data.uiNonce : ''
   return tpToken
 }
+
+let tpUiNonce = ''
 
 async function api(path, options = {}) {
   const token = await ensureTpToken()
   const headers = {
     'x-tp-token': token,
+    ...(tpUiNonce ? { 'x-tp-ui-nonce': tpUiNonce } : {}),
     ...(activeWorkspaceId ? { 'x-tp-workspace': activeWorkspaceId } : {}),
     ...(options.body ? { 'content-type': 'application/json' } : {}),
     ...(options.headers || {}),

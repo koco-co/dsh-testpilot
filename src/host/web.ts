@@ -12,6 +12,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toErrorMessage } from '../shared/utils.js'
+import type { AllowlistRuleInput } from '../shared/target-url.js'
 
 export interface WebStepOutcome {
   name: string
@@ -58,6 +59,7 @@ export interface RunWebOptions {
   resolveExecutable: (command: string) => Promise<string>
   /** 本次运行的产物根目录（#122 由宿主按工作区解析）；缺省回退全局缓存目录。 */
   artifactsRoot?: string
+  allowlist?: AllowlistRuleInput[]
   signal?: AbortSignal
 }
 
@@ -194,6 +196,7 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
       headless: options.headless,
       timeoutMs: options.timeoutMs,
       outDir: jobDir,
+      allowlist: options.allowlist ?? [],
     }),
     { encoding: 'utf8', mode: 0o600 },
   )

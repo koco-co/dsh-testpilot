@@ -361,13 +361,15 @@ window.__ModuleLoader__.load({
 
 
     let cachedToken: string | null = null
+    let cachedUiNonce: string | null = null
 
     async function fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
-      if (!cachedToken) {
+      if (!cachedToken || cachedUiNonce === null) {
         const boot = await fetch('/tp/api/bootstrap')
         const data = await boot.json()
         if (!boot.ok || !data?.token) throw new Error(data?.error ?? '无法获取本机令牌（请通过 127.0.0.1 打开）')
         cachedToken = data.token as string
+        cachedUiNonce = typeof data?.uiNonce === 'string' ? data.uiNonce : ''
       }
       const activeWsId = workspaceSnapshot.activeId || ''
       const activeWsName = workspaceSnapshot.items.find((w) => w.workspaceId === activeWsId)?.title ?? ''
@@ -376,6 +378,7 @@ window.__ModuleLoader__.load({
         headers: {
           ...(init.headers as Record<string, string> | undefined),
           'x-tp-token': cachedToken as string,
+          ...(cachedUiNonce ? { 'x-tp-ui-nonce': cachedUiNonce } : {}),
           ...(activeWsId ? { 'x-tp-workspace': activeWsId } : {}),
           ...(activeWsName ? { 'x-tp-workspace-name': encodeURIComponent(activeWsName) } : {}),
         },
@@ -535,7 +538,10 @@ window.__ModuleLoader__.load({
             try {
               const boot = await fetch('/tp/api/bootstrap')
               const data = await boot.json()
-              if (boot.ok && data?.token) cachedToken = data.token as string
+              if (boot.ok && data?.token) {
+                cachedToken = data.token as string
+                cachedUiNonce = typeof data?.uiNonce === 'string' ? data.uiNonce : ''
+              }
             } catch {
               // 获取令牌失败则降级轮询
             }

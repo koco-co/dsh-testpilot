@@ -16,7 +16,7 @@ import { collect, type KvTable } from './storage.js'
 
 type TableOfFn = <T>(name: string) => KvTable<T>
 
-const CLOSED_DEFECT_STATUSES = new Set(['closed', 'rejected', 'duplicate'])
+const CLOSED_DEFECT_STATUSES = new Set(['closed', 'rejected', 'duplicate', 'cannot_reproduce'])
 
 function runMatchesAsset(run: Run, kind: 'scenario' | 'web' | 'app' | 'interface', assetId: string): boolean {
   const ext = run as Run & { scenarioId?: string | null; webScriptId?: string | null; appScriptId?: string | null }
@@ -157,9 +157,9 @@ export async function collectExemptRunIds(tableOf: TableOfFn): Promise<Set<strin
     for (const rid of retests) exempt.add(rid)
   }
 
-  const confirmedScenarios = new Set(scenarios.filter((s) => (s as Scenario & { status?: string }).status !== 'draft').map((s) => s.id))
-  const confirmedWeb = new Set(webScripts.filter((s) => (s as WebScript & { status?: string }).status !== 'draft').map((s) => s.id))
-  const confirmedApp = new Set(appScripts.filter((s) => (s as AppScript & { status?: string }).status !== 'draft').map((s) => s.id))
+  const confirmedScenarios = new Set(scenarios.filter((s) => s.status === 'confirmed').map((s) => s.id))
+  const confirmedWeb = new Set(webScripts.filter((s) => (s.status ?? 'confirmed') === 'confirmed').map((s) => s.id))
+  const confirmedApp = new Set(appScripts.filter((s) => (s.status ?? 'confirmed') === 'confirmed').map((s) => s.id))
 
   const latestByAsset = new Map<string, Run>()
   for (const run of runs) {

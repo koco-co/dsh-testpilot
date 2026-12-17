@@ -564,7 +564,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = idMatch('/tp/api/function-modules') as string
     const existing = await functionModules.get(id)
     if (!existing) throw new HttpError(404, `功能模块不存在：${id}`)
-    const input = functionModulePatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = functionModulePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (input.data.name !== undefined) {
       const name = input.data.name.trim()
@@ -572,7 +574,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       const duplicate = (await collect(functionModules)).find((module) => module.id !== id && module.name.trim() === name)
       if (duplicate) throw new HttpError(409, `功能模块名称已存在：${name}（${duplicate.id}），请换一个名称`)
     }
-    const item: FunctionModule = { ...existing, ...input.data, updatedAt: nowIso() }
+    const item: FunctionModule = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await functionModules.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -623,9 +625,11 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = idMatch('/tp/api/business-rules') as string
     const existing = await businessRules.get(id)
     if (!existing) throw new HttpError(404, `业务规则不存在：${id}`)
-    const input = businessRulePatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = businessRulePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: BusinessRule = { ...existing, ...input.data, updatedAt: nowIso() }
+    const item: BusinessRule = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await businessRules.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -1124,7 +1128,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = idMatch('/tp/api/docs') as string
     const existing = await docs.get(id)
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
-    const input = docPatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = docPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const item: Doc = { ...existing, ...input.data, updatedAt: nowIso() }
     await docs.put(id, item)
@@ -1204,9 +1210,11 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = idMatch('/tp/api/testpoints') as string
     const existing = await testpoints.get(id)
     if (!existing) throw new HttpError(404, `测试点不存在：${id}`)
-    const input = testPointPatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = testPointPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: TestPoint = { ...existing, ...input.data, updatedAt: nowIso() }
+    const item: TestPoint = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await testpoints.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -1806,13 +1814,15 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(path.slice('/tp/api/clarifications/'.length))
     const current = (await clarifications.get(id)) ?? null
     if (!current) throw new HttpError(404, `待澄清事项不存在：${id}`)
-    const input = clarificationPatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = clarificationPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (input.data.moduleId) {
       const mod = (await functionModules.get(input.data.moduleId)) ?? null
       if (!mod) throw new HttpError(404, `功能模块不存在：${input.data.moduleId}`)
     }
-    const item: Clarification = { ...current, ...input.data, updatedAt: nowIso() }
+    const item: Clarification = { ...current, ...input.data, updatedAt: nowIso(), version: nextVersion(current) }
     await clarifications.put(id, item)
     send(res, 200, { ok: true, item })
     return true

@@ -4,12 +4,9 @@ description: 设计性能压测场景（并发、时长与 SLA 阈值），或�
 whenToUse: 当用户要求生成性能压测场景、分析压测报告与 P95/P99 延迟瓶颈、或制定下一轮压测调优方案时使用。
 version: 1.0.0
 tools:
-  - list_perf_scenarios
-  - create_perf_scenario
   - list_runs
   - get_run
   - list_interfaces
-  - list_environments
 outputSchema:
   type: object
   required:

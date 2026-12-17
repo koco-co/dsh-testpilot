@@ -4,12 +4,8 @@ description: 基于页面路径与测试目标编写或修复 Playwright Web 自
 whenToUse: 当用户要求生成 Web 自动化测试用例、编写 Playwright 脚本、或修复不稳定的页面回放脚本时使用。
 version: 1.0.0
 tools:
-  - list_web_cases
-  - create_web_case
-  - update_web_case
   - run_web_case
   - list_test_points
-  - list_environments
   - get_run
 outputSchema:
   type: object

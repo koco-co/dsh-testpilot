@@ -86,15 +86,19 @@ import {
   validatePerfHeaders,
 } from "./core/perf-service.js"
 import { createSchedulers } from "./core/scheduler.js"
+import { verifyPlanBinding } from "./core/credentials.js"
 import {
   DEFAULT_PROJECT_ID,
   HttpError,
   PLUGIN_VERSION,
+  getActiveUiNonce,
+  isAiOrCliRequest,
   isLoopback,
   nowIso,
   repoDir,
   send,
   sendFile,
+  setActiveUiNonce,
   substituteOrHttpError,
 } from "./core/http.js"
 import {
@@ -172,6 +176,8 @@ export function apply(ctx: {
   effect(fn: () => void | (() => void)): void
 }): void {
   const token = randomBytes(24).toString('hex')
+  const uiNonce = randomBytes(24).toString('hex')
+  setActiveUiNonce(uiNonce)
   let domain: Domain | null = null
   let consistencyTimer: ReturnType<typeof setInterval> | null = null
   let openError: Error | null = null
@@ -469,6 +475,12 @@ export function apply(ctx: {
     runSuiteScenariosShared,
     runSuiteWebScriptsShared,
     runPerfScenarioShared,
+    verifyPlanAuth: async (plan) => {
+      if (!domain) return { ok: false, reason: '存储域未就绪' }
+      const pid = plan.projectId || DEFAULT_PROJECT_ID
+      const scoped = createScopedDomain(domain, pid)
+      return verifyPlanBinding(domain, (name) => scoped.table(name), pid, plan)
+    },
   })
 
   if (ctx.tools) {
@@ -752,7 +764,7 @@ export function apply(ctx: {
 
     if (path === '/tp/api/bootstrap') {
       if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
-      send(res, 200, { ok: true, token })
+      send(res, 200, { ok: true, token, ...(isAiOrCliRequest(req) ? {} : { uiNonce }) })
       return
     }
 
@@ -1380,5 +1392,8 @@ export function apply(ctx: {
   ctx.effect(() => () => {
     if (consistencyTimer) clearInterval(consistencyTimer)
     consistencyTimer = null
+    if (getActiveUiNonce() === uiNonce) setActiveUiNonce(null)
   })
 }
+
+export { isResolvedIpAllowed } from "../shared/target-url.js"

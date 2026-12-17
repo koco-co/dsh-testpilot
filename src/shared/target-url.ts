@@ -50,8 +50,18 @@ export function ipv4ToInt(ip: string): number | null {
 }
 
 function expandIpv6(ip: string): bigint | null {
-  const clean = normalizeHost(ip)
+  let clean = normalizeHost(ip)
   if (!clean.includes(':')) return null
+  // 兼容 ::ffff:127.0.0.1 等 IPv4-mapped IPv6 混合形式
+  const lastColon = clean.lastIndexOf(':')
+  const tail = clean.slice(lastColon + 1)
+  if (tail.includes('.')) {
+    const v4Int = ipv4ToInt(tail)
+    if (v4Int === null) return null
+    const hi = ((v4Int >>> 16) & 0xffff).toString(16)
+    const lo = (v4Int & 0xffff).toString(16)
+    clean = `${clean.slice(0, lastColon)}:${hi}:${lo}`
+  }
   const halves = clean.split('::')
   if (halves.length > 2) return null
   const left = halves[0] ? halves[0].split(':').filter(Boolean) : []
@@ -67,6 +77,49 @@ function expandIpv6(ip: string): bigint | null {
     val = (val << 16n) | BigInt(parseInt(g, 16))
   }
   return val
+}
+
+const PRIVATE_OR_RESERVED_IPV4_CIDRS = [
+  '0.0.0.0/8',
+  '10.0.0.0/8',
+  '100.64.0.0/10',
+  '127.0.0.0/8',
+  '169.254.0.0/16',
+  '172.16.0.0/12',
+  '192.0.0.0/24',
+  '192.0.2.0/24',
+  '192.168.0.0/16',
+  '198.18.0.0/15',
+  '198.51.100.0/24',
+  '203.0.113.0/24',
+  '224.0.0.0/4',
+  '240.0.0.0/4',
+]
+
+const PRIVATE_OR_RESERVED_IPV6_CIDRS = [
+  '::/128',
+  '::1/128',
+  'fc00::/7',
+  'fe80::/10',
+  'ff00::/8',
+]
+
+export function isPrivateOrReservedIp(ip: string): boolean {
+  const clean = normalizeHost(ip)
+  if (ipv4ToInt(clean) !== null) {
+    return PRIVATE_OR_RESERVED_IPV4_CIDRS.some((cidr) => matchIpv4Cidr(clean, cidr))
+  }
+  const v6 = expandIpv6(clean)
+  if (v6 !== null) {
+    // 提取 ::ffff:0:0/96 映射的低 32 位 IPv4 检查
+    if (matchIpv6Cidr(clean, '::ffff:0:0/96')) {
+      const low32 = Number(v6 & 0xffffffffn)
+      const mappedV4 = `${(low32 >>> 24) & 255}.${(low32 >>> 16) & 255}.${(low32 >>> 8) & 255}.${low32 & 255}`
+      return PRIVATE_OR_RESERVED_IPV4_CIDRS.some((cidr) => matchIpv4Cidr(mappedV4, cidr))
+    }
+    return PRIVATE_OR_RESERVED_IPV6_CIDRS.some((cidr) => matchIpv6Cidr(clean, cidr))
+  }
+  return false
 }
 
 export function isLoopbackIp(ip: string): boolean {
@@ -177,17 +230,20 @@ export function isHostInAllowlist(hostname: string, allowlist: AllowlistRuleInpu
   return false
 }
 
-/** 判断解析后的实际 IP 是否命中回环或白名单（防 DNS 重绑定绕过）。 */
+/** 判断解析后的实际 IP 是否命中显式 CIDR 或允许公网域名解析（严禁域名规则自动放行私网/保留 IP）。 */
 export function isResolvedIpAllowed(ip: string, allowlist: AllowlistRuleInput[] = []): boolean {
-  if (isLoopbackIp(ip)) return true
   const clean = normalizeHost(ip)
   for (const rule of allowlist) {
     if (rule.kind === 'cidr') {
       if (ipv4ToInt(clean) !== null && matchIpv4Cidr(clean, rule.pattern)) return true
       if (expandIpv6(clean) !== null && matchIpv6Cidr(clean, rule.pattern)) return true
-    } else if (rule.kind === 'domain' || rule.kind === 'web_third_party') {
-      // 如果白名单直接登记了合法域名，允许对应域名解析出的公网/内网非回环地址，但禁止解析回环外的私有元数据地址 169.254.0.0/16（除非显式放行 CIDR）
-      if (matchIpv4Cidr(clean, '169.254.0.0/16')) return false
+    }
+  }
+  if (isPrivateOrReservedIp(clean)) {
+    return false
+  }
+  for (const rule of allowlist) {
+    if (rule.kind === 'domain' || rule.kind === 'web_third_party') {
       return true
     }
   }

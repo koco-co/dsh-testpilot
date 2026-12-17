@@ -777,107 +777,6 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
       },
     },
     {
-      name: 'list_function_modules',
-      description: '列出功能测试的功能模块（MOD-编号/名称/状态/业务规则数/用例数），生成业务规则与用例前先查看。',
-      parameters: {
-        type: 'object',
-        properties: { limit: { type: 'number', description: '返回条数，1–100，默认 50' } },
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const body = (await request('/tp/api/function-modules')) as { items?: unknown[] }
-        const items = Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit, 50)) : []
-        return { ok: true, items }
-      },
-    },
-    {
-      name: 'list_business_rules',
-      description: '列出业务规则（BR-编号/所属模块/规则/状态），用于去重与文档驱动的用例设计。',
-      parameters: {
-        type: 'object',
-        properties: {
-          moduleId: { type: 'string', description: '只返回某功能模块的规则，例如 MOD-001' },
-          limit: { type: 'number', description: '返回条数，1–100，默认 50' },
-        },
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const moduleId = readOptionalString(args.moduleId)
-        const body = (await request(`/tp/api/business-rules${listQuery({ moduleId })}`)) as {
-          items?: unknown[]
-        }
-        const items = Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit, 50)) : []
-        return { ok: true, items }
-      },
-    },
-    {
-      name: 'create_business_rules',
-      description: '批量创建业务规则（草稿态，等待人工确认）。先 list_function_modules 选模块；规则编号由系统分配。',
-      parameters: {
-        type: 'object',
-        properties: {
-          moduleId: { type: 'string', description: '所属功能模块编号，例如 MOD-001' },
-          clientRequestId: { type: 'string', description: '可选幂等请求标识' },
-          dryRun: { type: 'boolean', description: '设为 true 时仅校验不写入' },
-          rules: {
-            type: 'array',
-            description: '1–20 条业务规则',
-            items: {
-              type: 'object',
-              properties: {
-                title: { type: 'string', description: '规则标题/一句话规则' },
-                content: { type: 'string', description: '规则细节、边界与异常说明' },
-              },
-              required: ['title'],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ['rules'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => summaryView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const moduleId = readOptionalString(args.moduleId) ?? null
-        const rules = readArray(args.rules, 'rules').slice(0, 20)
-        const clientRequestId = readOptionalString(args.clientRequestId)
-        const dryRun = args.dryRun === true
-        const items = rules.map((raw) => {
-          const item = asRecord(raw)
-          return {
-            moduleId,
-            title: readString(item.title, 'title'),
-            content: readOptionalString(item.content) ?? '',
-          }
-        })
-        const body = await request('/tp/api/business-rules/batch', {
-          method: 'POST',
-          body: JSON.stringify({ items, ...(clientRequestId ? { clientRequestId } : {}), ...(dryRun ? { dryRun } : {}) }),
-        })
-        return {
-          ok: body.ok !== false,
-          count: Number(body.count ?? 0),
-          items: Array.isArray(body.items) ? body.items : [],
-          ...(body.idempotentReplay ? { idempotentReplay: true } : {}),
-          ...(body.dryRun ? { dryRun: true, results: body.results } : {}),
-        }
-      },
-    },
-    {
       name: 'list_clarifications',
       description: '列出待澄清事项（默认仅 open）。用于迭代需求梳理前查重，避免重复提问。',
       parameters: {
@@ -1081,40 +980,6 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
       },
     },
     {
-      name: 'list_environments',
-      description: '列出接口与自动化测试环境（名称、baseUrl、变量名，密钥值自动脱敏）。',
-      parameters: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async () => {
-        const body = (await request('/tp/api/environments')) as { items?: unknown[] }
-        return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
-      },
-    },
-    {
-      name: 'list_dependencies',
-      description: '读取接口依赖图谱与参数映射关系（上游响应字段 → 下游请求参数），用于编排前置步骤。',
-      parameters: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async () => {
-        const body = await request('/tp/api/dependencies')
-        return { ok: true, ...body }
-      },
-    },
-    {
       name: 'list_runs',
       description: '列出近期测试运行记录（接口、节点流、Web 与压测），可按状态或条数筛选。',
       parameters: {
@@ -1158,55 +1023,6 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
         const runId = readString(args.runId, 'runId')
         const body = await request(`/tp/api/runs/${encodeURIComponent(runId)}`)
         return { ok: true, item: body.item ?? body }
-      },
-    },
-    {
-      name: 'list_experiences',
-      description: '列出团队沉淀的测试经验与踩坑记录。',
-      parameters: {
-        type: 'object',
-        properties: { limit: { type: 'number', description: '返回条数，1–100，默认 20' } },
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const body = (await request('/tp/api/experiences')) as { items?: unknown[] }
-        return { ok: true, items: Array.isArray(body.items) ? body.items.slice(0, readLimit(args.limit)) : [] }
-      },
-    },
-    {
-      name: 'save_experience',
-      description: '将排查结论或可复用测试经验保存到项目经验库。',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: '经验标题' },
-          content: { type: 'string', description: '详细说明与复现/规避方法' },
-          tags: { type: 'array', items: { type: 'string' }, description: '标签列表' },
-        },
-        required: ['title', 'content'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const tags = Array.isArray(args.tags) ? args.tags.filter((v): v is string => typeof v === 'string' && v.trim().length > 0) : []
-        const body = await request('/tp/api/experiences', {
-          method: 'POST',
-          body: JSON.stringify({
-            title: readString(args.title, 'title'),
-            content: readString(args.content, 'content'),
-            tags,
-          }),
-        })
-        return { ok: true, item: body.item }
       },
     },
     {
@@ -1316,190 +1132,6 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
       },
     },
     {
-      name: 'list_perf_scenarios',
-      description: '列出已配置的性能压测场景（目标 URL、并发 VUs、持续时长等）。',
-      parameters: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async () => {
-        const body = (await request('/tp/api/perf/scenarios')) as { items?: unknown[] }
-        return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
-      },
-    },
-    {
-      name: 'create_perf_scenario',
-      description: '创建性能压测场景草稿（来源记为 AI、状态为草稿；人工确认后才允许发起压测；目标地址须符合白名单）。',
-      parameters: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: '场景名称' },
-          url: { type: 'string', description: '目标 URL（本机或白名单地址）' },
-          method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] },
-          description: { type: 'string', description: '场景与 SLA 说明' },
-          vus: { type: 'number', description: '并发虚拟用户数（1–50）' },
-          durationSec: { type: 'number', description: '持续时长秒数（1–120）' },
-        },
-        required: ['name', 'url'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const body = await request('/tp/api/perf/scenarios', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: readString(args.name, 'name'),
-            url: readString(args.url, 'url'),
-            method: readOptionalString(args.method) ?? 'GET',
-            description: readOptionalString(args.description) ?? '',
-            vus: typeof args.vus === 'number' ? args.vus : 5,
-            durationSec: typeof args.durationSec === 'number' ? args.durationSec : 15,
-            status: 'draft',
-            source: 'ai',
-          }),
-        })
-        return { ok: true, item: body.item }
-      },
-    },
-    {
-      name: 'list_web_cases',
-      description: '列出 Web 自动化 Playwright 脚本资产。',
-      parameters: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async () => {
-        const body = (await request('/tp/api/webscripts')) as { items?: unknown[] }
-        return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
-      },
-    },
-    {
-      name: 'create_web_case',
-      description: '保存一条新的 Web 自动化 Playwright 脚本草稿；传入 sourceCaseId 可与功能用例双向关联。',
-      parameters: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: '脚本名称' },
-          description: { type: 'string', description: '测试目标与覆盖路径说明' },
-          source: { type: 'string', description: 'Playwright 脚本代码' },
-          headless: { type: 'boolean', description: '是否无头执行，默认 true' },
-          sourceCaseId: { type: 'string', description: '可选：来源功能用例编号（CASE-###）' },
-          batchId: { type: 'string', description: '可选：来源批量生成批次编号（ABATCH-###）' },
-          rebind: { type: 'boolean', description: '可选：用例已关联脚本时是否改绑为新脚本' },
-        },
-        required: ['name', 'source'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const sourceCaseId = readOptionalString(args.sourceCaseId)
-        const batchId = readOptionalString(args.batchId)
-        const body = await request('/tp/api/webscripts', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: readString(args.name, 'name'),
-            description: readOptionalString(args.description) ?? '',
-            source: readString(args.source, 'source'),
-            headless: typeof args.headless === 'boolean' ? args.headless : true,
-            ...(sourceCaseId ? { sourceCaseId } : {}),
-            ...(batchId ? { batchId } : {}),
-            ...(typeof args.rebind === 'boolean' ? { rebind: args.rebind } : {}),
-          }),
-        })
-        return { ok: true, item: body.item }
-      },
-    },
-    {
-      name: 'create_app_case',
-      description: '保存一条新的 APP 自动化 Appium/WebdriverIO 脚本；传入 sourceCaseId 可与功能用例双向关联。',
-      parameters: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: '脚本名称' },
-          platform: { type: 'string', enum: ['android', 'ios'], description: '目标平台，默认 android' },
-          description: { type: 'string', description: '测试目标与覆盖路径说明' },
-          source: { type: 'string', description: 'Appium / WebdriverIO 脚本代码' },
-          sourceCaseId: { type: 'string', description: '可选：来源功能用例编号（CASE-###）' },
-          rebind: { type: 'boolean', description: '可选：用例已关联脚本时是否改绑为新脚本' },
-        },
-        required: ['name', 'source'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const sourceCaseId = readOptionalString(args.sourceCaseId)
-        const platform = readOptionalString(args.platform)
-        const body = await request('/tp/api/appscripts', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: readString(args.name, 'name'),
-            platform: platform === 'ios' ? 'ios' : 'android',
-            description: readOptionalString(args.description) ?? '',
-            source: readString(args.source, 'source'),
-            ...(sourceCaseId ? { sourceCaseId } : {}),
-            ...(typeof args.rebind === 'boolean' ? { rebind: args.rebind } : {}),
-          }),
-        })
-        return { ok: true, item: body.item }
-      },
-    },
-    {
-      name: 'update_web_case',
-      description: '更新已有 Playwright Web 自动化脚本（用于修复失败定位器、补充断言或调整步骤）。',
-      parameters: {
-        type: 'object',
-        properties: {
-          scriptId: { type: 'string', description: 'Web 脚本编号，例如 WEB-001' },
-          name: { type: 'string', description: '脚本名称（可选）' },
-          description: { type: 'string', description: '脚本说明（可选）' },
-          source: { type: 'string', description: '更新后的 Playwright 脚本源码（可选）' },
-          headless: { type: 'boolean', description: '是否无头执行（可选）' },
-        },
-        required: ['scriptId'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const scriptId = readString(args.scriptId, 'scriptId')
-        const patch: Record<string, unknown> = {}
-        if (typeof args.name === 'string') patch.name = args.name
-        if (typeof args.description === 'string') patch.description = args.description
-        if (typeof args.source === 'string') patch.source = args.source
-        if (typeof args.headless === 'boolean') patch.headless = args.headless
-        const body = await request(`/tp/api/webscripts/${encodeURIComponent(scriptId)}`, {
-          method: 'PATCH',
-          body: JSON.stringify(patch),
-        })
-        return { ok: true, item: body.item }
-      },
-    },
-    {
       name: 'run_web_case',
       description: '执行指定的 Playwright Web 自动化脚本并返回运行记录与截图/trace 产物列表（仅限回环目标；执行前须先向用户说明目标）。',
       parameters: {
@@ -1529,93 +1161,6 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
           body: JSON.stringify(payload),
         })
         return { ok: true, run: body.run, result: body.result }
-      },
-    },
-    {
-      name: 'list_scenarios',
-      description: '列出接口节点流（多步骤编排场景，含编号、名称、步骤数、状态与夹具绑定）。',
-      parameters: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async () => {
-        const body = (await request('/tp/api/scenarios')) as { items?: unknown[] }
-        return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
-      },
-    },
-    {
-      name: 'create_scenario',
-      description: '创建接口节点流草稿（按顺序编排多个 API-* 请求步骤或 wait 步骤，支持步骤级请求头/请求体覆盖、断言与变量提取）。',
-      parameters: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: '节点流名称' },
-          description: { type: 'string', description: '业务流说明' },
-          fixtureId: { type: 'string', description: '可选前置/清理测试夹具编号（FIX-###）' },
-          steps: {
-            type: 'array',
-            description: '步骤数组：每项含 kind(request|wait)、name、interfaceId、body、headers、assertions、extracts、waitMs',
-            items: { type: 'object' },
-          },
-        },
-        required: ['name'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const body = await request('/tp/api/scenarios', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: readString(args.name, 'name'),
-            description: readOptionalString(args.description) ?? '',
-            ...(typeof args.fixtureId === 'string' && args.fixtureId.trim() ? { fixtureId: args.fixtureId.trim() } : {}),
-            steps: Array.isArray(args.steps) ? args.steps : [],
-          }),
-        })
-        return { ok: true, item: body.item }
-      },
-    },
-    {
-      name: 'update_scenario',
-      description: '更新已有接口节点流的名称、说明、夹具或步骤编排。',
-      parameters: {
-        type: 'object',
-        properties: {
-          scenarioId: { type: 'string', description: '节点流编号，例如 SCN-001' },
-          name: { type: 'string', description: '新名称（可选）' },
-          description: { type: 'string', description: '新说明（可选）' },
-          fixtureId: { type: 'string', description: '夹具编号或空串解除绑定（可选）' },
-          steps: { type: 'array', description: '完整步骤数组（可选）', items: { type: 'object' } },
-        },
-        required: ['scenarioId'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const scenarioId = readString(args.scenarioId, 'scenarioId')
-        const patch: Record<string, unknown> = {}
-        if (typeof args.name === 'string') patch.name = args.name
-        if (typeof args.description === 'string') patch.description = args.description
-        if (typeof args.fixtureId === 'string') patch.fixtureId = args.fixtureId.trim() || null
-        if (Array.isArray(args.steps)) patch.steps = args.steps
-        const body = await request(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}`, {
-          method: 'PATCH',
-          body: JSON.stringify(patch),
-        })
-        return { ok: true, item: body.item }
       },
     },
     {
@@ -1687,51 +1232,6 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
           body: JSON.stringify(patch),
         })
         return { ok: true, item: body.item }
-      },
-    },
-    {
-      name: 'create_function_module',
-      description: '在当前工作区创建功能模块（MOD-###），用于归属业务规则、测试点与功能用例。',
-      parameters: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: '模块名称' },
-          description: { type: 'string', description: '模块职责说明（可选）' },
-        },
-        required: ['name'],
-        additionalProperties: false,
-      },
-      output: {
-        schema: okSchema,
-        render: (_args, value) => textView(value),
-      },
-      execute: async (rawArgs) => {
-        const args = asRecord(rawArgs)
-        const body = await request('/tp/api/function-modules', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: readString(args.name, 'name'),
-            description: readOptionalString(args.description) ?? '',
-          }),
-        })
-        return { ok: true, item: body.item }
-      },
-    },
-    {
-      name: 'list_case_specs',
-      description: '列出当前工作区的团队用例规范（含生效中的默认规范字段定义），编写用例前可据此对齐团队格式。',
-      parameters: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      output: {
-        schema: listSchema('items'),
-        render: (_args, value) => textView(value),
-      },
-      execute: async () => {
-        const body = (await request('/tp/api/case-specs')) as { items?: unknown[] }
-        return { ok: true, items: Array.isArray(body.items) ? body.items : [] }
       },
     },
     {
@@ -1844,9 +1344,6 @@ export const TOOL_NAMES = [
   'run_interface',
   'generate_cases_for_interface',
   'generate_cases_for_scenario',
-  'list_function_modules',
-  'list_business_rules',
-  'create_business_rules',
   'list_clarifications',
   'create_clarifications',
   'analyze_run',
@@ -1854,30 +1351,15 @@ export const TOOL_NAMES = [
   'create_defect',
   'update_defect_status',
   'get_source_overview',
-  'list_environments',
-  'list_dependencies',
   'list_runs',
   'get_run',
-  'list_experiences',
-  'save_experience',
   'list_db_connections',
   'inspect_db_schema',
   'run_sql',
   'save_sql_snippet',
-  'list_perf_scenarios',
-  'create_perf_scenario',
-  'list_web_cases',
-  'create_web_case',
-  'create_app_case',
-  'update_web_case',
   'run_web_case',
-  'list_scenarios',
-  'create_scenario',
-  'update_scenario',
   'run_scenario',
   'update_interface',
-  'create_function_module',
-  'list_case_specs',
   'save_doc_normalized_draft',
 ] as const
 
