@@ -5641,6 +5641,24 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
       `Android /ui-tree 回退响应异常：${JSON.stringify(uiTreeRes.body)}`,
     )
 
+    // 4. Zod v4 全局中文校验文案回归（缺参/枚举不匹配不得裸露英文 Invalid ...）
+    const zodZhBadProj = await api('/tp/api/projects', { method: 'POST', body: JSON.stringify({ name: '缺key项目' }) })
+    expect(
+      zodZhBadProj.status === 422 &&
+        typeof zodZhBadProj.body.error === 'string' &&
+        !/^Invalid /i.test(zodZhBadProj.body.error) &&
+        /无效|期望/.test(zodZhBadProj.body.error),
+      `Zod 缺参校验应返回中文文案：${JSON.stringify(zodZhBadProj.body)}`,
+    )
+    const zodZhBadDef = await api('/tp/api/defects', { method: 'POST', body: JSON.stringify({ title: 'bad', severity: 'major' }) })
+    expect(
+      zodZhBadDef.status === 422 &&
+        typeof zodZhBadDef.body.error === 'string' &&
+        !/^Invalid /i.test(zodZhBadDef.body.error) &&
+        /无效|期望/.test(zodZhBadDef.body.error),
+      `Zod 枚举校验应返回中文文案：${JSON.stringify(zodZhBadDef.body)}`,
+    )
+
     console.log('- P1-4/P1-5/Android UI-Tree: defect dedup/retest, regression L2 batch, perf rampUp/scenario/monitorSnapshot & adb XML parser ok')
   }
 }

@@ -9,6 +9,9 @@
 
 import { z } from 'zod'
 
+// 全局启用 Zod v4 中文校验文案，避免缺参/类型错误/枚举不匹配等场景向用户裸露英文原始错误。
+z.config(z.locales.zhCN())
+
 export const CREATED_BY = z.enum(['human', 'ai'])
 export const DOC_SOURCE = z.enum(['paste', 'file', 'openapi'])
 export const DOC_FORMAT = z.enum(['md', 'txt', 'json', 'yaml', 'docx', 'pdf', 'image', 'link', 'design'])
