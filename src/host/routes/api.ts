@@ -917,8 +917,14 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(422, `已存在同名测试环境：${trimmedName}`)
       }
     }
-    const item: Environment = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
-    if (input.data.variables) {
+    const item: Environment = {
+      ...existing,
+      ...input.data,
+      variables: rawBody.variables !== undefined && input.data.variables ? input.data.variables : existing.variables,
+      updatedAt: nowIso(),
+      version: nextVersion(existing),
+    }
+    if (rawBody.variables !== undefined && input.data.variables) {
       if (input.data.variables.some((variable) => variable.secret) && !ctx.credentials) {
         throw new HttpError(503, '当前宿主未提供 credentials 服务，无法保存环境密钥')
       }

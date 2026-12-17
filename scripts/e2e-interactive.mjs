@@ -191,6 +191,16 @@ try {
   const reg = await api('/tp/api/workspace-registry').catch(() => null)
   if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
 
+  // 幂等清理可能残留的同名 E2E 资产（如上次进程被中断），避免 422 重名阻塞
+  for (const ep of ['/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {
+    const list = await api(ep).catch(() => null)
+    for (const item of list?.items || []) {
+      if (typeof item?.name === 'string' && item.name.startsWith('E2E_')) {
+        await api(`${ep}/${item.id}`, { method: 'DELETE' }).catch(() => {})
+      }
+    }
+  }
+
   // 预置测试资产
   const envRes = await api('/tp/api/environments', {
     method: 'POST',
@@ -231,6 +241,10 @@ try {
     }),
   })
   created.scenarioId = scRes.item.id
+  await api(`/tp/api/scenarios/${created.scenarioId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'confirmed' }),
+  })
 
   const webRes = await api('/tp/api/webscripts', {
     method: 'POST',
@@ -242,6 +256,10 @@ try {
     }),
   })
   created.webId = webRes.item.id
+  await api(`/tp/api/webscripts/${created.webId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'confirmed' }),
+  })
 
   const perfRes = await api('/tp/api/perf/scenarios', {
     method: 'POST',

@@ -1249,7 +1249,7 @@ export const environmentPatch = z.object({
   scope: ENV_SCOPE.optional(),
   name: z.string().trim().min(1).max(80).optional(),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500).optional(),
-  variables: environmentSchema.shape.variables.optional(),
+  variables: environmentSchema.shape.variables.removeDefault().optional(),
   authConfig: environmentSchema.shape.authConfig,
   defaultDbConnectionId: environmentSchema.shape.defaultDbConnectionId,
 })

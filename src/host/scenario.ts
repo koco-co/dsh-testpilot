@@ -445,6 +445,24 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
     let body: string | null
     try {
       urlText = substitutePathParams(substituteVars(joinUrl(environment.baseUrl, iface.path), variables), variables)
+      if (Array.isArray(iface.params) && iface.params.length > 0) {
+        try {
+          const parsedUrl = new URL(urlText)
+          let changed = false
+          for (const param of iface.params) {
+            if (param.in !== 'query' || !param.name) continue
+            if (parsedUrl.searchParams.has(param.name)) continue
+            const val = variables[param.name]
+            if (val !== undefined && val !== '') {
+              parsedUrl.searchParams.set(param.name, String(val))
+              changed = true
+            }
+          }
+          if (changed) urlText = parsedUrl.toString()
+        } catch {
+          // URL 解析失败时保持原样，交由下游校验报错
+        }
+      }
       headers = { ...iface.headers, ...(step.headers ?? {}) }
       for (const key of Object.keys(headers)) headers[key] = substituteVars(headers[key], variables)
       applyEnvironmentAuth(environment, headers, variables)

@@ -1463,6 +1463,22 @@ expect(
 )
 expect(credentials.get('TESTPILOT_ENV_002_SECRETTOKEN') === 'sekret-123', '密钥未写入 DSH 凭证')
 
+// 局部 PATCH 环境（不传 variables）不得清空已有变量与 DSH 凭证
+const partialEnvPatch = await api('/tp/api/environments/ENV-002', {
+  method: 'PATCH',
+  body: JSON.stringify({ authConfig: { type: 'api_key', headerName: 'X-Api-Key', tokenRef: 'secretToken' } }),
+})
+expect(
+  partialEnvPatch.status === 200 &&
+    partialEnvPatch.body.item.variables.length === 2 &&
+    credentials.get('TESTPILOT_ENV_002_SECRETTOKEN') === 'sekret-123',
+  `局部 PATCH 环境不应清空变量与密钥：${JSON.stringify(partialEnvPatch.body)}`,
+)
+await api('/tp/api/environments/ENV-002', {
+  method: 'PATCH',
+  body: JSON.stringify({ authConfig: { type: 'none' } }),
+})
+
 const duplicateEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '密钥环境', baseUrl: 'http://127.0.0.1:4173' }) })
 expect(duplicateEnv.status === 422 && String(duplicateEnv.body.error).includes('同名'), `重名环境应 422：${JSON.stringify(duplicateEnv.body)}`)
 const duplicateRenameEnv = await api('/tp/api/environments/ENV-002', { method: 'PATCH', body: JSON.stringify({ name: '本地冒烟' }) })
