@@ -441,7 +441,7 @@ for (const expected of [
   '已确认',
   '导入 newman 报告',
   '数据行（JSON 数组，可选；可导入 CSV）',
-  '数据行模式下不可后台执行',
+  'BatchRun 父批次',
   '加载中…',
 ]) {
   assert(clientBundleText.includes(expected), `dependency graph page is missing ${JSON.stringify(expected)}`)

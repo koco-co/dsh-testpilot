@@ -38,6 +38,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     useEffect,
     call,
     useLoad,
+    navigateWorkbench,
     confirmDialog,
     nowText,
     Badge,
@@ -385,6 +386,35 @@ export function createScenarioDrawers(kit: ClientKit) {
     const [outcome, setOutcome] = useState<ScenarioRunRecord | null>(null)
     const [dataRowsText, setDataRowsText] = useState('')
     const [rowOutcome, setRowOutcome] = useState<{ summary: { total: number; passed: number; failed: number }; rows: Array<Record<string, any>> } | null>(null)
+    const [batchOutcome, setBatchOutcome] = useState<{
+      id: string
+      status: string
+      counts: { total: number; passed: number; failed: number }
+      childRunIds: string[]
+    } | null>(null)
+
+    useEffect(() => {
+      if (!batchOutcome || (batchOutcome.status !== 'running' && batchOutcome.status !== 'queued')) return undefined
+      let stopped = false
+      const timer = window.setInterval(() => {
+        void call('/tp/api/batch-runs')
+          .then((res: { items?: Array<typeof batchOutcome> }) => {
+            if (stopped) return
+            const hit = (res?.items ?? []).find((b) => b && b.id === batchOutcome.id)
+            if (hit) {
+              setBatchOutcome(hit)
+              if (hit.status !== 'running' && hit.status !== 'queued') {
+                props.onChanged()
+              }
+            }
+          })
+          .catch(() => undefined)
+      }, 1200)
+      return () => {
+        stopped = true
+        window.clearInterval(timer)
+      }
+    }, [batchOutcome?.id, batchOutcome?.status])
     const parseDataRows = (): Array<{ name?: string; variables: Record<string, string> }> | null => {
       if (!dataRowsText.trim()) return null
       let parsed: unknown
@@ -413,10 +443,6 @@ export function createScenarioDrawers(kit: ClientKit) {
       setError(null)
       try {
         const dataRows = parseDataRows()
-        if (dataRows && background) {
-          setError('数据驱动执行暂不支持后台模式，请取消勾选「后台执行」')
-          return
-        }
         let trialCred: { trialRun?: boolean; credentialId?: string } = {}
         if (props.scenario.status === 'draft') {
           const ok = await confirmDialog(
@@ -440,9 +466,17 @@ export function createScenarioDrawers(kit: ClientKit) {
             ...(typeof stopIdx === 'number' && Number.isInteger(stopIdx) && stopIdx >= 0 ? { stopAfterStep: stopIdx } : {}),
           }),
         })
+        if (data.batchRun && data.batchRun.id) {
+          setBatchOutcome(data.batchRun)
+          setOutcome(null)
+          setRowOutcome(null)
+          props.onChanged()
+          return
+        }
         if (data.summary && Array.isArray(data.rows)) {
           setRowOutcome(data as { summary: { total: number; passed: number; failed: number }; rows: Array<Record<string, any>> })
           setOutcome(null)
+          setBatchOutcome(null)
           props.onChanged()
           return
         }
@@ -523,10 +557,9 @@ export function createScenarioDrawers(kit: ClientKit) {
           h('input', {
             type: 'checkbox',
             checked: background,
-            disabled: dataRowsText.trim().length > 0,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setBackground(event.target.checked),
           }),
-          '后台执行（可离开此页）',
+          '后台执行（可离开此页，数据行模式将自动创建父子批次）',
         ),
         h(
           Field,
@@ -544,7 +577,6 @@ export function createScenarioDrawers(kit: ClientKit) {
                     2,
                   ),
                 )
-                setBackground(false)
               },
               onError: setError,
             }),
@@ -555,17 +587,57 @@ export function createScenarioDrawers(kit: ClientKit) {
             placeholder: '例如：[{"name":"普通用户","variables":{"username":"demo","password":"demo123"}}]',
             onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
               setDataRowsText(event.target.value)
-              if (event.target.value.trim()) setBackground(false)
             },
           }),
         ),
-        h('div', { className: 'tp-hint' }, '填写数据行后逐行执行节点流（同一环境，变量在每行内覆盖）；数据行模式下不可后台执行。'),
+        h('div', { className: 'tp-hint' }, '填写数据行后逐行执行节点流（同一环境，变量在每行内覆盖）；勾选「后台执行」将创建 BatchRun 父批次并在下方实时轮询进度。'),
         h('div', { className: 'tp-hint' }, `${props.scenario.steps.length} 个步骤按顺序执行，遇到失败停止；变量以 {{name}} 替换。`),
         background
           ? h('div', { className: 'tp-hint' }, '勾选后立即返回页面，运行在后台排队/执行；可在节点流页「后台执行」中查看状态或取消。')
           : h('div', { className: 'tp-hint' }, '不勾选为同步执行：需要停留在此抽屉等待结果。'),
       ),
       outcome ? h(DrawerSection, { title: '执行结果' }, h(ScenarioResultView, { data: runToResultData(outcome), envName: envName(outcome.environmentId) })) : null,
+      batchOutcome
+        ? (() => {
+            const done = (batchOutcome.counts?.passed ?? 0) + (batchOutcome.counts?.failed ?? 0)
+            const total = Math.max(1, batchOutcome.counts?.total ?? 0)
+            const pct = Math.min(100, Math.round((done / total) * 100))
+            return h(
+              DrawerSection,
+              { title: `后台数据驱动批次 · ${batchOutcome.id}` },
+              h(
+                'div',
+                { className: 'tp-stack', style: { gap: 8 } },
+                h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 8, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' } },
+                  h(
+                    'div',
+                    { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                    h(Badge, { status: batchOutcome.status }),
+                    h('span', { className: 'tp-mono' }, `已完成 ${done}/${batchOutcome.counts?.total ?? 0}（通过 ${batchOutcome.counts?.passed ?? 0} / 失败 ${batchOutcome.counts?.failed ?? 0}）`),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      onClick: () => {
+                        props.onClose()
+                        navigateWorkbench('api', 'reports')
+                      },
+                    },
+                    '前往测试报告查看汇总 →',
+                  ),
+                ),
+                h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${pct}%` } })),
+                batchOutcome.childRunIds && batchOutcome.childRunIds.length > 0
+                  ? h('div', { className: 'tp-hint tp-mono' }, `子运行（${batchOutcome.childRunIds.length}）：${batchOutcome.childRunIds.slice(0, 10).join('、')}${batchOutcome.childRunIds.length > 10 ? '…' : ''}`)
+                  : h('div', { className: 'tp-hint' }, '正在后台排队/执行数据行，进度每秒自动刷新…'),
+              ),
+            )
+          })()
+        : null,
       rowOutcome
         ? h(
             DrawerSection,
