@@ -1437,11 +1437,19 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const titleNorm = (body.title ?? '').trim().toLowerCase()
     const sigNorm = (body.similarSignature ?? '').trim().toLowerCase()
     const all = await collect(defects)
+    const isTitleSimilar = (a: string, b: string): boolean => {
+      if (!a || !b) return false
+      if (a === b) return true
+      const shorter = a.length <= b.length ? a : b
+      const longer = a.length <= b.length ? b : a
+      // 实时防重：较短标题至少 6 字符且被包含于较长标题（覆盖率 ≥ 50%），避免短词或同脚本不同问题误命中
+      return shorter.length >= 6 && shorter.length / longer.length >= 0.5 && longer.includes(shorter)
+    }
     const isMatch = (d: Defect): boolean => {
       const dSig = (d.similarSignature ?? '').trim().toLowerCase()
       const dTitle = d.title.trim().toLowerCase()
       if (sigNorm && dSig === sigNorm) return true
-      if (titleNorm && dTitle === titleNorm) return true
+      if (isTitleSimilar(titleNorm, dTitle)) return true
       if (body.webScriptId && d.webScriptId === body.webScriptId) {
         if (sigNorm && dSig && dSig === sigNorm) return true
         if (titleNorm && dTitle && (dTitle.includes(titleNorm) || titleNorm.includes(dTitle))) return true

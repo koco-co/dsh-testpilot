@@ -5382,6 +5382,16 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
         (dedupRes.body.matchedOpen ?? []).some((d) => d.id === bugA.body.item.id),
       `相似缺陷防重未命中：${JSON.stringify(dedupRes.body)}`,
     )
+    const dedupPrefix = await api('/tp/api/defects/dedup-check', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'P1-4 登录按钮无响应（复现）' }),
+    })
+    expect(
+      dedupPrefix.status === 200 &&
+        dedupPrefix.body.recommendation === 'merge_existing' &&
+        (dedupPrefix.body.matchedOpen ?? []).some((d) => d.id === bugA.body.item.id),
+      `相似前缀标题防重应命中：${JSON.stringify(dedupPrefix.body)}`,
+    )
     const dedupDifferent = await api('/tp/api/defects/dedup-check', {
       method: 'POST',
       body: JSON.stringify({ title: '完全不相关的支付超时问题', webScriptId: 'WEB-001' }),
