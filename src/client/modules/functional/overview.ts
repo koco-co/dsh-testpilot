@@ -3,8 +3,44 @@
  */
 import type { ClientKit } from '../../kit.js'
 import type { OverviewData, DocItem } from './types.js'
-import { isDefectModuleVisible } from '../../workbench-config.js'
+import { MODULES, isDefectModuleVisible, moduleHostKey, normalizeSettings, submenuKey } from '../../workbench-config.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+
+type HiddenPlanModuleId = 'api' | 'web' | 'app' | 'perf'
+
+interface HiddenPlanAlertItem {
+  planId: string
+  planType: 'plan' | 'perfplan'
+  moduleId: HiddenPlanModuleId
+  moduleName: string
+  planName: string
+  cron: string
+  running: boolean
+  inconsistent: boolean
+  autoPaused: boolean
+  failed: boolean
+  missed: boolean
+  missedCount: number
+  missedCountCapped: boolean
+  missedSince: string | null
+  lastError: string | null
+  lastRunAt: string | null
+  lastRunId: string | null
+  nextRunAt: string | null
+  scheduleError: string | null
+  suiteId: string | null
+  suiteName: string | null
+  scenarioId: string | null
+  scenarioName: string | null
+}
+
+interface HiddenPlanAlertsData {
+  hiddenModules: HiddenPlanModuleId[]
+  totals: { plans: number; running: number; failed: number; autoPaused: number; missedPlans: number; missedRuns: number; attention: number }
+  modules: Array<{ moduleId: HiddenPlanModuleId; moduleName: string; planCount: number; runningCount: number; failedCount: number; missedPlanCount: number; missedRunCount: number; attentionCount: number }>
+  items: HiddenPlanAlertItem[]
+  generatedAt: string
+}
 
 export function createOverviewSection(kit: ClientKit) {
   const {
@@ -25,6 +61,8 @@ export function createOverviewSection(kit: ClientKit) {
     Empty,
     ProgressRow,
     buildRequirementOrganizeTask,
+    getSharedSettingsSnap,
+    publishSharedSettings,
   } = kit
 
   /** 近 N 天运行趋势折线图：Y 轴刻度、水平网格线、逐点 Tooltip 与峰值标注。 */
@@ -112,17 +150,22 @@ export function createOverviewSection(kit: ClientKit) {
   }
 
   function OverviewTab(): JSX.Element {
-    const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [])
+    // 隐藏/恢复模块会更新共享设置；概览须随之重取，才能即时显示或收起隐藏模块的计划提醒。
+    const sharedSettings = getSharedSettingsSnap()
+    const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [sharedSettings.data])
     const docs = useLoad<{ items: DocItem[] }>(() => call('/tp/api/docs'), [])
     const clarifications = useLoad<{ items: Array<{ id: string; moduleId: string | null; status: string }> }>(() => call('/tp/api/clarifications'), [])
     const [recordsOpen, setRecordsOpen] = useState(false)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
     const [aiSessionId, setAiSessionId] = useState<string | null>(null)
+    const [restoringHiddenModule, setRestoringHiddenModule] = useState<HiddenPlanModuleId | null>(null)
+    const [restoreHiddenError, setRestoreHiddenError] = useState<string | null>(null)
     const counts = overview.data?.counts
     const progress = overview.data?.progress
     const modules = overview.data?.modules ?? []
     const recentRuns = overview.data?.recentRuns ?? []
+    const hiddenPlanAlerts = (overview.data as (OverviewData & { hiddenPlanAlerts?: HiddenPlanAlertsData }) | null)?.hiddenPlanAlerts
     const docItems = docs.data?.items ?? []
     const openClarifications = counts?.openClarifications ?? 0
     const draftRules = progress ? progress.rules.total - progress.rules.confirmed : 0
@@ -154,6 +197,31 @@ export function createOverviewSection(kit: ClientKit) {
         setAiError(toErrorMessage(cause))
       } finally {
         setAiBusy(false)
+      }
+    }
+    /** 恢复隐藏模块并直达其计划页：先 PATCH 设置（含共享设置同步），再导航；否则隐藏模块会被路由回退到功能测试。 */
+    const restoreHiddenModule = async (moduleId: HiddenPlanModuleId): Promise<void> => {
+      setRestoringHiddenModule(moduleId)
+      setRestoreHiddenError(null)
+      try {
+        const mod = MODULES.find((item) => item.id === moduleId)
+        // 隐藏父模块会同步关闭其全部子菜单；经提醒恢复时一并复位，避免只剩「执行计划」可见。
+        const submenusPatch: Record<string, null> = {}
+        for (const page of mod?.groups.flatMap((group) => group.items) ?? []) submenusPatch[submenuKey(moduleId, page.id)] = null
+        const patch = { modules: { [moduleHostKey(moduleId)]: true }, submenus: submenusPatch }
+        const data = await call('/tp/api/settings', { method: 'PATCH', body: JSON.stringify(patch) })
+        const current = getSharedSettingsSnap().data ?? normalizeSettings(undefined)
+        const fallback = normalizeSettings({
+          modules: { ...current.modules, ...patch.modules },
+          submenus: { ...current.submenus },
+        })
+        publishSharedSettings({ data: data?.settings ? normalizeSettings(data.settings) : fallback, flash: '已恢复模块显示', error: null })
+        navigateWorkbench(moduleId, 'plans')
+        overview.reload()
+      } catch (err) {
+        setRestoreHiddenError(toErrorMessage(err))
+      } finally {
+        setRestoringHiddenModule(null)
       }
     }
     return h(
@@ -224,6 +292,85 @@ export function createOverviewSection(kit: ClientKit) {
         h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
         h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'regression') }, '整理回归清单'),
       ),
+      hiddenPlanAlerts && hiddenPlanAlerts.items.length > 0
+        ? h(
+            'div',
+            { className: 'tp-panel', 'data-tp-hidden-plan-alerts': 'true', style: { border: '1px solid rgba(217,119,87,0.35)', borderRadius: 14 } },
+            h(
+              'div',
+              { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 8 } },
+              h('h3', null, `隐藏模块后台计划提醒（${hiddenPlanAlerts.items.length}）`),
+              h(
+                'span',
+                { className: 'tp-hint' },
+                `后台运行 ${hiddenPlanAlerts.totals.running} · 失败 ${hiddenPlanAlerts.totals.failed} · 已错过 ${hiddenPlanAlerts.totals.missedRuns} 次`,
+              ),
+            ),
+            h(
+              'div',
+              { style: { padding: '4px 18px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
+              h(
+                'div',
+                { className: 'tp-hint', style: { margin: 0 } },
+                '以下模块已从左侧隐藏，但其中仍有启用中的定时 / 压测计划会在后台触发。请恢复模块查看与管理，或到计划页暂停这些计划；校验失败被自动暂停的计划与最近失败也会保留在这里。',
+              ),
+              restoreHiddenError ? h('div', { className: 'tp-error', 'data-tp-restore-error': 'true', style: { fontSize: 12 } }, `恢复模块失败：${restoreHiddenError}`) : null,
+              hiddenPlanAlerts.items.map((item) =>
+                h(
+                  'div',
+                  {
+                    key: `${item.planType}:${item.planId}`,
+                    'data-tp-hidden-plan': item.planId,
+                    'data-tp-hidden-plan-module': item.moduleId,
+                    style: { display: 'flex', flexDirection: 'column', gap: 5, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2,#e5e5e5)', background: 'var(--dsw-alias-bg-layer-1,#fafafa)' },
+                  },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                    h('span', { className: 'tp-badge tp-badge-deprecated' }, item.moduleName),
+                    h('strong', { style: { fontSize: 13.5 } }, item.planName),
+                    h('span', { className: 'tp-mono tp-hint' }, item.planId),
+                    item.missed ? h('span', { className: 'tp-badge tp-badge-failed' }, item.missedCountCapped ? `已错过 ${item.missedCount}+ 次` : `已错过 ${item.missedCount} 次`) : null,
+                    item.failed ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近运行失败') : null,
+                    item.inconsistent ? h('span', { className: 'tp-badge tp-badge-rejected' }, '状态不一致') : null,
+                    item.scheduleError ? h('span', { className: 'tp-badge tp-badge-failed' }, '调度条件未满足') : null,
+                    !item.running && item.autoPaused ? h('span', { className: 'tp-badge tp-badge-rejected' }, '已自动暂停') : null,
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
+                    h('span', { className: 'tp-hint' }, `cron ${item.cron}`),
+                    item.running
+                      ? h('span', { className: 'tp-hint' }, item.nextRunAt ? `下次触发 ${nowText(item.nextRunAt)}` : '下次触发时间未知')
+                      : h('span', { className: 'tp-hint' }, item.autoPaused ? '已自动暂停，不会自动恢复' : '已暂停，不再后台运行'),
+                    h('span', { className: 'tp-hint' }, item.lastRunAt ? `最近运行 ${nowText(item.lastRunAt)}` : '尚无运行记录'),
+                    item.suiteName ? h('span', { className: 'tp-hint' }, `套件 ${item.suiteName}`) : null,
+                    item.scenarioName ? h('span', { className: 'tp-hint' }, `场景 ${item.scenarioName}`) : null,
+                  ),
+                  item.lastError ? h('div', { className: 'tp-error', style: { fontSize: 12, margin: 0, wordBreak: 'break-word' } }, `最近错误：${item.lastError}`) : null,
+                  item.missed
+                    ? h(
+                        'div',
+                        { className: 'tp-hint', style: { margin: 0, fontSize: 12 } },
+                        `按 cron 推算，自 ${item.missedSince ? nowText(item.missedSince) : '上次运行/启停'} 起有 ${item.missedCount}${item.missedCountCapped ? '+' : ''} 次到达触发时间但未见运行记录（可能被暂停、错过或宿主未启动）。`,
+                      )
+                    : null,
+                  item.scheduleError ? h('div', { className: 'tp-hint', style: { margin: 0, fontSize: 12 } }, `调度检查：${item.scheduleError}`) : null,
+                  h(
+                    'div',
+                    { style: { display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' } },
+                    h(
+                      Button,
+                      { size: 'sm', variant: 'primary', disabled: restoringHiddenModule !== null, onClick: () => { void restoreHiddenModule(item.moduleId) } },
+                      restoringHiddenModule === item.moduleId ? '正在恢复…' : '恢复模块并查看计划',
+                    ),
+                    h(Button, { size: 'sm', onClick: () => navigateWorkbench('settings', 'general') }, '去设置恢复模块'),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null,
       h('h2', { className: 'tp-section-heading' }, '测试概览'),
       h(
         'div',

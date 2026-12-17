@@ -146,6 +146,8 @@ const expectedOfflineConsoleErrors = []
 // 其它任何时间、任何其它文案的 console error 仍全部计入零报错断言。
 let allowExpected422 = false
 const sseRequests = []
+/** 真实 UI 当前选中的工作区（由插件请求头观察得到；创建测试资产必须落在同一工作区）。 */
+let uiWorkspaceId = ''
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width: 1600, height: 944 }, acceptDownloads: true })
@@ -162,6 +164,8 @@ page.on('console', (msg) => {
 page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`))
 page.on('request', (req) => {
   if (/\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url())) sseRequests.push(req.url())
+  const workspaceHeader = req.headers()['x-tp-workspace']
+  if (workspaceHeader && !uiWorkspaceId) uiWorkspaceId = workspaceHeader
 })
 
 async function openTestPilot(targetPage = page) {
@@ -201,8 +205,11 @@ async function clickSubmenu(label) {
 
 try {
   await openTestPilot()
+  for (let i = 0; i < 20 && !uiWorkspaceId; i += 1) await page.waitForTimeout(250)
   const reg = await api('/tp/api/workspace-registry').catch(() => null)
-  if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
+  // 工作区列表顺序可能随新建工作区变化，不能假设 registry[0] 就是当前 UI 选中的工作区。
+  if (uiWorkspaceId) activeWorkspaceId = uiWorkspaceId
+  else if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
 
   // 幂等清理可能残留的同名 E2E 资产（如上次进程被中断），避免 422 重名阻塞
   for (const ep of ['/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {

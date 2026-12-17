@@ -30,6 +30,31 @@ interface ConsistencyAuditReport {
   checkedPlans: number
 }
 
+/** 拥有定时计划的 4 个模块：隐藏它们之前需要确认启用中的计划如何处理（PRD v3.3）。 */
+type HidePlanModuleId = 'api' | 'web' | 'app' | 'perf'
+const HIDE_PLAN_MODULE_IDS: HidePlanModuleId[] = ['api', 'web', 'app', 'perf']
+
+interface HidePlanCandidate {
+  key: string
+  planId: string
+  planName: string
+  planType: 'plan' | 'perfplan'
+  cron: string
+  lastError: string | null
+  lastRunAt: string | null
+}
+
+interface HideConfirmState {
+  moduleId: HidePlanModuleId
+  moduleName: string
+  loading: boolean
+  error: string
+  plans: HidePlanCandidate[]
+  /** 默认勾选「暂停这些计划」；用户可切换为「隐藏后继续在后台运行」。 */
+  pauseSelected: boolean
+  busy: boolean
+}
+
 export function createSettingsSection(kit: ClientKit) {
   const {
     React,
@@ -42,6 +67,7 @@ export function createSettingsSection(kit: ClientKit) {
     Button,
     ErrorBanner,
     Empty,
+    Modal,
     WorkspaceRegistrySection,
     useActiveWorkspaceId,
     getSharedSettingsSnap,
@@ -197,6 +223,107 @@ export function createSettingsSection(kit: ClientKit) {
     }
     const versionText = health.data?.version ? `v${health.data.version}` : ''
     const keyword = query.trim().toLowerCase()
+
+    /* PRD v3.3：隐藏 api/web/app/perf 前先检查启用中的计划，让用户明确选择「暂停后再隐藏」或「隐藏后继续后台运行」。 */
+    const [hideConfirm, setHideConfirm] = useState<HideConfirmState | null>(null)
+    const openHideConfirm = async (module: (typeof MODULES)[number]): Promise<void> => {
+      const moduleId = module.id as HidePlanModuleId
+      const moduleName = t(module.labelKey)
+      setHideConfirm({ moduleId, moduleName, loading: true, error: '', plans: [], pauseSelected: true, busy: false })
+      try {
+        let plans: HidePlanCandidate[] = []
+        if (moduleId === 'perf') {
+          const plansData = await call('/tp/api/perf/plans')
+          const items = Array.isArray(plansData?.items) ? plansData.items : []
+          plans = items
+            .filter((plan: { enabled?: boolean }) => plan?.enabled === true)
+            .map((plan: { id: string; name: string; cron?: string; lastError?: string | null; lastRunAt?: string | null }) => ({
+              key: `perfplan:${plan.id}`,
+              planId: plan.id,
+              planName: plan.name,
+              planType: 'perfplan' as const,
+              cron: plan.cron ?? '',
+              lastError: plan.lastError ?? null,
+              lastRunAt: plan.lastRunAt ?? null,
+            }))
+        } else {
+          const [plansData, suitesData] = await Promise.all([call('/tp/api/plans'), call('/tp/api/suites')])
+          const suiteKindById = new Map<string, string>()
+          for (const suite of Array.isArray(suitesData?.items) ? suitesData.items : []) {
+            if (suite?.id && typeof suite.kind === 'string') suiteKindById.set(suite.id, suite.kind)
+          }
+          const items = Array.isArray(plansData?.items) ? plansData.items : []
+          plans = items
+            .filter((plan: { enabled?: boolean; suiteId?: string | null }) => {
+              if (plan?.enabled !== true || !plan.suiteId) return false
+              const suiteKind = suiteKindById.get(plan.suiteId)
+              return (suiteKind === 'scenario' ? 'api' : suiteKind) === moduleId
+            })
+            .map((plan: { id: string; name: string; cron?: string; lastError?: string | null; lastRunAt?: string | null }) => ({
+              key: `plan:${plan.id}`,
+              planId: plan.id,
+              planName: plan.name,
+              planType: 'plan' as const,
+              cron: plan.cron ?? '',
+              lastError: plan.lastError ?? null,
+              lastRunAt: plan.lastRunAt ?? null,
+            }))
+        }
+        if (plans.length === 0) {
+          // 没有启用中的关联计划：沿用原有直接隐藏行为
+          setHideConfirm(null)
+          props.onToggleModule(module.id)
+          return
+        }
+        setHideConfirm({ moduleId, moduleName, loading: false, error: '', plans, pauseSelected: true, busy: false })
+      } catch (err) {
+        // 无法确认是否存在启用计划时不静默隐藏，避免把后台计划藏在页面之外
+        setHideConfirm({ moduleId, moduleName, loading: false, error: `读取关联计划失败，模块保持显示：${toErrorMessage(err)}`, plans: [], pauseSelected: true, busy: false })
+      }
+    }
+    const confirmHide = async (): Promise<void> => {
+      const state = hideConfirm
+      if (!state || state.loading || state.busy) return
+      if (state.pauseSelected) {
+        setHideConfirm({ ...state, busy: true, error: '' })
+        const failed: string[] = []
+        for (const plan of state.plans) {
+          try {
+            await call(plan.planType === 'perfplan' ? `/tp/api/perf/plans/${encodeURIComponent(plan.planId)}` : `/tp/api/plans/${encodeURIComponent(plan.planId)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ enabled: false, paused: true }),
+            })
+          } catch (err) {
+            failed.push(`${plan.planName}：${toErrorMessage(err)}`)
+          }
+        }
+        if (failed.length > 0) {
+          // 任一计划暂停失败：保持模块可见并明确提示，绝不悄悄隐藏导致后台计划脱离提醒
+          setHideConfirm({ ...state, busy: false, error: `暂停计划失败，模块未隐藏：${failed.join('；')}` })
+          return
+        }
+      }
+      setHideConfirm(null)
+      props.onToggleModule(state.moduleId)
+    }
+    const hideOptionStyle = (on: boolean): React.CSSProperties => ({
+      display: 'flex',
+      alignItems: 'flex-start',
+      gap: 10,
+      textAlign: 'left',
+      padding: '10px 12px',
+      borderRadius: 10,
+      border: `1px solid ${on ? 'var(--dsw-alias-brand-primary,#2f7cf6)' : 'var(--dsw-alias-border-l2,#e5e5e5)'}`,
+      background: on ? 'rgba(47,124,246,0.06)' : 'transparent',
+      color: 'inherit',
+      cursor: hideConfirm?.busy ? 'default' : 'pointer',
+    })
+    const hideOptionDot = (on: boolean): JSX.Element =>
+      h(
+        'span',
+        { style: { flex: '0 0 auto', width: 14, height: 14, marginTop: 2, borderRadius: '50%', border: `1.5px solid ${on ? 'var(--dsw-alias-brand-primary,#2f7cf6)' : 'var(--dsw-alias-label-tertiary,#b0b0b0)'}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } },
+        on ? h('span', { style: { width: 7, height: 7, borderRadius: '50%', background: 'var(--dsw-alias-brand-primary,#2f7cf6)' } }) : null,
+      )
     const toggleExpand = (moduleId: string): void => {
       setExpanded((prev) => ({ ...prev, [moduleId]: !prev[moduleId] }))
     }
@@ -290,7 +417,14 @@ export function createSettingsSection(kit: ClientKit) {
                       disabled: locked,
                       className: `tp-switch${parentOn ? ' tp-switch-on' : ''}`,
                       title: locked ? '核心基础功能，不可关闭' : '开启/关闭该模块并同步其下全部子菜单',
-                      onClick: () => { if (!locked) props.onToggleModule(item.id) },
+                      onClick: () => {
+                        if (locked) return
+                        if (HIDE_PLAN_MODULE_IDS.includes(item.id as HidePlanModuleId) && props.settings.modules[moduleHostKey(item.id)] === true) {
+                          void openHideConfirm(item)
+                          return
+                        }
+                        props.onToggleModule(item.id)
+                      },
                     },
                     h('span', { className: 'tp-switch-thumb' }),
                   ),
@@ -387,6 +521,117 @@ export function createSettingsSection(kit: ClientKit) {
         auditError ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, `巡检失败：${auditError}`) : null,
       ),
       h(SecuritySettingsCard, null),
+      hideConfirm
+        ? h(
+            Modal,
+            {
+              title: hideConfirm.loading ? `正在检查「${hideConfirm.moduleName}」的关联计划…` : `隐藏「${hideConfirm.moduleName}」前请确认关联计划`,
+              description: hideConfirm.loading
+                ? '请稍候，正在读取当前工作区启用中的定时计划与压测计划。'
+                : hideConfirm.plans.length > 0
+                  ? `以下 ${hideConfirm.plans.length} 个计划处于启用状态。模块隐藏后左侧不再显示入口，请选择如何处理这些计划：`
+                  : undefined,
+              wide: true,
+              onClose: () => { if (!hideConfirm.busy) setHideConfirm(null) },
+              footer: h(
+                'div',
+                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                h(Button, { size: 'sm', disabled: hideConfirm.busy, onClick: () => setHideConfirm(null) }, '取消'),
+                hideConfirm.loading
+                  ? null
+                  : h(
+                      Button,
+                      {
+                        size: 'sm',
+                        variant: 'primary',
+                        disabled: hideConfirm.busy,
+                        onClick: () => {
+                          if (hideConfirm.plans.length === 0) {
+                            const module = MODULES.find((item) => item.id === hideConfirm.moduleId)
+                            if (module) void openHideConfirm(module)
+                            return
+                          }
+                          void confirmHide()
+                        },
+                      },
+                      hideConfirm.busy ? '正在暂停计划…' : hideConfirm.plans.length === 0 ? '重试' : hideConfirm.pauseSelected ? '暂停计划并隐藏' : '仍然隐藏',
+                    ),
+              ),
+            },
+            hideConfirm.loading
+              ? h('div', { className: 'tp-hint', 'data-tp-hide-loading': 'true', style: { margin: 0 } }, '正在读取当前工作区启用中的计划，请稍候…')
+              : hideConfirm.plans.length === 0
+                ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 13 } }, hideConfirm.error || '读取关联计划失败，模块保持显示。')
+                : h(
+                    'div',
+                    { 'data-tp-hide-modal': 'true', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+                    h(
+                      'div',
+                      { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                      hideConfirm.plans.map((plan) =>
+                        h(
+                          'div',
+                          { key: plan.key, 'data-tp-hide-plan': plan.planId, style: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px', border: '1px solid var(--dsw-alias-border-l2,#e5e5e5)', borderRadius: 8 } },
+                          h(
+                            'div',
+                            { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+                            h('strong', { style: { fontSize: 13 } }, plan.planName),
+                            h('span', { className: 'tp-badge tp-badge-deprecated' }, plan.planType === 'perfplan' ? '压测计划' : '定时计划'),
+                            plan.lastError ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近失败') : null,
+                          ),
+                          h(
+                            'span',
+                            { className: 'tp-hint', style: { margin: 0, fontSize: 12 } },
+                            `${plan.planId} · cron ${plan.cron}${plan.lastRunAt ? ` · 最近运行 ${formatDate(plan.lastRunAt, { withTime: true })}` : ' · 尚未运行'}`,
+                          ),
+                          plan.lastError ? h('span', { className: 'tp-error', style: { fontSize: 12, margin: 0 } }, `最近错误：${plan.lastError}`) : null,
+                        ),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 } },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          'data-tp-hide-option': 'pause',
+                          'aria-pressed': hideConfirm.pauseSelected,
+                          disabled: hideConfirm.busy,
+                          onClick: () => setHideConfirm({ ...hideConfirm, pauseSelected: true, error: '' }),
+                          style: hideOptionStyle(hideConfirm.pauseSelected),
+                        },
+                        hideOptionDot(hideConfirm.pauseSelected),
+                        h(
+                          'span',
+                          { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
+                          h('strong', { style: { fontSize: 13 } }, '暂停这些计划（推荐）'),
+                          h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 12 } }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
+                        ),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          'data-tp-hide-option': 'background',
+                          'aria-pressed': !hideConfirm.pauseSelected,
+                          disabled: hideConfirm.busy,
+                          onClick: () => setHideConfirm({ ...hideConfirm, pauseSelected: false, error: '' }),
+                          style: hideOptionStyle(!hideConfirm.pauseSelected),
+                        },
+                        hideOptionDot(!hideConfirm.pauseSelected),
+                        h(
+                          'span',
+                          { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
+                          h('strong', { style: { fontSize: 13 } }, '隐藏后继续在后台运行'),
+                          h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 12 } }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
+                        ),
+                      ),
+                    ),
+                    hideConfirm.error ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 12 } }, hideConfirm.error) : null,
+                  ),
+          )
+        : null,
     )
   }
 

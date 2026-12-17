@@ -812,6 +812,7 @@ export const perfPlanPatch = z.object({
   scenarioId: z.string().regex(/^PERF-\d{3,}$/).optional(),
   cron: z.string().trim().min(1).max(120).optional(),
   enabled: z.boolean().optional(),
+  paused: z.boolean().optional(),
   authCredentialId: z.string().nullable().optional(),
   credentialId: z.string().nullable().optional(),
 })

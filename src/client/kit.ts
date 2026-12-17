@@ -39,6 +39,28 @@ export interface DefectActionItem {
   label: string
 }
 
+/** 备份恢复时被清空、需要人工补填的凭据条目（new_workspace 模式下 id 为新工作区重映射后的 ID）。 */
+export interface MissingCredentialItem {
+  kind: 'environment' | 'db'
+  id: string
+  name: string
+}
+
+/** 「导入到新建空白工作区」恢复成功后，后端真实创建并返回的新工作区信息。 */
+export interface ImportedWorkspace {
+  workspaceId: string
+  title: string
+  path?: string
+}
+
+/** 恢复成功后跨工作区重挂载传递的提示：按 workspaceId 绑定，只在该工作区消费一次。 */
+export interface PendingRestoreNotice {
+  workspaceId: string
+  message: string
+  missingCredentials: MissingCredentialItem[]
+  newWorkspace: boolean
+}
+
 type UiPrimitives = ReturnType<typeof createUiPrimitives>
 type CommonComponents = ReturnType<typeof createCommonComponents>
 type ChartComponents = ReturnType<typeof createChartComponents>
@@ -68,6 +90,11 @@ export interface ClientKit
   usePageAction: <T = unknown>(action: string, handler: (payload?: T) => void) => void
   requestPageAction: (moduleId: string, pageId: string, action: string, payload?: unknown) => void
   navigateWorkbench: (moduleId: string, pageId: string) => void
+  /** 「导入到新建空白工作区」前端闭环：并入快照 → 登记 workspace-registry → 切换 active 并通知订阅者。 */
+  activateImportedWorkspace: (workspace: ImportedWorkspace) => Promise<void>
+  /** 暂存恢复成功提示（模块级，按 workspaceId 绑定）；切到新工作区、页面重挂载后由 consumeRestoreNotice 消费一次。 */
+  queueRestoreNotice: (notice: PendingRestoreNotice) => void
+  consumeRestoreNotice: (workspaceId: string) => PendingRestoreNotice | null
   startTestModeAiTask: (task: AiSessionTask) => Promise<string>
   confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void

@@ -55,6 +55,7 @@ import {
   type FunctionModule,
   type Interface,
   type Overview,
+  type PerfPlan,
   type Project,
   type Run,
   type Scenario,
@@ -75,9 +76,120 @@ import { readGitDiff, readGitOverview, readHeadRef } from "../source.js"
 import { redactHeaders, redactText, redactUnknown } from "../redact.js"
 import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
 import { toErrorMessage } from '../../shared/utils.js'
+import { cronNext } from "../core/cron.js"
 
 const BATCH_IDEMPOTENCY_TTL_MS = 15 * 60 * 1000
 const batchIdempotencyCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
+
+/* ---------------- PRD v3.3：隐藏模块后台计划提醒 ---------------- */
+
+type HiddenPlanModuleId = 'api' | 'web' | 'app' | 'perf'
+
+const HIDDEN_PLAN_MODULE_LABELS: Record<HiddenPlanModuleId, string> = {
+  api: '接口自动化',
+  web: 'Web 自动化',
+  app: 'APP 自动化',
+  perf: '性能测试',
+}
+/** 只有这 4 个模块拥有定时计划；功能测试/数据库/缺陷管理无需聚合。 */
+const HIDDEN_PLAN_MODULE_IDS: HiddenPlanModuleId[] = ['api', 'web', 'app', 'perf']
+/** 单计划最多统计的「已错过」次数；超过后仅标记 capped，避免每分钟 cron 在概览请求里无界循环。 */
+const HIDDEN_PLAN_MISSED_CAP = 50
+
+interface HiddenPlanAlertItem {
+  planId: string
+  planType: 'plan' | 'perfplan'
+  moduleId: HiddenPlanModuleId
+  moduleName: string
+  planName: string
+  cron: string
+  /** 调度事实：enabled=true 即 scheduler 会注册定时器并触发（与 paused 标记无关）。 */
+  running: boolean
+  /** enabled=true 且 paused=true（历史异常态）：仍按调度事实算后台运行，并提示状态不一致。 */
+  inconsistent: boolean
+  /** enabled=false + paused=true + lastError：多为 L2 校验/绑定失败被自动暂停，需人工处理。 */
+  autoPaused: boolean
+  /** 最近一次运行/校验失败（lastError 非空）。 */
+  failed: boolean
+  /** 按 cron 与最近一次运行/启停时间推算已错过的触发次数；有 lastError 的计划不推算，避免与失败重复告警。 */
+  missed: boolean
+  missedCount: number
+  missedCountCapped: boolean
+  missedSince: string | null
+  lastError: string | null
+  lastRunAt: string | null
+  lastRunId: string | null
+  nextRunAt: string | null
+  /** 调度前置条件不满足（缺环境、cron 非法等），与 GET /plans 的 scheduleError 同口径。 */
+  scheduleError: string | null
+  suiteId: string | null
+  suiteName: string | null
+  scenarioId: string | null
+  scenarioName: string | null
+}
+
+interface HiddenPlanModuleSummary {
+  moduleId: HiddenPlanModuleId
+  moduleName: string
+  planCount: number
+  runningCount: number
+  failedCount: number
+  missedPlanCount: number
+  missedRunCount: number
+  attentionCount: number
+}
+
+interface HiddenPlanAlerts {
+  /** 当前工作区处于隐藏状态、且拥有定时计划能力的模块（固定顺序：api/web/app/perf）。 */
+  hiddenModules: HiddenPlanModuleId[]
+  /** plans 按所属套件 kind 映射：scenario→api、web→web、app→app；perfplans→perf。 */
+  totals: { plans: number; running: number; failed: number; autoPaused: number; missedPlans: number; missedRuns: number; attention: number }
+  modules: HiddenPlanModuleSummary[]
+  items: HiddenPlanAlertItem[]
+  generatedAt: string
+}
+
+function hiddenPlanModuleForSuiteKind(kind: string | undefined): HiddenPlanModuleId {
+  return kind === 'web' ? 'web' : kind === 'app' ? 'app' : 'api'
+}
+
+function hiddenPlanMetaUpdatedAt(plan: unknown): string | null {
+  const meta = (plan as { meta?: { updatedAt?: unknown } } | null)?.meta
+  return meta && typeof meta.updatedAt === 'string' ? meta.updatedAt : null
+}
+
+/** 已错过的起点：最近一次「实际运行」或「启停/修改」时间中较晚者，避免把启用之前的历史 cron 算成错过。 */
+function hiddenPlanAnchorMs(stamps: Array<string | null | undefined>): number | null {
+  let max = 0
+  for (const stamp of stamps) {
+    if (!stamp) continue
+    const at = Date.parse(stamp)
+    if (Number.isFinite(at) && at > max) max = at
+  }
+  return max > 0 ? max : null
+}
+
+/** 统计 anchor 之后、now 之前（含）按 cron 应触发却未触发的次数；最多数到 HIDDEN_PLAN_MISSED_CAP 次。 */
+function countHiddenPlanMissed(cron: string, anchorMs: number, nowMs: number): { count: number; capped: boolean; firstAt: string | null } {
+  let cursor = new Date(anchorMs)
+  let firstAt: string | null = null
+  let count = 0
+  for (let attempt = 0; attempt <= HIDDEN_PLAN_MISSED_CAP; attempt += 1) {
+    let next: Date
+    try {
+      next = cronNext(cron, cursor)
+    } catch {
+      break
+    }
+    const nextMs = next.getTime()
+    if (!Number.isFinite(nextMs) || nextMs > nowMs) break
+    if (count === 0) firstAt = next.toISOString()
+    if (count >= HIDDEN_PLAN_MISSED_CAP) return { count, capped: true, firstAt }
+    count += 1
+    cursor = next
+  }
+  return { count, capped: false, firstAt }
+}
 
 export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, activeProjectId, domain, store, ctx, idMatch, tableOf } = rc
@@ -344,6 +456,151 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const allRuns = (await collect(runs)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
     const allDefects = await collect(store.table<Defect>('defects'))
     const allClarifications = await collect(clarifications)
+
+    /* PRD v3.3：隐藏模块后台计划提醒。只聚合当前工作区被隐藏模块（api/web/app/perf）的计划；
+       可见模块的告警仍由各模块页面负责，避免概览重复提醒。 */
+    const nowMs = Date.now()
+    const currentSettings = await getWorkspaceSettings(domain)
+    const hiddenPlanModuleIds = HIDDEN_PLAN_MODULE_IDS.filter((key) => currentSettings.modules[key] === false)
+    const hiddenPlanModuleSet = new Set<HiddenPlanModuleId>(hiddenPlanModuleIds)
+    const hiddenPlanItems: HiddenPlanAlertItem[] = []
+    if (hiddenPlanModuleSet.size > 0) {
+      const alertSuites = await collect(suites)
+      const alertSuiteById = new Map(alertSuites.map((item) => [item.id, item]))
+      for (const plan of await collect(plans)) {
+        // 无套件无法判定所属模块，也不会被 scheduler 调度（计划页会提示未绑定套件）
+        const suite = plan.suiteId ? alertSuiteById.get(plan.suiteId) ?? null : null
+        if (!suite) continue
+        const moduleId = hiddenPlanModuleForSuiteKind(suite.kind)
+        if (!hiddenPlanModuleSet.has(moduleId)) continue
+        // 以调度事实（enabled）为准：enabled=true 即使 paused=true 也仍会触发；
+        // 而 enabled=false+paused+lastError 多为校验失败被自动暂停，不再算后台运行，但失败仍要提醒。
+        const running = plan.enabled === true
+        const autoPaused = !running && plan.paused === true && Boolean(plan.lastError)
+        if (!running && !autoPaused) continue
+        const failed = Boolean(plan.lastError)
+        const anchorMs = hiddenPlanAnchorMs([plan.lastRunAt, plan.updatedAt, plan.createdAt, hiddenPlanMetaUpdatedAt(plan)])
+        let missed = { count: 0, capped: false, firstAt: null as string | null }
+        let scheduleError: string | null = null
+        let nextRunAt: string | null = null
+        if (running) {
+          scheduleError = rc.services.planScheduleError(plan)
+          nextRunAt = rc.services.planNextRunAt(plan)?.toISOString() ?? null
+          if (!failed && !scheduleError && anchorMs !== null && anchorMs < nowMs) {
+            missed = countHiddenPlanMissed(plan.cron, anchorMs, nowMs)
+          }
+        }
+        hiddenPlanItems.push({
+          planId: plan.id,
+          planType: 'plan',
+          moduleId,
+          moduleName: HIDDEN_PLAN_MODULE_LABELS[moduleId],
+          planName: plan.name,
+          cron: plan.cron,
+          running,
+          inconsistent: running && plan.paused === true,
+          autoPaused,
+          failed,
+          missed: missed.count > 0,
+          missedCount: missed.count,
+          missedCountCapped: missed.capped,
+          missedSince: missed.firstAt,
+          lastError: plan.lastError ?? null,
+          lastRunAt: plan.lastRunAt ?? null,
+          lastRunId: plan.lastRunId ?? null,
+          nextRunAt,
+          scheduleError,
+          suiteId: suite.id,
+          suiteName: suite.name,
+          scenarioId: null,
+          scenarioName: null,
+        })
+      }
+      if (hiddenPlanModuleSet.has('perf')) {
+        const perfScenarioById = new Map((await collect(tableOf<PerfScenario>('perfscenarios'))).map((item) => [item.id, item]))
+        for (const plan of await collect(tableOf<PerfPlan>('perfplans'))) {
+          const running = plan.enabled === true
+          const autoPaused = !running && plan.paused === true && Boolean(plan.lastError)
+          if (!running && !autoPaused) continue
+          const failed = Boolean(plan.lastError)
+          const anchorMs = hiddenPlanAnchorMs([plan.lastRunAt, plan.updatedAt, hiddenPlanMetaUpdatedAt(plan)])
+          let missed = { count: 0, capped: false, firstAt: null as string | null }
+          let scheduleError: string | null = null
+          let nextRunAt: string | null = null
+          if (running) {
+            scheduleError = rc.services.perfPlanScheduleError(plan)
+            nextRunAt = rc.services.perfPlanNextRunAt(plan)?.toISOString() ?? null
+            if (!failed && !scheduleError && anchorMs !== null && anchorMs < nowMs) {
+              missed = countHiddenPlanMissed(plan.cron, anchorMs, nowMs)
+            }
+          }
+          hiddenPlanItems.push({
+            planId: plan.id,
+            planType: 'perfplan',
+            moduleId: 'perf',
+            moduleName: HIDDEN_PLAN_MODULE_LABELS.perf,
+            planName: plan.name,
+            cron: plan.cron,
+            running,
+            inconsistent: running && plan.paused === true,
+            autoPaused,
+            failed,
+            missed: missed.count > 0,
+            missedCount: missed.count,
+            missedCountCapped: missed.capped,
+            missedSince: missed.firstAt,
+            lastError: plan.lastError ?? null,
+            lastRunAt: plan.lastRunAt ?? null,
+            lastRunId: plan.lastRunId ?? null,
+            nextRunAt,
+            scheduleError,
+            suiteId: null,
+            suiteName: null,
+            scenarioId: plan.scenarioId,
+            scenarioName: perfScenarioById.get(plan.scenarioId)?.name ?? null,
+          })
+        }
+      }
+    }
+    const hiddenModuleOrder: HiddenPlanModuleId[] = HIDDEN_PLAN_MODULE_IDS
+    hiddenPlanItems.sort((a, b) => {
+      const attentionA = a.failed || a.missed || a.scheduleError || a.inconsistent ? 0 : 1
+      const attentionB = b.failed || b.missed || b.scheduleError || b.inconsistent ? 0 : 1
+      if (attentionA !== attentionB) return attentionA - attentionB
+      const orderDiff = hiddenModuleOrder.indexOf(a.moduleId) - hiddenModuleOrder.indexOf(b.moduleId)
+      if (orderDiff !== 0) return orderDiff
+      return a.planId.localeCompare(b.planId)
+    })
+    const hiddenPlanModules: HiddenPlanModuleSummary[] = hiddenPlanModuleIds
+      .map((moduleId) => {
+        const list = hiddenPlanItems.filter((item) => item.moduleId === moduleId)
+        return {
+          moduleId,
+          moduleName: HIDDEN_PLAN_MODULE_LABELS[moduleId],
+          planCount: list.length,
+          runningCount: list.filter((item) => item.running).length,
+          failedCount: list.filter((item) => item.failed).length,
+          missedPlanCount: list.filter((item) => item.missed).length,
+          missedRunCount: list.reduce((sum, item) => sum + item.missedCount, 0),
+          attentionCount: list.filter((item) => item.failed || item.missed || item.scheduleError || item.inconsistent).length,
+        }
+      })
+      .filter((summary) => summary.planCount > 0)
+    const hiddenPlanAlerts: HiddenPlanAlerts = {
+      hiddenModules: hiddenPlanModuleIds,
+      totals: {
+        plans: hiddenPlanItems.length,
+        running: hiddenPlanItems.filter((item) => item.running).length,
+        failed: hiddenPlanItems.filter((item) => item.failed).length,
+        autoPaused: hiddenPlanItems.filter((item) => item.autoPaused).length,
+        missedPlans: hiddenPlanItems.filter((item) => item.missed).length,
+        missedRuns: hiddenPlanItems.reduce((sum, item) => sum + item.missedCount, 0),
+        attention: hiddenPlanItems.filter((item) => item.failed || item.missed || item.scheduleError || item.inconsistent).length,
+      },
+      modules: hiddenPlanModules,
+      items: hiddenPlanItems,
+      generatedAt: new Date(nowMs).toISOString(),
+    }
     const overview: Overview = {
       project,
       workspace,
@@ -423,7 +680,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
         minor: allDefects.filter((item) => item.severity === 'minor').length,
       },
     }
-    send(res, 200, { ok: true, ...overview })
+    send(res, 200, { ok: true, ...overview, hiddenPlanAlerts })
     return true
   }
 

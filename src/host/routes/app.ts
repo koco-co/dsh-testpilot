@@ -16,7 +16,7 @@ import {
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send, unwrapSettingValue } from "../core/http.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
@@ -670,10 +670,14 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
       // 接入 AppProfile.envTag 与全局 allowAppProdExecution 开关：生产默认禁执行，预发强确认
       let matchedProfile: AppProfile | null = null
-      const profileKeyPrefix = appProfileKeyPrefix(activeProjectId)
+      const profileKeyPrefixes = appProfileKeyPrefixes(activeProjectId)
       const profileIdArg = typeof body.appProfileId === 'string' ? body.appProfileId.trim() : ''
       if (profileIdArg) {
-        const raw = unwrapSettingValue<AppProfile>(await store.table<unknown>('settings').get(`${profileKeyPrefix}${profileIdArg}`))
+        let raw: AppProfile | undefined
+        for (const prefix of profileKeyPrefixes) {
+          raw = unwrapSettingValue<AppProfile>(await store.table<unknown>('settings').get(`${prefix}${profileIdArg}`))
+          if (raw) break
+        }
         if (!raw || raw.projectId !== activeProjectId) {
           throw new HttpError(404, `APP 被测应用档案不存在：${profileIdArg}`)
         }
@@ -682,7 +686,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         const profiles: AppProfile[] = []
         for await (const [k, row] of store.table<unknown>('settings').entries()) {
           const v = unwrapSettingValue<AppProfile>(row)
-          if (k.startsWith(profileKeyPrefix) && v && v.projectId === activeProjectId) {
+          if (profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) && v && v.projectId === activeProjectId && !profiles.some((p) => p.id === v.id)) {
             profiles.push(v)
           }
         }
@@ -912,13 +916,13 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------------- L3 被测应用档案（PRD 4.3） ---------------- */
 
   if (path === '/tp/api/app/profiles' || path.startsWith('/tp/api/app/profiles/')) {
-    const profileKeyPrefix = appProfileKeyPrefix(activeProjectId)
+    const profileKeyPrefixes = appProfileKeyPrefixes(activeProjectId)
     const settingsTbl = rc.domain.table<unknown>('settings')
     if (method === 'GET' && path === '/tp/api/app/profiles') {
       const items: AppProfile[] = []
       for await (const [k, row] of settingsTbl.entries()) {
         const v = unwrapSettingValue<AppProfile>(row)
-        if (k.startsWith(profileKeyPrefix) && v && typeof v === 'object') items.push(v)
+        if (profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) && v && typeof v === 'object' && !items.some((item) => item.id === v.id)) items.push(v)
       }
       items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       send(res, 200, { ok: true, items })
@@ -938,27 +942,38 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         updatedAt: at,
       })
       if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '应用档案参数不合法')
-      const key = `${profileKeyPrefix}${id}`
+      const key = `${appProfileKeyPrefix(activeProjectId)}${id}`
       await settingsTbl.put(key, { key, value: parsed.data })
       send(res, 201, { ok: true, item: parsed.data })
       return true
     }
     const profileId = decodeURIComponent(path.slice('/tp/api/app/profiles/'.length))
-    const existing = unwrapSettingValue<AppProfile>(await settingsTbl.get(`${profileKeyPrefix}${profileId}`))
+    let existing: AppProfile | undefined
+    let existingKey: string | null = null
+    for (const prefix of profileKeyPrefixes) {
+      const key = `${prefix}${profileId}`
+      const candidate = unwrapSettingValue<AppProfile>(await settingsTbl.get(key))
+      if (candidate) {
+        existing = candidate
+        existingKey = key
+        break
+      }
+    }
     if (!existing) throw new HttpError(404, `应用档案不存在：${profileId}`)
     if (method === 'PATCH') {
       assertHumanUiOrigin(req, 'APP 被测应用档案新建与修改')
       const raw = (await readJson(req)) as Record<string, unknown>
       const parsed = appProfileSchema.safeParse({ ...existing, ...raw, id: profileId, projectId: activeProjectId, updatedAt: nowIso() })
       if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '应用档案参数不合法')
-      const key = `${profileKeyPrefix}${profileId}`
+      const key = `${appProfileKeyPrefix(activeProjectId)}${profileId}`
       await settingsTbl.put(key, { key, value: parsed.data })
+      if (existingKey && existingKey !== key) await settingsTbl.delete?.(existingKey)
       send(res, 200, { ok: true, item: parsed.data })
       return true
     }
     if (method === 'DELETE') {
       assertHumanUiOrigin(req, 'APP 被测应用档案删除')
-      await settingsTbl.delete?.(`${profileKeyPrefix}${profileId}`)
+      for (const prefix of profileKeyPrefixes) await settingsTbl.delete?.(`${prefix}${profileId}`)
       send(res, 200, { ok: true })
       return true
     }

@@ -12,12 +12,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply, cronNext, inject, name } from '../dist/host/index.js'
+import { apply, cronNext, inject, migrateLegacyScopedSettingKeys, name } from '../dist/host/index.js'
 
 /** 版本号唯一来源：package.json；host health 与测试断言都从这里取值。 */
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 const tables = new Map()
+/** 宿主工作区注册表桩：记录 new_workspace 自动建出的工作区，供后续断言。 */
+const createdWorkspaces = []
 /** #125：并发编号测试用来放大「读-改-写」窗口的模拟延迟，默认关闭。 */
 let projectWriteDelayMs = 0
 /** #126：一次性把项目计数器伪装成「另一个宿主的旧副本」，验证分配会顺延而不是复用编号。 */
@@ -152,6 +154,17 @@ const ctx = {
     async resolveByPath(path) {
       if (path === '/tmp/tp-smoke-ws-a') return { id: 'ws-a', title: '冒烟工作区 A' }
       return undefined
+    },
+    async create(path, title) {
+      const workspace = { id: `ws-import-${createdWorkspaces.length + 1}`, title: title || `导入工作区 ${createdWorkspaces.length + 1}`, path }
+      createdWorkspaces.push(workspace)
+      return workspace
+    },
+    async get(id) {
+      return createdWorkspaces.find((item) => item.id === id)
+    },
+    async list() {
+      return [...createdWorkspaces]
     },
   },
   llm: {
@@ -2360,8 +2373,10 @@ expect(
   `备份导出异常：${JSON.stringify(backup.body).slice(0, 200)}`,
 )
 expect(
-  !Object.keys(backup.body.tables?.settings ?? {}).some((key) => key.startsWith('cred-') || key.startsWith('cred:')),
-  '备份不得导出硬凭证记录（cred-* / cred:*）',
+  !Object.keys(backup.body.tables?.settings ?? {}).some((key) =>
+    ['cred-', 'cred:', 'security-', 'security:', 'app_profile-', 'app_profile:'].some((prefix) => key.startsWith(prefix)),
+  ),
+  '备份不得导出硬凭证、工作区安全配置或应用档案配置（cred-*/cred:*/security-*/security:*/app_profile-*/app_profile:*）',
 )
 const docsBefore = Object.keys(backup.body.tables.docs).length
 const extraDoc = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '备份恢复测试文档' }) })
@@ -2422,7 +2437,10 @@ expect(
 const restoredPlans = await api('/tp/api/plans')
 const restoredPlanItem = restoredPlans.body.items.find((item) => item.id === restorePlanId)
 expect(
-  Boolean(restoredPlanItem) && restoredPlanItem.enabled === false && restoredPlanItem.authCredentialId === null,
+  Boolean(restoredPlanItem) &&
+    restoredPlanItem.enabled === false &&
+    restoredPlanItem.paused === true &&
+    restoredPlanItem.authCredentialId === null,
   `恢复后计划应暂停并解除凭证绑定：${JSON.stringify(restoredPlanItem)}`,
 )
 const credsAfterRestore = await api('/tp/api/credentials')
@@ -2482,7 +2500,8 @@ expect(
   docsAfterSnapRestore.body.items.some((item) => item.id === extraDoc.body.item.id),
   '恢复自动快照后应回到该快照时点（包含新增文档）',
 )
-// new_workspace：在（新建并切换后的）空白工作区导入时，安全配置必须重置为最严默认值；审计仍合并保留。
+// new_workspace：无需先手工创建工作区——后端调用宿主注册表自动建区、重映射实体 ID、
+// 重置新工作区安全配置为最严默认、暂停计划并作废旧计划凭证；源工作区数据/安全配置不受影响。
 const egressBeforeNewWorkspace = await api('/tp/api/security/egress', {
   method: 'PATCH',
   body: JSON.stringify({ sqlResults: true, screenshotsAndTraces: true }),
@@ -2493,25 +2512,119 @@ const restoredNewWorkspace = await api('/tp/api/backup/restore', {
   body: JSON.stringify({ backup: backup.body, confirm: 'RESTORE', mode: 'new_workspace' }),
 })
 expect(
-  restoredNewWorkspace.status === 200 && restoredNewWorkspace.body.plansPaused === true,
-  `new_workspace 恢复失败：${JSON.stringify(restoredNewWorkspace.body).slice(0, 200)}`,
+  restoredNewWorkspace.status === 200 &&
+    restoredNewWorkspace.body.plansPaused === true &&
+    restoredNewWorkspace.body.counts?.docs === docsBefore &&
+    restoredNewWorkspace.body.snapshotName === undefined &&
+    createdWorkspaces.length === 1 &&
+    restoredNewWorkspace.body.newWorkspace?.workspaceId === createdWorkspaces[0].id &&
+    typeof restoredNewWorkspace.body.newWorkspace?.title === 'string' &&
+    restoredNewWorkspace.body.newWorkspace.title.length > 0 &&
+    typeof restoredNewWorkspace.body.newWorkspace?.path === 'string',
+  `new_workspace 应自动创建并登记新工作区：${JSON.stringify(restoredNewWorkspace.body).slice(0, 400)}`,
+)
+const importedWorkspace = restoredNewWorkspace.body.newWorkspace
+const importedHeaders = {
+  'x-tp-workspace': importedWorkspace.workspaceId,
+  'x-tp-workspace-name': encodeURIComponent(importedWorkspace.title),
+}
+expect(
+  importedWorkspace.workspaceId !== 'PROJ-001',
+  `自动创建的新工作区 ID 不应等于当前工作区：${importedWorkspace.workspaceId}`,
+)
+const importedRegistry = await api('/tp/api/workspace-registry')
+expect(
+  importedRegistry.body.workspaceIds?.includes(importedWorkspace.workspaceId),
+  `new_workspace 恢复应把新工作区写入登记清单：${JSON.stringify(importedRegistry.body)}`,
 )
 const securityAfterNewWorkspace = await api('/tp/api/security/config')
 const egressAfterNewWorkspace = securityAfterNewWorkspace.body.workspaceSecurity?.aiEgress ?? {}
 expect(
-  egressAfterNewWorkspace.docsAndText === true &&
-    egressAfterNewWorkspace.redactedLogs === true &&
-    egressAfterNewWorkspace.sqlResults === false &&
-    egressAfterNewWorkspace.screenshotsAndTraces === false &&
-    (securityAfterNewWorkspace.body.workspaceSecurity?.allowlist ?? []).length === 0,
-  `new_workspace 恢复后安全配置应重置为最严默认值：${JSON.stringify(securityAfterNewWorkspace.body?.workspaceSecurity)}`,
+  egressAfterNewWorkspace.sqlResults === true && egressAfterNewWorkspace.screenshotsAndTraces === true,
+  `new_workspace 恢复后源工作区不应被重置安全配置：${JSON.stringify(securityAfterNewWorkspace.body?.workspaceSecurity)}`,
+)
+const importedSecurity = await api('/tp/api/security/config', { headers: importedHeaders })
+const importedEgress = importedSecurity.body.workspaceSecurity?.aiEgress ?? {}
+expect(
+  importedEgress.docsAndText === true &&
+    importedEgress.redactedLogs === true &&
+    importedEgress.sqlResults === false &&
+    importedEgress.screenshotsAndTraces === false &&
+    (importedSecurity.body.workspaceSecurity?.allowlist ?? []).length === 0,
+  `new_workspace 恢复后新工作区安全配置应为最严默认值：${JSON.stringify(importedSecurity.body?.workspaceSecurity)}`,
+)
+const importedPlans = await api('/tp/api/plans', { headers: importedHeaders })
+const importedPlan = importedPlans.body.items.find((item) => item.name === plan.body.item.name)
+expect(
+  Boolean(importedPlan) &&
+    importedPlan.id !== restorePlanId &&
+    importedPlan.enabled === false &&
+    importedPlan.paused === true &&
+    importedPlan.authCredentialId === null,
+  `new_workspace 恢复后计划应暂停、解除凭证绑定并重映射 ID：${JSON.stringify(importedPlans.body.items)}`,
+)
+const importedCreds = await api('/tp/api/credentials', { headers: importedHeaders })
+expect(
+  !importedCreds.body.items.some((item) => item.id === restorePlanCredId),
+  'new_workspace 恢复不得把旧工作区的计划授权凭证带入新工作区',
+)
+const importedDocs = await api('/tp/api/docs', { headers: importedHeaders })
+const backupDocIds = Object.keys(backup.body.tables.docs)
+expect(
+  importedDocs.body.items.length === docsBefore &&
+    importedDocs.body.items.every((item) => !backupDocIds.includes(item.id) && item.projectId === importedWorkspace.workspaceId),
+  `new_workspace 恢复后文档应全部重映射 ID 并归属新工作区：${JSON.stringify(importedDocs.body.items?.slice(0, 3))}`,
+)
+const sourceDocsAfterNewWorkspace = await api('/tp/api/docs')
+expect(
+  sourceDocsAfterNewWorkspace.body.items.length === docsBefore + 1 &&
+    sourceDocsAfterNewWorkspace.body.items.some((item) => item.id === extraDoc.body.item.id),
+  'new_workspace 导入不应改动源工作区当前文档',
+)
+const missingAfterNewWorkspace = restoredNewWorkspace.body.missingCredentials ?? []
+expect(
+  missingAfterNewWorkspace.some((entry) => entry.kind === 'environment' && entry.id !== 'ENV-002'),
+  `new_workspace 响应应给出重映射后的缺失密钥环境：${JSON.stringify(missingAfterNewWorkspace)}`,
+)
+const importedEnvs = await api('/tp/api/environments', { headers: importedHeaders })
+const importedDbs = await api('/tp/api/db/connections', { headers: importedHeaders })
+expect(
+  missingAfterNewWorkspace.every((entry) =>
+    entry.kind === 'environment'
+      ? importedEnvs.body.items.some((envItem) => envItem.id === entry.id)
+      : importedDbs.body.items.some((dbItem) => dbItem.id === entry.id),
+  ),
+  `new_workspace 缺失密钥清单应引用新工作区重映射后的 ID：${JSON.stringify(missingAfterNewWorkspace)}`,
+)
+const importedAudit = await api('/tp/api/audit?limit=200', { headers: importedHeaders })
+expect(
+  !importedAudit.body.items.some((entry) => entry.id === restoreAuditMark.id),
+  'new_workspace 恢复后新工作区不应包含源工作区备份之后产生的审计日志',
+)
+const backupAuditIds = Object.keys(backup.body.tables.auditlogs ?? {})
+expect(
+  backupAuditIds.length > 0 &&
+    importedAudit.body.items.some(
+      (entry) => entry.action === 'security.egress.update' && String(entry.detail).includes('"sqlResults":true'),
+    ),
+  `new_workspace 恢复应导入备份内的审计日志（ID 已重映射）：${JSON.stringify(importedAudit.body.items?.slice(0, 5))}`,
+)
+expect(
+  importedAudit.body.items.some((entry) => entry.action === 'backup.restore' && entry.projectId === importedWorkspace.workspaceId),
+  'new_workspace 恢复的 backup.restore 审计应归属新工作区',
 )
 const auditAfterNewWorkspace = await api('/tp/api/audit?limit=200')
 expect(
   auditAfterNewWorkspace.body.items.some((entry) => entry.id === restoreAuditMark.id),
-  'new_workspace 恢复后仍应合并保留历史审计日志',
+  'new_workspace 恢复不应清掉源工作区的历史审计日志',
 )
-console.log(`- v1.3: 备份表=${Object.keys(backup.body.tables).length} 恢复后文档=${docsAfterRestore.body.items.length} 计划暂停/凭证作废/安全配置重置/审计合并已校验`)
+// 本块为验证保留语义把源工作区外发开关临时调高；收尾恢复最严默认，避免污染后续 #275 的默认值断言。
+const egressResetAfterV13 = await api('/tp/api/security/egress', {
+  method: 'PATCH',
+  body: JSON.stringify({ sqlResults: false, screenshotsAndTraces: false }),
+})
+expect(egressResetAfterV13.status === 200, `v1.3 收尾恢复默认安全配置失败：${JSON.stringify(egressResetAfterV13.body)}`)
+console.log(`- v1.3: 备份表=${Object.keys(backup.body.tables).length} 恢复后文档=${docsAfterRestore.body.items.length} 计划暂停/凭证作废/安全配置保留/快照可用/new_workspace 自动建区+重映射已校验`)
 
 // v1.3：知识库文档导入（txt / docx / 非法 docx）
 const txtImport = await api('/tp/api/docs/import', {
@@ -3519,7 +3632,8 @@ expect(
   )
 }
 
-// 回归（跨工作区恢复保护）：不同工作区复用全局编号，导入其它工作区备份不得静默改写源工作区记录。
+// 回归（跨工作区恢复保护）：覆盖当前工作区仍须拒绝会改写其它工作区同编号记录的导入；
+// 导入到新建工作区则自动分配新编号并登记、切换，源/目标工作区互不影响。
 {
   const wsADoc = await api('/tp/api/docs', {
     method: 'POST',
@@ -3533,11 +3647,11 @@ expect(
   const conflictRestore = await api('/tp/api/backup/restore', {
     method: 'POST',
     headers: wsBHeaders,
-    body: JSON.stringify({ backup: wsABackup.body, confirm: 'RESTORE', mode: 'new_workspace' }),
+    body: JSON.stringify({ backup: wsABackup.body, confirm: 'RESTORE' }),
   })
   expect(
     conflictRestore.status === 409 && String(conflictRestore.body.error ?? '').includes('冲突'),
-    `跨工作区编号冲突的恢复应 409 拒绝：${conflictRestore.status} ${JSON.stringify(conflictRestore.body).slice(0, 200)}`,
+    `覆盖当前工作区的跨工作区编号冲突应 409 拒绝：${conflictRestore.status} ${JSON.stringify(conflictRestore.body).slice(0, 200)}`,
   )
   const wsADocsAfter = await api('/tp/api/docs', { headers: wsAHeaders })
   expect(
@@ -3545,8 +3659,59 @@ expect(
     '跨工作区恢复被拒绝后，源工作区文档不应丢失',
   )
   const wsBDocsAfter = await api('/tp/api/docs', { headers: wsBHeaders })
-  expect(wsBDocsAfter.body.items.length === 0, '跨工作区恢复被拒绝后，目标工作区不应出现任何数据')
-  console.log('- 审计归属/跨工作区恢复保护: audit-scope=ok, conflict=409, source-intact=ok')
+  expect(wsBDocsAfter.body.items.length === 0, '跨工作区覆盖被拒绝后，目标工作区不应出现任何数据')
+
+  const createdBeforeImport = createdWorkspaces.length
+  const importedRestore = await api('/tp/api/backup/restore', {
+    method: 'POST',
+    headers: wsBHeaders,
+    body: JSON.stringify({ backup: wsABackup.body, confirm: 'RESTORE', mode: 'new_workspace' }),
+  })
+  const importedWorkspace = importedRestore.body?.newWorkspace
+  expect(
+    importedRestore.status === 200 &&
+      createdWorkspaces.length === createdBeforeImport + 1 &&
+      importedWorkspace?.workspaceId === createdWorkspaces[createdBeforeImport].id &&
+      importedWorkspace.workspaceId !== 'ws-a' &&
+      importedWorkspace.workspaceId !== 'ws-restore-b',
+    `跨工作区导入到新工作区应自动建区成功：${importedRestore.status} ${JSON.stringify(importedRestore.body).slice(0, 300)}`,
+  )
+  const importedHeaders = {
+    'x-tp-workspace': importedWorkspace.workspaceId,
+    'x-tp-workspace-name': encodeURIComponent(importedWorkspace.title),
+  }
+  const importedDocs = await api('/tp/api/docs', { headers: importedHeaders })
+  const importedDoc = importedDocs.body.items.find((item) => item.title === '工作区A跨区恢复保护文档')
+  expect(
+    Boolean(importedDoc) &&
+      importedDoc.id !== wsADoc.body.item.id &&
+      importedDoc.projectId === importedWorkspace.workspaceId,
+    `导入新工作区的文档应重映射 ID 并归属新工作区：${JSON.stringify(importedDocs.body.items?.slice(0, 2))}`,
+  )
+  const wsADocsAfterImport = await api('/tp/api/docs', { headers: wsAHeaders })
+  expect(
+    wsADocsAfterImport.body.items.length === 1 && wsADocsAfterImport.body.items[0].id === wsADoc.body.item.id,
+    '导入新工作区后源工作区文档应保持原样',
+  )
+  const importedInterfaces = await api('/tp/api/interfaces?limit=100', { headers: importedHeaders })
+  const importedInterface = importedInterfaces.body.items.find((item) => item.name === '工作区隔离接口')
+  expect(
+    Boolean(importedInterface) &&
+      importedInterface.id !== scopedInterfaceId &&
+      importedInterface.projectId === importedWorkspace.workspaceId,
+    `导入新工作区的接口应重映射 ID 并归属新工作区：${JSON.stringify(importedInterfaces.body.items?.slice(0, 2))}`,
+  )
+  const wsAInterfacesAfterImport = await api('/tp/api/interfaces?limit=100', { headers: wsAHeaders })
+  expect(
+    wsAInterfacesAfterImport.body.items.some((item) => item.id === scopedInterfaceId),
+    '导入新工作区后源工作区接口不应丢失或被改写',
+  )
+  const importedRegistry = await api('/tp/api/workspace-registry')
+  expect(
+    importedRegistry.body.workspaceIds?.includes(importedWorkspace.workspaceId),
+    `跨工作区导入应把自动创建的工作区写入登记清单：${JSON.stringify(importedRegistry.body)}`,
+  )
+  console.log('- 审计归属/跨工作区恢复保护: audit-scope=ok, overwrite-conflict=409, import-new-workspace=ok, remap+source-intact=ok')
 }
 
 // 回归（issue #28）：Web 套件批量执行的内部请求按套件工作区透传，不再 404
@@ -5099,6 +5264,129 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
   console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfConfirmVus dynamic threshold, CLI query/draft/update & optimistic lock ok')
 
+  // 回归（旧键兼容）：上一版落盘的 security:<id> / app_profile:<id>:<profileId> 必须仍可读取、参与安全判定，
+  // 并可通过一次性迁移收敛到带连字符的新命名空间键（旧键删除、新键继续生效）。
+  {
+    const legacyProject = 'ws-legacy-key'
+    const legacyHeaders = { 'x-tp-workspace': legacyProject, 'x-tp-workspace-name': encodeURIComponent('旧键兼容工作区') }
+    const settingsTbl = tables.get('settings')
+    expect(Boolean(settingsTbl), 'settings 表应已初始化')
+    const legacySecKey = `security:${legacyProject}`
+    const legacyNowIso = new Date().toISOString()
+    settingsTbl.set(legacySecKey, {
+      key: legacySecKey,
+      value: {
+        allowlist: [
+          {
+            id: 'AL-LEGACY-1',
+            projectId: legacyProject,
+            kind: 'domain',
+            pattern: 'legacy.example.com',
+            note: '旧键白名单',
+            allowSlash16Confirmed: false,
+            createdAt: legacyNowIso,
+            updatedAt: legacyNowIso,
+          },
+        ],
+        aiEgress: { docsAndText: true, redactedLogs: true, sqlResults: true, screenshotsAndTraces: false },
+        customRedactRules: [],
+      },
+    })
+    const legacySecurity = await api('/tp/api/security/config', { headers: legacyHeaders })
+    expect(
+      legacySecurity.status === 200 &&
+        legacySecurity.body.workspaceSecurity?.aiEgress?.sqlResults === true &&
+        legacySecurity.body.workspaceSecurity?.allowlist?.some((entry) => entry.pattern === 'legacy.example.com'),
+      `旧键 security:<id> 应仍能读取工作区安全配置：${JSON.stringify(legacySecurity.body).slice(0, 300)}`,
+    )
+    const legacyProfileId = 'APROF-LEGACY-1'
+    const legacyNow = new Date().toISOString()
+    const legacyProfileKey = `app_profile:${legacyProject}:${legacyProfileId}`
+    settingsTbl.set(legacyProfileKey, {
+      key: legacyProfileKey,
+      value: {
+        id: legacyProfileId,
+        projectId: legacyProject,
+        name: '旧键生产应用档案',
+        envTag: 'prod',
+        apkPath: '',
+        packageName: 'com.legacy.wallet',
+        launchActivity: '',
+        accountVars: {},
+        createdAt: legacyNow,
+        updatedAt: legacyNow,
+      },
+    })
+    const legacyProfiles = await api('/tp/api/app/profiles', { headers: legacyHeaders })
+    expect(
+      legacyProfiles.status === 200 && legacyProfiles.body.items?.some((item) => item.id === legacyProfileId),
+      `旧键 app_profile:<id>:<profileId> 应仍能读取 APP 档案：${JSON.stringify(legacyProfiles.body).slice(0, 300)}`,
+    )
+    const legacyScript = await api('/tp/api/appscripts', {
+      method: 'POST',
+      headers: legacyHeaders,
+      body: JSON.stringify({ name: '旧键档案脚本', source: 'export default async function () {}' }),
+    })
+    const legacySuite = await api('/tp/api/suites', {
+      method: 'POST',
+      headers: legacyHeaders,
+      body: JSON.stringify({ name: '旧键生产档案套件', kind: 'app', appScriptIds: [legacyScript.body.item?.id] }),
+    })
+    const legacyEnv = await api('/tp/api/environments', {
+      method: 'POST',
+      headers: legacyHeaders,
+      body: JSON.stringify({ name: '旧键兼容环境', baseUrl: base }),
+    })
+    const legacyPlan = await api('/tp/api/plans', {
+      method: 'POST',
+      headers: legacyHeaders,
+      body: JSON.stringify({
+        name: '旧键生产档案计划',
+        suiteId: legacySuite.body.item?.id,
+        environmentId: legacyEnv.body.item?.id,
+        appProfileId: legacyProfileId,
+        cron: '0 9 * * 1-5',
+        enabled: false,
+      }),
+    })
+    expect(
+      legacyScript.status === 201 && legacySuite.status === 201 && legacyEnv.status === 201 && legacyPlan.status === 201,
+      `旧键兼容测试夹具创建失败：${[legacyScript.status, legacySuite.status, legacyEnv.status, legacyPlan.status].join('/')}`,
+    )
+    const legacyCred = await api('/tp/api/credentials/issue', {
+      method: 'POST',
+      headers: legacyHeaders,
+      body: JSON.stringify({ kind: 'l2_plan_auth', action: 'plan_enable', targetId: legacyPlan.body.item.id }),
+    })
+    const legacyPlanEnable = await api(`/tp/api/plans/${legacyPlan.body.item.id}`, {
+      method: 'PATCH',
+      headers: legacyHeaders,
+      body: JSON.stringify({ enabled: true, appProfileId: legacyProfileId, authCredentialId: legacyCred.body.credential?.id }),
+    })
+    expect(
+      legacyPlanEnable.status === 403 && legacyPlanEnable.body.code === 'APP_PROD_SCHEDULE_FORBIDDEN',
+      `旧键 prod APP 档案仍应阻止启用定时计划：${legacyPlanEnable.status} ${JSON.stringify(legacyPlanEnable.body).slice(0, 200)}`,
+    )
+    const migrated = await migrateLegacyScopedSettingKeys(domain)
+    const settingsAfterMigration = tables.get('settings')
+    expect(
+      migrated === 2 &&
+        !settingsAfterMigration.has(legacySecKey) &&
+        settingsAfterMigration.has(`security-${legacyProject}`) &&
+        !settingsAfterMigration.has(legacyProfileKey) &&
+        settingsAfterMigration.has(`app_profile-${legacyProject}-${legacyProfileId}`),
+      `旧键迁移数量/键名不符：migrated=${migrated} keys=${JSON.stringify([...settingsAfterMigration.keys()].filter((key) => key.includes('legacy')))}`,
+    )
+    const migratedSecurity = await api('/tp/api/security/config', { headers: legacyHeaders })
+    const migratedProfiles = await api('/tp/api/app/profiles', { headers: legacyHeaders })
+    expect(
+      migratedSecurity.body.workspaceSecurity?.aiEgress?.sqlResults === true &&
+        migratedProfiles.body.items?.some((item) => item.id === legacyProfileId),
+      '旧键迁移后安全配置与 APP 档案应继续可读',
+    )
+    console.log('- legacy scoped settings: security:/app_profile: fallback + migration + prod schedule guard ok')
+  }
+
   // P1-1: 跨模块关联、逐层待更新阻断与传播、父子批次运行与套件重试标偶发、草稿试跑隔离、归因人工覆写实时重算聚合
   {
     const p1Doc = await api('/tp/api/docs', {
@@ -5871,6 +6159,93 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
     console.log('- P1-4/P1-5/Android UI-Tree: defect dedup/retest, regression L2 batch, perf rampUp/scenario/monitorSnapshot & adb XML parser ok')
   }
+}
+
+/* ===== 隐藏模块后台计划提醒回归：overview.hiddenPlanAlerts / 自动暂停 / 恢复 / 清理 ===== */
+{
+  console.log('- hidden-plans: start')
+  const isoAgo = (ms) => new Date(Date.now() - ms).toISOString()
+  const mkSuiteKind = async (name, kind) => {
+    const created = await api('/tp/api/suites', { method: 'POST', body: JSON.stringify({ name, kind, description: 'hidden-plan-alert regression' }) })
+    expect(created.status === 201, `[hidden-alerts] 创建 ${kind} 套件失败：${JSON.stringify(created.body)}`)
+    return created.body.item
+  }
+  const mkStoredPlan = async (name, suiteId, patch = {}) => {
+    const created = await api('/tp/api/plans', { method: 'POST', body: JSON.stringify({ name, suiteId, cron: '0 9 * * 1-5', enabled: false }) })
+    expect(created.status === 201, `[hidden-alerts] 创建计划失败：${JSON.stringify(created.body)}`)
+    const id = created.body.item.id
+    tables.get('plans').set(id, { ...tables.get('plans').get(id), environmentId: 'ENV-001', ...patch })
+    return id
+  }
+  const suiteApi = await mkSuiteKind('隐藏提醒API套件', 'scenario')
+  const suiteWeb = await mkSuiteKind('隐藏提醒Web套件', 'web')
+  const suiteApp = await mkSuiteKind('隐藏提醒APP套件', 'app')
+  const planWebRun = await mkStoredPlan('隐藏后仍在跑的Web计划', suiteWeb.id, { enabled: true, paused: false, cron: '* * * * *', lastRunAt: isoAgo(3 * 60_000), createdAt: isoAgo(10 * 60_000), updatedAt: isoAgo(3 * 60_000) })
+  const planApiOdd = await mkStoredPlan('异常状态API计划', suiteApi.id, { enabled: true, paused: true, cron: '0 9 * * 1-5' })
+  const planAppAutoPaused = await mkStoredPlan('校验失败自动暂停APP计划', suiteApp.id, { enabled: false, paused: true, lastError: 'L2 授权凭证已失效，请重新签发', lastRunAt: isoAgo(60_000) })
+  const planWebManualPaused = await mkStoredPlan('已手动暂停的Web计划', suiteWeb.id, { enabled: false, paused: true, lastError: null })
+  const planWebOff = await mkStoredPlan('已关闭的Web计划', suiteWeb.id, { enabled: false, paused: false })
+
+  // 1) 仅隐藏 web：只提醒 web 模块的启用计划；api/app 虽启用但模块可见 → 不出现
+  const hideWeb = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { web: false } }) })
+  expect(hideWeb.status === 200, `[hidden-alerts] 隐藏 web 失败：${JSON.stringify(hideWeb.body)}`)
+  const ovWeb = await api('/tp/api/overview')
+  expect(ovWeb.status === 200 && ovWeb.body.hiddenPlanAlerts, `[hidden-alerts] overview 缺少 hiddenPlanAlerts：${JSON.stringify(ovWeb.body).slice(0, 300)}`)
+  let alerts = ovWeb.body.hiddenPlanAlerts
+  expect(JSON.stringify(alerts.hiddenModules) === JSON.stringify(['web']), `[hidden-alerts] 仅隐藏 web 时 hiddenModules 应为 ['web']，实际 ${JSON.stringify(alerts.hiddenModules)}`)
+  expect(alerts.items.every((item) => item.moduleId === 'web'), `[hidden-alerts] 可见模块/api/app 计划不应出现：${JSON.stringify(alerts.items.map((i) => i.moduleId + ':' + i.planId))}`)
+  const webItem = alerts.items.find((item) => item.planId === planWebRun)
+  expect(webItem && webItem.planType === 'plan' && webItem.moduleId === 'web' && webItem.running === true, `[hidden-alerts] web 启用计划应标记 running：${JSON.stringify(webItem)}`)
+  expect(webItem.failed === false && webItem.missed === true && webItem.missedCount >= 2 && webItem.missedCount <= 5 && typeof webItem.missedSince === 'string', `[hidden-alerts] 已错过推算异常：${JSON.stringify({ missed: webItem.missed, count: webItem.missedCount, since: webItem.missedSince })}`)
+  expect(webItem.cron === '* * * * *' && typeof webItem.nextRunAt === 'string' && webItem.suiteId === suiteWeb.id && webItem.suiteName === suiteWeb.name, `[hidden-alerts] cron/nextRunAt/suite 映射异常：${JSON.stringify(webItem)}`)
+  expect(!alerts.items.some((item) => [planApiOdd, planAppAutoPaused, planWebManualPaused, planWebOff].includes(item.planId)), '[hidden-alerts] 可见模块计划、已手动暂停或已关闭计划不应出现')
+  expect(alerts.modules.length === 1 && alerts.modules[0].moduleId === 'web' && alerts.modules[0].runningCount >= 1 && alerts.modules[0].missedPlanCount >= 1, `[hidden-alerts] web 模块汇总异常：${JSON.stringify(alerts.modules)}`)
+  expect(alerts.totals.running >= 1 && alerts.totals.missedRuns >= 2, `[hidden-alerts] totals 异常：${JSON.stringify(alerts.totals)}`)
+
+  // 2) 全部隐藏 + 压测计划：校验 perf 映射、自动暂停失败提醒、enabled+paused 不一致
+  const perfScenario = await api('/tp/api/perf/scenarios', { method: 'POST', body: JSON.stringify({ name: '隐藏提醒压测场景', url: 'http://127.0.0.1:1/hidden-alert', vus: 1, durationSec: 1 }) })
+  expect(perfScenario.status === 201, `[hidden-alerts] 创建压测场景失败：${JSON.stringify(perfScenario.body)}`)
+  const perfPlan = await api('/tp/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: '隐藏模块压测计划', scenarioId: perfScenario.body.item.id, cron: '0 9 * * 1-5', enabled: false }) })
+  expect(perfPlan.status === 201, `[hidden-alerts] 创建压测计划失败：${JSON.stringify(perfPlan.body)}`)
+  const perfPlanId = perfPlan.body.item.id
+  tables.get('perfplans').set(perfPlanId, { ...tables.get('perfplans').get(perfPlanId), enabled: true, paused: false, lastError: '上次压测运行失败：HTTP 500', lastRunAt: isoAgo(2 * 60_000), updatedAt: isoAgo(2 * 60_000) })
+  const hideAll = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { api: false, web: false, app: false, perf: false } }) })
+  expect(hideAll.status === 200, `[hidden-alerts] 隐藏全部模块失败：${JSON.stringify(hideAll.body)}`)
+  const ovAll = await api('/tp/api/overview')
+  alerts = ovAll.body.hiddenPlanAlerts
+  expect(JSON.stringify(alerts.hiddenModules) === JSON.stringify(['api', 'web', 'app', 'perf']), `[hidden-alerts] 全部隐藏时 hiddenModules 异常：${JSON.stringify(alerts.hiddenModules)}`)
+  const apiItem = alerts.items.find((item) => item.planId === planApiOdd)
+  expect(apiItem && apiItem.moduleId === 'api' && apiItem.running === true && apiItem.inconsistent === true && apiItem.failed === false, `[hidden-alerts] enabled+paused 歧义计划应按 running+inconsistent 处理：${JSON.stringify(apiItem)}`)
+  const appItem = alerts.items.find((item) => item.planId === planAppAutoPaused)
+  expect(appItem && appItem.moduleId === 'app' && appItem.running === false && appItem.autoPaused === true && appItem.failed === true && appItem.lastError === 'L2 授权凭证已失效，请重新签发', `[hidden-alerts] 自动暂停计划应 autoPaused+failed 且不算 running：${JSON.stringify(appItem)}`)
+  expect(!alerts.items.some((item) => [planWebManualPaused, planWebOff].includes(item.planId)), '[hidden-alerts] 已手动暂停/已关闭计划不应出现')
+  const perfItem = alerts.items.find((item) => item.planId === perfPlanId)
+  expect(perfItem && perfItem.moduleId === 'perf' && perfItem.planType === 'perfplan' && perfItem.running === true && perfItem.failed === true && perfItem.missed === false && perfItem.lastError === '上次压测运行失败：HTTP 500' && perfItem.scenarioId === perfScenario.body.item.id && perfItem.scenarioName === '隐藏提醒压测场景' && perfItem.suiteId === null, `[hidden-alerts] perf 计划映射/失败提醒异常：${JSON.stringify(perfItem)}`)
+  expect(alerts.totals.failed >= 2 && alerts.totals.autoPaused >= 1 && alerts.totals.running >= 3, `[hidden-alerts] 全部隐藏 totals 异常：${JSON.stringify(alerts.totals)}`)
+  expect(alerts.modules.map((m) => m.moduleId).join(',') === 'api,web,app,perf', `[hidden-alerts] 模块汇总顺序异常：${JSON.stringify(alerts.modules.map((m) => m.moduleId))}`)
+
+  // 3) PATCH 暂停真实生效：普通 plan / perfplan（保留 lastError 并标记 paused）
+  const pausePlan = await api(`/tp/api/plans/${planWebRun}`, { method: 'PATCH', body: JSON.stringify({ enabled: false, paused: true }) })
+  expect(pausePlan.status === 200 && pausePlan.body.item.enabled === false && pausePlan.body.item.paused === true, `[hidden-alerts] PATCH plan 暂停 ${planWebRun} 失败：${JSON.stringify(pausePlan.body).slice(0, 300)}`)
+  const pausePerf = await api(`/tp/api/perf/plans/${perfPlanId}`, { method: 'PATCH', body: JSON.stringify({ enabled: false, paused: true }) })
+  expect(pausePerf.status === 200 && pausePerf.body.item.enabled === false && pausePerf.body.item.paused === true && pausePerf.body.item.lastError === '上次压测运行失败：HTTP 500', `[hidden-alerts] PATCH perfplan 暂停失败或 lastError 丢失：${JSON.stringify(pausePerf.body).slice(0, 300)}`)
+  const ovPaused = await api('/tp/api/overview')
+  alerts = ovPaused.body.hiddenPlanAlerts
+  const pausedPerfItem = alerts.items.find((item) => item.planId === perfPlanId)
+  expect(pausedPerfItem && pausedPerfItem.running === false && pausedPerfItem.autoPaused === true && pausedPerfItem.failed === true, `[hidden-alerts] perf 暂停后应移出后台运行但保留失败提醒：${JSON.stringify(pausedPerfItem)}`)
+  expect(!alerts.items.some((item) => item.planId === planWebRun), '[hidden-alerts] 无 lastError 的普通计划暂停成功后应移出提醒')
+  expect(alerts.totals.running >= 2, `[hidden-alerts] 暂停后 running 计数应下降：${JSON.stringify(alerts.totals)}`)
+  console.log('- hidden-plans: overview.hiddenPlanAlerts / pause regression ok')
+
+  // 4) 恢复设置与清理
+  const restore = await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { api: null, web: null, app: null, perf: null } }) })
+  expect(restore.status === 200, `[hidden-alerts] 恢复模块显示失败：${JSON.stringify(restore.body)}`)
+  const ovRestored = await api('/tp/api/overview')
+  expect(JSON.stringify(ovRestored.body.hiddenPlanAlerts.hiddenModules) === '[]', `[hidden-alerts] 恢复后 hiddenModules 应为空：${JSON.stringify(ovRestored.body.hiddenPlanAlerts.hiddenModules)}`)
+  for (const [tableName, id] of [['plans', planWebRun], ['plans', planApiOdd], ['plans', planAppAutoPaused], ['plans', planWebManualPaused], ['plans', planWebOff], ['perfplans', perfPlanId], ['suites', suiteApi.id], ['suites', suiteWeb.id], ['suites', suiteApp.id], ['perfscenarios', perfScenario.body.item.id]]) {
+    try { tables.get(tableName)?.delete(id) } catch { /* ignore */ }
+  }
+  console.log('- hidden-plans: restore & cleanup ok')
 }
 
 server.close()

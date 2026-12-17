@@ -38,6 +38,7 @@ import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-sw
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
 import { toErrorMessage } from '../shared/utils.js'
+import type { ImportedWorkspace, PendingRestoreNotice } from './kit.js'
 
 interface ModuleLoader {
   load(mod: { id: string; factory: (req: (id: string) => unknown) => unknown }): void
@@ -156,6 +157,73 @@ window.__ModuleLoader__.load({
       } catch (error) {
         console.error('[dsh-testpilot] workspace registry unavailable:', error)
       }
+    }
+    /** 由「导入到新建空白工作区」产生、但 DSH workspaces 列表快照尚未同步到的新工作区（按 id 覆盖合并，直到 DSH 快照包含它）。 */
+    const locallyAddedWorkspaces = new Map<string, WorkspaceOption>()
+    /** 恢复成功提示的模块级暂存：跨工作区切换（页面按 workspaceId 重挂载）后由目标工作区消费一次。 */
+    let pendingRestoreNotice: PendingRestoreNotice | null = null
+    function queueRestoreNotice(notice: PendingRestoreNotice): void {
+      const workspaceId = String(notice?.workspaceId ?? '').trim()
+      if (!workspaceId) return
+      pendingRestoreNotice = {
+        workspaceId,
+        message: String(notice?.message ?? ''),
+        missingCredentials: Array.isArray(notice?.missingCredentials) ? notice.missingCredentials : [],
+        newWorkspace: Boolean(notice?.newWorkspace),
+      }
+    }
+    /** 仅当当前工作区与暂存提示绑定的 workspaceId 一致时才返回并清空，避免把上一个工作区的提示带到别处。 */
+    function consumeRestoreNotice(workspaceId: string): PendingRestoreNotice | null {
+      const pending = pendingRestoreNotice
+      if (!pending || pending.workspaceId !== String(workspaceId ?? '')) return null
+      pendingRestoreNotice = null
+      return pending
+    }
+    /**
+     * 「导入到新建空白工作区」后的前端闭环：
+     * 1) 立即把新工作区并入本地快照（DSH workspaces 列表订阅可能晚一拍，避免 activeId 被 reconcile 回退）；
+     * 2) 以最新登记清单为基线做 union 再 PUT workspace-registry（服务端已追加新 id，这里只做防御，避免陈旧快照覆盖）；
+     * 3) 切到新工作区并通知订阅者，触发页面按 workspaceId 重挂载（恢复提示由 pending notice 保留）。
+     */
+    async function activateImportedWorkspace(workspace: ImportedWorkspace): Promise<void> {
+      const workspaceId = String(workspace?.workspaceId ?? '').trim()
+      if (!workspaceId) return
+      const option: WorkspaceOption = {
+        workspaceId,
+        title: String(workspace?.title || workspaceId),
+        path: workspace?.path,
+      }
+      locallyAddedWorkspaces.set(workspaceId, option)
+      if (!workspaceSnapshot.items.some((item) => item.workspaceId === workspaceId)) {
+        workspaceSnapshot = { ...workspaceSnapshot, items: [...workspaceSnapshot.items, option] }
+      }
+      // 登记清单以本地已知清单为基线；未知时先读服务端最新清单，避免用空/陈旧清单覆盖后端刚追加的 id。
+      let baseline: string[] = Array.isArray(workspaceSnapshot.registered) ? workspaceSnapshot.registered : []
+      if (workspaceSnapshot.registered === null) {
+        try {
+          const data = await call('/tp/api/workspace-registry')
+          baseline = data?.initialized && Array.isArray(data.workspaceIds) ? (data.workspaceIds as string[]) : []
+        } catch (error) {
+          console.warn('[dsh-testpilot] read workspace registry before activation failed:', error)
+          baseline = workspaceSnapshot.items.filter((item) => item.workspaceId !== workspaceId).map((item) => item.workspaceId)
+        }
+      }
+      const registered = Array.from(new Set([...baseline, workspaceId]))
+      workspaceSnapshot = { ...workspaceSnapshot, registered, activeId: workspaceId }
+      notifyWorkspaceListeners()
+      try {
+        await saveWorkspaceRegistry(registered)
+        // 极端情况下服务端回包未包含新 id：本地补登记，保证新工作区在下拉列表中可见。
+        if (!(workspaceSnapshot.registered ?? []).includes(workspaceId)) {
+          workspaceSnapshot = { ...workspaceSnapshot, registered: [...(workspaceSnapshot.registered ?? []), workspaceId] }
+        }
+        workspaceRegistryState = 'ready'
+      } catch (error) {
+        // 登记失败不阻断本次切换：本地快照仍可见；下次刷新是否可见取决于后端是否已落库。
+        console.warn('[dsh-testpilot] register imported workspace failed:', error)
+      }
+      workspaceSnapshot = { ...workspaceSnapshot, activeId: workspaceId }
+      notifyWorkspaceListeners()
     }
     function useHostWorkspaces(): {
       items: WorkspaceOption[]
@@ -353,6 +421,126 @@ window.__ModuleLoader__.load({
       return options?.withTime && !dateOnly ? `${text} ${pad2(date.getHours())}:${pad2(date.getMinutes())}` : text
     }
     const nowText = (iso: string | undefined): string => formatDate(iso, { withTime: true })
+
+    /* ---------- 宿主冲突告警（/tp/api/health 顶层 hostConflict） ---------- */
+    interface HostConflictInfo {
+      pid?: number | string
+      startedAt?: string
+      workerId?: string
+    }
+    const HOST_CONFLICT_DISMISS_KEY = 'dsh-testpilot:host-conflict-dismissed'
+    function readHostConflictDismissed(): string | null {
+      try {
+        if (typeof window === 'undefined') return null
+        const storage = (window as unknown as { sessionStorage?: Storage }).sessionStorage
+        return storage ? storage.getItem(HOST_CONFLICT_DISMISS_KEY) : null
+      } catch {
+        return null
+      }
+    }
+    function writeHostConflictDismissed(key: string): void {
+      try {
+        if (typeof window === 'undefined') return
+        const storage = (window as unknown as { sessionStorage?: Storage }).sessionStorage
+        if (storage) storage.setItem(HOST_CONFLICT_DISMISS_KEY, key)
+      } catch {
+        // sessionStorage 不可用（隐私模式/嵌入 iframe）时退化为仅本次渲染内关闭
+      }
+    }
+    function hostConflictKey(conflict: HostConflictInfo): string {
+      return `${conflict.pid ?? 'unknown'}:${conflict.startedAt ?? ''}`
+    }
+    /**
+     * 顶栏下方的宿主冲突告警条。
+     *
+     * 背景：同一台机器同时运行两个 TestPilot 插件宿主时，两边都会写本地数据；当前进程内存中的
+     * 工作区/列表快照可能滞后于另一进程刚写入的内容（表现为刷新后列表/记录缺失或回退）。
+     * 交互：读取 /tp/api/health 顶层 hostConflict（{ pid, startedAt }）；无冲突或请求失败时静默不渲染；
+     * 关闭状态按「pid + startedAt」记录在 sessionStorage——同一冲突本轮会话内不再重复打扰（刷新也不复现），
+     * 但另一宿主（新的 pid/启动时间）或新会话会再次出现，避免被永久屏蔽。
+     */
+    function HostConflictBanner(): JSX.Element | null {
+      const [conflict, setConflict] = useState<HostConflictInfo | null>(null)
+      const [dismissedKey, setDismissedKey] = useState<string | null>(() => readHostConflictDismissed())
+      useEffect(() => {
+        let alive = true
+        const check = (): void => {
+          Promise.resolve()
+            .then(() => fetchRaw('/tp/api/health'))
+            .then((response) => (response.ok ? response.json() : null))
+            .then((data: { hostConflict?: HostConflictInfo | null } | null) => {
+              if (!alive) return
+              const next = data && data.hostConflict && typeof data.hostConflict === 'object' ? data.hostConflict : null
+              setConflict(next)
+            })
+            .catch(() => {
+              // 健康检查失败（宿主离线/令牌失效）时静默：不把网络错误误报成冲突
+              if (alive) setConflict(null)
+            })
+        }
+        const checkWhenVisible = (): void => {
+          if (typeof document === 'undefined' || document.visibilityState === 'visible') check()
+        }
+        check()
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', checkWhenVisible)
+        const timer = typeof window !== 'undefined' && typeof window.setInterval === 'function' ? window.setInterval(checkWhenVisible, 30000) : null
+        return () => {
+          alive = false
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', checkWhenVisible)
+          if (timer !== null) window.clearInterval(timer)
+        }
+      }, [])
+      if (!conflict) return null
+      const key = hostConflictKey(conflict)
+      if (dismissedKey === key) return null
+      const pidText = conflict.pid === undefined || conflict.pid === null || conflict.pid === '' ? '未知' : String(conflict.pid)
+      const startedText = conflict.startedAt ? formatDate(conflict.startedAt, { withTime: true }) : '未知'
+      return h(
+        'div',
+        {
+          className: 'tp-host-conflict',
+          role: 'alert',
+          'data-testid': 'host-conflict-banner',
+          'data-host-conflict-pid': pidText,
+        },
+        h(
+          'svg',
+          { className: 'tp-host-conflict-icon', width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
+          h('path', { d: 'M10 3.2 17.4 16H2.6L10 3.2z', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round' }),
+          h('path', { d: 'M10 8v3.6', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+          h('circle', { cx: 10, cy: 13.6, r: 0.95, fill: 'currentColor' }),
+        ),
+        h(
+          'div',
+          { className: 'tp-host-conflict-main' },
+          h('div', { className: 'tp-host-conflict-title' }, '检测到另一个 TestPilot 宿主正在运行'),
+          h(
+            'div',
+            { className: 'tp-host-conflict-detail' },
+            '冲突进程 PID ',
+            h('strong', null, pidText),
+            '，启动于 ',
+            h('strong', null, startedText),
+            '。两个宿主同时写入会让当前页面看到的内存列表/工作区快照滞后（刚保存的数据可能不显示或回退）；请只保留一个 TestPilot 宿主，关闭多余宿主后刷新页面。',
+          ),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-host-conflict-close',
+            title: '关闭提示（同一冲突本轮会话内不再显示；新的宿主冲突会再次提醒）',
+            'aria-label': '关闭宿主冲突提示',
+            'data-testid': 'host-conflict-dismiss',
+            onClick: () => {
+              writeHostConflictDismissed(key)
+              setDismissedKey(key)
+            },
+          },
+          '×',
+        ),
+      )
+    }
 
     function Badge({ status }: { status: string }): JSX.Element {
       const meta = statusMeta(status)
@@ -767,6 +955,9 @@ window.__ModuleLoader__.load({
       usePageAction,
       requestPageAction,
       navigateWorkbench,
+      activateImportedWorkspace,
+      queueRestoreNotice,
+      consumeRestoreNotice,
       startTestModeAiTask,
       confirmDialog,
       downloadFile,
@@ -1276,8 +1467,12 @@ window.__ModuleLoader__.load({
 
       const toggleModule = (moduleId: string): void => {
         if (moduleId === 'testsuite') return
+        const mod = MODULES.find((item) => item.id === moduleId)
         const hostKey = moduleHostKey(moduleId)
-        void saveSettings({ modules: { [hostKey]: settings.modules[hostKey] !== true } })
+        const nextOn = settings.modules[hostKey] !== true
+        const submenusPatch: Record<string, boolean> = {}
+        for (const page of mod?.groups.flatMap((group) => group.items) ?? []) submenusPatch[submenuKey(moduleId, page.id)] = nextOn
+        void saveSettings({ modules: { [hostKey]: nextOn }, submenus: submenusPatch })
       }
 
       const toggleSubmenu = (moduleId: string, pageId: string): void => {
@@ -1355,7 +1550,7 @@ window.__ModuleLoader__.load({
       const contentRef = React.useRef<HTMLElement | null>(null)
       useEffect(() => {
         if (contentRef.current) contentRef.current.scrollTop = 0
-      }, [effectiveModuleId, currentPage.id])
+      }, [effectiveModuleId, currentPage?.id])
       useEffect(() => {
         const node = contentRef.current
         if (!node) return
@@ -1637,6 +1832,8 @@ window.__ModuleLoader__.load({
             h(WorkspaceSwitcher, { workspaces: hostWorkspaces, compact: compactNav || tightTop }),
           ),
         ),
+        // 宿主冲突告警：紧贴顶栏下方、不随页面切换卸载；无冲突或 health 失败时渲染为 null。
+        h(HostConflictBanner),
         h(
           'div',
           { className: 'tp-module-body' },
@@ -2063,7 +2260,17 @@ window.__ModuleLoader__.load({
                     title: String(row.title || row.name || row.path || row.workspaceId || '未命名工作区'),
                     path: typeof row.path === 'string' ? row.path : undefined,
                   })).filter((row: WorkspaceOption) => row.workspaceId.length > 0)
-                  workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, items })
+                  // 合并本地 overlay：DSH workspaces 列表快照可能晚于恢复响应，未同步前不得丢掉刚导入的新工作区。
+                  const rawIds = new Set(items.map((item) => item.workspaceId))
+                  const withLocal: WorkspaceOption[] = items.slice()
+                  for (const [id, option] of locallyAddedWorkspaces) {
+                    if (rawIds.has(id)) {
+                      locallyAddedWorkspaces.delete(id)
+                      continue
+                    }
+                    withLocal.push(option)
+                  }
+                  workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, items: withLocal })
                   notifyWorkspaceListeners()
                   void seedWorkspaceRegistryIfNeeded()
                 } catch {

@@ -422,6 +422,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       if (method === 'PATCH') {
         const input = perfPlanPatch.safeParse(await readJson(req))
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        // 隐藏模块前暂停计划：`enabled:false + paused:true`，暂停后保留 lastError 供概览失败提醒。
+        const pauseRequested = input.data.paused === true
         if (input.data.enabled === true && isAiOrCliRequest(req)) {
           throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用压测定时计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
         }
@@ -441,7 +443,9 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.scenarioId !== undefined ? { scenarioId: input.data.scenarioId } : {}),
           ...(input.data.cron !== undefined ? { cron: input.data.cron } : {}),
           ...(input.data.enabled !== undefined ? { enabled: input.data.enabled } : {}),
+          ...(input.data.paused !== undefined ? { paused: input.data.paused } : {}),
           ...(input.data.authCredentialId !== undefined ? { authCredentialId: input.data.authCredentialId } : {}),
+          ...(pauseRequested ? { paused: true } : {}),
           meta: { ...existing.meta, updatedAt: nowIso() },
         }
         if (updated.enabled) {
@@ -465,8 +469,9 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           updated.paused = false
           updated.lastError = null
         } else {
-          updated.paused = false
-          if (input.data.enabled === false) updated.lastError = null
+          // 人工「隐藏模块前暂停」：保留 paused 标记与最近失败原因，避免隐藏后的失败提醒被清空。
+          if (!pauseRequested) updated.paused = false
+          if (input.data.enabled === false && !pauseRequested) updated.lastError = null
         }
         await table.put(planId, updated)
         if (updated.enabled) {

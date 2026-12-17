@@ -2,7 +2,7 @@
  * 知识数据、设置、源码与经验沉淀视图。
  */
 import type React from 'react'
-import type { ClientKit } from '../../kit.js'
+import type { ClientKit, MissingCredentialItem } from '../../kit.js'
 import type { DocItem, GitCommitItem, ExperienceItem } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
@@ -11,8 +11,14 @@ export function createDataSection(kit: ClientKit) {
     React,
     h,
     useState,
+    useEffect,
     call,
     useLoad,
+    useActiveWorkspaceId,
+    activateImportedWorkspace,
+    queueRestoreNotice,
+    consumeRestoreNotice,
+    navigateWorkbench,
     confirmDialog,
     downloadFile,
     nowText,
@@ -94,7 +100,15 @@ export function createDataSection(kit: ClientKit) {
     const [restoreText, setRestoreText] = useState('')
     const [confirmText, setConfirmText] = useState('')
     const [restoreMode, setRestoreMode] = useState<'overwrite' | 'new_workspace'>('overwrite')
-    const [missingCredentials, setMissingCredentials] = useState<Array<{ kind: 'environment' | 'db'; id: string; name: string }>>([])
+    const [missingCredentials, setMissingCredentials] = useState<MissingCredentialItem[]>([])
+    // 当前激活工作区：new_workspace 恢复会切到新工作区并让本页按 workspaceId 重挂载，下面据此消费一次暂存提示。
+    const currentWorkspaceId = useActiveWorkspaceId()
+    useEffect(() => {
+      const pending = consumeRestoreNotice(currentWorkspaceId)
+      if (!pending) return
+      setMessage(pending.message)
+      setMissingCredentials(pending.missingCredentials)
+    }, [currentWorkspaceId])
     const tables = backup.data?.tables ?? {}
     const names = Object.keys(tables).sort()
     const total = names.reduce((sum, name) => sum + Object.keys(tables[name] ?? {}).length, 0)
@@ -147,14 +161,32 @@ export function createDataSection(kit: ClientKit) {
           snapshotName?: string
           plansPaused?: boolean
           missingCredentials?: Array<{ kind: 'environment' | 'db'; id: string; name: string }>
+          /** mode='new_workspace' 时后端真实创建的新工作区；overwrite 不带此字段。 */
+          newWorkspace?: { workspaceId?: string; title?: string; path?: string } | null
         }
         const restoredEntries = Object.entries((data?.counts ?? {}) as Record<string, number>)
         const rowCount = restoredEntries.reduce((sum, [, value]) => sum + (Number(value) || 0), 0)
         const snapshotTip = data?.snapshotName ? `（已自动生成恢复前快照 ${String(data.snapshotName)}）` : ''
         const pausedTip = data?.plansPaused ? '；所有定时计划已暂停，计划授权凭证已作废' : ''
         const modeTip = restoreMode === 'new_workspace' ? '；安全配置已重置为最严默认值' : ''
-        setMessage(`已恢复备份：${restoredEntries.length} 张表、${rowCount} 条记录${snapshotTip}${pausedTip}${modeTip}`)
-        setMissingCredentials(Array.isArray(data?.missingCredentials) ? data.missingCredentials : [])
+        // missingCredentials 里的 id 是「恢复后工作区」里的新 ID：只有切到新工作区，下面的直达链接才可达。
+        const missingList: MissingCredentialItem[] = (Array.isArray(data?.missingCredentials) ? data.missingCredentials : [])
+          .map((item) => ({ kind: item.kind, id: String(item.id ?? ''), name: String(item.name || item.id || '') }))
+          .filter((item) => item.id.length > 0)
+        const newWorkspaceId = String(data?.newWorkspace?.workspaceId ?? '').trim()
+        const newWorkspaceTitle = String(data?.newWorkspace?.title || newWorkspaceId)
+        const switched = Boolean(newWorkspaceId && newWorkspaceId !== currentWorkspaceId)
+        const switchTip = switched ? `；已自动切换到新工作区「${newWorkspaceTitle}」` : ''
+        const restoredMessage = `已恢复备份：${restoredEntries.length} 张表、${rowCount} 条记录${snapshotTip}${pausedTip}${modeTip}${switchTip}`
+        if (switched) {
+          // 切工作区会让本页（SettingsDataPage）按 workspaceId 重挂载：先把成功提示 + 缺失凭据清单暂存为按新工作区绑定的 pending notice，
+          // 由重挂载后的 SettingsDataPage 消费一次；否则这次的新 ID 凭据清单会随旧实例一起丢失。
+          queueRestoreNotice({ workspaceId: newWorkspaceId, message: restoredMessage, missingCredentials: missingList, newWorkspace: true })
+          await activateImportedWorkspace({ workspaceId: newWorkspaceId, title: newWorkspaceTitle, path: data?.newWorkspace?.path })
+        } else {
+          setMessage(restoredMessage)
+          setMissingCredentials(missingList)
+        }
         setRestoreText('')
         setConfirmText('')
         backup.reload()
@@ -230,7 +262,7 @@ export function createDataSection(kit: ClientKit) {
               label: '恢复方式',
               hint:
                 restoreMode === 'new_workspace'
-                  ? '请先新建并切换到空白工作区再导入：恢复后当前工作区安全配置重置为最严默认值，历史审计日志保留并合并。'
+                  ? '导入到新建空白工作区：后端会真实创建一个新的空白工作区并写入备份，完成后自动切换到新工作区（保留本页提示与待补填凭据清单）；安全配置重置为最严默认值。'
                   : '覆盖当前工作区业务数据：当前安全配置（白名单/脱敏/AI 外发开关）保留，历史审计日志保留并合并。',
             },
             h(
@@ -265,7 +297,7 @@ export function createDataSection(kit: ClientKit) {
           missingCredentials.length > 0
             ? h(
                 'div',
-                { className: 'tp-summary tp-summary-warn', role: 'status' },
+                { className: 'tp-summary tp-summary-warn', role: 'status', 'data-testid': 'tp-missing-credentials' },
                 h(
                   'div',
                   { className: 'tp-summary-head' },
@@ -276,25 +308,57 @@ export function createDataSection(kit: ClientKit) {
                     h(
                       'span',
                       { className: 'tp-summary-sub' },
-                      '备份不包含密钥，以下环境或数据库连接的密钥字段已清空；补填后相关节点流与计划才能正常调用。',
+                      '备份不包含密钥，以下环境或数据库连接的密钥字段已清空；逐条点击右侧按钮可直达对应配置页补填，补填后相关节点流与计划才能正常调用。',
                     ),
                   ),
                 ),
                 h(
                   'ul',
-                  { className: 'tp-summary-notes' },
-                  missingCredentials.map((item) =>
-                    h(
+                  { className: 'tp-cred-list' },
+                  missingCredentials.map((item) => {
+                    const isEnv = item.kind === 'environment'
+                    const moduleId = isEnv ? 'api' : 'db'
+                    const pageId = isEnv ? 'environments' : 'connections'
+                    const actionLabel = isEnv ? '去修复' : '去配置'
+                    const kindLabel = isEnv ? '环境' : '数据库'
+                    const displayName = item.name || item.id
+                    return h(
                       'li',
-                      { key: `${item.kind}:${item.id}` },
-                      `${item.kind === 'environment' ? '环境' : '数据库'} · ${item.name}（${item.id}）`,
-                    ),
-                  ),
+                      {
+                        key: `${item.kind}:${item.id}`,
+                        className: 'tp-cred-item',
+                        'data-credential-kind': item.kind,
+                        'data-credential-id': item.id,
+                      },
+                      h(
+                        'div',
+                        { className: 'tp-cred-main' },
+                        h('span', { className: 'tp-cred-kind' }, kindLabel),
+                        h('span', { className: 'tp-cred-name', title: displayName }, displayName),
+                        h('span', { className: 'tp-cred-id tp-mono' }, `（${item.id}）`),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm tp-btn-primary tp-cred-action',
+                          'data-testid': `tp-credential-fix-${item.kind}-${item.id}`,
+                          title: isEnv
+                            ? `前往「接口自动化 → 环境」修复 ${displayName} 的凭据`
+                            : `前往「数据库配置 → 连接」修复 ${displayName} 的凭据`,
+                          'aria-label': `${actionLabel}：${kindLabel} ${displayName}（${item.id}）`,
+                          onClick: () => navigateWorkbench(moduleId, pageId),
+                        },
+                        actionLabel,
+                      ),
+                    )
+                  }),
                 ),
                 h(QuickLinks, {
+                  hint: '批量入口：',
                   links: [
-                    { label: '去接口测试环境补填', moduleId: 'api', pageId: 'environments' },
-                    { label: '去数据库连接补填', moduleId: 'db', pageId: 'connections' },
+                    { label: '接口测试环境列表', moduleId: 'api', pageId: 'environments' },
+                    { label: '数据库连接列表', moduleId: 'db', pageId: 'connections' },
                   ],
                 }),
               )

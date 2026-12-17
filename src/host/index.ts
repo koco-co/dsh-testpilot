@@ -97,6 +97,7 @@ import {
   getActiveUiNonce,
   isAiOrCliRequest,
   isLoopback,
+  migrateLegacyScopedSettingKeys,
   nowIso,
   repoDir,
   send,
@@ -175,6 +176,10 @@ export function apply(ctx: {
   workspaceRegistry?: {
     get?(id: string): { id: string; title: string; path: string } | undefined | Promise<{ id: string; title: string; path: string } | undefined>
     resolveByPath(path: string): Promise<{ id: string; title: string } | undefined>
+    create?(
+      path: string,
+      title?: string,
+    ): Promise<{ id?: string; title?: string; path?: string; name?: string } | undefined> | { id?: string; title?: string; path?: string; name?: string } | undefined
   }
   effect(fn: () => void | (() => void)): void
 }): void {
@@ -584,6 +589,7 @@ export function apply(ctx: {
     try {
       domain = await ctx.storageDomain.open(domainSpec)
       await ensureDefaultProject(domain)
+      await migrateLegacyScopedSettingKeys(domain)
       await migrateRenamedData(domain, ctx.credentials)
       await startScheduler()
       void cleanupStaleWebJobs().catch(() => { /* 启动阶段清理残留作业失败不影响服务可用 */ })
@@ -1432,7 +1438,8 @@ export function apply(ctx: {
         createDbAssertRunner,
         executeScenarioAndRecord,
         runInterfaceAttempt,
-        writeAudit: (action: string, target: string, detail = '') => writeAudit(action, target, detail, activeProjectId),
+        writeAudit: (action: string, target: string, detail = '', workspaceId?: string) =>
+          writeAudit(action, target, detail, workspaceId ?? activeProjectId),
         applyEnvironmentVariables,
         collectUnresolvedPlaceholders,
         validatePerfHeaders,
@@ -1520,3 +1527,4 @@ export function apply(ctx: {
 
 export { isResolvedIpAllowed } from "../shared/target-url.js"
 export { parseAndroidUiHierarchyXml } from "./android/ui-tree.js"
+export { migrateLegacyScopedSettingKeys } from "./core/http.js"

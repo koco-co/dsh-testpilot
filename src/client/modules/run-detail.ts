@@ -77,6 +77,8 @@ export function createRunDetailSection(kit: RunDetailKit) {
         DrawerSection,
         { title: 'AI 失败归因与自愈' },
         h('div', { className: 'tp-analysis-muted' }, runExt.selfHealVerified ? '该记录为 L2 确认生效后的「自愈验证」正式运行，已通过' : '通过的运行无需归因'),
+        healNotice ? h('div', { className: 'tp-success', style: { marginTop: 8 } }, healNotice) : null,
+        h(ErrorBanner, { error }),
       )
     }
 

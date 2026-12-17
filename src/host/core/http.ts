@@ -76,6 +76,13 @@ export const GLOBAL_SECURITY_LIMITS_KEY = 'global-security-limits'
 export const safeStorageKeyPart = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, '_')
 export const workspaceSecurityKey = (projectId: string): string => `security-${safeStorageKeyPart(projectId)}`
 export const appProfileKeyPrefix = (projectId: string): string => `app_profile-${safeStorageKeyPart(projectId)}-`
+/** 历史版本使用 `:` 分隔的 settings 键；仅用于兼容读取/迁移，新写入一律使用 `-` 键。 */
+export const legacyWorkspaceSecurityKey = (projectId: string): string => `security:${safeStorageKeyPart(projectId)}`
+export const legacyAppProfileKeyPrefix = (projectId: string): string => `app_profile:${safeStorageKeyPart(projectId)}:`
+export const workspaceSecurityKeyCandidates = (projectId: string): string[] =>
+  Array.from(new Set([workspaceSecurityKey(projectId), legacyWorkspaceSecurityKey(projectId)]))
+export const appProfileKeyPrefixes = (projectId: string): string[] =>
+  Array.from(new Set([appProfileKeyPrefix(projectId), legacyAppProfileKeyPrefix(projectId)]))
 
 /** 兼容读取 settings 表的 `{ key, value }` 包装行与历史未包装对象。 */
 export function unwrapSettingValue<T>(raw: unknown): T | undefined {
@@ -104,9 +111,51 @@ export async function getWorkspaceSecurityConfig(
   rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
   projectId: string,
 ): Promise<WorkspaceSecurityConfig> {
-  const saved = unwrapSettingValue<unknown>(await rawDomain.table<unknown>('settings').get(workspaceSecurityKey(projectId)))
-  const parsed = workspaceSecurityConfigSchema.safeParse(saved ?? {})
-  return parsed.success ? parsed.data : workspaceSecurityConfigSchema.parse({})
+  for (const key of workspaceSecurityKeyCandidates(projectId)) {
+    const saved = unwrapSettingValue<unknown>(await rawDomain.table<unknown>('settings').get(key))
+    if (saved === undefined) continue
+    const parsed = workspaceSecurityConfigSchema.safeParse(saved)
+    if (parsed.success) return parsed.data
+  }
+  return workspaceSecurityConfigSchema.parse({})
+}
+
+/**
+ * 启动时将历史 `security:<id>` / `app_profile:<id>:<profileId>` settings 键迁移为新 `-` 键。
+ * 新键已存在时以新键为准并清理旧键；迁移只改 settings 表，不触碰业务记录。
+ */
+export async function migrateLegacyScopedSettingKeys(rawDomain: {
+  table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void>; delete?: (k: string) => Promise<void>; entries: () => AsyncIterable<[string, T]> | Iterable<[string, T]> }
+}): Promise<number> {
+  const settings = rawDomain.table<unknown>('settings')
+  const keys: string[] = []
+  for await (const [key] of settings.entries()) keys.push(key)
+  let migrated = 0
+  for (const key of keys) {
+    let nextKey: string | null = null
+    if (key.startsWith('security:')) {
+      const projectId = key.slice('security:'.length)
+      if (projectId) nextKey = workspaceSecurityKey(projectId)
+    } else if (key.startsWith('app_profile:')) {
+      const rest = key.slice('app_profile:'.length)
+      const separator = rest.lastIndexOf(':')
+      if (separator > 0) {
+        const projectId = rest.slice(0, separator)
+        const profileId = rest.slice(separator + 1)
+        if (profileId) nextKey = `${appProfileKeyPrefix(projectId)}${profileId}`
+      }
+    }
+    if (!nextKey || nextKey === key) continue
+    const oldRow = await settings.get(key)
+    if (oldRow === undefined) continue
+    if ((await settings.get(nextKey)) === undefined) {
+      const value = unwrapSettingValue<unknown>(oldRow)
+      await settings.put(nextKey, { key: nextKey, value: value === undefined ? oldRow : value })
+    }
+    await settings.delete?.(key)
+    migrated += 1
+  }
+  return migrated
 }
 
 export async function saveWorkspaceSecurityConfig(

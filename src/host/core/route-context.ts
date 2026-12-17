@@ -77,6 +77,10 @@ export interface HostAppContext {
   workspaceRegistry?: {
     list?: () => Promise<Array<{ id?: string; path?: string; name?: string; title?: string }>>
     get?: (id: string) => Promise<{ id?: string; path?: string; name?: string; title?: string } | undefined> | { id?: string; path?: string; name?: string; title?: string } | undefined
+    create?: (
+      path: string,
+      title?: string,
+    ) => Promise<{ id?: string; path?: string; name?: string; title?: string } | undefined> | { id?: string; path?: string; name?: string; title?: string } | undefined
   }
 }
 
@@ -172,7 +176,7 @@ export interface RouteContext {
       timeoutMs?: number
       dataRow?: { name: string; index: number } | null
     }) => Promise<{ run: Run; outcome: Awaited<ReturnType<typeof executeApi>> }>
-    writeAudit: (action: string, target: string, detail?: string) => Promise<void>
+    writeAudit: (action: string, target: string, detail?: string, workspaceId?: string) => Promise<void>
     applyEnvironmentVariables: (template: string, variables: Record<string, string>) => string
     collectUnresolvedPlaceholders: (texts: string[]) => string[]
     validatePerfHeaders: (headers: Record<string, string>, options?: { requirePlaceholderForSensitive?: boolean }) => void
@@ -233,4 +237,3 @@ export interface RouteContext {
     ) => Promise<{ pending: { rules: number; points: number; clarifications: number }; total: number }>
   }
 }
-
