@@ -562,10 +562,15 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- 项目设置与数据（v1.3）：备份 / 恢复（#153 原子化、Zod 校验、恢复前快照） ---------------- */
 
-  const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings'])
+  // smoke 为全局未分工作区表，绝不能被某工作区恢复时清空或覆盖。
+  const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings', 'smoke'])
   const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits'])
   const isExcludedSecuritySettingKey = (key: string): boolean =>
-    key.startsWith('security:') || key.startsWith('cred:') || key.startsWith('app_profile:') || PROTECTED_SETTING_KEYS.has(key)
+    key.startsWith('security:') ||
+    key.startsWith('cred:') ||
+    key.startsWith('cred-') || // 硬凭证记录（cred-<id>）：ID 等同短期授权，绝不随备份导出/恢复
+    key.startsWith('app_profile:') ||
+    PROTECTED_SETTING_KEYS.has(key)
   const computeBackupChecksum = (tables: Record<string, Record<string, unknown>>): string => {
     const sorted: Record<string, Record<string, unknown>> = {}
     for (const name of Object.keys(tables).sort()) {
@@ -679,13 +684,46 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       }
       const actualChecksum = computeBackupChecksum(fullInputTables)
       if (actualChecksum !== backup.checksum) {
-        throw new HttpError(422, '备份校验和（checksum）不匹配，文件可能已损坏或被篡改')
+        // 兼容旧版本自动快照：旧快照的 checksum 仅按其内 43 张工作区表计算（缺全局表）。
+        // 保留该历史格式的校验回退；手动备份始终包含全部表，两种算法结果一致。
+        const providedChecksum = computeBackupChecksum(
+          Object.fromEntries(Object.keys(normalizedTables).map((name) => [name, normalizedTables[name] ?? {}])),
+        )
+        if (providedChecksum !== backup.checksum) {
+          throw new HttpError(422, '备份校验和（checksum）不匹配，文件可能已损坏或被篡改')
+        }
       }
     }
 
     // 2. 确定恢复范围：默认仅恢复当前工作区实体表，全局表需显式 restoreGlobal === true
     const restoreGlobal = body.restoreGlobal === true
     const targetTableNames = Object.keys(domainSpec.tables).filter((name) => restoreGlobal || !GLOBAL_BACKUP_TABLES.has(name))
+
+    // 2.5 跨工作区编号冲突预检：实体主键在存储层全局共享，直接导入会把源工作区同编号记录改写归属。
+    // 为避免静默覆盖其它工作区数据，恢复前发现任何归属不同的同键记录即整体拒绝、不写入任何数据。
+    if (!restoreGlobal) {
+      const crossWorkspaceConflicts: string[] = []
+      for (const name of targetTableNames) {
+        const rawTable = domain.table<Record<string, unknown>>(name)
+        for (const key of Object.keys(normalizedTables[name] ?? {})) {
+          const existing = await rawTable.get(key)
+          if (!existing || typeof existing !== 'object' || Array.isArray(existing)) continue
+          const rawPid = (existing as { projectId?: unknown }).projectId
+          const existingPid = typeof rawPid === 'string' && rawPid.trim() ? rawPid.trim() : DEFAULT_PROJECT_ID
+          if (existingPid !== activeProjectId) {
+            crossWorkspaceConflicts.push(`${name}/${key}`)
+            if (crossWorkspaceConflicts.length >= 3) break
+          }
+        }
+        if (crossWorkspaceConflicts.length >= 3) break
+      }
+      if (crossWorkspaceConflicts.length > 0) {
+        throw new HttpError(
+          409,
+          `恢复中止：备份中的编号与其它工作区已有记录冲突（${crossWorkspaceConflicts.join('、')} 等）。为避免覆盖其它工作区数据，本次未写入任何记录；请使用空白实例导入，或改选「覆盖当前工作区」恢复本工作区自己的备份。`,
+        )
+      }
+    }
 
     // 3. 恢复前自动生成当前数据快照（内存 + 落盘）
     const snapshotTables: Record<string, Record<string, unknown>> = {}
@@ -699,13 +737,17 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const backupsDir = join(artifactsRoot(), 'backups')
     const snapshotPath = join(backupsDir, snapshotName)
     await mkdir(backupsDir, { recursive: true, mode: 0o700 })
+    // 快照与手动备份共用恢复入口：校验和必须覆盖 domainSpec 的全部表（全局表补空对象），
+    // 否则下载的快照会因缺少 projects/settings 而在恢复时被误判为「校验和不匹配」。
+    const snapshotChecksumTables: Record<string, Record<string, unknown>> = {}
+    for (const name of Object.keys(domainSpec.tables)) snapshotChecksumTables[name] = snapshotTables[name] ?? {}
     await writeFile(
       snapshotPath,
       JSON.stringify({
         formatVersion: 1,
         exportedAt: nowIso(),
         workspaceId: activeProjectId,
-        checksum: computeBackupChecksum(snapshotTables),
+        checksum: computeBackupChecksum(snapshotChecksumTables),
         tables: snapshotTables,
       }, null, 2),
       { encoding: 'utf8', mode: 0o600 },
@@ -763,6 +805,17 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       }
       await writeAudit('backup.restore_failed', activeProjectId, `恢复失败已回滚，耗时=${Date.now() - startedAtMs}ms，快照=${snapshotName}`).catch(() => undefined)
       throw error
+    }
+
+    // 4.1 所有计划一律暂停、清空 authCredentialId 之后，再作废当前工作区的全部计划授权凭证，
+    // 避免旧凭证被重新挂回已暂停计划直接启用；凭证本身也不会进入备份。
+    for await (const [key, raw] of domain.table<Record<string, unknown>>('settings').entries()) {
+      if (!(key.startsWith('cred-') || key.startsWith('cred:'))) continue
+      const cred = unwrapSettingValue<{ id?: string; kind?: string; projectId?: string; revokedAt?: string | null }>(raw)
+      if (!cred || cred.kind !== 'l2_plan_auth') continue
+      if (cred.projectId && cred.projectId !== activeProjectId) continue
+      if (cred.revokedAt) continue
+      await domain.table<Record<string, unknown>>('settings').put(key, { key, value: { ...cred, revokedAt: nowIso() } })
     }
 
     const missingCredentials: Array<{ kind: 'environment' | 'db'; id: string; name: string }> = []

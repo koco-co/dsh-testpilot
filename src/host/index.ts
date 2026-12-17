@@ -452,13 +452,15 @@ export function apply(ctx: {
     }
   }
 
-  /** 写一条审计日志（只读展示用；写失败不影响主流程）。 */
-  const writeAudit = async (action: string, target: string, detail = ''): Promise<void> => {
+  /** 写一条审计日志（只读展示用；写失败不影响主流程）。workspaceId 必须归属当前请求工作区，避免审计串库。 */
+  const writeAudit = async (action: string, target: string, detail = '', workspaceId: string = DEFAULT_PROJECT_ID): Promise<void> => {
     if (!domain) return
     try {
       const at = nowIso()
       const id = `AUD-${Date.now()}-${randomBytes(3).toString('hex')}`
-      await domain.table<AuditLogRecord>('auditlogs').put(id, { id, at, actor: 'human', batchId: null, credentialId: null, action, target, detail })
+      await createScopedDomain(domain, workspaceId)
+        .table<AuditLogRecord>('auditlogs')
+        .put(id, { id, at, actor: 'human', batchId: null, credentialId: null, action, target, detail })
     } catch {
       // 审计是旁路，失败不阻断业务动作。
     }
@@ -1430,7 +1432,7 @@ export function apply(ctx: {
         createDbAssertRunner,
         executeScenarioAndRecord,
         runInterfaceAttempt,
-        writeAudit,
+        writeAudit: (action: string, target: string, detail = '') => writeAudit(action, target, detail, activeProjectId),
         applyEnvironmentVariables,
         collectUnresolvedPlaceholders,
         validatePerfHeaders,

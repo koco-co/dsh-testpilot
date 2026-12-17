@@ -35,7 +35,11 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
   const dbConnections = async (): Promise<DbConnection[]> => {
     const rows: DbConnection[] = []
     for await (const [, connection] of tableOf<DbConnection>('dbconnections').entries()) rows.push(connection)
-    return rows.sort((a, b) => a.id.localeCompare(b.id))
+    // 最近更新的连接优先：列表排序与全站一致，也让 SQL 工作台默认选中最近使用的连接。
+    return rows.sort((a, b) => {
+      const byUpdatedAt = String(b.meta?.updatedAt ?? '').localeCompare(String(a.meta?.updatedAt ?? ''))
+      return byUpdatedAt !== 0 ? byUpdatedAt : b.id.localeCompare(a.id)
+    })
   }
   const requireDbConnection = async (id: string): Promise<DbConnection> => {
     const connection = (await tableOf<DbConnection>('dbconnections').get(id)) ?? null

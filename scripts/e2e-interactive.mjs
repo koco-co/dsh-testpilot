@@ -135,45 +135,58 @@ execFileSync('sqlite3', [
   dbFile,
   'CREATE TABLE e2e_users (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO e2e_users VALUES (1, "Alice"), (2, "Bob");',
 ])
+// 用于验证 SQL 工作台在连接离线时的错误可见性与重试入口（文件在保存连接后删除）。
+const offlineDbFile = `/tmp/tp-e2e-sql-offline-${process.pid}.db`
+execFileSync('sqlite3', [offlineDbFile, 'CREATE TABLE e2e_offline (id INTEGER PRIMARY KEY);'])
 
-const created = { envId: '', ifaceId: '', dbId: '', scenarioId: '' }
+const created = { envId: '', ifaceId: '', dbId: '', scenarioId: '', offlineDbId: '' }
 const consoleErrors = []
+const expectedOfflineConsoleErrors = []
+// 仅 E2E 7「离线连接错误可见性」窗口允许浏览器为预期 422 打出的资源加载日志；
+// 其它任何时间、任何其它文案的 console error 仍全部计入零报错断言。
+let allowExpected422 = false
 const sseRequests = []
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width: 1600, height: 944 }, acceptDownloads: true })
 const page = await context.newPage()
 page.on('console', (msg) => {
-  if (msg.type() === 'error') consoleErrors.push(msg.text())
+  if (msg.type() !== 'error') return
+  const text = msg.text()
+  if (allowExpected422 && text.includes('the server responded with a status of 422')) {
+    expectedOfflineConsoleErrors.push(text)
+    return
+  }
+  consoleErrors.push(text)
 })
 page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`))
 page.on('request', (req) => {
   if (/\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url())) sseRequests.push(req.url())
 })
 
-async function openTestPilot() {
-  await page.goto(buildTarget(), { waitUntil: 'domcontentloaded' })
-  const topnav = page.locator('.tp-topnav')
+async function openTestPilot(targetPage = page) {
+  await targetPage.goto(buildTarget(), { waitUntil: 'domcontentloaded' })
+  const topnav = targetPage.locator('.tp-topnav')
   for (let attempt = 0; attempt < 6; attempt += 1) {
     if (await topnav.isVisible().catch(() => false)) return
-    const direct = page.locator('button').filter({ hasText: 'TestPilot' }).first()
+    const direct = targetPage.locator('button').filter({ hasText: 'TestPilot' }).first()
     if ((await direct.count()) > 0 && (await direct.isVisible().catch(() => false))) {
       await direct.click({ timeout: 5000 }).catch(() => {})
-      await page.waitForTimeout(1200)
+      await targetPage.waitForTimeout(1200)
       if (await topnav.isVisible().catch(() => false)) return
     }
-    const more = page.locator('button').filter({ hasText: /^更多/ }).first()
+    const more = targetPage.locator('button').filter({ hasText: /^更多/ }).first()
     if ((await more.count()) > 0 && (await more.isVisible().catch(() => false))) {
       await more.click().catch(() => {})
-      await page.waitForTimeout(600)
-      const item = page.getByText('TestPilot', { exact: true }).last()
+      await targetPage.waitForTimeout(600)
+      const item = targetPage.getByText('TestPilot', { exact: true }).last()
       if ((await item.count()) > 0) {
         await item.click({ timeout: 5000 }).catch(() => {})
-        await page.waitForTimeout(1400)
+        await targetPage.waitForTimeout(1400)
         if (await topnav.isVisible().catch(() => false)) return
       }
     }
-    await page.waitForTimeout(1000)
+    await targetPage.waitForTimeout(1000)
   }
   await topnav.waitFor({ state: 'visible', timeout: 15000 })
 }
@@ -460,6 +473,45 @@ try {
   await page.locator('[data-testid="apk-install-panel"]').waitFor({ state: 'visible', timeout: 10000 })
   console.log('✓ E2E 6: 全局 .apk 拖拽投放层与环境模拟安装面板切换通过')
 
+  // ── 用例 7：SQL 工作台连接离线 → 可见的错误原因与重试入口 ─────────────
+  // 复用当前页面与工作区上下文；此窗口只放行浏览器为预期 422 打印的资源加载日志。
+  const offlineDbRes = await api('/tp/api/db/connections', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'E2E_OFFLINE_DB', kind: 'sqlite', path: offlineDbFile }),
+  })
+  created.offlineDbId = offlineDbRes?.item?.id || ''
+  assert(Boolean(created.offlineDbId), `创建离线回归连接失败：${JSON.stringify(offlineDbRes).slice(0, 200)}`)
+  fs.unlinkSync(offlineDbFile) // 连接校验通过后删除库文件，模拟「连接离线 / 文件失效」
+  let offlineTableRequests = 0
+  const onOfflineRequest = (req) => {
+    if (req.url().includes(`/tp/api/db/connections/${created.offlineDbId}/tables`)) offlineTableRequests += 1
+  }
+  page.on('request', onOfflineRequest)
+  allowExpected422 = true
+  try {
+    await clickTopModule('数据库配置')
+    await clickSubmenu('SQL 查询')
+    await page.locator('.tp-sql-workbench').waitFor({ state: 'visible', timeout: 10000 })
+    const offlineError = page.locator('.tp-sql-sidebar .tp-error')
+    await offlineError.waitFor({ state: 'visible', timeout: 10000 })
+    const offlineErrorText = await offlineError.innerText()
+    assert(offlineErrorText.includes('数据表读取失败'), `离线连接应展示读取失败原因，实际：${offlineErrorText}`)
+    assert(offlineErrorText.includes('无法连接') || offlineErrorText.includes('数据库'), `离线错误文案应可读，实际：${offlineErrorText}`)
+    const beforeRetry = offlineTableRequests
+    await offlineError.locator('button', { hasText: '重试' }).click()
+    await page.waitForTimeout(1200)
+    assert(offlineTableRequests > beforeRetry, '点击「重试」后应重新请求数据表')
+    await offlineError.waitFor({ state: 'visible', timeout: 5000 })
+    console.log('✓ E2E 7: SQL 工作台离线连接错误可见、可重试，且不静默显示空表')
+  } finally {
+    allowExpected422 = false
+    page.off('request', onOfflineRequest)
+  }
+  assert(
+    expectedOfflineConsoleErrors.length >= 1,
+    `离线 422 应真实发生并被 UI 捕获，实际未观测到资源加载日志（可能选择了错误连接）`,
+  )
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
   console.log('ALL E2E PASSED (0 console errors)')
 } finally {
@@ -470,10 +522,16 @@ try {
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.envId) await api(`/tp/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
   if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.offlineDbId) await api(`/tp/api/db/connections/${created.offlineDbId}`, { method: 'DELETE' }).catch(() => {})
   await browser.close().catch(() => {})
   stubServer.close()
   try {
     fs.unlinkSync(dbFile)
+  } catch {
+    /* ignore */
+  }
+  try {
+    fs.unlinkSync(offlineDbFile)
   } catch {
     /* ignore */
   }

@@ -156,17 +156,22 @@ export function createDbQueryPage(kit: ClientKit) {
     const [tableFilter, setTableFilter] = useState('')
     const [sidebarTables, setSidebarTables] = useState<DbTableRow[]>([])
     const [sidebarLoading, setSidebarLoading] = useState(false)
+    const [sidebarError, setSidebarError] = useState<string | null>(null)
+    const [sidebarReload, setSidebarReload] = useState(0)
     const [expandedTable, setExpandedTable] = useState<string | null>(null)
     const [tableColumnsMap, setTableColumnsMap] = useState<Record<string, Array<{ name: string; type?: string }>>>({})
 
     useEffect(() => {
       if (!selectedId) {
         setSidebarTables([])
+        setSidebarError(null)
+        setSidebarLoading(false)
         setExpandedTable(null)
         return
       }
       let alive = true
       setSidebarLoading(true)
+      setSidebarError(null)
       call(`/tp/api/db/connections/${selectedId}/tables`)
         .then((data: { tables?: DbTableRow[] } | null) => {
           if (!alive) return
@@ -174,14 +179,17 @@ export function createDbQueryPage(kit: ClientKit) {
           setSidebarTables(rows)
           tableCacheRef.current = { connectionId: selectedId, rows }
         })
-        .catch(() => {
-          if (alive) setSidebarTables([])
+        .catch((err: unknown) => {
+          if (!alive) return
+          // 不再静默吞掉错误：连接离线/权限不足时给出原因与重试入口，避免误以为库中没有数据表。
+          setSidebarTables([])
+          setSidebarError(toErrorMessage(err))
         })
         .finally(() => {
           if (alive) setSidebarLoading(false)
         })
       return () => { alive = false }
-    }, [selectedId])
+    }, [selectedId, sidebarReload])
 
     const toggleExpandTable = async (row: DbTableRow): Promise<void> => {
       const key = `${row.schema ?? ''}.${row.name}`
@@ -676,9 +684,25 @@ export function createDbQueryPage(kit: ClientKit) {
                 }),
                 sidebarLoading
                   ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, '正在读取表结构…')
-                  : filteredSidebarTables.length === 0
-                    ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
-                    : h(
+                  : sidebarError
+                    ? h(
+                        'div',
+                        { className: 'tp-error', role: 'alert', style: { padding: '6px 8px', fontSize: 12, wordBreak: 'break-word' } },
+                        h('div', null, `数据表读取失败：${sidebarError}`),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            style: { marginTop: 6 },
+                            onClick: () => setSidebarReload((n) => n + 1),
+                          },
+                          '重试',
+                        ),
+                      )
+                    : filteredSidebarTables.length === 0
+                      ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
+                      : h(
                         'div',
                         { className: 'tp-sql-tree-list' },
                         filteredSidebarTables.map((row) => {

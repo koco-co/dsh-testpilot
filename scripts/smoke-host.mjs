@@ -2327,6 +2327,30 @@ function makeDocx(paragraphs) {
 }
 
 // v1.3：项目设置与数据（备份 / 恢复）
+// 先制造「非默认安全配置 + 启用中的计划 + 有效计划授权凭证」，用于验证恢复后的安全收口。
+const restoreEgressOn = await api('/tp/api/security/egress', {
+  method: 'PATCH',
+  body: JSON.stringify({ sqlResults: true }),
+})
+expect(
+  restoreEgressOn.status === 200 && restoreEgressOn.body.workspaceSecurity?.aiEgress?.sqlResults === true,
+  `备份前设置非默认 AI 外发开关失败：${JSON.stringify(restoreEgressOn.body).slice(0, 200)}`,
+)
+const restorePlanId = plan.body.item.id
+const restorePlanIssue = await api('/tp/api/credentials/issue', {
+  method: 'POST',
+  body: JSON.stringify({ kind: 'l2_plan_auth', action: 'plan_enable', targetId: restorePlanId }),
+})
+expect(restorePlanIssue.status === 201, `恢复回归签发计划凭证失败：${JSON.stringify(restorePlanIssue.body)}`)
+const restorePlanCredId = restorePlanIssue.body.credential?.id
+const restorePlanEnable = await api(`/tp/api/plans/${restorePlanId}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ enabled: true, environmentId: 'ENV-001', authCredentialId: restorePlanCredId }),
+})
+expect(
+  restorePlanEnable.status === 200 && restorePlanEnable.body.item?.enabled === true,
+  `恢复回归启用计划失败：${JSON.stringify(restorePlanEnable.body).slice(0, 200)}`,
+)
 const backup = await api('/tp/api/backup')
 expect(
   backup.status === 200 &&
@@ -2334,6 +2358,10 @@ expect(
     backup.body.tables.projects &&
     Object.keys(backup.body.tables.projects).length === 1,
   `备份导出异常：${JSON.stringify(backup.body).slice(0, 200)}`,
+)
+expect(
+  !Object.keys(backup.body.tables?.settings ?? {}).some((key) => key.startsWith('cred-') || key.startsWith('cred:')),
+  '备份不得导出硬凭证记录（cred-* / cred:*）',
 )
 const docsBefore = Object.keys(backup.body.tables.docs).length
 const extraDoc = await api('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: '备份恢复测试文档' }) })
@@ -2367,6 +2395,17 @@ expect(
   docsStillIntact.body.items.some((item) => item.id === extraDoc.body.item.id),
   '校验失败不应删除现有数据',
 )
+// 备份后改动安全配置，制造一条应被保留的审计记录；overwrite 恢复既不能回滚安全配置，也不能清掉审计。
+const restoreEgressOff = await api('/tp/api/security/egress', {
+  method: 'PATCH',
+  body: JSON.stringify({ sqlResults: false }),
+})
+expect(restoreEgressOff.status === 200, `备份后关闭 AI sqlResults 外发失败：${JSON.stringify(restoreEgressOff.body)}`)
+const restoreAuditBefore = await api('/tp/api/audit?limit=200')
+const restoreAuditMark = restoreAuditBefore.body.items.find(
+  (entry) => entry.action === 'security.egress.update' && String(entry.detail).includes('"sqlResults":false'),
+)
+expect(Boolean(restoreAuditMark), `恢复前应能查到 sqlResults=false 的审计记录：${JSON.stringify(restoreAuditBefore.body).slice(0, 200)}`)
 const restored = await api('/tp/api/backup/restore', {
   method: 'POST',
   body: JSON.stringify({ backup: backup.body, confirm: 'RESTORE' }),
@@ -2374,9 +2413,45 @@ const restored = await api('/tp/api/backup/restore', {
 expect(
   restored.status === 200 &&
     restored.body.counts.docs === docsBefore &&
+    restored.body.counts.smoke === undefined &&
     typeof restored.body.snapshotName === 'string' &&
-    restored.body.snapshotName.startsWith('snapshot-'),
+    restored.body.snapshotName.startsWith('snapshot-') &&
+    restored.body.plansPaused === true,
   `恢复失败或缺少快照：${JSON.stringify(restored.body).slice(0, 200)}`,
+)
+const restoredPlans = await api('/tp/api/plans')
+const restoredPlanItem = restoredPlans.body.items.find((item) => item.id === restorePlanId)
+expect(
+  Boolean(restoredPlanItem) && restoredPlanItem.enabled === false && restoredPlanItem.authCredentialId === null,
+  `恢复后计划应暂停并解除凭证绑定：${JSON.stringify(restoredPlanItem)}`,
+)
+const credsAfterRestore = await api('/tp/api/credentials')
+const revokedPlanCred = credsAfterRestore.body.items.find((item) => item.id === restorePlanCredId)
+expect(
+  Boolean(revokedPlanCred) && typeof revokedPlanCred.revokedAt === 'string' && revokedPlanCred.revokedAt.length > 0,
+  `恢复后计划授权凭证应被作废：${JSON.stringify(revokedPlanCred)}`,
+)
+const reuseOldCred = await api(`/tp/api/plans/${restorePlanId}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ enabled: true, environmentId: 'ENV-001', authCredentialId: restorePlanCredId }),
+})
+expect(
+  reuseOldCred.status === 403 && reuseOldCred.body.code === 'L2_CREDENTIAL_INVALID',
+  `恢复后旧计划授权凭证不应可复用：${reuseOldCred.status} ${JSON.stringify(reuseOldCred.body).slice(0, 200)}`,
+)
+const securityAfterOverwrite = await api('/tp/api/security/config')
+expect(
+  securityAfterOverwrite.body.workspaceSecurity?.aiEgress?.sqlResults === false,
+  `overwrite 恢复不应回滚当前安全配置：${JSON.stringify(securityAfterOverwrite.body?.workspaceSecurity?.aiEgress)}`,
+)
+const auditAfterOverwrite = await api('/tp/api/audit?limit=200')
+expect(
+  auditAfterOverwrite.body.items.some((entry) => entry.id === restoreAuditMark.id),
+  '恢复后应合并保留备份之后产生的审计日志',
+)
+expect(
+  restored.body.missingCredentials?.some((entry) => entry.kind === 'environment' && entry.id === 'ENV-002'),
+  `恢复响应应列出缺失密钥的环境 ENV-002：${JSON.stringify(restored.body.missingCredentials)}`,
 )
 const snapRes = await fetch(`${base}${restored.body.snapshotDownloadUrl}`, { headers: { 'x-tp-token': token } })
 expect(snapRes.status === 200, `恢复前快照应可下载，实际 ${snapRes.status}`)
@@ -2391,7 +2466,52 @@ expect(
     !docsAfterRestore.body.items.some((item) => item.id === extraDoc.body.item.id),
   '恢复后数据未回到备份时状态',
 )
-console.log(`- v1.3: 备份表=${Object.keys(backup.body.tables).length} 恢复后文档=${docsAfterRestore.body.items.length}`)
+// 恢复前自动快照必须可以再次导入（checksum 覆盖全部 domainSpec 表，全局表按空对象参与校验）。
+const snapRestore = await api('/tp/api/backup/restore', {
+  method: 'POST',
+  body: JSON.stringify({ backup: snapJson, confirm: 'RESTORE' }),
+})
+expect(
+  snapRestore.status === 200 &&
+    snapRestore.body.counts?.docs === docsBefore + 1 &&
+    typeof snapRestore.body.snapshotName === 'string',
+  `自动快照应可直接恢复：${snapRestore.status} ${JSON.stringify(snapRestore.body).slice(0, 240)}`,
+)
+const docsAfterSnapRestore = await api('/tp/api/docs')
+expect(
+  docsAfterSnapRestore.body.items.some((item) => item.id === extraDoc.body.item.id),
+  '恢复自动快照后应回到该快照时点（包含新增文档）',
+)
+// new_workspace：在（新建并切换后的）空白工作区导入时，安全配置必须重置为最严默认值；审计仍合并保留。
+const egressBeforeNewWorkspace = await api('/tp/api/security/egress', {
+  method: 'PATCH',
+  body: JSON.stringify({ sqlResults: true, screenshotsAndTraces: true }),
+})
+expect(egressBeforeNewWorkspace.status === 200, 'new_workspace 恢复前设置非默认安全配置失败')
+const restoredNewWorkspace = await api('/tp/api/backup/restore', {
+  method: 'POST',
+  body: JSON.stringify({ backup: backup.body, confirm: 'RESTORE', mode: 'new_workspace' }),
+})
+expect(
+  restoredNewWorkspace.status === 200 && restoredNewWorkspace.body.plansPaused === true,
+  `new_workspace 恢复失败：${JSON.stringify(restoredNewWorkspace.body).slice(0, 200)}`,
+)
+const securityAfterNewWorkspace = await api('/tp/api/security/config')
+const egressAfterNewWorkspace = securityAfterNewWorkspace.body.workspaceSecurity?.aiEgress ?? {}
+expect(
+  egressAfterNewWorkspace.docsAndText === true &&
+    egressAfterNewWorkspace.redactedLogs === true &&
+    egressAfterNewWorkspace.sqlResults === false &&
+    egressAfterNewWorkspace.screenshotsAndTraces === false &&
+    (securityAfterNewWorkspace.body.workspaceSecurity?.allowlist ?? []).length === 0,
+  `new_workspace 恢复后安全配置应重置为最严默认值：${JSON.stringify(securityAfterNewWorkspace.body?.workspaceSecurity)}`,
+)
+const auditAfterNewWorkspace = await api('/tp/api/audit?limit=200')
+expect(
+  auditAfterNewWorkspace.body.items.some((entry) => entry.id === restoreAuditMark.id),
+  'new_workspace 恢复后仍应合并保留历史审计日志',
+)
+console.log(`- v1.3: 备份表=${Object.keys(backup.body.tables).length} 恢复后文档=${docsAfterRestore.body.items.length} 计划暂停/凭证作废/安全配置重置/审计合并已校验`)
 
 // v1.3：知识库文档导入（txt / docx / 非法 docx）
 const txtImport = await api('/tp/api/docs/import', {
@@ -2589,6 +2709,44 @@ expect(snippetDeleted.status === 200, '公共 SQL 删除失败')
 const snippetAfter = await api('/tp/api/sqlsnippets')
 expect(snippetAfter.body.items.length === 0, '公共 SQL 删除后仍存在')
 console.log('- v1.12: 公共 SQL=SQL-001 参数统计/过滤/更新/删除=ok')
+
+// 最近更新的连接优先：列表排序与全站一致，SQL 工作台默认选中最近使用的连接。
+const orderSqliteFile = join(tmpdir(), `testpilot-smoke-order-a-${Date.now()}.db`)
+const orderSqliteFileB = join(tmpdir(), `testpilot-smoke-order-b-${Date.now()}.db`)
+execFileSync('sqlite3', [orderSqliteFile, 'CREATE TABLE t (id INTEGER PRIMARY KEY);'])
+execFileSync('sqlite3', [orderSqliteFileB, 'CREATE TABLE t (id INTEGER PRIMARY KEY);'])
+const orderDbA = await api('/tp/api/db/connections', {
+  method: 'POST',
+  body: JSON.stringify({ name: '排序A', path: orderSqliteFile }),
+})
+const orderDbB = await api('/tp/api/db/connections', {
+  method: 'POST',
+  body: JSON.stringify({ name: '排序B', path: orderSqliteFileB }),
+})
+expect(
+  orderDbA.status === 201 && orderDbB.status === 201,
+  `排序回归连接创建失败：${orderDbA.status}/${orderDbB.status}`,
+)
+const dbOrderNewest = await api('/tp/api/db/connections')
+expect(
+  dbOrderNewest.body.items[0]?.id === orderDbB.body.item.id &&
+    dbOrderNewest.body.items[1]?.id === orderDbA.body.item.id &&
+    dbOrderNewest.body.items[2]?.id === 'DB-001',
+  `数据库连接应按最近创建优先：${JSON.stringify(dbOrderNewest.body.items.map((i) => i.id))}`,
+)
+await new Promise((resolve) => setTimeout(resolve, 10))
+await api('/tp/api/db/connections/DB-001', { method: 'PATCH', body: JSON.stringify({ note: 'order-bump' }) })
+const dbOrderUpdated = await api('/tp/api/db/connections')
+expect(
+  dbOrderUpdated.body.items[0]?.id === 'DB-001' &&
+    dbOrderUpdated.body.items[1]?.id === orderDbB.body.item.id,
+  `修改后的数据库连接应置顶：${JSON.stringify(dbOrderUpdated.body.items.map((i) => i.id))}`,
+)
+for (const id of [orderDbA.body.item.id, orderDbB.body.item.id]) {
+  await api(`/tp/api/db/connections/${id}`, { method: 'DELETE' })
+}
+rmSync(orderSqliteFile, { force: true })
+rmSync(orderSqliteFileB, { force: true })
 
 await api('/tp/api/db/connections/DB-001', { method: 'DELETE' })
 const dbListAfter = await api('/tp/api/db/connections')
@@ -3340,6 +3498,56 @@ expect(
   scopedInterfaces.body.items.some((item) => item.id === scopedInterfaceId),
   'TestPilot 工具未把数据写入会话所属工作区',
 )
+
+// 回归（审计归属）：writeAudit 必须写入当前请求工作区，而不是固定落到默认工作区。
+{
+  const wsClientErr = await api('/tp/api/client-errors', {
+    method: 'POST',
+    headers: wsAHeaders,
+    body: JSON.stringify({ code: 'WS-AUDIT', scope: 'workbench', message: '工作区审计归属验证' }),
+  })
+  expect(wsClientErr.status === 200, `工作区客户端错误上报失败：${wsClientErr.status}`)
+  const wsAudit = await api('/tp/api/audit?limit=200', { headers: wsAHeaders })
+  expect(
+    wsAudit.body.items.some((entry) => entry.action === 'client.error' && String(entry.detail).includes('WS-AUDIT') && entry.projectId === 'ws-a'),
+    `当前工作区的审计记录未归属到当前工作区：${JSON.stringify(wsAudit.body.items?.slice(0, 3))}`,
+  )
+  const defaultAuditForWs = await api('/tp/api/audit?limit=200')
+  expect(
+    !defaultAuditForWs.body.items.some((entry) => entry.action === 'client.error' && String(entry.detail).includes('WS-AUDIT')),
+    '工作区审计记录串入了默认工作区',
+  )
+}
+
+// 回归（跨工作区恢复保护）：不同工作区复用全局编号，导入其它工作区备份不得静默改写源工作区记录。
+{
+  const wsADoc = await api('/tp/api/docs', {
+    method: 'POST',
+    headers: wsAHeaders,
+    body: JSON.stringify({ title: '工作区A跨区恢复保护文档' }),
+  })
+  expect(wsADoc.status === 201, `工作区 A 文档创建失败：${wsADoc.status}`)
+  const wsABackup = await api('/tp/api/backup', { headers: wsAHeaders })
+  expect(wsABackup.status === 200 && wsABackup.body.tables?.docs, `工作区 A 备份失败：${wsABackup.status}`)
+  const wsBHeaders = { 'x-tp-workspace': 'ws-restore-b', 'x-tp-workspace-name': encodeURIComponent('冒烟工作区 B') }
+  const conflictRestore = await api('/tp/api/backup/restore', {
+    method: 'POST',
+    headers: wsBHeaders,
+    body: JSON.stringify({ backup: wsABackup.body, confirm: 'RESTORE', mode: 'new_workspace' }),
+  })
+  expect(
+    conflictRestore.status === 409 && String(conflictRestore.body.error ?? '').includes('冲突'),
+    `跨工作区编号冲突的恢复应 409 拒绝：${conflictRestore.status} ${JSON.stringify(conflictRestore.body).slice(0, 200)}`,
+  )
+  const wsADocsAfter = await api('/tp/api/docs', { headers: wsAHeaders })
+  expect(
+    wsADocsAfter.body.items.some((item) => item.id === wsADoc.body.item.id),
+    '跨工作区恢复被拒绝后，源工作区文档不应丢失',
+  )
+  const wsBDocsAfter = await api('/tp/api/docs', { headers: wsBHeaders })
+  expect(wsBDocsAfter.body.items.length === 0, '跨工作区恢复被拒绝后，目标工作区不应出现任何数据')
+  console.log('- 审计归属/跨工作区恢复保护: audit-scope=ok, conflict=409, source-intact=ok')
+}
 
 // 回归（issue #28）：Web 套件批量执行的内部请求按套件工作区透传，不再 404
 const scopedScriptSource =
@@ -4329,8 +4537,10 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const bk = await api('/tp/api/backup')
   expect(
     bk.status === 200 &&
-      !Object.keys(bk.body.tables?.settings ?? {}).some((k) => k.startsWith('security:') || k === 'global-security-limits'),
-    '#276 备份应排除工作区安全配置与全局限流参数',
+      !Object.keys(bk.body.tables?.settings ?? {}).some(
+        (k) => k.startsWith('security:') || k.startsWith('cred-') || k.startsWith('cred:') || k === 'global-security-limits',
+      ),
+    '#276 备份应排除工作区安全配置、硬凭证与全局限流参数',
   )
   console.log('- #276: optimistic lock, strong reference protection & backup security isolation ok')
 }

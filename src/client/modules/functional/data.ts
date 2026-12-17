@@ -93,6 +93,8 @@ export function createDataSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [restoreText, setRestoreText] = useState('')
     const [confirmText, setConfirmText] = useState('')
+    const [restoreMode, setRestoreMode] = useState<'overwrite' | 'new_workspace'>('overwrite')
+    const [missingCredentials, setMissingCredentials] = useState<Array<{ kind: 'environment' | 'db'; id: string; name: string }>>([])
     const tables = backup.data?.tables ?? {}
     const names = Object.keys(tables).sort()
     const total = names.reduce((sum, name) => sum + Object.keys(tables[name] ?? {}).length, 0)
@@ -134,20 +136,29 @@ export function createDataSection(kit: ClientKit) {
       setBusy(true)
       setLocalError(null)
       setMessage(null)
+      setMissingCredentials([])
       try {
         const parsed = JSON.parse(restoreText) as unknown
-        const data = await call('/tp/api/backup/restore', {
+        const data = (await call('/tp/api/backup/restore', {
           method: 'POST',
-          body: JSON.stringify({ backup: parsed, confirm: confirmText }),
-        })
-        const counts = Object.entries((data?.counts ?? {}) as Record<string, number>)
-          .map(([key, value]) => `${key} ${value}`)
-          .join('、')
+          body: JSON.stringify({ backup: parsed, confirm: confirmText, mode: restoreMode }),
+        })) as {
+          counts?: Record<string, number>
+          snapshotName?: string
+          plansPaused?: boolean
+          missingCredentials?: Array<{ kind: 'environment' | 'db'; id: string; name: string }>
+        }
+        const restoredEntries = Object.entries((data?.counts ?? {}) as Record<string, number>)
+        const rowCount = restoredEntries.reduce((sum, [, value]) => sum + (Number(value) || 0), 0)
         const snapshotTip = data?.snapshotName ? `（已自动生成恢复前快照 ${String(data.snapshotName)}）` : ''
-        setMessage(`已恢复备份：${counts}${snapshotTip}`)
+        const pausedTip = data?.plansPaused ? '；所有定时计划已暂停，计划授权凭证已作废' : ''
+        const modeTip = restoreMode === 'new_workspace' ? '；安全配置已重置为最严默认值' : ''
+        setMessage(`已恢复备份：${restoredEntries.length} 张表、${rowCount} 条记录${snapshotTip}${pausedTip}${modeTip}`)
+        setMissingCredentials(Array.isArray(data?.missingCredentials) ? data.missingCredentials : [])
         setRestoreText('')
         setConfirmText('')
         backup.reload()
+        audit.reload()
       } catch (err) {
         setLocalError(toErrorMessage(err))
       } finally {
@@ -202,30 +213,93 @@ export function createDataSection(kit: ClientKit) {
           h('span', { className: 'tp-hint' }, '恢复会清空当前全部测试资产并写入备份内容，请先导出当前备份'),
         ),
         h(
-          Field,
-          { label: '备份 JSON' },
-          h('textarea', {
-            value: restoreText,
-            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setRestoreText(event.target.value),
-            placeholder: '粘贴「导出备份」得到的 JSON 内容…',
-          }),
-        ),
-        h(
           'div',
-          { className: 'tp-row' },
+          { style: { padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 } },
           h(
             Field,
-            { label: '确认口令' },
-            h('input', {
-              className: 'tp-input',
-              value: confirmText,
-              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setConfirmText(event.target.value),
-              placeholder: '输入 RESTORE',
+            { label: '备份 JSON' },
+            h('textarea', {
+              value: restoreText,
+              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setRestoreText(event.target.value),
+              placeholder: '粘贴「导出备份」得到的 JSON 内容…',
             }),
           ),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void restore() }, disabled, title: busy ? undefined : restoreText.trim() === '' ? '请先粘贴导出的备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined }, busy ? '恢复中…' : '恢复备份'),
+          h(
+            Field,
+            {
+              label: '恢复方式',
+              hint:
+                restoreMode === 'new_workspace'
+                  ? '请先新建并切换到空白工作区再导入：恢复后当前工作区安全配置重置为最严默认值，历史审计日志保留并合并。'
+                  : '覆盖当前工作区业务数据：当前安全配置（白名单/脱敏/AI 外发开关）保留，历史审计日志保留并合并。',
+            },
+            h(
+              'select',
+              {
+                className: 'tp-input',
+                value: restoreMode,
+                'aria-label': '恢复方式',
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                  setRestoreMode(event.target.value === 'new_workspace' ? 'new_workspace' : 'overwrite'),
+              },
+              h('option', { value: 'overwrite' }, '覆盖当前工作区（保留当前安全配置）'),
+              h('option', { value: 'new_workspace' }, '导入到新建空白工作区（重置安全配置）'),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'tp-row' },
+            h(
+              Field,
+              { label: '确认口令' },
+              h('input', {
+                className: 'tp-input',
+                value: confirmText,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setConfirmText(event.target.value),
+                placeholder: '输入 RESTORE',
+              }),
+            ),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void restore() }, disabled, title: busy ? undefined : restoreText.trim() === '' ? '请先粘贴导出的备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined }, busy ? '恢复中…' : '恢复备份'),
+          ),
+          message ? h('div', { className: 'tp-hint' }, message) : null,
+          missingCredentials.length > 0
+            ? h(
+                'div',
+                { className: 'tp-summary tp-summary-warn', role: 'status' },
+                h(
+                  'div',
+                  { className: 'tp-summary-head' },
+                  h(
+                    'div',
+                    { className: 'tp-summary-heading' },
+                    h('span', { className: 'tp-summary-title' }, `恢复完成，有 ${missingCredentials.length} 项凭据待补填`),
+                    h(
+                      'span',
+                      { className: 'tp-summary-sub' },
+                      '备份不包含密钥，以下环境或数据库连接的密钥字段已清空；补填后相关节点流与计划才能正常调用。',
+                    ),
+                  ),
+                ),
+                h(
+                  'ul',
+                  { className: 'tp-summary-notes' },
+                  missingCredentials.map((item) =>
+                    h(
+                      'li',
+                      { key: `${item.kind}:${item.id}` },
+                      `${item.kind === 'environment' ? '环境' : '数据库'} · ${item.name}（${item.id}）`,
+                    ),
+                  ),
+                ),
+                h(QuickLinks, {
+                  links: [
+                    { label: '去接口测试环境补填', moduleId: 'api', pageId: 'environments' },
+                    { label: '去数据库连接补填', moduleId: 'db', pageId: 'connections' },
+                  ],
+                }),
+              )
+            : null,
         ),
-        message ? h('div', { className: 'tp-hint' }, message) : null,
       ),
       h(
         'div',
