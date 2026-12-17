@@ -3,6 +3,7 @@
  */
 import type React from "react"
 import type { ClientKit } from "../kit.js"
+import { buildScriptSyncAiTask } from "../prompts.js"
 import { toErrorMessage } from "../../shared/utils.js"
 import {
   WEB_DEFAULT_BASE_URL,
@@ -591,6 +592,18 @@ export function createWebModule(kit: ClientKit) {
                         'div',
                         { className: 'tp-web-line' },
                         h('span', { className: 'tp-web-name' }, script.name),
+                        (script as WebScript & { syncStatus?: string }).syncStatus &&
+                        (script as WebScript & { syncStatus?: string }).syncStatus !== 'synced'
+                          ? h(
+                              'span',
+                              { className: 'tp-pill tp-pill-amber' },
+                              (script as WebScript & { syncStatus?: string }).syncStatus === 'pending_sync'
+                                ? '待同步'
+                                : (script as WebScript & { syncStatus?: string }).syncStatus === 'upstream_deprecated'
+                                  ? '上游已废弃'
+                                  : '上游变更预警',
+                            )
+                          : null,
                         lastRun
                           ? h(Badge, { status: lastRun.status })
                           : h('span', { className: 'tp-badge tp-badge-deprecated' }, script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行'),
@@ -613,7 +626,26 @@ export function createWebModule(kit: ClientKit) {
                     ),
                     h(
                       'div',
-                      { className: 'tp-table-actions', style: { flexWrap: 'nowrap' } },
+                      { className: 'tp-table-actions', style: { flexWrap: 'wrap' } },
+                      (script as WebScript & { syncStatus?: string }).syncStatus === 'pending_sync' ||
+                      (script as WebScript & { syncStatus?: string }).syncStatus === 'upstream_warning'
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              onClick: () => {
+                                void buildScriptSyncAiTask(call, 'web', {
+                                  id: script.id,
+                                  name: script.name,
+                                  sourceCaseId: script.sourceCaseId,
+                                  syncStatus: (script as WebScript & { syncStatus?: string }).syncStatus,
+                                }).then((task) => startTestModeAiTask(task))
+                              },
+                            },
+                            'AI 对比更新',
+                          )
+                        : null,
                       h(
                         'button',
                         {

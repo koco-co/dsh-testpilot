@@ -5035,6 +5035,201 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
     console.log('- P1-1 closure: pendingUpdate propagation/blocking/clear, case syncStatus lifecycle, draft trialRun exclusion, suite retry flaky & batchRun, triage override live recompute ok')
   }
+
+  // P1-2: 统一鉴权（Bearer / API-Key / Login Fixture）、默认只读 DB 连接绑定、节点流 condition/loop/db_assert 与数据驱动后台异步执行
+  {
+    const seenAuthHeaders = []
+    let loopHits = 0
+    let skipHits = 0
+    const p12Server = createServer((sReq, sRes) => {
+      if (sReq.url === '/echo-auth') {
+        seenAuthHeaders.push({
+          authorization: sReq.headers.authorization ?? null,
+          customKey: sReq.headers['x-custom-key'] ?? null,
+        })
+        sRes.writeHead(200, { 'content-type': 'application/json' })
+        sRes.end(JSON.stringify({ ok: true, token: 'login-tok-999' }))
+        return
+      }
+      if (sReq.url === '/loop-hit') {
+        loopHits += 1
+        sRes.writeHead(200, { 'content-type': 'application/json' })
+        sRes.end(JSON.stringify({ ok: true, count: loopHits }))
+        return
+      }
+      if (sReq.url === '/should-skip') {
+        skipHits += 1
+        sRes.writeHead(200, { 'content-type': 'application/json' })
+        sRes.end(JSON.stringify({ ok: true }))
+        return
+      }
+      sRes.writeHead(200, { 'content-type': 'application/json' })
+      sRes.end(JSON.stringify({ ok: true }))
+    })
+    await new Promise((resolve) => p12Server.listen(0, '127.0.0.1', resolve))
+    try {
+      const p12Port = p12Server.address().port
+      const echoApi = await api('/tp/api/interfaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'P1-2回显鉴权', method: 'GET', path: '/echo-auth' }),
+      })
+      const loopApi = await api('/tp/api/interfaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'P1-2循环接口', method: 'GET', path: '/loop-hit' }),
+      })
+      const skipApi = await api('/tp/api/interfaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'P1-2跳过接口', method: 'GET', path: '/should-skip' }),
+      })
+
+      // 1) Bearer 统一鉴权 + 默认只读 DB 连接绑定
+      const p12DbPath = join(tmpdir(), `tp-p12-${Date.now()}.sqlite`)
+      execFileSync('sqlite3', [p12DbPath, 'CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO users VALUES (1, "alice"), (2, "bob");'])
+      const p12DbConn = await api('/tp/api/db/connections', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'P1-2只读库', kind: 'sqlite', path: p12DbPath, envTag: 'test' }),
+      })
+      expect(p12DbConn.status === 201 && p12DbConn.body.item?.id, `创建P1-2 SQLite 连接失败：${JSON.stringify(p12DbConn.body)}`)
+      const bearerEnv = await api('/tp/api/environments', {
+        method: 'POST',
+        body: JSON.stringify({
+          scope: 'api',
+          name: 'P1-2-Bearer环境',
+          baseUrl: `http://127.0.0.1:${p12Port}`,
+          variables: [{ key: 'apiToken', value: 'secret-xyz', secret: false }],
+          authConfig: { type: 'bearer', tokenRef: 'apiToken' },
+          defaultDbConnectionId: p12DbConn.body.item.id,
+        }),
+      })
+      expect(
+        bearerEnv.status === 201 &&
+          bearerEnv.body.item.authConfig?.type === 'bearer' &&
+          bearerEnv.body.item.defaultDbConnectionId === p12DbConn.body.item.id,
+        `创建 Bearer + 默认 DB 环境失败：${JSON.stringify(bearerEnv.body)}`,
+      )
+      await api('/tp/api/execute', {
+        method: 'POST',
+        body: JSON.stringify({ interfaceId: echoApi.body.item.id, environmentId: bearerEnv.body.item.id }),
+      })
+      expect(seenAuthHeaders.at(-1)?.authorization === 'Bearer secret-xyz', `Bearer 鉴权未注入：${JSON.stringify(seenAuthHeaders)}`)
+
+      // 2) API-Key 统一鉴权
+      const apiKeyEnv = await api('/tp/api/environments', {
+        method: 'POST',
+        body: JSON.stringify({
+          scope: 'api',
+          name: 'P1-2-ApiKey环境',
+          baseUrl: `http://127.0.0.1:${p12Port}`,
+          variables: [{ key: 'myKey', value: 'k-123', secret: false }],
+          authConfig: { type: 'api_key', headerName: 'X-Custom-Key', tokenRef: 'myKey' },
+        }),
+      })
+      await api('/tp/api/execute', {
+        method: 'POST',
+        body: JSON.stringify({ interfaceId: echoApi.body.item.id, environmentId: apiKeyEnv.body.item.id }),
+      })
+      expect(seenAuthHeaders.at(-1)?.customKey === 'k-123', `API-Key 鉴权未注入：${JSON.stringify(seenAuthHeaders)}`)
+
+      // 3) Login Fixture 统一鉴权
+      const loginFix = await api('/tp/api/fixtures', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'P1-2登录夹具',
+          steps: [{ name: '登录取token', kind: 'request', interfaceId: echoApi.body.item.id, extracts: [{ name: 'loginTok', from: 'jsonpath', expr: '$.token' }] }],
+        }),
+      })
+      const loginEnv = await api('/tp/api/environments', {
+        method: 'POST',
+        body: JSON.stringify({
+          scope: 'api',
+          name: 'P1-2-LoginFixture环境',
+          baseUrl: `http://127.0.0.1:${p12Port}`,
+          authConfig: { type: 'login_fixture', fixtureId: loginFix.body.item.id },
+        }),
+      })
+      const loginScn = await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'P1-2登录夹具节点流',
+          steps: [{ name: '携带登录态请求', kind: 'request', interfaceId: echoApi.body.item.id, headers: { Authorization: 'Bearer {{loginTok}}' } }],
+        }),
+      })
+      const loginRun = await api(`/tp/api/scenarios/${loginScn.body.item.id}/execute`, {
+        method: 'POST',
+        body: JSON.stringify({ environmentId: loginEnv.body.item.id }),
+      })
+      expect(
+        loginRun.status === 200 && loginRun.body.run?.status === 'passed' && seenAuthHeaders.at(-1)?.authorization === 'Bearer login-tok-999',
+        `Login Fixture 鉴权未生效：${JSON.stringify(loginRun.body)}`,
+      )
+
+      // 4) 节点流 condition（跳过）+ loop（3 次）+ db_assert（复用环境默认 DB-001 只读查询）
+      const engineScn = await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'P1-2流程引擎节点流',
+          steps: [
+            { name: '条件不命中', kind: 'condition', conditionExpr: '{{mode}} == "run"' },
+            { name: '应被跳过', kind: 'request', interfaceId: skipApi.body.item.id },
+            { name: '循环3次', kind: 'loop', loopCount: 3 },
+            { name: '循环目标接口', kind: 'request', interfaceId: loopApi.body.item.id },
+            { name: '只读DB行数断言', kind: 'db_assert', body: 'SELECT id FROM users', expectedRowCount: 2 },
+          ],
+        }),
+      })
+      const engineRun = await api(`/tp/api/scenarios/${engineScn.body.item.id}/execute`, {
+        method: 'POST',
+        body: JSON.stringify({ environmentId: bearerEnv.body.item.id, variables: { mode: 'skip' } }),
+      })
+      expect(
+        engineRun.status === 200 &&
+          engineRun.body.run?.status === 'passed' &&
+          skipHits === 0 &&
+          loopHits === 3 &&
+          engineRun.body.run?.extracted?.__dbRowCount === '2',
+        `流程引擎 condition/loop/db_assert 验证失败：skipHits=${skipHits} loopHits=${loopHits} body=${JSON.stringify(engineRun.body)}`,
+      )
+
+      // 5) 数据驱动后台异步执行（?async=1 + dataRows -> 202 + 父子 BatchRun）
+      const ddScn = await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'P1-2数据驱动异步节点流',
+          steps: [{ name: '执行请求', kind: 'request', interfaceId: echoApi.body.item.id }],
+        }),
+      })
+      await api(`/tp/api/scenarios/${ddScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+      const ddAsync = await api(`/tp/api/scenarios/${ddScn.body.item.id}/execute?async=1`, {
+        method: 'POST',
+        body: JSON.stringify({
+          environmentId: bearerEnv.body.item.id,
+          dataRows: [
+            { name: '行1', variables: { v: '1' } },
+            { name: '行2', variables: { v: '2' } },
+          ],
+        }),
+      })
+      expect(ddAsync.status === 202 && ddAsync.body.async === true && ddAsync.body.batchRun?.id, `数据驱动异步应返回 202 与 batchRun：${JSON.stringify(ddAsync.body)}`)
+      let finishedBatch = null
+      for (let i = 0; i < 40; i += 1) {
+        const bList = await api('/tp/api/batch-runs')
+        const found = (bList.body.items ?? []).find((b) => b.id === ddAsync.body.batchRun.id)
+        if (found && found.status !== 'running' && found.status !== 'queued') {
+          finishedBatch = found
+          break
+        }
+        await new Promise((r) => setTimeout(r, 100))
+      }
+      expect(
+        finishedBatch && finishedBatch.status === 'passed' && finishedBatch.counts?.passed === 2 && finishedBatch.childRunIds?.length === 2,
+        `数据驱动后台批次未完成：${JSON.stringify(finishedBatch)}`,
+      )
+    } finally {
+      await new Promise((resolve) => p12Server.close(resolve))
+    }
+
+    console.log('- P1-2 closure: Bearer/API-Key/LoginFixture auth, default DB binding, condition/loop/db_assert engine & async data-driven batchRun ok')
+  }
 }
 
 server.close()

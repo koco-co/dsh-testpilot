@@ -36,6 +36,38 @@ export function createRunsSection(kit: ClientKit) {
     )
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const batchRuns = useLoad<{
+      items: Array<{
+        id: string
+        kind: string
+        scope: string
+        status: string
+        childRunIds: string[]
+        counts: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
+        createdAt: string
+      }>
+    }>(() => call('/tp/api/batch-runs'), [])
+    const [expandedBatches, setExpandedBatches] = useState<Record<string, boolean>>({})
+    const [triageMessage, setTriageMessage] = useState<string | null>(null)
+    const [triageError, setTriageError] = useState<string | null>(null)
+    const batchItems = batchRuns.data?.items ?? []
+    const batchKindLabel = (kind: string): string =>
+      kind === 'regression' ? '变更回归' : kind === 'retest' ? '批量复测' : '套件运行'
+    const overrideTriage = async (runId: string, conclusion: string): Promise<void> => {
+      setTriageError(null)
+      setTriageMessage(null)
+      try {
+        const res = await call(`/tp/api/runs/${encodeURIComponent(runId)}/triage`, {
+          method: 'PATCH',
+          body: JSON.stringify({ conclusion }),
+        })
+        const recomputed = Array.isArray(res.recomputedCases) ? res.recomputedCases.length : 0
+        setTriageMessage(`已人工覆写 ${runId} 归因结论并审计留痕${recomputed > 0 ? `，已实时重算 ${recomputed} 条关联功能用例聚合状态` : ''}`)
+        list.reload()
+      } catch (err) {
+        setTriageError(toErrorMessage(err))
+      }
+    }
     const [interfaceId, setInterfaceId] = useState('')
     const [environmentId, setEnvironmentId] = useState('')
     const [assertText, setAssertText] = useState('')
@@ -305,7 +337,74 @@ export function createRunsSection(kit: ClientKit) {
             h('button', { className: 'tp-btn', disabled: newmanBusy, onClick: () => newmanRef.current?.click() }, newmanBusy ? '导入中…' : '导入 newman 报告'),
           ),
         ),
-        h(ErrorBanner, { error: exportError }),
+        h(ErrorBanner, { error: exportError ?? triageError }),
+        triageMessage ? h('div', { className: 'tp-success' }, triageMessage) : null,
+        batchItems.length > 0
+          ? h(
+              'div',
+              { className: 'tp-stack', style: { marginBottom: 12 } },
+              h('div', { className: 'tp-hint' }, `批次运行（${batchItems.length} 个父批次，点击展开子运行）`),
+              ...batchItems.slice(0, 10).map((batch) => {
+                const expanded = expandedBatches[batch.id] === true
+                return h(
+                  'div',
+                  {
+                    key: batch.id,
+                    style: {
+                      border: '1px solid var(--dsw-alias-border-primary, #e5e7eb)',
+                      borderRadius: 6,
+                      padding: '8px 10px',
+                    },
+                  },
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' } },
+                    h(
+                      'div',
+                      { style: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } },
+                      h('span', { className: 'tp-mono' }, batch.id),
+                      h('span', { className: 'tp-pill tp-pill-gray' }, batchKindLabel(batch.kind)),
+                      h(Badge, { status: batch.status }),
+                      h(
+                        'span',
+                        { className: 'tp-hint' },
+                        `通过 ${batch.counts?.passed ?? 0}/${batch.counts?.total ?? batch.childRunIds.length} · 失败 ${batch.counts?.failed ?? 0}`,
+                      ),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm',
+                        onClick: () => setExpandedBatches((prev) => ({ ...prev, [batch.id]: !prev[batch.id] })),
+                      },
+                      expanded ? '收起子运行' : `展开子运行（${batch.childRunIds.length}）`,
+                    ),
+                  ),
+                  expanded
+                    ? h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 } },
+                        batch.childRunIds.length > 0
+                          ? batch.childRunIds.map((cid) =>
+                              h(
+                                'button',
+                                {
+                                  key: cid,
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm tp-mono',
+                                  onClick: () => setDetailRunId(cid),
+                                },
+                                cid,
+                              ),
+                            )
+                          : h('span', { className: 'tp-hint' }, '暂无子运行记录'),
+                      )
+                    : null,
+                )
+              }),
+            )
+          : null,
         newmanMessage ? h('div', { className: 'tp-hint' }, newmanMessage) : null,
         deleteMessage ? h('div', { className: 'tp-hint' }, deleteMessage) : null,
         h(QueryBar, {
@@ -370,12 +469,40 @@ export function createRunsSection(kit: ClientKit) {
                     h(
                       'td',
                       null,
-                      h(Badge, { status: item.status }),
-                      isRunActive(item.status) && Date.now() - Date.parse(item.heartbeatAt || item.updatedAt || item.startedAt) > 45_000
-                        ? h('span', { className: 'tp-hint', style: { marginLeft: 4, color: '#b45309' } }, '疑似失联')
-                        : null,
-                      item.interruptedReason ? h('span', { className: 'tp-hint', style: { marginLeft: 4 } }, '已中断') : null,
-                      isDefectModuleVisible() && item.defectId ? h('button', { className: 'tp-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null,
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' } },
+                        h(Badge, { status: item.status }),
+                        (item as RunItem & { flaky?: boolean }).flaky
+                          ? h('span', { className: 'tp-pill tp-pill-amber', title: '套件自动重试后通过' }, '偶发')
+                          : null,
+                        (item as RunItem & { isTrialRun?: boolean }).isTrialRun
+                          ? h('span', { className: 'tp-pill tp-pill-gray', title: '草稿脚本试跑，不计入聚合与覆盖率' }, '试跑')
+                          : null,
+                        (item as RunItem & { selfHealVerified?: boolean }).selfHealVerified
+                          ? h('span', { className: 'tp-pill tp-pill-green', title: '自愈副本 L2 确认生效后的首条正式运行' }, '自愈验证')
+                          : null,
+                        isRunActive(item.status) && Date.now() - Date.parse(item.heartbeatAt || item.updatedAt || item.startedAt) > 45_000
+                          ? h('span', { className: 'tp-hint', style: { color: '#b45309' } }, '疑似失联')
+                          : null,
+                        item.interruptedReason ? h('span', { className: 'tp-hint' }, '已中断') : null,
+                        isDefectModuleVisible() && item.defectId ? h('button', { className: 'tp-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null,
+                        item.status === 'failed' || item.status === 'error' || Boolean((item as RunItem & { triageConclusion?: string }).triageConclusion)
+                          ? h(
+                              Select,
+                              {
+                                className: 'tp-select',
+                                'aria-label': `覆写 ${item.id} 归因结论`,
+                                value: (item as RunItem & { triageConclusion?: string }).triageConclusion ?? 'unassigned',
+                                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { void overrideTriage(item.id, e.target.value) },
+                              },
+                              h('option', { value: 'unassigned' }, '未归因'),
+                              h('option', { value: 'env_or_flaky' }, '环境或偶发'),
+                              h('option', { value: 'script_or_contract' }, '脚本或契约变化'),
+                              h('option', { value: 'real_defect' }, '真实缺陷'),
+                            )
+                          : null,
+                      ),
                     ),
                     h('td', { className: 'tp-mono' }, item.response?.status ?? '—'),
                     h('td', { className: 'tp-mono' }, item.response ? `${item.response.ms}ms` : '—'),

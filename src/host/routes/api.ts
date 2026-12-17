@@ -23,6 +23,7 @@ import {
   type Interface,
   type Run,
   type Scenario,
+  type BatchRun,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { markDeletedAssetReferences } from "../core/references.js"
@@ -884,6 +885,8 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       name: input.data.name,
       baseUrl: input.data.baseUrl,
       variables,
+      ...(input.data.authConfig !== undefined ? { authConfig: input.data.authConfig } : {}),
+      ...(input.data.defaultDbConnectionId !== undefined ? { defaultDbConnectionId: input.data.defaultDbConnectionId } : {}),
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',
@@ -1091,6 +1094,69 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     if (!rawEnv) throw new HttpError(404, `环境不存在：${input.data.environmentId}`)
     const env = await resolveEnvironment(rawEnv)
     const envSecrets = env.variables.filter((item) => item.secret).map((item) => item.value)
+
+    if (input.data.dataRows && input.data.dataRows.length > 0 && url.searchParams.get('async') === '1') {
+      const dataRows = input.data.dataRows
+      const batchId = `BRUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const startAt = nowIso()
+      const batchRunsTbl = rc.tableOf<BatchRun>('batchruns')
+      const batch: BatchRun = {
+        id: batchId,
+        projectId: activeProjectId,
+        kind: 'suite',
+        scope: 'scenario',
+        status: 'running',
+        childRunIds: [],
+        counts: { total: dataRows.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+        createdAt: startAt,
+        updatedAt: startAt,
+        finishedAt: null,
+      }
+      await batchRunsTbl.put(batchId, batch)
+      send(res, 202, { ok: true, async: true, batchRun: batch })
+      void (async () => {
+        const childRunIds: string[] = []
+        let passed = 0
+        let failed = 0
+        for (let index = 0; index < dataRows.length; index += 1) {
+          const row = dataRows[index]
+          try {
+            const executed = await executeScenarioAndRecord(
+              scenario,
+              env,
+              {
+                variables: { ...(input.data.variables ?? {}), ...row.variables },
+                timeoutMs: input.data.timeoutMs,
+                dataRow: { name: row.name ?? `第 ${index + 1} 行`, index: index + 1 },
+              },
+              activeProjectId,
+            )
+            const patchedRun: Run = {
+              ...executed.run,
+              parentBatchId: batchId,
+              ...(isTrial ? { isTrialRun: true } : {}),
+            }
+            await runs.put(executed.run.id, patchedRun)
+            if (!isTrial) await recomputeCasesForRun(rc.tableOf, patchedRun)
+            childRunIds.push(executed.run.id)
+            if (patchedRun.status === 'passed') passed += 1
+            else failed += 1
+          } catch {
+            failed += 1
+          }
+        }
+        const finishedAt = nowIso()
+        await batchRunsTbl.put(batchId, {
+          ...batch,
+          childRunIds,
+          counts: { total: dataRows.length, passed, failed, canceled: 0, interrupted: 0 },
+          status: failed > 0 ? 'failed' : 'passed',
+          updatedAt: finishedAt,
+          finishedAt,
+        })
+      })()
+      return true
+    }
 
     if (url.searchParams.get('async') === '1') {
       if (activeRuns.size >= MAX_ACTIVE_RUNS) {

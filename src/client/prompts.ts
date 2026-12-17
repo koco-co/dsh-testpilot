@@ -501,3 +501,47 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     buildDefectTriageAiTask,
   }
 }
+
+/** 构造「待同步 / 上游变更预警」脚本一键交 AI 对比上游功能用例快照更新的提示词任务。 */
+export async function buildScriptSyncAiTask(
+  call: (path: string, init?: RequestInit) => Promise<any>,
+  kind: 'web' | 'app' | 'scenario',
+  script: { id: string; name: string; sourceCaseId?: string | null; syncStatus?: string },
+): Promise<AiSessionTask> {
+  const casesRes = await call('/tp/api/cases?limit=200').catch(() => ({ items: [] }))
+  const allCases = (Array.isArray(casesRes?.items) ? casesRes.items : []) as Array<Record<string, any>>
+  const linkedCases = allCases.filter((tc) => {
+    if (script.sourceCaseId && tc.id === script.sourceCaseId) return true
+    if (kind === 'web') return tc.webScriptId === script.id || (Array.isArray(tc.linkedWebScripts) && tc.linkedWebScripts.includes(script.id))
+    if (kind === 'app') return tc.appScriptId === script.id || (Array.isArray(tc.linkedAppScripts) && tc.linkedAppScripts.includes(script.id))
+    return tc.scenarioId === script.id || (Array.isArray(tc.linkedScenarios) && tc.linkedScenarios.includes(script.id))
+  })
+  const skill = kind === 'web' ? 'web-automation' : kind === 'app' ? 'app-automation' : 'api-case-orchestration'
+  const cliRes = kind === 'web' ? 'web' : kind === 'app' ? 'app' : 'scenarios'
+  const kindLabel = kind === 'web' ? 'Web 自动化脚本' : kind === 'app' ? 'APP 自动化脚本' : '接口节点流'
+
+  const diffLines: string[] = []
+  for (const tc of linkedCases.slice(0, 3)) {
+    const snap = tc.lastApprovedSnapshot as { title?: string; preconditions?: string; steps?: string[]; approvedAt?: string } | undefined
+    diffLines.push(`### 上游功能用例 ${String(tc.id)}：${String(tc.title ?? '')}`)
+    if (snap) {
+      diffLines.push(`- 旧版评审快照（${String(snap.approvedAt ?? '历史')}）：标题「${String(snap.title ?? '')}」，步骤：${(snap.steps ?? []).join(' → ') || '无'}`)
+    } else {
+      diffLines.push('- 旧版评审快照：无（请直接对齐当前用例）')
+    }
+    diffLines.push(`- 当前最新版本：标题「${String(tc.title ?? '')}」，步骤：${Array.isArray(tc.steps) ? tc.steps.join(' → ') : '无'}`)
+  }
+
+  return {
+    title: `请对比上游功能用例快照差异，更新${kindLabel} ${script.id}（${script.name}）：`,
+    skill,
+    instruction: [
+      `该${kindLabel}当前同步状态为「${script.syncStatus === 'pending_sync' ? '待同步' : '上游变更预警'}」，请依据 \`${skill}\` 技能完成同步修订：`,
+      '',
+      '1. **核对差异**：对比下方上游功能用例的旧版 `lastApprovedSnapshot` 与当前最新版本，找出变更的步骤、前置条件或预期断言。',
+      `2. **写回更新**：通过 \`node dist/cli/tp.cjs update ${cliRes} --id ${script.id} --data '<json>'\` 更新脚本内容（保持安全边界，不硬编码明文凭据）。`,
+      '3. **收尾汇报**：列出修改点及建议验证方式。',
+    ].join('\n'),
+    context: diffLines.length > 0 ? diffLines.join('\n') : `- 关联脚本：${script.id}（${script.name}），暂未找到带快照的上游功能用例，请先查询最新用例列表对齐。`,
+  }
+}

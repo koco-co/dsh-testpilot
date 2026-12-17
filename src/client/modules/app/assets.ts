@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
+import { buildScriptSyncAiTask } from '../../prompts.js'
 import { createAndroidPhoneComponents } from './phone-frame.js'
 import {
   DEVICE_STATE_CLASS,
@@ -27,6 +28,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     useLoad,
     requestPageAction,
     navigateWorkbench,
+    startTestModeAiTask,
     confirmDialog,
     nowText,
     formatMs,
@@ -492,7 +494,23 @@ export function createAppAssetsSection(kit: ClientKit) {
                     { key: item.id },
                     h('td', { className: 'tp-mono tp-nowrap' }, item.id),
                     h('td', { className: 'tp-ellipsis', title: item.name }, item.name),
-                    h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge tp-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android')),
+                    h('td', { className: 'tp-nowrap' },
+                      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                        h('span', { className: 'tp-badge tp-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android'),
+                        (item as AppScriptItem & { syncStatus?: string }).syncStatus &&
+                        (item as AppScriptItem & { syncStatus?: string }).syncStatus !== 'synced'
+                          ? h(
+                              'span',
+                              { className: 'tp-pill tp-pill-amber' },
+                              (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'pending_sync'
+                                ? '待同步'
+                                : (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'upstream_deprecated'
+                                  ? '上游已废弃'
+                                  : '上游变更预警',
+                            )
+                          : null,
+                      ),
+                    ),
                     h(
                       'td',
                       { className: 'tp-mono tp-nowrap' },
@@ -512,6 +530,20 @@ export function createAppAssetsSection(kit: ClientKit) {
                           { label: '执行（实验性）', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) },
                         ],
                         overflow: [
+                          (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'pending_sync' ||
+                          (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'upstream_warning'
+                            ? {
+                                label: 'AI 对比更新',
+                                onClick: () => {
+                                  void buildScriptSyncAiTask(call, 'app', {
+                                    id: item.id,
+                                    name: item.name,
+                                    sourceCaseId: item.sourceCaseId,
+                                    syncStatus: (item as AppScriptItem & { syncStatus?: string }).syncStatus,
+                                  }).then((task) => startTestModeAiTask(task))
+                                },
+                              }
+                            : null,
                           { label: '编辑', onClick: () => startEdit(item) },
                           { label: '删除', danger: true, onClick: () => { void remove(item) } },
                         ],

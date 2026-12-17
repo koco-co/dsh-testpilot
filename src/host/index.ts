@@ -72,7 +72,9 @@ import { humanizeHostError } from "./errors.js"
 import { executeApi, executeWithRetry } from "./executor.js"
 import { joinUrl, substitutePathParams } from "./http-util.js"
 import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
-import { executeScenario } from "./scenario.js"
+import { applyEnvironmentAuth, executeScenario, type DbAssertOutcome, type DbAssertRequest } from "./scenario.js"
+import { runDbQuery } from "./db.js"
+import { substituteVars } from "./http-util.js"
 import { TOOL_NAMES, registerTools } from "./tools.js"
 import { artifactsRoot, cleanupStaleWebJobs, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
 import { createAiService } from "./core/ai-service.js"
@@ -277,25 +279,95 @@ export function apply(ctx: {
   })
 
   /** 合并节点流绑定的测试夹具步骤：前置步骤在前（P1…），后置清理步骤返回于 teardownSteps（T1…，在 finally 中执行）。 */
+  const createDbAssertRunner = (workspaceId: string) => async (req: DbAssertRequest): Promise<DbAssertOutcome> => {
+    if (!domain) throw new Error('测试资产存储尚未就绪')
+    const scoped = createScopedDomain(domain, workspaceId)
+    const conn = (await scoped.table<DbConnection>('dbconnections').get(req.dbConnectionId)) ?? null
+    if (!conn) throw new Error(`只读数据库连接不存在：${req.dbConnectionId}`)
+    let rawSql = (req.inlineSql ?? '').trim()
+    if (req.sqlSnippetId) {
+      const snippet = (await scoped.table<SqlSnippet>('sqlsnippets').get(req.sqlSnippetId)) ?? null
+      if (!snippet) throw new Error(`公共 SQL 模板不存在：${req.sqlSnippetId}`)
+      rawSql = snippet.sql
+    }
+    if (!rawSql) throw new Error('只读数据库断言缺少 SQL 语句或模板')
+    const sql = substituteVars(rawSql, req.variables)
+    const password =
+      conn.passwordCredentialKey && ctx.credentials
+        ? ((await ctx.credentials.resolve(conn.passwordCredentialKey).catch(() => undefined))?.value ?? '')
+        : ''
+    const result = await runDbQuery(
+      {
+        kind: conn.kind,
+        host: conn.host,
+        port: conn.port,
+        database: conn.database,
+        username: conn.username,
+        password,
+        path: conn.path,
+      },
+      sql,
+      { domain },
+    )
+    const rowCount = result.rows.length
+    const ok = req.expectedRowCount !== undefined ? rowCount === req.expectedRowCount : rowCount > 0
+    const message =
+      req.expectedRowCount !== undefined
+        ? ok
+          ? `DB 断言通过：返回 ${rowCount} 行（预期 ${req.expectedRowCount} 行）`
+          : `DB 断言失败：返回 ${rowCount} 行，预期 ${req.expectedRowCount} 行`
+        : ok
+          ? `DB 断言通过：返回 ${rowCount} 行（> 0）`
+          : `DB 断言失败：返回 0 行（预期至少 1 行）`
+    return { ok, rowCount, ms: result.ms, message }
+  }
+
   const scenarioWithFixture = async (
     scenario: Scenario,
     workspaceId: string = scenario.projectId || DEFAULT_PROJECT_ID,
+    env?: Environment | null,
   ): Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }> => {
-    if (!scenario.fixtureId || !domain) return { scenario, teardownSteps: [] }
-    const fixture = (await createScopedDomain(domain, workspaceId).table<Fixture>('fixtures').get(scenario.fixtureId)) ?? null
-    if (!fixture) return { scenario, teardownSteps: [] }
-    const fixtureSteps: ScenarioStep[] = fixture.steps.map((step, index) => ({
-      ...step,
-      nodeId: `P${index + 1}`,
-      name: step.name.startsWith('夹具') ? step.name : `夹具·${step.name}`,
-    }))
-    const teardownSteps: ScenarioStep[] = (fixture.afterSteps ?? []).map((step, index) => ({
-      ...step,
-      nodeId: `T${index + 1}`,
-      name: step.name.startsWith('清理') ? step.name : `清理·${step.name}`,
-    }))
+    if (!domain) return { scenario, teardownSteps: [] }
+    const fixtureTable = createScopedDomain(domain, workspaceId).table<Fixture>('fixtures')
+    const prefixSteps: ScenarioStep[] = []
+    const teardownSteps: ScenarioStep[] = []
+
+    const loginFixtureId = env?.authConfig?.type === 'login_fixture' ? env.authConfig.fixtureId ?? null : null
+    if (loginFixtureId && loginFixtureId !== scenario.fixtureId) {
+      const loginFixture = (await fixtureTable.get(loginFixtureId)) ?? null
+      if (loginFixture) {
+        prefixSteps.push(
+          ...loginFixture.steps.map((step, index) => ({
+            ...step,
+            nodeId: `P${prefixSteps.length + index + 1}`,
+            name: step.name.startsWith('登录鉴权') ? step.name : `登录鉴权·${step.name}`,
+          })),
+        )
+      }
+    }
+
+    if (scenario.fixtureId) {
+      const fixture = (await fixtureTable.get(scenario.fixtureId)) ?? null
+      if (fixture) {
+        prefixSteps.push(
+          ...fixture.steps.map((step, index) => ({
+            ...step,
+            nodeId: `P${prefixSteps.length + index + 1}`,
+            name: step.name.startsWith('夹具') ? step.name : `夹具·${step.name}`,
+          })),
+        )
+        teardownSteps.push(
+          ...(fixture.afterSteps ?? []).map((step, index) => ({
+            ...step,
+            nodeId: `T${index + 1}`,
+            name: step.name.startsWith('清理') ? step.name : `清理·${step.name}`,
+          })),
+        )
+      }
+    }
+
     return {
-      scenario: fixtureSteps.length > 0 ? { ...scenario, steps: [...fixtureSteps, ...scenario.steps] } : scenario,
+      scenario: prefixSteps.length > 0 ? { ...scenario, steps: [...prefixSteps, ...scenario.steps] } : scenario,
       teardownSteps,
     }
   }
@@ -313,7 +385,7 @@ export function apply(ctx: {
     const runTable = scoped.table<Run>('runs')
     const envSecrets = env.variables.filter((item) => item.secret).map((item) => item.value)
     const startedAt = nowIso()
-    const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, workspaceId)
+    const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, workspaceId, env)
     const prefixCount = effective.steps.length - scenario.steps.length
     const adjustedStopAfter =
       typeof input.stopAfterStep === 'number' ? input.stopAfterStep + prefixCount : undefined
@@ -321,6 +393,7 @@ export function apply(ctx: {
       scenario: effective,
       environment: env,
       lookupInterface: (key) => Promise.resolve(interfaceTable.get(key)).then((v) => v ?? null),
+      runDbAssert: createDbAssertRunner(workspaceId),
       variables: input.variables,
       timeoutMs: input.timeoutMs,
       teardownSteps,
@@ -1057,6 +1130,7 @@ export function apply(ctx: {
         ? { ...(data.headers ?? {}) }
         : { ...(iface?.headers ?? {}), ...(data.headers ?? {}) }
       for (const key of Object.keys(headers)) headers[key] = substituteOrHttpError(headers[key], variables)
+      applyEnvironmentAuth(env, headers, variables)
       const definedBody = data.body === undefined ? (iface?.body?.trim() ? iface.body : null) : data.body
       const body = definedBody === null ? null : substituteOrHttpError(definedBody, variables)
       const method = (data.method ?? iface?.method ?? 'GET').toUpperCase()

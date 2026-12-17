@@ -71,7 +71,7 @@ export const ASSERTION_TYPE = z.enum([
   'lte',
 ])
 export const EXTRACT_FROM = z.enum(['jsonpath', 'regex', 'header'])
-export const RUN_STEP_KIND = z.enum(['request', 'wait', 'web', 'app'])
+export const RUN_STEP_KIND = z.enum(['request', 'wait', 'web', 'app', 'condition', 'loop', 'db_assert'])
 
 const meta = {
   createdAt: z.string().min(1),
@@ -1211,6 +1211,8 @@ export const environmentCreate = z.object({
   name: z.string().trim().min(1).max(80),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500),
   variables: environmentSchema.shape.variables.optional(),
+  authConfig: environmentSchema.shape.authConfig,
+  defaultDbConnectionId: environmentSchema.shape.defaultDbConnectionId,
 })
 
 export const environmentPatch = z.object({
@@ -1218,6 +1220,8 @@ export const environmentPatch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500).optional(),
   variables: environmentSchema.shape.variables.optional(),
+  authConfig: environmentSchema.shape.authConfig,
+  defaultDbConnectionId: environmentSchema.shape.defaultDbConnectionId,
 })
 
 /** 调试执行请求（M2）：可直接给 url，也可由 interfaceId + environmentId 推导。 */
@@ -1378,6 +1382,11 @@ export const scenarioStepInput = z.object({
   kind: SCENARIO_STEP_KIND,
   interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
   waitMs: z.number().int().min(0).max(10_000).optional(),
+  conditionExpr: z.string().max(500).optional(),
+  loopCount: z.number().int().min(1).max(100).optional(),
+  dbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  sqlSnippetId: z.string().regex(/^SQL-\d{3,}$/).nullable().optional(),
+  expectedRowCount: z.number().int().nonnegative().optional(),
   /** 步骤级请求头覆盖（与接口定义合并，步骤优先）。 */
   headers: z.record(z.string(), z.string()).optional(),
   /** 步骤级请求体覆盖；为空时沿用接口定义。 */

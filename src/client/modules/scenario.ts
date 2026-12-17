@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import { isRunActive } from '../workbench-config.js'
+import { buildScriptSyncAiTask } from '../prompts.js'
 import { createScenarioDrawers } from './scenario-drawers.js'
 import {
   assertionDraftsOf,
@@ -922,7 +923,27 @@ export function createScenarioModule(kit: ClientKit) {
                               )
                             : h('span', { className: 'tp-hint' }, '未执行'),
                         ),
-                        h('td', null, h(Badge, { status: scenario.status })),
+                        h(
+                          'td',
+                          null,
+                          h(
+                            'div',
+                            { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                            h(Badge, { status: scenario.status }),
+                            (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus &&
+                            (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus !== 'synced'
+                              ? h(
+                                  'span',
+                                  { className: 'tp-pill tp-pill-amber' },
+                                  (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'pending_sync'
+                                    ? '待同步'
+                                    : (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'upstream_deprecated'
+                                      ? '上游已废弃'
+                                      : '上游变更预警',
+                                )
+                              : null,
+                          ),
+                        ),
                         h(
                           'td',
                           { className: 'tp-table-actions' },
@@ -932,6 +953,19 @@ export function createScenarioModule(kit: ClientKit) {
                               { label: '执行', onClick: () => setExecuteTarget(scenario) },
                             ],
                             overflow: [
+                              (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'pending_sync' ||
+                              (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'upstream_warning'
+                                ? {
+                                    label: 'AI 对比更新',
+                                    onClick: () => {
+                                      void buildScriptSyncAiTask(call, 'scenario', {
+                                        id: scenario.id,
+                                        name: scenario.name,
+                                        syncStatus: (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus,
+                                      }).then((task) => kit.startTestModeAiTask(task))
+                                    },
+                                  }
+                                : null,
                               latest ? { label: '查看结果', onClick: () => setResultTarget(scenario) } : null,
                               scenario.status === 'draft'
                                 ? { label: '确认', onClick: () => { void confirmScenario(scenario) } }

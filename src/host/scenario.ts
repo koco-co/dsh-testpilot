@@ -99,10 +99,112 @@ export interface ScenarioOutcome {
   ms: number
 }
 
+/** 将测试环境的统一鉴权（Bearer / API-Key）注入请求头（不覆盖显式已设定的同名头）。 */
+export function applyEnvironmentAuth(
+  environment: Environment | null | undefined,
+  headers: Record<string, string>,
+  variables: Record<string, string>,
+): Record<string, string> {
+  const auth = environment?.authConfig
+  if (!auth || auth.type === 'none' || auth.type === 'login_fixture') return headers
+  const hasHeader = (name: string): boolean =>
+    Object.keys(headers).some((k) => k.toLowerCase() === name.toLowerCase())
+  const rawRef = (auth.tokenRef ?? '').trim()
+  if (!rawRef) return headers
+  const resolved = rawRef.includes('{{')
+    ? substituteVars(rawRef, variables)
+    : variables[rawRef] ?? rawRef
+  if (!resolved) return headers
+  if (auth.type === 'bearer') {
+    if (!hasHeader('Authorization')) {
+      headers['Authorization'] = resolved.startsWith('Bearer ') ? resolved : `Bearer ${resolved}`
+    }
+  } else if (auth.type === 'api_key') {
+    const headerName = (auth.headerName ?? '').trim() || 'X-API-Key'
+    if (!hasHeader(headerName)) {
+      headers[headerName] = resolved
+    }
+  }
+  return headers
+}
+
+/** 安全求值条件分支表达式（零 eval，支持 && / || / ! / == / != / === / !== / >= / <= / > / < / contains 与 {{var}}）。 */
+export function evaluateConditionExpr(expr: string, variables: Record<string, string>): boolean {
+  const substituted = expr.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g, (_m, key: string) => variables[key] ?? '')
+  const trimmed = substituted.trim()
+  if (!trimmed || trimmed === 'true' || trimmed === '1') return true
+  if (trimmed === 'false' || trimmed === '0') return false
+
+  if (trimmed.includes('||')) {
+    return trimmed.split('||').some((part) => evaluateConditionExpr(part, variables))
+  }
+  if (trimmed.includes('&&')) {
+    return trimmed.split('&&').every((part) => evaluateConditionExpr(part, variables))
+  }
+  if (trimmed.startsWith('!')) {
+    return !evaluateConditionExpr(trimmed.slice(1), variables)
+  }
+
+  const stripQuotes = (s: string): string => {
+    const t = s.trim()
+    if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+      return t.slice(1, -1)
+    }
+    return t
+  }
+
+  const ops = ['===', '!==', '==', '!=', '>=', '<=', '>', '<', ' contains '] as const
+  for (const op of ops) {
+    const idx = trimmed.indexOf(op)
+    if (idx === -1) continue
+    const leftRaw = stripQuotes(trimmed.slice(0, idx))
+    const rightRaw = stripQuotes(trimmed.slice(idx + op.length))
+    const leftNum = Number(leftRaw)
+    const rightNum = Number(rightRaw)
+    const bothNum = leftRaw !== '' && rightRaw !== '' && Number.isFinite(leftNum) && Number.isFinite(rightNum)
+    switch (op) {
+      case '===':
+      case '==':
+        return bothNum ? leftNum === rightNum : leftRaw === rightRaw
+      case '!==':
+      case '!=':
+        return bothNum ? leftNum !== rightNum : leftRaw !== rightRaw
+      case '>=':
+        return bothNum ? leftNum >= rightNum : leftRaw >= rightRaw
+      case '<=':
+        return bothNum ? leftNum <= rightNum : leftRaw <= rightRaw
+      case '>':
+        return bothNum ? leftNum > rightNum : leftRaw > rightRaw
+      case '<':
+        return bothNum ? leftNum < rightNum : leftRaw < rightRaw
+      case ' contains ':
+        return leftRaw.includes(rightRaw)
+    }
+  }
+  return Boolean(stripQuotes(trimmed))
+}
+
+export interface DbAssertRequest {
+  dbConnectionId: string
+  sqlSnippetId?: string | null
+  inlineSql?: string | null
+  expectedRowCount?: number
+  variables: Record<string, string>
+}
+
+export interface DbAssertOutcome {
+  ok: boolean
+  rowCount: number
+  ms: number
+  message: string
+}
+
 export interface ScenarioExecRequest {
   scenario: Scenario
   environment: Environment
   lookupInterface: (id: string) => Promise<Interface | null>
+  /** 只读数据库断言执行器（P1-2，复用 db.ts 只读查询与安全上限）。 */
+  runDbAssert?: (req: DbAssertRequest) => Promise<DbAssertOutcome>
   variables?: Record<string, string>
   timeoutMs?: number
   /** 可选后置清理步骤（来自测试夹具 afterSteps），无论主流程是否失败均在 finally 中执行。 */
@@ -203,26 +305,120 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       })
       return { ok: true, stepStatus: 'passed', errMsg: null, aborted: false }
     }
-    if (step.kind === 'condition' || step.kind === 'loop' || step.kind === 'db_assert') {
-      const stepExt = step as ScenarioStep & { conditionExpr?: string; loopCount?: number; dbConnectionId?: string | null; sqlSnippetId?: string | null }
-      const detail =
-        step.kind === 'condition'
-          ? `条件分支：${stepExt.conditionExpr ?? 'true'}`
-          : step.kind === 'loop'
-            ? `循环控制：${stepExt.loopCount ?? 1} 次`
-            : `只读数据库断言：连接=${stepExt.dbConnectionId ?? '环境默认'} 模板=${stepExt.sqlSnippetId ?? '内联'}`
-      steps.push({
+    if (step.kind === 'db_assert') {
+      const dbConnId = step.dbConnectionId || environment.defaultDbConnectionId || ''
+      if (!dbConnId) {
+        const errMsg = `第 ${index + 1} 步「${step.name}」失败：未配置只读数据库连接（请在步骤或测试环境默认连接中绑定）`
+        const rec: RunStep = {
+          index,
+          nodeId: step.nodeId,
+          name: step.name,
+          kind: 'db_assert',
+          status: 'error',
+          statusCode: null,
+          ms: 0,
+          assertions: [],
+          extracted: {},
+          error: errMsg,
+        }
+        steps.push(rec)
+        spec.onStep?.(rec, mainLimit + (spec.teardownSteps?.length ?? 0))
+        return { ok: false, stepStatus: 'error', errMsg, aborted: false }
+      }
+      if (!spec.runDbAssert) {
+        const errMsg = `第 ${index + 1} 步「${step.name}」失败：宿主未注入只读数据库断言执行器`
+        const rec: RunStep = {
+          index,
+          nodeId: step.nodeId,
+          name: step.name,
+          kind: 'db_assert',
+          status: 'error',
+          statusCode: null,
+          ms: 0,
+          assertions: [],
+          extracted: {},
+          error: errMsg,
+        }
+        steps.push(rec)
+        spec.onStep?.(rec, mainLimit + (spec.teardownSteps?.length ?? 0))
+        return { ok: false, stepStatus: 'error', errMsg, aborted: false }
+      }
+      try {
+        const dbOutcome = await spec.runDbAssert({
+          dbConnectionId: dbConnId,
+          sqlSnippetId: step.sqlSnippetId ?? null,
+          inlineSql: step.body ?? null,
+          expectedRowCount: step.expectedRowCount,
+          variables,
+        })
+        totalMs += dbOutcome.ms
+        const expectedDesc = step.expectedRowCount !== undefined ? step.expectedRowCount : '> 0'
+        const rec: RunStep = {
+          index,
+          nodeId: step.nodeId,
+          name: step.name,
+          kind: 'db_assert',
+          status: dbOutcome.ok ? 'passed' : 'failed',
+          statusCode: null,
+          ms: dbOutcome.ms,
+          assertions: [
+            {
+              type: 'exists',
+              ok: dbOutcome.ok,
+              expected: expectedDesc,
+              actual: dbOutcome.rowCount,
+              message: dbOutcome.message,
+            },
+          ],
+          extracted: { __dbRowCount: String(dbOutcome.rowCount) },
+          error: dbOutcome.ok ? null : dbOutcome.message,
+        }
+        variables.__dbRowCount = String(dbOutcome.rowCount)
+        steps.push(rec)
+        spec.onStep?.(rec, mainLimit + (spec.teardownSteps?.length ?? 0))
+        if (!dbOutcome.ok) {
+          return {
+            ok: false,
+            stepStatus: 'failed',
+            errMsg: `第 ${index + 1} 步「${step.name}」失败：${dbOutcome.message}`,
+            aborted: false,
+          }
+        }
+        return { ok: true, stepStatus: 'passed', errMsg: null, aborted: false }
+      } catch (err) {
+        const errMsg = `第 ${index + 1} 步「${step.name}」失败：${toErrorMessage(err)}`
+        const rec: RunStep = {
+          index,
+          nodeId: step.nodeId,
+          name: step.name,
+          kind: 'db_assert',
+          status: 'error',
+          statusCode: null,
+          ms: 0,
+          assertions: [],
+          extracted: {},
+          error: errMsg,
+        }
+        steps.push(rec)
+        spec.onStep?.(rec, mainLimit + (spec.teardownSteps?.length ?? 0))
+        return { ok: false, stepStatus: 'error', errMsg, aborted: false }
+      }
+    }
+    if (step.kind === 'condition' || step.kind === 'loop') {
+      const rec: RunStep = {
         index,
         nodeId: step.nodeId,
-        name: `${step.name}（${detail}）`,
-        kind: 'wait',
+        name: step.name,
+        kind: step.kind,
         status: 'passed',
         statusCode: null,
-        ms: 1,
+        ms: 0,
         assertions: [],
         extracted: {},
         error: null,
-      })
+      }
+      steps.push(rec)
+      spec.onStep?.(rec, mainLimit + (spec.teardownSteps?.length ?? 0))
       return { ok: true, stepStatus: 'passed', errMsg: null, aborted: false }
     }
 
@@ -251,6 +447,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       urlText = substitutePathParams(substituteVars(joinUrl(environment.baseUrl, iface.path), variables), variables)
       headers = { ...iface.headers, ...(step.headers ?? {}) }
       for (const key of Object.keys(headers)) headers[key] = substituteVars(headers[key], variables)
+      applyEnvironmentAuth(environment, headers, variables)
       const stepBody = step.body && step.body.trim() ? step.body : null
       const rawBody = stepBody ?? iface.body
       body = rawBody && rawBody.trim() ? substituteVars(rawBody, variables) : null
@@ -416,6 +613,97 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
   try {
     for (let index = 0; index < mainLimit; index += 1) {
       const step = scenario.steps[index]
+      if (step.kind === 'condition') {
+        const expr = step.conditionExpr ?? 'true'
+        const matched = evaluateConditionExpr(expr, variables)
+        variables.__conditionResult = String(matched)
+        const condStep: RunStep = {
+          index,
+          nodeId: step.nodeId,
+          name: `${step.name}（条件 ${expr} → ${matched ? '命中' : '未命中'}）`,
+          kind: 'condition',
+          status: 'passed',
+          statusCode: null,
+          ms: 0,
+          assertions: [],
+          extracted: { __conditionResult: String(matched) },
+          error: null,
+        }
+        steps.push(condStep)
+        spec.onStep?.(condStep, mainLimit + (spec.teardownSteps?.length ?? 0))
+        if (!matched && index + 1 < mainLimit) {
+          const skipped = scenario.steps[index + 1]
+          const skipStep: RunStep = {
+            index: index + 1,
+            nodeId: skipped.nodeId,
+            name: `${skipped.name}（条件未命中跳过）`,
+            kind: skipped.kind,
+            status: 'passed',
+            statusCode: null,
+            ms: 0,
+            assertions: [],
+            extracted: {},
+            error: null,
+          }
+          steps.push(skipStep)
+          spec.onStep?.(skipStep, mainLimit + (spec.teardownSteps?.length ?? 0))
+          index += 1
+        }
+        continue
+      }
+      if (step.kind === 'loop') {
+        const loopCount = Math.min(Math.max(step.loopCount ?? 1, 1), 100)
+        if (index + 1 < mainLimit) {
+          const targetStep = scenario.steps[index + 1]
+          let passedIter = 0
+          let loopFailedRes: { ok: boolean; stepStatus: RunStep['status']; errMsg: string | null; aborted: boolean } | null = null
+          for (let iter = 0; iter < loopCount; iter += 1) {
+            variables.__loopIndex = String(iter)
+            variables.__loopIteration = String(iter + 1)
+            const iterRes = await runSingleStep(
+              { ...targetStep, name: `${targetStep.name}[#${iter + 1}/${loopCount}]` },
+              index + 1,
+              false,
+            )
+            if (iterRes.aborted) {
+              loopFailedRes = iterRes
+              break
+            }
+            if (iterRes.ok) {
+              passedIter += 1
+            } else {
+              loopFailedRes = iterRes
+              if (!targetStep.continueOnError) break
+            }
+          }
+          const loopSummary: RunStep = {
+            index,
+            nodeId: step.nodeId,
+            name: `${step.name}（循环 ${loopCount} 次，通过 ${passedIter}/${loopCount}）`,
+            kind: 'loop',
+            status: loopFailedRes ? (loopFailedRes.stepStatus === 'error' ? 'error' : 'failed') : 'passed',
+            statusCode: null,
+            ms: 0,
+            assertions: [],
+            extracted: { __loopPassed: String(passedIter), __loopTotal: String(loopCount) },
+            error: loopFailedRes?.errMsg ?? null,
+          }
+          steps.push(loopSummary)
+          spec.onStep?.(loopSummary, mainLimit + (spec.teardownSteps?.length ?? 0))
+          index += 1
+          if (loopFailedRes?.aborted) {
+            status = scenarioTimedOut ? 'error' : 'canceled'
+            error = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
+            break
+          }
+          if (loopFailedRes && !targetStep.continueOnError) {
+            status = loopFailedRes.stepStatus === 'error' ? 'error' : 'failed'
+            error = loopFailedRes.errMsg
+            break
+          }
+          continue
+        }
+      }
       const res = await runSingleStep(step, index, false)
       if (res.aborted) {
         status = scenarioTimedOut ? 'error' : 'canceled'
