@@ -32,6 +32,7 @@ export interface AppScriptItem {
   platform: string
   description: string
   source: string
+  status?: 'draft' | 'confirmed'
   sourceCaseId?: string | null
   lastRunId: string | null
   meta: { updatedAt: string }

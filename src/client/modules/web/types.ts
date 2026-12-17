@@ -45,6 +45,7 @@ export interface WebScript {
   name: string
   description: string
   source: string
+  status?: 'draft' | 'confirmed'
   headless: boolean
   lastRunId: string | null
   sourceCaseId?: string | null

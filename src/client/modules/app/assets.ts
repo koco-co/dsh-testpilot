@@ -381,11 +381,25 @@ export function createAppAssetsSection(kit: ClientKit) {
       setRunBusy(true)
       setError(null)
       try {
+        let trialCred: { trialRun?: boolean; credentialId?: string } = {}
+        if (runningTarget.status === 'draft') {
+          const ok = await confirmDialog(
+            `APP 脚本 ${runningTarget.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
+            { title: '草稿试跑（L2 确认）', confirmLabel: '确认试跑' },
+          )
+          if (!ok) return
+          const cred = (await call('/tp/api/credentials/issue', {
+            method: 'POST',
+            body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: runningTarget.id }),
+          })) as { credential?: { id: string } }
+          trialCred = { trialRun: true, credentialId: cred.credential?.id }
+        }
         const res = (await call(`/tp/api/appscripts/${runningTarget.id}/run`, {
           method: 'POST',
           body: JSON.stringify({
             deviceId: runDeviceId.trim() || undefined,
             appiumUrl: runAppiumUrl.trim() || 'http://127.0.0.1:4723',
+            ...trialCred,
           }),
         })) as { run: NonNullable<typeof runResult> }
         setRunningTarget(null)
@@ -646,7 +660,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-form-actions' },
                 h(Button, { disabled: runBusy, onClick: () => setRunningTarget(null) }, '取消'),
-                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: runBusy }, runBusy ? '执行中…' : '开始执行'),
+                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: runBusy }, runBusy ? '执行中…' : runningTarget.status === 'draft' ? '试跑（L2 确认）' : '开始执行'),
               ),
             ),
           )

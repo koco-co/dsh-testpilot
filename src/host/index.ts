@@ -80,6 +80,7 @@ import { artifactsRoot, cleanupStaleWebJobs, prepareArtifactDir, probeWritableDi
 import { createAiService } from "./core/ai-service.js"
 import { createArtifactService } from "./core/artifacts.js"
 import { createConsistencyAuditor } from "./core/consistency.js"
+import { acquireHostLock, releaseHostLock } from "./core/host-lock.js"
 import {
   applyEnvironmentVariables,
   collectUnresolvedPlaceholders,
@@ -180,6 +181,12 @@ export function apply(ctx: {
   const token = randomBytes(24).toString('hex')
   const uiNonce = randomBytes(24).toString('hex')
   setActiveUiNonce(uiNonce)
+  const hostLock = acquireHostLock(`host-${process.pid}`)
+  if (hostLock.conflict) {
+    console.warn(
+      `[dsh-testpilot] 检测到另一宿主进程正在运行（PID=${hostLock.conflict.pid}，启动于 ${hostLock.conflict.startedAt || '未知'}），并发写入可能导致内存列表快照滞后，建议仅保留单个宿主实例。`,
+    )
+  }
   let domain: Domain | null = null
   let consistencyTimer: ReturnType<typeof setInterval> | null = null
   let openError: Error | null = null
@@ -837,6 +844,7 @@ export function apply(ctx: {
         activeRuns: activeRuns.size,
         scheduler: getSchedulerInfo(),
         limits: { maxActiveRuns: MAX_ACTIVE_RUNS },
+        hostConflict: hostLock.conflict,
       })
       return
     }
@@ -1504,6 +1512,7 @@ export function apply(ctx: {
     if (consistencyTimer) clearInterval(consistencyTimer)
     consistencyTimer = null
     if (getActiveUiNonce() === uiNonce) setActiveUiNonce(null)
+    releaseHostLock()
   })
 }
 

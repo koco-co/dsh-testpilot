@@ -1473,6 +1473,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'POST' && /^\/tp\/api\/defects\/[^/]+\/retest$/.test(path)) {
+    assertHumanUiOrigin(req, '缺陷一键复测')
     const id = decodeURIComponent(path.slice('/tp/api/defects/'.length, -'/retest'.length))
     const d = await defects.get(id)
     if (!d) throw new HttpError(404, `缺陷不存在：${id}`)

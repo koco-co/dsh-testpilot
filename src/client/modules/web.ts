@@ -31,6 +31,7 @@ export function createWebModule(kit: ClientKit) {
     useAutoRefresh,
     usePageAction,
     navigateWorkbench,
+    confirmDialog,
     startTestModeAiTask,
     nowText,
     formatMs,
@@ -412,6 +413,19 @@ export function createWebModule(kit: ClientKit) {
       setError(null)
       try {
         const body: Record<string, unknown> = { timeoutMs: 60_000 }
+        if (props.script.status === 'draft') {
+          const ok = await confirmDialog(
+            `Web 脚本 ${props.script.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
+            { title: '草稿试跑（L2 确认）', confirmLabel: '确认试跑' },
+          )
+          if (!ok) return
+          const cred = (await call('/tp/api/credentials/issue', {
+            method: 'POST',
+            body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: props.script.id }),
+          })) as { credential?: { id: string } }
+          body.trialRun = true
+          body.credentialId = cred.credential?.id
+        }
         if (environmentId) body.environmentId = environmentId
         if (!environmentId) body.baseUrl = baseUrl.trim() || WEB_DEFAULT_BASE_URL
         const data = await call(`/tp/api/webscripts/${props.script.id}/execute${background ? '?async=1' : ''}`, {
@@ -490,7 +504,13 @@ export function createWebModule(kit: ClientKit) {
         h(
           'button',
           { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void execute(), disabled: busy },
-          busy ? (background ? '启动中…' : '执行中…') : background ? '后台执行' : '开始执行',
+          busy
+            ? (background ? '启动中…' : '执行中…')
+            : props.script.status === 'draft'
+              ? '试跑（L2 确认）'
+              : background
+                ? '后台执行'
+                : '开始执行',
         ),
       ),
     )

@@ -57,6 +57,7 @@ export function createDefectModule(kit: DefectModuleKit) {
   const {
     h,
     useState,
+    useEffect,
     call,
     useLoad,
     nowText,
@@ -185,6 +186,37 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [editAssignee, setEditAssignee] = useState('')
     const [editError, setEditError] = useState<string | null>(null)
     const [editBusy, setEditBusy] = useState(false)
+    const [createDedup, setCreateDedup] = useState<{
+      windowDays: number
+      matchedOpen: DefectRecord[]
+      matchedRecentClosed: DefectRecord[]
+      matchedRejectedOrCannotRepro: DefectRecord[]
+      recommendation: string
+    } | null>(null)
+
+    useEffect(() => {
+      if (!creating || title.trim().length < 2) {
+        setCreateDedup(null)
+        return undefined
+      }
+      let cancelled = false
+      const timer = window.setTimeout(() => {
+        void call('/tp/api/defects/dedup-check', {
+          method: 'POST',
+          body: JSON.stringify({ title: title.trim() }),
+        })
+          .then((res: any) => {
+            if (!cancelled && res && res.ok) setCreateDedup(res)
+          })
+          .catch(() => {
+            if (!cancelled) setCreateDedup(null)
+          })
+      }, 300)
+      return () => {
+        cancelled = true
+        window.clearTimeout(timer)
+      }
+    }, [creating, title])
 
     const sortParam = sort ? `&sort=${encodeURIComponent(`${sort.key}:${sort.dir}`)}` : ''
     const list = useLoad<{ items: DefectRecord[]; counts: { total: number; open: number; byStatus?: Record<DefectStatus, number> } }>(
@@ -577,6 +609,53 @@ export function createDefectModule(kit: DefectModuleKit) {
               h(
                 'form',
                 { id: 'tp-defect-create-form', className: 'tp-form-2col', onSubmit: create, noValidate: true },
+                createDedup &&
+                  (createDedup.matchedOpen.length > 0 ||
+                    createDedup.matchedRecentClosed.length > 0 ||
+                    createDedup.matchedRejectedOrCannotRepro.length > 0)
+                  ? h(
+                      'div',
+                      {
+                        className: 'tp-form-2col-full tp-alert-bar',
+                        role: 'status',
+                        style: { display: 'flex', flexDirection: 'column', gap: 6 },
+                      },
+                      h(
+                        'strong',
+                        null,
+                        `相似缺陷实时防重提示（窗口 ${createDedup.windowDays} 天）：检测到 ${
+                          createDedup.matchedOpen.length +
+                          createDedup.matchedRecentClosed.length +
+                          createDedup.matchedRejectedOrCannotRepro.length
+                        } 条疑似重复缺陷，建议先查看是否合并或重开`,
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                        ...[
+                          ...createDedup.matchedOpen,
+                          ...createDedup.matchedRecentClosed,
+                          ...createDedup.matchedRejectedOrCannotRepro,
+                        ]
+                          .slice(0, 5)
+                          .map((d) =>
+                            h(
+                              'button',
+                              {
+                                key: d.id,
+                                type: 'button',
+                                className: 'tp-link tp-mono',
+                                onClick: () => {
+                                  setCreating(false)
+                                  setSelectedId(d.id)
+                                },
+                              },
+                              `${d.id}（${DEFECT_STATUS_LABEL[d.status]}）${d.title.slice(0, 28)}`,
+                            ),
+                          ),
+                      ),
+                    )
+                  : null,
                 h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '标题' }, h('input', { value: title, required: true, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) }))),
                 h(
                   Field,

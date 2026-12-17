@@ -193,8 +193,14 @@ export async function runPerf(
               method: step.method,
               headers: stepHeaders,
               body: stepBody && step.method !== 'GET' && step.method !== 'HEAD' ? stepBody : undefined,
+              redirect: 'manual',
               signal: signal ? AbortSignal.any([timeoutSig, signal]) : timeoutSig,
             })
+            if (response.status >= 300 && response.status < 400) {
+              chainOk = false
+              chainErr = `${step.name}: HTTP ${response.status} 重定向被安全策略拦截`
+              break
+            }
             const text = await response.text()
             if (!response.ok) {
               chainOk = false
@@ -259,17 +265,24 @@ export async function runPerf(
           method: spec.method,
           headers: variant.headers,
           body: variant.body && spec.method !== 'GET' && spec.method !== 'HEAD' ? variant.body : undefined,
+          redirect: 'manual',
           signal: signal ? AbortSignal.any([timeoutSig, signal]) : timeoutSig,
         })
         await response.arrayBuffer()
         const elapsedMs = performance.now() - begin
         latencies.push(elapsedMs)
-        if (response.ok) success += 1
-        else {
+        if (response.status >= 300 && response.status < 400) {
+          failed += 1
+          recordError(`HTTP ${response.status} 重定向被安全策略拦截`)
+          recordSample(elapsedMs, false)
+        } else if (response.ok) {
+          success += 1
+          recordSample(elapsedMs, true)
+        } else {
           failed += 1
           recordError(`HTTP ${response.status}`)
+          recordSample(elapsedMs, false)
         }
-        recordSample(elapsedMs, response.ok)
       } catch (error) {
         if (signal?.aborted) break
         failed += 1

@@ -134,11 +134,13 @@ export function createPerfService(deps: PerfServiceDeps) {
           ? iface.path
           : `${fallbackOrigin}${iface.path.startsWith('/') ? '' : '/'}${iface.path}`
         const stepUrl = applyEnvironmentVariables(rawPath, variables)
+        const mergedHeaders = { ...(iface.headers ?? {}), ...(st.headers ?? {}) }
         const stepHeaders: Record<string, string> = {}
-        for (const [k, v] of Object.entries(st.headers ?? {})) {
+        for (const [k, v] of Object.entries(mergedHeaders)) {
           stepHeaders[k] = applyEnvironmentVariables(v, variables)
         }
-        const stepBody = st.body ? applyEnvironmentVariables(st.body, variables) : null
+        const rawStepBody = st.body && st.body.trim() ? st.body : iface.body
+        const stepBody = rawStepBody && rawStepBody.trim() ? applyEnvironmentVariables(rawStepBody, variables) : null
         resolvedSteps.push({
           name: st.name || `${iface.method} ${iface.path}`,
           method: iface.method,
@@ -262,7 +264,11 @@ export function createPerfService(deps: PerfServiceDeps) {
             qUrl.searchParams.set('start', String(startSec))
             qUrl.searchParams.set('end', String(endSec))
             qUrl.searchParams.set('step', '15')
-            const response = await fetch(qUrl, { signal: AbortSignal.timeout(3_500) })
+            const response = await fetch(qUrl, { redirect: 'manual', signal: AbortSignal.timeout(3_500) })
+            if (response.status >= 300 && response.status < 400) {
+              lastErr = `HTTP ${response.status} 重定向被安全策略拦截`
+              continue
+            }
             if (!response.ok) {
               lastErr = `HTTP ${response.status}`
               continue

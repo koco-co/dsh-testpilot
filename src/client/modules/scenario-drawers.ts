@@ -38,6 +38,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     useEffect,
     call,
     useLoad,
+    confirmDialog,
     nowText,
     Badge,
     Select,
@@ -416,11 +417,25 @@ export function createScenarioDrawers(kit: ClientKit) {
           setError('数据驱动执行暂不支持后台模式，请取消勾选「后台执行」')
           return
         }
+        let trialCred: { trialRun?: boolean; credentialId?: string } = {}
+        if (props.scenario.status === 'draft') {
+          const ok = await confirmDialog(
+            `节点流 ${props.scenario.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
+            { title: '草稿试跑（L2 确认）', confirmLabel: '确认试跑' },
+          )
+          if (!ok) return
+          const cred = (await call('/tp/api/credentials/issue', {
+            method: 'POST',
+            body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: props.scenario.id }),
+          })) as { credential?: { id: string } }
+          trialCred = { trialRun: true, credentialId: cred.credential?.id }
+        }
         const stopIdx = stopAfterStep === '' ? undefined : Number(stopAfterStep)
         const data = await call(`/tp/api/scenarios/${props.scenario.id}/execute${background ? '?async=1' : ''}`, {
           method: 'POST',
           body: JSON.stringify({
             environmentId,
+            ...trialCred,
             ...(dataRows ? { dataRows } : {}),
             ...(typeof stopIdx === 'number' && Number.isInteger(stopIdx) && stopIdx >= 0 ? { stopAfterStep: stopIdx } : {}),
           }),
@@ -491,7 +506,15 @@ export function createScenarioDrawers(kit: ClientKit) {
           h(
             'button',
             { className: 'tp-btn tp-btn-primary', disabled: busy || !environmentId, onClick: () => { void execute() } },
-            busy ? (background ? '启动中…' : '执行中…') : background ? '后台执行' : outcome ? '再次执行' : '执行',
+            busy
+              ? (background ? '启动中…' : '执行中…')
+              : props.scenario.status === 'draft'
+                ? '试跑（L2 确认）'
+                : background
+                  ? '后台执行'
+                  : outcome
+                    ? '再次执行'
+                    : '执行',
           ),
         ),
         h(
@@ -825,9 +848,22 @@ export function createScenarioDrawers(kit: ClientKit) {
       setRunning(true)
       setError(null)
       try {
+        let trialCred: { trialRun?: boolean; credentialId?: string } = {}
+        if (current.status === 'draft') {
+          const ok = await confirmDialog(
+            `节点流 ${current.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
+            { title: '草稿试跑（L2 确认）', confirmLabel: '确认试跑' },
+          )
+          if (!ok) return
+          const cred = (await call('/tp/api/credentials/issue', {
+            method: 'POST',
+            body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: current.id }),
+          })) as { credential?: { id: string } }
+          trialCred = { trialRun: true, credentialId: cred.credential?.id }
+        }
         const data = await call(`/tp/api/scenarios/${current.id}/execute`, {
           method: 'POST',
-          body: JSON.stringify({ environmentId }),
+          body: JSON.stringify({ environmentId, ...trialCred }),
         })
         setOutcome(data.run as ScenarioRunRecord)
         runs.reload()

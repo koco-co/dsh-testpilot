@@ -5347,6 +5347,17 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
         (retestRes.body.item?.retestRunIds ?? []).includes(retestRes.body.retestRunId),
       `已解决缺陷真实一键复测失败：${JSON.stringify(retestRes.body)}`,
     )
+    // P2 加固：缺陷一键复测必须来自人工界面（AI/CLI 调用应返回 403）
+    const retestFromAi = await api(`/tp/api/defects/${bugRealPass.body.item.id}/retest`, {
+      method: 'POST',
+      headers: { 'x-tp-actor': 'ai' },
+      body: JSON.stringify({}),
+    })
+    expect(retestFromAi.status === 403, `AI 调用缺陷一键复测应被拒绝：${JSON.stringify(retestFromAi.body)}`)
+
+    // P2 加固：/tp/api/health 暴露 hostConflict 字段
+    const healthCheckP2 = await api('/tp/api/health')
+    expect(healthCheckP2.status === 200 && 'hostConflict' in healthCheckP2.body, `健康检查缺少 hostConflict 字段：${JSON.stringify(healthCheckP2.body)}`)
 
     // 验证草稿节点流未传 trialRun 也必须强制 L2 凭证（不可绕过）
     const draftScnGuard = await api('/tp/api/scenarios', {
