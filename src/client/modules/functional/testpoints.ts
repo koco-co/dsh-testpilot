@@ -76,6 +76,16 @@ export function createTestpointsSection(kit: ClientKit) {
       }
     }
 
+    const confirmNoUpdate = async (id: string): Promise<void> => {
+      setError(null)
+      try {
+        await call(`/tp/api/testpoints/${encodeURIComponent(id)}/confirm-no-update`, { method: 'POST' })
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
+
     const confirm = async (id: string): Promise<void> => {
       try {
         await call(`/tp/api/testpoints/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
@@ -138,8 +148,20 @@ export function createTestpointsSection(kit: ClientKit) {
                     h('td', null, h(Select, { className: 'tp-select', style: { minWidth: 150 }, value: tp.moduleId ?? '', 'aria-label': `设置 ${tp.id} 所属模块`, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { void assignModule(tp.id, event.target.value) } }, h('option', { value: '' }, '未归属'), (modules.data?.items ?? []).map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.id} ${mod.name}`)))),
                     h('td', null, CATEGORY_LABEL[tp.category] ?? tp.category),
                     h('td', null, tp.priority),
-                    h('td', null, h(Badge, { status: tp.status })),
-                    h('td', null, tp.status === 'draft' ? h('button', { className: 'tp-btn', onClick: () => confirm(tp.id) }, '确认') : h('span', { className: 'tp-hint' }, '已生效')),
+                    h('td', null,
+                      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                        h(Badge, { status: tp.status }),
+                        tp.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游需求已修订，暂禁作为新用例生成或预评审依据' }, '待更新') : null,
+                      ),
+                    ),
+                    h('td', null,
+                      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                        tp.pendingUpdate
+                          ? h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { void confirmNoUpdate(tp.id) } }, '确认无需修订')
+                          : null,
+                        tp.status === 'draft' ? h('button', { className: 'tp-btn', onClick: () => confirm(tp.id) }, '确认') : !tp.pendingUpdate ? h('span', { className: 'tp-hint' }, '已生效') : null,
+                      ),
+                    ),
                   ),
                 ),
               ),

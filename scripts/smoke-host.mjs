@@ -4797,6 +4797,244 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   expect(cliWebUpdate.ok === true && cliWebUpdate.item?.name === 'CLI脚本草稿-已更新', `CLI update web 失败：${JSON.stringify(cliWebUpdate)}`)
 
   console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfConfirmVus dynamic threshold, CLI query/draft/update & optimistic lock ok')
+
+  // P1-1: 跨模块关联、逐层待更新阻断与传播、父子批次运行与套件重试标偶发、草稿试跑隔离、归因人工覆写实时重算聚合
+  {
+    const p1Doc = await api('/tp/api/docs', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'P1-1需求文档', content: '初始需求内容' }),
+    })
+    expect(p1Doc.status === 201, `创建P1文档失败：${JSON.stringify(p1Doc.body)}`)
+    await api(`/tp/api/docs/${p1Doc.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'confirmed' }),
+    })
+    const p1Mod = await api('/tp/api/function-modules', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'P1-1模块' }),
+    })
+    const p1Rule = await api('/tp/api/business-rules', {
+      method: 'POST',
+      body: JSON.stringify({ moduleId: p1Mod.body.item.id, title: 'P1-1业务规则', content: '规则正文', status: 'confirmed' }),
+    })
+    const p1Tp = await api('/tp/api/testpoints', {
+      method: 'POST',
+      body: JSON.stringify({ docId: p1Doc.body.item.id, moduleId: p1Mod.body.item.id, title: 'P1-1测试点', category: 'functional', priority: 'P0', description: '测试点说明' }),
+    })
+    await api(`/tp/api/testpoints/${p1Tp.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+    const p1Case = await api('/tp/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({ moduleId: p1Mod.body.item.id, testPointId: p1Tp.body.item.id, title: 'P1-1主流程用例', steps: ['步骤1'] }),
+    })
+    expect(p1Case.status === 201, `创建P1用例失败：${JSON.stringify(p1Case.body)}`)
+    // 评审通过该用例并关联一个已确认节点流
+    await api(`/tp/api/cases/${p1Case.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'confirmed', review: 'passed', reviewStage: 'approved' }),
+    })
+    const p1ScnConfirmed = await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'P1-1已确认节点流', steps: [] }),
+    })
+    expect(p1ScnConfirmed.body.item?.id, `创建P1节点流失败：${JSON.stringify(p1ScnConfirmed.body)}`)
+    await api(`/tp/api/scenarios/${p1ScnConfirmed.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'confirmed' }),
+    })
+    const linkedRes = await api(`/tp/api/cases/${p1Case.body.item.id}/link-scripts`, {
+      method: 'POST',
+      body: JSON.stringify({ scenarioIds: [p1ScnConfirmed.body.item.id] }),
+    })
+    expect(linkedRes.status === 200, `关联已确认脚本失败：${JSON.stringify(linkedRes.body)}`)
+
+    // 1) 修订已确认文档 -> 自动传播 pendingUpdate -> 阻断新用例创建与 AI 预评审
+    const docRevised = await api(`/tp/api/docs/${p1Doc.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ content: '修订后的需求内容 v2' }),
+    })
+    expect(
+      docRevised.status === 200 &&
+        docRevised.body.propagated?.testPoints >= 1 &&
+        docRevised.body.propagated?.rules >= 1 &&
+        docRevised.body.propagated?.cases >= 1,
+      `修订已确认文档应自动传播 pendingUpdate：${JSON.stringify(docRevised.body)}`,
+    )
+    const blockedNewCase = await api('/tp/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({ moduleId: p1Mod.body.item.id, testPointId: p1Tp.body.item.id, title: '应被待更新阻断的用例', steps: ['s1'] }),
+    })
+    expect(
+      blockedNewCase.status === 409 && blockedNewCase.body.code === 'PENDING_UPDATE_BLOCKED',
+      `待更新测试点/规则应阻断新建用例：${JSON.stringify(blockedNewCase.body)}`,
+    )
+    const blockedPreReview = await api(`/tp/api/cases/${p1Case.body.item.id}/submit-review`, { method: 'POST' })
+    expect(
+      blockedPreReview.status === 409 && blockedPreReview.body.code === 'PENDING_UPDATE_BLOCKED',
+      `待更新规则/测试点应阻断 AI 预评审：${JSON.stringify(blockedPreReview.body)}`,
+    )
+
+    // L2 清除规则与测试点待更新标记 -> 放行新建用例与提交评审
+    const clearRule = await api(`/tp/api/business-rules/${p1Rule.body.item.id}/confirm-no-update`, { method: 'POST' })
+    expect(clearRule.status === 200 && clearRule.body.item.pendingUpdate === false, `清除规则待更新失败：${JSON.stringify(clearRule.body)}`)
+    const clearTp = await api(`/tp/api/testpoints/${p1Tp.body.item.id}/confirm-no-update`, { method: 'POST' })
+    expect(clearTp.status === 200 && clearTp.body.item.pendingUpdate === false, `清除测试点待更新失败：${JSON.stringify(clearTp.body)}`)
+    const unblockedCase = await api('/tp/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({ moduleId: p1Mod.body.item.id, testPointId: p1Tp.body.item.id, title: '清除待更新后放行用例', steps: ['s1'] }),
+    })
+    expect(unblockedCase.status === 201, `清除待更新后应放行新建用例：${JSON.stringify(unblockedCase.body)}`)
+
+    // 用例修订退回草稿 -> upstream_warning；复审通过 -> pending_sync；废弃 -> upstream_deprecated；恢复草稿 -> upstream_warning
+    const demoted = await api(`/tp/api/cases/${p1Case.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title: 'P1-1主流程用例-修订版' }),
+    })
+    expect(
+      demoted.status === 200 && demoted.body.item.status === 'draft' && demoted.body.item.lastApprovedSnapshot?.title === 'P1-1主流程用例',
+      `用例修订应退回草稿并保留快照：${JSON.stringify(demoted.body)}`,
+    )
+    const scnAfterDemote = await api(`/tp/api/scenarios/${p1ScnConfirmed.body.item.id}`)
+    expect(scnAfterDemote.body.item.syncStatus === 'upstream_warning', `用例修订应标关联脚本 upstream_warning：${JSON.stringify(scnAfterDemote.body)}`)
+
+    const reApproved = await api(`/tp/api/cases/${p1Case.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ review: 'passed', reviewStage: 'approved' }),
+    })
+    expect(reApproved.status === 200 && reApproved.body.item.lastApprovedSnapshot?.title === 'P1-1主流程用例-修订版', `复审通过应更新快照：${JSON.stringify(reApproved.body)}`)
+    const scnAfterReApprove = await api(`/tp/api/scenarios/${p1ScnConfirmed.body.item.id}`)
+    expect(scnAfterReApprove.body.item.syncStatus === 'pending_sync', `复审通过应标关联脚本 pending_sync：${JSON.stringify(scnAfterReApprove.body)}`)
+
+    await api(`/tp/api/cases/${p1Case.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ reviewStage: 'deprecated' }) })
+    const scnAfterDep = await api(`/tp/api/scenarios/${p1ScnConfirmed.body.item.id}`)
+    expect(scnAfterDep.body.item.syncStatus === 'upstream_deprecated', `用例废弃应标关联脚本 upstream_deprecated：${JSON.stringify(scnAfterDep.body)}`)
+
+    await api(`/tp/api/cases/${p1Case.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ reviewStage: 'draft', status: 'draft' }) })
+    const scnAfterRestore = await api(`/tp/api/scenarios/${p1ScnConfirmed.body.item.id}`)
+    expect(scnAfterRestore.body.item.syncStatus === 'upstream_warning', `用例恢复草稿应还原脚本为 upstream_warning：${JSON.stringify(scnAfterRestore.body)}`)
+
+    // 2) 草稿脚本凭 L2 一次性凭证试跑（isTrialRun: true）且不计入聚合状态
+    const draftOnlyScn = await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'P1-1草稿试跑节点流', steps: [] }),
+    })
+    const trialNeedCred = await api(`/tp/api/scenarios/${draftOnlyScn.body.item.id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ environmentId: p0Env.body.item.id, trialRun: true }),
+    })
+    expect(trialNeedCred.status === 403 && trialNeedCred.body.code === 'L2_CREDENTIAL_REQUIRED', `草稿试跑缺凭证应 403：${JSON.stringify(trialNeedCred.body)}`)
+    const trialCred = await api('/tp/api/credentials/issue', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: draftOnlyScn.body.item.id }),
+    })
+    const trialRunRes = await api(`/tp/api/scenarios/${draftOnlyScn.body.item.id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ environmentId: p0Env.body.item.id, trialRun: true, credentialId: trialCred.body.credential.id }),
+    })
+    expect(trialRunRes.status === 200 && trialRunRes.body.run?.isTrialRun === true, `草稿试跑应标记 isTrialRun=true：${JSON.stringify(trialRunRes.body)}`)
+    const trialCase = await api('/tp/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({ moduleId: p1Mod.body.item.id, title: '仅关联草稿脚本用例', steps: ['s1'] }),
+    })
+    await api(`/tp/api/cases/${trialCase.body.item.id}/link-scripts`, {
+      method: 'POST',
+      body: JSON.stringify({ scenarioIds: [draftOnlyScn.body.item.id] }),
+    })
+    const trialAgg = await api(`/tp/api/cases/${trialCase.body.item.id}/aggregated-status`)
+    expect(trialAgg.status === 200 && trialAgg.body.aggregatedStatus === 'unlinked', `草稿试跑不得计入用例聚合状态：${JSON.stringify(trialAgg.body)}`)
+
+    // 3) 套件自动重试（0-3 次）通过标 flaky=true 与父子批次运行；4) 归因人工覆写实时重算聚合
+    let flakyHitCount = 0
+    let alwaysFail = false
+    const flakyServer = createServer((_req, fRes) => {
+      flakyHitCount += 1
+      if (alwaysFail || flakyHitCount === 1) {
+        fRes.writeHead(500, { 'content-type': 'application/json' })
+        fRes.end(JSON.stringify({ ok: false, attempt: flakyHitCount }))
+      } else {
+        fRes.writeHead(200, { 'content-type': 'application/json' })
+        fRes.end(JSON.stringify({ ok: true, attempt: flakyHitCount }))
+      }
+    })
+    await new Promise((resolve) => flakyServer.listen(0, '127.0.0.1', resolve))
+    try {
+      const flakyPort = flakyServer.address().port
+      const flakyEnv = await api('/tp/api/environments', {
+        method: 'POST',
+        body: JSON.stringify({ scope: 'api', name: 'P1-1抖动环境', baseUrl: `http://127.0.0.1:${flakyPort}` }),
+      })
+      const flakyApi = await api('/tp/api/interfaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: '抖动接口', method: 'GET', path: '/flaky', assertions: [{ type: 'status', expected: 200 }] }),
+      })
+      const flakyScn = await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'P1-1抖动节点流',
+          steps: [{ name: '调用抖动接口', kind: 'request', interfaceId: flakyApi.body.item.id, assertions: [{ type: 'status', expected: 200 }] }],
+        }),
+      })
+      await api(`/tp/api/scenarios/${flakyScn.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+      const flakySuite = await api('/tp/api/suites', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'P1-1重试套件', kind: 'scenario', scenarioIds: [flakyScn.body.item.id], retryCount: 2 }),
+      })
+      expect(flakySuite.status === 201 && flakySuite.body.item.retryCount === 2, `创建重试套件失败：${JSON.stringify(flakySuite.body)}`)
+      const suiteRunFlaky = await api(`/tp/api/suites/${flakySuite.body.item.id}/run`, {
+        method: 'POST',
+        body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
+      })
+      expect(
+        suiteRunFlaky.status === 200 &&
+          suiteRunFlaky.body.batchRun?.kind === 'suite' &&
+          suiteRunFlaky.body.batchRun?.status === 'passed' &&
+          suiteRunFlaky.body.batchRun?.childRunIds?.length === 2 &&
+          suiteRunFlaky.body.results?.[0]?.status === 'passed' &&
+          suiteRunFlaky.body.results?.[0]?.flaky === true &&
+          suiteRunFlaky.body.results?.[0]?.retryCount === 1,
+        `套件重试通过应产出父批次并标 flaky=true：${JSON.stringify(suiteRunFlaky.body)}`,
+      )
+      const flakyChildRun = await api(`/tp/api/runs/${suiteRunFlaky.body.results[0].runId}`)
+      expect(
+        flakyChildRun.body.item?.parentBatchId === suiteRunFlaky.body.batchRun.id && flakyChildRun.body.item?.flaky === true,
+        `子运行应回填 parentBatchId 与 flaky：${JSON.stringify(flakyChildRun.body)}`,
+      )
+
+      // 4) 归因人工覆写实时重算聚合：制造一次正式失败运行 -> 聚合=failed -> 人工覆写 env_or_flaky -> 聚合立即变为 incomplete
+      const triageCase = await api('/tp/api/cases', {
+        method: 'POST',
+        body: JSON.stringify({ moduleId: p1Mod.body.item.id, title: 'P1-1归因覆写用例', steps: ['s1'] }),
+      })
+      await api(`/tp/api/cases/${triageCase.body.item.id}/link-scripts`, {
+        method: 'POST',
+        body: JSON.stringify({ scenarioIds: [flakyScn.body.item.id] }),
+      })
+      alwaysFail = true
+      const failRunRes = await api(`/tp/api/scenarios/${flakyScn.body.item.id}/execute`, {
+        method: 'POST',
+        body: JSON.stringify({ environmentId: flakyEnv.body.item.id }),
+      })
+      expect(failRunRes.status === 200 && failRunRes.body.run?.status === 'failed', `预期正式运行失败：${JSON.stringify(failRunRes.body)}`)
+      const aggBeforeOverride = await api(`/tp/api/cases/${triageCase.body.item.id}/aggregated-status`)
+      expect(aggBeforeOverride.body.aggregatedStatus === 'failed', `正式运行失败后聚合应为 failed：${JSON.stringify(aggBeforeOverride.body)}`)
+
+      const overrideRes = await api(`/tp/api/runs/${failRunRes.body.run.id}/triage`, {
+        method: 'PATCH',
+        body: JSON.stringify({ conclusion: 'env_or_flaky', note: '测试环境网络抖动' }),
+      })
+      expect(
+        overrideRes.status === 200 &&
+          overrideRes.body.item?.triageConclusion === 'env_or_flaky' &&
+          overrideRes.body.recomputedCases?.some((c) => c.caseId === triageCase.body.item.id && c.aggregatedStatus === 'incomplete'),
+        `归因覆写为 env_or_flaky 后应立即重算聚合为 incomplete：${JSON.stringify(overrideRes.body)}`,
+      )
+      const aggAfterOverride = await api(`/tp/api/cases/${triageCase.body.item.id}/aggregated-status`)
+      expect(aggAfterOverride.body.aggregatedStatus === 'incomplete', `覆写后查询聚合状态应为 incomplete：${JSON.stringify(aggAfterOverride.body)}`)
+    } finally {
+      await new Promise((resolve) => flakyServer.close(resolve))
+    }
+
+    console.log('- P1-1 closure: pendingUpdate propagation/blocking/clear, case syncStatus lifecycle, draft trialRun exclusion, suite retry flaky & batchRun, triage override live recompute ok')
+  }
 }
 
 server.close()

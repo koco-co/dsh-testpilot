@@ -96,7 +96,17 @@ export interface TpItem {
   description: string
   moduleId: string | null
   docId?: string | null
+  pendingUpdate?: boolean
   updatedAt: string
+}
+
+export interface LinkedScriptSummaryItem {
+  kind: 'scenario' | 'web' | 'app'
+  id: string
+  status: string
+  syncStatus: string
+  latestRunStatus: string | null
+  triageConclusion: string | null
 }
 
 export interface CaseItem {
@@ -112,6 +122,12 @@ export interface CaseItem {
   scenarioId?: string | null
   webScriptId?: string | null
   appScriptId?: string | null
+  linkedScenarios?: string[]
+  linkedWebScripts?: string[]
+  linkedAppScripts?: string[]
+  linkedScriptSummaries?: LinkedScriptSummaryItem[]
+  pendingUpdate?: boolean
+  aggregatedStatus?: 'passed' | 'failed' | 'incomplete' | 'unlinked'
   review: string
   updatedAt: string
 }
@@ -132,5 +148,6 @@ export interface BusinessRuleItem {
   title: string
   content: string
   status: string
+  pendingUpdate?: boolean
   updatedAt: string
 }

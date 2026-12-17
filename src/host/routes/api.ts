@@ -43,6 +43,8 @@ import { executeScenario } from "../scenario.js"
 import { artifactsRoot, prepareArtifactDir, writeRunLog } from "../web.js"
 import { normalizeScenarioSteps } from "../core/storage.js"
 import { emitRunEvent } from "../core/run-events.js"
+import { consumeOneTimeCredential } from "../core/credentials.js"
+import { recomputeCasesForRun } from "../core/traceability.js"
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -1072,8 +1074,19 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(scenarioMatch[1])
     const scenario = await scenarios.get(id)
     if (!scenario) throw new HttpError(404, `节点流不存在：${id}`)
-    const input = scenarioExecuteRequest.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    const input = scenarioExecuteRequest.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const isTrial = scenario.status === 'draft' || rawBody?.trialRun === true
+    if (rawBody?.trialRun === true && scenario.status === 'draft') {
+      await consumeOneTimeCredential(
+        domain,
+        typeof rawBody.credentialId === 'string' ? rawBody.credentialId : null,
+        'l2_onetime',
+        'draft_trial_run',
+        scenario.id,
+      )
+    }
     const rawEnv = await environments.get(input.data.environmentId)
     if (!rawEnv) throw new HttpError(404, `环境不存在：${input.data.environmentId}`)
     const env = await resolveEnvironment(rawEnv)
@@ -1097,6 +1110,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         interfaceId: null,
         environmentId: env.id,
         request: { method: 'GET', url: `scenario://${scenario.id}`, headers: {}, body: null },
+        ...(isTrial ? { isTrialRun: true } : {}),
         response: null,
         assertions: [],
         extracted: {},
@@ -1215,7 +1229,14 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       timeoutMs: input.data.timeoutMs,
       stopAfterStep: input.data.stopAfterStep,
     }, activeProjectId)
-    send(res, 200, { ok: true, run, result })
+    let finalRun = run
+    if (isTrial && !run.isTrialRun) {
+      finalRun = { ...run, isTrialRun: true }
+      await runs.put(run.id, finalRun)
+    } else if (!isTrial) {
+      await recomputeCasesForRun(rc.tableOf, finalRun)
+    }
+    send(res, 200, { ok: true, run: finalRun, result })
     return true
   }
 

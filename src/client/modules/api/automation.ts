@@ -321,6 +321,7 @@ export function createAutomationSection(kit: ClientKit) {
     const [picked, setPicked] = useState<string[]>([])
     const [pickedWeb, setPickedWeb] = useState<string[]>([])
     const [pickedApp, setPickedApp] = useState<string[]>([])
+    const [retryCount, setRetryCount] = useState(0)
     const [envId, setEnvId] = useState('')
     const [result, setResult] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
@@ -352,6 +353,7 @@ export function createAutomationSection(kit: ClientKit) {
       setPicked([])
       setPickedWeb([])
       setPickedApp([])
+      setRetryCount(0)
       setError(null)
       setOpen(true)
     }
@@ -363,6 +365,7 @@ export function createAutomationSection(kit: ClientKit) {
       setPicked(kind === 'scenario' ? [...item.scenarioIds] : [])
       setPickedWeb(kind === 'web' ? [...item.webScriptIds] : [])
       setPickedApp(kind === 'app' ? [...item.appScriptIds] : [])
+      setRetryCount(typeof item.retryCount === 'number' ? item.retryCount : 0)
       setError(null)
       setOpen(true)
     }
@@ -373,7 +376,13 @@ export function createAutomationSection(kit: ClientKit) {
       try {
         const kind = editing ? kindOf(editing) : 'scenario'
         const ids = kind === 'web' ? { webScriptIds: pickedWeb } : kind === 'app' ? { appScriptIds: pickedApp } : { scenarioIds: picked }
-        const body = JSON.stringify({ name: name.trim(), description, kind, ...ids })
+        const body = JSON.stringify({
+          name: name.trim(),
+          description,
+          kind,
+          retryCount: Math.min(Math.max(Number(retryCount) || 0, 0), 3),
+          ...ids,
+        })
         if (editing) await call(`/tp/api/suites/${editing.id}`, { method: 'PATCH', body })
         else await call('/tp/api/suites', { method: 'POST', body })
         setOpen(false)
@@ -399,11 +408,19 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       setResult(null)
       try {
-        const res: { results: Array<{ scenarioId: string; runId: string; status: string }> } = await call(`/tp/api/suites/${item.id}/run`, {
+        const res: {
+          batchRun?: { id: string; status: string }
+          results: Array<{ scenarioId?: string; scriptId?: string; runId: string; status: string; flaky?: boolean }>
+        } = await call(`/tp/api/suites/${item.id}/run`, {
           method: 'POST',
           body: JSON.stringify({ environmentId }),
         })
-        setResult(`已执行 ${res.results.length} ${unitLabel(kind)}：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`)
+        const batchHint = res.batchRun ? `（批次 ${res.batchRun.id}）` : ''
+        setResult(
+          `已执行 ${res.results.length} ${unitLabel(kind)}${batchHint}：${res.results
+            .map((entry) => `${entry.runId}(${entry.status}${entry.flaky ? '/偶发' : ''})`)
+            .join('、')}`,
+        )
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -453,7 +470,7 @@ export function createAutomationSection(kit: ClientKit) {
                   'tr',
                   { key: item.id },
                   h('td', { className: 'tp-mono' }, item.id),
-                  h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
+                  h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description), item.retryCount ? h('div', { className: 'tp-hint' }, `失败自动重试：${item.retryCount} 次`) : null),
                   h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, kindLabel(kindOf(item)))),
                   h('td', { className: 'tp-hint' }, contentOf(item)),
                   h(
@@ -476,6 +493,18 @@ export function createAutomationSection(kit: ClientKit) {
               { onSubmit: submit },
               h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
+              h(
+                Field,
+                { label: '失败自动重试次数（0–3 次，重试通过自动标注「偶发」）' },
+                h('input', {
+                  type: 'number',
+                  min: 0,
+                  max: 3,
+                  value: retryCount,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRetryCount(Math.min(Math.max(Number(e.target.value) || 0, 0), 3)),
+                  className: 'tp-input',
+                }),
+              ),
               h(
                 Field,
                 { label: drawerKindLabel() + '（按勾选顺序执行）' },

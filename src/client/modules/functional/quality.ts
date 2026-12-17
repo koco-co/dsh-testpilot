@@ -381,6 +381,16 @@ export function createQualitySection(kit: ClientKit) {
     scenarioId?: string | null
     status: string
     priority: string
+    pendingUpdate?: boolean
+    aggregatedStatus?: 'passed' | 'failed' | 'incomplete' | 'unlinked'
+    linkedScriptSummaries?: Array<{
+      kind: 'scenario' | 'web' | 'app'
+      id: string
+      status: string
+      syncStatus: string
+      latestRunStatus: string | null
+      triageConclusion: string | null
+    }>
   }
 
   interface TraceMatrixRow {
@@ -606,9 +616,9 @@ export function createQualitySection(kit: ClientKit) {
                     { label: '功能模块' },
                     { label: '关联测试点', compact: true },
                     { label: '关联接口', optional: true },
-                    { label: '关联节点流', optional: true },
+                    { label: '关联自动化', optional: true },
                     { label: '优先级', compact: true },
-                    { label: '状态', compact: true },
+                    { label: '聚合与状态', compact: true },
                     { label: '操作' },
                   ],
                 },
@@ -624,9 +634,56 @@ export function createQualitySection(kit: ClientKit) {
                       h('td', null, (() => { const moduleId = moduleIdOfCase(item); return moduleId ? `${moduleId} ${moduleList.find((mod) => mod.id === moduleId)?.name ?? ''}` : '未归属' })()),
                       h('td', { className: 'tp-mono tp-nowrap' }, item.testPointId ?? '—'),
                       h('td', { className: 'tp-mono tp-nowrap' }, item.interfaceId ?? '—'),
-                      h('td', { className: 'tp-mono tp-nowrap' }, item.scenarioId ?? '—'),
+                      h(
+                        'td',
+                        null,
+                        item.linkedScriptSummaries && item.linkedScriptSummaries.length > 0
+                          ? h(
+                              'div',
+                              { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
+                              ...item.linkedScriptSummaries.map((s) =>
+                                h(
+                                  'span',
+                                  {
+                                    key: `${s.kind}-${s.id}`,
+                                    className: s.syncStatus === 'synced' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber',
+                                    title: `同步状态：${s.syncStatus} / 最近运行：${s.latestRunStatus ?? '未运行'}`,
+                                  },
+                                  `${s.id}${s.syncStatus === 'upstream_warning' ? '(预警)' : s.syncStatus === 'pending_sync' ? '(待同步)' : s.syncStatus === 'upstream_deprecated' ? '(废弃)' : ''}`,
+                                ),
+                              ),
+                            )
+                          : h('span', { className: 'tp-mono tp-nowrap' }, item.scenarioId ?? '—'),
+                      ),
                       h('td', null, item.priority || '—'),
-                      h('td', null, h(Badge, { status: item.status })),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'div',
+                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                          h(Badge, { status: item.status }),
+                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
+                          item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
+                            ? h(
+                                'span',
+                                {
+                                  className:
+                                    item.aggregatedStatus === 'passed'
+                                      ? 'tp-pill tp-pill-green'
+                                      : item.aggregatedStatus === 'failed'
+                                        ? 'tp-pill tp-pill-red'
+                                        : 'tp-pill tp-pill-amber',
+                                },
+                                item.aggregatedStatus === 'passed'
+                                  ? '已通过'
+                                  : item.aggregatedStatus === 'failed'
+                                    ? '已失败'
+                                    : '未完全验证',
+                              )
+                            : null,
+                        ),
+                      ),
                       h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
                         item.testPointId ? h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '测试点') : null,
                         item.interfaceId ? h('button', { className: 'tp-btn tp-btn-sm', onClick: () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: item.interfaceId }) }, '查看接口') : null,

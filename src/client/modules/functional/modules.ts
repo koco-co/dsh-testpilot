@@ -254,6 +254,15 @@ export function createModulesSection(kit: ClientKit) {
         setError(toErrorMessage(err))
       }
     }
+    const confirmNoUpdate = async (id: string): Promise<void> => {
+      setError(null)
+      try {
+        await call(`/tp/api/business-rules/${encodeURIComponent(id)}/confirm-no-update`, { method: 'POST' })
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
     const confirmItem = async (id: string): Promise<void> => {
       setError(null)
       try {
@@ -326,12 +335,18 @@ export function createModulesSection(kit: ClientKit) {
                       h('td', { className: 'tp-mono' }, item.id),
                       h('td', { className: 'tp-hint' }, moduleName(item.moduleId)),
                       h('td', null, item.title, item.content ? h('div', { className: 'tp-hint' }, item.content.slice(0, 80)) : null),
-                      h('td', null, h(Badge, { status: item.status })),
+                      h('td', null,
+                        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                          h(Badge, { status: item.status }),
+                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游需求已修订，暂禁作为新用例生成或预评审依据' }, '待更新') : null,
+                        ),
+                      ),
                       h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
                       h(
                         'td',
                         { className: 'tp-table-actions' },
-                        item.status === 'draft' ? h('button', { className: 'tp-btn', onClick: () => { void confirmItem(item.id) } }, '确认') : h('span', { className: 'tp-hint' }, '已确认'),
+                        item.pendingUpdate ? h('button', { className: 'tp-btn', onClick: () => { void confirmNoUpdate(item.id) } }, '确认无需修订') : null,
+                        item.status === 'draft' ? h('button', { className: 'tp-btn', onClick: () => { void confirmItem(item.id) } }, '确认') : !item.pendingUpdate ? h('span', { className: 'tp-hint' }, '已确认') : null,
                         h('button', { className: 'tp-btn tp-btn-danger', onClick: () => { void removeRule(item) } }, '删除'),
                       ),
                     ),
@@ -727,7 +742,34 @@ export function createModulesSection(kit: ClientKit) {
                       h('td', { className: 'tp-hint tp-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
                       h('td', { className: 'tp-mono tp-nowrap' }, item.priority),
                       h('td', { className: 'tp-nowrap' }, h(Badge, { status: item.status })),
-                      h('td', { className: 'tp-nowrap' }, h(ReviewBadge, { review: item.review })),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'div',
+                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                          h(ReviewBadge, { review: item.review }),
+                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游变更待更新，暂禁转自动化' }, '待更新') : null,
+                          item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
+                            ? h(
+                                'span',
+                                {
+                                  className:
+                                    item.aggregatedStatus === 'passed'
+                                      ? 'tp-pill tp-pill-green'
+                                      : item.aggregatedStatus === 'failed'
+                                        ? 'tp-pill tp-pill-red'
+                                        : 'tp-pill tp-pill-amber',
+                                },
+                                item.aggregatedStatus === 'passed'
+                                  ? '聚合通过'
+                                  : item.aggregatedStatus === 'failed'
+                                    ? '聚合失败'
+                                    : '未完全验证',
+                              )
+                            : null,
+                        ),
+                      ),
                       h('td', { className: 'tp-mono tp-nowrap' }, String(item.steps.length)),
                       h(
                         'td',
@@ -738,6 +780,23 @@ export function createModulesSection(kit: ClientKit) {
                             { label: '编辑', onClick: () => openEdit(item) },
                           ],
                           overflow: [
+                            item.pendingUpdate
+                              ? {
+                                  label: '确认无需修订',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void (async () => {
+                                      setError(null)
+                                      try {
+                                        await call(`/tp/api/cases/${encodeURIComponent(item.id)}/confirm-no-update`, { method: 'POST' })
+                                        list.reload()
+                                      } catch (err) {
+                                        setError(toErrorMessage(err))
+                                      }
+                                    })()
+                                  },
+                                }
+                              : null,
                             item.status === 'draft'
                               ? { label: '确认', disabled: busy, onClick: () => { void patch(item.id, { status: 'confirmed' }) } }
                               : null,
@@ -818,7 +877,35 @@ export function createModulesSection(kit: ClientKit) {
                 h('button', { className: 'tp-btn tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
               ),
             },
-            h('div', { className: 'tp-row', style: { gap: 8 } }, h(Badge, { status: detail.status }), h(ReviewBadge, { review: detail.review })),
+            h(
+              'div',
+              { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+              h(Badge, { status: detail.status }),
+              h(ReviewBadge, { review: detail.review }),
+              detail.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
+              detail.aggregatedStatus
+                ? h(
+                    'span',
+                    {
+                      className:
+                        detail.aggregatedStatus === 'passed'
+                          ? 'tp-pill tp-pill-green'
+                          : detail.aggregatedStatus === 'failed'
+                            ? 'tp-pill tp-pill-red'
+                            : detail.aggregatedStatus === 'incomplete'
+                              ? 'tp-pill tp-pill-amber'
+                              : 'tp-pill tp-pill-gray',
+                    },
+                    detail.aggregatedStatus === 'passed'
+                      ? '已通过'
+                      : detail.aggregatedStatus === 'failed'
+                        ? '已失败'
+                        : detail.aggregatedStatus === 'incomplete'
+                          ? '未完全验证'
+                          : '未关联自动化',
+                  )
+                : null,
+            ),
             h(
               'dl',
               { className: 'tp-defect-fields' },
@@ -831,7 +918,32 @@ export function createModulesSection(kit: ClientKit) {
             ),
             h(
               DrawerSection,
-              { title: '关联自动化脚本' },
+              { title: '关联自动化脚本（一对多）' },
+              detail.linkedScriptSummaries && detail.linkedScriptSummaries.length > 0
+                ? h(
+                    'div',
+                    { className: 'tp-stack', style: { marginBottom: 8 } },
+                    ...detail.linkedScriptSummaries.map((s) =>
+                      h(
+                        'div',
+                        { key: `${s.kind}-${s.id}`, className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                        h('span', { className: 'tp-mono' }, `${s.id}（${s.kind === 'web' ? 'Web' : s.kind === 'app' ? 'APP' : '节点流'}）`),
+                        h(
+                          'span',
+                          { className: s.syncStatus === 'synced' ? 'tp-pill tp-pill-green' : s.syncStatus === 'upstream_deprecated' ? 'tp-pill tp-pill-gray' : 'tp-pill tp-pill-amber' },
+                          s.syncStatus === 'synced'
+                            ? '已同步'
+                            : s.syncStatus === 'upstream_warning'
+                              ? '上游变更预警'
+                              : s.syncStatus === 'pending_sync'
+                                ? '待同步'
+                                : '上游已废弃',
+                        ),
+                        s.latestRunStatus ? h('span', { className: 'tp-hint' }, `最近运行：${s.latestRunStatus}`) : h('span', { className: 'tp-hint' }, '尚未正式运行'),
+                      ),
+                    ),
+                  )
+                : null,
               detail.webScriptId
                 ? h(
                     'div',

@@ -29,6 +29,7 @@ import {
 import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, assertHumanUiOrigin, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems } from "../core/http.js"
 import { verifyPlanBinding } from "../core/credentials.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
+import { recomputeCasesForRun } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { createHash } from "node:crypto"
@@ -315,16 +316,19 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const body = (await readJson(req)) as { conclusion?: unknown; note?: string }
     const parsed = TRIAGE_CONCLUSION.safeParse(body?.conclusion)
     if (!parsed.success) throw new HttpError(422, '归因结论必须是 unassigned / env_or_flaky / script_or_contract / real_defect')
-    const updated = {
+    const at = nowIso()
+    const updated: Run = {
       ...run,
       triageConclusion: parsed.data,
       triageOverriddenBy: 'human',
+      triageOverriddenAt: at,
       triageNote: typeof body?.note === 'string' ? body.note : '',
-      updatedAt: nowIso(),
-    } as Run
+      updatedAt: at,
+    }
     await runs.put(id, updated)
-    await writeAudit('run.triage.override', id, `conclusion=${parsed.data}`)
-    send(res, 200, { ok: true, item: updated })
+    await writeAudit('run.triage.override', id, `conclusion=${parsed.data}${updated.triageNote ? ` note=${updated.triageNote}` : ''}`)
+    const recomputedCases = await recomputeCasesForRun(tableOf, updated)
+    send(res, 200, { ok: true, item: updated, recomputedCases })
     return true
   }
 
@@ -375,7 +379,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     } as Run
     await runs.put(verifyRunId, formalRun)
     await writeAudit('run.self_heal.apply', verifyRunId, 'L2 确认自愈新版本生效，转为首条自愈验证正式运行')
-    send(res, 200, { ok: true, item: formalRun })
+    const recomputedCases = await recomputeCasesForRun(tableOf, formalRun)
+    send(res, 200, { ok: true, item: formalRun, recomputedCases })
     return true
   }
 
@@ -880,6 +885,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       scenarioIds: input.data.scenarioIds ?? [],
       webScriptIds: input.data.webScriptIds ?? [],
       appScriptIds: input.data.appScriptIds ?? [],
+      retryCount: input.data.retryCount ?? 0,
       createdAt: at,
       updatedAt: at,
       createdBy: 'human',
@@ -977,15 +983,104 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
         ? (body.variables as Record<string, string>)
         : undefined
     const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined
+    const maxRetries = Math.min(Math.max(suite.retryCount ?? 0, 0), 3)
+    const batchStartAt = nowIso()
+    const batchId = `BRUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const batchRunsTbl = tableOf<BatchRun>('batchruns')
+    const executeWithRetry = async <T extends { runId: string; status: string; error?: string | null }>(
+      scriptIds: string[],
+      runOne: (scriptId: string) => Promise<T>,
+    ): Promise<{ batchRun: BatchRun; results: Array<T & { retryCount: number; flaky: boolean }> }> => {
+      const batch: BatchRun = {
+        id: batchId,
+        projectId: activeProjectId,
+        kind: 'suite',
+        scope: suite.kind,
+        suiteId: suite.id,
+        status: 'running',
+        childRunIds: [],
+        counts: { total: scriptIds.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+        createdAt: batchStartAt,
+        updatedAt: batchStartAt,
+        finishedAt: null,
+      }
+      await batchRunsTbl.put(batch.id, batch)
+
+      const finalResults: Array<T & { retryCount: number; flaky: boolean }> = []
+      const childRunIds: string[] = []
+      for (const scriptId of scriptIds) {
+        let lastEntry: T | null = null
+        let attemptsUsed = 0
+        for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+          attemptsUsed = attempt
+          const resItem = await runOne(scriptId)
+          lastEntry = resItem
+          childRunIds.push(resItem.runId)
+          const isFlakyPass = attempt > 0 && resItem.status === 'passed'
+          const existingRun = await runs.get(resItem.runId)
+          if (existingRun) {
+            const patchedRun: Run = {
+              ...existingRun,
+              parentBatchId: batch.id,
+              retryCount: attempt,
+              flaky: isFlakyPass,
+              updatedAt: nowIso(),
+            }
+            await runs.put(resItem.runId, patchedRun)
+            if (resItem.status === 'passed' || attempt === maxRetries) {
+              await recomputeCasesForRun(tableOf, patchedRun)
+            }
+          }
+          if (resItem.status === 'passed') break
+        }
+        if (lastEntry) {
+          finalResults.push({
+            ...lastEntry,
+            retryCount: attemptsUsed,
+            flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
+          })
+        }
+      }
+
+      const passed = finalResults.filter((r) => r.status === 'passed').length
+      const failed = finalResults.filter((r) => r.status === 'failed' || r.status === 'error').length
+      const canceled = finalResults.filter((r) => r.status === 'canceled').length
+      const interrupted = finalResults.filter((r) => r.status === 'interrupted').length
+      const finishedAt = nowIso()
+      const finalBatch: BatchRun = {
+        ...batch,
+        childRunIds,
+        counts: { total: finalResults.length, passed, failed, canceled, interrupted },
+        status:
+          failed > 0
+            ? 'failed'
+            : canceled === finalResults.length && finalResults.length > 0
+              ? 'canceled'
+              : canceled > 0 || interrupted > 0
+                ? 'partial'
+                : 'passed',
+        updatedAt: finishedAt,
+        finishedAt,
+      }
+      await batchRunsTbl.put(finalBatch.id, finalBatch)
+      return { batchRun: finalBatch, results: finalResults }
+    }
+
     if (suite.kind === 'app') {
       if (suite.appScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 APP 用例')
-      const results = await runAppSuiteScripts(suite, {
-        deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
-        appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
-        variables,
-        timeoutMs,
+      const { batchRun, results } = await executeWithRetry(suite.appScriptIds, async (scriptId) => {
+        const list = await runAppSuiteScripts(
+          { ...suite, appScriptIds: [scriptId] },
+          {
+            deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
+            appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+            variables,
+            timeoutMs,
+          },
+        )
+        return list[0]
       })
-      send(res, 200, { ok: true, suite, results })
+      send(res, 200, { ok: true, suite, batchRun, results })
       return true
     }
     if (typeof body.environmentId !== 'string' || body.environmentId.length === 0) {
@@ -993,13 +1088,21 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     }
     if (suite.kind === 'web') {
       if (suite.webScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 Web 用例')
-      const results = await runSuiteWebScriptsShared(suite.webScriptIds, body.environmentId, variables, timeoutMs, suite.projectId)
-      send(res, 200, { ok: true, suite, results })
+      const envId = body.environmentId
+      const { batchRun, results } = await executeWithRetry(suite.webScriptIds, async (scriptId) => {
+        const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId)
+        return list[0]
+      })
+      send(res, 200, { ok: true, suite, batchRun, results })
       return true
     }
     if (suite.scenarioIds.length === 0) throw new HttpError(422, '该测试套件还没有节点流')
-    const results = await runSuiteScenarios(suite.scenarioIds, body.environmentId, variables, timeoutMs, suite.projectId)
-    send(res, 200, { ok: true, suite, results })
+    const envId = body.environmentId
+    const { batchRun, results } = await executeWithRetry(suite.scenarioIds, async (scriptId) => {
+      const list = await runSuiteScenarios([scriptId], envId, variables, timeoutMs, suite.projectId)
+      return list[0]
+    })
+    send(res, 200, { ok: true, suite, batchRun, results })
     return true
   }
 

@@ -18,6 +18,7 @@ import {
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
+import { recomputeCasesForRun } from "../core/traceability.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -652,6 +653,18 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         appActivity?: unknown
         appProfileId?: unknown
         credentialId?: unknown
+        trialRun?: unknown
+      }
+
+      const isTrial = existing.status === 'draft' || body.trialRun === true
+      if (body.trialRun === true && existing.status === 'draft') {
+        await consumeOneTimeCredential(
+          store,
+          typeof body.credentialId === 'string' ? body.credentialId : null,
+          'l2_onetime',
+          'draft_trial_run',
+          existing.id,
+        )
       }
 
       // 接入 AppProfile.envTag 与全局 allowAppProdExecution 开关：生产默认禁执行，预发强确认
@@ -787,6 +800,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
           ...(appActivity ? { appActivity } : {}),
         },
         request: { method: 'POST', url: `app://${existing.id}`, headers: {}, body: null },
+        ...(isTrial ? { isTrialRun: true } : {}),
         response: null,
         assertions: (outcome.assertions ?? []).slice(0, 30).map((a) => ({
           type: 'exists' as const,
@@ -821,6 +835,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
       await runs.put(runId, finalRun)
       await table.put(existing.id, { ...existing, lastRunId: runId, meta: { ...existing.meta, updatedAt: finishedAt } })
+      if (!isTrial) await recomputeCasesForRun(tableOf, finalRun)
       await writeAudit('app.execute', existing.id, `设备=${deviceId} 状态=${finalRun.status} 运行=${runId}`).catch(() => undefined)
       send(res, 200, { ok: true, run: finalRun })
       return true

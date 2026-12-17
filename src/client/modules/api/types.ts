@@ -92,6 +92,7 @@ export interface SuiteItem {
   scenarioIds: string[]
   webScriptIds: string[]
   appScriptIds: string[]
+  retryCount?: number
   envId: string | null
   updatedAt?: string
   meta?: { createdAt: string; updatedAt: string }

@@ -64,7 +64,7 @@ import {
   type WorkspaceSettings,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
-import { computeCaseAggregatedStatus, propagateDocUpdate } from "../core/traceability.js"
+import { computeCaseAggregatedStatus, findPendingUpdateBlocker, propagateCaseSyncStatus, propagateDocUpdate } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
@@ -621,6 +621,18 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
+  if (method === 'POST' && path.startsWith('/tp/api/business-rules/') && path.endsWith('/confirm-no-update')) {
+    assertHumanUiOrigin(req, '确认业务规则无需修订')
+    const id = decodeURIComponent(path.slice('/tp/api/business-rules/'.length, -'/confirm-no-update'.length))
+    const existing = await businessRules.get(id)
+    if (!existing) throw new HttpError(404, `业务规则不存在：${id}`)
+    const item: BusinessRule = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+    await businessRules.put(id, item)
+    await rc.services.writeAudit('rule.confirm_no_update', id, 'L2 确认无需修订，清除业务规则待更新标记')
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
   if (method === 'PATCH' && idMatch('/tp/api/business-rules')) {
     const id = idMatch('/tp/api/business-rules') as string
     const existing = await businessRules.get(id)
@@ -629,7 +641,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = businessRulePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: BusinessRule = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
+    const clearPending = existing.pendingUpdate && (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.content !== undefined)
+    const item: BusinessRule = {
+      ...existing,
+      ...input.data,
+      ...(clearPending ? { pendingUpdate: false } : {}),
+      updatedAt: nowIso(),
+      version: nextVersion(existing),
+    }
     await businessRules.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -1132,10 +1151,17 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = docPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const contentChanged =
+      input.data.title !== undefined ||
+      input.data.content !== undefined
     const item: Doc = { ...existing, ...input.data, updatedAt: nowIso() }
     await docs.put(id, item)
     await recordGenerated('docNormalize', [id], { op: 'update' })
-    send(res, 200, { ok: true, item })
+    const shouldPropagate =
+      (existing.status === 'confirmed' && contentChanged) ||
+      (existing.status !== 'confirmed' && item.status === 'confirmed' && contentChanged)
+    const propagated = shouldPropagate ? await propagateDocUpdate(tableOf, id) : undefined
+    send(res, 200, { ok: true, item, ...(propagated ? { propagated } : {}) })
     return true
   }
 
@@ -1206,6 +1232,18 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     return true
   }
 
+  if (method === 'POST' && path.startsWith('/tp/api/testpoints/') && path.endsWith('/confirm-no-update')) {
+    assertHumanUiOrigin(req, '确认测试点无需修订')
+    const id = decodeURIComponent(path.slice('/tp/api/testpoints/'.length, -'/confirm-no-update'.length))
+    const existing = await testpoints.get(id)
+    if (!existing) throw new HttpError(404, `测试点不存在：${id}`)
+    const item: TestPoint = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+    await testpoints.put(id, item)
+    await rc.services.writeAudit('testpoint.confirm_no_update', id, 'L2 确认无需修订，清除测试点待更新标记')
+    send(res, 200, { ok: true, item })
+    return true
+  }
+
   if (method === 'PATCH' && idMatch('/tp/api/testpoints')) {
     const id = idMatch('/tp/api/testpoints') as string
     const existing = await testpoints.get(id)
@@ -1214,7 +1252,14 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testPointPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    const item: TestPoint = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
+    const clearPending = existing.pendingUpdate && (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.description !== undefined)
+    const item: TestPoint = {
+      ...existing,
+      ...input.data,
+      ...(clearPending ? { pendingUpdate: false } : {}),
+      updatedAt: nowIso(),
+      version: nextVersion(existing),
+    }
     await testpoints.put(id, item)
     send(res, 200, { ok: true, item })
     return true
@@ -1228,13 +1273,29 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       .filter((item) => (!statusFilter || item.status === statusFilter) && (!priorityFilter || item.priority === priorityFilter))
       .filter((item) => !q || item.id.toLowerCase().includes(q) || item.title.toLowerCase().includes(q))
     const all = sortItems(filtered, url.searchParams, ['id', 'title', 'priority', 'status', 'updatedAt'], 'updatedAt', 'desc')
-    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 200, 500) })
+    const page = paginateItems(all, url.searchParams, 200, 500)
+    const enrichedItems = await Promise.all(
+      page.items.map(async (tc) => {
+        const agg = await computeCaseAggregatedStatus(tableOf, tc)
+        return {
+          ...tc,
+          aggregatedStatus: agg.aggregatedStatus,
+          linkedScriptSummaries: agg.scripts,
+        }
+      }),
+    )
+    send(res, 200, { ok: true, ...page, items: enrichedItems })
     return true
   }
 
   if (method === 'POST' && path === '/tp/api/cases') {
     const input = testCaseCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const pendingBlocker = await findPendingUpdateBlocker(tableOf, {
+      testPointId: input.data.testPointId ?? null,
+      moduleId: input.data.moduleId ?? null,
+    })
+    if (pendingBlocker) throw new HttpError(409, pendingBlocker, 'PENDING_UPDATE_BLOCKED')
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'case')
     const item: TestCase = {
@@ -1310,15 +1371,20 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
         steps: [...existing.steps],
         approvedAt: at,
       }
-      await cases.put(cid, {
+      const approvedCase: TestCase = {
         ...existing,
         status: 'confirmed',
         review: 'passed',
         reviewStage: 'approved',
+        pendingUpdate: false,
         lastApprovedSnapshot: snapshot,
         version: nextVersion(existing),
         updatedAt: at,
-      })
+      }
+      await cases.put(cid, approvedCase)
+      if (existing.lastApprovedSnapshot) {
+        await propagateCaseSyncStatus(tableOf, approvedCase, 'pending_sync')
+      }
       updatedIds.push(cid)
     }
     send(res, 200, { ok: true, approvedCount: updatedIds.length, ids: updatedIds })
@@ -1329,6 +1395,11 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/submit-review'.length))
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
+    const pendingBlocker = await findPendingUpdateBlocker(tableOf, {
+      testPointId: existing.testPointId,
+      moduleId: existing.moduleId,
+    })
+    if (pendingBlocker) throw new HttpError(409, pendingBlocker, 'PENDING_UPDATE_BLOCKED')
     const allCases = await collect(cases)
     const duplicate = allCases.some((c) => c.id !== id && c.title.trim() === existing.title.trim())
     const coverageOk = Boolean(existing.testPointId || existing.moduleId)
@@ -1384,10 +1455,12 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/confirm-no-update'.length))
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
-    const item: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+    const cleared: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+    const agg = await computeCaseAggregatedStatus(tableOf, cleared)
+    const item: TestCase = { ...cleared, aggregatedStatus: agg.aggregatedStatus }
     await cases.put(id, item)
     await rc.services.writeAudit('case.confirm_no_update', id, 'L2 确认无需修订，清除待更新标记')
-    send(res, 200, { ok: true, item })
+    send(res, 200, { ok: true, item, aggregatedStatus: agg.aggregatedStatus })
     return true
   }
 
@@ -1459,67 +1532,37 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
               },
             }
           : {}
+    const isReApproving =
+      input.data.review === 'passed' || input.data.reviewStage === 'approved'
+    const isDeprecating = input.data.reviewStage === 'deprecated'
+    const isRestoringFromDeprecated =
+      existing.reviewStage === 'deprecated' &&
+      (input.data.reviewStage === 'draft' || input.data.status === 'draft')
     const item: TestCase = {
       ...existing,
       ...input.data,
       ...snapshotPatch,
-      ...(demoteApproved ? { status: 'draft', review: 'pending', reviewStage: 'draft' } : {}),
+      ...(demoteApproved ? { status: 'draft', review: 'pending', reviewStage: 'draft', pendingUpdate: false } : {}),
+      ...(isReApproving ? { status: 'confirmed', review: 'passed', reviewStage: 'approved', pendingUpdate: false } : {}),
       ...(!isAiOrCliRequest(req) ? { humanEdited: true } : {}),
       version: nextVersion(existing),
       updatedAt: at,
     }
     await cases.put(id, item)
-    send(res, 200, { ok: true, item })
-    return true
-  }
-
-  if (method === 'POST' && path.startsWith('/tp/api/docs/') && path.endsWith('/propagate-update')) {
-    const id = decodeURIComponent(path.slice('/tp/api/docs/'.length, -'/propagate-update'.length))
-    const existing = await docs.get(id)
-    if (!existing) throw new HttpError(404, `文档不存在：${id}`)
-    const counts = await propagateDocUpdate(tableOf, id)
-    send(res, 200, { ok: true, docId: id, ...counts })
-    return true
-  }
-
-  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/confirm-no-update')) {
-    assertHumanUiOrigin(req, '确认功能用例无需修订')
-    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/confirm-no-update'.length))
-    const existing = await cases.get(id)
-    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
-    const item: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
-    await cases.put(id, item)
-    await rc.services.writeAudit('case.confirm_no_update', id, 'L2 确认无需修订，清除待更新标记')
-    send(res, 200, { ok: true, item })
-    return true
-  }
-
-  if (method === 'GET' && path.startsWith('/tp/api/cases/') && path.endsWith('/aggregated-status')) {
-    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/aggregated-status'.length))
-    const existing = await cases.get(id)
-    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
-    const agg = await computeCaseAggregatedStatus(tableOf, existing)
-    send(res, 200, { ok: true, caseId: id, ...agg })
-    return true
-  }
-
-  if (method === 'POST' && path.startsWith('/tp/api/cases/') && path.endsWith('/link-scripts')) {
-    const id = decodeURIComponent(path.slice('/tp/api/cases/'.length, -'/link-scripts'.length))
-    const existing = await cases.get(id)
-    if (!existing) throw new HttpError(404, `用例不存在：${id}`)
-    if (existing.pendingUpdate) {
-      throw new HttpError(409, `用例 ${id} 带有「待更新」标记，请先修订或确认无需修订后再发起转自动化`, 'PENDING_UPDATE_BLOCKED')
+    if (demoteApproved) {
+      await propagateCaseSyncStatus(tableOf, item, 'upstream_warning')
+    } else if (isReApproving && existing.lastApprovedSnapshot) {
+      await propagateCaseSyncStatus(tableOf, item, 'pending_sync')
+    } else if (isDeprecating) {
+      await propagateCaseSyncStatus(tableOf, item, 'upstream_deprecated')
+    } else if (isRestoringFromDeprecated) {
+      await propagateCaseSyncStatus(tableOf, item, 'upstream_warning', { onlyFrom: 'upstream_deprecated' })
     }
-    const body = (await readJson(req)) as { scenarioIds?: string[]; webScriptIds?: string[]; appScriptIds?: string[] }
-    const item: TestCase = {
-      ...existing,
-      linkedScenarios: Array.from(new Set([...(existing.linkedScenarios ?? []), ...(body.scenarioIds ?? [])])),
-      linkedWebScripts: Array.from(new Set([...(existing.linkedWebScripts ?? []), ...(body.webScriptIds ?? [])])),
-      linkedAppScripts: Array.from(new Set([...(existing.linkedAppScripts ?? []), ...(body.appScriptIds ?? [])])),
-      version: nextVersion(existing),
-      updatedAt: nowIso(),
+    const agg = await computeCaseAggregatedStatus(tableOf, item)
+    if (item.aggregatedStatus !== agg.aggregatedStatus) {
+      item.aggregatedStatus = agg.aggregatedStatus
+      await cases.put(id, item)
     }
-    await cases.put(id, item)
     send(res, 200, { ok: true, item })
     return true
   }
@@ -1709,6 +1752,11 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       idKind: 'case',
       table: cases,
       recordKind: 'testcase',
+      validateExtra: async (data) =>
+        findPendingUpdateBlocker(tableOf, {
+          testPointId: data.testPointId ?? null,
+          moduleId: data.moduleId ?? null,
+        }),
       buildRecord: (id, data, at): TestCase => ({
         id,
         projectId: activeProjectId,

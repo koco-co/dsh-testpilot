@@ -530,6 +530,9 @@ export const scenarioStepSchema = z.object({
   postScriptAlways: z.boolean().optional(),
 })
 
+export const SCRIPT_SYNC_STATUS = z.enum(['synced', 'upstream_warning', 'pending_sync', 'upstream_deprecated'])
+export const TRIAGE_CONCLUSION = z.enum(['unassigned', 'env_or_flaky', 'script_or_contract', 'real_defect'])
+
 export const scenarioSchema = z.object({
   id: z.string().regex(/^SCN-\d{3,}$/),
   projectId: z.string(),
@@ -540,7 +543,8 @@ export const scenarioSchema = z.object({
   /** 场景级整体超时（ms，#156）。 */
   timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
   steps: z.array(scenarioStepSchema).max(30).default([]),
-  status: z.enum(['draft', 'confirmed']).default('draft'),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).default('draft'),
+  syncStatus: SCRIPT_SYNC_STATUS.optional(),
   ...meta,
 })
 
@@ -595,6 +599,7 @@ export const webScriptSchema = z.object({
   description: z.string().max(2000).default(''),
   source: z.string().min(1).max(200_000),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+  syncStatus: SCRIPT_SYNC_STATUS.optional(),
   headless: z.boolean().default(true),
   lastRunId: z.string().nullable().default(null),
   /** 来源功能用例（CASE-###，#187）。 */
@@ -928,6 +933,7 @@ export const appScriptSchema = z.object({
   /** 来源功能用例（CASE-###，#189）。 */
   sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+  syncStatus: SCRIPT_SYNC_STATUS.optional(),
   lastRunId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
   meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human'), version: z.number().int().min(1).optional() }),
 })
@@ -1032,6 +1038,19 @@ export const runSchema = z.object({
   defectId: z.string().regex(/^BUG-\d{3,}$/).nullable().default(null),
   /** AI 失败归因结果（人工触发，仅引用执行证据）。 */
   analysis: runAnalysisSchema.nullable().default(null),
+  /** P1-1：父批次运行、试跑、套件重试与偶发、自愈验证及三分类归因结论（含人工覆写审计）。 */
+  parentBatchId: z.string().nullable().optional(),
+  isTrialRun: z.boolean().optional(),
+  retryCount: z.number().int().min(0).max(3).optional(),
+  flaky: z.boolean().optional(),
+  selfHealVerified: z.boolean().optional(),
+  selfHealAttempts: z.number().int().min(0).optional(),
+  selfHealCopyOf: z.string().nullable().optional(),
+  selfHealAttempt: z.number().int().min(1).optional(),
+  triageConclusion: TRIAGE_CONCLUSION.optional(),
+  triageOverriddenBy: z.enum(['human', 'ai']).optional(),
+  triageOverriddenAt: z.string().optional(),
+  triageNote: z.string().max(1000).optional(),
   status: RUN_STATUS,
   error: z.string().nullable(),
   heartbeatAt: z.string().nullable().optional(),
@@ -1850,6 +1869,8 @@ export const suiteSchema = z.object({
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).default([]),
   /** 组合的 APP 自动化脚本（按顺序执行，kind=app 使用；执行链路属 v2）。 */
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).default([]),
+  /** 套件单条失败自动重试次数（0–3 次，重试通过标注 flaky=true）。 */
+  retryCount: z.number().int().min(0).max(3).default(0),
   ...meta,
 })
 
@@ -1860,6 +1881,7 @@ export const suiteCreate = z.object({
   scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).optional(),
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).optional(),
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).optional(),
+  retryCount: z.number().int().min(0).max(3).optional(),
 })
 
 export const suitePatch = z.object({
@@ -1869,6 +1891,7 @@ export const suitePatch = z.object({
   scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).optional(),
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).optional(),
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).optional(),
+  retryCount: z.number().int().min(0).max(3).optional(),
 })
 
 export const planSchema = z.object({
@@ -2339,13 +2362,14 @@ export const appProfileSchema = z.object({
 })
 export type AppProfile = z.infer<typeof appProfileSchema>
 
-export const TRIAGE_CONCLUSION = z.enum(['unassigned', 'env_or_flaky', 'script_or_contract', 'real_defect'])
-
 export const batchRunSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().default('PROJ-001'),
   kind: z.enum(['suite', 'regression', 'retest']),
   scope: z.string().default('mixed'),
+  suiteId: z.string().nullable().optional(),
+  planId: z.string().nullable().optional(),
+  baseCommit: z.string().nullable().optional(),
   status: z.enum(['queued', 'running', 'passed', 'failed', 'partial', 'canceled', 'interrupted']).default('queued'),
   childRunIds: z.array(z.string()).default([]),
   counts: z.object({

@@ -18,6 +18,8 @@ import { humanizeHostError } from "../errors.js"
 import { artifactsRoot, probeWritableDir, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
+import { consumeOneTimeCredential } from "../core/credentials.js"
+import { recomputeCasesForRun } from "../core/traceability.js"
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -185,6 +187,16 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     const script = await webscripts.get(id)
     if (!script) throw new HttpError(404, `Web 脚本不存在：${id}`)
     const body = (await readJson(req)) as Record<string, unknown>
+    const isTrial = script.status === 'draft' || body.trialRun === true
+    if (body.trialRun === true && script.status === 'draft') {
+      await consumeOneTimeCredential(
+        domain,
+        typeof body.credentialId === 'string' ? body.credentialId : null,
+        'l2_onetime',
+        'draft_trial_run',
+        script.id,
+      )
+    }
     let baseUrl = typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl.trim() : ''
     let environmentId: string | null = null
     let envVariables: Environment['variables'] = []
@@ -239,6 +251,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         environmentId,
         sourceCaseId: script.sourceCaseId ?? null,
         request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
+        ...(isTrial ? { isTrialRun: true } : {}),
         response: null,
         assertions: [],
         extracted: {},
@@ -362,6 +375,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       environmentId,
       sourceCaseId: script.sourceCaseId ?? null,
       request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
+      ...(isTrial ? { isTrialRun: true } : {}),
       response: null,
       assertions: [],
       extracted: {},
@@ -390,6 +404,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     }
     await runs.put(runId, run)
     await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
+    if (!isTrial) await recomputeCasesForRun(rc.tableOf, run)
     await writeRunLog(webArtifactRoot, runId, { ...run, projectId: activeProjectId }).catch(() => undefined)
     send(res, 200, { ok: true, run, result: outcome })
     return true
