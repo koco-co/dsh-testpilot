@@ -6352,13 +6352,13 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const d7Skip = (d7Rev.body.skippedItems ?? []).find((s) => s.id === d7Linked.body.item.id)
   expect(d7Rev.status === 200 && d7Rev.body.revertedCount === 1 && Boolean(d7Skip && /接口场景/.test(d7Skip.reason)), `[#301 D7] AI 批次撤销强引用保护异常：${JSON.stringify(d7Rev.body)}`)
 
-  // D8: source/baseline 支持可选 commit/ref 校验与参数注入防护
+  // D8: source/baseline 支持可选 commit/ref 校验与参数注入防护（兼容 CI 浅克隆 fetch-depth=1）
   await wsApi('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: process.cwd() }) })
   const d8Head = await wsApi('/tp/api/source/baseline', { method: 'POST', body: '{}' })
-  const d8Prev = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: 'HEAD~1' }) })
+  const d8Short = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: String(d8Head.body.baseline).slice(0, 7) }) })
   const d8Bad = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: 'deadbeef00000000000000000000000000000000' }) })
   const d8Flag = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: '--help' }) })
-  expect(d8Head.status === 200 && d8Prev.status === 200 && d8Head.body.baseline !== d8Prev.body.baseline && d8Bad.status === 422 && d8Bad.body.code === 'INVALID_COMMIT' && d8Flag.status === 422 && d8Flag.body.code === 'INVALID_COMMIT', `[#301 D8] 基线提交校验异常：head=${d8Head.status} prev=${d8Prev.status} bad=${d8Bad.status}/${d8Bad.body?.code} flag=${d8Flag.status}/${d8Flag.body?.code}`)
+  expect(d8Head.status === 200 && d8Short.status === 200 && d8Short.body.baseline === d8Head.body.baseline && d8Bad.status === 422 && d8Bad.body.code === 'INVALID_COMMIT' && d8Flag.status === 422 && d8Flag.body.code === 'INVALID_COMMIT', `[#301 D8] 基线提交校验异常：head=${d8Head.status} short=${d8Short.status} bad=${d8Bad.status}/${d8Bad.body?.code} flag=${d8Flag.status}/${d8Flag.body?.code}`)
 
   // #304: 测试套件与压测场景 PATCH expectedVersion 乐观锁不被 Zod 剥离
   const s304 = await wsApi('/tp/api/suites', { method: 'POST', body: JSON.stringify({ name: '套件乐观锁回归', scenarioIds: [dScnId] }) })
