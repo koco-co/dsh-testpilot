@@ -51,11 +51,20 @@ export function createTestpointsSection(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
 
     const assignModule = async (id: string, value: string): Promise<void> => {
+      const current = (list.data?.items ?? []).find((item) => item.id === id)
       try {
-        await call(`/tp/api/testpoints/${id}`, { method: 'PATCH', body: JSON.stringify({ moduleId: value === '' ? null : value }) })
+        await call(`/tp/api/testpoints/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            moduleId: value === '' ? null : value,
+            ...(typeof current?.version === 'number' ? { expectedVersion: current.version } : {}),
+          }),
+        })
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       }
     }
 
@@ -94,11 +103,20 @@ export function createTestpointsSection(kit: ClientKit) {
     }
 
     const confirm = async (id: string): Promise<void> => {
+      const current = (list.data?.items ?? []).find((item) => item.id === id)
       try {
-        await call(`/tp/api/testpoints/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/testpoints/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: 'confirmed',
+            ...(typeof current?.version === 'number' ? { expectedVersion: current.version } : {}),
+          }),
+        })
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       }
     }
 

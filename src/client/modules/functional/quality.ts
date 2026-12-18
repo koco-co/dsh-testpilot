@@ -73,11 +73,16 @@ export function createQualitySection(kit: ClientKit) {
       try {
         await call(`/tp/api/clarifications/${item.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ status: item.status === 'open' ? 'resolved' : 'open' }),
+          body: JSON.stringify({
+            status: item.status === 'open' ? 'resolved' : 'open',
+            ...(typeof item.version === 'number' ? { expectedVersion: item.version } : {}),
+          }),
         })
         await list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
       }
     }
     return h(

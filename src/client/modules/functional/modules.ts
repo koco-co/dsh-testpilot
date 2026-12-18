@@ -89,12 +89,17 @@ export function createModulesSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        const body = JSON.stringify({ name: name.trim(), description: description.trim() })
         if (editing) {
-          await call(`/tp/api/function-modules/${editing.id}`, { method: 'PATCH', body })
+          const patchBody = JSON.stringify({
+            name: name.trim(),
+            description: description.trim(),
+            ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
+          })
+          await call(`/tp/api/function-modules/${editing.id}`, { method: 'PATCH', body: patchBody })
           setMessage(`已更新功能模块 ${editing.id}`)
         } else {
-          await call('/tp/api/function-modules', { method: 'POST', body })
+          const createBody = JSON.stringify({ name: name.trim(), description: description.trim() })
+          await call('/tp/api/function-modules', { method: 'POST', body: createBody })
           setMessage('功能模块已创建为草稿，确认后进入正式清单。')
         }
         setFormOpen(false)
@@ -103,18 +108,29 @@ export function createModulesSection(kit: ClientKit) {
         setDescription('')
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       } finally {
         setBusy(false)
       }
     }
     const confirmItem = async (id: string): Promise<void> => {
       setError(null)
+      const current = items.find((item) => item.id === id)
       try {
-        await call(`/tp/api/function-modules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/function-modules/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: 'confirmed',
+            ...(typeof current?.version === 'number' ? { expectedVersion: current.version } : {}),
+          }),
+        })
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       }
     }
     return h(
@@ -272,11 +288,20 @@ export function createModulesSection(kit: ClientKit) {
     }
     const confirmItem = async (id: string): Promise<void> => {
       setError(null)
+      const current = items.find((item) => item.id === id)
       try {
-        await call(`/tp/api/business-rules/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/business-rules/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: 'confirmed',
+            ...(typeof current?.version === 'number' ? { expectedVersion: current.version } : {}),
+          }),
+        })
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       }
     }
     return h(
@@ -468,11 +493,20 @@ export function createModulesSection(kit: ClientKit) {
     const pendingCount = items.length - readyCount
     const patch = async (id: string, body: Record<string, unknown>): Promise<void> => {
       setError(null)
+      const current = items.find((item) => item.id === id)
       try {
-        await call(`/tp/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+        await call(`/tp/api/cases/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            ...body,
+            ...(typeof current?.version === 'number' ? { expectedVersion: current.version } : {}),
+          }),
+        })
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       }
     }
     const submit = async (event: React.FormEvent): Promise<void> => {

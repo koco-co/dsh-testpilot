@@ -19,6 +19,7 @@ export interface ClarificationItem {
   detail?: string
   status: string
   answer?: string
+  version?: number
   updatedAt?: string
   meta?: { createdAt: string; updatedAt: string }
   [key: string]: any
@@ -97,6 +98,7 @@ export interface TpItem {
   moduleId: string | null
   docId?: string | null
   pendingUpdate?: boolean
+  version?: number
   updatedAt: string
 }
 
@@ -140,6 +142,7 @@ export interface FunctionModuleItem {
   status: string
   ruleCount: number
   caseCount: number
+  version?: number
   updatedAt: string
 }
 
@@ -150,5 +153,6 @@ export interface BusinessRuleItem {
   content: string
   status: string
   pendingUpdate?: boolean
+  version?: number
   updatedAt: string
 }
