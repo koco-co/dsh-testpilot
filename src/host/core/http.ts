@@ -59,8 +59,8 @@ export function assertHumanUiOrigin(req: Pick<IncomingMessage, 'headers'>, actio
 export function assertVersionMatch(existing: { version?: number } | null | undefined, expectedVersion: unknown): void {
   if (expectedVersion === undefined || expectedVersion === null) return
   const expected = Number(expectedVersion)
-  if (!Number.isInteger(expected) || expected < 1) {
-    throw new HttpError(422, '版本号必须是大于等于 1 的整数')
+  if (!Number.isInteger(expected) || expected < 0) {
+    throw new HttpError(422, '版本号必须是大于等于 0 的整数')
   }
   const current = existing?.version ?? 1
   if (expected !== current) {

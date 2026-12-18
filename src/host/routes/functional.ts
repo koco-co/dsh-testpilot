@@ -72,7 +72,7 @@ import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
 import { extractDocxText, isDocxFileName } from "../docx.js"
 import { extractPdfText, isPdfFileName, PdfError } from "../pdf.js"
-import { readGitDiff, readGitOverview, readHeadRef } from "../source.js"
+import { readGitDiff, readGitOverview, readHeadRef, resolveCommitRef } from "../source.js"
 import { redactHeaders, redactText, redactUnknown } from "../redact.js"
 import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
 import { toErrorMessage } from '../../shared/utils.js'
@@ -261,11 +261,26 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
 
   if (method === 'POST' && path === '/tp/api/source/baseline') {
     const sourceDir = await resolveSourceDir(activeProjectId)
-    let ref: string
+    const rawBody = (await readJson(req).catch(() => ({}))) as { commit?: unknown; ref?: unknown }
+    let headRef: string
     try {
-      ref = readHeadRef(sourceDir)
+      headRef = readHeadRef(sourceDir)
     } catch {
       throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
+    }
+    const requested =
+      typeof rawBody?.commit === 'string' && rawBody.commit.trim().length > 0
+        ? rawBody.commit.trim()
+        : typeof rawBody?.ref === 'string' && rawBody.ref.trim().length > 0
+          ? rawBody.ref.trim()
+          : ''
+    let ref = headRef
+    if (requested) {
+      try {
+        ref = resolveCommitRef(sourceDir, requested)
+      } catch {
+        throw new HttpError(422, `指定的基线提交不存在或不是有效 commit：${requested}`, 'INVALID_COMMIT')
+      }
     }
     const current = await readSourceConfig()
     const saved = await saveSourceConfig({ ...current, sourceBaseline: ref, sourceBaselineAt: nowIso() })
@@ -371,7 +386,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   if (method === 'GET' && path === '/tp/api/coverage/requirements') {
     const docs = await collect(tableOf<Doc>('docs'))
     const tps = await collect(tableOf<TestPoint>('testpoints'))
-    const cases = await collect(tableOf<TestCase>('cases'))
+    const cases = (await collect(tableOf<TestCase>('cases'))).filter(
+      (cs) => cs.status !== 'deprecated' && cs.reviewStage !== 'deprecated',
+    )
     const modules = await collect(tableOf<FunctionModule>('functionmodules'))
     const rules = await collect(tableOf<BusinessRule>('businessrules'))
     const tpByModule = new Map<string, TestPoint[]>()
@@ -1237,6 +1254,10 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       throw new HttpError(409, `用例规范 ${id} 已确认，不可直接编辑；请基于它新建草稿版本`)
     }
     const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(existing, rawBody?.expectedVersion)
+    if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.updatedAt) {
+      throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+    }
     const input = caseSpecPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const fields = { ...existing.fields }
@@ -1301,7 +1322,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'POST' && path === '/tp/api/docs/import') {
-    const body = (await readJson(req)) as { fileName?: unknown; base64?: unknown }
+    const body = (await readJson(req, 9 * 1024 * 1024)) as { fileName?: unknown; base64?: unknown }
     const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : ''
     const ext = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.')).toLowerCase() : ''
     if (!['.md', '.markdown', '.txt', '.json', '.yaml', '.yml', '.docx', '.pdf'].includes(ext)) {
@@ -1421,6 +1442,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+    if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.updatedAt) {
+      throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+    }
     const input = docPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const contentChanged =
@@ -1793,7 +1817,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const existing = await cases.get(id)
     if (!existing) throw new HttpError(404, `用例不存在：${id}`)
     const rawBody = (await readJson(req)) as Record<string, unknown>
-    assertVersionMatch(existing, rawBody?.version)
+    assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testCasePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     if (
@@ -1837,9 +1861,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
           : {}
     const isReApproving =
       input.data.review === 'passed' || input.data.reviewStage === 'approved'
-    const isDeprecating = input.data.reviewStage === 'deprecated'
+    const isDeprecating = input.data.reviewStage === 'deprecated' || input.data.status === 'deprecated'
     const isRestoringFromDeprecated =
-      existing.reviewStage === 'deprecated' &&
+      (existing.reviewStage === 'deprecated' || existing.status === 'deprecated') &&
       (input.data.reviewStage === 'draft' || input.data.status === 'draft')
     const item: TestCase = {
       ...existing,
@@ -1847,6 +1871,8 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       ...snapshotPatch,
       ...(demoteApproved ? { status: 'draft', review: 'pending', reviewStage: 'draft', pendingUpdate: false } : {}),
       ...(isReApproving ? { status: 'confirmed', review: 'passed', reviewStage: 'approved', pendingUpdate: false } : {}),
+      ...(isDeprecating ? { status: 'deprecated', reviewStage: 'deprecated' } : {}),
+      ...(isRestoringFromDeprecated ? { status: 'draft', reviewStage: 'draft' } : {}),
       ...(!isAiOrCliRequest(req) ? { humanEdited: true } : {}),
       version: nextVersion(existing),
       updatedAt: at,

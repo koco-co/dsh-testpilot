@@ -62,6 +62,15 @@ export function readHeadRef(cwd: string): string {
   return git(cwd, ['rev-parse', 'HEAD']).trim()
 }
 
+/** 校验并解析指定的 Git 提交/引用，不存在或格式非法时抛错。 */
+export function resolveCommitRef(cwd: string, ref: string): string {
+  const clean = ref.trim()
+  if (!clean || clean.startsWith('-') || !/^[A-Za-z0-9._/^~@{}-]+$/.test(clean)) {
+    throw new Error('提交哈希或引用格式不合法')
+  }
+  return git(cwd, ['rev-parse', '--verify', `${clean}^{commit}`]).trim()
+}
+
 /**
  * 变更摘要（stat + 有大小上限的 diff）。
  * 传入 from 时读取 from..HEAD 的区间差异，否则读取最近一次提交；供 AI 分析影响面。

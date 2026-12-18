@@ -144,13 +144,24 @@ export async function assertCanDeleteFunctionalAsset(
       }
     }
   } else if (kind === 'case') {
-    const [webScripts, appScripts, defects] = await Promise.all([
+    const [tc, scenarios, webScripts, appScripts, defects] = await Promise.all([
+      tableOf<TestCase>('cases').get(assetId),
+      collect(tableOf<Scenario>('scenarios')),
       collect(tableOf<WebScript>('webscripts')),
       collect(tableOf<AppScript>('appscripts')),
       collect(tableOf<Defect>('defects')),
     ])
-    for (const w of webScripts) if (w.sourceCaseId === assetId) refs.push(`Web 脚本 ${w.id}`)
-    for (const a of appScripts) if (a.sourceCaseId === assetId) refs.push(`APP 脚本 ${a.id}`)
+    const existingScnIds = new Set(scenarios.map((s) => s.id))
+    const existingWebIds = new Set(webScripts.map((w) => w.id))
+    const existingAppIds = new Set(appScripts.map((a) => a.id))
+    const linkedScns = Array.from(new Set([...(tc?.linkedScenarios ?? []), ...(tc?.scenarioId ? [tc.scenarioId] : [])]))
+    for (const sid of linkedScns) if (existingScnIds.has(sid)) refs.push(`接口场景 ${sid}`)
+    const linkedWebs = Array.from(new Set([...(tc?.linkedWebScripts ?? []), ...(tc?.webScriptId ? [tc.webScriptId] : [])]))
+    for (const wid of linkedWebs) if (existingWebIds.has(wid)) refs.push(`Web 脚本 ${wid}`)
+    const linkedApps = Array.from(new Set([...(tc?.linkedAppScripts ?? []), ...(tc?.appScriptId ? [tc.appScriptId] : [])]))
+    for (const aid of linkedApps) if (existingAppIds.has(aid)) refs.push(`APP 脚本 ${aid}`)
+    for (const w of webScripts) if (w.sourceCaseId === assetId && !linkedWebs.includes(w.id)) refs.push(`Web 脚本 ${w.id}`)
+    for (const a of appScripts) if (a.sourceCaseId === assetId && !linkedApps.includes(a.id)) refs.push(`APP 脚本 ${a.id}`)
     for (const d of defects) {
       if (CLOSED_DEFECT_STATUSES.has(d.status)) continue
       if (d.caseIds?.includes(assetId) || (d as Defect & { caseId?: string }).caseId === assetId) refs.push(`未关闭缺陷 ${d.id}`)
