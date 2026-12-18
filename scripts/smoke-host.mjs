@@ -6359,7 +6359,21 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const d8Bad = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: 'deadbeef00000000000000000000000000000000' }) })
   const d8Flag = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: '--help' }) })
   expect(d8Head.status === 200 && d8Prev.status === 200 && d8Head.body.baseline !== d8Prev.body.baseline && d8Bad.status === 422 && d8Bad.body.code === 'INVALID_COMMIT' && d8Flag.status === 422 && d8Flag.body.code === 'INVALID_COMMIT', `[#301 D8] 基线提交校验异常：head=${d8Head.status} prev=${d8Prev.status} bad=${d8Bad.status}/${d8Bad.body?.code} flag=${d8Flag.status}/${d8Flag.body?.code}`)
-  console.log('- #301: functional D1-D8 regression (import 6MB, optimistic locks, deprecate sync, coverage, revert refs, baseline commit) ok')
+
+  // #304: 测试套件与压测场景 PATCH expectedVersion 乐观锁不被 Zod 剥离
+  const s304 = await wsApi('/tp/api/suites', { method: 'POST', body: JSON.stringify({ name: '套件乐观锁回归', scenarioIds: [dScnId] }) })
+  const s304V0 = s304.body.item.version ?? 1
+  const s304Edit1 = await wsApi(`/tp/api/suites/${s304.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '套件乐观锁v1', expectedVersion: s304V0 }) })
+  const s304Stale = await wsApi(`/tp/api/suites/${s304.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '套件并发覆盖', expectedVersion: s304V0 }) })
+  expect(s304Edit1.status === 200 && s304Stale.status === 409, `[#304] 套件乐观锁异常：edit1=${s304Edit1.status} stale=${s304Stale.status}`)
+
+  const p304 = await wsApi('/tp/api/perf/scenarios', { method: 'POST', body: JSON.stringify({ name: '压测乐观锁回归', method: 'GET', url: 'http://127.0.0.1:4173/health', vus: 2, durationSec: 5 }) })
+  const p304V0 = p304.body.item.meta?.version ?? 1
+  const p304Edit1 = await wsApi(`/tp/api/perf/scenarios/${p304.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ description: '修订1', expectedVersion: p304V0 }) })
+  const p304Stale = await wsApi(`/tp/api/perf/scenarios/${p304.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ description: '并发覆盖', expectedVersion: p304V0 }) })
+  expect(p304Edit1.status === 200 && p304Stale.status === 409, `[#304] 压测场景乐观锁异常：edit1=${p304Edit1.status} stale=${p304Stale.status}`)
+
+  console.log('- #301/#304: functional D1-D8 + suite/perf optimistic lock regression ok')
 }
 
 server.close()

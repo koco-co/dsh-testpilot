@@ -1187,9 +1187,10 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(path.slice('/tp/api/suites/'.length))
     const current = (await suites.get(id)) ?? null
     if (!current) throw new HttpError(404, `测试套件不存在：${id}`)
-    const input = suitePatch.safeParse(await readJson(req))
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
+    const input = suitePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    assertVersionMatch(current, (input.data as { expectedVersion?: number }).expectedVersion)
     const nextKind = input.data.kind ?? current.kind
     const nextScenarioIds = input.data.scenarioIds ?? current.scenarioIds
     const nextWebScriptIds = input.data.webScriptIds ?? current.webScriptIds

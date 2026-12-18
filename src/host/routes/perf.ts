@@ -118,9 +118,10 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'PATCH') {
-        const input = perfScenarioPatch.safeParse(await readJson(req))
+        const rawBody = (await readJson(req)) as Record<string, unknown>
+        assertVersionMatch({ version: existing.meta.version }, rawBody?.expectedVersion ?? rawBody?.version)
+        const input = perfScenarioPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-        assertVersionMatch({ version: existing.meta.version }, (input.data as { expectedVersion?: number }).expectedVersion)
         if (input.data.vus !== undefined) {
           const patchLimits = await getGlobalSecurityLimits(domain)
           if (input.data.vus > patchLimits.perfMaxVus) {

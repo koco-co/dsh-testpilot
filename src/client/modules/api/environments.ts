@@ -177,13 +177,21 @@ export function createEnvironmentsSection(kit: ClientKit) {
             : {}
         const data = await call(`/tp/api/environments/${encodeURIComponent(activeEnv.id)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ name: draftName.trim(), baseUrl: draftBaseUrl.trim(), variables: payloadVars, ...apiExtra }),
+          body: JSON.stringify({
+            name: draftName.trim(),
+            baseUrl: draftBaseUrl.trim(),
+            variables: payloadVars,
+            ...apiExtra,
+            ...(typeof activeEnv.version === 'number' ? { expectedVersion: activeEnv.version } : {}),
+          }),
         })
         if (data?.item) loadIntoDraft(data.item as EnvItem)
         setNotice('环境配置已保存')
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       } finally {
         setBusy(false)
       }

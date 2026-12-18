@@ -46,6 +46,7 @@ export interface EnvItem {
   name: string
   baseUrl: string
   variables: Array<{ key: string; value: string; secret: boolean; masked?: string | null }>
+  version?: number
   updatedAt: string
 }
 
@@ -94,6 +95,7 @@ export interface SuiteItem {
   appScriptIds: string[]
   retryCount?: number
   envId: string | null
+  version?: number
   updatedAt?: string
   meta?: { createdAt: string; updatedAt: string }
 }
@@ -105,6 +107,7 @@ export interface FixtureItem {
   before: string
   after: string
   steps?: ScenarioStepRecord[]
+  version?: number
   updatedAt: string
 }
 
@@ -116,6 +119,7 @@ export interface PlanItem {
   appProfileId?: string | null
   cron: string
   enabled: boolean
+  version?: number
   lastRunId: string | null
   lastRunAt: string | null
   lastStatus?: string | null

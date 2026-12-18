@@ -150,13 +150,26 @@ export function createAutomationSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const body = JSON.stringify({ name: name.trim(), description, before, after, steps: steps.map(stepDraftPayload) })
-        if (editing) await call(`/tp/api/fixtures/${editing.id}`, { method: 'PATCH', body })
-        else await call('/tp/api/fixtures', { method: 'POST', body })
+        if (editing) {
+          const patchBody = JSON.stringify({
+            name: name.trim(),
+            description,
+            before,
+            after,
+            steps: steps.map(stepDraftPayload),
+            ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
+          })
+          await call(`/tp/api/fixtures/${editing.id}`, { method: 'PATCH', body: patchBody })
+        } else {
+          const createBody = JSON.stringify({ name: name.trim(), description, before, after, steps: steps.map(stepDraftPayload) })
+          await call('/tp/api/fixtures', { method: 'POST', body: createBody })
+        }
         setOpen(false)
         await list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
       } finally {
         setBusy(false)
       }
@@ -376,19 +389,30 @@ export function createAutomationSection(kit: ClientKit) {
       try {
         const kind = editing ? kindOf(editing) : 'scenario'
         const ids = kind === 'web' ? { webScriptIds: pickedWeb } : kind === 'app' ? { appScriptIds: pickedApp } : { scenarioIds: picked }
-        const body = JSON.stringify({
+        const payload = {
           name: name.trim(),
           description,
           kind,
           retryCount: Math.min(Math.max(Number(retryCount) || 0, 0), 3),
           ...ids,
-        })
-        if (editing) await call(`/tp/api/suites/${editing.id}`, { method: 'PATCH', body })
-        else await call('/tp/api/suites', { method: 'POST', body })
+        }
+        if (editing) {
+          await call(`/tp/api/suites/${editing.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              ...payload,
+              ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
+            }),
+          })
+        } else {
+          await call('/tp/api/suites', { method: 'POST', body: JSON.stringify(payload) })
+        }
         setOpen(false)
         await list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
       } finally {
         setBusy(false)
       }
@@ -642,22 +666,33 @@ export function createAutomationSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const body = JSON.stringify({
+        const payload = {
           name: name.trim(),
           suiteId,
           environmentId: scheduleEnv || null,
           appProfileId: isAppSuite ? (appProfileId || null) : null,
           cron: cron.trim(),
           enabled,
-        })
-        if (editing) await call('/tp/api/plans/' + editing.id, { method: 'PATCH', body })
-        else await call('/tp/api/plans', { method: 'POST', body })
+        }
+        if (editing) {
+          await call('/tp/api/plans/' + editing.id, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              ...payload,
+              ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
+            }),
+          })
+        } else {
+          await call('/tp/api/plans', { method: 'POST', body: JSON.stringify(payload) })
+        }
         setOpen(false)
         setMessage(editing ? '执行计划已更新' : '执行计划已创建')
         resetForm()
         await list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
       } finally {
         setBusy(false)
       }
@@ -697,11 +732,14 @@ export function createAutomationSection(kit: ClientKit) {
             enabled: !item.enabled,
             environmentId: item.environmentId ?? (runEnv || null),
             ...(item.appProfileId !== undefined ? { appProfileId: item.appProfileId } : {}),
+            ...(typeof item.version === 'number' ? { expectedVersion: item.version } : {}),
           }),
         })
         await list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
       }
     }
     const removePlan = async (item: PlanItem): Promise<void> => {
