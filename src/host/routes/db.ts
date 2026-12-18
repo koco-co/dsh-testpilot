@@ -13,9 +13,11 @@ import {
   DEFAULT_PROJECT_ID,
   HttpError,
   assertHumanUiOrigin,
+  assertVersionMatch,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
   isAiOrCliRequest,
+  nextVersion,
   nowIso,
   readJson,
   send,
@@ -197,7 +199,12 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       try {
         if (method === 'PATCH' && segments.length === 0) {
           assertHumanUiOrigin(req, '数据库连接新建与修改')
-          const input = dbConnectionPatch.safeParse(await readJson(req))
+          const rawBody = (await readJson(req)) as Record<string, unknown>
+          if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== connection.meta.updatedAt) {
+            throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+          }
+          assertVersionMatch({ version: (connection.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+          const input = dbConnectionPatch.safeParse(rawBody)
           if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
           const nextKind = input.data.kind ?? connection.kind ?? 'sqlite'
           let nextPath = connection.path
@@ -224,7 +231,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
             passwordCredentialKey,
             note: input.data.note !== undefined ? input.data.note : connection.note,
             fieldMappings: input.data.fieldMappings !== undefined ? input.data.fieldMappings : (connection.fieldMappings ?? []),
-            meta: { ...connection.meta, updatedAt: nowIso() },
+            meta: { ...connection.meta, updatedAt: nowIso(), version: nextVersion({ version: (connection.meta as { version?: number }).version ?? 1 }) } as DbConnection['meta'],
           }
           await tableOf<DbConnection>('dbconnections').put(connection.id, updated)
           send(res, 200, { ok: true, item: normalizeConnectionView(updated) })
@@ -366,7 +373,12 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'PATCH') {
-        const input = sqlSnippetPatch.safeParse(await readJson(req))
+        const rawBody = (await readJson(req)) as Record<string, unknown>
+        if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+          throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+        }
+        assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+        const input = sqlSnippetPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
         if (input.data.connectionId !== undefined) await assertDbConnectionExists(input.data.connectionId)
         const updated: SqlSnippet = {
@@ -375,7 +387,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.description !== undefined ? { description: input.data.description } : {}),
           ...(input.data.connectionId !== undefined ? { connectionId: input.data.connectionId } : {}),
           ...(input.data.sql !== undefined ? { sql: input.data.sql } : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as SqlSnippet['meta'],
         }
         await sqlSnippets.put(snippetId, updated)
         send(res, 200, { ok: true, item: updated })

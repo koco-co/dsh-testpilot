@@ -6397,7 +6397,18 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const pc306Stale = await wsApi(`/tp/api/perf/collectors/${pc306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '采集器覆盖', expectedVersion: 1 }) })
   expect(pc306Edit1.status === 200 && pc306Stale.status === 409, `[#306] 采集器乐观锁异常：edit1=${pc306Edit1.status} stale=${pc306Stale.status}`)
 
-  console.log('- #301/#304/#305/#306: functional D1-D8 + suite/perf/weflow/dataset/plan/collector optimistic lock regression ok')
+  // #307: 数据库连接与公共 SQL 片段 PATCH 乐观锁
+  const db307 = await wsApi('/tp/api/db/connections', { method: 'POST', body: JSON.stringify({ name: 'PG锁测试', kind: 'postgresql', host: '127.0.0.1', port: 5432, database: 'pagila', username: 'postgres' }) })
+  const db307Edit1 = await wsApi(`/tp/api/db/connections/${db307.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'PG锁v1', expectedVersion: 1 }) })
+  const db307Stale = await wsApi(`/tp/api/db/connections/${db307.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'PG锁覆盖', expectedVersion: 1 }) })
+  expect(db307Edit1.status === 200 && db307Stale.status === 409, `[#307] 数据库连接乐观锁异常：edit1=${db307Edit1.status} stale=${db307Stale.status}`)
+
+  const sn307 = await wsApi('/tp/api/sqlsnippets', { method: 'POST', body: JSON.stringify({ name: 'SQL锁测试', sql: 'SELECT 1', connectionId: db307.body.item.id }) })
+  const sn307Edit1 = await wsApi(`/tp/api/sqlsnippets/${sn307.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'SQL锁v1', expectedVersion: 1 }) })
+  const sn307Stale = await wsApi(`/tp/api/sqlsnippets/${sn307.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'SQL锁覆盖', expectedVersion: 1 }) })
+  expect(sn307Edit1.status === 200 && sn307Stale.status === 409, `[#307] SQL片段乐观锁异常：edit1=${sn307Edit1.status} stale=${sn307Stale.status}`)
+
+  console.log('- #301/#304/#305/#306/#307: full cross-module functional/api/web/perf/db optimistic lock & D1-D8 regression ok')
 }
 
 server.close()
