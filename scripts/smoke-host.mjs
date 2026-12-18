@@ -6260,6 +6260,108 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- hidden-plans: restore & cleanup ok')
 }
 
+// #301 & #302: 功能测试模块 D1-D8 专项回归（文档导入上限、乐观锁、废弃联动、覆盖审计、强引用保护与基线校验）
+{
+  const wsHeaders = { 'x-tp-workspace': 'WS-FUNC-301' }
+  const wsApi = (p, init = {}) =>
+    api(p, { ...init, headers: { ...wsHeaders, ...(init.headers ?? {}) } })
+
+  // D1: docs/import 允许 >1000KB JSON 请求体（上限约 6 MB / 8MB base64）
+  const d1Mid = await wsApi('/tp/api/docs/import', {
+    method: 'POST',
+    body: JSON.stringify({ fileName: 'mid.txt', base64: Buffer.from('X'.repeat(1_200_000)).toString('base64') }),
+  })
+  expect(d1Mid.status === 422 && /过长/.test(String(d1Mid.body?.error)), `[#301 D1] 1.2MB 不应被 1000KB 上限误杀：${d1Mid.status} ${JSON.stringify(d1Mid.body)}`)
+  const d1Over = await wsApi('/tp/api/docs/import', {
+    method: 'POST',
+    body: JSON.stringify({ fileName: 'over.txt', base64: 'A'.repeat(8 * 1024 * 1024 + 100) }),
+  })
+  expect(d1Over.status === 413 && /6 MB/.test(String(d1Over.body?.error)), `[#301 D1] 超 6MB 应返回 413：${d1Over.status} ${JSON.stringify(d1Over.body)}`)
+
+  // D2: 新建文档 version:0 兼容 assertVersionMatch 且 expectedUpdatedAt 拦截并发覆盖
+  const d2Doc = await wsApi('/tp/api/docs', { method: 'POST', body: JSON.stringify({ title: 'D2 文档', content: '初始正文' }) })
+  expect(d2Doc.status === 201 && d2Doc.body.item.version === 0, `[#301 D2] 新建文档失败：${JSON.stringify(d2Doc.body)}`)
+  const d2T0 = d2Doc.body.item.updatedAt
+  await new Promise((r) => setTimeout(r, 15))
+  const d2Edit1 = await wsApi(`/tp/api/docs/${d2Doc.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'D2 修订1', expectedVersion: 0, expectedUpdatedAt: d2T0 }),
+  })
+  const d2Stale = await wsApi(`/tp/api/docs/${d2Doc.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'D2 并发覆盖', expectedVersion: 0, expectedUpdatedAt: d2T0 }),
+  })
+  expect(d2Edit1.status === 200 && d2Stale.status === 409, `[#301 D2] 文档乐观锁异常：edit1=${d2Edit1.status} stale=${d2Stale.status}`)
+
+  // D3: 用例规范 PATCH 支持 expectedUpdatedAt 乐观锁
+  const d3Spec = await wsApi('/tp/api/case-specs', { method: 'POST', body: JSON.stringify({ title: 'D3 规范' }) })
+  const d3T0 = d3Spec.body.item.updatedAt
+  await new Promise((r) => setTimeout(r, 15))
+  const d3Edit1 = await wsApi(`/tp/api/case-specs/${d3Spec.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'D3 修订1', expectedUpdatedAt: d3T0 }),
+  })
+  const d3Stale = await wsApi(`/tp/api/case-specs/${d3Spec.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'D3 并发覆盖', expectedUpdatedAt: d3T0 }),
+  })
+  expect(d3Edit1.status === 200 && d3Stale.status === 409, `[#301 D3] 用例规范乐观锁异常：edit1=${d3Edit1.status} stale=${d3Stale.status}`)
+
+  // D4 / D5 / D6 / D7: 用例 expectedVersion、status:'deprecated' 联动、覆盖审计剔除、linkedScenarios 撤销强引用保护
+  const dMod = await wsApi('/tp/api/function-modules', { method: 'POST', body: JSON.stringify({ name: 'D4-7 回归模块' }) })
+  const dTp = await wsApi('/tp/api/testpoints', { method: 'POST', body: JSON.stringify({ title: 'D6 测试点', moduleId: dMod.body.item.id, docId: d2Doc.body.item.id }) })
+  const dCase = await wsApi('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: 'D4-7 用例', moduleId: dMod.body.item.id, testPointId: dTp.body.item.id, steps: ['步骤1'] }) })
+  const dCaseId = dCase.body.item.id
+  const dCaseV0 = dCase.body.item.version ?? 1
+  const d4Edit1 = await wsApi(`/tp/api/cases/${dCaseId}`, { method: 'PATCH', body: JSON.stringify({ title: 'D4 修订1', expectedVersion: dCaseV0 }) })
+  const d4Stale = await wsApi(`/tp/api/cases/${dCaseId}`, { method: 'PATCH', body: JSON.stringify({ title: 'D4 覆盖', expectedVersion: dCaseV0 }) })
+  expect(d4Edit1.status === 200 && d4Stale.status === 409, `[#301 D4] 用例 expectedVersion 乐观锁异常：edit1=${d4Edit1.status} stale=${d4Stale.status}`)
+
+  const dIface = await wsApi('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: 'D5 接口', method: 'GET', path: '/health' }) })
+  const dScn = await wsApi('/tp/api/scenarios', { method: 'POST', body: JSON.stringify({ name: 'D5 场景', steps: [{ kind: 'request', interfaceId: dIface.body.item.id, name: 's1' }] }) })
+  const dScnId = dScn.body.item.id
+  await wsApi(`/tp/api/scenarios/${dScnId}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+  await wsApi(`/tp/api/cases/${dCaseId}/link-scripts`, { method: 'POST', body: JSON.stringify({ scenarioIds: [dScnId] }) })
+
+  const d5Dep = await wsApi(`/tp/api/cases/${dCaseId}`, { method: 'PATCH', body: JSON.stringify({ status: 'deprecated' }) })
+  const d5ScnDep = (await wsApi('/tp/api/scenarios')).body.items.find((s) => s.id === dScnId)
+  expect(d5Dep.body.item.reviewStage === 'deprecated' && d5ScnDep?.syncStatus === 'upstream_deprecated', `[#301 D5] 废弃联动异常：stage=${d5Dep.body.item.reviewStage} sync=${d5ScnDep?.syncStatus}`)
+
+  const d6Cov = await wsApi('/tp/api/coverage/requirements')
+  expect(d6Cov.body.summary.cases === 0 && d6Cov.body.summary.coveredTestPoints === 0, `[#301 D6] 覆盖审计未剔除废弃用例：${JSON.stringify(d6Cov.body.summary)}`)
+
+  const d5Rest = await wsApi(`/tp/api/cases/${dCaseId}`, { method: 'PATCH', body: JSON.stringify({ status: 'draft' }) })
+  const d5ScnRest = (await wsApi('/tp/api/scenarios')).body.items.find((s) => s.id === dScnId)
+  expect(d5Rest.body.item.reviewStage === 'draft' && d5ScnRest?.syncStatus === 'upstream_warning', `[#301 D5] 恢复联动异常：stage=${d5Rest.body.item.reviewStage} sync=${d5ScnRest?.syncStatus}`)
+
+  const d7Linked = await wsApi('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: 'D7 关联未编辑草稿', moduleId: dMod.body.item.id, steps: ['s'] }) })
+  await wsApi(`/tp/api/cases/${d7Linked.body.item.id}/link-scripts`, { method: 'POST', body: JSON.stringify({ scenarioIds: [dScnId] }) })
+  const d7Free = await wsApi('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: 'D7 无引用草稿', moduleId: dMod.body.item.id, steps: ['s'] }) })
+  const d7Batch = await wsApi('/tp/api/ai-batches', {
+    method: 'POST',
+    body: JSON.stringify({ skill: 'functional-cases', objectType: 'case', targetIds: [d7Linked.body.item.id, d7Free.body.item.id] }),
+  })
+  const d7Cred = await wsApi('/tp/api/credentials/issue', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'l2_onetime', action: 'ai_batch_revert', targetId: d7Batch.body.batch.id }),
+  })
+  const d7Rev = await wsApi(`/tp/api/ai-batches/${d7Batch.body.batch.id}/revert`, {
+    method: 'POST',
+    body: JSON.stringify({ credentialId: d7Cred.body.credential.id }),
+  })
+  const d7Skip = (d7Rev.body.skippedItems ?? []).find((s) => s.id === d7Linked.body.item.id)
+  expect(d7Rev.status === 200 && d7Rev.body.revertedCount === 1 && Boolean(d7Skip && /接口场景/.test(d7Skip.reason)), `[#301 D7] AI 批次撤销强引用保护异常：${JSON.stringify(d7Rev.body)}`)
+
+  // D8: source/baseline 支持可选 commit/ref 校验与参数注入防护
+  await wsApi('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: process.cwd() }) })
+  const d8Head = await wsApi('/tp/api/source/baseline', { method: 'POST', body: '{}' })
+  const d8Prev = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: 'HEAD~1' }) })
+  const d8Bad = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: 'deadbeef00000000000000000000000000000000' }) })
+  const d8Flag = await wsApi('/tp/api/source/baseline', { method: 'POST', body: JSON.stringify({ commit: '--help' }) })
+  expect(d8Head.status === 200 && d8Prev.status === 200 && d8Head.body.baseline !== d8Prev.body.baseline && d8Bad.status === 422 && d8Bad.body.code === 'INVALID_COMMIT' && d8Flag.status === 422 && d8Flag.body.code === 'INVALID_COMMIT', `[#301 D8] 基线提交校验异常：head=${d8Head.status} prev=${d8Prev.status} bad=${d8Bad.status}/${d8Bad.body?.code} flag=${d8Flag.status}/${d8Flag.body?.code}`)
+  console.log('- #301: functional D1-D8 regression (import 6MB, optimistic locks, deprecate sync, coverage, revert refs, baseline commit) ok')
+}
+
 server.close()
 if (ownedTargetProc) {
   try {

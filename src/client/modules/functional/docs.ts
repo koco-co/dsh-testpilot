@@ -562,12 +562,20 @@ export function createDocsSection(kit: ClientKit) {
       try {
         const data = await call(`/tp/api/docs/${selected.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ title: editTitle.trim(), content: editContent, isIteration: editIteration }),
+          body: JSON.stringify({
+            title: editTitle.trim(),
+            content: editContent,
+            isIteration: editIteration,
+            ...(typeof selected.version === 'number' ? { expectedVersion: selected.version } : {}),
+            ...(selected.updatedAt ? { expectedUpdatedAt: selected.updatedAt } : {}),
+          }),
         })
         setSelected(data.item as DocItem)
         docs.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) docs.reload()
       } finally {
         setSaveBusy(false)
       }

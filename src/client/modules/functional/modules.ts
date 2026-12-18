@@ -411,6 +411,7 @@ export function createModulesSection(kit: ClientKit) {
     const [testPointId, setTestPointId] = useState('')
     const [detailId, setDetailId] = useState<string | null>(null)
     const [editId, setEditId] = useState<string | null>(null)
+    const [editVersion, setEditVersion] = useState<number | undefined>(undefined)
     const [editTitle, setEditTitle] = useState('')
     const [editPriority, setEditPriority] = useState('P2')
     const [editModuleId, setEditModuleId] = useState('')
@@ -565,6 +566,7 @@ export function createModulesSection(kit: ClientKit) {
     const openEdit = (item: CaseItem): void => {
       setDetailId(null)
       setEditId(item.id)
+      setEditVersion(typeof item.version === 'number' ? item.version : undefined)
       setEditTitle(item.title)
       setEditPriority(item.priority)
       setEditModuleId(item.moduleId ?? '')
@@ -594,13 +596,17 @@ export function createModulesSection(kit: ClientKit) {
               .filter(Boolean),
             moduleId: editModuleId === '' ? null : editModuleId,
             testPointId: editTestPointId === '' ? null : editTestPointId,
+            ...(editVersion !== undefined ? { expectedVersion: editVersion } : {}),
           }),
         })
         setEditId(null)
+        setEditVersion(undefined)
         list.reload()
         testpointsQuery.reload()
       } catch (err) {
-        setEditError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setEditError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       } finally {
         setEditBusy(false)
       }

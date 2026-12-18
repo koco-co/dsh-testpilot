@@ -129,6 +129,7 @@ export interface CaseItem {
   pendingUpdate?: boolean
   aggregatedStatus?: 'passed' | 'failed' | 'incomplete' | 'unlinked'
   review: string
+  version?: number
   updatedAt: string
 }
 
