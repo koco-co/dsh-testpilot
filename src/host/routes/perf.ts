@@ -316,14 +316,19 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'PATCH') {
-        const input = perfDatasetPatch.safeParse(await readJson(req))
+        const rawBody = (await readJson(req)) as Record<string, unknown>
+        if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+          throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+        }
+        assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+        const input = perfDatasetPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
         const updated: PerfDataset = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
           ...(input.data.description !== undefined ? { description: input.data.description } : {}),
           ...(input.data.rows !== undefined ? { rows: input.data.rows } : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as PerfDataset['meta'],
         }
         await table.put(datasetId, updated)
         send(res, 200, { ok: true, item: updated })
@@ -421,7 +426,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'PATCH') {
-        const input = perfPlanPatch.safeParse(await readJson(req))
+        const rawBody = (await readJson(req)) as Record<string, unknown>
+        if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+          throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+        }
+        assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+        const input = perfPlanPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
         // 隐藏模块前暂停计划：`enabled:false + paused:true`，暂停后保留 lastError 供概览失败提醒。
         const pauseRequested = input.data.paused === true
@@ -447,7 +457,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.paused !== undefined ? { paused: input.data.paused } : {}),
           ...(input.data.authCredentialId !== undefined ? { authCredentialId: input.data.authCredentialId } : {}),
           ...(pauseRequested ? { paused: true } : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as PerfPlan['meta'],
         }
         if (updated.enabled) {
           const auth = await verifyPerfPlanBinding(store, tableOf, activeProjectId, updated)
@@ -670,7 +680,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'PATCH') {
-        const input = perfCollectorPatch.safeParse(await readJson(req))
+        const rawBody = (await readJson(req)) as Record<string, unknown>
+        if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+          throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+        }
+        assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+        const input = perfCollectorPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
         if (input.data.baseUrl) collectorUrl(input.data.baseUrl)
         const updated: PerfCollector = {
@@ -679,7 +694,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           ...(input.data.description !== undefined ? { description: input.data.description } : {}),
           ...(input.data.baseUrl !== undefined ? { baseUrl: input.data.baseUrl } : {}),
           ...(input.data.panels !== undefined ? { panels: input.data.panels } : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as PerfCollector['meta'],
         }
         await table.put(collectorId, updated)
         send(res, 200, { ok: true, item: updated })

@@ -6381,7 +6381,23 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const wf305Stale = await wsApi(`/tp/api/weflows/${wf305.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'Web公共流程覆盖', expectedVersion: 1, expectedUpdatedAt: wf305T0 }) })
   expect(wf305Edit1.status === 200 && wf305Stale.status === 409, `[#305] Web公共流程乐观锁异常：edit1=${wf305Edit1.status} stale=${wf305Stale.status}`)
 
-  console.log('- #301/#304/#305: functional D1-D8 + suite/perf/weflow optimistic lock regression ok')
+  // #306: 压测数据集、压测计划与采集器 PATCH 乐观锁
+  const ds306 = await wsApi('/tp/api/perf/datasets', { method: 'POST', body: JSON.stringify({ name: '压测数据集锁', rows: [{ k: '1' }] }) })
+  const ds306Edit1 = await wsApi(`/tp/api/perf/datasets/${ds306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '压测数据集v1', expectedVersion: 1 }) })
+  const ds306Stale = await wsApi(`/tp/api/perf/datasets/${ds306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '压测数据集覆盖', expectedVersion: 1 }) })
+  expect(ds306Edit1.status === 200 && ds306Stale.status === 409, `[#306] 压测数据集乐观锁异常：edit1=${ds306Edit1.status} stale=${ds306Stale.status}`)
+
+  const pp306 = await wsApi('/tp/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: '压测计划锁', scenarioId: p304.body.item.id, cron: '0 */6 * * *', enabled: false }) })
+  const pp306Edit1 = await wsApi(`/tp/api/perf/plans/${pp306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '压测计划v1', expectedVersion: 1 }) })
+  const pp306Stale = await wsApi(`/tp/api/perf/plans/${pp306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '压测计划覆盖', expectedVersion: 1 }) })
+  expect(pp306Edit1.status === 200 && pp306Stale.status === 409, `[#306] 压测计划乐观锁异常：edit1=${pp306Edit1.status} stale=${pp306Stale.status}`)
+
+  const pc306 = await wsApi('/tp/api/perf/collectors', { method: 'POST', body: JSON.stringify({ name: '采集器锁', baseUrl: 'http://127.0.0.1:9090' }) })
+  const pc306Edit1 = await wsApi(`/tp/api/perf/collectors/${pc306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '采集器v1', expectedVersion: 1 }) })
+  const pc306Stale = await wsApi(`/tp/api/perf/collectors/${pc306.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: '采集器覆盖', expectedVersion: 1 }) })
+  expect(pc306Edit1.status === 200 && pc306Stale.status === 409, `[#306] 采集器乐观锁异常：edit1=${pc306Edit1.status} stale=${pc306Stale.status}`)
+
+  console.log('- #301/#304/#305/#306: functional D1-D8 + suite/perf/weflow/dataset/plan/collector optimistic lock regression ok')
 }
 
 server.close()
