@@ -231,9 +231,19 @@ export function createWebModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const payload = JSON.stringify({ name: name.trim(), description: description.trim(), source, headless, sourceCaseId: sourceCaseId || null })
-        if (isCreate) await call('/tp/api/webscripts', { method: 'POST', body: payload })
-        else await call(`/tp/api/webscripts/${props.scriptId as string}`, { method: 'PATCH', body: payload })
+        const basePayload = { name: name.trim(), description: description.trim(), source, headless, sourceCaseId: sourceCaseId || null }
+        if (isCreate) {
+          await call('/tp/api/webscripts', { method: 'POST', body: JSON.stringify(basePayload) })
+        } else {
+          const scriptVersion = (script as (typeof script & { version?: number }) | undefined)?.version
+          await call(`/tp/api/webscripts/${props.scriptId as string}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              ...basePayload,
+              ...(typeof scriptVersion === 'number' ? { expectedVersion: scriptVersion } : {}),
+            }),
+          })
+        }
         props.onSaved()
         props.onClose()
       } catch (err) {

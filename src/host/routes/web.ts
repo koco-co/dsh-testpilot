@@ -76,14 +76,19 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       if (method === 'PATCH') {
-        const input = webFlowPatch.safeParse(await readJson(req))
+        const rawBody = (await readJson(req)) as Record<string, unknown>
+        if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+          throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
+        }
+        assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+        const input = webFlowPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
         const updated: WebFlow = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
           ...(input.data.description !== undefined ? { description: input.data.description } : {}),
           ...(input.data.content !== undefined ? { content: input.data.content } : {}),
-          meta: { ...existing.meta, updatedAt: nowIso() },
+          meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as WebFlow['meta'],
         }
         await table.put(flowId, updated)
         send(res, 200, { ok: true, item: updated })

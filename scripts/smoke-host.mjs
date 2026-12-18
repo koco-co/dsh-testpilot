@@ -6373,7 +6373,15 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const p304Stale = await wsApi(`/tp/api/perf/scenarios/${p304.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ description: '并发覆盖', expectedVersion: p304V0 }) })
   expect(p304Edit1.status === 200 && p304Stale.status === 409, `[#304] 压测场景乐观锁异常：edit1=${p304Edit1.status} stale=${p304Stale.status}`)
 
-  console.log('- #301/#304: functional D1-D8 + suite/perf optimistic lock regression ok')
+  // #305: Web 公共流程 PATCH 乐观锁（expectedVersion & expectedUpdatedAt）
+  const wf305 = await wsApi('/tp/api/weflows', { method: 'POST', body: JSON.stringify({ name: 'Web公共流程乐观锁', description: 'desc', content: 'step 1' }) })
+  const wf305T0 = wf305.body.item.meta?.updatedAt
+  await new Promise((r) => setTimeout(r, 15))
+  const wf305Edit1 = await wsApi(`/tp/api/weflows/${wf305.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'Web公共流程v1', expectedVersion: 1, expectedUpdatedAt: wf305T0 }) })
+  const wf305Stale = await wsApi(`/tp/api/weflows/${wf305.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'Web公共流程覆盖', expectedVersion: 1, expectedUpdatedAt: wf305T0 }) })
+  expect(wf305Edit1.status === 200 && wf305Stale.status === 409, `[#305] Web公共流程乐观锁异常：edit1=${wf305Edit1.status} stale=${wf305Stale.status}`)
+
+  console.log('- #301/#304/#305: functional D1-D8 + suite/perf/weflow optimistic lock regression ok')
 }
 
 server.close()

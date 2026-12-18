@@ -62,9 +62,15 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setMessage(null)
       try {
         if (editingId) {
+          const currentFlow = (list.data?.items ?? []).find((f) => f.id === editingId)
           await call(`/tp/api/weflows/${editingId}`, {
             method: 'PATCH',
-            body: JSON.stringify({ name, description, content }),
+            body: JSON.stringify({
+              name,
+              description,
+              content,
+              ...(currentFlow?.meta?.updatedAt ? { expectedUpdatedAt: currentFlow.meta.updatedAt } : {}),
+            }),
           })
           setMessage(`公共流程 ${editingId} 已更新`)
         } else {
@@ -77,7 +83,9 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         setOpen(false)
         list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) list.reload()
       } finally {
         setBusy(false)
       }
@@ -226,9 +234,15 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setError(null)
       try {
         if (editingId) {
+          const currentSuite = (list.data?.items ?? []).find((s) => s.id === editingId) as (SuiteItem & { version?: number }) | undefined
           await call(`/tp/api/suites/${editingId}`, {
             method: 'PATCH',
-            body: JSON.stringify({ name: name.trim(), description: description.trim(), webScriptIds: selected }),
+            body: JSON.stringify({
+              name: name.trim(),
+              description: description.trim(),
+              webScriptIds: selected,
+              ...(typeof currentSuite?.version === 'number' ? { expectedVersion: currentSuite.version } : {}),
+            }),
           })
           setMessage(`测试套件 ${editingId} 已更新`)
         } else {
@@ -241,7 +255,9 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         closeForm()
         await list.reload()
       } catch (err) {
-        setError(toErrorMessage(err))
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
       } finally {
         setBusy(false)
       }
