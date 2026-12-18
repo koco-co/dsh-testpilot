@@ -5471,6 +5471,18 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
       body: JSON.stringify({ title: 'AI尝试编辑清除待更新' }),
     })
     expect(aiPatchRule.status === 200 && aiPatchRule.body.item.pendingUpdate === true, `AI PATCH 不得自动清除 pendingUpdate：${JSON.stringify(aiPatchRule.body)}`)
+    const aiExplicitClearRule = await api(`/tp/api/business-rules/${p1Rule.body.item.id}`, {
+      method: 'PATCH',
+      headers: { 'x-tp-actor': 'ai' },
+      body: JSON.stringify({ pendingUpdate: false, status: 'confirmed' }),
+    })
+    expect(aiExplicitClearRule.status === 403, `AI PATCH 显式清除规则待更新或确认应 403：${JSON.stringify(aiExplicitClearRule.body)}`)
+    const aiExplicitApproveCase = await api(`/tp/api/cases/${p1Case.body.item.id}`, {
+      method: 'PATCH',
+      headers: { 'x-tp-actor': 'ai' },
+      body: JSON.stringify({ reviewStage: 'approved', pendingUpdate: false }),
+    })
+    expect(aiExplicitApproveCase.status === 403, `AI PATCH 显式终审通过用例或清除待更新应 403：${JSON.stringify(aiExplicitApproveCase.body)}`)
 
     // L2 清除规则与测试点待更新标记 -> 放行新建用例与提交评审
     const credRuleClear = await api('/tp/api/credentials/issue', {

@@ -907,6 +907,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = businessRulePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (isAiOrCliRequest(req) && (rawBody?.pendingUpdate === false || input.data.status === 'confirmed')) {
+      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接确认或清除待更新标记', 'L2_FORBIDDEN')
+    }
     const clearPending =
       !isAiOrCliRequest(req) &&
       existing.pendingUpdate &&
@@ -1529,6 +1532,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testPointPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (isAiOrCliRequest(req) && (rawBody?.pendingUpdate === false || input.data.status === 'confirmed')) {
+      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接确认或清除待更新标记', 'L2_FORBIDDEN')
+    }
     const clearPending =
       !isAiOrCliRequest(req) &&
       existing.pendingUpdate &&
@@ -1790,6 +1796,15 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     assertVersionMatch(existing, rawBody?.version)
     const input = testCasePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (
+      isAiOrCliRequest(req) &&
+      (input.data.reviewStage === 'approved' ||
+        input.data.review === 'passed' ||
+        input.data.status === 'confirmed' ||
+        rawBody?.pendingUpdate === false)
+    ) {
+      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接终审通过功能用例或清除待更新标记', 'L2_FORBIDDEN')
+    }
     const contentEdited =
       input.data.title !== undefined ||
       input.data.steps !== undefined ||
