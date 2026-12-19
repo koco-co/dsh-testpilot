@@ -2153,6 +2153,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
         moduleId: data.moduleId ?? null,
         title: data.title,
         detail: data.detail ?? '',
+        ...(data.background !== undefined ? { background: data.background } : {}),
+        ...(data.impact !== undefined ? { impact: data.impact } : {}),
+        ...(data.options !== undefined ? { options: data.options } : {}),
         status: 'open',
         createdAt: at,
         updatedAt: at,
@@ -2176,6 +2179,9 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       moduleId: input.data.moduleId ?? null,
       title: input.data.title,
       detail: input.data.detail ?? '',
+      ...(input.data.background !== undefined ? { background: input.data.background } : {}),
+      ...(input.data.impact !== undefined ? { impact: input.data.impact } : {}),
+      ...(input.data.options !== undefined ? { options: input.data.options } : {}),
       status: 'open',
       createdAt: at,
       updatedAt: at,
@@ -2184,6 +2190,60 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     await clarifications.put(id, item)
     await recordGenerated('clarification', [id])
     send(res, 201, { ok: true, item })
+    return true
+  }
+
+  if (method === 'PATCH' && path === '/tp/api/clarifications/bulk') {
+    const body = (await readJson(req)) as {
+      ids?: unknown
+      status?: unknown
+      moduleId?: unknown
+      answer?: unknown
+      selectedOption?: unknown
+    }
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : []
+    if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
+    if (body.status !== undefined && body.status !== 'open' && body.status !== 'resolved') {
+      throw new HttpError(422, 'status 仅支持 open 或 resolved')
+    }
+    let nextModuleId: string | null | undefined = undefined
+    if (body.moduleId !== undefined) {
+      if (body.moduleId === null || body.moduleId === '') {
+        nextModuleId = null
+      } else if (typeof body.moduleId === 'string') {
+        const mod = (await functionModules.get(body.moduleId)) ?? null
+        if (!mod) throw new HttpError(404, `功能模块不存在：${body.moduleId}`)
+        nextModuleId = body.moduleId
+      } else {
+        throw new HttpError(422, 'moduleId 格式不合法')
+      }
+    }
+    const at = nowIso()
+    const updated: Clarification[] = []
+    for (const id of ids) {
+      const current = (await clarifications.get(id)) ?? null
+      if (!current) continue
+      const nextStatus = (body.status as 'open' | 'resolved' | undefined) ?? current.status
+      const resolvedAt =
+        nextStatus === 'resolved'
+          ? current.status === 'resolved' && current.resolvedAt
+            ? current.resolvedAt
+            : at
+          : null
+      const item: Clarification = {
+        ...current,
+        ...(nextModuleId !== undefined ? { moduleId: nextModuleId } : {}),
+        ...(typeof body.answer === 'string' ? { answer: body.answer } : {}),
+        ...(body.selectedOption === null || typeof body.selectedOption === 'string' ? { selectedOption: body.selectedOption } : {}),
+        status: nextStatus,
+        resolvedAt,
+        updatedAt: at,
+        version: nextVersion(current),
+      }
+      await clarifications.put(id, item)
+      updated.push(item)
+    }
+    send(res, 200, { ok: true, count: updated.length, items: updated })
     return true
   }
 
@@ -2199,9 +2259,32 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       const mod = (await functionModules.get(input.data.moduleId)) ?? null
       if (!mod) throw new HttpError(404, `功能模块不存在：${input.data.moduleId}`)
     }
-    const item: Clarification = { ...current, ...input.data, updatedAt: nowIso(), version: nextVersion(current) }
+    const at = nowIso()
+    const nextStatus = input.data.status ?? current.status
+    const resolvedAt =
+      nextStatus === 'resolved'
+        ? current.status === 'resolved' && current.resolvedAt
+          ? current.resolvedAt
+          : at
+        : null
+    const item: Clarification = {
+      ...current,
+      ...input.data,
+      resolvedAt,
+      updatedAt: at,
+      version: nextVersion(current),
+    }
     await clarifications.put(id, item)
     send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'DELETE' && /^\/tp\/api\/clarifications\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/clarifications/'.length))
+    const current = (await clarifications.get(id)) ?? null
+    if (!current) throw new HttpError(404, `待澄清事项不存在：${id}`)
+    await clarifications.delete?.(id)
+    send(res, 200, { ok: true, id })
     return true
   }
 

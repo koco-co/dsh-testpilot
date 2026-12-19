@@ -5,6 +5,29 @@
  * 拆分后集中于此以保证各子模块共享同一份契约。
  */
 
+import type { ClarificationOption } from '../../../shared/clarification.js'
+
+export type { ClarificationOption }
+
+/** 功能测试跨页上下文筛选动作协议：各子页可携带 moduleId/docId/testPointId/status 精准跳转并带入筛选胶囊。 */
+export const FUNCTIONAL_ACTIONS = {
+  filterModules: 'functional:filter-modules',
+  filterRules: 'functional:filter-rules',
+  filterTestpoints: 'functional:filter-testpoints',
+  filterCases: 'functional:filter-cases',
+  filterClarifications: 'functional:filter-clarifications',
+} as const
+
+export interface FunctionalFilterPayload {
+  moduleId?: string
+  docId?: string
+  testPointId?: string
+  status?: string
+  pendingOnly?: boolean
+  openId?: string
+  label?: string
+}
+
 export interface OverviewData {
   counts: Record<string, number>
   recentRuns?: any[]
@@ -17,8 +40,13 @@ export interface ClarificationItem {
   moduleId?: string | null
   title: string
   detail?: string
-  status: string
+  background?: string
+  impact?: string
+  options?: ClarificationOption[]
+  selectedOption?: string | null
   answer?: string
+  resolvedAt?: string | null
+  status: string
   version?: number
   updatedAt?: string
   meta?: { createdAt: string; updatedAt: string }

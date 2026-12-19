@@ -1690,16 +1690,55 @@ expect(fixtureListAfterDelete.body.total === 1, '删除后夹具数量错误')
 
 const clarification = await api('/tp/api/clarifications', {
   method: 'POST',
-  body: JSON.stringify({ moduleId: 'MOD-001', title: '密码错误次数上限？', detail: '需求未说明锁定策略' }),
+  body: JSON.stringify({
+    moduleId: 'MOD-001',
+    title: '密码错误次数上限？',
+    detail: '需求未说明锁定策略',
+    background: '需求文档未约定连续输错密码后的锁定策略',
+    impact: '影响登录模块风控与异常测试用例',
+    options: [
+      { label: '5次锁定15分钟', description: '兼顾安全与用户体验', recommended: true },
+      { label: '3次锁定30分钟', description: '更严格的风控策略' },
+    ],
+  }),
 })
-expect(clarification.status === 201 && clarification.body.item.status === 'open', `创建待澄清失败：${JSON.stringify(clarification.body)}`)
+expect(
+  clarification.status === 201 &&
+    clarification.body.item.status === 'open' &&
+    clarification.body.item.options?.length === 2 &&
+    clarification.body.item.options[0].recommended === true,
+  `创建结构化待澄清失败：${JSON.stringify(clarification.body)}`,
+)
 const clarList = await api('/tp/api/clarifications')
 expect(clarList.body.counts.open === 1 && clarList.body.items.length === 1, '待澄清列表错误')
 const clarResolved = await api(`/tp/api/clarifications/${clarification.body.item.id}`, {
   method: 'PATCH',
-  body: JSON.stringify({ status: 'resolved' }),
+  body: JSON.stringify({
+    status: 'resolved',
+    selectedOption: '5次锁定15分钟',
+    answer: '按产品确认：连续输错 5 次后锁定 15 分钟',
+  }),
 })
-expect(clarResolved.body.item.status === 'resolved', '待澄清关单失败')
+expect(
+  clarResolved.body.item.status === 'resolved' &&
+    clarResolved.body.item.selectedOption === '5次锁定15分钟' &&
+    clarResolved.body.item.answer?.includes('锁定 15 分钟') &&
+    typeof clarResolved.body.item.resolvedAt === 'string',
+  `待澄清关单与结论保存失败：${JSON.stringify(clarResolved.body)}`,
+)
+// 批量更新与删除待澄清（验证后清理临时条，保持后续计数为 1）
+const clarTemp = await api('/tp/api/clarifications', {
+  method: 'POST',
+  body: JSON.stringify({ moduleId: 'MOD-001', title: '临时待澄清（用于批量与删除校验）' }),
+})
+expect(clarTemp.status === 201, `创建临时待澄清失败：${JSON.stringify(clarTemp.body)}`)
+const clarBulk = await api('/tp/api/clarifications/bulk', {
+  method: 'PATCH',
+  body: JSON.stringify({ ids: [clarTemp.body.item.id], status: 'resolved', answer: '批量确认结论' }),
+})
+expect(clarBulk.status === 200 && clarBulk.body.count === 1 && clarBulk.body.items[0].status === 'resolved', `待澄清批量更新失败：${JSON.stringify(clarBulk.body)}`)
+const clarDel = await api(`/tp/api/clarifications/${clarTemp.body.item.id}`, { method: 'DELETE' })
+expect(clarDel.status === 200 && clarDel.body.id === clarTemp.body.item.id, `待澄清删除失败：${JSON.stringify(clarDel.body)}`)
 const clarMissingModule = await api('/tp/api/clarifications', {
   method: 'POST',
   body: JSON.stringify({ moduleId: 'MOD-999', title: '不存在的模块' }),

@@ -739,7 +739,7 @@ const pageCases = [
   ['api', 'fixtures', ['测试夹具', '新建夹具']],
   ['api', 'suites', ['测试套件', '新建套件']],
   ['api', 'plans', ['执行计划', '新建计划', '下次执行', 'cron']],
-  ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清']],
+  ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清', '全部模块', '全部状态']],
   ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
   ['testsuite', 'experience', ['经验沉淀']],
   ['testsuite', 'traceability', ['追溯矩阵', '模块矩阵', '用例追溯', '缺测试设计模块', '用例关联测试点']],

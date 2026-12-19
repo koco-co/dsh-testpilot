@@ -1988,6 +1988,12 @@ export const planPatch = z.object({
 
 export const CLARIFICATION_STATUS = z.enum(['open', 'resolved'])
 
+export const clarificationOptionSchema = z.object({
+  label: z.string().min(1).max(300),
+  description: z.string().max(1000).optional(),
+  recommended: z.boolean().optional(),
+})
+
 export const clarificationSchema = z.object({
   id: z.string().regex(/^CLAR-\d{3,}$/),
   projectId: z.string(),
@@ -2004,6 +2010,18 @@ export const clarificationSchema = z.object({
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).default(''),
+  /** 为什么问 / 问题背景说明（#314 结构化升级）。 */
+  background: z.string().max(10_000).optional(),
+  /** 影响范围（涉及的模块、规则或场景）。 */
+  impact: z.string().max(5_000).optional(),
+  /** 可供用户直接点选的候选方案列表。 */
+  options: z.array(clarificationOptionSchema).max(12).optional(),
+  /** 用户选中的候选方案标题。 */
+  selectedOption: z.string().max(500).nullable().optional(),
+  /** 用户确认的最终结论或补充说明。 */
+  answer: z.string().max(10_000).optional(),
+  /** 确认已澄清的时间戳。 */
+  resolvedAt: z.string().nullable().optional(),
   status: CLARIFICATION_STATUS.default('open'),
   ...meta,
 })
@@ -2022,12 +2040,20 @@ export const clarificationCreate = z.object({
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   detail: z.string().max(20_000).optional(),
+  background: z.string().max(10_000).optional(),
+  impact: z.string().max(5_000).optional(),
+  options: z.array(clarificationOptionSchema).max(12).optional(),
 })
 
 export const clarificationPatch = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
   title: z.string().min(1).max(200).optional(),
   detail: z.string().max(20_000).optional(),
+  background: z.string().max(10_000).optional(),
+  impact: z.string().max(5_000).optional(),
+  options: z.array(clarificationOptionSchema).max(12).optional(),
+  selectedOption: z.string().max(500).nullable().optional(),
+  answer: z.string().max(10_000).optional(),
   status: CLARIFICATION_STATUS.optional(),
 })
 

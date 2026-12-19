@@ -612,7 +612,7 @@ export function createUiPrimitives(deps: {
     return h(React.Fragment, null, h('dt', null, props.label), h('dd', null, props.children))
   }
 
-  /** 按钮锚定下拉菜单（无遮罩，Esc 或内部操作关闭，用于「导出」/「更多」合并菜单）。 */
+  /** 按钮锚定下拉菜单（点击外部或 Esc 关闭，用于「导入/接入」「更多」合并菜单）。 */
   function ActionMenu(props: {
     label: string
     items: Array<RowAction | null | undefined>
@@ -624,11 +624,21 @@ export function createUiPrimitives(deps: {
     const items = props.items.filter((x): x is RowAction => Boolean(x))
     React.useEffect(() => {
       if (!open) return undefined
+      const onOutside = (event: MouseEvent | TouchEvent): void => {
+        const root = rootRef.current
+        if (root && event.target instanceof Node && !root.contains(event.target)) setOpen(false)
+      }
       const onKey = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') setOpen(false)
       }
+      document.addEventListener('mousedown', onOutside)
+      document.addEventListener('touchstart', onOutside)
       document.addEventListener('keydown', onKey)
-      return () => document.removeEventListener('keydown', onKey)
+      return () => {
+        document.removeEventListener('mousedown', onOutside)
+        document.removeEventListener('touchstart', onOutside)
+        document.removeEventListener('keydown', onKey)
+      }
     }, [open])
 
     return h(
@@ -650,15 +660,16 @@ export function createUiPrimitives(deps: {
         ? h(
             'div',
             { className: 'tp-action-menu', role: 'menu' },
-            items.map((item) =>
+            items.map((item, idx) =>
               h(
                 'button',
                 {
-                  key: item.key,
+                  key: item.key ?? `menu-${idx}`,
                   type: 'button',
                   role: 'menuitem',
-                  className: `tp-row-actions-menu-item${item.danger ? ' tp-row-actions-menu-item-danger' : ''}`,
+                  className: `tp-row-actions-item${item.danger ? ' tp-row-actions-item-danger' : ''}`,
                   disabled: item.disabled,
+                  title: item.title,
                   onClick: () => {
                     setOpen(false)
                     item.onClick()
@@ -666,16 +677,6 @@ export function createUiPrimitives(deps: {
                 },
                 item.label,
               ),
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                role: 'menuitem',
-                className: 'tp-row-actions-menu-item',
-                onClick: () => setOpen(false),
-              },
-              '关闭菜单',
             ),
           )
         : null,

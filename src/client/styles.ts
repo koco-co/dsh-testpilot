@@ -1080,5 +1080,84 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-cred-name { min-width: 0; font-size: var(--tp-fs-base); font-weight: 500; color: var(--tp-text-primary); overflow-wrap: anywhere; word-break: break-word; }
 .tp-cred-id { min-width: 0; overflow-wrap: anywhere; word-break: break-all; }
 .tp-cred-action { flex: 0 0 auto; }
+
+/* ---------- 功能测试核心交互原语（实体引用 / 标签输入 / 极简表格标题 / 抽屉分栏底栏 / 折叠节） ---------- */
+.tp-entity-ref { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.tp-entity-ref-name { color: var(--tp-text-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tp-entity-ref-id { color: var(--tp-text-tertiary); font-size: var(--tp-fs-xs); flex: 0 0 auto; }
+.tp-entity-ref-empty { color: var(--tp-text-tertiary); }
+.tp-entity-ref-link { appearance: none; border: 0; background: transparent; padding: 1px 4px; margin: -1px -4px; border-radius: var(--tp-radius-sm); font: inherit; text-align: left; cursor: pointer; transition: background .12s ease; }
+.tp-entity-ref-link:hover { background: var(--tp-fill-hover); }
+.tp-entity-ref-link:hover .tp-entity-ref-name { color: var(--tp-fill-primary); text-decoration: underline; }
+
+.tp-row-title-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
+.tp-row-title-btn { appearance: none; border: 0; background: transparent; padding: 0; margin: 0; font: inherit; font-weight: 500; color: var(--tp-text-primary); text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+.tp-row-title-btn:hover { color: var(--tp-fill-primary); }
+.tp-row-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tp-row-sub-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: var(--tp-fs-xs); color: var(--tp-text-secondary); line-height: 1.4; }
+.tp-row-sub-clamp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; min-width: 0; }
+
+.tp-tag-input { display: flex; flex-direction: column; gap: 8px; }
+.tp-tag-input-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-tag-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: var(--tp-radius-pill); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-1); color: var(--tp-text-primary); font-size: var(--tp-fs-sm); line-height: 1.35; }
+.tp-tag-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.tp-tag-chip-remove { appearance: none; border: 0; background: transparent; color: var(--tp-text-tertiary); cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; border-radius: 4px; }
+.tp-tag-chip-remove:hover { color: var(--tp-danger-text); background: color-mix(in srgb, var(--tp-danger-text) 10%, transparent); }
+.tp-tag-input-row { display: flex; align-items: center; gap: 6px; }
+.tp-tag-input-row .tp-input { flex: 1 1 auto; min-width: 0; }
+
+.tp-drawer-nav { display: inline-flex; align-items: center; gap: 4px; }
+.tp-drawer-nav-pos { font-size: var(--tp-fs-xs); color: var(--tp-text-tertiary); padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-drawer-foot-split { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; width: 100%; flex-wrap: wrap; }
+.tp-drawer-foot-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tp-drawer-meta-bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--tp-radius-md); background: var(--tp-bg-layer-1); border: .5px solid var(--tp-border-1); font-size: var(--tp-fs-sm); color: var(--tp-text-secondary); }
+.tp-drawer-text-block { margin: 0; font-size: var(--tp-fs-base); line-height: 1.65; color: var(--tp-text-primary); white-space: pre-wrap; word-break: break-word; }
+
+.tp-callout { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--tp-radius-md); font-size: var(--tp-fs-sm); line-height: 1.55; }
+.tp-callout-info { border: .5px solid color-mix(in srgb, var(--tp-fill-primary) 30%, transparent); background: color-mix(in srgb, var(--tp-fill-primary) 7%, var(--tp-bg-base)); color: var(--tp-text-primary); }
+.tp-callout-warn { border: .5px solid color-mix(in srgb, var(--tp-warning-text) 35%, transparent); background: color-mix(in srgb, var(--tp-warning-text) 10%, var(--tp-bg-base)); color: var(--tp-text-primary); }
+.tp-callout-success { border: .5px solid color-mix(in srgb, var(--tp-success-text) 35%, transparent); background: color-mix(in srgb, var(--tp-success-text) 9%, var(--tp-bg-base)); color: var(--tp-text-primary); }
+.tp-callout-danger { border: .5px solid color-mix(in srgb, var(--tp-danger-text) 35%, transparent); background: color-mix(in srgb, var(--tp-danger-text) 9%, var(--tp-bg-base)); color: var(--tp-text-primary); }
+
+/* ---------- 待澄清事项结构化选项确认体验 ---------- */
+.tp-clar-summary-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: var(--tp-radius-pill); border: .5px solid color-mix(in srgb, var(--tp-success-text) 30%, transparent); background: color-mix(in srgb, var(--tp-success-text) 10%, var(--tp-bg-base)); color: var(--tp-success-text); font-size: var(--tp-fs-xs); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-clar-opt-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--tp-radius-pill); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-1); color: var(--tp-text-secondary); font-size: var(--tp-fs-xs); white-space: nowrap; }
+.tp-clar-option-list { display: flex; flex-direction: column; gap: 8px; }
+.tp-clar-option { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 11px 13px; border-radius: var(--tp-radius-md); border: 1px solid var(--tp-border-2); background: var(--tp-bg-layer-1); color: var(--tp-text-primary); font: inherit; text-align: left; cursor: pointer; transition: border-color .14s ease, background .14s ease, box-shadow .14s ease; }
+.tp-clar-option:hover { border-color: color-mix(in srgb, var(--tp-fill-primary) 55%, var(--tp-border-2)); background: var(--tp-bg-layer-2); }
+.tp-clar-option-selected { border-color: var(--tp-fill-primary); background: color-mix(in srgb, var(--tp-fill-primary) 8%, var(--tp-bg-base)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tp-fill-primary) 25%, transparent); }
+.tp-clar-option-radio { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--tp-border-3); display: inline-flex; align-items: center; justify-content: center; background: var(--tp-bg-base); transition: border-color .14s ease; }
+.tp-clar-option-selected .tp-clar-option-radio { border-color: var(--tp-fill-primary); }
+.tp-clar-option-radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tp-fill-primary); }
+.tp-clar-option-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tp-clar-option-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tp-clar-option-label { font-size: var(--tp-fs-base); font-weight: 500; color: var(--tp-text-primary); word-break: break-word; }
+.tp-clar-option-rec { font-size: var(--tp-fs-xs); padding: 1px 6px; border-radius: var(--tp-radius-pill); background: color-mix(in srgb, var(--tp-success-text) 14%, transparent); color: var(--tp-success-text); font-weight: 500; }
+.tp-clar-option-desc { font-size: var(--tp-fs-sm); color: var(--tp-text-secondary); line-height: 1.5; word-break: break-word; }
+.tp-clar-resolved-box { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--tp-radius-lg); border: 1px solid color-mix(in srgb, var(--tp-success-text) 35%, transparent); background: color-mix(in srgb, var(--tp-success-text) 8%, var(--tp-bg-base)); }
+.tp-clar-resolved-title { font-size: var(--tp-fs-xs); font-weight: 600; color: var(--tp-success-text); }
+.tp-clar-resolved-val { font-size: var(--tp-fs-base); font-weight: 500; color: var(--tp-text-primary); white-space: pre-wrap; word-break: break-word; }
+
+.tp-option-editor { display: flex; flex-direction: column; gap: 8px; }
+.tp-option-editor-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--tp-radius-md); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-1); }
+.tp-option-editor-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tp-option-editor-top .tp-input { flex: 1 1 180px; min-width: 0; }
+
+/* ---------- 折叠手风琴与结构化步骤编辑器 ---------- */
+.tp-accordion { display: flex; flex-direction: column; gap: 8px; }
+.tp-accordion-item { border: .5px solid var(--tp-border-2); border-radius: var(--tp-radius-md); background: var(--tp-bg-base); overflow: hidden; }
+.tp-accordion-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 0; background: var(--tp-bg-layer-1); color: var(--tp-text-primary); font: inherit; font-size: var(--tp-fs-base); font-weight: 500; cursor: pointer; text-align: left; }
+.tp-accordion-head:hover { background: var(--tp-fill-hover); }
+.tp-accordion-meta { display: inline-flex; align-items: center; gap: 6px; font-size: var(--tp-fs-xs); color: var(--tp-text-secondary); font-weight: 400; }
+.tp-accordion-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; border-top: .5px solid var(--tp-border-1); }
+
+.tp-steps-editor { display: flex; flex-direction: column; gap: 8px; }
+.tp-step-edit-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 10px; border-radius: var(--tp-radius-md); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-1); }
+.tp-step-edit-seq { font-size: var(--tp-fs-xs); font-weight: 600; color: var(--tp-text-tertiary); padding-top: 7px; text-align: center; }
+.tp-step-edit-ops { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 640px) {
+  .tp-step-edit-row { grid-template-columns: minmax(0, 1fr); }
+  .tp-step-edit-ops { flex-direction: row; }
+}
 `
 

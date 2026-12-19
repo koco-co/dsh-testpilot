@@ -798,6 +798,8 @@ window.__ModuleLoader__.load({
       Skeleton,
       ErrorBanner,
       ProgressRow,
+      EntityRef,
+      TagInput,
     } = createCommonComponents({ React, h, useState, Button, navigateWorkbench })
 
     const { QueryBar } = createQueryBar({
@@ -996,6 +998,8 @@ window.__ModuleLoader__.load({
       QuickLinks,
       QuickStartGrid,
       ProgressRow,
+      EntityRef,
+      TagInput,
       CsvImportButton,
       RunTrendPanel,
       ResultDonutPanel,

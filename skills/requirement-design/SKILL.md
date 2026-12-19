@@ -85,7 +85,7 @@ entryPoints:
 
 1. **先核查再提问**：调用 `list_documents`、`list_test_points` 并通过 `node dist/cli/tp.cjs query modules`、`node dist/cli/tp.cjs query rules` 了解既有资产，必要时用 `get_source_overview` 查看源码现状；调用 `list_clarifications` 避免重复提问。
 2. **输出变更信息**：本次变更点、受影响功能模块（给出 MOD 编号或建议新建）、可能受影响的既有规则、建议核查的源码位置。
-3. **主动提问（最多 5 个）**：只问高价值问题，每个问题必须包含「为什么问 / 影响哪个模块 / 可选答案」；用 `create_clarifications` 写入待澄清事项草稿（moduleId 可选，detail 里带全三项），不要只写在聊天里。
+3. **主动提问（最多 5 个）**：只问高价值问题，调用 `create_clarifications` 写入待澄清事项草稿，**必须使用结构化字段** `background`（为什么问）、`impact`（影响哪个模块/规则）与 `options`（2–4 个候选方案，含 `label`、`description` 与可选 `recommended: true`），以便用户在界面直接点选确认；不要把全部内容混成一段纯文本，也不要只写在聊天里。
 4. **守住边界**：用户回答问题前不生成正式测试点或业务规则；需求原文没有的信息标为「假设」；不编造接口字段、错误码或页面行为。
 5. **收尾汇报**：列出变更点、受影响模块、已写入的 CLAR 编号与建议下一步（回答澄清后重新梳理）。
 

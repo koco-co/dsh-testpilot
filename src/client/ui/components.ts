@@ -427,6 +427,115 @@ export function createCommonComponents(deps: {
     )
   }
 
+  /** 实体关联引用：优先展示可读名称并附弱化编号，避免表格到处裸露原始 ID。 */
+  function EntityRef(props: {
+    id?: string | null
+    name?: string | null
+    fallback?: string
+    onClick?: () => void
+  }): JSX.Element {
+    const id = (props.id ?? '').trim()
+    const name = (props.name ?? '').trim()
+    if (!id && !name) {
+      return h('span', { className: 'tp-entity-ref-empty' }, props.fallback ?? '—')
+    }
+    const content = name
+      ? h(
+          React.Fragment,
+          null,
+          h('span', { className: 'tp-entity-ref-name' }, name),
+          id ? h('span', { className: 'tp-entity-ref-id tp-mono' }, id) : null,
+        )
+      : h('span', { className: 'tp-mono' }, id)
+    if (props.onClick) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'tp-entity-ref tp-entity-ref-link',
+          title: name && id ? `${name}（${id}）` : name || id,
+          onClick: props.onClick,
+        },
+        content,
+      )
+    }
+    return h('span', { className: 'tp-entity-ref', title: name && id ? `${name}（${id}）` : name || id }, content)
+  }
+
+  /** 芯片式标签 / 引用条目输入器：支持回车或按钮添加、单个删除，避免分隔符拼接误吞字符。 */
+  function TagInput(props: {
+    value: string[]
+    onChange: (next: string[]) => void
+    placeholder?: string
+    addLabel?: string
+    allowComma?: boolean
+    disabled?: boolean
+  }): JSX.Element {
+    const [draft, setDraft] = useState('')
+    const commit = (raw: string): void => {
+      const pieces = props.allowComma ? raw.split(/[,，]/) : [raw]
+      const additions = pieces.map((s) => s.trim()).filter((s) => s.length > 0 && !props.value.includes(s))
+      if (additions.length > 0) props.onChange([...props.value, ...additions])
+      setDraft('')
+    }
+    return h(
+      'div',
+      { className: 'tp-tag-input' },
+      props.value.length > 0
+        ? h(
+            'div',
+            { className: 'tp-tag-input-list' },
+            props.value.map((tag, idx) =>
+              h(
+                'span',
+                { key: `${tag}-${idx}`, className: 'tp-tag-chip' },
+                h('span', { className: 'tp-tag-chip-text', title: tag }, tag),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-tag-chip-remove',
+                    disabled: props.disabled,
+                    'aria-label': `移除 ${tag}`,
+                    onClick: () => props.onChange(props.value.filter((_, i) => i !== idx)),
+                  },
+                  '×',
+                ),
+              ),
+            ),
+          )
+        : null,
+      h(
+        'div',
+        { className: 'tp-tag-input-row' },
+        h('input', {
+          type: 'text',
+          className: 'tp-input',
+          value: draft,
+          disabled: props.disabled,
+          placeholder: props.placeholder ?? '输入后按回车添加',
+          onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft(event.target.value),
+          onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commit(draft)
+            }
+          },
+        }),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: props.disabled || !draft.trim(),
+            onClick: () => commit(draft),
+          },
+          props.addLabel ?? '添加',
+        ),
+      ),
+    )
+  }
+
   return {
     Empty,
     usePaged,
@@ -441,5 +550,7 @@ export function createCommonComponents(deps: {
     Skeleton,
     ErrorBanner,
     ProgressRow,
+    EntityRef,
+    TagInput,
   }
 }

@@ -782,7 +782,7 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', enum: ['open', 'closed', 'all'], description: '筛选状态，默认 open' },
+          status: { type: 'string', enum: ['open', 'resolved', 'all'], description: '筛选状态，默认 open' },
           moduleId: { type: 'string', description: '只查某功能模块（MOD-001）' },
         },
         additionalProperties: false,
@@ -790,7 +790,8 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
       output: { schema: listSchema('items'), render: (_args, value) => textView(value) },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const status = readOptionalString(args.status) ?? 'open'
+        const rawStatus = readOptionalString(args.status) ?? 'open'
+        const status = rawStatus === 'closed' ? 'resolved' : rawStatus
         const moduleId = readOptionalString(args.moduleId)
         const query = new URLSearchParams()
         if (status !== 'all') query.set('status', status)
@@ -801,11 +802,11 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
     },
     {
       name: 'create_clarifications',
-      description: '批量创建待澄清事项（草稿即 open 状态）。迭代需求梳理时必须使用：每次最多 5 条，detail 写清「为什么问 / 影响哪个模块 / 可选答案」。先 list_clarifications 查重。',
+      description: '批量创建待澄清事项（草稿即 open 状态）。迭代需求梳理时必须使用：每次最多 5 条，优先使用结构化字段 background（为什么问）、impact（影响范围）与 options（候选方案列表，可标 recommended），以便用户在界面直接点选确认。先 list_clarifications 查重。',
       parameters: {
         type: 'object',
         properties: {
-          moduleId: { type: 'string', description: '所属功能模块编号（可选）' },
+          moduleId: { type: 'string', description: '默认所属功能模块编号（可选，单条也可覆盖）' },
           clientRequestId: { type: 'string', description: '可选幂等请求标识' },
           dryRun: { type: 'boolean', description: '设为 true 时仅校验不写入' },
           items: {
@@ -814,8 +815,25 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
             items: {
               type: 'object',
               properties: {
+                moduleId: { type: 'string', description: '该条所属功能模块编号（可选，默认继承顶层 moduleId）' },
                 title: { type: 'string', description: '问题标题（一句话）' },
-                detail: { type: 'string', description: '为什么问 / 影响哪个模块 / 可选答案' },
+                background: { type: 'string', description: '为什么问 / 需求歧义背景' },
+                impact: { type: 'string', description: '影响哪些模块、规则或测试场景' },
+                options: {
+                  type: 'array',
+                  description: '2–5 个可供用户点选确认的候选方案',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      label: { type: 'string', description: '方案简短标题' },
+                      description: { type: 'string', description: '方案具体行为或取舍说明（可选）' },
+                      recommended: { type: 'boolean', description: '是否为推荐方案（可选）' },
+                    },
+                    required: ['label'],
+                    additionalProperties: false,
+                  },
+                },
+                detail: { type: 'string', description: '额外补充说明（可选）' },
               },
               required: ['title'],
               additionalProperties: false,
@@ -828,13 +846,32 @@ export function buildTools(deps: Omit<ToolDeps, 'getOrigin'> & { getOrigin: () =
       output: { schema: listSchema('items'), render: (_args, value) => summaryView(value) },
       execute: async (rawArgs) => {
         const args = asRecord(rawArgs)
-        const moduleId = readOptionalString(args.moduleId) ?? null
+        const defaultModuleId = readOptionalString(args.moduleId) ?? null
         const items = readArray(args.items, 'items').slice(0, 5).map((raw) => {
           const item = asRecord(raw)
+          const rawOptions = Array.isArray(item.options) ? item.options : []
+          const options = rawOptions
+            .map((opt) => {
+              const rec = asRecord(opt)
+              const label = readOptionalString(rec.label)
+              if (!label) return null
+              const description = readOptionalString(rec.description)
+              return {
+                label,
+                ...(description ? { description } : {}),
+                ...(rec.recommended === true ? { recommended: true } : {}),
+              }
+            })
+            .filter((opt): opt is { label: string; description?: string; recommended?: boolean } => opt !== null)
+          const background = readOptionalString(item.background)
+          const impact = readOptionalString(item.impact)
           return {
-            moduleId,
+            moduleId: readOptionalString(item.moduleId) ?? defaultModuleId,
             title: readString(item.title, 'title'),
             detail: readOptionalString(item.detail) ?? '',
+            ...(background ? { background } : {}),
+            ...(impact ? { impact } : {}),
+            ...(options.length > 0 ? { options } : {}),
           }
         })
         const clientRequestId = readOptionalString(args.clientRequestId)
