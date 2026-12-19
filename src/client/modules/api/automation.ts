@@ -24,6 +24,7 @@ export function createAutomationSection(kit: ClientKit) {
     Drawer,
     Empty,
     Field,
+    InfoTip,
   } = kit
 
   function BusinessFlowsPage(): JSX.Element {
@@ -43,8 +44,7 @@ export function createAutomationSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `业务流程（${items.length}）`),
-          h('span', { className: 'tp-hint' }, '由「测试用例」→「节点流」自动汇总，编辑请到节点流页面'),
+          h('h3', null, `业务流程（${items.length}）`, h(InfoTip, { text: '由「测试用例 → 节点流」自动汇总，编辑请前往节点流页面。' })),
         ),
         items.length === 0
           ? h(Empty, { text: '还没有业务流程', hint: '先在「测试用例」创建节点流（选择接口 + 断言），保存后会自动汇总到这里。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })
@@ -181,7 +181,7 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试夹具（${items.length}）`), h('span', { className: 'tp-hint' }, '配置可执行夹具步骤；节点流绑定夹具后先跑夹具步骤再跑节点流步骤')),
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试夹具（${items.length}）`), h(InfoTip, { text: '节点流绑定夹具后，会先执行夹具步骤再执行节点流步骤。' })),
         h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
       ),
       items.length === 0
@@ -761,7 +761,7 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, '执行计划（' + items.length + '）'), h('span', { className: 'tp-hint' }, '绑定节点流套件或 Web 套件与执行环境后按 cron 定时执行（插件存活期间生效），也可立即执行；工具栏选择的环境优先于计划绑定环境')),
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, '执行计划（' + items.length + '）'), h(InfoTip, { text: '按 cron 定时执行（插件运行期间生效）或立即执行；工具栏环境优先于计划绑定环境。' })),
         h(
           'div',
           { className: 'tp-toolbar-actions' },

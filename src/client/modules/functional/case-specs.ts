@@ -762,7 +762,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
               'div',
               { className: 'tp-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': '导入 AI 回复', onClick: (event: React.MouseEvent) => event.stopPropagation() },
               h('h3', null, '导入 AI 回复 JSON'),
-              h('p', { className: 'tp-hint' }, '在测试模式会话中让 AI 按 case-spec 技能输出 JSON 草案，然后把整个回复粘贴到下方；页面会校验并生成可编辑的规范草案。'),
+              h('p', { className: 'tp-hint' }, '粘贴测试模式按 case-spec 技能输出的 JSON 回复，校验后生成可编辑草案。'),
               h(Field, { label: 'AI 回复内容' }, h('textarea', { rows: 12, value: importText, placeholder: '粘贴包含 fields / evidence 的 JSON 对象…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportText(event.target.value) })),
               importError ? h('p', { className: 'tp-hint', style: { color: 'var(--dsw-alias-text-danger, #d64545)' } }, importError) : null,
               h(
@@ -827,7 +827,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
               'div',
               { className: 'tp-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': '批量重新生成规范差异建议', onClick: (event: React.MouseEvent) => event.stopPropagation() },
               h('h3', null, '批量重新生成规范差异建议'),
-              h('p', { className: 'tp-hint' }, '选择目标规范版本与范围，先预览影响，再生成差异建议。只处理草稿用例；人工已确认用例不覆盖，失败项可在建议列表中重试。'),
+              h('p', { className: 'tp-hint' }, '先预览影响再生成差异建议；仅处理草稿用例，不覆盖已确认用例。'),
               h(Field, { label: '目标规范版本' }, h('select', { value: regenTarget, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setRegenTarget(event.target.value); setRegenImpact(null) } }, h('option', { value: '' }, '请选择已确认版本'), confirmedItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version}）${item.title}`)))),
               h(Field, { label: '范围类型' }, h('select', { value: regenKind, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setRegenKind(event.target.value as 'module' | 'testpoint' | 'case'); setRegenIds([]); setRegenImpact(null) } }, h('option', { value: 'module' }, '按模块'), h('option', { value: 'testpoint' }, '按测试点'), h('option', { value: 'case' }, '按现有用例（输入编号）'))),
               regenKind === 'case'

@@ -649,7 +649,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('div', null, h('h3', null, '变更与回归（合并 L2 确认与批次汇总）'), h('span', { className: 'tp-hint' }, '自动过滤草稿脚本，由人工合并 L2 确认后生成跨端回归父批次并跳转报告汇总')),
+          h('h3', null, '变更与回归（合并 L2 确认与批次汇总）', h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' })),
           h(
             'div',
             { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
@@ -827,7 +827,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('div', null, h('h3', null, '回归清单（' + filtered.length + '）'), h('span', { className: 'tp-hint' }, isDefectModuleVisible() ? '按缺陷 / 失败运行 / 未覆盖点派生，只读' : '按失败运行 / 未覆盖点派生，只读', h(InfoTip, { text: isDefectModuleVisible() ? '派生规则：未关闭缺陷 · 最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' : '派生规则：最近 14 天失败运行 · 无用例模块下已确认的测试点与业务规则；只读，不写库。' }))),
+          h('h3', null, '回归清单（' + filtered.length + '）', h(InfoTip, { text: isDefectModuleVisible() ? '只读派生：聚合未关闭缺陷、近 14 天失败运行及无用例模块已确认资产。' : '只读派生：聚合近 14 天失败运行及无用例模块已确认资产。' })),
           h(
             'div',
             { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },

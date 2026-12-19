@@ -482,7 +482,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     ),
                   ),
                 ),
-            h('div', { className: 'tp-hint' }, '在请求参数或用例中使用 {{变量名}} 引用当前执行环境中的值；密钥类型仅存于 DSH 凭据，运行记录自动脱敏。'),
+            h('div', { className: 'tp-hint' }, '用 {{变量名}} 引用当前环境变量；密钥仅存 DSH 凭据并自动脱敏。'),
           ),
           scope === 'api'
             ? h(

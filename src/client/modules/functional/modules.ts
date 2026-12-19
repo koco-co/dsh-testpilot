@@ -683,7 +683,7 @@ export function createModulesSection(kit: ClientKit) {
         'div',
         { className: 'tp-analysis-muted' },
         '用例流程：草稿 → 已确认 → 评审通过；仅已确认用例可被引用。',
-        h(InfoTip, { text: '新建（草稿）→ 确认（已确认）→ 评审（评审通过 / 不通过）。只有已确认的用例才能被节点流、套件与执行计划引用；行内按钮置灰表示该步骤已完成，鼠标悬停可看原因。' }),
+        h(InfoTip, { text: '流转：草稿 → 已确认 → 评审通过/不通过；仅已确认用例可被节点流、套件与计划引用。' }),
       ),
       h(
         'div',

@@ -45,6 +45,7 @@ export function createWebModule(kit: ClientKit) {
     Kv,
     Empty,
     Field,
+    InfoTip,
     buildWebScriptAiTask,
   } = kit
 
@@ -713,8 +714,8 @@ export function createWebModule(kit: ClientKit) {
         { className: 'tp-head' },
         h(
           'div',
-          { className: 'tp-hint' },
-          '脚本以 TypeScript 保存并支持一键回放，执行截图与日志会自动归档至「测试报告」。',
+          { className: 'tp-row', style: { alignItems: 'center' } },
+          h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。' }),
         ),
         h(
           'div',

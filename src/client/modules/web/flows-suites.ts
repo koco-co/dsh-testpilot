@@ -120,10 +120,9 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '公共流程与状态'),
+          h('h3', null, '公共流程与状态', h(InfoTip, { text: '沉淀可复用的登录、准备数据与清理步骤，支持一键复制供脚本引用。' })),
           h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建公共流程'),
         ),
-        h('p', { className: 'tp-hint' }, '登记可复用的登录 / 准备数据 / 清理步骤。', h(InfoTip, { text: '用于沉淀公共流程片段并一键复制，执行时由用例脚本直接引用步骤内容。' })),
         items.length === 0
           ? h(Empty, { text: '还没有公共流程。把常用的登录/准备数据步骤沉淀到这里，避免每个脚本重复编写。' })
           : h(

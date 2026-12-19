@@ -33,6 +33,7 @@ export function createDataSection(kit: ClientKit) {
     ErrorBanner,
     Empty,
     Field,
+    InfoTip,
   } = kit
 
   function KnowledgeDataPage(): JSX.Element {
@@ -456,7 +457,7 @@ export function createDataSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '仓库配置与提交概览'), h('span', { className: 'tp-hint' }, '登记被测仓库目录并设置分析基线；留空时使用当前测试工作区路径')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '仓库配置与提交概览', h(InfoTip, { text: '登记被测 Git 仓库并设置分析基线，留空时默认使用当前工作区路径。' }))),
         h(
           'div',
           { className: 'tp-stack', style: { padding: '0 16px 14px' } },
@@ -473,10 +474,10 @@ export function createDataSection(kit: ClientKit) {
             }),
             h('span', { className: 'tp-hint' }, '例如 ~/Projects/testing/crapi-e2e；必须是 Git 仓库，保存时会校验。'),
           ),
-          h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+          h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
             h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveDir() } }, configBusy ? '保存中…' : '保存目录'),
             h('button', { className: 'tp-btn', disabled: configBusy || !sourceReady, onClick: () => { void saveBaseline() } }, configBusy ? '保存中…' : '保存当前版本'),
-            h('span', { className: 'tp-hint' }, '「保存当前版本」把当前 HEAD 记为基线，后续只分析新增提交。'),
+            h(InfoTip, { text: '将当前 HEAD 设为基线，后续仅分析新增提交。' }),
           ),
           configMsg ? h('div', { className: 'tp-success' }, configMsg) : null,
           configError ? h('div', { className: 'tp-error' }, configError) : null,

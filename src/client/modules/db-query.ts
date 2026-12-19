@@ -852,7 +852,7 @@ export function createDbQueryPage(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-field' },
-          h('label', null, 'SQL', h(InfoTip, { text: '支持 SELECT / WITH / EXPLAIN / PRAGMA 单条只读语句，最多返回 200 行；写操作会被拒绝。' })),
+          h('label', null, 'SQL', h(InfoTip, { text: '仅支持单条 SELECT / WITH / EXPLAIN / PRAGMA 只读语句，最多返回 200 行。' })),
           h(
             'div',
             { className: `tp-sql-editor-wrap${sqlError ? ' tp-input-err' : ''}` },
@@ -968,7 +968,7 @@ export function createDbQueryPage(kit: ClientKit) {
           }),
           paramError
             ? h('div', { className: 'tp-field-err' }, paramError)
-            : h('div', { className: 'tp-hint' }, '只读查询，参数用 [] 或 {{name}}。', h(InfoTip, { text: '每次执行一条只读查询；位置参数用 []，命名占位符 {{name}} 用 JSON 对象，例如 {"status":"PAID"}。' })),
+            : h('div', { className: 'tp-hint' }, '只读查询，支持 [] 或 {{name}} 参数。', h(InfoTip, { text: '位置参数传 JSON 数组 []；命名参数 {{name}} 传 JSON 对象，如 {"status":"PAID"}。' })),
         ),
       ),
       result

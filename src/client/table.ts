@@ -349,7 +349,7 @@ export function createTableFrame(
           ),
           InfoTip
             ? h(InfoTip, {
-                text: '列显示偏好已按页面与表格分别记住，可在「系统设置 → TestPilot」恢复默认列显示。',
+                text: '按页面与表格记住列显示偏好，可在「系统设置 → TestPilot」恢复默认。',
                 label: '列显示偏好说明',
               })
             : null,

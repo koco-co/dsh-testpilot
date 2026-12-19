@@ -77,7 +77,7 @@ export function createAppOverviewSection(kit: ClientKit) {
           : h(
               'table',
               { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '批次'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '在线设备'), h('th', null, '状态', h(InfoTip, { text: '接入 Appium 执行能力后，将在此回传批次状态（待执行 / 执行中 / 通过 / 失败 / 已取消）；未执行前显示 —。' })), h('th', null, '操作'))),
+              h('thead', null, h('tr', null, h('th', null, '批次'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '在线设备'), h('th', null, '状态', h(InfoTip, { text: '回传 Appium 批次状态（待执行 / 执行中 / 通过 / 失败 / 已取消），未执行显示 —。' })), h('th', null, '操作'))),
               h(
                 'tbody',
                 null,
@@ -161,7 +161,7 @@ export function createAppOverviewSection(kit: ClientKit) {
           : h(
               'table',
               { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(InfoTip, { text: '显示每个 APP 脚本最近一次运行的通过或失败状态；未执行时显示「未执行」。' })))),
+              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(InfoTip, { text: '展示最近一次运行结果，未执行时显示「未执行」。' })))),
               h('tbody', null, scriptItems.map((script) => {
                 const inSuites = suiteItems.filter((suite) => suite.appScriptIds.includes(script.id)).map((suite) => suite.id)
                 const latestRun = runItems.find((r) => r.request?.url === `app://${script.id}`) ?? null

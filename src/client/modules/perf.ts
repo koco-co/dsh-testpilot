@@ -497,7 +497,7 @@ export function createPerfModule(kit: ClientKit) {
       h(ErrorBanner, { error: error ?? list.error ?? datasets.error }),
       h(PageHead, {
         title: '压测场景',
-        subtitle: '执行引擎：内置并发 HTTP 客户端（1-50 并发，1-120 秒，仅回环/白名单地址）。可绑定压测数据集按行轮换请求。',
+        subtitle: '内置 HTTP 压测（1-50 并发、1-120 秒，仅回环/白名单地址），支持绑定数据集轮换请求。',
         actions: [
           h(Button, { key: 'd', size: 'sm', onClick: () => navigateWorkbench('perf', 'datasets') }, '压测数据集'),
           h(Button, { key: 'refresh', size: 'sm', onClick: () => { list.reload(); datasets.reload() } }, '刷新'),

@@ -56,6 +56,7 @@ export function createDocsSection(kit: ClientKit) {
     Drawer,
     Empty,
     Field,
+    InfoTip,
     Modal,
     confirmDialog,
     startTestModeAiTask,
@@ -592,7 +593,14 @@ export function createDocsSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `需求文档（${items.length}）`),
+          h(
+            'h3',
+            null,
+            `需求文档（${items.length}）`,
+            h(InfoTip, {
+              text: '保留原文与规范化章节（确认后才生成正式规则/测试点）；支持 MD/TXT/JSON/YAML/DOCX/PDF，图片与链接按附件登记。',
+            }),
+          ),
           h(
             'div',
             { className: 'tp-row' },
@@ -645,15 +653,10 @@ export function createDocsSection(kit: ClientKit) {
         sourceHint ? h('div', { className: 'tp-hint' }, sourceHint) : null,
         h(
           'div',
-          { className: 'tp-hint' },
-          '需求文档保留原文与规范化章节（可追溯原文片段）；「功能需求」是拆解后的模块资产，两者不重复。未确认的规范化结果不会生成正式业务规则或测试点。支持 Markdown/TXT/JSON/YAML/DOCX 与 PDF 文本层；图片与外部链接以来源附件方式登记。',
-        ),
-        h(
-          'div',
-          { className: 'tp-row' },
+          { className: 'tp-row', style: { alignItems: 'center' } },
           h('button', { className: 'tp-btn', onClick: () => { setDesignOpen(true); setDesignError(null) } }, '登记设计稿'),
           h('button', { className: 'tp-btn', onClick: () => setExportOpen(true) }, '设计稿导出说明'),
-          h('span', { className: 'tp-hint' }, 'Figma / 蓝湖等设计稿：登记链接并上传导出素材（PNG/PDF/JSON），可关联到需求文档。'),
+          h(InfoTip, { text: '支持登记 Figma/蓝湖链接并上传导出素材（PNG/PDF/JSON），关联至需求文档。' }),
         ),
         items.length > 0
           ? h(
@@ -750,7 +753,7 @@ export function createDocsSection(kit: ClientKit) {
               designFiles.length > 0 ? h('div', { className: 'tp-hint' }, `已选素材：${designFiles.map((file) => file.name).join('、')}`) : null,
               h('div', { className: 'tp-row' }, h('button', { type: 'button', className: 'tp-btn', onClick: () => setExportOpen(true) }, '查看导出说明')),
             ),
-            h('p', { className: 'tp-hint' }, '提示：登记链接会自动去除查询参数（避免写入访问令牌）；本工具不抓取需要登录的设计页面，AI 仅能读取上传的导出素材。'),
+            h('p', { className: 'tp-hint' }, '链接会自动去除查询参数；不抓取需登录页面，AI 仅读取上传素材。'),
           )
         : null,
       exportOpen
@@ -818,7 +821,7 @@ export function createDocsSection(kit: ClientKit) {
             h(
               'p',
               { className: 'tp-hint' },
-              '支持格式：Markdown / TXT / JSON / YAML / DOCX / PDF（提取文本层）。扫描件、加密 PDF 或字体未嵌入的 PDF 无法提取文字，会给出明确原因；图片请用「上传图片」登记，外部链接请用「登记链接」。',
+              '支持 MD/TXT/JSON/YAML/DOCX 及可提取文本的 PDF；扫描件/加密件不支持，图片与外部链接请用对应入口登记。',
             ),
             pending.openapi ? h('p', { className: 'tp-hint' }, '检测到接口定义内容：文档会整篇保存为需求文档；若需要导入接口清单，请改用「接口自动化 → 接口管理 → 导入接口」。') : null,
             pendingError ? h('p', { className: 'tp-field-err' }, pendingError) : null,

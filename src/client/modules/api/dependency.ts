@@ -793,7 +793,7 @@ export function createDependencySection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '手工映射', h(InfoTip, { text: '字段名推断不准时手工补充；手工映射视为人工确认，可随时删除。' })),
+          h('h3', null, '手工映射', h(InfoTip, { text: '自动推断不准时可手工补充，视为已确认并支持随时删除。' })),
           h(
             'div',
             { className: 'tp-row', style: { gap: 8 } },

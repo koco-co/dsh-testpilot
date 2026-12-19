@@ -564,7 +564,7 @@ export function createDbModule(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '连接列表', h(InfoTip, { text: '按测试环境管理项目的逻辑库，支持 PostgreSQL、MySQL 与 SQLite 只读访问；远程密码仅存 DSH 凭据。' })),
+          h('h3', null, '连接列表', h(InfoTip, { text: '支持 PostgreSQL / MySQL / SQLite 只读访问，远程密码仅存 DSH 凭据。' })),
           h('span', { className: 'tp-hint' }, `${items.length} 个连接`),
         ),
         list.loading
