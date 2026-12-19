@@ -860,10 +860,20 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-summary-warn { border-color: color-mix(in srgb, var(--dsw-alias-state-warning-primary,var(--tp-warning-text)) 30%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warning-primary,var(--tp-warning-text)) 4%, var(--tp-bg-layer-2)); }
 .tp-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .tp-summary-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.tp-summary-title { font-size: var(--tp-fs-base); font-weight: 600; color: var(--tp-text-primary); }
+.tp-summary-title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--tp-fs-base); font-weight: 600; color: var(--tp-text-primary); }
 .tp-summary-sub { font-size: var(--tp-fs-sm); color: var(--tp-text-secondary); overflow-wrap: anywhere; }
 .tp-summary-metrics { display: flex; flex-wrap: wrap; gap: 8px; }
-.tp-summary-metric { flex: 1 1 110px; min-width: 96px; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: var(--tp-radius-lg); background: var(--tp-bg-layer-1); }
+.tp-summary-metric { flex: 1 1 110px; min-width: 96px; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border: .5px solid transparent; border-radius: var(--tp-radius-lg); background: var(--tp-bg-layer-1); text-align: left; }
+button.tp-summary-metric { font: inherit; color: inherit; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+button.tp-summary-metric:hover:not(:disabled) { border-color: var(--tp-border-2); background: var(--tp-bg-hover); }
+button.tp-summary-metric:focus-visible { outline: 2px solid var(--tp-fill-primary); outline-offset: 1px; }
+button.tp-summary-metric:disabled { cursor: default; opacity: .72; }
+.tp-summary-metric-active { border-color: var(--tp-fill-primary) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tp-fill-primary) 28%, transparent); }
+.tp-summary-metric-value-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+.tp-summary-metric-badge { font-size: var(--tp-fs-xs); color: var(--tp-text-tertiary); font-weight: 500; }
+.tp-filter-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; border: .5px solid color-mix(in srgb, var(--tp-fill-primary) 35%, transparent); background: color-mix(in srgb, var(--tp-fill-primary) 10%, var(--tp-bg-layer-1)); color: var(--tp-fill-primary); font-size: var(--tp-fs-sm); white-space: nowrap; }
+.tp-filter-chip-close { border: 0; background: transparent; color: inherit; padding: 0 2px; font-size: 13px; line-height: 1; cursor: pointer; border-radius: 4px; }
+.tp-filter-chip-close:hover { background: color-mix(in srgb, var(--tp-fill-primary) 16%, transparent); }
 .tp-summary-metrics-compact .tp-summary-metric { flex: 0 1 auto; min-width: 64px; padding: 5px 8px; }
 .tp-summary-metric-value { font-size: var(--tp-fs-lg); font-weight: 600; line-height: 1.15; color: var(--tp-text-primary); font-variant-numeric: tabular-nums; }
 .tp-summary-metric-label { font-size: var(--tp-fs-sm); color: var(--tp-text-secondary); }

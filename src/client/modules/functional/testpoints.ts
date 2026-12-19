@@ -5,7 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { CATEGORY_LABEL } from '../../workbench-config.js'
 import type { TpItem } from './types.js'
-import { createGenerationBanner } from '../../summary.js'
+import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createTestpointsSection(kit: ClientKit) {
@@ -14,6 +14,7 @@ export function createTestpointsSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    usePageAction,
     Badge,
     Select,
     ErrorBanner,
@@ -31,6 +32,13 @@ export function createTestpointsSection(kit: ClientKit) {
     const docs = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/docs'), [])
     const [picked, setPicked] = useState<Record<string, boolean>>({})
     const [draftOnly, setDraftOnly] = useState(false)
+    const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
+    usePageAction<GenerationFilterState>(GENERATION_META.point.action, (payload) => {
+      if (payload && Array.isArray(payload.ids)) {
+        setDraftOnly(false)
+        setGenFilter(payload)
+      }
+    })
     const bulkUpdate = async (status: 'confirmed' | 'deprecated'): Promise<void> => {
       const ids = Object.keys(picked).filter((id) => picked[id])
       if (ids.length === 0) return
@@ -123,7 +131,14 @@ export function createTestpointsSection(kit: ClientKit) {
     }
 
     const allItems = list.data?.items ?? []
-    const items = draftOnly ? allItems.filter((item) => item.status === 'draft') : allItems
+    const genIdSet = genFilter ? new Set(genFilter.ids) : null
+    const items = allItems.filter((item) => {
+      if (genIdSet && !genIdSet.has(item.id)) return false
+      if (genFilter?.mode === 'pending' && item.status !== 'draft') return false
+      if (genFilter?.mode === 'confirmed' && item.status === 'draft') return false
+      if (!genFilter && draftOnly && item.status !== 'draft') return false
+      return true
+    })
     const pagedItems = usePaged(items)
     return h(
       'div',
@@ -131,6 +146,11 @@ export function createTestpointsSection(kit: ClientKit) {
       h(ErrorBanner, { error: list.error ?? error }),
       h(GenerationBanner, {
         kind: 'point',
+        activeFilter: genFilter,
+        onFilter: (next) => {
+          setGenFilter(next)
+          if (next) setDraftOnly(false)
+        },
         onShowDrafts: () => setDraftOnly(true),
         onConfirmed: () => {
           setPicked({})
@@ -143,10 +163,18 @@ export function createTestpointsSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `测试点（${items.length}${draftOnly ? `/${allItems.length}` : ''}）`),
+          h('h3', null, `测试点（${items.length}${draftOnly || genFilter ? `/${allItems.length}` : ''}）`),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 6 } },
+            { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+            genFilter
+              ? h(
+                  'span',
+                  { className: 'tp-filter-chip' },
+                  `仅看本轮${genFilter.mode === 'pending' ? '待确认' : genFilter.mode === 'confirmed' ? '已确认' : ''}（${items.length} 条）`,
+                  h('button', { type: 'button', className: 'tp-filter-chip-close', 'aria-label': '清除本轮筛选', onClick: () => setGenFilter(null) }, '×'),
+                )
+              : null,
             h(
               'label',
               { className: 'tp-check-inline' },

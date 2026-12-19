@@ -497,7 +497,7 @@ export function createInterfacesSection(kit: ClientKit) {
       importSummary
         ? h(summary.SummaryCard, {
             title: importSummary.imported > 0 ? '导入完成' : importSummary.enriched > 0 ? '导入完成（以补全为主）' : '导入完成，没有新增接口',
-            subtitle: `${importSummary.title || '未命名文档'}${importSummary.version ? ` ${importSummary.version}` : ''}${importSummary.fileName ? ` · ${importSummary.fileName}` : ''} · ${nowText(importSummary.createdAt)}`,
+            tooltip: `${importSummary.title || '未命名文档'}${importSummary.version ? ` ${importSummary.version}` : ''}${importSummary.fileName ? ` · ${importSummary.fileName}` : ''} · ${nowText(importSummary.createdAt)}`,
             tone: importSummary.imported > 0 ? 'good' : importSummary.enriched > 0 ? 'good' : 'warn',
             metrics: [
               { label: '新增接口', value: importSummary.imported, tone: importSummary.imported > 0 ? 'good' : 'muted' },

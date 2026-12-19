@@ -4,7 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { CaseItem, FunctionModuleItem, BusinessRuleItem, ClarificationItem, TpItem } from './types.js'
-import { createGenerationBanner } from '../../summary.js'
+import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createQualitySection(kit: ClientKit) {
@@ -13,6 +13,7 @@ export function createQualitySection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    usePageAction,
     requestPageAction,
     startTestModeAiTask,
     Badge,
@@ -37,6 +38,14 @@ export function createQualitySection(kit: ClientKit) {
     const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [query, setQuery] = useState('')
     const [status, setStatus] = useState('')
+    const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
+    usePageAction<GenerationFilterState>(GENERATION_META.clarification.action, (payload) => {
+      if (payload && Array.isArray(payload.ids)) {
+        setQuery('')
+        setStatus('')
+        setGenFilter(payload)
+      }
+    })
     const [open, setOpen] = useState(false)
     const [title, setTitle] = useState('')
     const [moduleId, setModuleId] = useState('')
@@ -47,11 +56,15 @@ export function createQualitySection(kit: ClientKit) {
     const moduleItems = modules.data?.items ?? []
     const counts = list.data?.counts ?? { total: 0, open: 0 }
     const keyword = query.trim().toLowerCase()
-    const filtered = items.filter(
-      (item) =>
-        (!status || item.status === status) &&
-        (!keyword || item.title.toLowerCase().includes(keyword) || item.id.toLowerCase().includes(keyword)),
-    )
+    const genIdSet = genFilter ? new Set(genFilter.ids) : null
+    const filtered = items.filter((item) => {
+      if (genIdSet && !genIdSet.has(item.id)) return false
+      if (genFilter?.mode === 'pending' && item.status !== 'open') return false
+      if (genFilter?.mode === 'confirmed' && item.status === 'open') return false
+      if (!genFilter && status && item.status !== status) return false
+      if (keyword && !item.title.toLowerCase().includes(keyword) && !item.id.toLowerCase().includes(keyword)) return false
+      return true
+    })
     const pagedClarifications = usePaged(filtered)
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
@@ -94,6 +107,14 @@ export function createQualitySection(kit: ClientKit) {
       h(ErrorBanner, { error: list.error ?? error }),
       h(GenerationBanner, {
         kind: 'clarification',
+        activeFilter: genFilter,
+        onFilter: (next) => {
+          setGenFilter(next)
+          if (next) {
+            setQuery('')
+            setStatus('')
+          }
+        },
         onShowDrafts: () => setStatus('open'),
         onConfirmed: () => list.reload(),
       }),
@@ -109,11 +130,19 @@ export function createQualitySection(kit: ClientKit) {
         { className: 'tp-toolbar tp-toolbar-spread' },
         h('div', { className: 'tp-toolbar-info' },
           h('input', { className: 'tp-input tp-filter-search', value: query, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value), placeholder: '搜索事项编号或标题', 'aria-label': '搜索待澄清事项' }),
-          h(Select, { className: 'tp-select', value: status, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value) },
+          h(Select, { className: 'tp-select', value: status, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setGenFilter(null); setStatus(e.target.value) } },
             h('option', { value: '' }, '全部状态'),
             h('option', { value: 'open' }, '待澄清'),
             h('option', { value: 'resolved' }, '已澄清'),
           ),
+          genFilter
+            ? h(
+                'span',
+                { className: 'tp-filter-chip' },
+                `仅看本轮${genFilter.mode === 'pending' ? '待确认' : genFilter.mode === 'confirmed' ? '已确认' : ''}（${filtered.length} 条）`,
+                h('button', { type: 'button', className: 'tp-filter-chip-close', 'aria-label': '清除本轮筛选', onClick: () => setGenFilter(null) }, '×'),
+              )
+            : null,
         ),
         h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setOpen(true) }, '新建待澄清'),
       ),

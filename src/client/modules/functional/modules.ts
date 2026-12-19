@@ -4,7 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { STATUS_LABEL } from '../../workbench-config.js'
-import { createGenerationBanner } from '../../summary.js'
+import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
 import type { CaseItem, FunctionModuleItem, BusinessRuleItem } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
@@ -15,6 +15,7 @@ export function createModulesSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    usePageAction,
     nowText,
     Badge,
     Button,
@@ -218,6 +219,14 @@ export function createModulesSection(kit: ClientKit) {
     const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [moduleFilter, setModuleFilter] = useState('')
     const [draftOnly, setDraftOnly] = useState(false)
+    const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
+    usePageAction<GenerationFilterState>(GENERATION_META.rule.action, (payload) => {
+      if (payload && Array.isArray(payload.ids)) {
+        setModuleFilter('')
+        setDraftOnly(false)
+        setGenFilter(payload)
+      }
+    })
     const [formOpen, setFormOpen] = useState(false)
     const [moduleId, setModuleId] = useState('')
     const [title, setTitle] = useState('')
@@ -231,7 +240,15 @@ export function createModulesSection(kit: ClientKit) {
       if (!id) return '未归类'
       return modules.find((item) => item.id === id)?.name ?? id
     }
-    const filtered = items.filter((item) => (!moduleFilter || item.moduleId === moduleFilter) && (!draftOnly || item.status === 'draft'))
+    const genIdSet = genFilter ? new Set(genFilter.ids) : null
+    const filtered = items.filter((item) => {
+      if (genIdSet && !genIdSet.has(item.id)) return false
+      if (genFilter?.mode === 'pending' && item.status !== 'draft') return false
+      if (genFilter?.mode === 'confirmed' && item.status === 'draft') return false
+      if (moduleFilter && item.moduleId !== moduleFilter) return false
+      if (!genFilter && draftOnly && item.status !== 'draft') return false
+      return true
+    })
     const pagedRules = usePaged(filtered)
     const confirmedCount = items.filter((item) => item.status === 'confirmed').length
     const coveredModules = new Set(items.map((item) => item.moduleId).filter((id): id is string => Boolean(id))).size
@@ -311,6 +328,14 @@ export function createModulesSection(kit: ClientKit) {
       h(ErrorBanner, { error: list.error ?? modulesQuery.error ?? error }),
       h(GenerationBanner, {
         kind: 'rule',
+        activeFilter: genFilter,
+        onFilter: (next) => {
+          setGenFilter(next)
+          if (next) {
+            setModuleFilter('')
+            setDraftOnly(false)
+          }
+        },
         onShowDrafts: () => {
           setModuleFilter('')
           setDraftOnly(true)
@@ -335,6 +360,14 @@ export function createModulesSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row', style: { alignItems: 'center' } },
+            genFilter
+              ? h(
+                  'span',
+                  { className: 'tp-filter-chip' },
+                  `仅看本轮${genFilter.mode === 'pending' ? '待确认' : genFilter.mode === 'confirmed' ? '已确认' : ''}（${filtered.length} 条）`,
+                  h('button', { type: 'button', className: 'tp-filter-chip-close', 'aria-label': '清除本轮筛选', onClick: () => setGenFilter(null) }, '×'),
+                )
+              : null,
             h(
               Select,
               { className: 'tp-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按功能模块筛选' },
