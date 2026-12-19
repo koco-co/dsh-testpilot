@@ -441,92 +441,106 @@ export function createDefectModule(kit: DefectModuleKit) {
       }
     }
 
-    /** 缺陷看板：完整覆盖全部 8 种缺陷状态（4 核心流转列 + 4 终态/草稿列自动两行网格排布），卡片可直接流转状态与打开详情。 */
-    const renderBoard = (): JSX.Element => {
-      const statusOrder: DefectStatus[] = ['draft', 'open', 'in_progress', 'resolved', 'closed', 'rejected', 'duplicate', 'cannot_reproduce']
+    /** 缺陷看板：按「核心流转状态（4 列）」+「草稿与归档终态（4 列）」分组展示全部 8 种缺陷状态，卡片可直接流转状态与打开详情。 */
+    const renderBoardColumn = (status: DefectStatus): JSX.Element => {
+      const columnItems = filtered.filter((item) => item.status === status)
       return h(
         'div',
-        { className: 'tp-kanban' },
-        statusOrder.map((status) => {
-          const columnItems = filtered.filter((item) => item.status === status)
-          return h(
-            'div',
-            { key: status, className: 'tp-kanban-col', 'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status] },
-            h(
-              'div',
-              { className: 'tp-kanban-col-head' },
-              h('span', { className: 'tp-kanban-col-title' }, DEFECT_STATUS_LABEL[status]),
-              h('span', { className: 'tp-kanban-count', title: '当前列缺陷数' }, columnItems.length),
-            ),
-            h(
-              'div',
-              { className: 'tp-kanban-cards' },
-              columnItems.length === 0
-                ? h('div', { className: 'tp-kanban-empty' }, '暂无缺陷')
-                : columnItems.map((item) =>
-                    h(
-                      'div',
-                      { key: item.id, className: 'tp-kanban-card', onClick: () => setSelectedId(item.id) },
-                      h(
-                        'div',
-                        { className: 'tp-kanban-card-head' },
-                        h('span', { className: 'tp-kanban-card-id' }, item.id),
-                        h(DefectSeverityBadge, { severity: item.severity }),
-                      ),
-                      h(
-                        'div',
-                        {
-                          className: 'tp-kanban-title',
-                          role: 'button',
-                          tabIndex: 0,
-                          title: item.title,
-                          onClick: () => setSelectedId(item.id),
-                          onKeyDown: (event: React.KeyboardEvent) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault()
-                              setSelectedId(item.id)
-                            }
-                          },
-                        },
-                        item.title,
-                      ),
-                      h(
-                        'div',
-                        { className: 'tp-kanban-meta', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-                        h('span', null, item.assignee ? '指派 ' + item.assignee : '未指派'),
-                        item.runId
-                          ? h('button', { className: 'tp-link', title: '查看运行 ' + item.runId, onClick: () => setOpenRunId(item.runId as string) }, item.runId)
-                          : null,
-                        h('span', null, nowText(item.updatedAt)),
-                      ),
-                      h(
-                        'div',
-                        { className: 'tp-kanban-actions', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-                        h(RowActions, {
-                          direct: DEFECT_ACTIONS[item.status].slice(0, 1).map((action) => ({
-                            key: action.next,
-                            label: action.label,
-                            disabled: busy,
-                            onClick: () => void patchStatus(item.id, action.next),
-                          })),
-                          overflow: [
-                            { key: 'detail', label: '查看详情', onClick: () => setSelectedId(item.id) },
-                            { key: 'edit', label: '编辑', onClick: () => openEdit(item) },
-                            ...(DEFECT_ACTIONS[item.status].slice(1).map((action) => ({
-                              key: action.next,
-                              label: action.label,
-                              disabled: busy,
-                              onClick: () => void patchStatus(item.id, action.next),
-                            }))),
-                            { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => void removeDefect(item) },
-                          ],
-                        }),
-                      ),
-                    ),
+        { key: status, className: 'tp-kanban-col', 'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status] },
+        h(
+          'div',
+          { className: 'tp-kanban-col-head' },
+          h('span', { className: 'tp-kanban-col-title' }, DEFECT_STATUS_LABEL[status]),
+          h('span', { className: 'tp-kanban-count', title: '当前列缺陷数' }, columnItems.length),
+        ),
+        h(
+          'div',
+          { className: 'tp-kanban-cards' },
+          columnItems.length === 0
+            ? h('div', { className: 'tp-kanban-empty' }, '暂无缺陷')
+            : columnItems.map((item) =>
+                h(
+                  'div',
+                  { key: item.id, className: 'tp-kanban-card', onClick: () => setSelectedId(item.id) },
+                  h(
+                    'div',
+                    { className: 'tp-kanban-card-head' },
+                    h('span', { className: 'tp-kanban-card-id' }, item.id),
+                    h(DefectSeverityBadge, { severity: item.severity }),
                   ),
-            ),
-          )
-        }),
+                  h(
+                    'div',
+                    {
+                      className: 'tp-kanban-title',
+                      role: 'button',
+                      tabIndex: 0,
+                      title: item.title,
+                      onClick: () => setSelectedId(item.id),
+                      onKeyDown: (event: React.KeyboardEvent) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setSelectedId(item.id)
+                        }
+                      },
+                    },
+                    item.title,
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-kanban-meta', onClick: (event: React.MouseEvent) => event.stopPropagation() },
+                    h('span', null, item.assignee ? '指派 ' + item.assignee : '未指派'),
+                    item.runId
+                      ? h('button', { className: 'tp-link', title: '查看运行 ' + item.runId, onClick: () => setOpenRunId(item.runId as string) }, item.runId)
+                      : null,
+                    h('span', null, nowText(item.updatedAt)),
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-kanban-actions', onClick: (event: React.MouseEvent) => event.stopPropagation() },
+                    h(RowActions, {
+                      direct: DEFECT_ACTIONS[item.status].slice(0, 1).map((action) => ({
+                        key: action.next,
+                        label: action.label,
+                        disabled: busy,
+                        onClick: () => void patchStatus(item.id, action.next),
+                      })),
+                      overflow: [
+                        { key: 'detail', label: '查看详情', onClick: () => setSelectedId(item.id) },
+                        { key: 'edit', label: '编辑', onClick: () => openEdit(item) },
+                        ...(DEFECT_ACTIONS[item.status].slice(1).map((action) => ({
+                          key: action.next,
+                          label: action.label,
+                          disabled: busy,
+                          onClick: () => void patchStatus(item.id, action.next),
+                        }))),
+                        { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => void removeDefect(item) },
+                      ],
+                    }),
+                  ),
+                ),
+              ),
+        ),
+      )
+    }
+
+    const renderBoard = (): JSX.Element => {
+      const coreStatuses: DefectStatus[] = ['open', 'in_progress', 'resolved', 'closed']
+      const extraStatuses: DefectStatus[] = ['draft', 'rejected', 'duplicate', 'cannot_reproduce']
+      return h(
+        'div',
+        null,
+        h(
+          'div',
+          { className: 'tp-kanban-group' },
+          h('div', { className: 'tp-kanban-group-title' }, '核心流转状态'),
+          h('div', { className: 'tp-kanban' }, coreStatuses.map(renderBoardColumn)),
+        ),
+        h(
+          'div',
+          { className: 'tp-kanban-group' },
+          h('div', { className: 'tp-kanban-group-title' }, '草稿与归档终态'),
+          h('div', { className: 'tp-kanban' }, extraStatuses.map(renderBoardColumn)),
+        ),
       )
     }
 

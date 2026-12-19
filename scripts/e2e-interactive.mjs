@@ -152,6 +152,7 @@ const created = {
   tpBId: '',
   caseRefId: '',
   caseCreatedId: '',
+  defectIds: [],
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -243,7 +244,7 @@ try {
   else if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
 
   // 幂等清理可能残留的同名 E2E 资产（如上次进程被中断），避免 409/422 重名阻塞
-  for (const ep of ['/tp/api/cases', '/tp/api/testpoints', '/tp/api/clarifications', '/tp/api/function-modules', '/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {
+  for (const ep of ['/tp/api/defects', '/tp/api/cases', '/tp/api/testpoints', '/tp/api/clarifications', '/tp/api/function-modules', '/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {
     const list = await api(`${ep}?limit=200`).catch(() => null)
     for (const item of list?.items || []) {
       const label = typeof item?.name === 'string' ? item.name : typeof item?.title === 'string' ? item.title : ''
@@ -774,10 +775,110 @@ try {
   await caseDetailDrawer.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 11: 测试用例结构化新建 Drawer（模块联动测试点 + 双列步骤/标签/数据）保存与详情回显通过')
 
+  // ── 用例 12：缺陷管理批量状态流转（BatchBar）+ 8 列看板视图切换 ─────────
+  const d1 = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'E2E_缺陷_批量流转A', severity: 'critical', status: 'open', description: 'E2E 批量流转验证 A' }),
+  })
+  const d2 = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'E2E_缺陷_批量流转B', severity: 'normal', status: 'open', description: 'E2E 批量流转验证 B' }),
+  })
+  const d3 = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'E2E_缺陷_草稿C', severity: 'minor', status: 'draft', description: 'E2E 草稿列验证 C' }),
+  })
+  for (const d of [d1, d2, d3]) {
+    const id = d?.item?.id || ''
+    assert(Boolean(id), `创建 E2E 缺陷失败：${JSON.stringify(d).slice(0, 200)}`)
+    created.defectIds.push(id)
+  }
+
+  await clickTopModule('缺陷管理')
+  await clickSubmenu('缺陷列表')
+  const defectSearch = page.locator('input[placeholder*="搜索缺陷编号或标题"]').first()
+  await defectSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await defectSearch.fill('E2E_缺陷_')
+
+  const rowA = page.locator('tr', { hasText: 'E2E_缺陷_批量流转A' }).first()
+  const rowB = page.locator('tr', { hasText: 'E2E_缺陷_批量流转B' }).first()
+  await rowA.waitFor({ state: 'visible', timeout: 10000 })
+  await rowB.waitFor({ state: 'visible', timeout: 10000 })
+
+  // 勾选两条待处理缺陷，通过 BatchBar 批量流转：待处理 → 处理中 → 已解决
+  await rowA.locator('input[type="checkbox"]').check()
+  await rowB.locator('input[type="checkbox"]').check()
+  const defectBatchBar = page.locator('.tp-batch-bar')
+  await defectBatchBar.waitFor({ state: 'visible', timeout: 5000 })
+  await defectBatchBar.locator('button', { hasText: '标记处理中' }).click()
+  await rowA.locator('text=处理中').first().waitFor({ state: 'visible', timeout: 10000 })
+  await rowB.locator('text=处理中').first().waitFor({ state: 'visible', timeout: 10000 })
+
+  await rowA.locator('input[type="checkbox"]').check()
+  await rowB.locator('input[type="checkbox"]').check()
+  await defectBatchBar.waitFor({ state: 'visible', timeout: 5000 })
+  await defectBatchBar.locator('button', { hasText: '标记已解决' }).click()
+  await rowA.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
+  await rowB.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
+
+  // 切换至 8 列看板视图，验证全部 8 个状态列渲染且卡片落在对应列
+  await page.locator('button', { hasText: '看板视图' }).first().click()
+  for (const colLabel of ['待处理', '处理中', '已解决', '已关闭', '草稿', '已拒绝', '重复', '无法复现']) {
+    await page.locator(`[aria-label="缺陷看板列 ${colLabel}"]`).waitFor({ state: 'visible', timeout: 5000 })
+  }
+  await page.locator('[aria-label="缺陷看板列 草稿"]', { hasText: 'E2E_缺陷_草稿C' }).waitFor({ state: 'visible', timeout: 5000 })
+  await page.locator('[aria-label="缺陷看板列 已解决"]', { hasText: 'E2E_缺陷_批量流转A' }).waitFor({ state: 'visible', timeout: 5000 })
+  await page.locator('[aria-label="缺陷看板列 已解决"]', { hasText: 'E2E_缺陷_批量流转B' }).waitFor({ state: 'visible', timeout: 5000 })
+  await page.locator('button', { hasText: '列表视图' }).first().click()
+  console.log('✓ E2E 12: 缺陷管理 BatchBar 批量流转与 8 列看板视图切换通过')
+
+  // ── 用例 13：压测基线设置 → 对比基线抽屉 → 清除基线回退空态 ─────────────
+  await clickTopModule('性能测试')
+  await clickSubmenu('压测记录')
+  const perfRecordSearch = page.locator('input[placeholder*="搜索运行编号"]').first()
+  await perfRecordSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await perfRecordSearch.fill('/e2e/user')
+
+  const perfRecRow = page.locator('tbody tr', { hasText: '/e2e/user' }).first()
+  await perfRecRow.waitFor({ state: 'visible', timeout: 10000 })
+  // 设为基线（RowActions 更多菜单 → 确认弹窗）
+  await perfRecRow.locator('.tp-row-actions-more-btn').click()
+  await page.locator('[role="menuitem"]', { hasText: '设为基线' }).click()
+  const baseModal = page.locator('.tp-modal')
+  await baseModal.waitFor({ state: 'visible', timeout: 5000 })
+  await baseModal.locator('button', { hasText: '设为基线' }).click()
+  await baseModal.waitFor({ state: 'hidden', timeout: 10000 })
+
+  // 点击「对比基线」并验证 P95/TPS/错误率 对比表渲染
+  await perfRecRow.locator('button', { hasText: '对比基线' }).first().click()
+  const compareDrawer = page.locator('.tp-drawer')
+  await compareDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await compareDrawer.locator('td', { hasText: 'P95 延迟' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await compareDrawer.locator('td', { hasText: 'TPS' }).first().waitFor({ state: 'visible', timeout: 5000 })
+  await compareDrawer.locator('td', { hasText: '错误率' }).first().waitFor({ state: 'visible', timeout: 5000 })
+
+  // 点击底栏「清除当前基线」确认清除
+  await compareDrawer.locator('.tp-drawer-foot button', { hasText: '清除当前基线' }).click()
+  const clearModal = page.locator('.tp-modal')
+  await clearModal.waitFor({ state: 'visible', timeout: 5000 })
+  await clearModal.locator('button', { hasText: '清除基线' }).click()
+  await clearModal.waitFor({ state: 'hidden', timeout: 10000 })
+  await compareDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+
+  // 再次打开「对比基线」，验证回退至「尚未设置基线」空态
+  await perfRecRow.locator('button', { hasText: '对比基线' }).first().click()
+  const compareDrawer2 = page.locator('.tp-drawer')
+  await compareDrawer2.waitFor({ state: 'visible', timeout: 10000 })
+  await compareDrawer2.locator('text=尚未设置基线').first().waitFor({ state: 'visible', timeout: 10000 })
+  await compareDrawer2.locator('button[aria-label="关闭"]').first().click()
+  console.log('✓ E2E 13: 压测记录设为基线、基线对比抽屉与清除基线闭环通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (11/11, 0 console errors)')
+  console.log('ALL E2E PASSED (13/13, 0 console errors)')
 } finally {
-  // 清理测试数据（按外键引用反序清理：用例 → 测试点 → 待澄清 → 功能模块）
+  // 清理测试数据（按外键引用反序清理：缺陷 → 用例 → 测试点 → 待澄清 → 功能模块）
+  for (const did of created.defectIds) await api(`/tp/api/defects/${did}`, { method: 'DELETE' }).catch(() => {})
+  if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
   if (created.caseRefId) await api(`/tp/api/cases/${created.caseRefId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpAId) await api(`/tp/api/testpoints/${created.tpAId}`, { method: 'DELETE' }).catch(() => {})

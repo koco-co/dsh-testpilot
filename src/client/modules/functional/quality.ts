@@ -1336,27 +1336,42 @@ export function createQualitySection(kit: ClientKit) {
             ),
           ),
         ),
-        h(
-          'table',
-          { className: 'tp-table' },
-          h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试点'), h('th', null, '已覆盖测试点'), h('th', null, '测试点覆盖率'), h('th', null, '用例数'))),
-          h(
-            'tbody',
-            null,
-            (data.data?.modules ?? []).map((mod) =>
+        (data.data?.modules ?? []).length === 0
+          ? h(Empty, {
+              text: '暂无功能模块覆盖明细',
+              hint: '先在「功能需求」中维护功能模块，或点击右上角「AI 补全缺口」生成业务规则、测试点与用例草稿。',
+            })
+          : h(
+              TableFrame,
+              {
+                tableId: 'trace-req-coverage',
+                className: 'tp-table',
+                columns: [
+                  { label: '功能模块', width: '28%' },
+                  { label: '业务规则', width: '12%', compact: true, align: 'center' },
+                  { label: '测试点', width: '12%', compact: true, align: 'center' },
+                  { label: '已覆盖', width: '12%', compact: true, align: 'center' },
+                  { label: '覆盖率', width: '14%', compact: true, align: 'center' },
+                  { label: '用例数', width: '22%', align: 'right' },
+                ],
+              },
               h(
-                'tr',
-                { key: mod.moduleId },
-                h('td', null, `${mod.moduleId} ${mod.name}`),
-                h('td', null, mod.rules),
-                h('td', null, mod.testPoints),
-                h('td', null, mod.coveredTestPoints),
-                h('td', null, percent(mod.coveredTestPoints, mod.testPoints)),
-                h('td', null, `${mod.cases}（已就绪 ${mod.confirmedCases}）`),
+                'tbody',
+                null,
+                (data.data?.modules ?? []).map((mod) =>
+                  h(
+                    'tr',
+                    { key: mod.moduleId },
+                    h('td', null, h(EntityRef, { id: mod.moduleId, name: mod.name })),
+                    h('td', { style: { textAlign: 'center' } }, mod.rules),
+                    h('td', { style: { textAlign: 'center' } }, mod.testPoints),
+                    h('td', { style: { textAlign: 'center' } }, mod.coveredTestPoints),
+                    h('td', { style: { textAlign: 'center' } }, percent(mod.coveredTestPoints, mod.testPoints)),
+                    h('td', { style: { textAlign: 'right' } }, `${mod.cases}（已就绪 ${mod.confirmedCases}）`),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
       ),
     )
   }

@@ -76,8 +76,8 @@ export const CSS_TEXT = `
   --tp-space-8: 32px;
 }
 .tp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.tp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.tp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .tp-card { border-radius: var(--tp-radius-lg); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-2); padding: 14px 16px; min-width: 0; position: relative; overflow: hidden; }
 .tp-card h3 { margin: 0 0 6px; font-size: var(--tp-fs-base); font-weight: 500; color: var(--tp-text-secondary); margin-bottom: 6px; }
 .tp-num { line-height: 1.1; font-size: var(--tp-fs-lg); font-weight: 500; color: var(--tp-text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
@@ -189,7 +189,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-analysis-block h5 { margin: 0; font-size: var(--tp-fs-xs); font-weight: 600; color: var(--tp-text-secondary); }
 .tp-analysis-text { margin: 0; font-size: var(--tp-fs-sm); line-height: 1.7; color: var(--tp-text-secondary); white-space: pre-wrap; word-break: break-word; }
 .tp-analysis-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: var(--tp-fs-sm); line-height: 1.6; color: var(--tp-text-secondary); }
-.tp-analysis-muted { font-size: var(--tp-fs-sm); color: var(--tp-text-tertiary); line-height: 1.7; }
+.tp-analysis-muted { font-size: var(--tp-fs-sm); color: var(--tp-text-tertiary); line-height: 1.7; padding: 12px 16px 16px; }
 .tp-analysis-foot { font-size: var(--tp-fs-xs); color: var(--tp-text-tertiary); border-top: 1px dashed var(--tp-text-secondary); padding-top: 8px; }
 .tp-defect-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tp-defect-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--tp-fs-sm); font-weight: 600; color: var(--tp-danger-text); }
@@ -586,7 +586,10 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-page-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
 .tp-page-actions .tp-seg { flex: 0 0 auto; }
 .tp-followup-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.tp-kanban { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; padding: 14px 16px; }
+.tp-kanban-group { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 4px; }
+.tp-kanban-group:last-child { padding-bottom: 16px; }
+.tp-kanban-group-title { font-size: var(--tp-fs-xs); font-weight: 600; color: var(--tp-text-tertiary); letter-spacing: 0.02em; }
+.tp-kanban { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
 .tp-kanban-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--tp-bg-layer-1); border: 0.5px solid var(--tp-border-1); border-radius: var(--tp-radius-lg); padding: 10px; }
 .tp-kanban-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 6px; border-bottom: 0.5px solid var(--tp-border-1); }
 .tp-kanban-col-title { display: flex; align-items: center; gap: 6px; font-size: var(--tp-fs-base); font-weight: 500; color: var(--tp-text-primary); }
@@ -738,7 +741,8 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-content[data-tp-w="md"] .tp-deps-catalog { position: static; }
 .tp-content[data-tp-w="md"] .tp-qs-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
 .tp-content[data-tp-w="md"] .tp-qs-steps-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
-.tp-content[data-tp-w="md"] .tp-kpis-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tp-content[data-tp-w="md"] .tp-grid:has(> .tp-card > .tp-num) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tp-content[data-tp-w="md"] .tp-kpis-5 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .tp-content[data-tp-w="md"] .tp-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tp-content[data-tp-w="md"] .tp-trace-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tp-content[data-tp-w="md"] .tp-db-explorer { grid-template-columns: 210px minmax(0, 1fr); }
