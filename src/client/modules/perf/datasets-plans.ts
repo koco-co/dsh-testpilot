@@ -26,6 +26,11 @@ export function createPerfDatasetsPlansSection(
     Empty,
     StatCard,
     CsvImportButton,
+    EntityRef,
+    RowActions,
+    FilterBar,
+    Pager,
+    usePaged,
   } = kit
   const { PerfResultPanel } = shared
 
@@ -42,10 +47,14 @@ export function createPerfDatasetsPlansSection(
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
+    const [query, setQuery] = useState('')
     /** 清除单个字段的行内错误（用户修改该字段时调用）。 */
     const clearFieldError = (key: string): void => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev))
     const items = list.data?.items ?? []
     const scenarioItems = scenarios.data?.items ?? []
+    const kw = query.trim().toLowerCase()
+    const filteredItems = items.filter((d) => !kw || `${d.id} ${d.name} ${d.description ?? ''}`.toLowerCase().includes(kw))
+    const pagedItems = usePaged(filteredItems)
     const opened = detailId ? items.find((item) => item.id === detailId) ?? null : null
     const totalRows = items.reduce((sum, item) => sum + item.rows.length, 0)
     const referenced = items.filter((item) => scenarioItems.some((scenario) => scenario.datasetId === item.id)).length
@@ -139,27 +148,63 @@ export function createPerfDatasetsPlansSection(
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '压测数据集'), h('span', { className: 'tp-hint' }, items.length + ' 个数据集')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '压测数据集'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个数据集`)),
+        h(
+          FilterBar,
+          { activeCount: query ? 1 : 0 },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索数据集名称、编号或说明…',
+            'aria-label': '搜索压测数据集',
+          }),
+          query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
+        ),
         items.length === 0
           ? h(Empty, { text: '还没有压测数据集', hint: '录入用户名/密码/关键词等参数，让压测按不同数据轮换请求。', action: h(Button, { onClick: openCreate }, '新建数据集') })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '行数'), h('th', null, '字段'), h('th', null, '引用场景'), h('th', null, '更新时间'), h('th', null, '操作'))),
-              h('tbody', null, items.map((dataset) => h('tr', { key: dataset.id },
-                h('td', { className: 'tp-mono' }, dataset.id),
-                h('td', null, h('div', null, h('div', null, dataset.name), dataset.description ? h('div', { className: 'tp-hint' }, dataset.description) : null)),
-                h('td', { className: 'tp-mono' }, String(dataset.rows.length)),
-                h('td', { className: 'tp-mono' }, Object.keys(dataset.rows[0] ?? {}).slice(0, 4).join('、') || '—'),
-                h('td', null, refScenarios(dataset.id).length > 0 ? refScenarios(dataset.id).map((scenario) => scenario.id).join('、') : h('span', { className: 'tp-hint' }, '—')),
-                h('td', { className: 'tp-mono' }, nowText(dataset.meta.updatedAt)),
-                h('td', null, h('div', { className: 'tp-row', style: { flexWrap: 'nowrap' } },
-                  h(Button, { size: 'sm', onClick: () => setDetailId(dataset.id) }, '查看'),
-                  h(Button, { size: 'sm', onClick: () => openEdit(dataset) }, '编辑'),
-                  h(Button, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void remove(dataset) } }, '删除'),
-                )),
-              ))),
-            ),
+          : filteredItems.length === 0
+            ? h(Empty, { text: '没有匹配的压测数据集。' })
+            : h(
+                'table',
+                { className: 'tp-table' },
+                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '行数'), h('th', null, '字段'), h('th', null, '引用场景'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                h('tbody', null, pagedItems.items.map((dataset) => {
+                  const refs = refScenarios(dataset.id)
+                  return h('tr', { key: dataset.id },
+                    h('td', { className: 'tp-mono' }, dataset.id),
+                    h('td', null, h('div', null, h('div', null, dataset.name), dataset.description ? h('div', { className: 'tp-hint' }, dataset.description) : null)),
+                    h('td', { className: 'tp-mono' }, String(dataset.rows.length)),
+                    h('td', { className: 'tp-mono' }, Object.keys(dataset.rows[0] ?? {}).slice(0, 4).join('、') || '—'),
+                    h(
+                      'td',
+                      null,
+                      refs.length > 0
+                        ? h(
+                            'div',
+                            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                            refs.slice(0, 2).map((scenario) => h(EntityRef, { key: scenario.id, id: scenario.id, name: scenario.name })),
+                            refs.length > 2 ? h('span', { className: 'tp-hint' }, `等 ${refs.length} 个`) : null,
+                          )
+                        : h('span', { className: 'tp-hint' }, '—'),
+                    ),
+                    h('td', { className: 'tp-mono' }, nowText(dataset.meta.updatedAt)),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          { label: '查看', onClick: () => setDetailId(dataset.id) },
+                          { label: '编辑', onClick: () => openEdit(dataset) },
+                        ],
+                        overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void remove(dataset) } }],
+                      }),
+                    ),
+                  )
+                })),
+              ),
+        h(Pager, { page: pagedItems.page, total: filteredItems.length, onPage: pagedItems.setPage }),
       ),
       showForm
         ? h(Modal, {
@@ -203,7 +248,24 @@ export function createPerfDatasetsPlansSection(
         )
         : null,
       opened
-        ? h(Drawer, { title: opened.name, subtitle: opened.id + ' · ' + opened.rows.length + ' 行 · ' + refScenarios(opened.id).length + ' 个场景引用', wide: true, onClose: () => setDetailId(null) },
+        ? h(Drawer, {
+            title: opened.name,
+            subtitle: opened.id + ' · ' + opened.rows.length + ' 行 · ' + refScenarios(opened.id).length + ' 个场景引用',
+            wide: true,
+            onClose: () => setDetailId(null),
+            footer: h(
+              'div',
+              { className: 'tp-drawer-foot-split' },
+              h('span', { className: 'tp-hint tp-mono' }, opened.id),
+              h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h(Button, { onClick: () => setDetailId(null) }, '关闭'),
+                h(Button, { onClick: () => { setDetailId(null); openEdit(opened) } }, '编辑数据集'),
+                h(Button, { variant: 'primary', onClick: () => navigateWorkbench('perf', 'scenarios') }, '去压测场景'),
+              ),
+            ),
+          },
             h('div', { className: 'tp-stack' },
               opened.description ? h('p', { className: 'tp-hint' }, opened.description) : null,
               h(DrawerSection, { title: '数据行（前 20 行）' },
@@ -214,10 +276,6 @@ export function createPerfDatasetsPlansSection(
               ),
               h(DrawerSection, { title: '使用方式' },
                 h('p', { className: 'tp-hint' }, '到「压测场景」新建或编辑场景时选择本数据集，并在 URL/请求体/请求头里写 {{字段名}}；压测时每条请求按行轮换参数。'),
-                h('div', { className: 'tp-row' },
-                  h(Button, { onClick: () => { setDetailId(null); openEdit(opened) } }, '编辑数据集'),
-                  h(Button, { variant: 'primary', onClick: () => navigateWorkbench('perf', 'scenarios') }, '去压测场景'),
-                ),
               ),
             ),
           )
@@ -240,11 +298,21 @@ export function createPerfDatasetsPlansSection(
     const [error, setError] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [report, setReport] = useState<{ planName: string; runId: string; data: PerfResultData } | null>(null)
+    const [query, setQuery] = useState('')
+    const [enabledFilter, setEnabledFilter] = useState<'' | 'enabled' | 'disabled'>('')
     /** 清除单个字段的行内错误（用户修改该字段时调用）。 */
     const clearFieldError = (key: string): void => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev))
     const items = list.data?.items ?? []
     const scenarioItems = scenarios.data?.items ?? []
     const scenarioName = (id: string): string => scenarioItems.find((item) => item.id === id)?.name ?? id
+    const kw = query.trim().toLowerCase()
+    const filteredItems = items.filter((plan) => {
+      if (enabledFilter === 'enabled' && !plan.enabled) return false
+      if (enabledFilter === 'disabled' && plan.enabled) return false
+      if (kw && !`${plan.id} ${plan.name} ${plan.scenarioId} ${scenarioName(plan.scenarioId)} ${plan.cron}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+    const pagedItems = usePaged(filteredItems)
     const enabledCount = items.filter((item) => item.enabled).length
     const nextRun = items.map((item) => item.nextRunAt).filter((value): value is string => Boolean(value)).sort()[0] ?? null
     const lastRun = items.map((item) => item.lastRunAt).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null
@@ -365,28 +433,59 @@ export function createPerfDatasetsPlansSection(
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '压测计划'), h('span', { className: 'tp-hint' }, items.length + ' 个计划')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '压测计划'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个计划`)),
+        h(
+          FilterBar,
+          { activeCount: [query, enabledFilter].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索计划名称、场景或 cron…',
+            'aria-label': '搜索压测计划',
+          }),
+          h(
+            Select,
+            { className: 'tp-select', value: enabledFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnabledFilter(event.target.value as '' | 'enabled' | 'disabled'), 'aria-label': '按计划状态筛选' },
+            h('option', { value: '' }, '全部状态'),
+            h('option', { value: 'enabled' }, '已启用'),
+            h('option', { value: 'disabled' }, '已停用'),
+          ),
+          query || enabledFilter ? h(Button, { onClick: () => { setQuery(''); setEnabledFilter('') } }, '重置') : null,
+        ),
         items.length === 0
           ? h(Empty, { text: '还没有压测计划', hint: '把常用压测场景按 cron 定时执行，例如每个工作日 9 点跑一次基线压测。', action: h(Button, { onClick: openCreate }, '新建计划') })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '压测场景'), h('th', null, '执行时间'), h('th', null, '状态'), h('th', null, '最近执行'), h('th', null, '操作'))),
-              h('tbody', null, items.map((plan) => h('tr', { key: plan.id },
-                h('td', { className: 'tp-mono' }, plan.id),
-                h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-error-primary)' } }, plan.lastError) : null)),
-                h('td', null, h('div', null, h('div', null, scenarioName(plan.scenarioId)), h('div', { className: 'tp-mono tp-hint' }, plan.scenarioId))),
-                h('td', { className: 'tp-mono' }, plan.cron),
-                h('td', null, plan.enabled ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已启用') : h('span', { className: 'tp-badge tp-badge-draft' }, '已停用')),
-                h('td', { className: 'tp-hint' }, plan.lastRunAt ? nowText(plan.lastRunAt) + (plan.lastRunId ? ' · ' + plan.lastRunId : '') : '—'),
-                h('td', null, h('div', { className: 'tp-row', style: { flexWrap: 'nowrap' } },
-                  h(Button, { size: 'sm', disabled: busy, onClick: () => { void runNow(plan) } }, '立即执行'),
-                  h(Button, { size: 'sm', disabled: busy, onClick: () => openEdit(plan) }, '编辑'),
-                  h(Button, { size: 'sm', disabled: busy, onClick: () => { void toggle(plan) } }, plan.enabled ? '停用' : '启用'),
-                  h(Button, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void remove(plan) } }, '删除'),
-                )),
-              ))),
-            ),
+          : filteredItems.length === 0
+            ? h(Empty, { text: '没有匹配的压测计划。' })
+            : h(
+                'table',
+                { className: 'tp-table' },
+                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '压测场景'), h('th', null, '执行时间'), h('th', null, '状态'), h('th', null, '最近执行'), h('th', null, '操作'))),
+                h('tbody', null, pagedItems.items.map((plan) => h('tr', { key: plan.id },
+                  h('td', { className: 'tp-mono' }, plan.id),
+                  h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-error-primary)' } }, plan.lastError) : null)),
+                  h('td', null, h(EntityRef, { id: plan.scenarioId, name: scenarioName(plan.scenarioId) })),
+                  h('td', { className: 'tp-mono' }, plan.cron),
+                  h('td', null, plan.enabled ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已启用') : h('span', { className: 'tp-badge tp-badge-draft' }, '已停用')),
+                  h('td', { className: 'tp-hint' }, plan.lastRunAt ? nowText(plan.lastRunAt) + (plan.lastRunId ? ' · ' + plan.lastRunId : '') : '—'),
+                  h(
+                    'td',
+                    { className: 'tp-table-actions' },
+                    h(RowActions, {
+                      direct: [
+                        { label: '立即执行', disabled: busy, onClick: () => { void runNow(plan) } },
+                        { label: plan.enabled ? '停用' : '启用', disabled: busy, onClick: () => { void toggle(plan) } },
+                      ],
+                      overflow: [
+                        { label: '编辑', disabled: busy, onClick: () => openEdit(plan) },
+                        { label: '删除', danger: true, disabled: busy, onClick: () => { void remove(plan) } },
+                      ],
+                    }),
+                  ),
+                ))),
+              ),
+        h(Pager, { page: pagedItems.page, total: filteredItems.length, onPage: pagedItems.setPage }),
       ),
       showForm
         ? h(Modal, {

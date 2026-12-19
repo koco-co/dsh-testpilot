@@ -48,6 +48,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     Empty,
     Field,
     StatCard,
+    RowActions,
   } = kit
 
   /**
@@ -1352,48 +1353,49 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                   ),
                                   h(
                                     'td',
-                                    null,
-                                    h(
-                                      'div',
-                                      { className: 'tp-table-actions' },
-                                      avdRunning(avd)
-                                        ? h(Button, {
-                                            size: 'sm',
-                                            variant: 'danger',
-                                            disabled: avdBusy !== '' || (avdJobActive && avdJob !== null && avdJob.avdName === avd.name),
-                                            title: '停止该虚拟设备并清理 adb 会话',
-                                            onClick: () => { void stopAvd(avd.name) },
-                                          }, '停止')
-                                        : h(Button, {
-                                            size: 'sm',
-                                            variant: 'primary',
-                                            disabled: avdBusy !== '' || !ready,
-                                            title: ready ? '启动该虚拟设备并等待开机完成' : '请先安装 Android 运行环境',
-                                            onClick: () => { void startAvd(avd) },
-                                          }, avdJobActive && avdJob !== null && avdJob.avdName === avd.name ? '启动中…' : '启动'),
-                                      h(Button, {
-                                        size: 'sm',
-                                        disabled: avdLogBusy === avd.name,
-                                        title: '查看该虚拟设备最近一次启动日志',
-                                        onClick: () => { void openAvdLog(avd.name) },
-                                      }, avdLogBusy === avd.name ? '日志…' : '日志'),
-                                      avd.isDefault
-                                        ? null
-                                        : h(Button, { size: 'sm', disabled: avdBusy !== '', onClick: () => { void setAvdDefault(avd) } }, '设为默认'),
-                                      h(Button, {
-                                        size: 'sm',
-                                        disabled: avdRunning(avd) || avdBusy !== '',
-                                        title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再改名' : '重命名该虚拟设备',
-                                        onClick: () => { setAvdError(''); setAvdRenameName(avd.name); setAvdRenameTarget(avd) },
-                                      }, '改名'),
-                                      h(Button, {
-                                        size: 'sm',
-                                        variant: 'danger',
-                                        disabled: avdRunning(avd) || avdBusy !== '',
-                                        title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再删除' : '删除该虚拟设备及其数据分区',
-                                        onClick: () => { void removeAvd(avd) },
-                                      }, '删除'),
-                                    ),
+                                    { className: 'tp-table-actions' },
+                                    h(RowActions, {
+                                      direct: [
+                                        avdRunning(avd)
+                                          ? {
+                                              label: '停止',
+                                              danger: true,
+                                              disabled: avdBusy !== '' || (avdJobActive && avdJob !== null && avdJob.avdName === avd.name),
+                                              title: '停止该虚拟设备并清理 adb 会话',
+                                              onClick: () => { void stopAvd(avd.name) },
+                                            }
+                                          : {
+                                              label: avdJobActive && avdJob !== null && avdJob.avdName === avd.name ? '启动中…' : '启动',
+                                              disabled: avdBusy !== '' || !ready,
+                                              title: ready ? '启动该虚拟设备并等待开机完成' : '请先安装 Android 运行环境',
+                                              onClick: () => { void startAvd(avd) },
+                                            },
+                                        {
+                                          label: avdLogBusy === avd.name ? '日志…' : '日志',
+                                          disabled: avdLogBusy === avd.name,
+                                          title: '查看该虚拟设备最近一次启动日志',
+                                          onClick: () => { void openAvdLog(avd.name) },
+                                        },
+                                      ],
+                                      overflow: [
+                                        avd.isDefault
+                                          ? null
+                                          : { label: '设为默认', disabled: avdBusy !== '', onClick: () => { void setAvdDefault(avd) } },
+                                        {
+                                          label: '改名',
+                                          disabled: avdRunning(avd) || avdBusy !== '',
+                                          title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再改名' : '重命名该虚拟设备',
+                                          onClick: () => { setAvdError(''); setAvdRenameName(avd.name); setAvdRenameTarget(avd) },
+                                        },
+                                        {
+                                          label: '删除',
+                                          danger: true,
+                                          disabled: avdRunning(avd) || avdBusy !== '',
+                                          title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再删除' : '删除该虚拟设备及其数据分区',
+                                          onClick: () => { void removeAvd(avd) },
+                                        },
+                                      ],
+                                    }),
                                   ),
                                 ),
                               ),

@@ -38,6 +38,13 @@ export function createPerfRecordsOverviewSection(
     DrawerSection,
     Empty,
     StatCard,
+    Select,
+    RowActions,
+    ActionMenu,
+    BatchBar,
+    FilterBar,
+    Pager,
+    usePaged,
     buildPerfAiTask,
   } = kit
   const { PerfRunBadge, PerfResultPanel, PerfSparkline } = shared
@@ -131,16 +138,40 @@ export function createPerfRecordsOverviewSection(
     const [compareRunId, setCompareRunId] = useState<string | null>(null)
     const [compareData, setCompareData] = useState<any>(null)
     const [compareError, setCompareError] = useState<string | null>(null)
+    const [query, setQuery] = useState('')
+    const [statusFilter, setStatusFilter] = useState('')
+    const kw = query.trim().toLowerCase()
+    const filteredRuns = runs.filter((run) => {
+      if (statusFilter && run.status !== statusFilter) return false
+      if (kw && !`${run.id} ${run.request.method} ${run.request.url} ${run.perf?.scenarioId ?? ''}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+    const pagedRuns = usePaged(filteredRuns)
     const setAsBaseline = async (run: { id: string; perf?: PerfResultData | null }): Promise<void> => {
       const scenarioId = run.perf?.scenarioId
       if (!scenarioId) return
       const ok = await confirmDialog(`将 ${run.id} 设为场景 ${scenarioId} 的性能基线？若当前环境已有基线将被替换。`, { title: '设为性能基线', confirmLabel: '设为基线' })
       if (!ok) return
-      await call(`/tp/api/perf/scenarios/${encodeURIComponent(scenarioId)}/baseline`, {
-        method: 'POST',
-        body: JSON.stringify({ runId: run.id }),
-      })
-      setDeleteMessage(`已将 ${run.id} 设为 ${scenarioId} 的基线`)
+      try {
+        await call(`/tp/api/perf/scenarios/${encodeURIComponent(scenarioId)}/baseline`, {
+          method: 'POST',
+          body: JSON.stringify({ runId: run.id }),
+        })
+        setDeleteMessage(`已将 ${run.id} 设为 ${scenarioId} 的基线`)
+      } catch (err) {
+        setDeleteError(toErrorMessage(err))
+      }
+    }
+    const clearBaseline = async (scenarioId: string): Promise<void> => {
+      const ok = await confirmDialog(`清除场景 ${scenarioId} 的性能基线？清除后需重新指定基线才能对比。`, { title: '清除性能基线', confirmLabel: '清除基线', danger: true })
+      if (!ok) return
+      try {
+        await call(`/tp/api/perf/scenarios/${encodeURIComponent(scenarioId)}/baseline`, { method: 'DELETE' })
+        setDeleteMessage(`已清除场景 ${scenarioId} 的性能基线`)
+        setCompareRunId(null)
+      } catch (err) {
+        setDeleteError(toErrorMessage(err))
+      }
     }
     const openCompare = async (runId: string): Promise<void> => {
       setCompareRunId(runId)
@@ -228,70 +259,116 @@ export function createPerfRecordsOverviewSection(
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '压测记录'),
+          h('h3', null, `压测记录（${filteredRuns.length}${filteredRuns.length !== runs.length ? `/${runs.length}` : ''}）`),
+          h('span', { className: 'tp-hint' }, runs.length + ' 条'),
+        ),
+        h(
+          FilterBar,
+          { activeCount: [query, statusFilter].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索运行编号、URL 或场景编号…',
+            'aria-label': '搜索压测记录',
+          }),
           h(
-            'div',
-            { className: 'tp-table-actions' },
-            h('span', { className: 'tp-hint' }, runs.length + ' 条'),
-            deletableIds.length > 0
-              ? h('button', { type: 'button', className: 'tp-btn', onClick: toggleAllSelect }, allSelected ? '取消全选' : '全选')
-              : null,
-            validSelectedIds.length > 0
-              ? h(
-                  'button',
-                  { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) },
-                  `批量删除（${validSelectedIds.length}）`,
-                )
-              : null,
+            Select,
+            { className: 'tp-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value), 'aria-label': '按状态筛选' },
+            h('option', { value: '' }, '全部状态'),
+            h('option', { value: 'passed' }, '通过'),
+            h('option', { value: 'failed' }, '失败'),
+            h('option', { value: 'error' }, '异常'),
+            h('option', { value: 'running' }, '运行中'),
           ),
+          query || statusFilter ? h(Button, { onClick: () => { setQuery(''); setStatusFilter('') } }, '重置') : null,
+        ),
+        h(
+          BatchBar,
+          { selectedCount: validSelectedIds.length, onClear: () => setSelectedIds([]) },
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) }, `批量删除（${validSelectedIds.length}）`),
         ),
         deleteMessage ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, deleteMessage) : null,
         list.loading
           ? h(Empty, { text: '加载中…' })
           : runs.length === 0
             ? h(Empty, { text: '还没有压测记录。到「压测场景」页点「开始压测」。' })
-            : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '选择'), h('th', null, '执行对象'), h('th', null, '引擎'), h('th', null, '状态'), h('th', null, '请求数'), h('th', null, 'P95'), h('th', null, '开始时间'), h('th', null, '操作'))),
-                h('tbody', null, runs.map((run) => h('tr', { key: run.id },
+            : filteredRuns.length === 0
+              ? h(Empty, { text: '没有匹配的压测记录。' })
+              : h(
+                  'table',
+                  { className: 'tp-table' },
                   h(
-                    'td',
-                    null,
-                    h('input', {
-                      type: 'checkbox',
-                      'aria-label': `选择压测记录 ${run.id}`,
-                      disabled: isRunActive(run.status),
-                      checked: validSelectedIds.includes(run.id),
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(run.id, event.target.checked),
-                    }),
-                  ),
-                  h('td', null, h('div', null, h('div', null, run.request.method + ' ' + run.request.url), h('div', { className: 'tp-mono tp-hint' }, run.id))),
-                  h('td', null, '内置 HTTP'),
-                  h('td', null, h(PerfRunBadge, { status: run.status })),
-                  h('td', { className: 'tp-mono' }, run.perf ? String(run.perf.total) : '—'),
-                  h('td', { className: 'tp-mono' }, run.perf ? formatLatency(run.perf.p95Ms) : '—'),
-                  h('td', { className: 'tp-mono' }, nowText(run.startedAt)),
-                  h(
-                    'td',
+                    'thead',
                     null,
                     h(
-                      'div',
-                      { className: 'tp-table-actions' },
-                      h(Button, { size: 'sm', onClick: () => setOpenId(run.id) }, '查看报告'),
-                      run.perf?.scenarioId
-                        ? h(Button, { size: 'sm', onClick: () => { void setAsBaseline(run) } }, '设为基线')
-                        : null,
-                      run.perf?.scenarioId
-                        ? h(Button, { size: 'sm', onClick: () => { void openCompare(run.id) } }, '对比基线')
-                        : null,
-                      isRunActive(run.status)
-                        ? null
-                        : h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm([run.id]) }, '删除'),
+                      'tr',
+                      null,
+                      h(
+                        'th',
+                        { style: { width: 36 } },
+                        h('input', {
+                          type: 'checkbox',
+                          'aria-label': '全选可删除压测记录',
+                          disabled: deletableIds.length === 0,
+                          checked: allSelected,
+                          onChange: toggleAllSelect,
+                        }),
+                      ),
+                      h('th', null, '执行对象'),
+                      h('th', null, '引擎'),
+                      h('th', null, '状态'),
+                      h('th', null, '请求数'),
+                      h('th', null, 'P95'),
+                      h('th', null, '开始时间'),
+                      h('th', null, '操作'),
                     ),
                   ),
-                ))),
-              ),
+                  h('tbody', null, pagedRuns.items.map((run) => h('tr', { key: run.id },
+                    h(
+                      'td',
+                      null,
+                      h('input', {
+                        type: 'checkbox',
+                        'aria-label': `选择压测记录 ${run.id}`,
+                        disabled: isRunActive(run.status),
+                        checked: validSelectedIds.includes(run.id),
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(run.id, event.target.checked),
+                      }),
+                    ),
+                    h('td', null, h('div', null, h('div', null, run.request.method + ' ' + run.request.url), h('div', { className: 'tp-mono tp-hint' }, run.id))),
+                    h('td', null, '内置 HTTP'),
+                    h('td', null, h(PerfRunBadge, { status: run.status })),
+                    h('td', { className: 'tp-mono' }, run.perf ? String(run.perf.total) : '—'),
+                    h('td', { className: 'tp-mono' }, run.perf ? formatLatency(run.perf.p95Ms) : '—'),
+                    h('td', { className: 'tp-mono' }, nowText(run.startedAt)),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          { label: '查看报告', onClick: () => setOpenId(run.id) },
+                          run.perf?.scenarioId
+                            ? { label: '对比基线', onClick: () => { void openCompare(run.id) } }
+                            : null,
+                        ],
+                        overflow: [
+                          run.perf?.scenarioId
+                            ? { label: '设为基线', onClick: () => { void setAsBaseline(run) } }
+                            : null,
+                          run.perf?.scenarioId
+                            ? { label: '清除基线', danger: true, onClick: () => { void clearBaseline(run.perf!.scenarioId!) } }
+                            : null,
+                          isRunActive(run.status)
+                            ? null
+                            : { label: '删除', danger: true, onClick: () => openDeleteConfirm([run.id]) },
+                        ],
+                      }),
+                    ),
+                  ))),
+                ),
+        h(Pager, { page: pagedRuns.page, total: filteredRuns.length, onPage: pagedRuns.setPage }),
       ),
       deleteTargetIds
         ? h(
@@ -334,6 +411,14 @@ export function createPerfRecordsOverviewSection(
               subtitle: '对比当前运行与场景基线的关键延迟、吞吐与错误率变化',
               wide: true,
               onClose: () => setCompareRunId(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                compareData?.hasBaseline && compareData?.current?.perf?.scenarioId
+                  ? h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void clearBaseline(String(compareData.current.perf.scenarioId)) } }, '清除当前基线')
+                  : h('span', { className: 'tp-hint' }, '基线对比视图'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setCompareRunId(null) }, '关闭'),
+              ),
             },
             compareError
               ? h(ErrorBanner, { error: compareError })
@@ -370,13 +455,26 @@ export function createPerfRecordsOverviewSection(
             subtitle: opened.id + ' · ' + opened.request.method + ' ' + opened.request.url,
             wide: true,
             onClose: () => setOpenId(null),
-            headerExtra: h(React.Fragment, null,
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => exportOpened('md') }, '导出 MD'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => exportOpened('json') }, '导出 JSON'),
-              isDefectModuleVisible()
-                ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !opened.perf || defectBusy, onClick: () => { void draftPerfDefect() } }, defectBusy ? '起草中…' : '一键起草缺陷')
-                : null,
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 瓶颈诊断'),
+            footer: h(
+              'div',
+              { className: 'tp-drawer-foot-split' },
+              h(ActionMenu, {
+                label: '导出与更多',
+                size: 'sm',
+                items: [
+                  { key: 'md', label: '导出 Markdown', disabled: !opened.perf, onClick: () => exportOpened('md') },
+                  { key: 'json', label: '导出 JSON', disabled: !opened.perf, onClick: () => exportOpened('json') },
+                  isDefectModuleVisible()
+                    ? { key: 'defect', label: defectBusy ? '起草中…' : '一键起草缺陷', disabled: !opened.perf || defectBusy, onClick: () => { void draftPerfDefect() } }
+                    : null,
+                ],
+              }),
+              h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpenId(null) }, '关闭'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: !opened.perf, onClick: () => { void analyzeOpened() } }, 'AI 瓶颈诊断'),
+              ),
             ),
           },
             deleteError ? h(ErrorBanner, { error: deleteError }) : null,

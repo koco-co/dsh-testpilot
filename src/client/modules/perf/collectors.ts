@@ -37,6 +37,10 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     Empty,
     Field,
     StatCard,
+    RowActions,
+    FilterBar,
+    Pager,
+    usePaged,
   } = kit
 
   /* ---------------- v1.15：服务器数据采集（Prometheus 兼容 HTTP 数据源） ---------------- */
@@ -135,8 +139,12 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [panelName, setPanelName] = useState('')
+    const [query, setQuery] = useState('')
     const selected = collectors.find((item) => item.id === selectedId) ?? collectors[0] ?? null
     const panelCount = collectors.reduce((sum, item) => sum + item.panels.length, 0)
+    const kw = query.trim().toLowerCase()
+    const filteredCollectors = collectors.filter((c) => !kw || `${c.id} ${c.name} ${c.baseUrl} ${c.description ?? ''}`.toLowerCase().includes(kw))
+    const pagedCollectors = usePaged(filteredCollectors)
     /** 清除单个字段的行内错误（用户修改该字段时调用）。 */
     const clearFieldError = (key: string): void => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev))
 
@@ -324,35 +332,59 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         : h(
             'div',
             { className: 'tp-panel' },
-            h('div', { className: 'tp-panel-head' }, h('h3', null, '采集器'), h('span', { className: 'tp-hint' }, collectors.length + ' 个 · 只允许本机/白名单地址')),
+            h('div', { className: 'tp-panel-head' }, h('h3', null, '采集器'), h('span', { className: 'tp-hint' }, `${filteredCollectors.length}${filteredCollectors.length !== collectors.length ? `/${collectors.length}` : ''} 个 · 只允许本机/白名单地址`)),
             h(
-              TableFrame,
-              {
-                tableId: 'perf-collectors',
-                className: 'tp-table',
-                columns: [
-                  { label: '编号', compact: true },
-                  { label: '名称' },
-                  { label: '地址' },
-                  { label: '面板', compact: true },
-                  { label: '更新时间', optional: true },
-                  { label: '操作' },
-                ],
-              },
-              h('tbody', null, collectors.map((item) => h('tr', { key: item.id },
-                h('td', { className: 'tp-mono' }, item.id),
-                h('td', null, h('div', null, item.name), item.description ? h('div', { className: 'tp-hint' }, item.description) : null),
-                h('td', { className: 'tp-mono tp-ellipsis', title: item.baseUrl }, item.baseUrl),
-                h('td', { className: 'tp-mono' }, String(item.panels.length)),
-                h('td', { className: 'tp-mono tp-hint' }, nowText(item.meta.updatedAt)),
-                h('td', null, h('div', { className: 'tp-row' },
-                  h(Button, { size: 'sm', onClick: () => { setSelectedId(item.id); void runQuery(item) }, disabled: busy }, '查询'),
-                  h(Button, { size: 'sm', onClick: () => { void testCollector(item) }, disabled: busy }, '测试连接'),
-                  h(Button, { size: 'sm', onClick: () => openEdit(item) }, '编辑'),
-                  h(Button, { size: 'sm', variant: 'danger', onClick: () => { void removeCollector(item) }, disabled: busy }, '删除'),
-                )),
-              ))),
+              FilterBar,
+              { activeCount: query ? 1 : 0 },
+              h('input', {
+                className: 'tp-input',
+                style: { flex: '1 1 220px', maxWidth: 320 },
+                value: query,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+                placeholder: '搜索采集器名称、编号或地址…',
+                'aria-label': '搜索采集器',
+              }),
+              query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
             ),
+            filteredCollectors.length === 0
+              ? h(Empty, { text: '没有匹配的采集器。' })
+              : h(
+                  TableFrame,
+                  {
+                    tableId: 'perf-collectors',
+                    className: 'tp-table',
+                    columns: [
+                      { label: '编号', compact: true },
+                      { label: '名称' },
+                      { label: '地址' },
+                      { label: '面板', compact: true },
+                      { label: '更新时间', optional: true },
+                      { label: '操作' },
+                    ],
+                  },
+                  h('tbody', null, pagedCollectors.items.map((item) => h('tr', { key: item.id },
+                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', null, h('div', null, item.name), item.description ? h('div', { className: 'tp-hint' }, item.description) : null),
+                    h('td', { className: 'tp-mono tp-ellipsis', title: item.baseUrl }, item.baseUrl),
+                    h('td', { className: 'tp-mono' }, String(item.panels.length)),
+                    h('td', { className: 'tp-mono tp-hint' }, nowText(item.meta.updatedAt)),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          { label: '查询', disabled: busy, onClick: () => { setSelectedId(item.id); void runQuery(item) } },
+                          { label: '测试连接', disabled: busy, onClick: () => { void testCollector(item) } },
+                        ],
+                        overflow: [
+                          { label: '编辑', onClick: () => openEdit(item) },
+                          { label: '删除', danger: true, disabled: busy, onClick: () => { void removeCollector(item) } },
+                        ],
+                      }),
+                    ),
+                  ))),
+                ),
+            h(Pager, { page: pagedCollectors.page, total: filteredCollectors.length, onPage: pagedCollectors.setPage }),
           ),
       selected
         ? h(

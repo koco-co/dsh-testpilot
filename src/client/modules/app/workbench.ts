@@ -1118,10 +1118,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               title: '导出为 APP 自动化用例',
               description: '将工作台录制的操作序列生成 WebdriverIO / Appium 脚本并保存到「自动化用例」。',
               onClose: () => setExportOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setExportOpen(false) }, '取消'),
+                h('button', { type: 'submit', form: 'tp-workbench-export-form', className: 'tp-btn tp-btn-primary', disabled: exportBusy }, exportBusy ? '导出中…' : '保存为自动化用例'),
+              ),
             },
             h(
               'form',
-              { className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void submitExport(event) } },
+              { id: 'tp-workbench-export-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void submitExport(event) } },
               h('label', null, '用例名称',
                 h('input', {
                   id: 'tp-workbench-export-name',
@@ -1165,12 +1171,6 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setExportClearAfter(event.target.checked),
                 }),
                 h('span', null, '导出后清空当前录制步骤'),
-              ),
-              h(
-                'div',
-                { className: 'tp-form-actions' },
-                h('button', { type: 'button', className: 'tp-btn', onClick: () => setExportOpen(false) }, '取消'),
-                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: exportBusy }, exportBusy ? '导出中…' : '保存为自动化用例'),
               ),
             ),
           )

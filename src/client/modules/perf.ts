@@ -39,7 +39,6 @@ export function createPerfModule(kit: ClientKit) {
     Button,
     TableFrame,
     Select,
-    Modal,
     RowActions,
     PageHead,
     ErrorBanner,
@@ -47,6 +46,10 @@ export function createPerfModule(kit: ClientKit) {
     DrawerSection,
     Empty,
     StatCard,
+    EntityRef,
+    FilterBar,
+    Pager,
+    usePaged,
     buildPerfScenarioAiTask,
   } = kit
 
@@ -260,6 +263,8 @@ export function createPerfModule(kit: ClientKit) {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [runningId, setRunningId] = useState<string | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
+    const [query, setQuery] = useState('')
+    const [statusFilter, setStatusFilter] = useState<'' | 'draft' | 'confirmed'>('')
     const [result, setResult] = useState<{ scenarioId: string; runId: string; data: PerfResultData } | null>(null)
     /** 清除单个字段的行内错误（用户修改该字段时调用）。 */
     const clearFieldError = (key: string): void => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev))
@@ -269,6 +274,14 @@ export function createPerfModule(kit: ClientKit) {
     const apiScenarioItems = (apiScenarios.data?.items ?? []).filter(
       (sc) => !(sc.steps ?? []).some((st) => st.kind === 'condition' || st.kind === 'loop'),
     )
+    const apiScenarioById = new Map((apiScenarios.data?.items ?? []).map((sc) => [sc.id, sc.name]))
+    const kw = query.trim().toLowerCase()
+    const filteredItems = items.filter((sc) => {
+      if (statusFilter && sc.status !== statusFilter) return false
+      if (kw && !`${sc.id} ${sc.name} ${sc.method} ${sc.url} ${sc.description ?? ''}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+    const pagedItems = usePaged(filteredItems)
     const opened = detailId ? items.find((item) => item.id === detailId) ?? null : null
     const openedResult = result && opened && result.scenarioId === opened.id ? result : null
     const datasetOf = (id: string | null): PerfDatasetItem | null => (id ? datasetItems.find((item) => item.id === id) ?? null : null)
@@ -518,70 +531,108 @@ export function createPerfModule(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '压测场景'), h('span', { className: 'tp-hint' }, items.length + ' 个场景')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '压测场景'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个场景`)),
+        h(
+          FilterBar,
+          { activeCount: [query, statusFilter].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索场景名称、编号、URL 或说明…',
+            'aria-label': '搜索压测场景',
+          }),
+          h(
+            Select,
+            { className: 'tp-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value as '' | 'draft' | 'confirmed'), 'aria-label': '按场景状态筛选' },
+            h('option', { value: '' }, '全部状态'),
+            h('option', { value: 'confirmed' }, '已确认'),
+            h('option', { value: 'draft' }, '草稿'),
+          ),
+          query || statusFilter ? h(Button, { onClick: () => { setQuery(''); setStatusFilter('') } }, '重置') : null,
+        ),
         items.length === 0
           ? h(Empty, { text: '还没有压测场景', hint: '定义目标 URL、并发与时长；绑定数据集后可按不同参数轮换压测。', action: h(Button, { onClick: openCreate }, '新建场景') })
-          : h(
-              TableFrame,
-              {
-                tableId: 'perf-scenarios',
-                className: 'tp-table',
-                columns: [
-                  { label: '场景名称', width: '31%' },
-                  { label: '数据集', width: '20%' },
-                  { label: '执行引擎', width: '10%', compact: true, align: 'center' },
-                  { label: '负载', width: '12%', compact: true, align: 'center' },
-                  { label: '来源', width: '9%', compact: true, align: 'center' },
-                  { label: '操作', width: '18%', align: 'center' },
-                ],
-              },
-              h('tbody', null, items.map((scenario) => h('tr', { key: scenario.id },
-                h(
-                  'td',
-                  null,
+          : filteredItems.length === 0
+            ? h(Empty, { text: '没有匹配的压测场景。' })
+            : h(
+                TableFrame,
+                {
+                  tableId: 'perf-scenarios',
+                  className: 'tp-table',
+                  columns: [
+                    { label: '场景名称', width: '31%' },
+                    { label: '数据集', width: '20%' },
+                    { label: '执行引擎', width: '10%', compact: true, align: 'center' },
+                    { label: '负载', width: '12%', compact: true, align: 'center' },
+                    { label: '来源', width: '9%', compact: true, align: 'center' },
+                    { label: '操作', width: '18%', align: 'center' },
+                  ],
+                },
+                h('tbody', null, pagedItems.items.map((scenario) => h('tr', { key: scenario.id },
                   h(
-                    'div',
-                    { style: { minWidth: 0 } },
+                    'td',
+                    null,
                     h(
                       'div',
-                      { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, minWidth: 0 } },
-                      h('span', { style: { overflowWrap: 'anywhere', minWidth: 0 } }, scenario.name),
-                      scenario.status === 'draft'
-                        ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
-                        : h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认'),
+                      { style: { minWidth: 0 } },
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, minWidth: 0 } },
+                        h('span', { style: { overflowWrap: 'anywhere', minWidth: 0 } }, scenario.name),
+                        scenario.status === 'draft'
+                          ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
+                          : h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认'),
+                      ),
+                      h('div', { className: 'tp-mono tp-hint', style: { overflowWrap: 'anywhere' } }, scenario.id + ' · ' + scenario.method + ' ' + scenario.url),
                     ),
-                    h('div', { className: 'tp-mono tp-hint', style: { overflowWrap: 'anywhere' } }, scenario.id + ' · ' + scenario.method + ' ' + scenario.url),
                   ),
-                ),
-                h('td', null, datasetOf(scenario.datasetId) ? h('span', null, datasetOf(scenario.datasetId)?.name + '（' + (datasetOf(scenario.datasetId)?.rows.length ?? 0) + ' 行）') : h('span', { className: 'tp-hint' }, '未绑定')),
-                h('td', null, '内置 HTTP'),
-                h('td', { className: 'tp-mono' }, scenario.vus + ' 并发' + (scenario.rampUpSec ? ' / 阶梯 ' + scenario.rampUpSec + 's' : '') + ' · ' + scenario.durationSec + 's' + (scenario.scenarioId ? ' · ' + scenario.scenarioId : '')),
-                h('td', null, scenario.source === 'ai'
-                  ? h('span', { className: 'tp-pill tp-pill-amber', title: '由 AI 生成，确认后才能开始压测' }, 'AI')
-                  : h('span', { className: 'tp-pill tp-pill-gray' }, '人工')),
-                h('td', null, h(RowActions, {
-                  direct: [
-                    { key: 'view', label: '查看', onClick: () => setDetailId(scenario.id) },
-                    scenario.status === 'draft'
-                      ? { key: 'confirm', label: '确认', onClick: () => { void confirmScenario(scenario) } }
-                      : { key: 'start', label: runningId === scenario.id ? '压测中…' : '开始压测', disabled: runningId !== null, onClick: () => { void start(scenario) } },
-                  ],
-                  overflow: [
-                    { key: 'edit', label: '编辑', onClick: () => openEdit(scenario) },
-                    { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => { void remove(scenario) } },
-                  ],
-                })),
-              ))),
-            ),
+                  h('td', null, datasetOf(scenario.datasetId) ? h('span', null, datasetOf(scenario.datasetId)?.name + '（' + (datasetOf(scenario.datasetId)?.rows.length ?? 0) + ' 行）') : h('span', { className: 'tp-hint' }, '未绑定')),
+                  h('td', null, '内置 HTTP'),
+                  h(
+                    'td',
+                    null,
+                    h('div', { className: 'tp-mono' }, scenario.vus + ' 并发' + (scenario.rampUpSec ? ' / 阶梯 ' + scenario.rampUpSec + 's' : '') + ' · ' + scenario.durationSec + 's'),
+                    scenario.scenarioId
+                      ? h(EntityRef, { id: scenario.scenarioId, name: apiScenarioById.get(scenario.scenarioId) ?? scenario.scenarioId })
+                      : null,
+                  ),
+                  h('td', null, scenario.source === 'ai'
+                    ? h('span', { className: 'tp-pill tp-pill-amber', title: '由 AI 生成，确认后才能开始压测' }, 'AI')
+                    : h('span', { className: 'tp-pill tp-pill-gray' }, '人工')),
+                  h('td', null, h(RowActions, {
+                    direct: [
+                      { key: 'view', label: '查看', onClick: () => setDetailId(scenario.id) },
+                      scenario.status === 'draft'
+                        ? { key: 'confirm', label: '确认', onClick: () => { void confirmScenario(scenario) } }
+                        : { key: 'start', label: runningId === scenario.id ? '压测中…' : '开始压测', disabled: runningId !== null, onClick: () => { void start(scenario) } },
+                    ],
+                    overflow: [
+                      { key: 'edit', label: '编辑', onClick: () => openEdit(scenario) },
+                      { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => { void remove(scenario) } },
+                    ],
+                  })),
+                ))),
+              ),
+        h(Pager, { page: pagedItems.page, total: filteredItems.length, onPage: pagedItems.setPage }),
       ),
       showForm
-        ? h(Modal, {
+        ? h(Drawer, {
             title: editingId ? '编辑压测场景' : '新建压测场景',
-            description: '内置 HTTP 引擎对目标地址做固定并发压测；地址必须在回环或白名单内。可自定义请求头、请求体并绑定变量注入环境，{{变量}} 在运行时解析；绑定数据集后请求会按行轮换。',
+            subtitle: '内置 HTTP 引擎对目标地址做固定并发压测；地址必须在回环或白名单内。',
+            wide: true,
             onClose: () => setShowForm(false),
-            footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } },
-              h(Button, { onClick: () => setShowForm(false) }, '取消'),
-              h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : '保存场景'),
+            footer: h(
+              'div',
+              { className: 'tp-drawer-foot-split' },
+              h('span', { className: 'tp-hint' }, editingId ? `场景编号：${editingId}` : '支持环境变量与数据集按行轮换'),
+              h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h(Button, { onClick: () => setShowForm(false) }, '取消'),
+                h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : '保存场景'),
+              ),
             ),
           },
           h('form', { id: 'tp-perf-form', className: 'tp-form', noValidate: true, onSubmit: submit },
@@ -719,13 +770,30 @@ export function createPerfModule(kit: ClientKit) {
         )
         : null,
       opened
-        ? h(Drawer, { title: opened.name, subtitle: opened.id + ' · 内置 HTTP · ' + opened.vus + ' 并发 · ' + opened.durationSec + 's', wide: true, onClose: () => setDetailId(null) },
+        ? h(Drawer, {
+            title: opened.name,
+            subtitle: opened.id + ' · 内置 HTTP · ' + opened.vus + ' 并发 · ' + opened.durationSec + 's',
+            wide: true,
+            onClose: () => setDetailId(null),
+            footer: h(
+              'div',
+              { className: 'tp-drawer-foot-split' },
+              h('span', { className: 'tp-hint tp-mono' }, opened.id),
+              h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h(Button, { onClick: () => setDetailId(null) }, '关闭'),
+                h(Button, { onClick: () => { setDetailId(null); openEdit(opened) } }, '编辑场景'),
+                h(Button, { variant: 'primary', disabled: runningId !== null, onClick: () => { void start(opened) } }, runningId === opened.id ? '压测中…' : '开始压测'),
+              ),
+            ),
+          },
             h('div', { className: 'tp-stack' },
               error ? h(ErrorBanner, { error }) : null,
               h(DrawerSection, { title: '场景定义' },
                 h('div', { className: 'tp-kv' }, h('span', null, '目标'), h('code', { className: 'tp-mono' }, opened.method + ' ' + opened.url)),
                 h('div', { className: 'tp-kv' }, h('span', null, '阶梯加压'), h('span', null, opened.rampUpSec ? `${opened.rampUpSec} 秒线性爬坡` : '立即满载（0 秒）')),
-                h('div', { className: 'tp-kv' }, h('span', null, '关联接口链路'), h('span', { className: 'tp-mono' }, opened.scenarioId ?? '未绑定（单请求压测）')),
+                h('div', { className: 'tp-kv' }, h('span', null, '关联接口链路'), opened.scenarioId ? h(EntityRef, { id: opened.scenarioId, name: apiScenarioById.get(opened.scenarioId) ?? opened.scenarioId }) : h('span', { className: 'tp-hint' }, '未绑定（单请求压测）')),
                 h('div', { className: 'tp-kv' }, h('span', null, '压测数据集'), h('span', null, datasetOf(opened.datasetId) ? datasetOf(opened.datasetId)?.id + ' · ' + datasetOf(opened.datasetId)?.name : '未绑定')),
                 h('div', { className: 'tp-kv' }, h('span', null, '变量环境'), h('span', null, environmentLabelOf(opened))),
                 h('div', { className: 'tp-kv' }, h('span', null, '请求头'), h('code', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap' } }, Object.keys(opened.headers ?? {}).length > 0
@@ -733,10 +801,6 @@ export function createPerfModule(kit: ClientKit) {
                   : '无')),
                 h('div', { className: 'tp-kv' }, h('span', null, '请求体'), h('code', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap' } }, opened.body ?? '无')),
                 opened.description ? h('p', { className: 'tp-hint' }, opened.description) : null,
-                h('div', { className: 'tp-row' },
-                  h(Button, { variant: 'primary', disabled: runningId !== null, onClick: () => { void start(opened) } }, runningId === opened.id ? '压测中…' : '开始压测'),
-                  h(Button, { onClick: () => { setDetailId(null); openEdit(opened) } }, '编辑场景'),
-                ),
               ),
               opened.datasetId && datasetOf(opened.datasetId)
                 ? h(DrawerSection, { title: '数据行（前 5 行）' },
