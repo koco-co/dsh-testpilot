@@ -6,7 +6,17 @@ import type { ClientKit } from '../../kit.js'
 import { CATEGORY_LABEL, isDefectModuleVisible } from '../../workbench-config.js'
 import { DEFECT_SEVERITY_LABEL, DEFECT_STATUS_LABEL } from '../defect.js'
 import type { DefectRecord } from '../defect.js'
-import type { OverviewData, DocItem, CaseItem, ClarificationItem, SourceOverviewItem, ExperienceItem, RunRecord } from './types.js'
+import {
+  FUNCTIONAL_ACTIONS,
+  type OverviewData,
+  type DocItem,
+  type CaseItem,
+  type ClarificationItem,
+  type FunctionalFilterPayload,
+  type SourceOverviewItem,
+  type ExperienceItem,
+  type RunRecord,
+} from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createKnowledgeSection(kit: ClientKit) {
@@ -16,6 +26,8 @@ export function createKnowledgeSection(kit: ClientKit) {
     call,
     useLoad,
     useEffect,
+    usePageAction,
+    requestPageAction,
     navigateWorkbench,
     confirmDialog,
     startTestModeAiTask,
@@ -25,6 +37,9 @@ export function createKnowledgeSection(kit: ClientKit) {
     statusMeta,
     Badge,
     Select,
+    Seg,
+    RowActions,
+    EntityRef,
     QuickLinks,
     ErrorBanner,
     Kv,
@@ -434,10 +449,12 @@ export function createKnowledgeSection(kit: ClientKit) {
     )
   }
 
-  /** 变更影响：Git 版本只读信息 + 宿主 LLM 的变更影响分析（不写数据）。 */
+  /** 变更影响：3 标签收口（变更影响分析 / 回归清单与批次 / 仓库与基线配置）。 */
   function ChangeImpactPage(): JSX.Element {
+    const [activeTab, setActiveTab] = useState<'impact' | 'regression' | 'config'>('impact')
     const source = useLoad<SourceOverviewItem>(() => call('/tp/api/source/overview'), [])
     const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts?limit=200').catch(() => ({ items: [] })), [])
     const batchRuns = useLoad<{
       items: Array<{
         id: string
@@ -461,9 +478,18 @@ export function createKnowledgeSection(kit: ClientKit) {
     const [regPlan, setRegPlan] = useState<{ confirmedWebIds: string[]; skippedDraftWebIds: string[] } | null>(null)
     const [selectedScripts, setSelectedScripts] = useState<string[]>([])
     const [regNotice, setRegNotice] = useState<string | null>(null)
+
+    usePageAction<FunctionalFilterPayload>(FUNCTIONAL_ACTIONS.openChangeImpact, (payload) => {
+      if (payload?.tab === 'regression' || payload?.tab === 'config' || payload?.tab === 'impact') {
+        setActiveTab(payload.tab)
+      }
+    })
     useEffect(() => {
       if (source.data?.sourceDir) setDirDraft(source.data.sourceDir)
     }, [source.data?.sourceDir])
+
+    const webScriptMap = new Map((webScripts.data?.items ?? []).map((s) => [s.id, s.name]))
+
     const buildRegressionPlan = async (): Promise<void> => {
       setRegPlanBusy(true)
       setError(null)
@@ -506,26 +532,31 @@ export function createKnowledgeSection(kit: ClientKit) {
     const regressionBatches = (batchRuns.data?.items ?? []).filter((b) => b.kind === 'regression')
     const saveSourceDir = async (): Promise<void> => {
       setConfigBusy(true)
+      setError(null)
       setConfigMsg('')
       try {
         const data = (await call('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: dirDraft.trim() }) })) as { sourceDir?: string }
         setConfigMsg('源码目录已保存：' + (data.sourceDir ?? dirDraft.trim()))
         source.reload()
       } catch (err) {
-        setConfigMsg(toErrorMessage(err))
+        setError(toErrorMessage(err))
       } finally {
         setConfigBusy(false)
       }
     }
-    const saveBaseline = async (): Promise<void> => {
+    const saveBaseline = async (commitHash?: string): Promise<void> => {
       setConfigBusy(true)
+      setError(null)
       setConfigMsg('')
       try {
-        const data = (await call('/tp/api/source/baseline', { method: 'POST' })) as { baseline?: string }
-        setConfigMsg('已保存当前版本作为分析基线：' + (data.baseline ?? ''))
+        const data = (await call('/tp/api/source/baseline', {
+          method: 'POST',
+          body: JSON.stringify(commitHash ? { commit: commitHash } : {}),
+        })) as { baseline?: string }
+        setConfigMsg('已设置分析基线：' + (data.baseline ?? commitHash ?? ''))
         source.reload()
       } catch (err) {
-        setConfigMsg(toErrorMessage(err))
+        setError(toErrorMessage(err))
       } finally {
         setConfigBusy(false)
       }
@@ -548,207 +579,306 @@ export function createKnowledgeSection(kit: ClientKit) {
     const analysisText = analysis ? [analysis.summary].concat(analysis.risks, analysis.testSuggestions, hint.trim() ? [hint.trim()] : []).join(' ') : ''
     const affected = analysis ? moduleItems.filter((mod) => analysisText.indexOf(mod.name) >= 0 || analysisText.indexOf(mod.id) >= 0) : []
     const latest = commits[0] ?? null
+
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: modules.error ?? error }),
+      configMsg
+        ? h(
+            'div',
+            { className: 'tp-callout tp-callout-success', role: 'status' },
+            h('span', null, configMsg),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setConfigMsg('') }, '知道了'),
+          )
+        : null,
       h(
         'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '版本信息'), h('button', { className: 'tp-btn', disabled: source.loading, onClick: () => source.reload() }, source.loading ? '刷新中…' : '刷新')),
-        h('div', { className: 'tp-row', style: { gap: 8, alignItems: 'center', paddingBottom: 10 } },
-          h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 320px' },
-            value: dirDraft,
-            placeholder: '源码目录（留空则使用当前测试工作区路径）',
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),
-          }),
-          h('button', { className: 'tp-btn', disabled: configBusy, onClick: () => { void saveSourceDir() } }, configBusy ? '保存中…' : '保存目录'),
-          h('button', {
-            className: 'tp-btn',
-            disabled: configBusy || !sourceReady,
-            title: !sourceReady ? '当前工作区源码不可用，请先登记 Git 仓库目录' : undefined,
-            onClick: () => { void saveBaseline() },
-          }, configBusy ? '保存中…' : '保存当前版本'),
-        ),
-        configMsg ? h('div', { className: 'tp-hint' }, configMsg) : null,
-        source.loading
-          ? h('div', { className: 'tp-hint' }, '加载中…')
-          : sourceReady && source.data
-            ? h(
-                'div',
-                { className: 'tp-stack' },
-                h(
-                  'dl',
-                  { className: 'tp-kv' },
-                  h(Kv, { label: '仓库' }, h('span', { title: source.data.repo }, shortRepoPath(source.data.repo))),
-                  h(Kv, { label: '分支' }, source.data.branch),
-                  h(Kv, { label: '工作区变更' }, source.data.status.length + ' 个文件'),
-                  h(Kv, { label: '最新提交' }, latest ? latest.hash + ' · ' + latest.date + ' · ' + latest.subject : '暂无提交'),
-                ),
-                commits.length > 0
-                  ? h(
-                      'table',
-                      { className: 'tp-table' },
-                      h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'))),
-                      h('tbody', null, commits.slice(0, 10).map((commit) => h('tr', { key: commit.hash }, h('td', { className: 'tp-mono' }, commit.hash), h('td', null, formatDate(commit.date)), h('td', null, commit.author), h('td', { className: 'tp-ellipsis', title: commit.subject }, commit.subject)))),
-                    )
-                  : null,
-              )
-            : h(Empty, { text: '源码不可用', hint: (source.data?.reason || source.error || '当前工作区不是 Git 仓库或未登记源码目录') + '；可在上方填写 Git 仓库路径并保存。' }),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, 'AI 变更影响分析'), h('span', { className: 'tp-hint' }, sourceReady && source.data?.baseline ? '基于基线 ' + source.data.baseline.slice(0, 8) + '..HEAD 的差异只读分析，不写数据' : '尚未保存版本基线，默认分析最近一次提交')),
+        { className: 'tp-toolbar tp-toolbar-spread' },
+        h(Seg, {
+          value: activeTab,
+          items: [
+            { value: 'impact', label: '影响分析' },
+            { value: 'regression', label: '回归清单与批次' },
+            { value: 'config', label: '仓库与基线' },
+          ],
+          onChange: (v: string) => setActiveTab(v as 'impact' | 'regression' | 'config'),
+        }),
         h(
           'div',
-          { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', paddingBottom: 10 } },
-          h(
-            'div',
-            { style: { flex: '1 1 280px', maxWidth: 360, minWidth: 0 } },
-            h(Field, { label: '补充说明（可选）' }, h('input', { value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value), style: { width: '100%', boxSizing: 'border-box', minWidth: 0 } })),
-          ),
-          h('button', {
-            className: 'tp-btn tp-btn-primary',
-            disabled: busy || !sourceReady,
-            title: !sourceReady ? '当前工作区源码不可用，请先登记 Git 仓库目录' : undefined,
-            onClick: () => { void analyze() },
-          }, busy ? '分析中…' : '分析变更影响'),
+          { className: 'tp-toolbar' },
+          sourceReady && source.data
+            ? h('span', { className: 'tp-hint tp-mono' }, `${source.data.branch}${source.data.baseline ? ` · 基线 ${source.data.baseline.slice(0, 8)}` : ''}`)
+            : h('span', { className: 'tp-pill tp-pill-amber' }, '源码未配置'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: source.loading, onClick: () => source.reload() }, source.loading ? '刷新中…' : '刷新'),
         ),
-        analysis
-          ? h(
-              'div',
-              { className: 'tp-analysis-panel' },
-              h('p', { className: 'tp-analysis-summary' }, analysis.summary),
-              h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'tp-analysis-foot' }, '分析模型：' + analysis.model + ' · 结果只读，不回写用例'),
-            )
-          : h('div', { className: 'tp-analysis-muted' }, sourceReady ? '尚未分析：点击「分析变更影响」后，这里会列出变更摘要、风险与建议补充的测试。LLM 不可用时请检查宿主的模型配置。' : '当前工作区源码不可用，请先在上方「版本信息」登记 Git 源码目录后再执行变更影响分析。'),
       ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '可能受影响的模块（' + affected.length + '）')),
-        analysis === null
-          ? h(Empty, { text: '完成一次变更分析后，这里会列出分析文本中命中名称或编号的功能模块。' })
-          : affected.length === 0
-            ? h(Empty, { text: '本次分析文本没有命中已有功能模块；可在分析时补充说明，或先补齐功能模块名称。' })
-            : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '编号'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '状态'))),
-                h('tbody', null, affected.map((mod) => h('tr', { key: mod.id }, h('td', null, mod.name), h('td', { className: 'tp-mono' }, mod.id), h('td', null, mod.ruleCount), h('td', null, mod.caseCount), h('td', null, h(Badge, { status: mod.status }))))),
-              ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, '变更与回归（合并 L2 确认与批次汇总）', h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' })),
-          h(
+
+      activeTab === 'impact'
+        ? h(
             'div',
-            { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+            { className: 'tp-stack' },
             h(
-              'button',
-              {
-                type: 'button',
-                className: 'tp-btn tp-btn-sm',
-                disabled: regPlanBusy,
-                onClick: () => { void buildRegressionPlan() },
-              },
-              regPlanBusy ? '计算中…' : '生成回归计划',
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'tp-btn tp-btn-sm tp-btn-primary',
-                disabled: regConfirmBusy || !regPlan,
-                title: !regPlan ? '请先点击「生成回归计划」筛选已确认脚本' : undefined,
-                onClick: () => { void confirmRegressionBatch() },
-              },
-              regConfirmBusy ? '确认中…' : `合并 L2 确认触发回归（${selectedScripts.length}）`,
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'tp-btn tp-btn-sm',
-                onClick: () => navigateWorkbench('api', 'reports'),
-              },
-              '前往批次汇总报告 →',
-            ),
-          ),
-        ),
-        regNotice ? h('div', { className: 'tp-alert-bar', style: { marginBottom: 10 } }, regNotice) : null,
-        regPlan
-          ? h(
               'div',
-              { className: 'tp-stack', style: { marginBottom: 12 } },
+              { className: 'tp-panel' },
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-                h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${regPlan.confirmedWebIds.length}`),
-                h('span', { className: 'tp-pill tp-pill-amber' }, `已跳过草稿 ${regPlan.skippedDraftWebIds.length}`),
+                { className: 'tp-panel-head' },
+                h('h3', null, 'AI 变更影响分析'),
+                h('span', { className: 'tp-hint' }, sourceReady && source.data?.baseline ? `基线 ${source.data.baseline.slice(0, 8)}..HEAD` : '默认分析最近一次提交'),
               ),
-              regPlan.confirmedWebIds.length > 0
+              h(
+                'div',
+                { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', padding: '0 16px 12px', gap: 10 } },
+                h(
+                  'div',
+                  { style: { flex: '1 1 280px', maxWidth: 420, minWidth: 0 } },
+                  h(Field, { label: '补充说明（可选）' }, h('input', { className: 'tp-input', value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value) })),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: busy || !sourceReady,
+                    title: !sourceReady ? '请先到「仓库与基线」登记 Git 仓库目录' : undefined,
+                    onClick: () => { void analyze() },
+                  },
+                  busy ? '分析中…' : '分析变更影响',
+                ),
+                !sourceReady
+                  ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setActiveTab('config') }, '去配置源码目录')
+                  : null,
+              ),
+              analysis
                 ? h(
                     'div',
-                    { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
-                    ...regPlan.confirmedWebIds.map((sid) =>
+                    { className: 'tp-analysis-panel' },
+                    h('p', { className: 'tp-analysis-summary' }, analysis.summary),
+                    h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
+                    h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
+                    h('div', { className: 'tp-analysis-foot' }, `分析模型：${analysis.model} · 结果只读，不回写用例`),
+                  )
+                : h('div', { className: 'tp-analysis-muted' }, sourceReady ? '点击「分析变更影响」查看变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先切换到「仓库与基线」登记 Git 目录。'),
+            ),
+            h(
+              'div',
+              { className: 'tp-panel' },
+              h('div', { className: 'tp-panel-head' }, h('h3', null, `可能受影响的模块（${affected.length}）`)),
+              analysis === null
+                ? h(Empty, { text: '完成一次变更分析后，这里会列出命中名称或编号的功能模块。' })
+                : affected.length === 0
+                  ? h(Empty, { text: '本次分析文本没有命中已有功能模块。' })
+                  : h(
+                      'table',
+                      { className: 'tp-table' },
+                      h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '状态'), h('th', null, '操作'))),
                       h(
-                        'label',
-                        { key: sid, className: 'tp-row', style: { gap: 4, alignItems: 'center', cursor: 'pointer' } },
-                        h('input', {
-                          type: 'checkbox',
-                          checked: selectedScripts.includes(sid),
-                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                            setSelectedScripts((prev) => (e.target.checked ? Array.from(new Set([...prev, sid])) : prev.filter((id) => id !== sid))),
-                        }),
-                        h('span', { className: 'tp-mono' }, sid),
+                        'tbody',
+                        null,
+                        affected.map((mod) =>
+                          h(
+                            'tr',
+                            { key: mod.id },
+                            h('td', null, h(EntityRef, { id: mod.id, name: mod.name })),
+                            h('td', { className: 'tp-mono' }, String(mod.ruleCount)),
+                            h('td', { className: 'tp-mono' }, String(mod.caseCount)),
+                            h('td', null, h(Badge, { status: mod.status })),
+                            h(
+                              'td',
+                              null,
+                              h(RowActions, {
+                                direct: [
+                                  {
+                                    label: '测试点',
+                                    onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: mod.id, label: `受影响模块：${mod.name}` }),
+                                  },
+                                  {
+                                    label: '用例',
+                                    onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { moduleId: mod.id, label: `受影响模块：${mod.name}` }),
+                                  },
+                                ],
+                              }),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          )
+        : null,
+
+      activeTab === 'regression'
+        ? h(
+            'div',
+            { className: 'tp-stack' },
+            h(
+              'div',
+              { className: 'tp-panel' },
+              h(
+                'div',
+                { className: 'tp-panel-head' },
+                h('h3', null, '变更精准回归（合并 L2 确认与批次汇总）', h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' })),
+                h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: regPlanBusy, onClick: () => { void buildRegressionPlan() } }, regPlanBusy ? '计算中…' : '生成回归计划'),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm tp-btn-primary',
+                      disabled: regConfirmBusy || !regPlan,
+                      title: !regPlan ? '请先点击「生成回归计划」筛选已确认脚本' : undefined,
+                      onClick: () => { void confirmRegressionBatch() },
+                    },
+                    regConfirmBusy ? '确认中…' : `合并 L2 确认触发回归（${selectedScripts.length}）`,
+                  ),
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') }, '批次汇总报告 →'),
+                ),
+              ),
+              regNotice ? h('div', { className: 'tp-callout tp-callout-info', style: { margin: '0 16px 12px' } }, h('span', null, regNotice)) : null,
+              regPlan
+                ? h(
+                    'div',
+                    { className: 'tp-stack', style: { padding: '0 16px 12px' } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                      h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${regPlan.confirmedWebIds.length}`),
+                      h('span', { className: 'tp-pill tp-pill-amber' }, `已跳过草稿 ${regPlan.skippedDraftWebIds.length}`),
+                    ),
+                    regPlan.confirmedWebIds.length > 0
+                      ? h(
+                          'div',
+                          { className: 'tp-row', style: { gap: 10, flexWrap: 'wrap' } },
+                          ...regPlan.confirmedWebIds.map((sid) =>
+                            h(
+                              'label',
+                              { key: sid, className: 'tp-check-inline' },
+                              h('input', {
+                                type: 'checkbox',
+                                checked: selectedScripts.includes(sid),
+                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                  setSelectedScripts((prev) => (e.target.checked ? Array.from(new Set([...prev, sid])) : prev.filter((id) => id !== sid))),
+                              }),
+                              h(EntityRef, { id: sid, name: webScriptMap.get(sid) ?? null }),
+                            ),
+                          ),
+                        )
+                      : h('div', { className: 'tp-hint' }, '当前工作区暂无已确认的自动化脚本可纳入精准回归。'),
+                  )
+                : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '点击「生成回归计划」按变更上限筛选已确认脚本，草稿脚本自动跳过。'),
+              regressionBatches.length > 0
+                ? h(
+                    'table',
+                    { className: 'tp-table' },
+                    h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '脚本数'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                    h(
+                      'tbody',
+                      null,
+                      regressionBatches.slice(0, 6).map((b) =>
+                        h(
+                          'tr',
+                          { key: b.id },
+                          h('td', { className: 'tp-mono' }, b.id),
+                          h('td', null, b.scope ?? 'cross_end'),
+                          h('td', null, h(Badge, { status: b.status })),
+                          h('td', { className: 'tp-mono' }, `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`),
+                          h('td', { className: 'tp-mono' }, nowText(b.createdAt)),
+                          h('td', null, h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') }, '查看汇总')),
+                        ),
                       ),
                     ),
                   )
-                : h('div', { className: 'tp-hint' }, '当前工作区暂无已确认的自动化脚本可纳入精准回归。'),
-            )
-          : h('div', { className: 'tp-hint', style: { marginBottom: 12 } }, '点击「生成回归计划」将按全局变更文件上限校验并筛选已确认脚本，草稿脚本会自动跳过。'),
-        regressionBatches.length > 0
-          ? h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '脚本数'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                : null,
+            ),
+            h(RegressionPage, null),
+          )
+        : null,
+
+      activeTab === 'config'
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h('div', { className: 'tp-panel-head' }, h('h3', null, '源码仓库与基线配置')),
+            h(
+              'div',
+              { className: 'tp-row', style: { gap: 8, alignItems: 'center', padding: '0 16px 12px', flexWrap: 'wrap' } },
+              h('input', {
+                className: 'tp-input',
+                style: { flex: '1 1 320px' },
+                value: dirDraft,
+                placeholder: '源码目录（留空则使用当前测试工作区路径）',
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),
+              }),
+              h('button', { type: 'button', className: 'tp-btn', disabled: configBusy, onClick: () => { void saveSourceDir() } }, configBusy ? '保存中…' : '保存目录'),
               h(
-                'tbody',
-                null,
-                regressionBatches.slice(0, 6).map((b) =>
-                  h(
-                    'tr',
-                    { key: b.id },
-                    h('td', { className: 'tp-mono' }, b.id),
-                    h('td', null, b.scope ?? 'cross_end'),
-                    h('td', null, h(Badge, { status: b.status })),
-                    h('td', { className: 'tp-mono' }, `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`),
-                    h('td', { className: 'tp-mono' }, nowText(b.createdAt)),
-                    h(
-                      'td',
-                      null,
-                      h(
-                        'button',
-                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') },
-                        '查看汇总',
-                      ),
-                    ),
-                  ),
-                ),
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-primary',
+                  disabled: configBusy || !sourceReady,
+                  title: !sourceReady ? '请先登记有效 Git 仓库目录' : undefined,
+                  onClick: () => { void saveBaseline() },
+                },
+                configBusy ? '保存中…' : '保存 HEAD 为基线',
               ),
-            )
-          : h('div', { className: 'tp-hint' }, '暂无历史变更回归批次；完成合并 L2 确认后将在此显示并支持一键跳转批次汇总报告。'),
-      ),
+            ),
+            source.loading
+              ? h('div', { className: 'tp-hint', style: { padding: '0 16px 14px' } }, '加载中…')
+              : sourceReady && source.data
+                ? h(
+                    'div',
+                    { className: 'tp-stack', style: { padding: '0 16px 16px' } },
+                    h(
+                      'dl',
+                      { className: 'tp-kv' },
+                      h(Kv, { label: '仓库' }, h('span', { title: source.data.repo }, shortRepoPath(source.data.repo))),
+                      h(Kv, { label: '分支' }, source.data.branch),
+                      h(Kv, { label: '当前基线' }, source.data.baseline ? source.data.baseline.slice(0, 10) : '未设置（默认分析最近一次提交）'),
+                      h(Kv, { label: '工作区变更' }, `${source.data.status.length} 个文件`),
+                      h(Kv, { label: '最新提交' }, latest ? `${latest.hash} · ${latest.date} · ${latest.subject}` : '暂无提交'),
+                    ),
+                    commits.length > 0
+                      ? h(
+                          'table',
+                          { className: 'tp-table' },
+                          h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'), h('th', { style: { width: 112 } }, '操作'))),
+                          h(
+                            'tbody',
+                            null,
+                            commits.slice(0, 10).map((commit) =>
+                              h(
+                                'tr',
+                                { key: commit.hash },
+                                h('td', { className: 'tp-mono' }, commit.hash),
+                                h('td', null, formatDate(commit.date)),
+                                h('td', null, commit.author),
+                                h('td', { className: 'tp-ellipsis', title: commit.subject }, commit.subject),
+                                h(
+                                  'td',
+                                  null,
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'tp-btn tp-btn-sm',
+                                      disabled: configBusy,
+                                      onClick: () => { void saveBaseline(commit.hash) },
+                                    },
+                                    '设为基线',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : null,
+                  )
+                : h(Empty, { text: '源码不可用', hint: `${source.data?.reason || source.error || '当前工作区不是 Git 仓库或未登记源码目录'}；可在上方填写 Git 仓库路径并保存。` }),
+          )
+        : null,
     )
   }
 

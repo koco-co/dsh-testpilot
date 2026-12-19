@@ -4,7 +4,7 @@
 import type React from 'react'
 import type { ClientKit, MissingCredentialItem } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
-import type { DocItem, GitCommitItem, ExperienceItem } from './types.js'
+import { FUNCTIONAL_ACTIONS, type DocItem, type GitCommitItem, type ExperienceItem, type FunctionalFilterPayload } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createDataSection(kit: ClientKit) {
@@ -15,6 +15,7 @@ export function createDataSection(kit: ClientKit) {
     useEffect,
     call,
     useLoad,
+    usePageAction,
     useActiveWorkspaceId,
     activateImportedWorkspace,
     queueRestoreNotice,
@@ -28,6 +29,7 @@ export function createDataSection(kit: ClientKit) {
     Badge,
     Button,
     Select,
+    Seg,
     FilterBar,
     TagInput,
     QuickLinks,
@@ -98,9 +100,59 @@ export function createDataSection(kit: ClientKit) {
     tables: Record<string, Record<string, Record<string, unknown>>>
   }
 
+  const TABLE_DISPLAY_NAMES: Record<string, string> = {
+    docs: '需求文档',
+    functionmodules: '功能模块',
+    businessrules: '业务规则',
+    testpoints: '测试点',
+    cases: '功能用例',
+    clarifications: '待澄清事项',
+    experiences: '经验沉淀',
+    casespecs: '用例规范',
+    casespecsuggestions: '规范差异建议',
+    interfaces: '接口资产',
+    scenarios: '接口节点流',
+    environments: '接口测试环境',
+    fixtures: '测试夹具',
+    suites: '测试套件',
+    plans: '执行计划',
+    runs: '运行记录',
+    webscripts: 'Web 自动化脚本',
+    webflows: 'Web 公共流程',
+    appscripts: 'APP 自动化脚本',
+    appflows: 'APP 公共流程',
+    devices: '安卓设备',
+    perfscenarios: '性能压测场景',
+    perfdatasets: '压测数据集',
+    perfplans: '压测计划',
+    perfcollectors: '监控采集器',
+    dbconnections: '数据库连接',
+    sqlsnippets: '公共 SQL',
+    defects: '缺陷台账',
+    aiwritebatches: 'AI 写入批次',
+    audit: '操作审计日志',
+  }
+
+  interface AiWriteBatchItem {
+    id: string
+    skill: string
+    objectType: string
+    totalCount: number
+    targetIds: string[]
+    status: string
+    skippedItems?: Array<{ id: string; reason: string }>
+    createdAt: string
+    revertedAt?: string | null
+  }
+
   function SettingsDataPage(): JSX.Element {
     const backup = useLoad<BackupPayload>(() => call('/tp/api/backup'), [])
-    const audit = useLoad<{ items: Array<{ id: string; at: string; action: string; target: string; detail: string }> }>(() => call('/tp/api/audit?limit=20'), [])
+    const audit = useLoad<{ items: Array<{ id: string; at: string; action: string; target: string; detail: string; actor?: string; batchId?: string }> }>(() => call('/tp/api/audit?limit=200'), [])
+    const aiBatches = useLoad<{ items: AiWriteBatchItem[] }>(() => call('/tp/api/ai-batches').catch(() => ({ items: [] })), [])
+
+    const [activeTab, setActiveTab] = useState<'backup' | 'batches' | 'audit'>('backup')
+    const [tablesExpanded, setTablesExpanded] = useState(false)
+    const [hideEmptyTables, setHideEmptyTables] = useState(true)
     const [message, setMessage] = useState<string | null>(null)
     const [localError, setLocalError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
@@ -108,7 +160,17 @@ export function createDataSection(kit: ClientKit) {
     const [confirmText, setConfirmText] = useState('')
     const [restoreMode, setRestoreMode] = useState<'overwrite' | 'new_workspace'>('overwrite')
     const [missingCredentials, setMissingCredentials] = useState<MissingCredentialItem[]>([])
-    // 当前激活工作区：new_workspace 恢复会切到新工作区并让本页按 workspaceId 重挂载，下面据此消费一次暂存提示。
+    const [auditQuery, setAuditQuery] = useState('')
+    const [auditActor, setAuditActor] = useState('')
+    const [revertingBatchId, setRevertingBatchId] = useState<string | null>(null)
+    const backupFileRef = React.useRef<HTMLInputElement | null>(null)
+
+    usePageAction<FunctionalFilterPayload>(FUNCTIONAL_ACTIONS.openSettingsData, (payload) => {
+      if (payload?.tab === 'batches' || payload?.tab === 'audit' || payload?.tab === 'backup') {
+        setActiveTab(payload.tab)
+      }
+    })
+
     const currentWorkspaceId = useActiveWorkspaceId()
     useEffect(() => {
       const pending = consumeRestoreNotice(currentWorkspaceId)
@@ -116,9 +178,25 @@ export function createDataSection(kit: ClientKit) {
       setMessage(pending.message)
       setMissingCredentials(pending.missingCredentials)
     }, [currentWorkspaceId])
+
     const tables = backup.data?.tables ?? {}
     const names = Object.keys(tables).sort()
     const total = names.reduce((sum, name) => sum + Object.keys(tables[name] ?? {}).length, 0)
+    const visibleTableNames = hideEmptyTables ? names.filter((n) => Object.keys(tables[n] ?? {}).length > 0) : names
+
+    const restorePreview = (() => {
+      if (!restoreText.trim()) return null
+      try {
+        const parsed = JSON.parse(restoreText) as { tables?: Record<string, Record<string, unknown>>; exportedAt?: string }
+        if (!parsed || typeof parsed !== 'object' || !parsed.tables) return { valid: false as const, error: 'JSON 缺少 tables 字段，请确认是有效的 TestPilot 备份文件' }
+        const tblKeys = Object.keys(parsed.tables)
+        const recCount = tblKeys.reduce((sum, k) => sum + Object.keys(parsed.tables?.[k] ?? {}).length, 0)
+        return { valid: true as const, tables: tblKeys.length, records: recCount, exportedAt: parsed.exportedAt }
+      } catch {
+        return { valid: false as const, error: 'JSON 格式不合法，无法解析' }
+      }
+    })()
+
     async function exportAssets(): Promise<void> {
       setBusy(true)
       setLocalError(null)
@@ -152,8 +230,26 @@ export function createDataSection(kit: ClientKit) {
         JSON.stringify(backup.data, null, 2),
         'application/json',
       )
+      setMessage('已导出当前工作区备份 JSON。')
+    }
+    async function pickBackupFile(file: File): Promise<void> {
+      setLocalError(null)
+      try {
+        const text = await file.text()
+        setRestoreText(text)
+        setMessage(`已读取备份文件「${file.name}」（${(file.size / 1024).toFixed(1)} KB），核对下方预估后输入 RESTORE 即可恢复。`)
+      } catch (err) {
+        setLocalError(toErrorMessage(err))
+      }
     }
     async function restore(): Promise<void> {
+      const ok = await confirmDialog(
+        restoreMode === 'new_workspace'
+          ? '确认将备份导入到新建空白工作区？导入完成后会自动切换到新工作区。'
+          : '确认覆盖当前工作区业务数据？系统会自动创建恢复前快照，所有定时计划将暂停。',
+        { title: '确认恢复备份', confirmLabel: '确认恢复', danger: true },
+      )
+      if (!ok) return
       setBusy(true)
       setLocalError(null)
       setMessage(null)
@@ -168,7 +264,6 @@ export function createDataSection(kit: ClientKit) {
           snapshotName?: string
           plansPaused?: boolean
           missingCredentials?: Array<{ kind: 'environment' | 'db'; id: string; name: string }>
-          /** mode='new_workspace' 时后端真实创建的新工作区；overwrite 不带此字段。 */
           newWorkspace?: { workspaceId?: string; title?: string; path?: string } | null
         }
         const restoredEntries = Object.entries((data?.counts ?? {}) as Record<string, number>)
@@ -176,7 +271,6 @@ export function createDataSection(kit: ClientKit) {
         const snapshotTip = data?.snapshotName ? `（已自动生成恢复前快照 ${String(data.snapshotName)}）` : ''
         const pausedTip = data?.plansPaused ? '；所有定时计划已暂停，计划授权凭证已作废' : ''
         const modeTip = restoreMode === 'new_workspace' ? '；安全配置已重置为最严默认值' : ''
-        // missingCredentials 里的 id 是「恢复后工作区」里的新 ID：只有切到新工作区，下面的直达链接才可达。
         const missingList: MissingCredentialItem[] = (Array.isArray(data?.missingCredentials) ? data.missingCredentials : [])
           .map((item) => ({ kind: item.kind, id: String(item.id ?? ''), name: String(item.name || item.id || '') }))
           .filter((item) => item.id.length > 0)
@@ -186,8 +280,6 @@ export function createDataSection(kit: ClientKit) {
         const switchTip = switched ? `；已自动切换到新工作区「${newWorkspaceTitle}」` : ''
         const restoredMessage = `已恢复备份：${restoredEntries.length} 张表、${rowCount} 条记录${snapshotTip}${pausedTip}${modeTip}${switchTip}`
         if (switched) {
-          // 切工作区会让本页（SettingsDataPage）按 workspaceId 重挂载：先把成功提示 + 缺失凭据清单暂存为按新工作区绑定的 pending notice，
-          // 由重挂载后的 SettingsDataPage 消费一次；否则这次的新 ID 凭据清单会随旧实例一起丢失。
           queueRestoreNotice({ workspaceId: newWorkspaceId, message: restoredMessage, missingCredentials: missingList, newWorkspace: true })
           await activateImportedWorkspace({ workspaceId: newWorkspaceId, title: newWorkspaceTitle, path: data?.newWorkspace?.path })
         } else {
@@ -204,205 +296,388 @@ export function createDataSection(kit: ClientKit) {
         setBusy(false)
       }
     }
-    const disabled = busy || restoreText.trim() === '' || confirmText !== 'RESTORE'
+
+    async function revertBatch(batch: AiWriteBatchItem): Promise<void> {
+      const ok = await confirmDialog(
+        `确认撤销 AI 写入批次 ${batch.id}（${batch.skill} · ${batch.totalCount} 条）？仅撤销未被人工编辑且仍处于草稿态的条目，已被确认或被引用的条目会自动安全跳过。`,
+        { title: 'L2 整批撤销 AI 写入', confirmLabel: '确认撤销', danger: true },
+      )
+      if (!ok) return
+      setRevertingBatchId(batch.id)
+      setLocalError(null)
+      try {
+        const cred = (await call('/tp/api/credentials/issue', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'l2_onetime', action: 'ai_batch_revert', targetId: batch.id }),
+        })) as { credential?: { id: string } }
+        const res = (await call(`/tp/api/ai-batches/${encodeURIComponent(batch.id)}/revert`, {
+          method: 'POST',
+          body: JSON.stringify({ credentialId: cred.credential?.id }),
+        })) as { revertedCount?: number; skippedCount?: number }
+        setMessage(`批次 ${batch.id} 已处理：撤销 ${res.revertedCount ?? 0} 条，安全跳过 ${res.skippedCount ?? 0} 条。`)
+        aiBatches.reload()
+        audit.reload()
+        backup.reload()
+      } catch (err) {
+        setLocalError(toErrorMessage(err))
+      } finally {
+        setRevertingBatchId(null)
+      }
+    }
+
+    const batchItems = aiBatches.data?.items ?? []
+    const auditItems = audit.data?.items ?? []
+    const auditKw = auditQuery.trim().toLowerCase()
+    const filteredAudit = auditItems.filter((item) => {
+      if (auditActor && (item.actor ?? 'human') !== auditActor) return false
+      if (auditKw && ![item.action, item.target, item.detail, item.batchId ?? ''].join(' ').toLowerCase().includes(auditKw)) return false
+      return true
+    })
+    const pagedAudit = usePaged(filteredAudit)
+    const disabled = busy || restoreText.trim() === '' || confirmText !== 'RESTORE' || (restorePreview !== null && !restorePreview.valid)
+
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: backup.error ?? localError }),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, `项目设置与数据（${names.length} 张表 / ${total} 条记录）`),
-          h('span', { className: 'tp-hint' }, `备份生成时间 ${backup.data ? nowText(backup.data.exportedAt) : '—'}`),
-        ),
-        h(
-          'div',
-          { className: 'tp-row' },
-          h('button', { type: 'button', className: 'tp-btn', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
-          h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-ghost', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-ghost', onClick: () => backup.reload() }, '刷新统计'),
-        ),
-        h('div', { className: 'tp-hint' }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）做脱敏处理。'),
-        names.length === 0
-          ? h(Empty, { text: '还没有可备份的数据。' })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '记录数'))),
-              h(
-                'tbody',
-                null,
-                names.map((name) =>
-                  h('tr', { key: name }, h('td', { className: 'tp-mono' }, name), h('td', null, String(Object.keys(tables[name] ?? {}).length))),
-                ),
-              ),
-            ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, '恢复备份'),
-          h('span', { className: 'tp-hint' }, '恢复会清空当前全部测试资产并写入备份内容，请先导出当前备份'),
-        ),
-        h(
-          'div',
-          { style: { padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 } },
-          h(
-            Field,
-            { label: '备份 JSON' },
-            h('textarea', {
-              value: restoreText,
-              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setRestoreText(event.target.value),
-              placeholder: '粘贴「导出备份」得到的 JSON 内容…',
-            }),
-          ),
-          h(
-            Field,
-            {
-              label: '恢复方式',
-              hint:
-                restoreMode === 'new_workspace'
-                  ? '导入到新建空白工作区：后端会真实创建一个新的空白工作区并写入备份，完成后自动切换到新工作区（保留本页提示与待补填凭据清单）；安全配置重置为最严默认值。'
-                  : '覆盖当前工作区业务数据：当前安全配置（白名单/脱敏/AI 外发开关）保留，历史审计日志保留并合并。',
-            },
-            h(
-              'select',
-              {
-                className: 'tp-input',
-                value: restoreMode,
-                'aria-label': '恢复方式',
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                  setRestoreMode(event.target.value === 'new_workspace' ? 'new_workspace' : 'overwrite'),
-              },
-              h('option', { value: 'overwrite' }, '覆盖当前工作区（保留当前安全配置）'),
-              h('option', { value: 'new_workspace' }, '导入到新建空白工作区（重置安全配置）'),
-            ),
-          ),
-          h(
+      message
+        ? h(
             'div',
-            { className: 'tp-row' },
+            { className: 'tp-callout tp-callout-success', role: 'status' },
+            h('span', null, message),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setMessage(null) }, '知道了'),
+          )
+        : null,
+      h(
+        'div',
+        { className: 'tp-toolbar tp-toolbar-spread' },
+        h(Seg, {
+          value: activeTab,
+          items: [
+            { value: 'backup', label: '数据与备份' },
+            { value: 'batches', label: `AI 写入批次（${batchItems.length}）` },
+            { value: 'audit', label: `审计日志（${auditItems.length}）` },
+          ],
+          onChange: (v: string) => setActiveTab(v as 'backup' | 'batches' | 'audit'),
+        }),
+        h(Button, { size: 'sm', onClick: () => { backup.reload(); aiBatches.reload(); audit.reload() } }, '刷新'),
+      ),
+
+      activeTab === 'backup'
+        ? h(
+            'div',
+            { className: 'tp-stack' },
             h(
-              Field,
-              { label: '确认口令' },
-              h('input', {
-                className: 'tp-input',
-                value: confirmText,
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setConfirmText(event.target.value),
-                placeholder: '输入 RESTORE',
-              }),
-            ),
-            h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void restore() }, disabled, title: busy ? undefined : restoreText.trim() === '' ? '请先粘贴导出的备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined }, busy ? '恢复中…' : '恢复备份'),
-          ),
-          message ? h('div', { className: 'tp-hint' }, message) : null,
-          missingCredentials.length > 0
-            ? h(
+              'div',
+              { className: 'tp-panel' },
+              h(
                 'div',
-                { className: 'tp-summary tp-summary-warn', role: 'status', 'data-testid': 'tp-missing-credentials' },
+                { className: 'tp-panel-head' },
+                h('h3', null, `项目设置与数据（${names.length} 张表 / ${total} 条记录）`),
+                h('span', { className: 'tp-hint' }, `生成时间 ${backup.data ? nowText(backup.data.exportedAt) : '—'}`),
+              ),
+              h(
+                'div',
+                { className: 'tp-row', style: { padding: '0 16px 12px', flexWrap: 'wrap', gap: 8 } },
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setTablesExpanded((v) => !v) }, tablesExpanded ? '收起数据表清单' : `展开数据表清单（${visibleTableNames.length} 张非空表）`),
+              ),
+              h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）自动脱敏。'),
+              tablesExpanded
+                ? h(
+                    'div',
+                    { className: 'tp-stack', style: { padding: '0 16px 14px' } },
+                    h(
+                      'label',
+                      { className: 'tp-check-inline' },
+                      h('input', { type: 'checkbox', checked: hideEmptyTables, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHideEmptyTables(e.target.checked) }),
+                      h('span', null, '隐藏 0 条记录空表'),
+                    ),
+                    visibleTableNames.length === 0
+                      ? h(Empty, { text: '当前无非空数据表。' })
+                      : h(
+                          'table',
+                          { className: 'tp-table' },
+                          h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '内部键'), h('th', { style: { width: 96 } }, '记录数'))),
+                          h(
+                            'tbody',
+                            null,
+                            visibleTableNames.map((name) =>
+                              h(
+                                'tr',
+                                { key: name },
+                                h('td', null, TABLE_DISPLAY_NAMES[name.toLowerCase()] ?? name),
+                                h('td', { className: 'tp-mono tp-hint' }, name),
+                                h('td', { className: 'tp-mono' }, String(Object.keys(tables[name] ?? {}).length)),
+                              ),
+                            ),
+                          ),
+                        ),
+                  )
+                : null,
+            ),
+            h(
+              'div',
+              { className: 'tp-panel' },
+              h(
+                'div',
+                { className: 'tp-panel-head' },
+                h('h3', null, '恢复备份'),
+                h('span', { className: 'tp-hint' }, '恢复前会自动创建本地快照；支持直接选择 .json 备份文件'),
+              ),
+              h(
+                'div',
+                { style: { padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 } },
+                h('input', {
+                  ref: backupFileRef,
+                  type: 'file',
+                  accept: '.json,application/json',
+                  style: { display: 'none' },
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f) void pickBackupFile(f)
+                  },
+                }),
                 h(
                   'div',
-                  { className: 'tp-summary-head' },
+                  { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                  h(Button, { size: 'sm', onClick: () => backupFileRef.current?.click() }, '选择备份文件 (.json)'),
+                  restoreText.trim() ? h(Button, { size: 'sm', onClick: () => setRestoreText('') }, '清空已填内容') : null,
+                ),
+                h(
+                  Field,
+                  { label: '备份 JSON' },
+                  h('textarea', {
+                    className: 'tp-input',
+                    rows: 5,
+                    value: restoreText,
+                    onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setRestoreText(event.target.value),
+                    placeholder: '点击上方「选择备份文件 (.json)」，或直接粘贴导出得到的 JSON 内容…',
+                  }),
+                ),
+                restorePreview
+                  ? restorePreview.valid
+                    ? h('div', { className: 'tp-callout tp-callout-info' }, h('span', null, `已解析备份：${restorePreview.tables} 张表、共 ${restorePreview.records} 条记录${restorePreview.exportedAt ? `（导出于 ${nowText(restorePreview.exportedAt)}）` : ''}。`))
+                    : h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, restorePreview.error))
+                  : null,
+                h(
+                  Field,
+                  { label: '恢复方式' },
                   h(
                     'div',
-                    { className: 'tp-summary-heading' },
-                    h('span', { className: 'tp-summary-title' }, `恢复完成，有 ${missingCredentials.length} 项凭据待补填`),
-                    h(
-                      'span',
-                      { className: 'tp-summary-sub' },
-                      '备份不包含密钥，以下环境或数据库连接的密钥字段已清空；逐条点击右侧按钮可直达对应配置页补填，补填后相关节点流与计划才能正常调用。',
+                    { className: 'tp-clar-option-list', role: 'radiogroup', 'aria-label': '恢复方式' },
+                    [
+                      {
+                        value: 'overwrite' as const,
+                        label: '覆盖当前工作区（保留当前安全配置）',
+                        desc: '覆盖当前业务数据；白名单、脱敏与 AI 外发开关保留，历史审计日志合并。',
+                      },
+                      {
+                        value: 'new_workspace' as const,
+                        label: '导入到新建空白工作区（重置安全配置）',
+                        desc: '新建独立空白工作区并导入备份，完成后自动切换并重置安全配置为最严默认值。',
+                      },
+                    ].map((opt) => {
+                      const selected = restoreMode === opt.value
+                      return h(
+                        'button',
+                        {
+                          key: opt.value,
+                          type: 'button',
+                          role: 'radio',
+                          'aria-checked': selected,
+                          className: `tp-clar-option${selected ? ' tp-clar-option-selected' : ''}`,
+                          onClick: () => setRestoreMode(opt.value),
+                        },
+                        h('span', { className: 'tp-clar-option-radio', 'aria-hidden': 'true' }, selected ? h('span', { className: 'tp-clar-option-radio-dot' }) : null),
+                        h('span', { className: 'tp-clar-option-body' }, h('span', { className: 'tp-clar-option-label' }, opt.label), h('span', { className: 'tp-clar-option-desc' }, opt.desc)),
+                      )
+                    }),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-row', style: { alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' } },
+                  h(
+                    Field,
+                    { label: '确认口令' },
+                    h('input', {
+                      className: 'tp-input',
+                      value: confirmText,
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setConfirmText(event.target.value),
+                      placeholder: '输入 RESTORE',
+                    }),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-danger',
+                      onClick: () => { void restore() },
+                      disabled,
+                      title: busy ? undefined : restoreText.trim() === '' ? '请先选择或粘贴备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined,
+                    },
+                    busy ? '恢复中…' : '恢复备份',
+                  ),
+                ),
+                missingCredentials.length > 0
+                  ? h(
+                      'div',
+                      { className: 'tp-summary tp-summary-warn', role: 'status', 'data-testid': 'tp-missing-credentials' },
+                      h(
+                        'div',
+                        { className: 'tp-summary-head' },
+                        h(
+                          'div',
+                          { className: 'tp-summary-heading' },
+                          h('span', { className: 'tp-summary-title' }, `恢复完成，有 ${missingCredentials.length} 项凭据待补填`),
+                          h('span', { className: 'tp-summary-sub' }, '备份不包含密钥，逐条点击右侧按钮可直达对应配置页补填。'),
+                        ),
+                      ),
+                      h(
+                        'ul',
+                        { className: 'tp-cred-list' },
+                        missingCredentials.map((item) => {
+                          const isEnv = item.kind === 'environment'
+                          const moduleId = isEnv ? 'api' : 'db'
+                          const pageId = isEnv ? 'environments' : 'connections'
+                          const actionLabel = isEnv ? '去修复' : '去配置'
+                          const kindLabel = isEnv ? '环境' : '数据库'
+                          const displayName = item.name || item.id
+                          return h(
+                            'li',
+                            { key: `${item.kind}:${item.id}`, className: 'tp-cred-item', 'data-credential-kind': item.kind, 'data-credential-id': item.id },
+                            h('div', { className: 'tp-cred-main' }, h('span', { className: 'tp-cred-kind' }, kindLabel), h('span', { className: 'tp-cred-name', title: displayName }, displayName), h('span', { className: 'tp-cred-id tp-mono' }, `（${item.id}）`)),
+                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary tp-cred-action', 'data-testid': `tp-credential-fix-${item.kind}-${item.id}`, onClick: () => navigateWorkbench(moduleId, pageId) }, actionLabel),
+                          )
+                        }),
+                      ),
+                      h(QuickLinks, {
+                        hint: '批量入口：',
+                        links: [
+                          { label: '接口测试环境列表', moduleId: 'api', pageId: 'environments' },
+                          { label: '数据库连接列表', moduleId: 'db', pageId: 'connections' },
+                        ],
+                      }),
+                    )
+                  : null,
+              ),
+            ),
+          )
+        : null,
+
+      activeTab === 'batches'
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h('h3', null, `AI 写入批次（${batchItems.length}）`),
+              h('span', { className: 'tp-hint' }, '支持界面 L2 整批/部分撤销，已人工编辑或被引用的条目自动跳过'),
+            ),
+            batchItems.length === 0
+              ? h(Empty, { text: '暂无 AI 写入批次记录', hint: '在测试模式由 AI 批量写入测试资产后，批次记录将在此汇总并支持一键撤销。' })
+              : h(
+                  'table',
+                  { className: 'tp-table' },
+                  h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '技能 / 对象'), h('th', null, '条数'), h('th', null, '状态'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                  h(
+                    'tbody',
+                    null,
+                    batchItems.map((b) =>
+                      h(
+                        'tr',
+                        { key: b.id },
+                        h('td', { className: 'tp-mono' }, b.id),
+                        h('td', null, h('div', null, b.skill), h('div', { className: 'tp-hint tp-mono' }, b.objectType)),
+                        h('td', { className: 'tp-mono' }, String(b.totalCount)),
+                        h(
+                          'td',
+                          null,
+                          h(Badge, { status: b.status === 'reverted' ? 'deprecated' : b.status === 'partial_reverted' ? 'draft' : 'confirmed' }),
+                          b.skippedItems && b.skippedItems.length > 0 ? h('div', { className: 'tp-hint' }, `已跳过 ${b.skippedItems.length} 条`) : null,
+                        ),
+                        h('td', { className: 'tp-hint' }, nowText(b.createdAt)),
+                        h(
+                          'td',
+                          null,
+                          b.status === 'reverted'
+                            ? h('span', { className: 'tp-hint' }, '已撤销')
+                            : h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm tp-btn-danger',
+                                  disabled: revertingBatchId !== null,
+                                  onClick: () => { void revertBatch(b) },
+                                },
+                                revertingBatchId === b.id ? '撤销中…' : 'L2 撤销批次',
+                              ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                h(
-                  'ul',
-                  { className: 'tp-cred-list' },
-                  missingCredentials.map((item) => {
-                    const isEnv = item.kind === 'environment'
-                    const moduleId = isEnv ? 'api' : 'db'
-                    const pageId = isEnv ? 'environments' : 'connections'
-                    const actionLabel = isEnv ? '去修复' : '去配置'
-                    const kindLabel = isEnv ? '环境' : '数据库'
-                    const displayName = item.name || item.id
-                    return h(
-                      'li',
-                      {
-                        key: `${item.kind}:${item.id}`,
-                        className: 'tp-cred-item',
-                        'data-credential-kind': item.kind,
-                        'data-credential-id': item.id,
-                      },
-                      h(
-                        'div',
-                        { className: 'tp-cred-main' },
-                        h('span', { className: 'tp-cred-kind' }, kindLabel),
-                        h('span', { className: 'tp-cred-name', title: displayName }, displayName),
-                        h('span', { className: 'tp-cred-id tp-mono' }, `（${item.id}）`),
-                      ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'tp-btn tp-btn-sm tp-btn-primary tp-cred-action',
-                          'data-testid': `tp-credential-fix-${item.kind}-${item.id}`,
-                          title: isEnv
-                            ? `前往「接口自动化 → 环境」修复 ${displayName} 的凭据`
-                            : `前往「数据库配置 → 连接」修复 ${displayName} 的凭据`,
-                          'aria-label': `${actionLabel}：${kindLabel} ${displayName}（${item.id}）`,
-                          onClick: () => navigateWorkbench(moduleId, pageId),
-                        },
-                        actionLabel,
-                      ),
-                    )
-                  }),
-                ),
-                h(QuickLinks, {
-                  hint: '批量入口：',
-                  links: [
-                    { label: '接口测试环境列表', moduleId: 'api', pageId: 'environments' },
-                    { label: '数据库连接列表', moduleId: 'db', pageId: 'connections' },
-                  ],
-                }),
-              )
-            : null,
-        ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, '审计日志'),
-          h('span', { className: 'tp-hint' }, '记录环境变量导入、密钥轮换等敏感操作（最近 20 条）'),
-        ),
-        audit.data?.items?.length
-          ? h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '操作'), h('th', null, '对象'), h('th', null, '说明'))),
+          )
+        : null,
+
+      activeTab === 'audit'
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h('h3', null, `审计日志（${filteredAudit.length}${filteredAudit.length !== auditItems.length ? ` / ${auditItems.length}` : ''}）`),
+            ),
+            h(
+              FilterBar,
+              { activeCount: [auditQuery.trim(), auditActor].filter(Boolean).length },
+              h('input', {
+                className: 'tp-input tp-filter-search',
+                value: auditQuery,
+                placeholder: '搜索操作、对象、批次号或说明…',
+                'aria-label': '搜索审计日志',
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setAuditQuery(e.target.value),
+              }),
               h(
-                'tbody',
-                null,
-                audit.data.items.map((item) =>
-                  h(
-                    'tr',
-                    { key: item.id },
-                    h('td', { className: 'tp-hint' }, nowText(item.at)),
-                    h('td', { className: 'tp-mono' }, item.action),
-                    h('td', { className: 'tp-mono' }, item.target),
-                    h('td', null, item.detail || '—'),
-                  ),
-                ),
+                Select,
+                { className: 'tp-select', value: auditActor, 'aria-label': '按操作来源筛选', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAuditActor(e.target.value) },
+                h('option', { value: '' }, '全部来源'),
+                h('option', { value: 'human' }, '人工操作'),
+                h('option', { value: 'ai' }, 'AI 工具写入'),
               ),
-            )
-          : h(Empty, { text: '暂无审计记录：导入环境变量或轮换密钥后会出现在这里。' }),
-      ),
+              auditQuery.trim() || auditActor ? h(Button, { size: 'sm', onClick: () => { setAuditQuery(''); setAuditActor('') } }, '清空筛选') : null,
+            ),
+            filteredAudit.length > 0
+              ? h(
+                  'table',
+                  { className: 'tp-table' },
+                  h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '来源'), h('th', null, '操作'), h('th', null, '对象'), h('th', null, '说明'))),
+                  h(
+                    'tbody',
+                    null,
+                    pagedAudit.items.map((item) =>
+                      h(
+                        'tr',
+                        { key: item.id },
+                        h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.at)),
+                        h('td', null, h('span', { className: item.actor === 'ai' ? 'tp-pill tp-pill-amber' : 'tp-pill tp-pill-gray' }, item.actor === 'ai' ? 'AI' : '人工')),
+                        h('td', { className: 'tp-mono' }, item.action),
+                        h('td', { className: 'tp-mono' }, item.target),
+                        h('td', null, item.detail || '—', item.batchId ? h('span', { className: 'tp-hint tp-mono', style: { marginLeft: 6 } }, `[${item.batchId}]`) : null),
+                      ),
+                    ),
+                  ),
+                )
+              : h(Empty, { text: '暂无匹配的审计记录。' }),
+            filteredAudit.length > 0 ? h(Pager, { page: pagedAudit.page, total: filteredAudit.length, onPage: pagedAudit.setPage }) : null,
+          )
+        : null,
     )
   }
 

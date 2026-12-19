@@ -1428,16 +1428,16 @@ export function createQualitySection(kit: ClientKit) {
     stateLabel: string
   }
 
-  /** 追溯矩阵：按功能模块把来源文档 / 业务规则 / 测试点 / 测试用例串起来，只读派生不写库。 */
+  /** 追溯矩阵：4 标签页整合模块矩阵、用例追溯、模块覆盖审计与需求覆盖率（含 AI 补全缺口）。 */
   function TraceabilityPage(): JSX.Element {
-    const [tab, setTab] = useState<'matrix' | 'cases'>('matrix')
+    const [tab, setTab] = useState<'matrix' | 'cases' | 'audit' | 'coverage'>('matrix')
     const [moduleFilter, setModuleFilter] = useState('')
     const [stateFilter, setStateFilter] = useState('')
     const [query, setQuery] = useState('')
     const modules = useLoad<{ items: TraceModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const rules = useLoad<{ items: TraceRuleItem[] }>(() => call('/tp/api/business-rules'), [])
-    const points = useLoad<{ items: TracePointItem[] }>(() => call('/tp/api/testpoints'), [])
-    const cases = useLoad<{ items: TraceCaseItem[] }>(() => call('/tp/api/cases'), [])
+    const points = useLoad<{ items: TracePointItem[] }>(() => call('/tp/api/testpoints?limit=1000'), [])
+    const cases = useLoad<{ items: TraceCaseItem[] }>(() => call('/tp/api/cases?limit=1000'), [])
     const docs = useLoad<{ items: TraceDocItem[] }>(() => call('/tp/api/docs'), [])
     const error = modules.error ?? rules.error ?? points.error ?? cases.error ?? docs.error
 
@@ -1447,6 +1447,7 @@ export function createQualitySection(kit: ClientKit) {
     const caseList = cases.data?.items ?? []
     const docMap = new Map((docs.data?.items ?? []).map((doc) => [doc.id, doc]))
     const pointMap = new Map(pointList.map((point) => [point.id, point]))
+    const moduleMap = new Map(moduleList.map((mod) => [mod.id, mod.name]))
     const casesByPoint = new Map<string, TraceCaseItem[]>()
     for (const item of caseList) {
       if (!item.testPointId) continue
@@ -1506,18 +1507,19 @@ export function createQualitySection(kit: ClientKit) {
     })
     const totalPoints = rows.reduce((sum, row) => sum + row.points, 0)
     const linkedTotal = rows.reduce((sum, row) => sum + row.linkedPoints, 0)
-    const modulesWithoutPoints = rows.filter((row) => row.points === 0 && (row.rules > 0 || row.cases > 0)).length
+    const modulesWithoutDesign = rows.filter((row) => row.key && row.points === 0).length
     const casesWithPoint = caseList.filter((item) => Boolean(item.testPointId)).length
     const caseCoverage = caseList.length > 0 ? `${Math.round((casesWithPoint / caseList.length) * 100)}%` : '—'
     const filteredCases = caseList.filter((item) => {
       const moduleId = moduleIdOfCase(item)
       if (moduleFilter && moduleId !== moduleFilter) return false
       if (!query.trim()) return true
-      const moduleName = moduleList.find((mod) => mod.id === moduleId)?.name ?? ''
+      const moduleName = moduleMap.get(moduleId) ?? ''
       const pointTitle = item.testPointId ? pointMap.get(item.testPointId)?.title ?? '' : ''
       const text = `${item.id} ${item.title} ${moduleId} ${moduleName} ${pointTitle}`.toLowerCase()
       return text.includes(query.trim().toLowerCase())
     })
+    const pagedTraceCases = usePaged(filteredCases)
     const percent = (current: number, total: number): number => (total > 0 ? Math.round((current / total) * 100) : 0)
     const stateClass: Record<TraceMatrixRow['stateKey'], string> = {
       complete: 'tp-badge tp-badge-confirmed',
@@ -1531,199 +1533,278 @@ export function createQualitySection(kit: ClientKit) {
       h(ErrorBanner, { error }),
       h(
         'div',
-        { className: 'tp-trace-summary' },
-        h(StatCard, { label: '功能模块', value: moduleList.length }),
-        h(StatCard, { label: '测试点关联用例', value: `${linkedTotal}/${totalPoints}` }),
-        h(StatCard, { label: '缺测试设计模块', value: modulesWithoutPoints }),
-        h(StatCard, { label: '用例关联测试点', value: caseCoverage, hint: `${casesWithPoint}/${caseList.length} 条用例带测试点` }),
+        { className: 'tp-toolbar tp-toolbar-spread' },
+        h(Seg, {
+          value: tab,
+          items: [
+            { value: 'matrix', label: '模块矩阵' },
+            { value: 'cases', label: '用例追溯' },
+            { value: 'audit', label: '覆盖审计' },
+            { value: 'coverage', label: '需求覆盖率' },
+          ],
+          onChange: (next: string) => setTab(next as 'matrix' | 'cases' | 'audit' | 'coverage'),
+        }),
       ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, '追溯矩阵'),
-          h(
-            'div',
-            { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' } },
-            h(Seg, {
-              value: tab,
-              items: [
-                { value: 'matrix' as const, label: '模块矩阵' },
-                { value: 'cases' as const, label: '用例追溯' },
-              ],
-              onChange: (next: string) => setTab(next === 'cases' ? 'cases' : 'matrix'),
-            }),
-            h(
-              Select,
-              { className: 'tp-select', value: moduleFilter, 'aria-label': '按功能模块筛选', style: { width: 210 }, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
-              h('option', { value: '' }, '全部模块'),
-              moduleList.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.id} ${mod.name}`)),
-            ),
-            tab === 'matrix'
-              ? h(
-                  Select,
-                  { className: 'tp-select', value: stateFilter, 'aria-label': '按追溯状态筛选', style: { width: 170 }, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStateFilter(event.target.value) },
-                  h('option', { value: '' }, '全部追溯状态'),
-                  h('option', { value: 'complete' }, '完整'),
-                  h('option', { value: 'partial' }, '部分'),
-                  h('option', { value: 'missing' }, '缺测试点/用例'),
-                  h('option', { value: 'no-design' }, '无测试设计'),
-                )
-              : null,
-            h('input', {
-              className: 'tp-input',
-              value: query,
-              placeholder: tab === 'matrix' ? '搜索模块或文档…' : '搜索用例/测试点…',
-              'aria-label': '搜索追溯对象',
-              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-              style: { width: 200 },
-            }),
-          ),
-        ),
-        tab === 'matrix'
-          ? filteredRows.length === 0
-            ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能需求」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能需求') })
-            : h(
-                TableFrame,
-                // 追溯矩阵：来源文档为辅助信息，窄屏优先保留各环节数量与追溯状态。
-                {
-                  tableId: 'traceability-matrix',
-                  className: 'tp-table',
-                  columns: [
-                    { label: '功能模块' },
-                    { label: '来源文档', optional: true },
-                    { label: '业务规则' },
-                    { label: '测试点' },
-                    { label: '测试用例' },
-                    { label: '测试点→用例' },
-                    { label: '追溯状态', compact: true },
-                    { label: '操作' },
-                  ],
-                },
+      tab === 'audit'
+        ? h(CoverageAuditPage, null)
+        : tab === 'coverage'
+          ? h(RequirementCoveragePage, null)
+          : h(
+              'div',
+              { className: 'tp-stack' },
+              h(
+                'div',
+                { className: 'tp-trace-summary' },
+                h(StatCard, { label: '功能模块', value: moduleList.length }),
+                h(StatCard, { label: '测试点关联用例', value: `${linkedTotal}/${totalPoints}` }),
+                h(StatCard, { label: '缺测试设计模块', value: modulesWithoutDesign }),
+                h(StatCard, { label: '用例关联测试点', value: caseCoverage, hint: `${casesWithPoint}/${caseList.length} 条用例带测试点` }),
+              ),
+              h(
+                'div',
+                { className: 'tp-panel' },
                 h(
-                  'tbody',
-                  null,
-                  filteredRows.map((row) =>
-                    h(
-                      'tr',
-                      { key: row.key || '__unassigned', className: row.key ? undefined : 'tp-trace-unattributed' },
-                      h('td', null, h('div', null, row.name), h('div', { className: 'tp-hint tp-mono' }, row.id)),
-                      h('td', { className: 'tp-trace-docs', title: row.docs.join('、') }, row.docs.length > 0 ? `${row.docs.length} 份 · ${row.docs.slice(0, 2).join('、')}${row.docs.length > 2 ? '…' : ''}` : '—'),
-                      h('td', null, row.rules),
-                      h('td', null, row.points),
-                      h('td', null, row.cases),
-                      h('td', null, h('div', { className: 'tp-trace-bar' }, h('div', { className: 'tp-trace-bar-track' }, h('div', { className: 'tp-trace-bar-fill', style: { width: `${percent(row.linkedPoints, row.points)}%` } })), h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`))),
-                      h('td', null, h('span', { className: stateClass[row.stateKey] }, row.stateLabel)),
-                      h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
-                        h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点'),
-                        h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '查看用例'),
-                      )),
-                    ),
-                  ),
+                  'div',
+                  { className: 'tp-panel-head' },
+                  h('h3', null, '追溯矩阵'),
                 ),
-              )
-          : filteredCases.length === 0
-            ? h(Empty, { text: '还没有可追溯的测试用例。', hint: '在「测试用例」页新建用例并关联测试点后，这里会自动出现。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
-            : h(
-                TableFrame,
-                // 用例追溯：关联接口/节点流为辅助定位，窄屏优先保留编号、标题、模块与状态。
-                {
-                  tableId: 'traceability-cases',
-                  className: 'tp-table',
-                  columns: [
-                    { label: '用例编号', compact: true },
-                    { label: '用例标题' },
-                    { label: '功能模块' },
-                    { label: '关联测试点', compact: true },
-                    { label: '关联接口', optional: true },
-                    { label: '关联自动化', optional: true },
-                    { label: '优先级', compact: true },
-                    { label: '聚合与状态', compact: true },
-                    { label: '操作' },
-                  ],
-                },
                 h(
-                  'tbody',
-                  null,
-                  filteredCases.map((item) =>
-                    h(
-                      'tr',
-                      { key: item.id },
-                      h('td', { className: 'tp-mono tp-nowrap' }, item.id),
-                      h('td', { className: 'tp-ellipsis', title: item.title }, item.title),
-                      h('td', null, (() => { const moduleId = moduleIdOfCase(item); return moduleId ? `${moduleId} ${moduleList.find((mod) => mod.id === moduleId)?.name ?? ''}` : '未归属' })()),
-                      h('td', { className: 'tp-mono tp-nowrap' }, item.testPointId ?? '—'),
-                      h('td', { className: 'tp-mono tp-nowrap' }, item.interfaceId ?? '—'),
-                      h(
-                        'td',
-                        null,
-                        item.linkedScriptSummaries && item.linkedScriptSummaries.length > 0
-                          ? h(
-                              'div',
-                              { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
-                              ...item.linkedScriptSummaries.map((s) =>
+                  FilterBar,
+                  { activeCount: [moduleFilter, stateFilter, query.trim()].filter(Boolean).length },
+                  h('input', {
+                    className: 'tp-input tp-filter-search',
+                    value: query,
+                    placeholder: tab === 'matrix' ? '搜索模块或文档…' : '搜索用例或测试点…',
+                    'aria-label': '搜索追溯对象',
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+                  }),
+                  h(
+                    Select,
+                    { className: 'tp-select', value: moduleFilter, 'aria-label': '按功能模块筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
+                    h('option', { value: '' }, '全部模块'),
+                    ...moduleList.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
+                  ),
+                  tab === 'matrix'
+                    ? h(
+                        Select,
+                        { className: 'tp-select', value: stateFilter, 'aria-label': '按追溯状态筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStateFilter(event.target.value) },
+                        h('option', { value: '' }, '全部追溯状态'),
+                        h('option', { value: 'complete' }, '完整'),
+                        h('option', { value: 'partial' }, '部分'),
+                        h('option', { value: 'missing' }, '缺测试点/用例'),
+                        h('option', { value: 'no-design' }, '无测试设计'),
+                      )
+                    : null,
+                  moduleFilter || stateFilter || query.trim()
+                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setModuleFilter(''); setStateFilter(''); setQuery('') } }, '清空筛选')
+                    : null,
+                ),
+                tab === 'matrix'
+                  ? filteredRows.length === 0
+                    ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能需求」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能需求') })
+                    : h(
+                        TableFrame,
+                        {
+                          tableId: 'traceability-matrix',
+                          className: 'tp-table',
+                          columns: [
+                            { label: '功能模块' },
+                            { label: '来源文档', optional: true },
+                            { label: '业务规则' },
+                            { label: '测试点' },
+                            { label: '测试用例' },
+                            { label: '测试点→用例' },
+                            { label: '追溯状态', compact: true },
+                            { label: '操作' },
+                          ],
+                        },
+                        h(
+                          'tbody',
+                          null,
+                          filteredRows.map((row) =>
+                            h(
+                              'tr',
+                              { key: row.key || '__unassigned', className: row.key ? undefined : 'tp-trace-unattributed' },
+                              h('td', null, h(EntityRef, { id: row.key || null, name: row.name })),
+                              h('td', { className: 'tp-trace-docs', title: row.docs.join('、') }, row.docs.length > 0 ? `${row.docs.length} 份 · ${row.docs.slice(0, 2).join('、')}${row.docs.length > 2 ? '…' : ''}` : '—'),
+                              h('td', { className: 'tp-mono' }, String(row.rules)),
+                              h('td', { className: 'tp-mono' }, String(row.points)),
+                              h('td', { className: 'tp-mono' }, String(row.cases)),
+                              h('td', null, h('div', { className: 'tp-trace-bar' }, h('div', { className: 'tp-trace-bar-track' }, h('div', { className: 'tp-trace-bar-fill', style: { width: `${percent(row.linkedPoints, row.points)}%` } })), h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`))),
+                              h('td', null, h('span', { className: stateClass[row.stateKey] }, row.stateLabel)),
+                              h(
+                                'td',
+                                null,
+                                h(RowActions, {
+                                  direct: [
+                                    {
+                                      label: '测试点',
+                                      onClick: () =>
+                                        requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
+                                          moduleId: row.key || '__none__',
+                                          label: `模块：${row.name}`,
+                                        }),
+                                    },
+                                    {
+                                      label: '用例',
+                                      onClick: () =>
+                                        requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                                          moduleId: row.key || '__none__',
+                                          label: `模块：${row.name}`,
+                                        }),
+                                    },
+                                  ],
+                                }),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                  : filteredCases.length === 0
+                    ? h(Empty, { text: '还没有可追溯的测试用例。', hint: '在「测试用例」页新建用例并关联测试点后，这里会自动出现。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
+                    : h(
+                        TableFrame,
+                        {
+                          tableId: 'traceability-cases',
+                          className: 'tp-table',
+                          columns: [
+                            { label: '用例编号', compact: true },
+                            { label: '用例标题' },
+                            { label: '功能模块' },
+                            { label: '关联测试点' },
+                            { label: '关联接口', optional: true },
+                            { label: '关联自动化', optional: true },
+                            { label: '优先级', compact: true },
+                            { label: '聚合与状态', compact: true },
+                            { label: '操作' },
+                          ],
+                        },
+                        h(
+                          'tbody',
+                          null,
+                          pagedTraceCases.items.map((item) => {
+                            const modId = moduleIdOfCase(item)
+                            const tpInfo = item.testPointId ? pointMap.get(item.testPointId) : null
+                            return h(
+                              'tr',
+                              { key: item.id },
+                              h('td', { className: 'tp-mono tp-nowrap' }, item.id),
+                              h(
+                                'td',
+                                null,
                                 h(
-                                  'span',
+                                  'button',
                                   {
-                                    key: `${s.kind}-${s.id}`,
-                                    className: s.syncStatus === 'synced' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber',
-                                    title: `同步状态：${s.syncStatus} / 最近运行：${s.latestRunStatus ?? '未运行'}`,
+                                    type: 'button',
+                                    className: 'tp-row-title-btn',
+                                    title: item.title,
+                                    onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { openId: item.id }),
                                   },
-                                  `${s.id}${s.syncStatus === 'upstream_warning' ? '(预警)' : s.syncStatus === 'pending_sync' ? '(待同步)' : s.syncStatus === 'upstream_deprecated' ? '(废弃)' : ''}`,
+                                  h('span', { className: 'tp-row-title-text' }, item.title),
                                 ),
                               ),
+                              h('td', null, h(EntityRef, { id: modId || null, name: modId ? moduleMap.get(modId) : null, fallback: '未归属' })),
+                              h(
+                                'td',
+                                null,
+                                h(EntityRef, {
+                                  id: item.testPointId,
+                                  name: tpInfo?.title ?? null,
+                                  onClick: item.testPointId
+                                    ? () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { openId: item.testPointId ?? undefined })
+                                    : undefined,
+                                }),
+                              ),
+                              h('td', { className: 'tp-mono tp-nowrap' }, item.interfaceId ?? '—'),
+                              h(
+                                'td',
+                                null,
+                                item.linkedScriptSummaries && item.linkedScriptSummaries.length > 0
+                                  ? h(
+                                      'div',
+                                      { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
+                                      ...item.linkedScriptSummaries.map((s) =>
+                                        h(
+                                          'span',
+                                          {
+                                            key: `${s.kind}-${s.id}`,
+                                            className: s.syncStatus === 'synced' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber',
+                                            title: `同步状态：${s.syncStatus} / 最近运行：${s.latestRunStatus ?? '未运行'}`,
+                                          },
+                                          `${s.id}${s.syncStatus === 'upstream_warning' ? '(预警)' : s.syncStatus === 'pending_sync' ? '(待同步)' : s.syncStatus === 'upstream_deprecated' ? '(废弃)' : ''}`,
+                                        ),
+                                      ),
+                                    )
+                                  : h('span', { className: 'tp-mono tp-nowrap' }, item.scenarioId ?? '—'),
+                              ),
+                              h('td', { className: 'tp-mono' }, item.priority || '—'),
+                              h(
+                                'td',
+                                null,
+                                h(
+                                  'div',
+                                  { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                                  h(Badge, { status: item.status }),
+                                  item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
+                                  item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
+                                    ? h(
+                                        'span',
+                                        {
+                                          className:
+                                            item.aggregatedStatus === 'passed'
+                                              ? 'tp-pill tp-pill-green'
+                                              : item.aggregatedStatus === 'failed'
+                                                ? 'tp-pill tp-pill-red'
+                                                : 'tp-pill tp-pill-amber',
+                                        },
+                                        item.aggregatedStatus === 'passed' ? '已通过' : item.aggregatedStatus === 'failed' ? '已失败' : '未完全验证',
+                                      )
+                                    : null,
+                                ),
+                              ),
+                              h(
+                                'td',
+                                null,
+                                h(RowActions, {
+                                  direct: [
+                                    {
+                                      label: '打开用例',
+                                      onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { openId: item.id }),
+                                    },
+                                  ],
+                                  overflow: [
+                                    item.testPointId
+                                      ? {
+                                          label: '查看测试点',
+                                          onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { openId: item.testPointId ?? undefined }),
+                                        }
+                                      : null,
+                                    item.interfaceId
+                                      ? {
+                                          label: '查看接口',
+                                          onClick: () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: item.interfaceId }),
+                                        }
+                                      : null,
+                                  ],
+                                }),
+                              ),
                             )
-                          : h('span', { className: 'tp-mono tp-nowrap' }, item.scenarioId ?? '—'),
-                      ),
-                      h('td', null, item.priority || '—'),
-                      h(
-                        'td',
-                        null,
-                        h(
-                          'div',
-                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
-                          h(Badge, { status: item.status }),
-                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
-                          item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
-                            ? h(
-                                'span',
-                                {
-                                  className:
-                                    item.aggregatedStatus === 'passed'
-                                      ? 'tp-pill tp-pill-green'
-                                      : item.aggregatedStatus === 'failed'
-                                        ? 'tp-pill tp-pill-red'
-                                        : 'tp-pill tp-pill-amber',
-                                },
-                                item.aggregatedStatus === 'passed'
-                                  ? '已通过'
-                                  : item.aggregatedStatus === 'failed'
-                                    ? '已失败'
-                                    : '未完全验证',
-                              )
-                            : null,
+                          }),
                         ),
                       ),
-                      h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
-                        item.testPointId ? h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '测试点') : null,
-                        item.interfaceId ? h('button', { className: 'tp-btn tp-btn-sm', onClick: () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: item.interfaceId }) }, '查看接口') : null,
-                        item.scenarioId ? h(NavButton, { moduleId: 'api', pageId: 'cases', size: 'sm' }, '节点流') : null,
-                      )),
-                    ),
-                  ),
-                ),
+                tab === 'cases' && filteredCases.length > 0
+                  ? h(Pager, { page: pagedTraceCases.page, total: filteredCases.length, onPage: pagedTraceCases.setPage })
+                  : null,
               ),
-      ),
-      h(QuickLinks, {
-        hint: '追溯矩阵为只读派生：补齐测试点或用例关联即可提升完整度。',
-        links: [
-          { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
-          { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' },
-          { label: '去测试用例', moduleId: 'testsuite', pageId: 'cases' },
-        ],
-      }),
+              h(QuickLinks, {
+                hint: '追溯矩阵为只读派生：补齐测试点或用例关联即可提升完整度。',
+                links: [
+                  { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
+                  { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' },
+                  { label: '去测试用例', moduleId: 'testsuite', pageId: 'cases' },
+                ],
+              }),
+            ),
     )
   }
 

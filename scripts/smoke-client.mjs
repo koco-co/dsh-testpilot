@@ -745,11 +745,11 @@ const pageCases = [
   ['testsuite', 'testpoints', ['测试点', '新建测试点', '全部模块', '全部分类', '全部优先级', '只看待更新']],
   ['testsuite', 'cases', ['用例总数', 'AI 生成用例', '新建用例', '全部功能模块', '全部评审结论', '只看待更新']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清', '全部模块', '全部状态']],
-  ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
+  ['testsuite', 'settings-data', ['项目设置与数据', '数据与备份', 'AI 写入批次', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
   ['testsuite', 'experience', ['经验沉淀', '新建经验']],
   ['testsuite', 'case-specs', ['当前规范', '版本历史与对比', '新建规范']],
-  ['testsuite', 'traceability', ['追溯矩阵', '模块矩阵', '用例追溯', '缺测试设计模块', '用例关联测试点']],
-  ['testsuite', 'change-impact', ['变更影响', '分析变更影响', '可能受影响的模块']],
+  ['testsuite', 'traceability', ['追溯矩阵', '模块矩阵', '用例追溯', '覆盖审计', '需求覆盖率', '缺测试设计模块', '用例关联测试点']],
+  ['testsuite', 'change-impact', ['变更影响', '回归清单与批次', '仓库与基线', '分析变更影响', '可能受影响的模块']],
 ]
 for (const [moduleId, pageId, expectedList] of pageCases) {
   const html = renderInitialView({ moduleId, pageId })
