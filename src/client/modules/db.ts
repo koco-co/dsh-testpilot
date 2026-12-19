@@ -30,7 +30,7 @@ export function createDbModule(kit: ClientKit) {
     formatDate,
     Button,
     Select,
-    Modal,
+    Drawer,
     InfoTip,
     RowActions,
     TableFrame,
@@ -39,6 +39,10 @@ export function createDbModule(kit: ClientKit) {
     Empty,
     Field,
     StatCard,
+    EntityRef,
+    FilterBar,
+    Pager,
+    usePaged,
   } = kit
 
   const { DbSchemaPage } = createDbSchemaPage(kit)
@@ -70,6 +74,7 @@ export function createDbModule(kit: ClientKit) {
       if (!keyword) return true
       return `${item.id} ${item.name} ${item.description} ${item.sql}`.toLowerCase().includes(keyword)
     })
+    const pagedVisible = usePaged(visible)
     const latest = items.reduce((acc, item) => (item.meta.updatedAt > acc ? item.meta.updatedAt : acc), '')
 
     /** 按连接方言给出可直接执行的示例 SQL，避免默认示例与数据库类型不符。 */
@@ -177,28 +182,31 @@ export function createDbModule(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, `公共 SQL（${visible.length}/${items.length}）`),
+        ),
+        h(
+          FilterBar,
+          { activeCount: [query, filterConnection].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            placeholder: '搜索名称、描述或 SQL',
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            style: { flex: '1 1 220px', maxWidth: 300 },
+          }),
           h(
-            'div',
-            { className: 'tp-row' },
-            h('input', {
-              className: 'tp-input',
-              placeholder: '搜索名称、描述或 SQL',
-              value: query,
-              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-              style: { width: 240 },
-            }),
-            h(
-              Select,
-              {
-                className: 'tp-input',
-                value: filterConnection,
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFilterConnection(event.target.value),
-                'aria-label': '按数据库连接筛选',
-              },
-              h('option', { value: '' }, '全部连接'),
-              connectionItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
-            ),
+            Select,
+            {
+              className: 'tp-select',
+              value: filterConnection,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFilterConnection(event.target.value),
+              'aria-label': '按数据库连接筛选',
+            },
+            h('option', { value: '' }, '全部连接'),
+            connectionItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
           ),
+          query || filterConnection
+            ? h(Button, { onClick: () => { setQuery(''); setFilterConnection('') } }, '重置')
+            : null,
         ),
         visible.length === 0
           ? h(Empty, {
@@ -229,7 +237,7 @@ export function createDbModule(kit: ClientKit) {
               h(
                 'tbody',
                 null,
-                visible.map((item) => {
+                pagedVisible.items.map((item) => {
                   const paramNames = sqlParamNames(item.sql)
                   const connection = item.connectionId ? connectionsById.get(item.connectionId) : undefined
                   return h(
@@ -242,7 +250,7 @@ export function createDbModule(kit: ClientKit) {
                       h('div', { className: 'tp-ellipsis', title: item.name }, item.name),
                       h('div', { className: 'tp-hint tp-ellipsis', title: item.sql }, item.description || item.sql.slice(0, 90)),
                     ),
-                    h('td', { className: 'tp-nowrap tp-ellipsis' }, connection ? `${connection.id} · ${connection.name}` : h('span', { className: 'tp-hint' }, '未绑定')),
+                    h('td', null, connection ? h(EntityRef, { id: connection.id, name: connection.name }) : h('span', { className: 'tp-hint' }, '未绑定')),
                     h(
                       'td',
                       null,
@@ -268,26 +276,33 @@ export function createDbModule(kit: ClientKit) {
                 }),
               ),
             ),
+        h(Pager, { page: pagedVisible.page, total: visible.length, onPage: pagedVisible.setPage }),
       ),
       editorOpen
         ? h(
-            Modal,
+            Drawer,
             {
               title: editingId ? `编辑公共 SQL · ${editingId}` : '新建公共 SQL',
-              description: '公共 SQL 只保存只读模板；执行仍走「SQL 查询」页的单条只读校验。',
+              subtitle: '公共 SQL 只保存只读模板；执行仍走「SQL 查询」页的单条只读校验。',
+              wide: true,
               onClose: () => setEditorOpen(false),
               footer: h(
-                React.Fragment,
-                null,
-                h(Button, { onClick: () => setEditorOpen(false) }, '取消'),
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, editingId ? `模板编号：${editingId}` : '仅支持只读 SQL 语句'),
                 h(
-                  Button,
-                  {
-                    variant: 'primary',
-                    disabled: busy || draft.name.trim() === '' || draft.sql.trim() === '',
-                    onClick: () => { void save() },
-                  },
-                  busy ? '保存中…' : '保存',
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(Button, { onClick: () => setEditorOpen(false) }, '取消'),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      disabled: busy || draft.name.trim() === '' || draft.sql.trim() === '',
+                      onClick: () => { void save() },
+                    },
+                    busy ? '保存中…' : '保存',
+                  ),
                 ),
               ),
             },
@@ -363,6 +378,7 @@ export function createDbModule(kit: ClientKit) {
       if (!keyword) return true
       return `${item.id} ${item.name} ${item.host ?? ''} ${item.database ?? ''} ${item.path ?? ''} ${item.note ?? ''}`.toLowerCase().includes(keyword)
     })
+    const pagedItems = usePaged(items)
 
     const resetForm = (nextKind: 'postgresql' | 'mysql' | 'sqlite' = 'mysql'): void => {
       setKind(nextKind)
@@ -513,16 +529,28 @@ export function createDbModule(kit: ClientKit) {
       message ? h('div', { className: 'tp-success' }, message) : null,
       h(
         'div',
-        { className: 'tp-toolbar' },
+        { className: 'tp-panel' },
         h(
           'div',
-          { className: 'tp-toolbar-info' },
+          { className: 'tp-panel-head' },
+          h('h3', null, '连接列表', h(InfoTip, { text: '支持 PostgreSQL / MySQL / SQLite 只读访问，远程密码仅存 DSH 凭据。' })),
+          h(
+            'div',
+            { className: 'tp-toolbar-actions' },
+            h('span', { className: 'tp-hint' }, `${items.length}${items.length !== allItems.length ? `/${allItems.length}` : ''} 个连接`),
+            h(Button, { onClick: () => list.reload() }, '刷新'),
+            h(Button, { variant: 'primary', onClick: openCreate }, '新建连接'),
+          ),
+        ),
+        h(
+          FilterBar,
+          { activeCount: [query, kindFilter !== 'all' ? kindFilter : '', envFilter].filter(Boolean).length },
           h('input', {
             className: 'tp-input',
             placeholder: '搜索连接别名、主机或库名',
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-            style: { width: 260 },
+            style: { flex: '1 1 220px', maxWidth: 300 },
           }),
           h(
             Select,
@@ -550,22 +578,9 @@ export function createDbModule(kit: ClientKit) {
                 envItems.map((env) => h('option', { key: env.id, value: env.id }, env.name)),
               )
             : null,
-        ),
-        h(
-          'div',
-          { className: 'tp-toolbar-actions' },
-          h(Button, { onClick: () => list.reload() }, '刷新'),
-          h(Button, { variant: 'primary', onClick: openCreate }, '新建连接'),
-        ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, '连接列表', h(InfoTip, { text: '支持 PostgreSQL / MySQL / SQLite 只读访问，远程密码仅存 DSH 凭据。' })),
-          h('span', { className: 'tp-hint' }, `${items.length} 个连接`),
+          query || kindFilter !== 'all' || envFilter
+            ? h(Button, { onClick: () => { setQuery(''); setKindFilter('all'); setEnvFilter('') } }, '重置')
+            : null,
         ),
         list.loading
           ? h(Empty, { text: '加载中…' })
@@ -591,11 +606,11 @@ export function createDbModule(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  items.map((item) =>
+                  pagedItems.items.map((item) =>
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', { className: 'tp-col-title' }, h('strong', { className: 'tp-ellipsis', style: { display: 'block' }, title: item.name }, item.name), h('div', { className: 'tp-mono', style: { fontSize: 11 } }, item.id)),
+                      h('td', { className: 'tp-col-title' }, h(EntityRef, { id: item.id, name: item.name })),
                       h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge tp-badge-confirmed' }, kindLabel(item.kind))),
                       h('td', { className: 'tp-ellipsis' }, item.environmentId ? envNameMap.get(item.environmentId) ?? item.environmentId : '默认环境'),
                       h('td', { className: 'tp-mono tp-ellipsis', title: connectionSummary(item) }, connectionSummary(item)),
@@ -615,22 +630,23 @@ export function createDbModule(kit: ClientKit) {
                   ),
                 ),
               ),
+        h(Pager, { page: pagedItems.page, total: items.length, onPage: pagedItems.setPage }),
       ),
       modalMode
         ? h(
-            Modal,
+            Drawer,
             {
               title: modalMode === 'edit' ? '编辑数据库连接' : '新建数据库连接',
-              description: `${activeEnvLabel} · 远程密码安全存于 DSH 凭据，查询默认只读`,
+              subtitle: `${activeEnvLabel} · 远程密码安全存于 DSH 凭据，查询默认只读`,
               wide: true,
               onClose: () => { setModalMode(null); setEditingId(null) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'space-between', width: '100%' } },
+                { className: 'tp-drawer-foot-split' },
                 h(Button, { disabled: busy, onClick: () => { void testConnection() } }, busy ? '测试中…' : '测试连接'),
                 h(
                   'div',
-                  { className: 'tp-row' },
+                  { className: 'tp-drawer-foot-group' },
                   h(Button, { onClick: () => { setModalMode(null); setEditingId(null) } }, '取消'),
                   h(Button, { variant: 'primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存连接'),
                 ),

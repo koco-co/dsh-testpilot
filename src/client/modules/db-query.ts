@@ -31,6 +31,7 @@ export function createDbQueryPage(kit: ClientKit) {
     ErrorBanner,
     Empty,
     Field,
+    ActionMenu,
     buildDbSqlAiTask,
   } = kit
 
@@ -990,10 +991,14 @@ export function createDbQueryPage(kit: ClientKit) {
                     : `返回 ${result.rowCount} 行 · ${result.ms}ms`,
                 ),
                 result.rows.length > 0
-                  ? h(Button, { size: 'sm', onClick: () => downloadQueryResult('csv') }, '导出 CSV')
-                  : null,
-                result.rows.length > 0
-                  ? h(Button, { size: 'sm', onClick: () => downloadQueryResult('json') }, '导出 JSON')
+                  ? h(ActionMenu, {
+                      label: '导出',
+                      size: 'sm',
+                      items: [
+                        { key: 'csv', label: '导出 CSV', onClick: () => downloadQueryResult('csv') },
+                        { key: 'json', label: '导出 JSON', onClick: () => downloadQueryResult('json') },
+                      ],
+                    })
                   : null,
               ),
             ),
@@ -1046,7 +1051,7 @@ export function createDbQueryPage(kit: ClientKit) {
                 placeholder: '这个 SQL 用来验证什么？',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveDescription(event.target.value),
               })),
-              h('div', { className: 'tp-hint' }, `将保存到当前连接：${selectedId || '未选择'}`),
+              h('div', { className: 'tp-hint' }, `将保存到当前连接：${activeConn ? `${activeConn.name}（${activeConn.id}）` : (selectedId || '未选择')}`),
             ),
           )
         : null,

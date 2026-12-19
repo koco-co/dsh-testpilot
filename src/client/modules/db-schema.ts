@@ -10,6 +10,7 @@ import {
   type DbTableDetail,
   type DbTableRow,
 } from './db-shared.js'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export function createDbSchemaPage(kit: ClientKit) {
   const {
@@ -27,6 +28,7 @@ export function createDbSchemaPage(kit: ClientKit) {
     Drawer,
     Empty,
     Field,
+    RowActions,
   } = kit
 
   function DbSchemaPage(): JSX.Element {
@@ -48,6 +50,7 @@ export function createDbSchemaPage(kit: ClientKit) {
     const [mappingDesc, setMappingDesc] = useState('')
     const [mappingError, setMappingError] = useState('')
     const [mappingBusy, setMappingBusy] = useState(false)
+    const [pageError, setPageError] = useState<string | null>(null)
 
     usePageAction<{ connectionId?: string }>('db:open-schema', (payload) => {
       if (payload?.connectionId) {
@@ -151,13 +154,14 @@ export function createDbSchemaPage(kit: ClientKit) {
       }
     }
     const removeMapping = async (mapping: DbFieldMapping): Promise<void> => {
-      if (!(await confirmDialog(`删除字段映射「${mapping.businessName}」（${mapping.table}.${mapping.column}）？该操作不可撤销。`, { title: '删除字段映射' }))) return
+      if (!(await confirmDialog(`删除字段映射「${mapping.businessName}」（${mapping.table}.${mapping.column}）？该操作不可撤销。`, { title: '删除字段映射', confirmLabel: '删除映射', danger: true }))) return
+      setPageError(null)
       try {
         const next = allMappings.filter((m) => !(m.table === mapping.table && m.column === mapping.column))
         await call(`/tp/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
         connections.reload()
-      } catch {
-        /* 失败时由列表刷新后的 ErrorBanner 呈现 */
+      } catch (err) {
+        setPageError(toErrorMessage(err))
       }
     }
 
@@ -172,7 +176,7 @@ export function createDbSchemaPage(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: connections.error ?? detail.error }),
+      h(ErrorBanner, { error: pageError ?? connections.error ?? detail.error }),
       h(
         'div',
         { className: 'tp-toolbar' },
@@ -346,13 +350,11 @@ export function createDbSchemaPage(kit: ClientKit) {
                                   h('td', { className: 'tp-nowrap tp-hint' }, mapping.updatedAt ? nowText(mapping.updatedAt) : '—'),
                                   h(
                                     'td',
-                                    { className: 'tp-nowrap' },
-                                    h(
-                                      'div',
-                                      { className: 'tp-table-actions' },
-                                      h(Button, { size: 'sm', onClick: () => openMappingEdit(mapping) }, '编辑'),
-                                      h(Button, { size: 'sm', variant: 'danger', onClick: () => { void removeMapping(mapping) } }, '删除'),
-                                    ),
+                                    { className: 'tp-table-actions' },
+                                    h(RowActions, {
+                                      direct: [{ label: '编辑', onClick: () => openMappingEdit(mapping) }],
+                                      overflow: [{ label: '删除', danger: true, onClick: () => { void removeMapping(mapping) } }],
+                                    }),
                                   ),
                                 )),
                               ),
@@ -425,6 +427,17 @@ export function createDbSchemaPage(kit: ClientKit) {
               title: mappingEditing ? `编辑字段映射 · ${mappingTable}.${mappingColumn}` : '新增字段映射',
               subtitle: '字段映射随数据库连接保存，用于把数据库字段与业务字段名、用例断言字段对齐。',
               onClose: () => setMappingOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint tp-mono' }, `${mappingTable}.${mappingColumn || '—'}`),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(Button, { onClick: () => setMappingOpen(false) }, '取消'),
+                  h(Button, { variant: 'primary', disabled: mappingBusy, onClick: () => { void saveMapping() } }, mappingBusy ? '保存中…' : '保存'),
+                ),
+              ),
             },
             h(
               'div',
@@ -459,12 +472,6 @@ export function createDbSchemaPage(kit: ClientKit) {
                 }),
               ),
               mappingError ? h('div', { className: 'tp-field-err' }, mappingError) : null,
-              h(
-                'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', paddingTop: 4 } },
-                h(Button, { onClick: () => setMappingOpen(false) }, '取消'),
-                h(Button, { variant: 'primary', disabled: mappingBusy, onClick: () => { void saveMapping() } }, mappingBusy ? '保存中…' : '保存'),
-              ),
             ),
           )
         : null,

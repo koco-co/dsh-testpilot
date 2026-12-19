@@ -352,16 +352,18 @@ try {
   await page.locator('.tp-sql-workbench td', { hasText: 'Alice' }).first().waitFor({ state: 'visible', timeout: 10000 })
   await page.locator('.tp-sql-workbench td', { hasText: 'Bob' }).first().waitFor({ state: 'visible', timeout: 10000 })
 
-  // 导出 CSV 与 JSON 下载验证
+  // 导出 CSV 与 JSON 下载验证（已收拢至 ActionMenu）
+  await page.locator('.tp-sql-workbench button', { hasText: '导出' }).first().click()
   const [csvDownload] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.locator('.tp-sql-workbench button', { hasText: '导出 CSV' }).click(),
+    page.locator('[role="menuitem"]', { hasText: '导出 CSV' }).click(),
   ])
   assert(csvDownload.suggestedFilename().endsWith('.csv'), `unexpected CSV filename: ${csvDownload.suggestedFilename()}`)
 
+  await page.locator('.tp-sql-workbench button', { hasText: '导出' }).first().click()
   const [jsonDownload] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.locator('.tp-sql-workbench button', { hasText: '导出 JSON' }).click(),
+    page.locator('[role="menuitem"]', { hasText: '导出 JSON' }).click(),
   ])
   assert(jsonDownload.suggestedFilename().endsWith('.json'), `unexpected JSON filename: ${jsonDownload.suggestedFilename()}`)
   console.log('✓ E2E 2: 三栏 SQL 工作台查表、渲染与 CSV/JSON 导出闭环通过')
