@@ -260,7 +260,7 @@ for (const unexpected of MUST_EXCLUDE) {
 assert(!mainHtml.includes('undefined'), 'workbench render leaked undefined values')
 assert(!mainHtml.includes('这个页面还没有实现'), 'default workbench page must be implemented (快速开始)')
 // 快速开始与概览快捷入口
-for (const expected of ['接入需求', '整理需求与测试点', '校准用例规范', '生成与评审用例', '辅助分析（可选）', '整理需求', '需求整理记录', '知识库', '查看测试点', '待澄清事项', '测试设计进度', '功能需求进度']) {
+for (const expected of ['接入需求', '整理需求与测试点', '校准用例规范', '生成与评审用例', '辅助分析（可选）', '整理需求', '需求整理记录', '经验沉淀', '查看测试点', '待澄清事项', '测试设计进度', '功能需求进度']) {
   assert(mainHtml.includes(expected), 'project overview is missing quick action ' + JSON.stringify(expected))
 }
 assert(!mainHtml.includes('QA'), 'workbench render must not contain the old QA term')
@@ -746,7 +746,8 @@ const pageCases = [
   ['testsuite', 'cases', ['用例总数', 'AI 生成用例', '新建用例', '全部功能模块', '全部评审结论', '只看待更新']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清', '全部模块', '全部状态']],
   ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
-  ['testsuite', 'experience', ['经验沉淀']],
+  ['testsuite', 'experience', ['经验沉淀', '新建经验']],
+  ['testsuite', 'case-specs', ['当前规范', '版本历史与对比', '新建规范']],
   ['testsuite', 'traceability', ['追溯矩阵', '模块矩阵', '用例追溯', '缺测试设计模块', '用例关联测试点']],
   ['testsuite', 'change-impact', ['变更影响', '分析变更影响', '可能受影响的模块']],
 ]

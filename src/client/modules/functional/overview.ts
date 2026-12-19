@@ -2,7 +2,7 @@
  * 功能测试概览视图。
  */
 import type { ClientKit } from '../../kit.js'
-import type { OverviewData, DocItem } from './types.js'
+import { FUNCTIONAL_ACTIONS, type OverviewData, type DocItem } from './types.js'
 import { MODULES, isDefectModuleVisible, moduleHostKey, normalizeSettings, submenuKey } from '../../workbench-config.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
@@ -49,6 +49,7 @@ export function createOverviewSection(kit: ClientKit) {
     call,
     useLoad,
     navigateWorkbench,
+    requestPageAction,
     startTestModeAiTask,
     nowText,
     Badge,
@@ -61,6 +62,8 @@ export function createOverviewSection(kit: ClientKit) {
     Empty,
     StatCard,
     ProgressRow,
+    RunDrawer,
+    EntityRef,
     buildRequirementOrganizeTask,
     getSharedSettingsSnap,
     publishSharedSettings,
@@ -126,7 +129,7 @@ export function createOverviewSection(kit: ClientKit) {
         ),
         h('line', {
           x1: xAt(peakIndex),
-          y1: yAt(peak.passed + peak.failed),
+          y1: yAt(Math.max(peak.passed, peak.failed)),
           x2: xAt(peakIndex),
           y2: padT + plotH,
           stroke: 'var(--dsw-alias-border-l3,#cfcfcf)',
@@ -155,8 +158,12 @@ export function createOverviewSection(kit: ClientKit) {
     const sharedSettings = getSharedSettingsSnap()
     const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [sharedSettings.data])
     const docs = useLoad<{ items: DocItem[] }>(() => call('/tp/api/docs'), [])
-    const clarifications = useLoad<{ items: Array<{ id: string; moduleId: string | null; status: string }> }>(() => call('/tp/api/clarifications'), [])
+    const aiBatches = useLoad<{ items: Array<{ id: string; skill: string; objectType: string; totalCount: number; status: string; createdAt: string }> }>(
+      () => call('/tp/api/ai-batches').catch(() => ({ items: [] })),
+      [],
+    )
     const [recordsOpen, setRecordsOpen] = useState(false)
+    const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
     const [aiSessionId, setAiSessionId] = useState<string | null>(null)
@@ -166,6 +173,7 @@ export function createOverviewSection(kit: ClientKit) {
     const progress = overview.data?.progress
     const modules = overview.data?.modules ?? []
     const recentRuns = overview.data?.recentRuns ?? []
+    const recentAiBatches = (aiBatches.data?.items ?? []).slice(0, 3)
     const hiddenPlanAlerts = (overview.data as (OverviewData & { hiddenPlanAlerts?: HiddenPlanAlertsData }) | null)?.hiddenPlanAlerts
     const docItems = docs.data?.items ?? []
     const openClarifications = counts?.openClarifications ?? 0
@@ -174,15 +182,11 @@ export function createOverviewSection(kit: ClientKit) {
     const draftCases = progress ? progress.cases.total - progress.cases.confirmed : 0
     const failedRuns = recentRuns.filter((item) => item.status === 'failed' || item.status === 'error')
     const trendFailed = (overview.data?.runsTrend ?? []).reduce((sum: number, day: any) => sum + (day.failed ?? 0), 0)
-    const clarificationByModule = new Map<string, number>()
-    for (const item of clarifications.data?.items ?? []) {
-      if (item.status !== 'open' || !item.moduleId) continue
-      clarificationByModule.set(item.moduleId, (clarificationByModule.get(item.moduleId) ?? 0) + 1)
-    }
+    const hasExistingAssets = Boolean(counts && ((counts.docs ?? 0) + (counts.functionModules ?? 0) + (counts.cases ?? 0) > 0))
     const refreshAll = (): void => {
       overview.reload()
       docs.reload()
-      clarifications.reload()
+      aiBatches.reload()
     }
     const organize = async (): Promise<void> => {
       setAiBusy(true)
@@ -240,7 +244,7 @@ export function createOverviewSection(kit: ClientKit) {
             title: '新开测试模式会话并预填提示词，把需求文档拆解为业务规则与测试点草稿',
           }, aiBusy ? '准备中…' : '整理需求'),
           h(Button, { key: 'records', size: 'sm', onClick: () => setRecordsOpen(true), title: '查看最近的需求文档与整理结果' }, '需求整理记录'),
-          h(NavButton, { key: 'knowledge', moduleId: 'testsuite', pageId: 'knowledge', size: 'sm' }, '知识库'),
+          h(NavButton, { key: 'experience', moduleId: 'testsuite', pageId: 'experience', size: 'sm' }, '经验沉淀'),
           h(NavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm', variant: 'primary' }, '查看测试点'),
         ],
       }),
@@ -248,6 +252,7 @@ export function createOverviewSection(kit: ClientKit) {
       h(QuickStartGrid, {
         title: '推荐路径',
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
+        defaultCollapsed: hasExistingAssets,
         cards: [
           {
             title: '接入需求',
@@ -289,7 +294,26 @@ export function createOverviewSection(kit: ClientKit) {
         { className: 'tp-qs-aux' },
         h('span', { className: 'tp-qs-aux-label' }, '辅助分析（可选）'),
         h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
-        h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'regression') }, '整理回归清单'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-qs-aux-link',
+            onClick: () => requestPageAction('testsuite', 'change-impact', FUNCTIONAL_ACTIONS.openChangeImpact, { tab: 'regression' }),
+          },
+          '整理回归清单',
+        ),
+        recentAiBatches.length > 0
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-qs-aux-link',
+                onClick: () => requestPageAction('testsuite', 'settings-data', FUNCTIONAL_ACTIONS.openSettingsData, { tab: 'batches' }),
+              },
+              `近期 AI 写入批次（${aiBatches.data?.items?.length ?? recentAiBatches.length}）`,
+            )
+          : null,
       ),
       hiddenPlanAlerts && hiddenPlanAlerts.items.length > 0
         ? h(
@@ -414,17 +438,17 @@ export function createOverviewSection(kit: ClientKit) {
               'div',
               { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 } },
               [
-                { label: '待确认测试点', count: draftTps, moduleId: 'testsuite', pageId: 'testpoints' },
-                { label: '待确认用例', count: draftCases, moduleId: 'testsuite', pageId: 'cases' },
-                { label: '草稿业务规则', count: draftRules, moduleId: 'testsuite', pageId: 'business-rules' },
-                { label: '待澄清事项', count: openClarifications, moduleId: 'testsuite', pageId: 'clarifications' },
+                { label: '待确认测试点', count: draftTps, pageId: 'testpoints', action: FUNCTIONAL_ACTIONS.filterTestpoints, payload: { status: 'draft', label: '仅看待确认测试点' } },
+                { label: '待确认用例', count: draftCases, pageId: 'cases', action: FUNCTIONAL_ACTIONS.filterCases, payload: { status: 'draft', label: '仅看待确认用例' } },
+                { label: '草稿业务规则', count: draftRules, pageId: 'business-rules', action: FUNCTIONAL_ACTIONS.filterRules, payload: { status: 'draft', label: '仅看草稿业务规则' } },
+                { label: '待澄清事项', count: openClarifications, pageId: 'clarifications', action: FUNCTIONAL_ACTIONS.filterClarifications, payload: { status: 'open', label: '仅看待澄清事项' } },
               ].map((metric) =>
                 h(
                   'button',
                   {
                     key: metric.label,
                     type: 'button',
-                    onClick: () => navigateWorkbench(metric.moduleId, metric.pageId),
+                    onClick: () => requestPageAction('testsuite', metric.pageId, metric.action, metric.payload),
                     style: {
                       border: '.5px solid var(--dsw-alias-border-l2,#e5e7eb)',
                       borderRadius: 12,
@@ -450,9 +474,11 @@ export function createOverviewSection(kit: ClientKit) {
                   h('div', { style: { fontSize: 12.5, fontWeight: 500, color: 'var(--dsw-alias-label-secondary,#555)' } }, `最近失败运行（${failedRuns.length}）`),
                   failedRuns.slice(0, 3).map((run) =>
                     h(
-                      'div',
+                      'button',
                       {
                         key: run.id,
+                        type: 'button',
+                        onClick: () => setOpenRunId(run.id),
                         style: {
                           display: 'flex',
                           alignItems: 'center',
@@ -460,8 +486,13 @@ export function createOverviewSection(kit: ClientKit) {
                           gap: 8,
                           padding: '6px 10px',
                           borderRadius: 8,
+                          border: '.5px solid var(--dsw-alias-border-l1,#eceef2)',
                           background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
                           fontSize: 12.5,
+                          cursor: 'pointer',
+                          font: 'inherit',
+                          textAlign: 'left',
+                          width: '100%',
                         },
                       },
                       h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'tp-mono' }, run.id), h('span', { className: 'tp-hint' }, run.kind), h(Badge, { status: run.status })),
@@ -487,8 +518,8 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '功能需求进度（' + modules.length + '）'),
-          h('span', { className: 'tp-hint' }, '规则 / 测试点 / 待澄清按功能模块统计'),
+          h('h3', null, `功能需求进度（${counts?.functionModules ?? modules.length}）`),
+          h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '查看全部模块'),
         ),
         modules.length > 0
           ? h(
@@ -502,12 +533,23 @@ export function createOverviewSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: module.id },
-                    h('td', null, h('div', null, module.name), h('div', { className: 'tp-mono tp-hint' }, module.id)),
+                    h('td', null, h(EntityRef, { id: module.id, name: module.name, onClick: () => requestPageAction('testsuite', 'function-modules', FUNCTIONAL_ACTIONS.filterModules, { openId: module.id }) })),
                     h('td', { className: 'tp-mono' }, String(module.ruleCount)),
                     h('td', { className: 'tp-mono' }, String(module.testpointCount ?? 0)),
-                    h('td', { className: 'tp-mono' }, String(clarificationByModule.get(module.id) ?? 0)),
+                    h('td', { className: 'tp-mono' }, String(module.openClarificationCount ?? 0)),
                     h('td', null, h(Badge, { status: module.status })),
-                    h('td', null, h(NavButton, { moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点')),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: module.id, label: `模块：${module.name}` }),
+                        },
+                        '查看测试点',
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -569,6 +611,7 @@ export function createOverviewSection(kit: ClientKit) {
             )
           : null,
       ),
+      openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null) }) : null,
       recordsOpen
         ? h(
             Modal,

@@ -16,6 +16,8 @@ export const FUNCTIONAL_ACTIONS = {
   filterTestpoints: 'functional:ctx-testpoints',
   filterCases: 'functional:ctx-cases',
   filterClarifications: 'functional:ctx-clarifications',
+  openChangeImpact: 'functional:ctx-change-impact',
+  openSettingsData: 'functional:ctx-settings-data',
 } as const
 
 export interface FunctionalFilterPayload {
@@ -25,6 +27,7 @@ export interface FunctionalFilterPayload {
   status?: string
   pendingOnly?: boolean
   openId?: string
+  tab?: string
   label?: string
 }
 
@@ -82,6 +85,7 @@ export interface ExperienceItem {
   title: string
   content: string
   tags: string[]
+  citeCount?: number
   meta: { createdAt: string; updatedAt: string; createdBy?: string }
 }
 

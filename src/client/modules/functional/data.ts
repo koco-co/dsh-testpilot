@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit, MissingCredentialItem } from '../../kit.js'
+import { copyText } from '../../ui/clipboard.js'
 import type { DocItem, GitCommitItem, ExperienceItem } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
@@ -26,6 +27,9 @@ export function createDataSection(kit: ClientKit) {
     shortRepoPath,
     Badge,
     Button,
+    Select,
+    FilterBar,
+    TagInput,
     QuickLinks,
     RowActions,
     Drawer,
@@ -34,6 +38,8 @@ export function createDataSection(kit: ClientKit) {
     Empty,
     Field,
     InfoTip,
+    Pager,
+    usePaged,
   } = kit
 
   function KnowledgeDataPage(): JSX.Element {
@@ -508,27 +514,48 @@ export function createDataSection(kit: ClientKit) {
     )
   }
 
-  /** 经验沉淀（EXP-###，项目知识库）。 */
+  /** 经验沉淀（EXP-###，项目知识库）：支持新建/查看/编辑/删除、标签筛选、复制与分页。 */
   function ExperiencePage(): JSX.Element {
-    const list = useLoad<{ items: ExperienceItem[] }>(() => call('/tp/api/experiences'), [])
+    const list = useLoad<{ items: ExperienceItem[] }>(() => call('/tp/api/experiences?limit=200'), [])
     const [query, setQuery] = useState('')
+    const [tagFilter, setTagFilter] = useState('')
     const [createOpen, setCreateOpen] = useState(false)
     const [detailId, setDetailId] = useState<string | null>(null)
+    const [editMode, setEditMode] = useState(false)
     const [title, setTitle] = useState('')
     const [content, setContent] = useState('')
-    const [tags, setTags] = useState('')
+    const [tags, setTags] = useState<string[]>([])
+    const [editTitle, setEditTitle] = useState('')
+    const [editContent, setEditContent] = useState('')
+    const [editTags, setEditTags] = useState<string[]>([])
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const submit = async (event: React.FormEvent): Promise<void> => {
+    const [notice, setNotice] = useState<string | null>(null)
+
+    const items = list.data?.items ?? []
+    const allTags = Array.from(new Set(items.flatMap((item) => item.tags ?? []))).sort()
+
+    const openDetail = (item: ExperienceItem, startEdit = false): void => {
+      setDetailId(item.id)
+      setEditTitle(item.title)
+      setEditContent(item.content ?? '')
+      setEditTags([...(item.tags ?? [])])
+      setEditMode(startEdit)
+      setError(null)
+    }
+
+    const submitCreate = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
+      if (!title.trim()) return
       setBusy(true)
       setError(null)
       try {
-        await call('/tp/api/experiences', { method: 'POST', body: JSON.stringify({ title, content, tags: tags.split(/[,，\s]+/).filter(Boolean) }) })
+        await call('/tp/api/experiences', { method: 'POST', body: JSON.stringify({ title: title.trim(), content: content.trim(), tags }) })
         setTitle('')
         setContent('')
-        setTags('')
+        setTags([])
         setCreateOpen(false)
+        setNotice('已新建经验沉淀')
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -536,53 +563,100 @@ export function createDataSection(kit: ClientKit) {
         setBusy(false)
       }
     }
+
+    const submitEdit = async (event: React.FormEvent): Promise<void> => {
+      event.preventDefault()
+      if (!detailId || !editTitle.trim()) return
+      setBusy(true)
+      setError(null)
+      try {
+        await call(`/tp/api/experiences/${encodeURIComponent(detailId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: editTitle.trim(), content: editContent.trim(), tags: editTags }),
+        })
+        setEditMode(false)
+        setNotice(`已更新经验 ${detailId}`)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
     const remove = async (id: string): Promise<void> => {
       try {
         await call(`/tp/api/experiences/${id}`, { method: 'DELETE' })
-        if (detailId === id) setDetailId(null)
+        if (detailId === id) {
+          setDetailId(null)
+          setEditMode(false)
+        }
+        setNotice(`已删除经验 ${id}`)
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       }
     }
-    const items = list.data?.items ?? []
+
     const kw = query.trim().toLowerCase()
-    const visible = kw
-      ? items.filter((item) => [item.id, item.title, item.content, ...item.tags].join(' ').toLowerCase().includes(kw))
-      : items
+    const visible = items.filter((item) => {
+      if (tagFilter && !(item.tags ?? []).includes(tagFilter)) return false
+      if (kw && ![item.id, item.title, item.content, ...(item.tags ?? [])].join(' ').toLowerCase().includes(kw)) return false
+      return true
+    })
+    const pagedExp = usePaged(visible)
     const detailItem = detailId ? items.find((item) => item.id === detailId) ?? null : null
+    const activeFilterCount = [query.trim(), tagFilter].filter(Boolean).length
+
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
+      notice
+        ? h(
+            'div',
+            { className: 'tp-callout tp-callout-success', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setNotice(null) }, '知道了'),
+          )
+        : null,
       h(
         'div',
         { className: 'tp-panel' },
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `经验沉淀（${visible.length}/${items.length}）`),
-          h(
-            'div',
-            { className: 'tp-row', style: { gap: 8 } },
-            h('input', {
-              className: 'tp-input',
-              style: { width: 220 },
-              value: query,
-              placeholder: '搜索标题、标签或正文…',
-              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-            }),
-            h(Button, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建经验'),
-          ),
+          h('h3', null, `经验沉淀（${visible.length}${visible.length !== items.length ? ` / ${items.length}` : ''}）`),
+          h(Button, { variant: 'primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建经验'),
+        ),
+        h(
+          FilterBar,
+          { activeCount: activeFilterCount },
+          h('input', {
+            className: 'tp-input tp-filter-search',
+            value: query,
+            placeholder: '搜索编号、标题、标签或正文…',
+            'aria-label': '搜索经验沉淀',
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+          }),
+          allTags.length > 0
+            ? h(
+                Select,
+                { className: 'tp-select', value: tagFilter, 'aria-label': '按标签筛选', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setTagFilter(e.target.value) },
+                h('option', { value: '' }, '全部标签'),
+                ...allTags.map((tag) => h('option', { key: tag, value: tag }, tag)),
+              )
+            : null,
+          activeFilterCount > 0 ? h(Button, { size: 'sm', onClick: () => { setQuery(''); setTagFilter('') } }, '清空筛选') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '还没有经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复看。', action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验') })
           : visible.length === 0
-            ? h(Empty, { text: '没有匹配的经验条目', action: h(Button, { onClick: () => setQuery('') }, '清除搜索') })
+            ? h(Empty, { text: '没有匹配的经验条目', action: h(Button, { onClick: () => { setQuery(''); setTagFilter('') } }, '清除筛选') })
             : h(
                 'div',
                 { className: 'tp-stack', style: { padding: '0 16px 16px', gap: 10 } },
-                visible.map((item) =>
+                pagedExp.items.map((item) =>
                   h(
                     'div',
                     { key: item.id, className: 'tp-exp-card' },
@@ -591,13 +665,22 @@ export function createDataSection(kit: ClientKit) {
                       { className: 'tp-exp-card-head' },
                       h(
                         'button',
-                        { type: 'button', className: 'tp-exp-card-title', onClick: () => setDetailId(item.id) },
+                        { type: 'button', className: 'tp-exp-card-title', onClick: () => openDetail(item) },
                         h('span', { className: 'tp-mono', style: { marginRight: 8, color: 'var(--tp-text-tertiary)', fontWeight: 500 } }, item.id),
                         item.title,
                       ),
                       h(RowActions, {
-                        direct: [{ label: '查看详情', onClick: () => setDetailId(item.id) }],
+                        direct: [
+                          { label: '查看', onClick: () => openDetail(item) },
+                          { label: '编辑', onClick: () => openDetail(item, true) },
+                        ],
                         overflow: [
+                          {
+                            label: '复制正文',
+                            onClick: () => {
+                              void copyText(item.content || item.title).then(() => setNotice(`已复制 ${item.id} 正文`))
+                            },
+                          },
                           {
                             label: '删除',
                             danger: true,
@@ -611,32 +694,58 @@ export function createDataSection(kit: ClientKit) {
                       }),
                     ),
                     item.tags.length > 0
-                      ? h('div', { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } }, item.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag)))
+                      ? h(
+                          'div',
+                          { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                          item.tags.map((tag) =>
+                            h(
+                              'button',
+                              {
+                                key: tag,
+                                type: 'button',
+                                className: 'tp-tag',
+                                style: { cursor: 'pointer', border: tagFilter === tag ? '1px solid var(--tp-fill-primary)' : undefined },
+                                onClick: () => setTagFilter((prev) => (prev === tag ? '' : tag)),
+                              },
+                              tag,
+                            ),
+                          ),
+                        )
                       : null,
-                    item.content
-                      ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, item.content)
-                      : null,
-                    h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-xs)' } }, '更新于 ' + nowText(item.meta.updatedAt)),
+                    item.content ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, item.content) : null,
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 12, fontSize: 'var(--tp-fs-xs)', color: 'var(--tp-text-tertiary)' } },
+                      h('span', null, '更新于 ' + nowText(item.meta.updatedAt)),
+                      typeof item.citeCount === 'number' && item.citeCount > 0 ? h('span', null, `已引用 ${item.citeCount} 次`) : null,
+                    ),
                   ),
                 ),
               ),
+        visible.length > 0 ? h(Pager, { page: pagedExp.page, total: visible.length, onPage: pagedExp.setPage }) : null,
       ),
       createOpen
         ? h(
             Drawer,
-            { title: '新建经验沉淀', subtitle: '沉淀测试方法、环境踩坑或接口编排经验，供团队与 AI 会话检索。', wide: true, onClose: () => setCreateOpen(false) },
+            {
+              title: '新建经验沉淀',
+              subtitle: '沉淀测试方法、环境踩坑或接口编排经验，供团队与 AI 会话检索。',
+              wide: true,
+              onClose: () => setCreateOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h(Button, { disabled: busy, onClick: () => setCreateOpen(false) }, '取消'),
+                h('button', { type: 'submit', form: 'tp-exp-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存经验'),
+              ),
+            },
+            h(ErrorBanner, { error }),
             h(
               'form',
-              { className: 'tp-form', onSubmit: submit },
-              h(Field, { label: '标题' }, h('input', { value: title, required: true, placeholder: '例如：Petstore v3 接口 path 需带 /api/v3 前缀', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) })),
-              h(Field, { label: '标签（逗号分隔）' }, h('input', { value: tags, placeholder: '接口编排, 节点流, 环境配置', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTags(event.target.value) })),
-              h(Field, { label: '内容' }, h('textarea', { rows: 8, value: content, placeholder: '记录背景、根因、实测结论或注意事项…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value) })),
-              h(
-                'div',
-                { className: 'tp-form-actions' },
-                h(Button, { disabled: busy, onClick: () => setCreateOpen(false) }, '取消'),
-                h(Button, { variant: 'primary', type: 'submit', disabled: busy }, busy ? '保存中…' : '保存经验'),
-              ),
+              { id: 'tp-exp-create-form', className: 'tp-stack', onSubmit: submitCreate },
+              h(Field, { label: '标题' }, h('input', { className: 'tp-input', value: title, required: true, placeholder: '例如：Petstore v3 接口 path 需带 /api/v3 前缀', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) })),
+              h(Field, { label: '标签' }, h(TagInput, { value: tags, onChange: setTags, allowComma: true, placeholder: '输入标签后回车（如 接口编排 / 节点流）' })),
+              h(Field, { label: '内容' }, h('textarea', { className: 'tp-input', rows: 10, value: content, placeholder: '记录背景、根因、实测结论或注意事项…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value) })),
             ),
           )
         : null,
@@ -644,42 +753,72 @@ export function createDataSection(kit: ClientKit) {
         ? h(
             Drawer,
             {
-              title: detailItem.title,
-              subtitle: `${detailItem.id} · 更新于 ${nowText(detailItem.meta.updatedAt)}`,
+              title: editMode ? `编辑经验 · ${detailItem.id}` : detailItem.title,
+              subtitle: `${detailItem.id} · 更新于 ${nowText(detailItem.meta.updatedAt)}${typeof detailItem.citeCount === 'number' && detailItem.citeCount > 0 ? ` · 已引用 ${detailItem.citeCount} 次` : ''}`,
               wide: true,
-              onClose: () => setDetailId(null),
-              footer: h(
-                'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
-                h(
-                  Button,
-                  {
-                    variant: 'danger',
-                    onClick: () => {
-                      void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确认删除', danger: true }).then((ok) => {
-                        if (ok) void remove(detailItem.id)
-                      })
-                    },
-                  },
-                  '删除',
-                ),
-                h(Button, { onClick: () => setDetailId(null) }, '关闭'),
-              ),
+              onClose: () => {
+                setDetailId(null)
+                setEditMode(false)
+              },
+              footer: editMode
+                ? h(
+                    'div',
+                    { className: 'tp-drawer-foot-split' },
+                    h(Button, { disabled: busy, onClick: () => setEditMode(false) }, '取消'),
+                    h('button', { type: 'submit', form: 'tp-exp-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存修改'),
+                  )
+                : h(
+                    'div',
+                    { className: 'tp-drawer-foot-split' },
+                    h(
+                      'div',
+                      { className: 'tp-drawer-foot-group' },
+                      h(Button, { size: 'sm', onClick: () => setEditMode(true) }, '编辑'),
+                      h(Button, { size: 'sm', onClick: () => { void copyText(detailItem.content || detailItem.title).then(() => setNotice(`已复制 ${detailItem.id} 正文`)) } }, '复制正文'),
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          variant: 'danger',
+                          onClick: () => {
+                            void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确认删除', danger: true }).then((ok) => {
+                              if (ok) void remove(detailItem.id)
+                            })
+                          },
+                        },
+                        '删除',
+                      ),
+                    ),
+                    h(Button, { onClick: () => setDetailId(null) }, '关闭'),
+                  ),
             },
-            detailItem.tags.length > 0
+            h(ErrorBanner, { error }),
+            editMode
               ? h(
-                  DrawerSection,
-                  { title: '标签' },
-                  h('div', { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag))),
+                  'form',
+                  { id: 'tp-exp-edit-form', className: 'tp-stack', onSubmit: submitEdit },
+                  h(Field, { label: '标题' }, h('input', { className: 'tp-input', value: editTitle, required: true, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditTitle(e.target.value) })),
+                  h(Field, { label: '标签' }, h(TagInput, { value: editTags, onChange: setEditTags, allowComma: true })),
+                  h(Field, { label: '内容' }, h('textarea', { className: 'tp-input', rows: 12, value: editContent, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditContent(e.target.value) })),
                 )
-              : null,
-            h(
-              DrawerSection,
-              { title: '经验正文' },
-              detailItem.content
-                ? h('pre', { className: 'tp-doc-editor', style: { padding: '12px 14px', borderRadius: 8, background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-1)' } }, detailItem.content)
-                : h('div', { className: 'tp-hint' }, '暂无正文内容'),
-            ),
+              : h(
+                  'div',
+                  { className: 'tp-stack' },
+                  detailItem.tags.length > 0
+                    ? h(
+                        DrawerSection,
+                        { title: '标签' },
+                        h('div', { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag))),
+                      )
+                    : null,
+                  h(
+                    DrawerSection,
+                    { title: '经验正文' },
+                    detailItem.content
+                      ? h('p', { className: 'tp-drawer-text-block' }, detailItem.content)
+                      : h('div', { className: 'tp-hint' }, '暂无正文内容'),
+                  ),
+                ),
           )
         : null,
     )

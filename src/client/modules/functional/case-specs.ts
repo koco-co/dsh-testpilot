@@ -1,12 +1,9 @@
 /**
- * 用例规范视图（#101）：上传团队样例用例 → AI 解析草案 → 人工编辑确认 → 保存为新版本。
- *
- * 规范字段与 src/shared/entities.ts 的 CASE_SPEC_FIELD_KEYS 保持一致；
- * 页面只负责采集与确认，草案解析由宿主 POST /tp/api/case-specs/parse 完成。
+ * 用例规范视图（3 标签页收口：当前规范 / 版本历史与对比 / 规范差异建议；支持手动新建与编辑草稿、一键解析、必填配置与差异明细批量处理）。
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import {formatBytes, toErrorMessage } from '../../../shared/utils.js'
+import { formatBytes, toErrorMessage } from '../../../shared/utils.js'
 
 const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
 type FieldKey = (typeof CASE_SPEC_FIELD_KEYS)[number]
@@ -82,7 +79,10 @@ interface RegenImpact {
   willCreate: number
 }
 
-interface ParsedDraft {
+interface EditableDraft {
+  /** 若存在则走 PATCH 更新既有草稿；否则新建。 */
+  editId?: string
+  source: 'manual' | 'ai'
   title: string
   notes: string
   confidence: number
@@ -95,6 +95,12 @@ interface ParsedDraft {
 const fileSizeText = (size: number): string => formatBytes(size)
 const fieldLabel = (key: string): string => FIELD_LABELS[key as FieldKey] ?? key
 
+function emptySpecFields(): Record<string, CaseSpecFieldValue> {
+  const out: Record<string, CaseSpecFieldValue> = {}
+  for (const key of CASE_SPEC_FIELD_KEYS) out[key] = { required: false, rule: '', sample: '' }
+  return out
+}
+
 export function createCaseSpecsSection(kit: ClientKit) {
   const {
     React,
@@ -104,6 +110,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
     useLoad,
     Badge,
     Button,
+    Select,
+    Seg,
+    ActionMenu,
+    RowActions,
+    BatchBar,
+    EntityRef,
+    Modal,
     ErrorBanner,
     Empty,
     Drawer,
@@ -118,15 +131,14 @@ export function createCaseSpecsSection(kit: ClientKit) {
   const MAX_FILE_BYTES = 200 * 1024
   const ALLOWED_EXTENSIONS = ['.md', '.markdown', '.csv', '.txt', '.yaml', '.yml']
 
-  /** #105：常见用例文件格式的识别与可执行导出引导（不解析二进制内容，仅按扩展名提示）。 */
   const FORMAT_GUIDANCE: Record<string, { label: string; hint: string }> = {
     '.xmind': {
       label: 'XMind 思维导图',
-      hint: 'XMind 文件为压缩包格式，当前版本不直接解析。请在 XMind 中使用「文件 → 导出 → Markdown（或 CSV）」，再上传导出的文件；也可点击「在测试模式中继续完善」，在会话中引用原文件路径，由 AI 结合导出的文本提炼规范。',
+      hint: 'XMind 文件为压缩包格式，当前版本不直接解析。请在 XMind 中使用「文件 → 导出 → Markdown（或 CSV）」，再上传导出的文件；也可点击「在测试模式中继续完善」。',
     },
     '.xlsx': {
       label: 'Excel 工作簿',
-      hint: '请将用例表另存为 CSV（UTF-8）后上传，或复制「用例标题 / 步骤 / 预期 / 优先级」等列粘贴为 CSV 或 Markdown 表格。当前版本不直接解析 Excel 二进制，以免产生不完整的正式数据。',
+      hint: '请将用例表另存为 CSV（UTF-8）后上传，或复制核心列粘贴为 CSV/Markdown 表格。',
     },
     '.xls': {
       label: 'Excel 工作簿',
@@ -136,12 +148,21 @@ export function createCaseSpecsSection(kit: ClientKit) {
 
   function CaseSpecsPage(): JSX.Element {
     const specs = useLoad<{ items: CaseSpecItem[] }>(() => call('/tp/api/case-specs'), [])
+    const suggestionsLoad = useLoad<{ items: CaseSpecSuggestionItem[] }>(() => call('/tp/api/case-spec-suggestions'), [])
+    const modulesLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/function-modules'), [])
+    const testPointsLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/testpoints?limit=500'), [])
+    const casesLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/cases?limit=1000'), [])
+
+    const [activeTab, setActiveTab] = useState<'current' | 'history' | 'suggestions'>('current')
     const [files, setFiles] = useState<DraftFile[]>([])
+    const [parsing, setParsing] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
-    const [draft, setDraft] = useState<ParsedDraft | null>(null)
+    const [draft, setDraft] = useState<EditableDraft | null>(null)
     const [saving, setSaving] = useState(false)
     const [history, setHistory] = useState<CaseSpecItem | null>(null)
+    const [inspectSuggestion, setInspectSuggestion] = useState<CaseSpecSuggestionItem | null>(null)
+    const [pickedSugs, setPickedSugs] = useState<string[]>([])
     const [usingBuiltin, setUsingBuiltin] = useState(false)
     const [formatHint, setFormatHint] = useState<{ label: string; hint: string } | null>(null)
     const [importOpen, setImportOpen] = useState(false)
@@ -157,14 +178,15 @@ export function createCaseSpecsSection(kit: ClientKit) {
     const [regenImpact, setRegenImpact] = useState<RegenImpact | null>(null)
     const [regenBusy, setRegenBusy] = useState(false)
     const [regenError, setRegenError] = useState<string | null>(null)
-    const suggestionsLoad = useLoad<{ items: CaseSpecSuggestionItem[] }>(() => call('/tp/api/case-spec-suggestions'), [])
-    const modulesLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/function-modules'), [])
-    const testPointsLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/testpoints'), [])
     const inputRef = React.useRef<HTMLInputElement | null>(null)
 
     const items = specs.data?.items ?? []
     const current = items.find((item) => item.status === 'confirmed') ?? null
     const pendingDraft = items.find((item) => item.status === 'draft') ?? null
+    const suggestions = suggestionsLoad.data?.items ?? []
+    const pendingSuggestions = suggestions.filter((s) => s.status === 'pending')
+    const confirmedItems = items.filter((item) => item.status === 'confirmed')
+    const caseTitleMap = new Map((casesLoad.data?.items ?? []).map((c) => [c.id, c.title]))
 
     const onFilesPicked = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
       const picked = Array.from(event.target.files ?? [])
@@ -203,24 +225,64 @@ export function createCaseSpecsSection(kit: ClientKit) {
           })
           next.push({ name: file.name, size: file.size, content, path: String(uploaded.filePath ?? ''), status: 'ready' })
         } catch (err) {
-          next.push({
-            name: file.name,
-            size: file.size,
-            content: '',
-            path: '',
-            status: 'error',
-            error: toErrorMessage(err),
-          })
+          next.push({ name: file.name, size: file.size, content: '', path: '', status: 'error', error: toErrorMessage(err) })
         }
       }
       setFiles(next)
+      setActiveTab('current')
     }
 
-    const removeFile = (name: string): void => {
-      setFiles(files.filter((file) => file.name !== name))
+    const removeFile = (name: string): void => setFiles(files.filter((file) => file.name !== name))
+
+    const openManualDraft = (base?: CaseSpecItem | null, editExisting = false): void => {
+      const fields = emptySpecFields()
+      if (base) {
+        for (const key of CASE_SPEC_FIELD_KEYS) {
+          fields[key] = {
+            required: Boolean(base.fields[key]?.required),
+            rule: base.fields[key]?.rule ?? '',
+            sample: base.fields[key]?.sample ?? '',
+          }
+        }
+      }
+      setDraft({
+        ...(editExisting && base ? { editId: base.id } : {}),
+        source: base?.source ?? 'manual',
+        title: base ? base.title : '团队用例规范',
+        notes: base?.notes ?? '',
+        confidence: base?.confidence ?? 1,
+        fields,
+        evidence: [],
+        model: editExisting ? '编辑草稿' : '人工新建',
+        sourceFiles: base?.sourceFiles ? [...base.sourceFiles] : [],
+      })
+      setError(null)
     }
 
-    const draftFromAiJson = (raw: unknown): ParsedDraft | null => {
+    const parseSamplesDirect = async (): Promise<void> => {
+      const readyFiles = files.filter((f) => f.status === 'ready')
+      if (readyFiles.length === 0) return
+      setParsing(true)
+      setError(null)
+      try {
+        const res = await call('/tp/api/case-specs/parse', {
+          method: 'POST',
+          body: JSON.stringify({
+            files: readyFiles.map((f) => ({ name: f.name, content: f.content })),
+          }),
+        })
+        const next = draftFromAiJson(res?.draft ?? res)
+        if (!next) throw new Error('宿主解析结果缺少 fields 字段，请改用测试模式会话解析')
+        setDraft(next)
+        setNotice('已完成样例自动解析并生成草案，请逐项核对规则与必填勾选后保存。')
+      } catch (err) {
+        setError(`${toErrorMessage(err)}（也可点击「AI 解析（测试模式）」在会话中提炼）`)
+      } finally {
+        setParsing(false)
+      }
+    }
+
+    const draftFromAiJson = (raw: unknown): EditableDraft | null => {
       if (!raw || typeof raw !== 'object') return null
       const source = raw as Record<string, unknown>
       const rawFields = (source.fields ?? {}) as Record<string, unknown>
@@ -243,12 +305,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
             }))
         : []
       return {
+        source: 'ai',
         title: typeof source.title === 'string' && source.title.trim() ? source.title.trim() : '团队用例规范',
         notes: typeof source.notes === 'string' ? source.notes : '',
         confidence: typeof source.confidence === 'number' ? source.confidence : 0,
         fields,
         evidence,
-        model: typeof source.model === 'string' ? source.model : '测试模式会话',
+        model: typeof source.model === 'string' ? source.model : 'AI 解析',
         sourceFiles: files.filter((file) => file.path !== '').map((file) => file.path),
       }
     }
@@ -297,35 +360,53 @@ export function createCaseSpecsSection(kit: ClientKit) {
       })
     }
 
-    const saveAndConfirm = async (): Promise<void> => {
-      if (!draft) return
-      const confirmed = await confirmDialog(
-        `将把「${draft.title}」保存为团队用例规范并立即生效${current ? `（当前为 v${current.version}，本次将生成 v${current.version + 1}）` : '（首个版本）'}。AI 只生成草案，请确认已核对规则与样例。`,
-        { title: '确认保存团队用例规范', confirmLabel: '保存并确认' },
-      )
-      if (!confirmed) return
+    const saveDraft = async (andConfirm: boolean): Promise<void> => {
+      if (!draft || !draft.title.trim()) return
+      if (andConfirm) {
+        const confirmed = await confirmDialog(
+          `将把「${draft.title}」保存并立即生效${current && !draft.editId ? `（当前为 v${current.version}，本次将生成 v${current.version + 1}）` : ''}。请确认已核对规则与必填项。`,
+          { title: '确认保存并生效用例规范', confirmLabel: '保存并确认' },
+        )
+        if (!confirmed) return
+      }
       setSaving(true)
       setError(null)
       try {
-        const created = await call('/tp/api/case-specs', {
-          method: 'POST',
-          body: JSON.stringify({
-            title: draft.title,
-            notes: draft.notes,
-            confidence: draft.confidence,
-            source: 'ai',
-            sourceFiles: draft.sourceFiles,
-            lineage: current?.lineage,
-            fields: draft.fields,
-          }),
-        })
-        const id = String(created.item?.id ?? '')
-        if (!id) throw new Error('规范保存失败：宿主未返回编号')
-        await call(`/tp/api/case-specs/${id}/confirm`, { method: 'POST' })
-        const version = String(created.item?.version ?? '')
+        let targetId = draft.editId ?? ''
+        let versionText = ''
+        if (targetId) {
+          const updated = await call(`/tp/api/case-specs/${encodeURIComponent(targetId)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              title: draft.title.trim(),
+              notes: draft.notes,
+              fields: draft.fields,
+            }),
+          })
+          versionText = String(updated.item?.version ?? '')
+        } else {
+          const created = await call('/tp/api/case-specs', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: draft.title.trim(),
+              notes: draft.notes,
+              confidence: draft.confidence,
+              source: draft.source,
+              sourceFiles: draft.sourceFiles,
+              lineage: current?.lineage,
+              fields: draft.fields,
+            }),
+          })
+          targetId = String(created.item?.id ?? '')
+          versionText = String(created.item?.version ?? '')
+        }
+        if (!targetId) throw new Error('规范保存失败：宿主未返回编号')
+        if (andConfirm) {
+          await call(`/tp/api/case-specs/${encodeURIComponent(targetId)}/confirm`, { method: 'POST' })
+        }
         setDraft(null)
         setFiles([])
-        setNotice(`已保存并确认团队用例规范：${id}（v${version}）`)
+        setNotice(andConfirm ? `已保存并确认团队用例规范：${targetId}${versionText ? `（v${versionText}）` : ''}` : `已保存用例规范草稿：${targetId}`)
         specs.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -334,17 +415,16 @@ export function createCaseSpecsSection(kit: ClientKit) {
       }
     }
 
-    const confirmPendingDraft = async (): Promise<void> => {
-      if (!pendingDraft) return
-      const ok = await confirmDialog(`确认后将把 ${pendingDraft.id}（v${pendingDraft.version}）作为当前团队用例规范生效，之后需重新解析才能修改。`, {
+    const confirmSpecItem = async (target: CaseSpecItem): Promise<void> => {
+      const ok = await confirmDialog(`确认后将把 ${target.id}（v${target.version}）作为当前生效的团队用例规范。`, {
         title: '确认团队用例规范',
         confirmLabel: '确认生效',
       })
       if (!ok) return
       setError(null)
       try {
-        await call(`/tp/api/case-specs/${pendingDraft.id}/confirm`, { method: 'POST' })
-        setNotice(`已确认团队用例规范：${pendingDraft.id}（v${pendingDraft.version}）`)
+        await call(`/tp/api/case-specs/${encodeURIComponent(target.id)}/confirm`, { method: 'POST' })
+        setNotice(`已确认团队用例规范：${target.id}（v${target.version}）`)
         specs.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -362,13 +442,10 @@ export function createCaseSpecsSection(kit: ClientKit) {
       void startTestModeAiTask({
         title: '请依据团队样例用例提炼/校对用例规范草案：',
         skill: 'case-spec',
-        instruction: '请依据 `case-spec` 技能的字段契约，读取上面列出的样例文件，输出团队用例规范的 JSON 草案（title、notes、confidence、fields、evidence），用一个 JSON 代码块返回，便于我复制回页面「导入 AI 回复」；不要直接写入正式资产，用户确认后会在用例规范页面保存。',
+        instruction: '请依据 `case-spec` 技能的字段契约，读取上面列出的样例文件，输出团队用例规范的 JSON 草案（title、notes、confidence、fields、evidence），用一个 JSON 代码块返回，便于复制回页面「导入 AI 回复」；不要直接写入正式资产。',
         context: `- 样例文件（工作区临时目录）：\n${fileList}\n${assets}`,
       }).catch((err: unknown) => setError(toErrorMessage(err)))
     }
-
-    const suggestions = suggestionsLoad.data?.items ?? []
-    const confirmedItems = items.filter((item) => item.status === 'confirmed')
 
     const applySuggestions = async (ids: string[], action: 'accept' | 'ignore'): Promise<void> => {
       if (ids.length === 0) return
@@ -378,12 +455,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
           body: JSON.stringify({ ids, action }),
         })
         const applied = Array.isArray(result.applied) ? result.applied.length : 0
-        const failed = Array.isArray(result.failed) ? result.failed : []
-        setNotice(
-          failed.length === 0
-            ? `${action === 'accept' ? '已应用' : '已忽略'} ${applied} 条规范差异建议`
-            : `${action === 'accept' ? '已应用' : '已忽略'} ${applied} 条，${failed.length} 条未处理：${failed.map((row: { reason: string }) => row.reason).join('；')}`,
-        )
+        const skipped = Array.isArray(result.skipped) ? result.skipped.length : 0
+        const failed = Array.isArray(result.failed) ? result.failed.length : 0
+        setPickedSugs([])
+        if (inspectSuggestion && ids.includes(inspectSuggestion.id)) setInspectSuggestion(null)
+        setNotice(`${action === 'accept' ? '已接受' : '已忽略'} ${applied} 条建议${skipped ? `，跳过 ${skipped} 条` : ''}${failed ? `，失败 ${failed} 条` : ''}`)
         suggestionsLoad.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -392,43 +468,44 @@ export function createCaseSpecsSection(kit: ClientKit) {
 
     const retrySuggestion = async (id: string): Promise<void> => {
       try {
-        await call(`/tp/api/case-spec-suggestions/${encodeURIComponent(id)}/retry`, { method: 'POST', body: '{}' })
-        setNotice(`建议 ${id} 已重置为待处理，可重新接受`)
+        await call(`/tp/api/case-spec-suggestions/${encodeURIComponent(id)}/retry`, { method: 'POST' })
+        setNotice(`已重新入队建议 ${id}，状态回到待处理`)
         suggestionsLoad.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       }
     }
 
-    const regenScopeIds = (): string[] => {
+    const collectRegenScope = (): { kind: 'module' | 'testpoint' | 'case'; ids: string[] } | null => {
       if (regenKind === 'case') {
-        return regenCaseText
-          .split(/[\s,，;；]+/)
+        const ids = regenCaseText
+          .split(/[\s,，、]+/)
           .map((item) => item.trim())
-          .filter((item) => /^CASE-\d{3,}$/.test(item))
+          .filter(Boolean)
+        return ids.length > 0 ? { kind: 'case', ids } : null
       }
-      return regenIds
+      return regenIds.length > 0 ? { kind: regenKind, ids: regenIds } : null
     }
 
     const previewRegen = async (): Promise<void> => {
-      setRegenError(null)
-      setRegenImpact(null)
-      if (!regenTarget) {
-        setRegenError('请选择目标规范版本')
+      const targetId = regenTarget || current?.id || ''
+      const scope = collectRegenScope()
+      if (!targetId) {
+        setRegenError('请先选择已确认的目标规范版本')
         return
       }
-      const ids = regenScopeIds()
-      if (ids.length === 0) {
-        setRegenError(regenKind === 'case' ? '请输入至少一个 CASE 编号' : '请至少选择一个范围对象')
+      if (!scope) {
+        setRegenError('请至少选择一个模块、测试点或用例编号')
         return
       }
       setRegenBusy(true)
+      setRegenError(null)
       try {
-        const result = await call(`/tp/api/case-specs/${encodeURIComponent(regenTarget)}/regenerate`, {
+        const res = await call(`/tp/api/case-specs/${encodeURIComponent(targetId)}/regenerate`, {
           method: 'POST',
-          body: JSON.stringify({ scopeKind: regenKind, ids, dryRun: true, limit: 100 }),
+          body: JSON.stringify({ scope, dryRun: true }),
         })
-        setRegenImpact(result.impact as RegenImpact)
+        setRegenImpact(res.impact as RegenImpact)
       } catch (err) {
         setRegenError(toErrorMessage(err))
       } finally {
@@ -437,22 +514,21 @@ export function createCaseSpecsSection(kit: ClientKit) {
     }
 
     const runRegen = async (): Promise<void> => {
-      if (!regenImpact || !regenTarget) return
+      const targetId = regenTarget || current?.id || ''
+      const scope = collectRegenScope()
+      if (!targetId || !scope) return
       setRegenBusy(true)
       setRegenError(null)
       try {
-        const result = await call(`/tp/api/case-specs/${encodeURIComponent(regenTarget)}/regenerate`, {
+        const res = await call(`/tp/api/case-specs/${encodeURIComponent(targetId)}/regenerate`, {
           method: 'POST',
-          body: JSON.stringify({ scopeKind: regenKind, ids: regenScopeIds(), dryRun: false, limit: 100 }),
+          body: JSON.stringify({ scope, dryRun: false }),
         })
-        const impact = result.impact as RegenImpact
-        setNotice(
-          `已生成 ${impact.willCreate} 条规范差异建议（跳过人工确认用例 ${impact.skippedConfirmed} 条、无差异 ${impact.aligned} 条、已存在建议 ${impact.alreadySuggested} 条）；请逐条接受或忽略，接受只更新规范来源与团队覆盖字段，不覆盖用例内容。`,
-        )
+        const created = Array.isArray(res.created) ? res.created.length : 0
         setRegenOpen(false)
         setRegenImpact(null)
-        setRegenIds([])
-        setRegenCaseText('')
+        setActiveTab('suggestions')
+        setNotice(`已生成 ${created} 条规范差异建议（仅对草稿用例生效，人工已确认用例自动跳过）`)
         suggestionsLoad.reload()
       } catch (err) {
         setRegenError(toErrorMessage(err))
@@ -461,317 +537,482 @@ export function createCaseSpecsSection(kit: ClientKit) {
       }
     }
 
-    const diffRows = (() => {
-      const base = items.find((item) => item.id === diffBase)
-      const target = items.find((item) => item.id === diffTarget)
-      if (!base || !target) return []
-      return CASE_SPEC_FIELD_KEYS.flatMap((key) => {
-        const before = base.fields[key] ?? {}
-        const after = target.fields[key] ?? {}
-        const beforeText = `${before.rule ?? ''}${before.required ? '（必填）' : ''}`
-        const afterText = `${after.rule ?? ''}${after.required ? '（必填）' : ''}`
-        if (beforeText === afterText && (before.sample ?? '') === (after.sample ?? '')) return []
-        return [{ key, label: fieldLabel(key), before: beforeText || '（空）', after: afterText || '（空）', sample: [before.sample ?? '', after.sample ?? ''] as [string, string] }]
-      })
-    })()
+    const baseItem = items.find((item) => item.id === diffBase) ?? null
+    const targetItem = items.find((item) => item.id === diffTarget) ?? null
+    const diffRows =
+      baseItem && targetItem
+        ? CASE_SPEC_FIELD_KEYS.map((key) => {
+            const left = baseItem.fields[key] ?? {}
+            const right = targetItem.fields[key] ?? {}
+            const same = Boolean(left.required) === Boolean(right.required) && (left.rule ?? '') === (right.rule ?? '') && (left.sample ?? '') === (right.sample ?? '')
+            return {
+              key,
+              label: fieldLabel(key),
+              same,
+              before: `${left.required ? '（必填）' : ''}${left.rule ?? '（空）'}`,
+              after: `${right.required ? '（必填）' : ''}${right.rule ?? '（空）'}`,
+              sample: [left.sample ?? '', right.sample ?? ''] as [string, string],
+            }
+          }).filter((row) => !row.same)
+        : []
 
-    const confidenceText = (value: number | null | undefined): string =>
-      typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '未评估'
-    const lowConfidence = (value: number | null | undefined): boolean => typeof value === 'number' && value < 0.6
+    const confidenceText = (value: number | null): string => (value === null ? '未提供' : `${Math.round(value * 100)}%`)
+    const lowConfidence = (value: number | null): boolean => value !== null && value < 0.7
 
-    const renderEvidence = (key: string): React.ReactNode => {
+    const renderEvidence = (fieldKey: string): JSX.Element | null => {
       if (!draft) return null
-      const rows = draft.evidence.filter((row) => row.field === key)
-      if (rows.length === 0) return null
+      const matched = draft.evidence.filter((row) => row.field === fieldKey)
+      if (matched.length === 0) return null
       return h(
         'div',
         { className: 'tp-hint', style: { marginTop: 4 } },
-        rows.map((row, index) => h('div', { key: index }, `证据 ${row.file}：${row.excerpt}`)),
+        matched.map((row, idx) => h('div', { key: idx }, `证据（${row.file}）：${row.excerpt}`)),
       )
     }
 
-    const historyRows = items.map((item) =>
-      h(
-        'tr',
-        { key: item.id },
-        h('td', null, h('span', { className: 'tp-code' }, item.id)),
-        h('td', null, `v${item.version}`),
-        h('td', null, h(Badge, { status: item.status })),
-        h('td', null, item.title),
-        h('td', null, item.source === 'ai' ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI') : h('span', { className: 'tp-pill tp-pill-gray' }, '人工')),
-        h('td', null, confidenceText(item.confidence)),
-        h('td', null, formatDate(item.updatedAt)),
-        h(
-          'td',
-          { className: 'tp-table-actions' },
-          h(Button, { size: 'sm', onClick: () => setHistory(item) }, '查看'),
-          item.status === 'draft'
-            ? h(Button, { size: 'sm', variant: 'primary', onClick: () => void confirmPendingDraft() }, '确认')
-            : null,
-        ),
-      ),
-    )
+    const pendingSugIds = pendingSuggestions.map((s) => s.id)
+    const allPendingSugSelected = pendingSugIds.length > 0 && pendingSugIds.every((id) => pickedSugs.includes(id))
 
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: specs.error ?? error }),
-      notice ? h('div', { className: 'tp-hint', role: 'status' }, notice) : null,
+      notice
+        ? h(
+            'div',
+            { className: 'tp-callout tp-callout-success', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setNotice(null) }, '知道了'),
+          )
+        : null,
       formatHint
         ? h(
             'div',
-            { className: 'tp-card', style: { borderLeft: '3px solid #d69e2e', padding: '10px 14px' } },
-            h('strong', { style: { fontSize: 13 } }, `${formatHint.label}：请先导出为 Markdown 或 CSV`),
-            h('p', { className: 'tp-hint', style: { margin: '6px 0 0', whiteSpace: 'normal' } }, formatHint.hint),
+            { className: 'tp-callout tp-callout-warn' },
             h(
               'div',
-              { style: { marginTop: 8 } },
-              h(Button, { size: 'sm', onClick: () => setFormatHint(null) }, '知道了'),
-              h(Button, { size: 'sm', onClick: openAiSession }, '在测试模式中继续完善'),
+              { className: 'tp-stack', style: { gap: 6, flex: '1 1 auto' } },
+              h('strong', null, `${formatHint.label}：请先导出为 Markdown 或 CSV`),
+              h('span', null, formatHint.hint),
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 6 } },
+                h(Button, { size: 'sm', onClick: () => setFormatHint(null) }, '知道了'),
+                h(Button, { size: 'sm', onClick: openAiSession }, '在测试模式中继续完善'),
+              ),
             ),
           )
         : null,
+      h('input', {
+        id: 'tp-casespec-upload',
+        ref: inputRef,
+        type: 'file',
+        accept: ALLOWED_EXTENSIONS.join(','),
+        multiple: true,
+        style: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
+        onChange: (event: React.ChangeEvent<HTMLInputElement>) => void onFilesPicked(event),
+      }),
       h(
         'div',
-        { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 } },
-        h('label', { className: 'tp-btn tp-btn-primary', htmlFor: 'tp-casespec-upload', role: 'button', style: { cursor: 'pointer' } }, '上传样例用例'),
-        h(Button, { onClick: openAiSession }, '在测试模式中继续完善'),
-        h(Button, { onClick: () => { setImportOpen(true); setImportError(null) } }, '导入 AI 回复'),
-        h('input', {
-          id: 'tp-casespec-upload',
-          ref: inputRef,
-          type: 'file',
-          accept: ALLOWED_EXTENSIONS.join(','),
-          multiple: true,
-          style: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
-          onChange: (event: React.ChangeEvent<HTMLInputElement>) => void onFilesPicked(event),
+        { className: 'tp-toolbar tp-toolbar-spread' },
+        h(Seg, {
+          value: activeTab,
+          items: [
+            { value: 'current', label: '当前规范' },
+            { value: 'history', label: `版本历史与对比（${items.length}）` },
+            { value: 'suggestions', label: `差异建议${pendingSuggestions.length > 0 ? `（${pendingSuggestions.length} 待处理）` : `（${suggestions.length}）`}` },
+          ],
+          onChange: (v: string) => setActiveTab(v as 'current' | 'history' | 'suggestions'),
         }),
+        h(
+          'div',
+          { className: 'tp-toolbar' },
+          h(ActionMenu, {
+            label: '从样例 / AI 导入',
+            items: [
+              { key: 'upload', label: '上传样例用例（MD/CSV/TXT/YAML）', onClick: () => inputRef.current?.click() },
+              { key: 'ai', label: '在测试模式中提炼规范', onClick: openAiSession },
+              { key: 'import', label: '导入 AI 回复 JSON', onClick: () => { setImportOpen(true); setImportError(null) } },
+            ],
+          }),
+          h(Button, { variant: 'primary', onClick: () => openManualDraft(current, false) }, current ? '基于当前新建版本' : '新建规范'),
+        ),
       ),
 
-      files.length > 0
+      activeTab === 'current'
         ? h(
             'div',
-            { className: 'tp-card' },
-            h('h3', { style: { marginTop: 0 } }, `样例文件（${files.length}/${MAX_FILES}）`),
-            files.map((file) =>
-              h(
-                'div',
-                { key: file.name, style: { display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' } },
-                h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, file.name),
-                h('span', { className: 'tp-hint' }, fileSizeText(file.size)),
-                file.status === 'error'
-                  ? h('span', { className: 'tp-hint', style: { color: 'var(--dsw-alias-text-danger, #d64545)' } }, `上传失败：${file.error ?? ''}`)
-                  : h('span', { className: 'tp-hint' }, '已上传，待解析'),
-                h(Button, { size: 'sm', onClick: () => removeFile(file.name) }, '移除'),
-              ),
-            ),
-            h(
-              'div',
-              { style: { display: 'flex', gap: 8, marginTop: 8 } },
-              h(Button, { variant: 'primary', onClick: openAiSession }, 'AI 解析（测试模式）'),
-              h(Button, { onClick: () => { setImportOpen(true); setImportError(null) } }, '导入 AI 回复'),
-              h(Button, { onClick: () => setFiles([]) }, '清空'),
-            ),
-            h('p', { className: 'tp-hint', style: { marginBottom: 0 } }, '支持 Markdown / CSV / TXT / YAML，单文件不超过 200 KB。XMind 请先导出 Markdown/CSV，Excel 请另存为 CSV 后上传（当前版本不直接解析二进制，以免生成不完整的正式数据）。AI 解析在测试模式会话中完成：会话返回 JSON 草案后，用「导入 AI 回复」粘贴回来即可编辑；确认后才生效。'),
-          )
-        : !current && !pendingDraft
-          ? h(Empty, {
-              text: usingBuiltin ? '当前使用插件内置用例规范' : '未配置团队用例规范，AI 将使用插件内置规范',
-              hint: '上传团队高质量样例用例，AI 可提炼标题、步骤、预期、优先级与清理要求等规范；未配置时一切照常使用内置规范。',
-              action: h(
-                'div',
-                { style: { display: 'flex', gap: 8, justifyContent: 'center' } },
-                h(Button, { onClick: () => setUsingBuiltin(true) }, '先使用内置规范'),
-              ),
-            })
-          : null,
-
-      current
-        ? h(
-            'div',
-            { className: 'tp-card' },
-            h(
-              'div',
-              { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-              h(
-                'div',
-                null,
-                h('h3', { style: { marginTop: 0, marginBottom: 4 } }, `${current.title}`),
-                h(
-                  'div',
-                  { style: { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
-                  h('span', { className: 'tp-code' }, current.id),
-                  h(Badge, { status: 'confirmed' }),
-                  h('span', { className: 'tp-hint' }, `v${current.version} · 置信度 ${confidenceText(current.confidence)} · 更新于 ${formatDate(current.updatedAt)}`),
-                  current.sourceFiles.length > 0 ? h('span', { className: 'tp-hint' }, `样例 ${current.sourceFiles.length} 个`) : null,
-                ),
-              ),
-              h(Button, { size: 'sm', onClick: () => setHistory(current) }, '查看完整规范'),
-            ),
-            h(
-              'div',
-              { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8, marginTop: 10 } },
-              CASE_SPEC_FIELD_KEYS.filter((key) => (current.fields[key]?.rule ?? '') !== '').map((key) =>
-                h(
-                  'div',
-                  { key, className: 'tp-defect-fields', style: { display: 'block' } },
-                  h('div', { className: 'tp-hint' }, fieldLabel(key)),
-                  h('div', null, current.fields[key]?.rule ?? ''),
-                ),
-              ),
-            ),
-          )
-        : null,
-
-      pendingDraft
-        ? h(
-            'div',
-            { className: 'tp-card' },
-            h(
-              'div',
-              { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-              h(
-                'div',
-                null,
-                h('h3', { style: { marginTop: 0, marginBottom: 4 } }, `团队用例规范草稿 ${pendingDraft.id}`),
-                h('span', { className: 'tp-hint' }, `v${pendingDraft.version} · 待确认 · 更新于 ${formatDate(pendingDraft.updatedAt)}`),
-              ),
-              h(
-                'div',
-                { style: { display: 'flex', gap: 8 } },
-                h(Button, { size: 'sm', onClick: () => setHistory(pendingDraft) }, '查看'),
-                h(Button, { size: 'sm', variant: 'primary', onClick: () => void confirmPendingDraft() }, '确认生效'),
-              ),
-            ),
-          )
-        : null,
-
-      items.length > 0
-        ? h(
-            'div',
-            { className: 'tp-card', style: { padding: 0, overflow: 'hidden' } },
-            h('h3', { style: { margin: 0, padding: '12px 16px' } }, `规范版本历史（${items.length}）`),
-            h(
-              'div',
-              { className: 'tp-table-scroll' },
-              h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, ['编号', '版本', '状态', '标题', '来源', '置信度', '更新时间', '操作'].map((label) => h('th', { key: label }, label)))),
-                h('tbody', null, historyRows),
-              ),
-            ),
-          )
-        : null,
-
-      confirmedItems.length > 0 || suggestions.length > 0
-        ? h(
-            'div',
-            { className: 'tp-card' },
-            h('h3', { style: { marginTop: 0 } }, '版本对比与批量重新生成'),
-            h(
-              'p',
-              { className: 'tp-hint', style: { marginTop: 0 } },
-              '版本对比展示两个规范版本在 10 个字段上的规则差异；批量重新生成会按目标版本与范围产出差异建议，接受建议只更新用例的规范来源（caseSpecId / caseSpecVersion / caseSpecCoveredFields），不会改写用例正文；人工已确认的用例自动跳过。',
-            ),
-            h(
-              'div',
-              { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 } },
-              h(Field, { label: '基准版本' }, h('select', { value: diffBase, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDiffBase(event.target.value) }, h('option', { value: '' }, '请选择'), items.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`)))),
-              h(Field, { label: '目标版本' }, h('select', { value: diffTarget, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDiffTarget(event.target.value) }, h('option', { value: '' }, '请选择'), items.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`)))),
-              h(Button, { onClick: () => setRegenOpen(true) }, '批量重新生成…'),
-            ),
-            diffRows.length > 0
+            { className: 'tp-stack' },
+            files.length > 0
               ? h(
                   'div',
-                  { style: { marginTop: 10 } },
-                  h('div', { className: 'tp-hint' }, `差异 ${diffRows.length} 项（${diffBase} → ${diffTarget}）`),
-                  diffRows.map((row) =>
+                  { className: 'tp-panel' },
+                  h(
+                    'div',
+                    { className: 'tp-panel-head' },
+                    h('h3', null, `已上传样例文件（${files.length}/${MAX_FILES}）`),
                     h(
                       'div',
-                      { key: row.key, style: { padding: '8px 0', borderBottom: '0.5px solid var(--dsw-alias-border-l1, #e9e9e9)' } },
-                      h('strong', null, `${row.label}（${row.key}）`),
-                      h('div', { className: 'tp-hint', style: { marginTop: 2 } }, `基准：${row.before}`),
-                      h('div', { style: { marginTop: 2 } }, `目标：${row.after}`),
-                      row.sample[0] !== row.sample[1] ? h('div', { className: 'tp-hint' }, `样例：${row.sample[0] || '（空）'} → ${row.sample[1] || '（空）'}`) : null,
+                      { className: 'tp-toolbar' },
+                      h(Button, { size: 'sm', variant: 'primary', disabled: parsing, onClick: () => void parseSamplesDirect() }, parsing ? '解析中…' : '一键 AI 解析'),
+                      h(Button, { size: 'sm', onClick: openAiSession }, '在测试模式中继续完善'),
+                      h(Button, { size: 'sm', onClick: () => setFiles([]) }, '清空'),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-stack', style: { padding: '0 16px 14px', gap: 6 } },
+                    files.map((file) =>
+                      h(
+                        'div',
+                        { key: file.name, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                        h('span', null, file.name, ' ', h('span', { className: 'tp-hint' }, `(${fileSizeText(file.size)})`)),
+                        h(Button, { size: 'sm', onClick: () => removeFile(file.name) }, '移除'),
+                      ),
                     ),
                   ),
                 )
-              : diffBase && diffTarget
-                ? h('p', { className: 'tp-hint' }, '两个版本在 10 个字段上无差异。')
+              : null,
+            pendingDraft
+              ? h(
+                  'div',
+                  { className: 'tp-callout tp-callout-warn' },
+                  h(
+                    'div',
+                    null,
+                    h('strong', null, `待确认草稿：${pendingDraft.title}（${pendingDraft.id} · v${pendingDraft.version}）`),
+                    h('div', { className: 'tp-hint' }, `更新于 ${formatDate(pendingDraft.updatedAt)}`),
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-row', style: { gap: 6 } },
+                    h(Button, { size: 'sm', onClick: () => openManualDraft(pendingDraft, true) }, '编辑草稿'),
+                    h(Button, { size: 'sm', variant: 'primary', onClick: () => void confirmSpecItem(pendingDraft) }, '确认生效'),
+                  ),
+                )
+              : null,
+            current
+              ? h(
+                  'div',
+                  { className: 'tp-panel' },
+                  h(
+                    'div',
+                    { className: 'tp-panel-head' },
+                    h(
+                      'div',
+                      null,
+                      h('h3', null, `${current.title}（v${current.version}）`),
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 6, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' } },
+                        h('span', { className: 'tp-code' }, current.id),
+                        h(Badge, { status: 'confirmed' }),
+                        h('span', { className: 'tp-hint' }, `置信度 ${confidenceText(current.confidence)} · 更新于 ${formatDate(current.updatedAt)}`),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-toolbar' },
+                      h(Button, { size: 'sm', onClick: () => setHistory(current) }, '完整详情'),
+                      h(Button, { size: 'sm', onClick: () => setRegenOpen(true) }, '检测用例差异…'),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, padding: '0 16px 16px' } },
+                    CASE_SPEC_FIELD_KEYS.filter((key) => (current.fields[key]?.rule ?? '') !== '' || current.fields[key]?.required).map((key) =>
+                      h(
+                        'div',
+                        { key, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
+                        h(
+                          'div',
+                          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                          h('strong', { style: { fontSize: 13 } }, fieldLabel(key)),
+                          current.fields[key]?.required ? h('span', { className: 'tp-pill tp-pill-amber' }, '必填') : null,
+                        ),
+                        h('div', { style: { fontSize: 13, lineHeight: 1.5 } }, current.fields[key]?.rule || '—'),
+                        current.fields[key]?.sample ? h('div', { className: 'tp-hint', style: { fontSize: 12 } }, `样例：${current.fields[key]?.sample}`) : null,
+                      ),
+                    ),
+                  ),
+                )
+              : !pendingDraft && files.length === 0
+                ? h(Empty, {
+                    text: usingBuiltin ? '当前使用插件内置用例规范' : '未配置团队用例规范，AI 将使用插件内置规范',
+                    hint: '可上传团队高质量样例用例由 AI 提炼规范草案，或直接点击「新建规范」手工配置。',
+                    action: h(
+                      'div',
+                      { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
+                      h(Button, { variant: 'primary', onClick: () => inputRef.current?.click() }, '上传样例用例'),
+                      h(Button, { onClick: () => openManualDraft(null, false) }, '手工新建规范'),
+                      h(Button, { onClick: () => setUsingBuiltin(true) }, '先使用内置规范'),
+                    ),
+                  })
                 : null,
           )
         : null,
 
-      suggestions.length > 0
+      activeTab === 'history'
         ? h(
             'div',
-            { className: 'tp-card', style: { padding: 0, overflow: 'hidden' } },
-            h('h3', { style: { margin: 0, padding: '12px 16px' } }, `规范差异建议（${suggestions.length}）`),
+            { className: 'tp-stack' },
             h(
               'div',
-              { className: 'tp-table-scroll' },
+              { className: 'tp-panel' },
               h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, ['建议编号', '用例', '目标规范', '差异数', '状态', '更新时间', '操作'].map((label) => h('th', { key: label }, label)))),
-                h(
-                  'tbody',
-                  null,
-                  suggestions.map((item) =>
+                'div',
+                { className: 'tp-panel-head' },
+                h('h3', null, `规范版本历史（${items.length}）`),
+                confirmedItems.length > 0 ? h(Button, { size: 'sm', onClick: () => setRegenOpen(true) }, '批量重新生成差异建议…') : null,
+              ),
+              items.length === 0
+                ? h(Empty, { text: '暂无规范版本记录' })
+                : h(
+                    'table',
+                    { className: 'tp-table' },
+                    h('thead', null, h('tr', null, ['编号', '版本', '状态', '标题', '来源', '置信度', '更新时间', '操作'].map((label) => h('th', { key: label }, label)))),
+                    h(
+                      'tbody',
+                      null,
+                      items.map((item) =>
+                        h(
+                          'tr',
+                          { key: item.id },
+                          h('td', { className: 'tp-mono' }, item.id),
+                          h('td', { className: 'tp-mono' }, `v${item.version}`),
+                          h('td', null, h(Badge, { status: item.status })),
+                          h('td', null, h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => setHistory(item) }, h('span', { className: 'tp-row-title-text' }, item.title))),
+                          h('td', null, item.source === 'ai' ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI') : h('span', { className: 'tp-pill tp-pill-gray' }, '人工')),
+                          h('td', null, confidenceText(item.confidence)),
+                          h('td', { className: 'tp-hint' }, formatDate(item.updatedAt)),
+                          h(
+                            'td',
+                            null,
+                            h(RowActions, {
+                              direct: [{ label: '查看', onClick: () => setHistory(item) }],
+                              overflow: [
+                                item.status === 'draft' ? { label: '编辑草稿', onClick: () => openManualDraft(item, true) } : null,
+                                item.status === 'draft' ? { label: '确认生效', onClick: () => void confirmSpecItem(item) } : null,
+                                { label: '基于此版新建草稿', onClick: () => openManualDraft(item, false) },
+                              ],
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+            ),
+            items.length >= 2
+              ? h(
+                  'div',
+                  { className: 'tp-panel' },
+                  h('div', { className: 'tp-panel-head' }, h('h3', null, '版本字段对比')),
+                  h(
+                    'div',
+                    { className: 'tp-stack', style: { padding: '0 16px 16px' } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' } },
+                      h(
+                        Field,
+                        { label: '基准版本' },
+                        h(
+                          Select,
+                          { className: 'tp-select', value: diffBase, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDiffBase(e.target.value) },
+                          h('option', { value: '' }, '请选择基准版本'),
+                          ...items.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`)),
+                        ),
+                      ),
+                      h(
+                        Field,
+                        { label: '目标版本' },
+                        h(
+                          Select,
+                          { className: 'tp-select', value: diffTarget, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDiffTarget(e.target.value) },
+                          h('option', { value: '' }, '请选择目标版本'),
+                          ...items.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`)),
+                        ),
+                      ),
+                    ),
+                    diffRows.length > 0
+                      ? h(
+                          'div',
+                          { className: 'tp-stack', style: { gap: 8 } },
+                          h('div', { className: 'tp-hint' }, `共 ${diffRows.length} 项字段差异（${diffBase} → ${diffTarget}）`),
+                          diffRows.map((row) =>
+                            h(
+                              'div',
+                              { key: row.key, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
+                              h('strong', null, `${row.label}（${row.key}）`),
+                              h('div', { className: 'tp-hint' }, `基准：${row.before}`),
+                              h('div', null, `目标：${row.after}`),
+                              row.sample[0] !== row.sample[1] ? h('div', { className: 'tp-hint' }, `样例：${row.sample[0] || '（空）'} → ${row.sample[1] || '（空）'}`) : null,
+                            ),
+                          ),
+                        )
+                      : diffBase && diffTarget
+                        ? h('div', { className: 'tp-hint' }, '两个版本在 10 个字段上无差异。')
+                        : null,
+                  ),
+                )
+              : null,
+          )
+        : null,
+
+      activeTab === 'suggestions'
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h('h3', null, `规范差异建议（${suggestions.length}）`),
+              confirmedItems.length > 0 ? h(Button, { size: 'sm', variant: 'primary', onClick: () => setRegenOpen(true) }, '生成差异建议…') : null,
+            ),
+            h(
+              BatchBar,
+              { selectedCount: pickedSugs.length, onClear: () => setPickedSugs([]) },
+              h(Button, { size: 'sm', variant: 'primary', onClick: () => void applySuggestions(pickedSugs, 'accept') }, '批量接受'),
+              h(Button, { size: 'sm', onClick: () => void applySuggestions(pickedSugs, 'ignore') }, '批量忽略'),
+            ),
+            suggestions.length === 0
+              ? h(Empty, { text: '暂无规范差异建议', hint: '规范升级后，可点击「生成差异建议…」检查草稿用例的字段缺口。' })
+              : h(
+                  'table',
+                  { className: 'tp-table' },
+                  h(
+                    'thead',
+                    null,
                     h(
                       'tr',
-                      { key: item.id },
-                      h('td', null, h('span', { className: 'tp-code' }, item.id)),
-                      h('td', null, item.caseId),
-                      h('td', null, `${item.specId}（v${item.specVersion}）`),
-                      h('td', null, String(item.changes.length)),
+                      null,
                       h(
-                        'td',
-                        null,
-                        h(
-                          'span',
-                          { className: item.status === 'pending' ? 'tp-pill tp-pill-amber' : item.status === 'accepted' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-gray' },
-                          item.status === 'pending' ? '待处理' : item.status === 'accepted' ? '已接受' : item.status === 'ignored' ? '已忽略' : item.status === 'failed' ? '失败' : '已跳过',
-                        ),
-                        item.failureReason ? h('div', { className: 'tp-hint' }, item.failureReason) : null,
+                        'th',
+                        { style: { width: 36 } },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: allPendingSugSelected,
+                          disabled: pendingSugIds.length === 0,
+                          'aria-label': '全选待处理建议',
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPickedSugs(e.target.checked ? pendingSugIds : []),
+                        }),
                       ),
-                      h('td', null, formatDate(item.updatedAt)),
+                      h('th', { style: { width: 112 } }, '建议编号'),
+                      h('th', null, '关联用例'),
+                      h('th', { style: { width: 130 } }, '目标规范'),
+                      h('th', { style: { width: 80 } }, '差异项'),
+                      h('th', { style: { width: 96 } }, '状态'),
+                      h('th', { style: { width: 168 } }, '操作'),
+                    ),
+                  ),
+                  h(
+                    'tbody',
+                    null,
+                    suggestions.map((item) =>
                       h(
-                        'td',
-                        { className: 'tp-table-actions' },
-                        item.status === 'pending'
-                          ? h(Button, { size: 'sm', variant: 'primary', onClick: () => void applySuggestions([item.id], 'accept') }, '接受')
-                          : null,
-                        item.status === 'pending' ? h(Button, { size: 'sm', onClick: () => void applySuggestions([item.id], 'ignore') }, '忽略') : null,
-                        item.status === 'failed' ? h(Button, { size: 'sm', variant: 'primary', onClick: () => void retrySuggestion(item.id) }, '重试') : null,
+                        'tr',
+                        { key: item.id },
+                        h(
+                          'td',
+                          null,
+                          item.status === 'pending'
+                            ? h('input', {
+                                type: 'checkbox',
+                                checked: pickedSugs.includes(item.id),
+                                'aria-label': `选择建议 ${item.id}`,
+                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                  setPickedSugs((prev) => (e.target.checked ? Array.from(new Set([...prev, item.id])) : prev.filter((x) => x !== item.id))),
+                              })
+                            : null,
+                        ),
+                        h('td', { className: 'tp-mono' }, item.id),
+                        h('td', null, h(EntityRef, { id: item.caseId, name: caseTitleMap.get(item.caseId) ?? null })),
+                        h('td', { className: 'tp-mono' }, `${item.specId} v${item.specVersion}`),
+                        h(
+                          'td',
+                          null,
+                          h('button', { type: 'button', className: 'tp-entity-ref tp-entity-ref-link tp-mono', onClick: () => setInspectSuggestion(item) }, `${item.changes.length} 项`),
+                        ),
+                        h(
+                          'td',
+                          null,
+                          h(
+                            'span',
+                            { className: item.status === 'pending' ? 'tp-pill tp-pill-amber' : item.status === 'accepted' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-gray' },
+                            item.status === 'pending' ? '待处理' : item.status === 'accepted' ? '已接受' : item.status === 'ignored' ? '已忽略' : item.status === 'failed' ? '失败' : '已跳过',
+                          ),
+                        ),
+                        h(
+                          'td',
+                          null,
+                          h(RowActions, {
+                            direct: [{ label: '查看差异', onClick: () => setInspectSuggestion(item) }],
+                            overflow: [
+                              item.status === 'pending' ? { label: '接受建议', onClick: () => void applySuggestions([item.id], 'accept') } : null,
+                              item.status === 'pending' ? { label: '忽略建议', onClick: () => void applySuggestions([item.id], 'ignore') } : null,
+                              item.status === 'failed' ? { label: '重试', onClick: () => void retrySuggestion(item.id) } : null,
+                            ],
+                          }),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+          )
+        : null,
+
+      inspectSuggestion
+        ? h(
+            Drawer,
+            {
+              title: `规范差异明细 · ${inspectSuggestion.id}`,
+              subtitle: `用例 ${inspectSuggestion.caseId} → 目标规范 ${inspectSuggestion.specId}（v${inspectSuggestion.specVersion}）`,
+              wide: true,
+              onClose: () => setInspectSuggestion(null),
+              footer:
+                inspectSuggestion.status === 'pending'
+                  ? h(
+                      'div',
+                      { className: 'tp-drawer-foot-split' },
+                      h(Button, { onClick: () => void applySuggestions([inspectSuggestion.id], 'ignore') }, '忽略'),
+                      h(Button, { variant: 'primary', onClick: () => void applySuggestions([inspectSuggestion.id], 'accept') }, '接受建议'),
+                    )
+                  : h('div', { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%' } }, h(Button, { onClick: () => setInspectSuggestion(null) }, '关闭')),
+            },
+            inspectSuggestion.failureReason ? h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, inspectSuggestion.failureReason)) : null,
+            h(
+              DrawerSection,
+              { title: `字段级差异（${inspectSuggestion.changes.length} 项）` },
+              inspectSuggestion.changes.length === 0
+                ? h('div', { className: 'tp-hint' }, '无差异字段')
+                : inspectSuggestion.changes.map((chg, idx) =>
+                    h(
+                      'div',
+                      { key: idx, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
+                      h('strong', null, `${chg.label || fieldLabel(chg.field)}（${chg.field}）`),
+                      h('p', { className: 'tp-drawer-text-block', style: { marginTop: 4 } }, chg.reason),
+                    ),
+                  ),
             ),
           )
         : null,
 
       importOpen
         ? h(
-            'div',
-            { className: 'tp-modal-mask' },
-            h(
-              'div',
-              { className: 'tp-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': '导入 AI 回复', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-              h('h3', null, '导入 AI 回复 JSON'),
-              h('p', { className: 'tp-hint' }, '粘贴测试模式按 case-spec 技能输出的 JSON 回复，校验后生成可编辑草案。'),
-              h(Field, { label: 'AI 回复内容' }, h('textarea', { rows: 12, value: importText, placeholder: '粘贴包含 fields / evidence 的 JSON 对象…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportText(event.target.value) })),
-              importError ? h('p', { className: 'tp-hint', style: { color: 'var(--dsw-alias-text-danger, #d64545)' } }, importError) : null,
-              h(
+            Modal,
+            {
+              title: '导入 AI 回复 JSON',
+              description: '粘贴测试模式按 case-spec 技能输出的 JSON 回复，校验后生成可编辑草案。',
+              onClose: () => { setImportOpen(false); setImportError(null) },
+              footer: h(
                 'div',
-                { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 } },
+                { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
                 h(Button, { onClick: () => { setImportOpen(false); setImportError(null) } }, '取消'),
                 h(Button, { variant: 'primary', onClick: importAiReply }, '解析为草案'),
               ),
-            ),
+            },
+            h(ErrorBanner, { error: importError }),
+            h(Field, { label: 'AI 回复内容' }, h('textarea', { className: 'tp-input', rows: 12, value: importText, placeholder: '粘贴包含 fields / evidence 的 JSON 对象…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportText(event.target.value) })),
           )
         : null,
 
@@ -779,32 +1020,54 @@ export function createCaseSpecsSection(kit: ClientKit) {
         ? h(
             Drawer,
             {
-              title: '编辑用例规范草案',
-              subtitle: `由 ${draft.model || 'AI'} 从 ${draft.sourceFiles.length} 个样例文件解析；低置信度字段请重点核对。`,
+              title: draft.editId ? `编辑用例规范草稿 · ${draft.editId}` : '编辑用例规范草案',
+              subtitle: `来源：${draft.model || '人工编辑'}；可勾选每个字段是否为必填项。`,
               wide: true,
               onClose: () => setDraft(null),
-              footer: [
-                h(Button, { key: 'cancel', onClick: () => setDraft(null), disabled: saving }, '取消'),
-                h(Button, { key: 'save', variant: 'primary', onClick: () => void saveAndConfirm(), disabled: saving }, saving ? '保存中…' : '保存并确认规范'),
-              ],
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h(Button, { onClick: () => setDraft(null), disabled: saving }, '取消'),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(Button, { onClick: () => void saveDraft(false), disabled: saving }, saving ? '保存中…' : '存为草稿'),
+                  h(Button, { variant: 'primary', onClick: () => void saveDraft(true), disabled: saving }, saving ? '保存中…' : '保存并确认生效'),
+                ),
+              ),
             },
+            h(ErrorBanner, { error }),
             h(
               DrawerSection,
               { title: '规范标题与说明' },
-              h(Field, { label: '规范标题' }, h('input', { value: draft.title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, title: event.target.value }) })),
-              h(Field, { label: '补充说明' }, h('textarea', { rows: 3, value: draft.notes, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDraft({ ...draft, notes: event.target.value }) })),
-              h('p', { className: 'tp-hint', style: { marginBottom: 0 } }, `解析置信度：${confidenceText(draft.confidence)}${lowConfidence(draft.confidence) ? '（待确认：样例覆盖不足，建议补充样例或人工完善规则）' : ''}`),
+              h(Field, { label: '规范标题' }, h('input', { className: 'tp-input', value: draft.title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, title: event.target.value }) })),
+              h(Field, { label: '补充说明' }, h('textarea', { className: 'tp-input', rows: 3, value: draft.notes, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDraft({ ...draft, notes: event.target.value }) })),
+              h('p', { className: 'tp-hint', style: { marginBottom: 0 } }, `解析置信度：${confidenceText(draft.confidence)}${lowConfidence(draft.confidence) ? '（建议补充样例或人工校对规则）' : ''}`),
             ),
             h(
               DrawerSection,
-              { title: '字段规则' },
+              { title: '字段规则与必填约束' },
               CASE_SPEC_FIELD_KEYS.map((key) =>
                 h(
                   'div',
-                  { key, style: { padding: '10px 0', borderBottom: '0.5px solid var(--dsw-alias-border-l1, #e9e9e9)' } },
-                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 } }, h('strong', null, `${fieldLabel(key)}（${key}）`), lowConfidence(draft.confidence) ? h('span', { className: 'tp-pill tp-pill-amber' }, '待确认') : null),
-                  h(Field, { label: '规则' }, h('textarea', { rows: 2, value: draft.fields[key]?.rule ?? '', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => updateField(key, { rule: event.target.value }) })),
-                  h(Field, { label: '样例摘录' }, h('input', { value: draft.fields[key]?.sample ?? '', onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateField(key, { sample: event.target.value }) })),
+                  { key, style: { padding: '10px 0', borderBottom: '0.5px solid var(--tp-border-1)' } },
+                  h(
+                    'div',
+                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 } },
+                    h('strong', null, `${fieldLabel(key)}（${key}）`),
+                    h(
+                      'label',
+                      { className: 'tp-check-inline' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: Boolean(draft.fields[key]?.required),
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) => updateField(key, { required: e.target.checked }),
+                      }),
+                      h('span', null, '必填'),
+                    ),
+                  ),
+                  h(Field, { label: '规则' }, h('textarea', { className: 'tp-input', rows: 2, value: draft.fields[key]?.rule ?? '', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => updateField(key, { rule: event.target.value }) })),
+                  h(Field, { label: '样例摘录' }, h('input', { className: 'tp-input', value: draft.fields[key]?.sample ?? '', onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateField(key, { sample: event.target.value }) })),
                   renderEvidence(key),
                 ),
               ),
@@ -821,52 +1084,69 @@ export function createCaseSpecsSection(kit: ClientKit) {
 
       regenOpen
         ? h(
-            'div',
-            { className: 'tp-modal-mask' },
-            h(
-              'div',
-              { className: 'tp-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': '批量重新生成规范差异建议', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-              h('h3', null, '批量重新生成规范差异建议'),
-              h('p', { className: 'tp-hint' }, '先预览影响再生成差异建议；仅处理草稿用例，不覆盖已确认用例。'),
-              h(Field, { label: '目标规范版本' }, h('select', { value: regenTarget, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setRegenTarget(event.target.value); setRegenImpact(null) } }, h('option', { value: '' }, '请选择已确认版本'), confirmedItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version}）${item.title}`)))),
-              h(Field, { label: '范围类型' }, h('select', { value: regenKind, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setRegenKind(event.target.value as 'module' | 'testpoint' | 'case'); setRegenIds([]); setRegenImpact(null) } }, h('option', { value: 'module' }, '按模块'), h('option', { value: 'testpoint' }, '按测试点'), h('option', { value: 'case' }, '按现有用例（输入编号）'))),
-              regenKind === 'case'
-                ? h(Field, { label: '用例编号（逗号 / 空格分隔，最多 100 个）' }, h('textarea', { rows: 3, value: regenCaseText, placeholder: 'CASE-001, CASE-002', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setRegenCaseText(event.target.value); setRegenImpact(null) } }))
-                : h(
-                    Field,
-                    { label: regenKind === 'module' ? '选择模块' : '选择测试点' },
-                    h(
-                      'div',
-                      { style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--dsw-alias-border-l1, #e9e9e9)', borderRadius: 8, padding: 8 } },
-                      (regenKind === 'module' ? modulesLoad.data?.items ?? [] : testPointsLoad.data?.items ?? []).map((item) =>
-                        h(
-                          'label',
-                          { key: item.id, style: { display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0' } },
-                          h('input', {
-                            type: 'checkbox',
-                            checked: regenIds.includes(item.id),
-                            onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                              setRegenImpact(null)
-                              setRegenIds(event.target.checked ? [...regenIds, item.id] : regenIds.filter((id) => id !== item.id))
-                            },
-                          }),
-                          h('span', null, `${item.id} ${'name' in item ? (item as { name: string }).name : (item as { title: string }).title}`),
-                        ),
-                      ),
-                    ),
-                  ),
-              regenImpact
-                ? h('p', { className: 'tp-hint' }, `预估：范围 ${regenImpact.scopeCount} 条，纳入 ${regenImpact.considering} 条；将生成 ${regenImpact.willCreate} 条差异建议；跳过已确认 ${regenImpact.skippedConfirmed} 条；无差异 ${regenImpact.aligned} 条；已存在建议 ${regenImpact.alreadySuggested} 条。`)
-                : null,
-              regenError ? h('p', { className: 'tp-hint', style: { color: 'var(--dsw-alias-text-danger, #d64545)' } }, regenError) : null,
-              h(
+            Modal,
+            {
+              title: '批量重新生成规范差异建议',
+              description: '先预览影响再生成差异建议；仅处理草稿用例，不覆盖已确认用例。',
+              onClose: () => { if (!regenBusy) { setRegenOpen(false); setRegenImpact(null); setRegenError(null) } },
+              footer: h(
                 'div',
-                { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 } },
+                { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
                 h(Button, { onClick: () => { setRegenOpen(false); setRegenImpact(null); setRegenError(null) }, disabled: regenBusy }, '取消'),
                 h(Button, { onClick: () => void previewRegen(), disabled: regenBusy }, regenBusy ? '处理中…' : '预览影响'),
                 h(Button, { variant: 'primary', onClick: () => void runRegen(), disabled: regenBusy || !regenImpact }, '生成差异建议'),
               ),
+            },
+            h(ErrorBanner, { error: regenError }),
+            h(
+              Field,
+              { label: '目标规范版本' },
+              h(
+                Select,
+                { className: 'tp-select', value: regenTarget, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setRegenTarget(e.target.value); setRegenImpact(null) } },
+                h('option', { value: '' }, '请选择已确认版本'),
+                ...confirmedItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version}）${item.title}`)),
+              ),
             ),
+            h(
+              Field,
+              { label: '范围类型' },
+              h(
+                Select,
+                { className: 'tp-select', value: regenKind, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setRegenKind(e.target.value as 'module' | 'testpoint' | 'case'); setRegenIds([]); setRegenImpact(null) } },
+                h('option', { value: 'module' }, '按模块'),
+                h('option', { value: 'testpoint' }, '按测试点'),
+                h('option', { value: 'case' }, '按现有用例（输入编号）'),
+              ),
+            ),
+            regenKind === 'case'
+              ? h(Field, { label: '用例编号（逗号 / 空格分隔，最多 100 个）' }, h('textarea', { className: 'tp-input', rows: 3, value: regenCaseText, placeholder: 'CASE-001, CASE-002', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setRegenCaseText(event.target.value); setRegenImpact(null) } }))
+              : h(
+                  Field,
+                  { label: regenKind === 'module' ? '选择模块' : '选择测试点' },
+                  h(
+                    'div',
+                    { style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--tp-border-2)', borderRadius: 8, padding: 8 } },
+                    (regenKind === 'module' ? modulesLoad.data?.items ?? [] : testPointsLoad.data?.items ?? []).map((item) =>
+                      h(
+                        'label',
+                        { key: item.id, style: { display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0' } },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: regenIds.includes(item.id),
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                            setRegenImpact(null)
+                            setRegenIds(event.target.checked ? [...regenIds, item.id] : regenIds.filter((id) => id !== item.id))
+                          },
+                        }),
+                        h('span', null, `${'name' in item ? (item as { name: string }).name : (item as { title: string }).title}（${item.id}）`),
+                      ),
+                    ),
+                  ),
+                ),
+            regenImpact
+              ? h('div', { className: 'tp-callout tp-callout-info' }, h('span', null, `预估：范围 ${regenImpact.scopeCount} 条，纳入 ${regenImpact.considering} 条；将生成 ${regenImpact.willCreate} 条建议；跳过已确认 ${regenImpact.skippedConfirmed} 条；无差异 ${regenImpact.aligned} 条。`))
+              : null,
           )
         : null,
 
@@ -878,13 +1158,30 @@ export function createCaseSpecsSection(kit: ClientKit) {
               subtitle: `v${history.version} · ${history.status === 'confirmed' ? '已确认' : '草稿'} · 更新于 ${formatDate(history.updatedAt)}`,
               wide: true,
               onClose: () => setHistory(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  history.status === 'draft'
+                    ? h(Button, { size: 'sm', onClick: () => { const target = history; setHistory(null); openManualDraft(target, true) } }, '编辑草稿')
+                    : h(Button, { size: 'sm', onClick: () => { const target = history; setHistory(null); openManualDraft(target, false) } }, '基于此版新建草稿'),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  history.status === 'draft' ? h(Button, { size: 'sm', variant: 'primary', onClick: () => { const target = history; setHistory(null); void confirmSpecItem(target) } }, '确认生效') : null,
+                  h(Button, { size: 'sm', onClick: () => setHistory(null) }, '关闭'),
+                ),
+              ),
             },
             h(
               DrawerSection,
               { title: '基本信息' },
-              h('p', null, history.title),
-              h('p', { className: 'tp-hint' }, `来源：${history.source === 'ai' ? 'AI 解析' : '人工整理'} · 置信度：${confidenceText(history.confidence)} · 样例文件：${history.sourceFiles.length} 个`),
-              history.notes ? h('p', { className: 'tp-hint' }, `说明：${history.notes}`) : null,
+              h('p', { style: { margin: 0, fontWeight: 500 } }, history.title),
+              h('p', { className: 'tp-hint', style: { margin: 0 } }, `来源：${history.source === 'ai' ? 'AI 解析' : '人工整理'} · 置信度：${confidenceText(history.confidence)} · 样例文件：${history.sourceFiles.length} 个`),
+              history.notes ? h('p', { className: 'tp-drawer-text-block', style: { margin: 0 } }, history.notes) : null,
             ),
             h(
               DrawerSection,
@@ -892,8 +1189,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
               CASE_SPEC_FIELD_KEYS.map((key) =>
                 h(
                   'div',
-                  { key, style: { padding: '8px 0', borderBottom: '0.5px solid var(--dsw-alias-border-l1, #e9e9e9)' } },
-                  h('strong', null, fieldLabel(key)),
+                  { key, style: { padding: '8px 0', borderBottom: '0.5px solid var(--tp-border-1)' } },
+                  h(
+                    'div',
+                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                    h('strong', null, fieldLabel(key)),
+                    history.fields[key]?.required ? h('span', { className: 'tp-pill tp-pill-amber' }, '必填') : null,
+                  ),
                   h('p', { style: { margin: '4px 0' } }, history.fields[key]?.rule || '—'),
                   history.fields[key]?.sample ? h('p', { className: 'tp-hint', style: { margin: 0 } }, `样例：${history.fields[key]?.sample ?? ''}`) : null,
                 ),

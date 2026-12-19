@@ -276,8 +276,14 @@ export function createCommonComponents(deps: {
   }
 
   /** 通用快速开始大方框步骤引导（单一大方框包裹全部步骤，带序号、说明、操作入口与箭头指引）。 */
-  function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string }): JSX.Element {
-    const [collapsed, setCollapsed] = useState(false)
+  function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string; defaultCollapsed?: boolean }): JSX.Element {
+    const [collapsed, setCollapsed] = useState(Boolean(props.defaultCollapsed))
+    const touchedRef = React.useRef(false)
+    React.useEffect(() => {
+      if (!touchedRef.current && props.defaultCollapsed !== undefined) {
+        setCollapsed(Boolean(props.defaultCollapsed))
+      }
+    }, [props.defaultCollapsed])
     const useThreeCols = props.cards.length === 3 || props.cards.length >= 5
     const firstTitle = props.cards[0]?.title ?? '第一步'
     return h(
@@ -294,7 +300,14 @@ export function createCommonComponents(deps: {
         ),
         h(
           'button',
-          { type: 'button', className: 'tp-qs-box-toggle', onClick: () => setCollapsed((v) => !v) },
+          {
+            type: 'button',
+            className: 'tp-qs-box-toggle',
+            onClick: () => {
+              touchedRef.current = true
+              setCollapsed((v) => !v)
+            },
+          },
           collapsed ? '展开' : '收起',
         ),
       ),
