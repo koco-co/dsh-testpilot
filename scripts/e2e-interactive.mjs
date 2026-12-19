@@ -139,12 +139,29 @@ execFileSync('sqlite3', [
 const offlineDbFile = `/tmp/tp-e2e-sql-offline-${process.pid}.db`
 execFileSync('sqlite3', [offlineDbFile, 'CREATE TABLE e2e_offline (id INTEGER PRIMARY KEY);'])
 
-const created = { envId: '', ifaceId: '', dbId: '', scenarioId: '', offlineDbId: '' }
+const created = {
+  envId: '',
+  ifaceId: '',
+  dbId: '',
+  scenarioId: '',
+  offlineDbId: '',
+  modAId: '',
+  modBId: '',
+  clarId: '',
+  tpAId: '',
+  tpBId: '',
+  caseRefId: '',
+  caseCreatedId: '',
+}
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
+const expectedConflictConsoleErrors = []
 // 仅 E2E 7「离线连接错误可见性」窗口允许浏览器为预期 422 打出的资源加载日志；
+// 仅 E2E 10「引用删除拦截」窗口允许浏览器为预期 409 打出的资源加载日志；
 // 其它任何时间、任何其它文案的 console error 仍全部计入零报错断言。
 let allowExpected422 = false
+let allowExpected409 = false
+let collector424Count = 0
 const sseRequests = []
 /** 真实 UI 当前选中的工作区（由插件请求头观察得到；创建测试资产必须落在同一工作区）。 */
 let uiWorkspaceId = ''
@@ -152,11 +169,25 @@ let uiWorkspaceId = ''
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width: 1600, height: 944 }, acceptDownloads: true })
 const page = await context.newPage()
+page.on('response', (res) => {
+  if (res.status() === 424 && /\/tp\/api\/perf\/collectors\/[^/]+\/query/.test(res.url())) {
+    collector424Count += 1
+  }
+})
 page.on('console', (msg) => {
   if (msg.type() !== 'error') return
   const text = msg.text()
   if (allowExpected422 && text.includes('the server responded with a status of 422')) {
     expectedOfflineConsoleErrors.push(text)
+    return
+  }
+  if (allowExpected409 && text.includes('the server responded with a status of 409')) {
+    expectedConflictConsoleErrors.push(text)
+    return
+  }
+  // 本地工作区若预先配置了 Prometheus 采集器且本机未启动 Prometheus，性能概览迷你曲线会返回 424，属外部依赖未启动而非页面 bug
+  if (collector424Count > 0 && text.includes('the server responded with a status of 424')) {
+    collector424Count -= 1
     return
   }
   consoleErrors.push(text)
@@ -211,11 +242,12 @@ try {
   if (uiWorkspaceId) activeWorkspaceId = uiWorkspaceId
   else if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
 
-  // 幂等清理可能残留的同名 E2E 资产（如上次进程被中断），避免 422 重名阻塞
-  for (const ep of ['/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {
-    const list = await api(ep).catch(() => null)
+  // 幂等清理可能残留的同名 E2E 资产（如上次进程被中断），避免 409/422 重名阻塞
+  for (const ep of ['/tp/api/cases', '/tp/api/testpoints', '/tp/api/clarifications', '/tp/api/function-modules', '/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {
+    const list = await api(`${ep}?limit=200`).catch(() => null)
     for (const item of list?.items || []) {
-      if (typeof item?.name === 'string' && item.name.startsWith('E2E_')) {
+      const label = typeof item?.name === 'string' ? item.name : typeof item?.title === 'string' ? item.title : ''
+      if (label.startsWith('E2E_')) {
         await api(`${ep}/${item.id}`, { method: 'DELETE' }).catch(() => {})
       }
     }
@@ -521,10 +553,238 @@ try {
     `离线 422 应真实发生并被 UI 捕获，实际未观测到资源加载日志（可能选择了错误连接）`,
   )
 
+  // ── 用例 8：待澄清事项单选方案卡片确认 + 补充结论 + 列表回显 ─────────────
+  const modARes = await api('/tp/api/function-modules', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'E2E_订单模块', description: 'E2E 功能测试模块 A' }),
+  })
+  created.modAId = modARes?.item?.id || ''
+  assert(Boolean(created.modAId), `创建功能模块 A 失败：${JSON.stringify(modARes).slice(0, 200)}`)
+
+  const modBRes = await api('/tp/api/function-modules', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'E2E_支付模块', description: 'E2E 功能测试模块 B' }),
+  })
+  created.modBId = modBRes?.item?.id || ''
+  assert(Boolean(created.modBId), `创建功能模块 B 失败：${JSON.stringify(modBRes).slice(0, 200)}`)
+
+  const clarRes = await api('/tp/api/clarifications', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_超时订单自动取消边界',
+      moduleId: created.modAId,
+      background: '订单超过 30 分钟未支付时，库存释放策略在需求文档中存在两处不同描述。',
+      impact: '影响订单超时状态机与库存回滚用例设计。',
+      options: [
+        { label: '方案 A：超时自动关闭并立即释放库存', description: '由定时任务每分钟扫描释放', recommended: true },
+        { label: '方案 B：仅标记已过期，需人工干预释放', description: '保留库存占用直到客服处理' },
+      ],
+    }),
+  })
+  created.clarId = clarRes?.item?.id || ''
+  assert(Boolean(created.clarId), `创建待澄清事项失败：${JSON.stringify(clarRes).slice(0, 200)}`)
+
+  const tpARes = await api('/tp/api/testpoints', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_订单超时关闭测试点',
+      moduleId: created.modAId,
+      category: 'functional',
+      priority: 'P0',
+      description: '验证订单超时自动关闭流程',
+    }),
+  })
+  created.tpAId = tpARes?.item?.id || ''
+  assert(Boolean(created.tpAId), `创建测试点 A 失败：${JSON.stringify(tpARes).slice(0, 200)}`)
+
+  const tpBRes = await api('/tp/api/testpoints', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_支付回调幂等测试点',
+      moduleId: created.modBId,
+      category: 'functional',
+      priority: 'P1',
+      description: '验证支付回调重复推送幂等处理',
+    }),
+  })
+  created.tpBId = tpBRes?.item?.id || ''
+  assert(Boolean(created.tpBId), `创建测试点 B 失败：${JSON.stringify(tpBRes).slice(0, 200)}`)
+
+  await clickTopModule('功能测试')
+  await clickSubmenu('待澄清事项')
+  const clarRow = page.locator('tr', { hasText: 'E2E_超时订单自动取消边界' }).first()
+  await clarRow.waitFor({ state: 'visible', timeout: 10000 })
+  await clarRow.locator('button', { hasText: '去确认' }).first().click()
+
+  const clarDrawer = page.locator('.tp-drawer')
+  await clarDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const optA = clarDrawer.locator('.tp-clar-option', { hasText: '方案 A：超时自动关闭并立即释放库存' }).first()
+  const optB = clarDrawer.locator('.tp-clar-option', { hasText: '方案 B：仅标记已过期，需人工干预释放' }).first()
+  await optA.waitFor({ state: 'visible', timeout: 5000 })
+  // 推荐方案若默认预选，先切到方案 B 再切回方案 A，验证单选互斥切换
+  await optB.click()
+  assert((await optB.getAttribute('aria-checked')) === 'true', '点击候选方案 B 后 aria-checked 应为 true')
+  await optA.click()
+  assert((await optA.getAttribute('aria-checked')) === 'true', '点击候选方案 A 后 aria-checked 应为 true')
+  assert((await optB.getAttribute('aria-checked')) === 'false', '切回方案 A 后方案 B 应取消选中')
+  await clarDrawer.locator('textarea').last().fill('确认按方案 A 执行，并在关闭后发送站内通知')
+  await clarDrawer.locator('.tp-drawer-foot button', { hasText: '确认已澄清' }).click()
+  await clarDrawer.locator('.tp-clar-resolved-title', { hasText: '已确认结论' }).waitFor({ state: 'visible', timeout: 10000 })
+  await clarDrawer.locator('text=确认按方案 A 执行，并在关闭后发送站内通知').first().waitFor({ state: 'visible', timeout: 5000 })
+  await clarDrawer.locator('button[aria-label="关闭"]').first().click()
+  await clarDrawer.waitFor({ state: 'hidden', timeout: 5000 })
+
+  // 切到「全部状态」或查看列表中的已确认结论回显
+  const clarStatusTrigger = page.locator('.tp-filter-bar button[aria-label="按状态筛选"]').first()
+  if ((await clarStatusTrigger.count()) > 0) {
+    await clarStatusTrigger.click()
+    const allOpt = page.locator('.tp-select-option', { hasText: '全部状态' }).first()
+    if ((await allOpt.count()) > 0) await allOpt.click()
+    else await page.keyboard.press('Escape')
+  }
+  const resolvedRow = page.locator('tr', { hasText: 'E2E_超时订单自动取消边界' }).first()
+  await resolvedRow.waitFor({ state: 'visible', timeout: 10000 })
+  const resolvedText = await resolvedRow.innerText()
+  assert(resolvedText.includes('方案 A：超时自动关闭并立即释放库存'), `列表应回显已选方案，实际：${resolvedText}`)
+  console.log('✓ E2E 8: 待澄清事项单选方案卡片确认与列表结论回显通过')
+
+  // ── 用例 9：功能模块详情 Drawer 聚合展示 + 跨页带 moduleId 跳转测试点 ────
+  await clickSubmenu('功能需求')
+  const modRow = page.locator('tr', { hasText: 'E2E_订单模块' }).first()
+  await modRow.waitFor({ state: 'visible', timeout: 10000 })
+  await modRow.locator('button', { hasText: '详情' }).first().click()
+
+  const modDrawer = page.locator('.tp-drawer')
+  await modDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await modDrawer.locator('text=E2E_订单超时关闭测试点').first().waitFor({ state: 'visible', timeout: 5000 })
+  await modDrawer.locator('button', { hasText: '去测试点页管理' }).click()
+
+  // 应自动跳转到测试点页，出现模块上下文筛选胶囊，且只展示模块 A 测试点、隐藏模块 B 测试点
+  const ctxChip = page.locator('.tp-filter-chip', { hasText: 'E2E_订单模块' }).first()
+  await ctxChip.waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('tr', { hasText: 'E2E_订单超时关闭测试点' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  assert((await page.locator('tr', { hasText: 'E2E_支付回调幂等测试点' }).count()) === 0, '按模块 A 筛选时不应显示模块 B 的测试点')
+  // 清除筛选胶囊后应能看到模块 B 测试点
+  await ctxChip.locator('button').click()
+  await page.locator('tr', { hasText: 'E2E_支付回调幂等测试点' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 9: 功能模块详情 Drawer 跨页带 moduleId 筛选胶囊跳转测试点通过')
+
+  // ── 用例 10：测试点被用例引用删除 409 拦截可见 + 解绑后删除成功 ──────────
+  const refCaseRes = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_引用保护用例',
+      kind: 'manual',
+      priority: 'P1',
+      moduleId: created.modAId,
+      testPointId: created.tpAId,
+      steps: ['打开订单页 -> 页面正常展示'],
+    }),
+  })
+  created.caseRefId = refCaseRes?.item?.id || ''
+  assert(Boolean(created.caseRefId), `创建引用测试点的用例失败：${JSON.stringify(refCaseRes).slice(0, 200)}`)
+
+  // 尝试删除已被用例引用的 tpA：应弹出确认窗并被宿主 409 拦截且在页面展示错误
+  const tpARow = page.locator('tr', { hasText: 'E2E_订单超时关闭测试点' }).first()
+  await tpARow.waitFor({ state: 'visible', timeout: 10000 })
+  await tpARow.locator('.tp-row-actions-more-btn').click()
+  await page.locator('[role="menuitem"]', { hasText: '删除' }).click()
+  const confirmModal = page.locator('.tp-modal')
+  await confirmModal.waitFor({ state: 'visible', timeout: 5000 })
+  allowExpected409 = true
+  try {
+    await confirmModal.locator('button', { hasText: '确认删除' }).click()
+    const conflictErr = page.locator('.tp-alert-bar[role="alert"], .tp-error').first()
+    await conflictErr.waitFor({ state: 'visible', timeout: 10000 })
+    const conflictText = await conflictErr.innerText()
+    assert(conflictText.includes('引用') || conflictText.includes(created.caseRefId) || conflictText.includes('删除'), `409 拦截错误应可见，实际：${conflictText}`)
+  } finally {
+    allowExpected409 = false
+  }
+  assert(expectedConflictConsoleErrors.length >= 1, '预期 409 Conflict 应真实发生并被 UI 捕获')
+  // 验证测试点仍在列表中
+  await page.locator('tr', { hasText: 'E2E_订单超时关闭测试点' }).first().waitFor({ state: 'visible', timeout: 5000 })
+
+  // 解绑引用用例后，再次删除 tpA 应成功移除
+  await api(`/tp/api/cases/${created.caseRefId}`, { method: 'DELETE' })
+  created.caseRefId = ''
+  await tpARow.locator('.tp-row-actions-more-btn').click()
+  await page.locator('[role="menuitem"]', { hasText: '删除' }).click()
+  const confirmModal2 = page.locator('.tp-modal')
+  await confirmModal2.waitFor({ state: 'visible', timeout: 5000 })
+  await confirmModal2.locator('button', { hasText: '确认删除' }).click()
+  await page.locator('tr', { hasText: 'E2E_订单超时关闭测试点' }).waitFor({ state: 'hidden', timeout: 10000 })
+  created.tpAId = ''
+  console.log('✓ E2E 10: 测试点引用删除 409 拦截错误可见且解绑后删除成功')
+
+  // ── 用例 11：测试用例结构化新建 Drawer（模块联动过滤测试点+步骤/标签/数据保存回显）─
+  await clickSubmenu('测试用例')
+  await page.locator('button', { hasText: '新建用例' }).first().click()
+  const caseDrawer = page.locator('.tp-drawer')
+  await caseDrawer.waitFor({ state: 'visible', timeout: 10000 })
+
+  await caseDrawer.locator('input[placeholder*="错误密码登录"]').fill('E2E_结构化支付幂等用例')
+  // 选择「功能模块」为 E2E_支付模块
+  const modSelectBtn = caseDrawer.locator('.tp-select-trigger').nth(0)
+  await modSelectBtn.click()
+  await page.locator('.tp-select-option', { hasText: 'E2E_支付模块' }).first().click()
+
+  // 选择「关联测试点」：应只过滤出 E2E_支付模块 下的 E2E_支付回调幂等测试点
+  const tpSelectBtn = caseDrawer.locator('.tp-select-trigger').nth(2)
+  await tpSelectBtn.click()
+  await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().waitFor({ state: 'visible', timeout: 5000 })
+  await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().click()
+
+  // 填写前置条件、测试数据、标签
+  await caseDrawer.locator('textarea[placeholder*="已存在已激活测试账号"]').fill('订单已创建且处于待支付状态')
+  await caseDrawer.locator('textarea[placeholder*="username=demo_user"]').fill('orderNo=ORD-2026-001, amount=9900')
+  const tagInput = caseDrawer.locator('input[placeholder*="输入标签后按回车"]')
+  await tagInput.fill('冒烟')
+  await tagInput.press('Enter')
+  await tagInput.fill('幂等')
+  await tagInput.press('Enter')
+
+  // 填写双列结构化步骤（新增第 2 步）
+  await caseDrawer.locator('textarea[aria-label="步骤 1 操作"]').fill('发送第一次支付成功回调请求')
+  await caseDrawer.locator('textarea[aria-label="步骤 1 预期结果"]').fill('订单状态变更为已支付，返回 200')
+  await caseDrawer.locator('button', { hasText: '+ 添加步骤' }).click()
+  await caseDrawer.locator('textarea[aria-label="步骤 2 操作"]').fill('使用相同流水号重放支付成功回调')
+  await caseDrawer.locator('textarea[aria-label="步骤 2 预期结果"]').fill('返回幂等成功，不重复扣减库存或入账')
+
+  // 点击固定底栏「保存草稿」
+  await caseDrawer.locator('.tp-drawer-foot button[type="submit"]').click()
+  await caseDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+
+  // 在列表中打开该用例详情，验证结构化字段全部回显
+  const createdCaseRow = page.locator('tr', { hasText: 'E2E_结构化支付幂等用例' }).first()
+  await createdCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  const createdCaseIdMatch = (await createdCaseRow.innerText()).match(/CASE-\d{3,}/)
+  if (createdCaseIdMatch) created.caseCreatedId = createdCaseIdMatch[0]
+  await createdCaseRow.locator('button', { hasText: '查看' }).first().click()
+
+  const caseDetailDrawer = page.locator('.tp-drawer')
+  await caseDetailDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const detailText = await caseDetailDrawer.innerText()
+  assert(detailText.includes('订单已创建且处于待支付状态'), `详情应回显前置条件，实际：${detailText}`)
+  assert(detailText.includes('ORD-2026-001'), `详情应回显测试数据，实际：${detailText}`)
+  assert(detailText.includes('冒烟') && detailText.includes('幂等'), `详情应回显标签，实际：${detailText}`)
+  assert(detailText.includes('使用相同流水号重放支付成功回调'), `详情应回显第 2 步操作，实际：${detailText}`)
+  assert(detailText.includes('返回幂等成功，不重复扣减库存或入账'), `详情应回显第 2 步预期结果，实际：${detailText}`)
+  assert(detailText.includes('E2E_支付回调幂等测试点'), `详情应回显关联测试点名称，实际：${detailText}`)
+  await caseDetailDrawer.locator('button[aria-label="关闭"]').first().click()
+  console.log('✓ E2E 11: 测试用例结构化新建 Drawer（模块联动测试点 + 双列步骤/标签/数据）保存与详情回显通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (0 console errors)')
+  console.log('ALL E2E PASSED (11/11, 0 console errors)')
 } finally {
-  // 清理测试数据
+  // 清理测试数据（按外键引用反序清理：用例 → 测试点 → 待澄清 → 功能模块）
+  if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.caseRefId) await api(`/tp/api/cases/${created.caseRefId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.tpAId) await api(`/tp/api/testpoints/${created.tpAId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.tpBId) await api(`/tp/api/testpoints/${created.tpBId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.clarId) await api(`/tp/api/clarifications/${created.clarId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.modAId) await api(`/tp/api/function-modules/${created.modAId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.modBId) await api(`/tp/api/function-modules/${created.modBId}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
   if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
