@@ -12,6 +12,7 @@ import {
   type BusinessRuleItem,
   type ClarificationItem,
   type FunctionalFilterPayload,
+  type StructuredStepItem,
   type TpItem,
 } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
@@ -45,6 +46,7 @@ export function createModulesSection(kit: ClientKit) {
     RowActions,
     BatchBar,
     EntityRef,
+    TagInput,
     FilterBar,
     InfoTip,
     Pager,
@@ -1296,33 +1298,77 @@ export function createModulesSection(kit: ClientKit) {
     )
   }
 
-  /** 功能测试用例：按功能模块、优先级、状态与评审结论管理。 */
+  /** 从用例对象提取可编辑的结构化步骤（无缝兼容旧纯文本 steps）。 */
+  function toEditableSteps(item: Pick<CaseItem, 'steps' | 'structuredSteps'>): StructuredStepItem[] {
+    if (Array.isArray(item.structuredSteps) && item.structuredSteps.length > 0) {
+      return item.structuredSteps.map((s, i) => ({ seq: i + 1, action: s.action ?? '', expected: s.expected ?? '' }))
+    }
+    if (Array.isArray(item.steps) && item.steps.length > 0) {
+      return item.steps.map((line, i) => ({ seq: i + 1, action: line, expected: '' }))
+    }
+    return [{ seq: 1, action: '', expected: '' }]
+  }
+
+  /** 将结构化步骤序列化为后端需要的 structuredSteps + 兼容纯文本 steps 数组。 */
+  function packSteps(rows: StructuredStepItem[]): { steps: string[]; structuredSteps: StructuredStepItem[] } {
+    const cleaned = rows
+      .map((row) => ({ action: row.action.trim(), expected: row.expected.trim() }))
+      .filter((row) => row.action.length > 0 || row.expected.length > 0)
+      .map((row, idx) => ({ seq: idx + 1, action: row.action, expected: row.expected }))
+    const steps = cleaned.map((row) => (row.expected ? `${row.action} → 预期：${row.expected}` : row.action)).filter(Boolean)
+    return { steps, structuredSteps: cleaned }
+  }
+
+  /** 功能测试用例：结构化编辑、AI 预评审、L2 批量通过、带原因打回与跨页上下文筛选。 */
   function FunctionalCasesPage(): JSX.Element {
-    const list = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases'), [])
+    const list = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases?limit=1000'), [])
     const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
+    const [query, setQuery] = useState('')
     const [moduleFilter, setModuleFilter] = useState('')
+    const [testPointFilter, setTestPointFilter] = useState('')
     const [priorityFilter, setPriorityFilter] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [reviewFilter, setReviewFilter] = useState('')
+    const [pendingOnly, setPendingOnly] = useState(false)
+    const [contextChip, setContextChip] = useState<string | null>(null)
+    const [notice, setNotice] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [busy, setBusy] = useState(false)
+
+    // 新建抽屉（结构化字段）
     const [formOpen, setFormOpen] = useState(false)
     const [title, setTitle] = useState('')
     const [moduleId, setModuleId] = useState('')
     const [priority, setPriority] = useState('P2')
-    const [stepsText, setStepsText] = useState('')
-    const [busy, setBusy] = useState(false)
-    const [error, setError] = useState<string | null>(null)
     const [testPointId, setTestPointId] = useState('')
+    const [preconditions, setPreconditions] = useState('')
+    const [testData, setTestData] = useState('')
+    const [tags, setTags] = useState<string[]>([])
+    const [newSteps, setNewSteps] = useState<StructuredStepItem[]>([{ seq: 1, action: '', expected: '' }])
+
+    // 详情与编辑抽屉
     const [detailId, setDetailId] = useState<string | null>(null)
     const [editId, setEditId] = useState<string | null>(null)
     const [editVersion, setEditVersion] = useState<number | undefined>(undefined)
+    const [editWasPassed, setEditWasPassed] = useState(false)
     const [editTitle, setEditTitle] = useState('')
     const [editPriority, setEditPriority] = useState('P2')
     const [editModuleId, setEditModuleId] = useState('')
     const [editTestPointId, setEditTestPointId] = useState('')
-    const [editSteps, setEditSteps] = useState('')
+    const [editPreconditions, setEditPreconditions] = useState('')
+    const [editTestData, setEditTestData] = useState('')
+    const [editTags, setEditTags] = useState<string[]>([])
+    const [editSteps, setEditSteps] = useState<StructuredStepItem[]>([{ seq: 1, action: '', expected: '' }])
     const [editError, setEditError] = useState<string | null>(null)
     const [editBusy, setEditBusy] = useState(false)
+
+    // 打回原因弹窗
+    const [rejectTarget, setRejectTarget] = useState<CaseItem | null>(null)
+    const [rejectReason, setRejectReason] = useState('')
+
+    // 批量选择与自动化批次
     const [picked, setPicked] = useState<Record<string, boolean>>({})
+    const [batchModuleId, setBatchModuleId] = useState('')
     const [batchModalOpen, setBatchModalOpen] = useState(false)
     const [batchMode, setBatchMode] = useState<'picked' | 'doc'>('picked')
     const [batchDocId, setBatchDocId] = useState('')
@@ -1331,7 +1377,8 @@ export function createModulesSection(kit: ClientKit) {
     const [batchRetryPicked, setBatchRetryPicked] = useState<Record<string, boolean>>({})
     const [batchBusy, setBatchBusy] = useState(false)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
-    const testpointsQuery = useLoad<{ items: Array<{ id: string; title: string; docId?: string | null }> }>(() => call('/tp/api/testpoints?limit=500'), [])
+
+    const testpointsQuery = useLoad<{ items: Array<{ id: string; title: string; moduleId?: string | null; docId?: string | null }> }>(() => call('/tp/api/testpoints?limit=1000'), [])
     const docsQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/docs'), [])
     const batchesQuery = useLoad<{
       items: Array<{
@@ -1350,26 +1397,99 @@ export function createModulesSection(kit: ClientKit) {
       () => (detailId ? call(`/tp/api/runs?caseId=${encodeURIComponent(detailId)}&limit=50`) : Promise.resolve({ items: [] })),
       [detailId],
     )
+
+    usePageAction<FunctionalFilterPayload>(FUNCTIONAL_ACTIONS.filterCases, (payload) => {
+      if (!payload) return
+      setQuery('')
+      setModuleFilter(payload.moduleId ?? '')
+      setTestPointFilter(payload.testPointId ?? '')
+      setStatusFilter(payload.status ?? '')
+      setPendingOnly(Boolean(payload.pendingOnly))
+      setContextChip(payload.label ?? (payload.testPointId ? `测试点 ${payload.testPointId}` : payload.moduleId ? `模块 ${payload.moduleId}` : null))
+      if (payload.openId) setDetailId(payload.openId)
+    })
+
     const tpList = testpointsQuery.data?.items ?? []
     const modules = modulesQuery.data?.items ?? []
     const items = list.data?.items ?? []
+    const moduleMap = new Map(modules.map((m) => [m.id, m.name]))
+    const tpMap = new Map(tpList.map((tp) => [tp.id, tp]))
+
+    useEffect(() => {
+      const valid = new Set(items.map((item) => item.id))
+      setPicked((prev) => {
+        const next: Record<string, boolean> = {}
+        for (const [k, v] of Object.entries(prev)) if (v && valid.has(k)) next[k] = true
+        return next
+      })
+    }, [items.length])
+
     const moduleName = (id: string | null): string => {
       if (!id) return '未归类'
-      return modules.find((item) => item.id === id)?.name ?? id
+      return moduleMap.get(id) ?? id
     }
+    const testPointLabel = (id: string | null | undefined): string => {
+      if (!id) return '未关联'
+      const found = tpMap.get(id)
+      return found ? `${found.title}（${found.id}）` : id
+    }
+
+    const keyword = query.trim().toLowerCase()
     const filtered = items.filter((item) => {
-      if (moduleFilter && item.moduleId !== moduleFilter) return false
+      if (moduleFilter === '__none__' && item.moduleId) return false
+      if (moduleFilter && moduleFilter !== '__none__' && item.moduleId !== moduleFilter) return false
+      if (testPointFilter && item.testPointId !== testPointFilter) return false
       if (priorityFilter && item.priority !== priorityFilter) return false
       if (statusFilter && item.status !== statusFilter) return false
       if (reviewFilter && item.review !== reviewFilter) return false
+      if (pendingOnly && !item.pendingUpdate) return false
+      if (keyword) {
+        const modName = item.moduleId ? moduleMap.get(item.moduleId) ?? '' : ''
+        const tpTitle = item.testPointId ? tpMap.get(item.testPointId)?.title ?? '' : ''
+        const stepText = (item.structuredSteps ?? []).map((s) => `${s.action} ${s.expected}`).join(' ')
+        const hay = [
+          item.id,
+          item.title,
+          item.preconditions ?? '',
+          item.testData ?? '',
+          (item.tags ?? []).join(' '),
+          item.steps.join(' '),
+          stepText,
+          item.moduleId ?? '',
+          modName,
+          item.testPointId ?? '',
+          tpTitle,
+        ]
+          .join(' ')
+          .toLowerCase()
+        if (!hay.includes(keyword)) return false
+      }
       return true
     })
     const pagedCases = usePaged(filtered)
-    const hasFilter = Boolean(moduleFilter || priorityFilter || statusFilter || reviewFilter)
+    const activeFilterCount = [query.trim(), moduleFilter, testPointFilter, priorityFilter, statusFilter, reviewFilter, pendingOnly ? 'p' : ''].filter(Boolean).length
+
+    const selectedIds = Object.keys(picked).filter((id) => picked[id])
+    const pageIds = pagedCases.items.map((c) => c.id)
+    const allPageSelected = pageIds.length > 0 && pageIds.every((id) => picked[id] === true)
+    const toggleAllOnPage = (checked: boolean): void => {
+      setPicked((prev) => {
+        const next = { ...prev }
+        for (const id of pageIds) {
+          if (checked) next[id] = true
+          else delete next[id]
+        }
+        return next
+      })
+    }
+
     const ownerCount = new Set(items.map((item) => item.moduleId).filter((id): id is string => Boolean(id))).size
     const readyCount = items.filter((item) => item.status === 'confirmed').length
-    const pendingCount = items.length - readyCount
-    const patch = async (id: string, body: Record<string, unknown>): Promise<void> => {
+    const passedCount = items.filter((item) => item.review === 'passed').length
+    const pendingCount = items.filter((item) => item.status === 'draft').length
+
+    const patch = async (id: string, body: Record<string, unknown>, okMsg?: string): Promise<void> => {
+      setBusy(true)
       setError(null)
       const current = items.find((item) => item.id === id)
       try {
@@ -1380,24 +1500,23 @@ export function createModulesSection(kit: ClientKit) {
             ...(typeof current?.version === 'number' ? { expectedVersion: current.version } : {}),
           }),
         })
+        if (okMsg) setNotice(okMsg)
         list.reload()
       } catch (err) {
         const msg = toErrorMessage(err)
         setError(msg)
         if (msg.includes('已被他处修改')) list.reload()
+      } finally {
+        setBusy(false)
       }
     }
-    const submit = async (event: React.FormEvent): Promise<void> => {
-      event.preventDefault()
+
+    const submitPreReview = async (item: CaseItem): Promise<void> => {
       setBusy(true)
       setError(null)
       try {
-        const steps = stepsText.split('\n').map((line) => line.trim()).filter(Boolean)
-        await call('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: title.trim(), moduleId: moduleId || null, priority, steps, testPointId: testPointId || null }) })
-        setFormOpen(false)
-        setTitle('')
-        setStepsText('')
-        setTestPointId('')
+        const res = await call(`/tp/api/cases/${encodeURIComponent(item.id)}/submit-review`, { method: 'POST', body: '{}' })
+        setNotice(`${item.id} AI 预评审完成：${res?.aiPreReview?.summary ?? '已更新'}`)
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -1405,11 +1524,179 @@ export function createModulesSection(kit: ClientKit) {
         setBusy(false)
       }
     }
-    const testPointLabel = (id: string | null | undefined): string => {
-      if (!id) return '未关联'
-      const found = tpList.find((tp) => tp.id === id)
-      return found ? `${found.id} · ${found.title}` : id
+
+    const withdrawReview = async (item: CaseItem): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        await call(`/tp/api/cases/${encodeURIComponent(item.id)}/withdraw`, { method: 'POST', body: '{}' })
+        setNotice(`已撤回 ${item.id} 至草稿待编辑状态`)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
     }
+
+    const confirmNoUpdateCase = async (item: CaseItem): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        const cred = (await call('/tp/api/credentials/issue', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'l2_onetime', action: 'case_confirm_no_update', targetId: item.id }),
+        })) as { credential?: { id: string } }
+        await call(`/tp/api/cases/${encodeURIComponent(item.id)}/confirm-no-update`, {
+          method: 'POST',
+          body: JSON.stringify({ credentialId: cred.credential?.id }),
+        })
+        setNotice(`已确认 ${item.id} 无需修订`)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const submitReject = async (): Promise<void> => {
+      if (!rejectTarget) return
+      const reason = rejectReason.trim()
+      if (!reason) {
+        setError('请填写打回修订原因')
+        return
+      }
+      await patch(
+        rejectTarget.id,
+        { review: 'rejected', reviewStage: 'rejected', rejectReason: reason },
+        `已打回 ${rejectTarget.id} 修订`,
+      )
+      setRejectTarget(null)
+      setRejectReason('')
+    }
+
+    const runBulkStatusOrModule = async (payload: { status?: 'confirmed' | 'deprecated'; moduleId?: string | null }, okMsg: string): Promise<void> => {
+      if (selectedIds.length === 0) return
+      setBusy(true)
+      setError(null)
+      try {
+        await call('/tp/api/cases/bulk', { method: 'PATCH', body: JSON.stringify({ ids: selectedIds, ...payload }) })
+        setPicked({})
+        setBatchModuleId('')
+        setNotice(okMsg)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const runBulkApprove = async (): Promise<void> => {
+      if (selectedIds.length === 0) return
+      const ok = await confirmDialog(`确认对选中的 ${selectedIds.length} 条功能用例执行 L2 批量评审通过？通过后将自动确认生效并记录审批快照。`, {
+        title: 'L2 批量评审通过',
+        confirmLabel: '确认批量通过',
+      })
+      if (!ok) return
+      setBusy(true)
+      setError(null)
+      try {
+        const res = await call('/tp/api/cases/bulk-approve', { method: 'POST', body: JSON.stringify({ ids: selectedIds }) })
+        setPicked({})
+        setNotice(`已完成 L2 批量通过：${res?.approvedCount ?? selectedIds.length} 条用例已生效`)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const runBulkDelete = async (): Promise<void> => {
+      if (selectedIds.length === 0) return
+      const ok = await confirmDialog(`确认删除选中的 ${selectedIds.length} 条测试用例？删除后不可恢复。`, {
+        title: '批量删除测试用例',
+        confirmLabel: '确认删除',
+        danger: true,
+      })
+      if (!ok) return
+      setBusy(true)
+      setError(null)
+      try {
+        for (const id of selectedIds) {
+          await call(`/tp/api/cases/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        }
+        if (detailId && selectedIds.includes(detailId)) setDetailId(null)
+        setPicked({})
+        setNotice(`已批量删除 ${selectedIds.length} 条测试用例`)
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const openAiGenerateCases = async (): Promise<void> => {
+      const targetMod = moduleFilter && moduleFilter !== '__none__' ? modules.find((m) => m.id === moduleFilter) : null
+      try {
+        await startTestModeAiTask({
+          title: targetMod ? `为功能模块「${targetMod.name}」生成结构化功能测试用例草稿` : '依据已确认业务规则与测试点生成结构化功能测试用例草稿',
+          skill: 'requirement-design',
+          context: [
+            targetMod ? `目标模块：${targetMod.id} · ${targetMod.name}` : `当前工作区功能模块：${modules.length} 个`,
+            `当前已有用例：${items.length} 条（已确认 ${readyCount} / 评审通过 ${passedCount}）`,
+          ].join('\n'),
+          instruction: [
+            '1. 先调用 list_case_specs 与已有测试点、用例列表对齐当前生效规范并查重。',
+            '2. 为尚未覆盖测试点生成结构化功能测试用例草稿（填写 preconditions、testData、tags 与双列 structuredSteps，全部保持 draft）。',
+            '3. 汇报新增用例编号与覆盖缺口。',
+          ].join('\n'),
+        })
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
+
+    const submitCreate = async (event: React.FormEvent): Promise<void> => {
+      event.preventDefault()
+      if (!title.trim()) return
+      setBusy(true)
+      setError(null)
+      try {
+        const packed = packSteps(newSteps)
+        await call('/tp/api/cases', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: title.trim(),
+            moduleId: moduleId || null,
+            priority,
+            testPointId: testPointId || null,
+            preconditions: preconditions.trim() || undefined,
+            testData: testData.trim() || undefined,
+            tags: tags.length > 0 ? tags : undefined,
+            steps: packed.steps,
+            structuredSteps: packed.structuredSteps.length > 0 ? packed.structuredSteps : undefined,
+          }),
+        })
+        setFormOpen(false)
+        setTitle('')
+        setPreconditions('')
+        setTestData('')
+        setTags([])
+        setNewSteps([{ seq: 1, action: '', expected: '' }])
+        setTestPointId('')
+        setNotice('已新建结构化测试用例草稿')
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
     const detail = detailId ? items.find((item) => item.id === detailId) ?? null : null
     const scriptById = new Map((webScriptsQuery.data?.items ?? []).map((s) => [s.id, s]))
     const appScriptById = new Map((appScriptsQuery.data?.items ?? []).map((s) => [s.id, s]))
@@ -1475,17 +1762,23 @@ export function createModulesSection(kit: ClientKit) {
       await call(`/tp/api/automation-batches/${encodeURIComponent(id)}/finish`, { method: 'POST' })
       batchesQuery.reload()
     }
+
     const openEdit = (item: CaseItem): void => {
       setDetailId(null)
       setEditId(item.id)
       setEditVersion(typeof item.version === 'number' ? item.version : undefined)
+      setEditWasPassed(item.review === 'passed')
       setEditTitle(item.title)
       setEditPriority(item.priority)
       setEditModuleId(item.moduleId ?? '')
       setEditTestPointId(item.testPointId ?? '')
-      setEditSteps(item.steps.join('\n'))
+      setEditPreconditions(item.preconditions ?? '')
+      setEditTestData(item.testData ?? '')
+      setEditTags(Array.isArray(item.tags) ? [...item.tags] : [])
+      setEditSteps(toEditableSteps(item))
       setEditError(null)
     }
+
     const saveEdit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       if (!editTitle.trim()) {
@@ -1497,15 +1790,17 @@ export function createModulesSection(kit: ClientKit) {
       setEditBusy(true)
       setEditError(null)
       try {
+        const packed = packSteps(editSteps)
         await call(`/tp/api/cases/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: JSON.stringify({
             title: editTitle.trim(),
             priority: editPriority,
-            steps: editSteps
-              .split('\n')
-              .map((line) => line.trim())
-              .filter(Boolean),
+            preconditions: editPreconditions.trim(),
+            testData: editTestData.trim(),
+            tags: editTags,
+            steps: packed.steps,
+            structuredSteps: packed.structuredSteps,
             moduleId: editModuleId === '' ? null : editModuleId,
             testPointId: editTestPointId === '' ? null : editTestPointId,
             ...(editVersion !== undefined ? { expectedVersion: editVersion } : {}),
@@ -1513,6 +1808,7 @@ export function createModulesSection(kit: ClientKit) {
         })
         setEditId(null)
         setEditVersion(undefined)
+        setNotice(editWasPassed ? `已保存 ${id} 修改（原已通过用例已重置为草稿待复审）` : `已保存 ${id} 修改`)
         list.reload()
         testpointsQuery.reload()
       } catch (err) {
@@ -1523,6 +1819,7 @@ export function createModulesSection(kit: ClientKit) {
         setEditBusy(false)
       }
     }
+
     const removeCase = async (item: CaseItem): Promise<void> => {
       const confirmed = await confirmDialog(`确定删除用例「${item.title}」吗？删除后不可恢复。`, {
         title: '删除测试用例',
@@ -1536,6 +1833,7 @@ export function createModulesSection(kit: ClientKit) {
         await call(`/tp/api/cases/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         if (detailId === item.id) setDetailId(null)
         if (editId === item.id) setEditId(null)
+        setNotice(`已删除用例 ${item.id}`)
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -1543,23 +1841,113 @@ export function createModulesSection(kit: ClientKit) {
         setBusy(false)
       }
     }
+
+    const filterTestpointsForModule = (selectedModId: string, currentTpId: string) => {
+      if (!selectedModId) return tpList
+      return tpList.filter((tp) => tp.moduleId === selectedModId || tp.id === currentTpId)
+    }
+
+    const renderStructuredStepsEditor = (
+      rows: StructuredStepItem[],
+      setRows: React.Dispatch<React.SetStateAction<StructuredStepItem[]>>,
+    ): JSX.Element => {
+      const moveRow = (idx: number, delta: -1 | 1): void => {
+        const target = idx + delta
+        if (target < 0 || target >= rows.length) return
+        setRows((prev) => {
+          const copy = [...prev]
+          const tmp = copy[idx]
+          copy[idx] = copy[target]
+          copy[target] = tmp
+          return copy.map((r, i) => ({ ...r, seq: i + 1 }))
+        })
+      }
+      return h(
+        'div',
+        { className: 'tp-steps-editor' },
+        rows.map((row, idx) =>
+          h(
+            'div',
+            { key: idx, className: 'tp-step-edit-row' },
+            h('span', { className: 'tp-step-edit-seq tp-mono' }, `#${idx + 1}`),
+            h('textarea', {
+              className: 'tp-input',
+              rows: 2,
+              value: row.action,
+              placeholder: '操作步骤（输入 / 点击 / 调用）',
+              'aria-label': `步骤 ${idx + 1} 操作`,
+              onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, action: e.target.value } : r))),
+            }),
+            h('textarea', {
+              className: 'tp-input',
+              rows: 2,
+              value: row.expected,
+              placeholder: '预期结果（断言 / 页面反馈）',
+              'aria-label': `步骤 ${idx + 1} 预期结果`,
+              onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, expected: e.target.value } : r))),
+            }),
+            h(
+              'div',
+              { className: 'tp-step-edit-ops' },
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: idx === 0, title: '上移', onClick: () => moveRow(idx, -1) }, '↑'),
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: idx === rows.length - 1, title: '下移', onClick: () => moveRow(idx, 1) }, '↓'),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  title: '删除步骤',
+                  onClick: () =>
+                    setRows((prev) => {
+                      const next = prev.filter((_, i) => i !== idx)
+                      return next.length > 0 ? next.map((r, i) => ({ ...r, seq: i + 1 })) : [{ seq: 1, action: '', expected: '' }]
+                    }),
+                },
+                '×',
+              ),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          null,
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              onClick: () => setRows((prev) => [...prev, { seq: prev.length + 1, action: '', expected: '' }]),
+            },
+            '+ 添加步骤',
+          ),
+        ),
+      )
+    }
+
+    const createTpOptions = filterTestpointsForModule(moduleId, testPointId)
+    const editTpOptions = filterTestpointsForModule(editModuleId, editTestPointId)
+
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? modulesQuery.error ?? error }),
+      notice
+        ? h(
+            'div',
+            { className: 'tp-callout tp-callout-success', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setNotice(null) }, '知道了'),
+          )
+        : null,
       h(
         'div',
         { className: 'tp-grid' },
         h(StatCard, { label: '用例总数', value: items.length }),
         h(StatCard, { label: '所属模块数', value: ownerCount }),
-        h(StatCard, { label: '有效就绪', value: readyCount }),
-        h(StatCard, { label: '待完善', value: pendingCount }),
-      ),
-      h(
-        'div',
-        { className: 'tp-analysis-muted' },
-        '用例流程：草稿 → 已确认 → 评审通过；仅已确认用例可被引用。',
-        h(InfoTip, { text: '流转：草稿 → 已确认 → 评审通过/不通过；仅已确认用例可被节点流、套件与计划引用。' }),
+        h(StatCard, { label: '已确认 / 评审通过', value: `${readyCount} / ${passedCount}` }),
+        h(StatCard, { label: '待完善草稿', value: pendingCount }),
       ),
       h(
         'div',
@@ -1567,171 +1955,298 @@ export function createModulesSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `用例（${filtered.length}/${items.length}）`),
+          h(
+            'h3',
+            null,
+            `用例（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`,
+            h(InfoTip, { text: '流转：草稿 → 提交 AI 预评审 → 已确认/评审通过（或打回修订）；仅已确认用例可生成或关联自动化脚本。' }),
+          ),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 8 } },
-            h('button', { className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成批次（${activeBatchCount} 进行中）` : '生成批次'),
-            h('button', { className: 'tp-btn', onClick: () => setBatchModalOpen(true) }, '批量生成 Web'),
-            h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setFormOpen(true) }, '新建用例'),
+            { className: 'tp-toolbar' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => { void openAiGenerateCases() } }, 'AI 生成用例'),
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成批次（${activeBatchCount}）` : '生成批次'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary',
+                onClick: () => {
+                  setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : '')
+                  setTestPointId(testPointFilter || '')
+                  setError(null)
+                  setFormOpen(true)
+                },
+              },
+              '新建用例',
+            ),
           ),
         ),
         h(
           FilterBar,
-          // 窄屏收敛：四个筛选下拉收进「筛选」按钮，避免占满一屏纵向空间。
-          { activeCount: [moduleFilter, priorityFilter, statusFilter, reviewFilter].filter(Boolean).length },
+          { activeCount: activeFilterCount },
+          h('input', {
+            className: 'tp-input tp-filter-search',
+            value: query,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+            placeholder: '搜索编号、标题、标签、步骤或模块',
+            'aria-label': '搜索测试用例',
+          }),
           h(
             Select,
-            { className: 'tp-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按功能模块筛选' },
+            {
+              className: 'tp-select',
+              value: moduleFilter,
+              'aria-label': '按功能模块筛选',
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                setContextChip(null)
+                setModuleFilter(event.target.value)
+              },
+            },
             h('option', { value: '' }, '全部功能模块'),
-            modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.id} ${module.name}`)),
+            h('option', { value: '__none__' }, '未归类'),
+            ...modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`)),
           ),
           h(
             Select,
             { className: 'tp-select', value: priorityFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriorityFilter(event.target.value), 'aria-label': '按优先级筛选' },
             h('option', { value: '' }, '全部优先级'),
-            PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value)),
+            ...PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value)),
           ),
           h(
             Select,
             { className: 'tp-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value), 'aria-label': '按状态筛选' },
             h('option', { value: '' }, '全部状态'),
-            ['draft', 'confirmed'].map((value) => h('option', { key: value, value }, STATUS_LABEL[value] ?? value)),
+            ...['draft', 'confirmed', 'deprecated'].map((value) => h('option', { key: value, value }, STATUS_LABEL[value] ?? value)),
           ),
           h(
             Select,
             { className: 'tp-select', value: reviewFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setReviewFilter(event.target.value), 'aria-label': '按评审结论筛选' },
             h('option', { value: '' }, '全部评审结论'),
-            ['pending', 'passed', 'rejected'].map((value) => h('option', { key: value, value }, REVIEW_LABEL[value] ?? value)),
+            ...['pending', 'passed', 'rejected'].map((value) => h('option', { key: value, value }, REVIEW_LABEL[value] ?? value)),
           ),
-          hasFilter
+          h(
+            'label',
+            { className: 'tp-check-inline' },
+            h('input', { type: 'checkbox', checked: pendingOnly, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPendingOnly(e.target.checked) }),
+            h('span', null, '只看待更新'),
+          ),
+          contextChip
+            ? h(
+                'span',
+                { className: 'tp-filter-chip' },
+                contextChip,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-filter-chip-close',
+                    'aria-label': '清除上下文筛选',
+                    onClick: () => {
+                      setContextChip(null)
+                      setModuleFilter('')
+                      setTestPointFilter('')
+                      setPendingOnly(false)
+                    },
+                  },
+                  '×',
+                ),
+              )
+            : null,
+          activeFilterCount > 0
             ? h(
                 'button',
-                { className: 'tp-btn', onClick: () => { setModuleFilter(''); setPriorityFilter(''); setStatusFilter(''); setReviewFilter('') } },
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  onClick: () => {
+                    setQuery('')
+                    setModuleFilter('')
+                    setTestPointFilter('')
+                    setPriorityFilter('')
+                    setStatusFilter('')
+                    setReviewFilter('')
+                    setPendingOnly(false)
+                    setContextChip(null)
+                  },
+                },
                 '清空筛选',
               )
             : null,
         ),
+        h(
+          BatchBar,
+          { selectedCount: selectedIds.length, onClear: () => setPicked({}) },
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: busy, onClick: () => void runBulkApprove() }, 'L2 批量通过'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkStatusOrModule({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条用例`) }, '批量确认'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { setBatchMode('picked'); setBatchModalOpen(true) } }, '批量生成 Web'),
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: batchModuleId,
+              'aria-label': '批量归属模块',
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                const next = e.target.value
+                setBatchModuleId(next)
+                if (next) void runBulkStatusOrModule({ moduleId: next === '__none__' ? null : next }, `已批量调整 ${selectedIds.length} 条用例的所属模块`)
+              },
+            },
+            h('option', { value: '' }, '批量归属模块…'),
+            h('option', { value: '__none__' }, '清除模块归属'),
+            ...modules.map((m) => h('option', { key: m.id, value: m.id }, m.name)),
+          ),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkStatusOrModule({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 条用例`) }, '批量废弃'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
+        ),
         items.length === 0
-          ? h(Empty, { text: '还没有测试用例', hint: '新建一条把功能模块、优先级与步骤记下来，评审通过后即可纳入执行。', action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例') })
+          ? h(Empty, { text: '还没有测试用例', hint: '新建一条结构化用例，或点击「AI 生成用例」基于测试点快速沉淀草稿。', action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例') })
           : filtered.length === 0
             ? h(Empty, { text: '没有匹配的用例，试试调整筛选条件。' })
             : h(
                 TableFrame,
-                // 用例库：窄屏优先保留编号/标题/模块/优先级/状态，收起评审结论与步骤数。
                 {
                   className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                   tableId: 'functional-cases',
                   columns: [
-                    { label: '选', width: '4%', compact: true, align: 'center' },
+                    {
+                      label: '选',
+                      header: h('input', {
+                        type: 'checkbox',
+                        checked: allPageSelected,
+                        'aria-label': '全选当前页用例',
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAllOnPage(e.target.checked),
+                      }),
+                      width: '4%',
+                      compact: true,
+                      align: 'center',
+                    },
                     { label: '用例编号', width: '9%', compact: true },
-                    { label: '用例标题', width: '29%' },
+                    { label: '用例标题', width: '27%' },
                     { label: '功能模块', width: '12%' },
-                    { label: '优先级', width: '7%', compact: true, align: 'center' },
-                    { label: '状态', width: '8%', compact: true, align: 'center' },
+                    { label: '优先级', width: '6%', compact: true, align: 'center' },
+                    { label: '状态', width: '9%', compact: true, align: 'center' },
                     { label: '评审结论', width: '9%', optional: true, compact: true, align: 'center' },
-                    { label: '步骤数', width: '6%', optional: true, compact: true, align: 'right' },
-                    { label: '操作', width: '16%', align: 'center' },
+                    { label: '自动化', width: '8%', optional: true, compact: true, align: 'center' },
+                    { label: '步骤', width: '5%', optional: true, compact: true, align: 'right' },
+                    { label: '操作', width: '11%', align: 'center' },
                   ],
                 },
                 h(
                   'tbody',
                   null,
-                  pagedCases.items.map((item: CaseItem) =>
-                    h(
+                  pagedCases.items.map((item: CaseItem) => {
+                    const stepCount = item.structuredSteps?.length || item.steps.length
+                    const tpInfo = item.testPointId ? tpMap.get(item.testPointId) : null
+                    return h(
                       'tr',
                       { key: item.id },
-                      h('td', { style: { textAlign: 'center' } }, h('input', {
-                        type: 'checkbox',
-                        'aria-label': `选择用例 ${item.id}`,
-                        checked: picked[item.id] === true,
-                        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPicked((prev) => ({ ...prev, [item.id]: e.target.checked })),
-                      })),
+                      h(
+                        'td',
+                        { style: { textAlign: 'center' } },
+                        h('input', {
+                          type: 'checkbox',
+                          'aria-label': `选择用例 ${item.id}`,
+                          checked: picked[item.id] === true,
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPicked((prev) => ({ ...prev, [item.id]: e.target.checked })),
+                        }),
+                      ),
                       h('td', { className: 'tp-mono' }, item.id),
                       h(
                         'td',
                         { className: 'tp-col-title' },
-                        h('div', { className: 'tp-clamp-2', title: item.title }, item.title),
-                        item.testPointId || item.webScriptId || item.appScriptId
-                          ? h(
-                              'div',
-                              { className: 'tp-hint', title: testPointLabel(item.testPointId) },
-                              [
-                                item.testPointId ? `关联 ${item.testPointId}` : '',
-                                item.webScriptId ? `Web ${item.webScriptId}` : '',
-                                item.appScriptId ? `APP ${item.appScriptId}` : '',
-                              ].filter(Boolean).join(' · '),
-                            )
-                          : null,
-                      ),
-                      h('td', { className: 'tp-hint tp-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
-                      h('td', { className: 'tp-mono tp-nowrap' }, item.priority),
-                      h('td', { className: 'tp-nowrap' }, h(Badge, { status: item.status })),
-                      h(
-                        'td',
-                        null,
                         h(
                           'div',
-                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
-                          h(ReviewBadge, { review: item.review }),
-                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游变更待更新，暂禁转自动化' }, '待更新') : null,
-                          item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
+                          { className: 'tp-row-title-wrap' },
+                          h(
+                            'button',
+                            { type: 'button', className: 'tp-row-title-btn', title: item.title, onClick: () => setDetailId(item.id) },
+                            h('span', { className: 'tp-row-title-text' }, item.title),
+                          ),
+                          item.testPointId || (item.tags && item.tags.length > 0) || item.webScriptId || item.appScriptId
                             ? h(
-                                'span',
-                                {
-                                  className:
-                                    item.aggregatedStatus === 'passed'
-                                      ? 'tp-pill tp-pill-green'
-                                      : item.aggregatedStatus === 'failed'
-                                        ? 'tp-pill tp-pill-red'
-                                        : 'tp-pill tp-pill-amber',
-                                },
-                                item.aggregatedStatus === 'passed'
-                                  ? '聚合通过'
-                                  : item.aggregatedStatus === 'failed'
-                                    ? '聚合失败'
-                                    : '未完全验证',
+                                'div',
+                                { className: 'tp-row-sub-line' },
+                                item.testPointId
+                                  ? h('span', { className: 'tp-row-sub-clamp', title: testPointLabel(item.testPointId) }, `测试点：${tpInfo ? tpInfo.title : item.testPointId}`)
+                                  : null,
+                                ...(item.tags ?? []).slice(0, 2).map((tag, i) => h('span', { key: i, className: 'tp-pill tp-pill-gray' }, tag)),
+                                item.webScriptId ? h('span', { className: 'tp-mono' }, `Web:${item.webScriptId}`) : null,
+                                item.appScriptId ? h('span', { className: 'tp-mono' }, `APP:${item.appScriptId}`) : null,
                               )
                             : null,
                         ),
                       ),
-                      h('td', { className: 'tp-mono tp-nowrap' }, String(item.steps.length)),
+                      h(
+                        'td',
+                        null,
+                        h(EntityRef, {
+                          id: item.moduleId,
+                          name: item.moduleId ? moduleMap.get(item.moduleId) : null,
+                          fallback: '未归类',
+                          onClick: item.moduleId
+                            ? () => {
+                                setModuleFilter(item.moduleId ?? '')
+                                setContextChip(`模块：${moduleMap.get(item.moduleId ?? '') ?? item.moduleId}`)
+                              }
+                            : undefined,
+                        }),
+                      ),
+                      h('td', { className: 'tp-mono tp-nowrap', style: { textAlign: 'center' } }, item.priority),
+                      h(
+                        'td',
+                        { className: 'tp-nowrap' },
+                        h(
+                          'div',
+                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' } },
+                          h(Badge, { status: item.status }),
+                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游变更待更新，暂禁转自动化' }, '待更新') : null,
+                        ),
+                      ),
+                      h(
+                        'td',
+                        { style: { textAlign: 'center' } },
+                        h(
+                          'div',
+                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' } },
+                          h(ReviewBadge, { review: item.review }),
+                          item.aiPreReview && item.review === 'pending' ? h('span', { className: 'tp-pill tp-pill-gray', title: item.aiPreReview.summary }, '已预审') : null,
+                        ),
+                      ),
+                      h(
+                        'td',
+                        { style: { textAlign: 'center' } },
+                        item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
+                          ? h(
+                              'span',
+                              {
+                                className:
+                                  item.aggregatedStatus === 'passed'
+                                    ? 'tp-pill tp-pill-green'
+                                    : item.aggregatedStatus === 'failed'
+                                      ? 'tp-pill tp-pill-red'
+                                      : 'tp-pill tp-pill-amber',
+                              },
+                              item.aggregatedStatus === 'passed' ? '通过' : item.aggregatedStatus === 'failed' ? '失败' : '部分验证',
+                            )
+                          : h('span', { className: 'tp-entity-ref-empty' }, '—'),
+                      ),
+                      h('td', { className: 'tp-mono tp-nowrap', style: { textAlign: 'right' } }, String(stepCount)),
                       h(
                         'td',
                         { className: 'tp-table-actions' },
                         h(RowActions, {
-                          direct: [
-                            { label: '查看', onClick: () => setDetailId(item.id) },
-                            { label: '编辑', onClick: () => openEdit(item) },
-                          ],
+                          direct: [{ label: '查看', onClick: () => setDetailId(item.id) }],
                           overflow: [
-                            item.pendingUpdate
-                              ? {
-                                  label: '确认无需修订',
-                                  disabled: busy,
-                                  onClick: () => {
-                                    void (async () => {
-                                      setError(null)
-                                      try {
-                                        const cred = (await call('/tp/api/credentials/issue', {
-                                          method: 'POST',
-                                          body: JSON.stringify({ kind: 'l2_onetime', action: 'case_confirm_no_update', targetId: item.id }),
-                                        })) as { credential?: { id: string } }
-                                        await call(`/tp/api/cases/${encodeURIComponent(item.id)}/confirm-no-update`, {
-                                          method: 'POST',
-                                          body: JSON.stringify({ credentialId: cred.credential?.id }),
-                                        })
-                                        list.reload()
-                                      } catch (err) {
-                                        setError(toErrorMessage(err))
-                                      }
-                                    })()
-                                  },
-                                }
+                            { label: '编辑', onClick: () => openEdit(item) },
+                            item.status === 'draft' ? { label: '确认生效', disabled: busy, onClick: () => { void patch(item.id, { status: 'confirmed' }, `已确认用例 ${item.id}`) } } : null,
+                            { label: '提交 AI 预评审', disabled: busy, onClick: () => { void submitPreReview(item) } },
+                            { label: '评审通过', disabled: busy || item.review === 'passed', onClick: () => { void patch(item.id, { review: 'passed', status: 'confirmed' }, `${item.id} 已评审通过`) } },
+                            { label: '打回修订', disabled: busy, onClick: () => { setRejectTarget(item); setRejectReason(item.rejectReason ?? '') } },
+                            item.review === 'passed' || item.reviewStage === 'pending_review'
+                              ? { label: '撤回评审', disabled: busy, onClick: () => { void withdrawReview(item) } }
                               : null,
-                            item.status === 'draft'
-                              ? { label: '确认', disabled: busy, onClick: () => { void patch(item.id, { status: 'confirmed' }) } }
-                              : null,
+                            item.pendingUpdate ? { label: '确认无需修订', disabled: busy, onClick: () => { void confirmNoUpdateCase(item) } } : null,
                             {
                               label: item.webScriptId ? '重新生成 Web' : '生成 Web',
                               disabled: item.status !== 'confirmed',
@@ -1744,14 +2259,15 @@ export function createModulesSection(kit: ClientKit) {
                               title: item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 APP 自动化脚本',
                               onClick: () => { void generateAppForCase(item) },
                             },
-                            { label: '评审通过', disabled: busy || item.review === 'passed', title: item.review === 'passed' ? '该用例已评审通过' : undefined, onClick: () => { void patch(item.id, { review: 'passed' }) } },
-                            { label: '评审不通过', disabled: busy || item.review === 'rejected', title: item.review === 'rejected' ? '该用例已评审不通过' : undefined, onClick: () => { void patch(item.id, { review: 'rejected' }) } },
+                            item.status !== 'deprecated'
+                              ? { label: '标记废弃', disabled: busy, onClick: () => { void patch(item.id, { status: 'deprecated' }, `已废弃用例 ${item.id}`) } }
+                              : { label: '恢复草稿', disabled: busy, onClick: () => { void patch(item.id, { status: 'draft' }, `已恢复用例 ${item.id} 为草稿`) } },
                             { label: '删除', danger: true, disabled: busy, onClick: () => { void removeCase(item) } },
                           ],
                         }),
                       ),
-                    ),
-                  ),
+                    )
+                  }),
                 ),
               ),
         h(Pager, { page: pagedCases.page, total: filtered.length, onPage: pagedCases.setPage }),
@@ -1759,11 +2275,23 @@ export function createModulesSection(kit: ClientKit) {
       formOpen
         ? h(
             Drawer,
-            { title: '新建用例', subtitle: '保存为草稿后可继续评审或关联测试点', wide: true, onClose: () => setFormOpen(false) },
+            {
+              title: '新建结构化测试用例',
+              subtitle: '保存为草稿后可提交 AI 预评审或批量审批',
+              wide: true,
+              onClose: () => setFormOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setFormOpen(false) }, '取消'),
+                h('button', { type: 'submit', form: 'tp-case-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+              ),
+            },
+            h(ErrorBanner, { error }),
             h(
               'form',
-              { className: 'tp-form', onSubmit: submit },
-              h(Field, { label: '用例标题' }, h('input', { value: title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value), placeholder: '例如：错误密码登录返回 401 且不泄露账号存在性', required: true })),
+              { id: 'tp-case-create-form', className: 'tp-stack', onSubmit: submitCreate },
+              h(Field, { label: '用例标题' }, h('input', { className: 'tp-input', value: title, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value), placeholder: '例如：错误密码登录返回 401 且不泄露账号存在性', required: true })),
               h(
                 'div',
                 { className: 'tp-row' },
@@ -1772,25 +2300,41 @@ export function createModulesSection(kit: ClientKit) {
                   { label: '功能模块' },
                   h(
                     Select,
-                    { value: moduleId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleId(event.target.value) },
+                    {
+                      className: 'tp-select',
+                      value: moduleId,
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                        const nextMod = e.target.value
+                        setModuleId(nextMod)
+                        if (nextMod && testPointId && tpMap.get(testPointId)?.moduleId !== nextMod) {
+                          setTestPointId('')
+                        }
+                      },
+                    },
                     h('option', { value: '' }, '未指定模块'),
-                    modules.map((module: any) => h('option', { key: module.id, value: module.id }, `${module.id} ${module.name}`)),
+                    ...modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`)),
                   ),
                 ),
                 h(
                   Field,
                   { label: '优先级' },
-                  h(Select, { value: priority, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriority(event.target.value) }, PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
+                  h(Select, { className: 'tp-select', value: priority, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setPriority(e.target.value) }, ...PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
                 ),
               ),
-              h(Field, { label: '关联测试点（可选）' }, h(Select, { value: testPointId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setTestPointId(event.target.value) }, h('option', { value: '' }, '未关联'), tpList.map((tp) => h('option', { key: tp.id, value: tp.id }, tp.id + ' · ' + tp.title)))),
-              h(Field, { label: '步骤（每行一步）' }, h('textarea', { value: stepsText, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setStepsText(event.target.value), placeholder: '打开登录页\n输入错误密码\n点击登录\n断言提示“用户名或密码错误”' })),
               h(
-                'div',
-                { className: 'tp-form-actions' },
-                h('button', { type: 'button', className: 'tp-btn', onClick: () => setFormOpen(false) }, '取消'),
-                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                Field,
+                { label: moduleId ? `关联测试点（已按所选模块过滤，共 ${createTpOptions.length} 个）` : '关联测试点（可选）' },
+                h(
+                  Select,
+                  { className: 'tp-select', value: testPointId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setTestPointId(e.target.value) },
+                  h('option', { value: '' }, '未关联'),
+                  ...createTpOptions.map((tp) => h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`)),
+                ),
               ),
+              h(Field, { label: '前置条件（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: preconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setPreconditions(e.target.value), placeholder: '例如：已存在已激活测试账号，未处于锁定态' })),
+              h(Field, { label: '测试数据（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: testData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setTestData(e.target.value), placeholder: '例如：username=demo_user，password=Wrong#123' })),
+              h(Field, { label: '标签（可选）' }, h(TagInput, { value: tags, onChange: setTags, placeholder: '输入标签后按回车（如 冒烟 / 鉴权 / 边界）', allowComma: true })),
+              h(Field, { label: '操作步骤与预期结果' }, renderStructuredStepsEditor(newSteps, setNewSteps)),
             ),
           )
         : null,
@@ -1798,55 +2342,111 @@ export function createModulesSection(kit: ClientKit) {
         ? h(
             Drawer,
             {
-              title: detail.title,
-              subtitle: detail.id + ' · ' + detail.priority,
+              title: `${detail.id} · ${detail.title}`,
+              subtitle: `${detail.priority} · ${moduleName(detail.moduleId)}`,
               wide: true,
               onClose: () => setDetailId(null),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
-                h('button', { className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
-                h('button', { className: 'tp-btn tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
+                { className: 'tp-drawer-foot-split' },
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => openEdit(detail) }, '编辑'),
+                  detail.review === 'passed' || detail.reviewStage === 'pending_review'
+                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void withdrawReview(detail) } }, '撤回评审')
+                    : null,
+                  detail.status !== 'deprecated'
+                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patch(detail.id, { status: 'deprecated' }, `已废弃 ${detail.id}`) } }, '标记废弃')
+                    : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patch(detail.id, { status: 'draft' }, `已恢复 ${detail.id} 为草稿`) } }, '恢复草稿'),
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  detail.pendingUpdate
+                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void confirmNoUpdateCase(detail) } }, '确认无需修订')
+                    : null,
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void submitPreReview(detail) } }, 'AI 预评审'),
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { setRejectTarget(detail); setRejectReason(detail.rejectReason ?? '') } }, '打回修订'),
+                  detail.review !== 'passed'
+                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void patch(detail.id, { review: 'passed', status: 'confirmed' }, `${detail.id} 已评审通过`) } }, '评审通过')
+                    : null,
+                ),
               ),
             },
+            h(ErrorBanner, { error }),
             h(
               'div',
-              { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+              { className: 'tp-drawer-meta-bar' },
               h(Badge, { status: detail.status }),
               h(ReviewBadge, { review: detail.review }),
+              h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, detail.priority),
               detail.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
-              detail.aggregatedStatus
-                ? h(
-                    'span',
-                    {
-                      className:
-                        detail.aggregatedStatus === 'passed'
-                          ? 'tp-pill tp-pill-green'
-                          : detail.aggregatedStatus === 'failed'
-                            ? 'tp-pill tp-pill-red'
-                            : detail.aggregatedStatus === 'incomplete'
-                              ? 'tp-pill tp-pill-amber'
-                              : 'tp-pill tp-pill-gray',
-                    },
-                    detail.aggregatedStatus === 'passed'
-                      ? '已通过'
-                      : detail.aggregatedStatus === 'failed'
-                        ? '已失败'
-                        : detail.aggregatedStatus === 'incomplete'
-                          ? '未完全验证'
-                          : '未关联自动化',
-                  )
-                : null,
+              h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? moduleMap.get(detail.moduleId) : null, fallback: '未归类' }),
             ),
+            detail.review === 'rejected' && detail.rejectReason
+              ? h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, `打回原因：${detail.rejectReason}`))
+              : null,
+            detail.aiPreReview
+              ? h(
+                  DrawerSection,
+                  { title: 'AI 预评审结果' },
+                  h(
+                    'div',
+                    { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                    h('span', { className: detail.aiPreReview.coverageOk ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.coverageOk ? '✓ 覆盖度达标' : '✗ 未关联模块/测试点'),
+                    h('span', { className: detail.aiPreReview.noDuplicate ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.noDuplicate ? '✓ 无重复标题' : '✗ 存在重复标题'),
+                    h('span', { className: detail.aiPreReview.specCompliant ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.specCompliant ? '✓ 步骤完整' : '✗ 步骤缺失'),
+                  ),
+                  h('p', { className: 'tp-drawer-text-block', style: { marginTop: 6 } }, detail.aiPreReview.summary),
+                )
+              : null,
             h(
-              'dl',
-              { className: 'tp-defect-fields' },
-              h('dt', null, '功能模块'),
-              h('dd', null, moduleName(detail.moduleId)),
-              h('dt', null, '关联测试点'),
-              h('dd', null, testPointLabel(detail.testPointId)),
-              h('dt', null, '步骤'),
-              h('dd', null, detail.steps.length > 0 ? h('ol', { className: 'tp-defect-steps' }, detail.steps.map((step, index) => h('li', { key: index }, step))) : h('span', { className: 'tp-hint' }, '暂无步骤')),
+              DrawerSection,
+              { title: '基础信息' },
+              h(
+                'dl',
+                { className: 'tp-defect-fields' },
+                h('dt', null, '功能模块'),
+                h('dd', null, h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? moduleMap.get(detail.moduleId) : null, fallback: '未归类' })),
+                h('dt', null, '关联测试点'),
+                h('dd', null, h(EntityRef, { id: detail.testPointId, name: detail.testPointId ? tpMap.get(detail.testPointId)?.title : null, fallback: '未关联' })),
+                detail.tags && detail.tags.length > 0
+                  ? h(
+                      React.Fragment,
+                      null,
+                      h('dt', null, '标签'),
+                      h('dd', null, h('div', { className: 'tp-tag-input-list' }, detail.tags.map((t, i) => h('span', { key: i, className: 'tp-pill tp-pill-gray' }, t)))),
+                    )
+                  : null,
+              ),
+            ),
+            detail.preconditions?.trim()
+              ? h(DrawerSection, { title: '前置条件' }, h('p', { className: 'tp-drawer-text-block' }, detail.preconditions))
+              : null,
+            detail.testData?.trim()
+              ? h(DrawerSection, { title: '测试数据' }, h('p', { className: 'tp-drawer-text-block' }, detail.testData))
+              : null,
+            h(
+              DrawerSection,
+              { title: '测试步骤与预期结果' },
+              detail.structuredSteps && detail.structuredSteps.length > 0
+                ? h(
+                    'table',
+                    { className: 'tp-table' },
+                    h('thead', null, h('tr', null, h('th', { style: { width: 48 } }, '#'), h('th', null, '操作步骤'), h('th', null, '预期结果'))),
+                    h(
+                      'tbody',
+                      null,
+                      detail.structuredSteps.map((st, idx) =>
+                        h('tr', { key: idx }, h('td', { className: 'tp-mono' }, String(st.seq ?? idx + 1)), h('td', null, st.action), h('td', null, st.expected || '—')),
+                      ),
+                    ),
+                  )
+                : detail.steps.length > 0
+                  ? h('ol', { className: 'tp-defect-steps' }, detail.steps.map((step, index) => h('li', { key: index }, step)))
+                  : h('div', { className: 'tp-hint' }, '暂无步骤，点击「编辑」补充操作步骤与预期结果。'),
             ),
             h(
               DrawerSection,
@@ -1938,6 +2538,33 @@ export function createModulesSection(kit: ClientKit) {
           )
         : null,
       openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null), onRunChange: () => detailRuns.reload() }) : null,
+      rejectTarget
+        ? h(
+            Modal,
+            {
+              title: `打回用例修订 · ${rejectTarget.id}`,
+              description: rejectTarget.title,
+              onClose: () => setRejectTarget(null),
+              footer: h(
+                'div',
+                { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setRejectTarget(null) }, '取消'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: busy || !rejectReason.trim(), onClick: () => { void submitReject() } }, busy ? '提交中…' : '确认打回'),
+              ),
+            },
+            h(
+              Field,
+              { label: '打回原因（将展示在用例详情中供修订参考）' },
+              h('textarea', {
+                className: 'tp-input',
+                rows: 4,
+                value: rejectReason,
+                placeholder: '说明缺失的边界条件、步骤歧义或不符合用例规范之处…',
+                onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectReason(e.target.value),
+              }),
+            ),
+          )
+        : null,
       batchModalOpen
         ? h(
             Modal,
@@ -1985,7 +2612,7 @@ export function createModulesSection(kit: ClientKit) {
                       onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setBatchDocId(e.target.value); setBatchExcluded({}) },
                     },
                     h('option', { value: '' }, '请选择需求文档…'),
-                    (docsQuery.data?.items ?? []).map((d) => h('option', { key: d.id, value: d.id }, `${d.id} ${d.title}`)),
+                    ...(docsQuery.data?.items ?? []).map((d) => h('option', { key: d.id, value: d.id }, `${d.title}（${d.id}）`)),
                   ),
                   batchDocId
                     ? docMatchedCases.length === 0
@@ -2023,7 +2650,7 @@ export function createModulesSection(kit: ClientKit) {
               onClose: () => setBatchDrawerOpen(false),
             },
             (batchesQuery.data?.items ?? []).length === 0
-              ? h(Empty, { text: '暂无批量生成批次', hint: '勾选已确认用例后点「批量生成 Web」即可创建批次。' })
+              ? h(Empty, { text: '暂无批量生成批次', hint: '勾选已确认用例后在批量操作条点「批量生成 Web」即可创建批次。' })
               : h(
                   'div',
                   { className: 'tp-stack' },
@@ -2091,35 +2718,91 @@ export function createModulesSection(kit: ClientKit) {
       editId
         ? h(
             Drawer,
-            { title: '编辑用例 ' + editId, subtitle: '保存后立即写入用例记录，可补充步骤与关联测试点', wide: true, onClose: () => setEditId(null) },
+            {
+              title: `编辑用例 · ${editId}`,
+              subtitle: '支持结构化前置条件、测试数据、标签与步骤预期编辑',
+              wide: true,
+              onClose: () => setEditId(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm tp-btn-danger',
+                    disabled: editBusy,
+                    onClick: () => {
+                      const current = items.find((item) => item.id === editId)
+                      if (current) void removeCase(current)
+                    },
+                  },
+                  '删除用例',
+                ),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditId(null) }, '取消'),
+                  h('button', { type: 'submit', form: 'tp-case-edit-form', className: 'tp-btn tp-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
+                ),
+              ),
+            },
+            editError ? h(ErrorBanner, { error: editError }) : null,
+            editWasPassed
+              ? h(
+                  'div',
+                  { className: 'tp-callout tp-callout-warn' },
+                  h('span', null, '提示：该用例当前为「评审通过」状态；保存内容修订后将自动重置为草稿待复审，并向关联的自动化脚本发出上游变更预警。'),
+                )
+              : null,
             h(
               'form',
-              { className: 'tp-form', onSubmit: saveEdit },
-              h(Field, { label: '标题' }, h('input', { value: editTitle, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditTitle(event.target.value) })),
-              editError ? h('div', { className: 'tp-field-err' }, editError) : null,
+              { id: 'tp-case-edit-form', className: 'tp-stack', onSubmit: saveEdit },
+              h(Field, { label: '标题' }, h('input', { className: 'tp-input', value: editTitle, maxLength: 200, required: true, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditTitle(e.target.value) })),
               h(
                 'div',
                 { className: 'tp-row' },
                 h(
                   Field,
                   { label: '优先级' },
-                  h(Select, { value: editPriority, 'aria-label': '编辑用例优先级', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditPriority(event.target.value) }, PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
+                  h(Select, { className: 'tp-select', value: editPriority, 'aria-label': '编辑用例优先级', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditPriority(e.target.value) }, ...PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
                 ),
                 h(
                   Field,
                   { label: '功能模块' },
-                  h(Select, { value: editModuleId, 'aria-label': '编辑所属模块', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(event.target.value) }, h('option', { value: '' }, '未指定模块'), modules.map((mod: any) => h('option', { key: mod.id, value: mod.id }, mod.id + ' ' + mod.name))),
+                  h(
+                    Select,
+                    {
+                      className: 'tp-select',
+                      value: editModuleId,
+                      'aria-label': '编辑所属模块',
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                        const nextMod = e.target.value
+                        setEditModuleId(nextMod)
+                        if (nextMod && editTestPointId && tpMap.get(editTestPointId)?.moduleId !== nextMod) {
+                          setEditTestPointId('')
+                        }
+                      },
+                    },
+                    h('option', { value: '' }, '未指定模块'),
+                    ...modules.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
+                  ),
                 ),
               ),
-              h(Field, { label: '关联测试点' }, h(Select, { value: editTestPointId, 'aria-label': '编辑关联测试点', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditTestPointId(event.target.value) }, h('option', { value: '' }, '未关联'), tpList.map((tp) => h('option', { key: tp.id, value: tp.id }, tp.id + ' · ' + tp.title)))),
-              h(Field, { label: '步骤（每行一步）' }, h('textarea', { value: editSteps, rows: 6, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditSteps(event.target.value) })),
               h(
-                'div',
-                { className: 'tp-form-actions' },
-                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: editBusy, onClick: () => { const current = items.find((item) => item.id === editId); if (current) void removeCase(current) } }, '删除用例'),
-                h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditId(null) }, '取消'),
-                h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
+                Field,
+                { label: editModuleId ? `关联测试点（已按所选模块过滤，共 ${editTpOptions.length} 个）` : '关联测试点' },
+                h(
+                  Select,
+                  { className: 'tp-select', value: editTestPointId, 'aria-label': '编辑关联测试点', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditTestPointId(e.target.value) },
+                  h('option', { value: '' }, '未关联'),
+                  ...editTpOptions.map((tp) => h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`)),
+                ),
               ),
+              h(Field, { label: '前置条件' }, h('textarea', { className: 'tp-input', rows: 2, value: editPreconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditPreconditions(e.target.value) })),
+              h(Field, { label: '测试数据' }, h('textarea', { className: 'tp-input', rows: 2, value: editTestData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditTestData(e.target.value) })),
+              h(Field, { label: '标签' }, h(TagInput, { value: editTags, onChange: setEditTags, allowComma: true })),
+              h(Field, { label: '操作步骤与预期结果' }, renderStructuredStepsEditor(editSteps, setEditSteps)),
             ),
           )
         : null,

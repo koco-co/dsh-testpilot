@@ -251,7 +251,7 @@ export const testCaseSchema = z.object({
 })
 
 /** 功能测试·功能需求（功能模块）。 */
-export const FUNCTION_MODULE_STATUS = z.enum(['draft', 'confirmed'])
+export const FUNCTION_MODULE_STATUS = z.enum(['draft', 'confirmed', 'deprecated'])
 
 export const functionModuleSchema = z.object({
   id: z.string().regex(/^MOD-\d{3,}$/),
@@ -279,7 +279,7 @@ export const businessRuleSchema = z.object({
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(4000).default(''),
-  status: z.enum(['draft', 'confirmed']).default('draft'),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).default('draft'),
   ...meta,
 })
 
@@ -1638,7 +1638,7 @@ export const businessRulePatch = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
   title: z.string().trim().min(1).max(200).optional(),
   content: z.string().max(4000).optional(),
-  status: z.enum(['draft', 'confirmed']).optional(),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
 })
 
 export const workspaceSettingsPatch = z.object({

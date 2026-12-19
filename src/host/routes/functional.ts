@@ -1708,7 +1708,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       .filter((item) => (!statusFilter || item.status === statusFilter) && (!priorityFilter || item.priority === priorityFilter))
       .filter((item) => !q || item.id.toLowerCase().includes(q) || item.title.toLowerCase().includes(q))
     const all = sortItems(filtered, url.searchParams, ['id', 'title', 'priority', 'status', 'updatedAt'], 'updatedAt', 'desc')
-    const page = paginateItems(all, url.searchParams, 200, 500)
+    const page = paginateItems(all, url.searchParams, 200, 1000)
     const enrichedItems = await Promise.all(
       page.items.map(async (tc) => {
         const agg = await computeCaseAggregatedStatus(tableOf, tc)

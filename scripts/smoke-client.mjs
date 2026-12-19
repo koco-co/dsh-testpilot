@@ -743,6 +743,7 @@ const pageCases = [
   ['testsuite', 'function-modules', ['功能模块', '新建功能模块', '全部状态']],
   ['testsuite', 'business-rules', ['业务规则', '新建业务规则', '全部模块', '全部状态', '只看待更新']],
   ['testsuite', 'testpoints', ['测试点', '新建测试点', '全部模块', '全部分类', '全部优先级', '只看待更新']],
+  ['testsuite', 'cases', ['用例总数', 'AI 生成用例', '新建用例', '全部功能模块', '全部评审结论', '只看待更新']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清', '全部模块', '全部状态']],
   ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
   ['testsuite', 'experience', ['经验沉淀']],

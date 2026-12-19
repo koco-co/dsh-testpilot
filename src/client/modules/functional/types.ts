@@ -11,11 +11,11 @@ export type { ClarificationOption }
 
 /** 功能测试跨页上下文筛选动作协议：各子页可携带 moduleId/docId/testPointId/status 精准跳转并带入筛选胶囊。 */
 export const FUNCTIONAL_ACTIONS = {
-  filterModules: 'functional:filter-modules',
-  filterRules: 'functional:filter-rules',
-  filterTestpoints: 'functional:filter-testpoints',
-  filterCases: 'functional:filter-cases',
-  filterClarifications: 'functional:filter-clarifications',
+  filterModules: 'functional:ctx-modules',
+  filterRules: 'functional:ctx-rules',
+  filterTestpoints: 'functional:ctx-testpoints',
+  filterCases: 'functional:ctx-cases',
+  filterClarifications: 'functional:ctx-clarifications',
 } as const
 
 export interface FunctionalFilterPayload {
@@ -140,13 +140,31 @@ export interface LinkedScriptSummaryItem {
   triageConclusion: string | null
 }
 
+export interface StructuredStepItem {
+  seq: number
+  action: string
+  expected: string
+}
+
+export interface CaseAiPreReview {
+  coverageOk: boolean
+  noDuplicate: boolean
+  specCompliant: boolean
+  summary: string
+  at: string
+}
+
 export interface CaseItem {
   id: string
   title: string
   kind: string
   priority: string
   status: string
+  preconditions?: string
+  testData?: string
+  tags?: string[]
   steps: string[]
+  structuredSteps?: StructuredStepItem[]
   moduleId: string | null
   testPointId?: string | null
   interfaceId?: string | null
@@ -160,6 +178,9 @@ export interface CaseItem {
   pendingUpdate?: boolean
   aggregatedStatus?: 'passed' | 'failed' | 'incomplete' | 'unlinked'
   review: string
+  reviewStage?: 'draft' | 'pending_review' | 'approved' | 'rejected' | 'deprecated'
+  rejectReason?: string
+  aiPreReview?: CaseAiPreReview
   version?: number
   updatedAt: string
 }

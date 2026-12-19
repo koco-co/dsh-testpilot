@@ -21,6 +21,8 @@ export interface SortState {
 
 export interface TableColumn {
   label: string
+  /** 可选自定义表头节点（例如全选复选框），未传时默认渲染 label。 */
+  header?: React.ReactNode
   /** 列宽（百分比或像素字符串），仅在 columns 声明式模式下渲染 colgroup 时生效。 */
   width?: string
   /** 窄屏可折叠的辅助列。 */
@@ -408,7 +410,7 @@ export function createTableFrame(
                           column.label,
                           h('span', { className: 'tp-th-sort-ico', 'aria-hidden': 'true' }, isSorted ? (props.sort!.dir === 'asc' ? '↑' : '↓') : '↕'),
                         )
-                      : column.label,
+                      : column.header ?? column.label,
                   )
                 }),
               ),
