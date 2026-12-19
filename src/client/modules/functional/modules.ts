@@ -232,6 +232,7 @@ export function createModulesSection(kit: ClientKit) {
       return modules.find((item) => item.id === id)?.name ?? id
     }
     const filtered = items.filter((item) => (!moduleFilter || item.moduleId === moduleFilter) && (!draftOnly || item.status === 'draft'))
+    const pagedRules = usePaged(filtered)
     const confirmedCount = items.filter((item) => item.status === 'confirmed').length
     const coveredModules = new Set(items.map((item) => item.moduleId).filter((id): id is string => Boolean(id))).size
     const submit = async (event: React.FormEvent): Promise<void> => {
@@ -360,7 +361,7 @@ export function createModulesSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  filtered.map((item) =>
+                  pagedRules.items.map((item) =>
                     h(
                       'tr',
                       { key: item.id },
@@ -385,6 +386,7 @@ export function createModulesSection(kit: ClientKit) {
                   ),
                 ),
               ),
+        filtered.length > 0 ? h(Pager, { page: pagedRules.page, total: filtered.length, onPage: pagedRules.setPage }) : null,
         formOpen
           ? h(
               'form',

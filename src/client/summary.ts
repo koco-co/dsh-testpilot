@@ -189,8 +189,12 @@ export function createGenerationBanner(kit: ClientKit) {
       setBusy(true)
       setFeedback(null)
       try {
-        const result = (await call(`/tp/api/generations/${encodeURIComponent(record.id)}/confirm`, { method: 'POST' })) as { updated: number }
-        setFeedback(result.updated > 0 ? `已批量确认 ${result.updated} 条，剩余草稿 ${Math.max(pendingOfKind - result.updated, 0)} 条。` : '这些资产都已确认，无需重复操作。')
+        const result = (await call(`/tp/api/generations/${encodeURIComponent(record.id)}/confirm`, {
+          method: 'POST',
+          body: JSON.stringify({ kind }),
+        })) as { updated: number; pending?: { rules: number; points: number; clarifications: number } }
+        const remaining = result.pending ? result.pending[meta.pendingKey] : Math.max(pendingOfKind - result.updated, 0)
+        setFeedback(result.updated > 0 ? `已批量确认 ${result.updated} 条，剩余草稿 ${remaining} 条。` : '这些资产都已确认，无需重复操作。')
         setVersion((value) => value + 1)
         onConfirmed?.()
       } catch (err) {

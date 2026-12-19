@@ -26,6 +26,8 @@ export function createQualitySection(kit: ClientKit) {
     Field,
     StatCard,
     TableFrame,
+    Pager,
+    usePaged,
   } = kit
 
   const { GenerationBanner } = createGenerationBanner(kit)
@@ -50,6 +52,7 @@ export function createQualitySection(kit: ClientKit) {
         (!status || item.status === status) &&
         (!keyword || item.title.toLowerCase().includes(keyword) || item.id.toLowerCase().includes(keyword)),
     )
+    const pagedClarifications = usePaged(filtered)
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       setBusy(true)
@@ -123,7 +126,7 @@ export function createQualitySection(kit: ClientKit) {
             h(
               'tbody',
               null,
-              filtered.map((item) =>
+              pagedClarifications.items.map((item) =>
                 h(
                   'tr',
                   { key: item.id },
@@ -136,6 +139,7 @@ export function createQualitySection(kit: ClientKit) {
               ),
             ),
           ),
+      filtered.length > 0 ? h(Pager, { page: pagedClarifications.page, total: filtered.length, onPage: pagedClarifications.setPage }) : null,
       open
         ? h(
             Drawer,

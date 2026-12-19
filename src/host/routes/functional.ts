@@ -2232,24 +2232,35 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const id = decodeURIComponent(rawId)
     const record = (await generationRecords.get(id)) ?? null
     if (!record) throw new HttpError(404, `生成记录不存在：${id}`)
+    const rawBody = (await readJson(req).catch(() => ({}))) as { kind?: unknown }
+    const kind = rawBody?.kind === undefined || rawBody?.kind === null || rawBody?.kind === '' ? null : String(rawBody.kind)
+    if (kind !== null && kind !== 'rule' && kind !== 'point' && kind !== 'clarification') {
+      throw new HttpError(422, 'kind 仅支持 rule / point / clarification')
+    }
     let updated = 0
-    for (const ruleId of record.ruleIds) {
-      const item = await businessRules.get(ruleId)
-      if (!item || item.status !== 'draft') continue
-      await businessRules.put(ruleId, { ...item, status: 'confirmed', updatedAt: nowIso() })
-      updated += 1
+    if (kind === null || kind === 'rule') {
+      for (const ruleId of record.ruleIds) {
+        const item = await businessRules.get(ruleId)
+        if (!item || item.status !== 'draft') continue
+        await businessRules.put(ruleId, { ...item, status: 'confirmed', updatedAt: nowIso() })
+        updated += 1
+      }
     }
-    for (const pointId of record.pointIds) {
-      const item = await testpoints.get(pointId)
-      if (!item || item.status !== 'draft') continue
-      await testpoints.put(pointId, { ...item, status: 'confirmed', updatedAt: nowIso() })
-      updated += 1
+    if (kind === null || kind === 'point') {
+      for (const pointId of record.pointIds) {
+        const item = await testpoints.get(pointId)
+        if (!item || item.status !== 'draft') continue
+        await testpoints.put(pointId, { ...item, status: 'confirmed', updatedAt: nowIso() })
+        updated += 1
+      }
     }
-    for (const clarificationId of record.clarificationIds) {
-      const item = await clarifications.get(clarificationId)
-      if (!item || item.status !== 'open') continue
-      await clarifications.put(clarificationId, { ...item, status: 'resolved', updatedAt: nowIso() })
-      updated += 1
+    if (kind === null || kind === 'clarification') {
+      for (const clarificationId of record.clarificationIds) {
+        const item = await clarifications.get(clarificationId)
+        if (!item || item.status !== 'open') continue
+        await clarifications.put(clarificationId, { ...item, status: 'resolved', updatedAt: nowIso() })
+        updated += 1
+      }
     }
     const detail = await describeGeneration(record)
     send(res, 200, { ok: true, updated, pending: detail.pending, record })

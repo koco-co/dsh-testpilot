@@ -19,6 +19,8 @@ export function createTestpointsSection(kit: ClientKit) {
     ErrorBanner,
     Empty,
     Field,
+    Pager,
+    usePaged,
   } = kit
 
   const { GenerationBanner } = createGenerationBanner(kit)
@@ -122,6 +124,7 @@ export function createTestpointsSection(kit: ClientKit) {
 
     const allItems = list.data?.items ?? []
     const items = draftOnly ? allItems.filter((item) => item.status === 'draft') : allItems
+    const pagedItems = usePaged(items)
     return h(
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
@@ -163,7 +166,7 @@ export function createTestpointsSection(kit: ClientKit) {
               h(
                 'tbody',
                 null,
-                items.map((tp) =>
+                pagedItems.items.map((tp) =>
                   h(
                     'tr',
                     { key: tp.id },
@@ -192,6 +195,7 @@ export function createTestpointsSection(kit: ClientKit) {
               ),
             )
           : h(Empty, { text: '还没有测试点', hint: '可以手工新建测试点，或在「快速开始」一键让 AI 从需求文档拆解草稿。' }),
+        items.length > 0 ? h(Pager, { page: pagedItems.page, total: items.length, onPage: pagedItems.setPage }) : null,
         openForm
           ? h(
               'form',
