@@ -502,8 +502,8 @@ export function createInterfacesSection(kit: ClientKit) {
             metrics: [
               { label: '新增接口', value: importSummary.imported, tone: importSummary.imported > 0 ? 'good' : 'muted' },
               { label: '补全字段', value: importSummary.enriched },
-              { label: '已存在', value: importSummary.skippedExisting, hint: '同方法同路径，未重复创建' },
-              { label: '文档内跳过', value: importSummary.skipped, hint: '解析阶段未识别的条目' },
+              { label: '已存在', value: importSummary.skippedExisting },
+              { label: '文档内跳过', value: importSummary.skipped },
             ],
             notes:
               importSummary.imported === 0 && importSummary.skippedExisting > 0 && importSummary.enriched === 0

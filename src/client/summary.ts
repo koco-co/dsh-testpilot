@@ -264,9 +264,7 @@ export function createGenerationBanner(kit: ClientKit) {
       metrics.push({
         label: otherMeta.label,
         value: otherIds.length,
-        badge: '跳转 ↗',
         tone: otherPending > 0 ? 'warn' : 'muted',
-        hint: otherPending > 0 ? `待确认 ${otherPending}` : '已全部确认',
         onClick: () => {
           requestPageAction('testsuite', otherMeta.pageId, otherMeta.action, {
             ids: otherIds,
