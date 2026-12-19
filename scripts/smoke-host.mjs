@@ -2167,6 +2167,35 @@ const crossRuleDel = await api(`/tp/api/business-rules/${encodeURIComponent(alia
   headers: { 'x-tp-workspace': 'WS-SMOKE-OTHER' },
 })
 expect(crossRuleDel.status === 404, '跨工作区删除业务规则应被拒绝')
+// #316 功能模块删除引用保护、业务规则批量更新、测试点删除引用保护与计数聚合
+const fm316 = await api('/tp/api/function-modules', {
+  method: 'POST',
+  body: JSON.stringify({ name: '316 临时模块', description: '用于验证聚合计数与删除保护' }),
+})
+expect(fm316.status === 201, `创建临时模块失败：${JSON.stringify(fm316.body)}`)
+const br316 = await api('/tp/api/business-rules', {
+  method: 'POST',
+  body: JSON.stringify({ moduleId: fm316.body.item.id, title: '316 临时规则' }),
+})
+const brBulk316 = await api('/tp/api/business-rules/bulk', {
+  method: 'PATCH',
+  body: JSON.stringify({ ids: [br316.body.item.id], status: 'confirmed' }),
+})
+expect(brBulk316.status === 200 && brBulk316.body.updated === 1, `业务规则批量确认失败：${JSON.stringify(brBulk316.body)}`)
+const tp316 = await api('/tp/api/testpoints', {
+  method: 'POST',
+  body: JSON.stringify({ moduleId: fm316.body.item.id, title: '316 临时测试点' }),
+})
+const fmList316 = await api('/tp/api/function-modules')
+const fmRec316 = fmList316.body.items.find((m) => m.id === fm316.body.item.id)
+expect(fmRec316 && fmRec316.ruleCount === 1 && fmRec316.testpointCount === 1 && fmRec316.openClarificationCount === 0, `功能模块聚合计数错误：${JSON.stringify(fmRec316)}`)
+const fmDelBlocked = await api(`/tp/api/function-modules/${encodeURIComponent(fm316.body.item.id)}`, { method: 'DELETE' })
+expect(fmDelBlocked.status === 409, `有引用时删除模块应返回 409：${JSON.stringify(fmDelBlocked.body)}`)
+const tpDelOk = await api(`/tp/api/testpoints/${encodeURIComponent(tp316.body.item.id)}`, { method: 'DELETE' })
+expect(tpDelOk.status === 200 && tpDelOk.body.id === tp316.body.item.id, `删除无引用测试点失败：${JSON.stringify(tpDelOk.body)}`)
+await api(`/tp/api/business-rules/${encodeURIComponent(br316.body.item.id)}`, { method: 'DELETE' })
+const fmDelOk = await api(`/tp/api/function-modules/${encodeURIComponent(fm316.body.item.id)}`, { method: 'DELETE' })
+expect(fmDelOk.status === 200 && fmDelOk.body.id === fm316.body.item.id, `解绑后删除模块失败：${JSON.stringify(fmDelOk.body)}`)
 const delInterface = await api('/tp/api/interfaces', {
   method: 'POST',
   body: JSON.stringify({ name: '待删除接口', method: 'GET', path: '/api/to-delete' }),

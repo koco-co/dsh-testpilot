@@ -798,14 +798,20 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'GET' && path === '/tp/api/function-modules') {
-    const allRules = await collect(businessRules)
-    const allCases = await collect(cases)
+    const [allRules, allCases, allPoints, allClarifications] = await Promise.all([
+      collect(businessRules),
+      collect(cases),
+      collect(testpoints),
+      collect(clarifications),
+    ])
     const items = (await collect(functionModules))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((module) => ({
         ...module,
         ruleCount: allRules.filter((rule) => rule.moduleId === module.id).length,
+        testpointCount: allPoints.filter((point) => point.moduleId === module.id).length,
         caseCount: allCases.filter((item) => item.moduleId === module.id).length,
+        openClarificationCount: allClarifications.filter((item) => item.moduleId === module.id && item.status === 'open').length,
       }))
     send(res, 200, { ok: true, items })
     return true
@@ -852,6 +858,33 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const item: FunctionModule = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await functionModules.put(id, item)
     send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'DELETE' && idMatch('/tp/api/function-modules')) {
+    const id = idMatch('/tp/api/function-modules') as string
+    const existing = await functionModules.get(id)
+    if (!existing) throw new HttpError(404, `功能模块不存在：${id}`)
+    const [allRules, allPoints, allCases, allClarifications] = await Promise.all([
+      collect(businessRules),
+      collect(testpoints),
+      collect(cases),
+      collect(clarifications),
+    ])
+    const refParts: string[] = []
+    const ruleCnt = allRules.filter((item) => item.moduleId === id).length
+    const pointCnt = allPoints.filter((item) => item.moduleId === id).length
+    const caseCnt = allCases.filter((item) => item.moduleId === id).length
+    const clarCnt = allClarifications.filter((item) => item.moduleId === id).length
+    if (ruleCnt > 0) refParts.push(`${ruleCnt} 条业务规则`)
+    if (pointCnt > 0) refParts.push(`${pointCnt} 个测试点`)
+    if (caseCnt > 0) refParts.push(`${caseCnt} 条测试用例`)
+    if (clarCnt > 0) refParts.push(`${clarCnt} 条待澄清事项`)
+    if (refParts.length > 0) {
+      throw new HttpError(409, `功能模块正被 ${refParts.join('、')} 引用，请先解绑或将模块标记为「已废弃」`)
+    }
+    await functionModules.delete?.(id)
+    send(res, 200, { ok: true, id })
     return true
   }
 
@@ -913,6 +946,46 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     await businessRules.put(id, item)
     await rc.services.writeAudit('rule.confirm_no_update', id, 'L2 确认无需修订，清除业务规则待更新标记')
     send(res, 200, { ok: true, item })
+    return true
+  }
+
+  if (method === 'PATCH' && path === '/tp/api/business-rules/bulk') {
+    const body = (await readJson(req)) as { ids?: unknown; status?: unknown; moduleId?: unknown }
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : []
+    if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
+    if (body.status !== undefined && body.status !== 'draft' && body.status !== 'confirmed' && body.status !== 'deprecated') {
+      throw new HttpError(422, 'status 仅支持 draft / confirmed / deprecated')
+    }
+    if (isAiOrCliRequest(req) && body.status === 'confirmed') {
+      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接批量确认业务规则', 'L2_FORBIDDEN')
+    }
+    let nextModuleId: string | null | undefined = undefined
+    if (body.moduleId !== undefined) {
+      if (body.moduleId === null || body.moduleId === '') nextModuleId = null
+      else if (typeof body.moduleId === 'string') {
+        const mod = (await functionModules.get(body.moduleId)) ?? null
+        if (!mod) throw new HttpError(404, `功能模块不存在：${body.moduleId}`)
+        nextModuleId = body.moduleId
+      } else {
+        throw new HttpError(422, 'moduleId 格式不合法')
+      }
+    }
+    let updated = 0
+    for (const id of ids) {
+      const existing = await businessRules.get(id)
+      if (!existing) continue
+      const clearPending = !isAiOrCliRequest(req) && existing.pendingUpdate && body.status === 'confirmed'
+      await businessRules.put(id, {
+        ...existing,
+        ...(body.status !== undefined ? { status: body.status as BusinessRule['status'] } : {}),
+        ...(nextModuleId !== undefined ? { moduleId: nextModuleId } : {}),
+        ...(clearPending ? { pendingUpdate: false } : {}),
+        updatedAt: nowIso(),
+        version: nextVersion(existing),
+      })
+      updated += 1
+    }
+    send(res, 200, { ok: true, updated, requested: ids.length })
     return true
   }
 
@@ -1475,8 +1548,15 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'GET' && path === '/tp/api/testpoints') {
-    const all = (await collect(testpoints)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 200, 500) })
+    const [rawPoints, allCases] = await Promise.all([collect(testpoints), collect(cases)])
+    const caseCountByTp = new Map<string, number>()
+    for (const tc of allCases) {
+      if (tc.testPointId) caseCountByTp.set(tc.testPointId, (caseCountByTp.get(tc.testPointId) ?? 0) + 1)
+    }
+    const all = rawPoints
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((tp) => ({ ...tp, caseCount: caseCountByTp.get(tp.id) ?? 0 }))
+    send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 200, 1000) })
     return true
   }
 
@@ -1506,25 +1586,70 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'PATCH' && (path === '/tp/api/testpoints/bulk' || path === '/tp/api/cases/bulk')) {
-    const input = bulkStatusRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    const rawBody = (await readJson(req)) as { ids?: unknown; status?: unknown; moduleId?: unknown }
+    const ids = Array.isArray(rawBody?.ids) ? rawBody.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : []
+    if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
+    if (rawBody.status !== undefined && rawBody.status !== 'draft' && rawBody.status !== 'confirmed' && rawBody.status !== 'deprecated') {
+      throw new HttpError(422, 'status 仅支持 draft / confirmed / deprecated')
+    }
+    if (rawBody.status === undefined && rawBody.moduleId === undefined) {
+      const input = bulkStatusRequest.safeParse(rawBody)
+      if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    }
+    let nextModuleId: string | null | undefined = undefined
+    if (rawBody.moduleId !== undefined) {
+      if (rawBody.moduleId === null || rawBody.moduleId === '') nextModuleId = null
+      else if (typeof rawBody.moduleId === 'string') {
+        const mod = (await functionModules.get(rawBody.moduleId)) ?? null
+        if (!mod) throw new HttpError(404, `功能模块不存在：${rawBody.moduleId}`)
+        nextModuleId = rawBody.moduleId
+      } else {
+        throw new HttpError(422, 'moduleId 格式不合法')
+      }
+    }
     let updated = 0
     if (path.includes('testpoints')) {
-      for (const id of input.data.ids) {
+      for (const id of ids) {
         const existing = await testpoints.get(id)
         if (!existing) continue
-        await testpoints.put(id, { ...existing, status: input.data.status, updatedAt: nowIso() })
+        await testpoints.put(id, {
+          ...existing,
+          ...(rawBody.status !== undefined ? { status: rawBody.status as TestPoint['status'] } : {}),
+          ...(nextModuleId !== undefined ? { moduleId: nextModuleId } : {}),
+          updatedAt: nowIso(),
+          version: nextVersion(existing),
+        })
         updated += 1
       }
     } else {
-      for (const id of input.data.ids) {
+      for (const id of ids) {
         const existing = await cases.get(id)
         if (!existing) continue
-        await cases.put(id, { ...existing, status: input.data.status, updatedAt: nowIso() })
+        await cases.put(id, {
+          ...existing,
+          ...(rawBody.status !== undefined ? { status: rawBody.status as TestCase['status'] } : {}),
+          ...(nextModuleId !== undefined ? { moduleId: nextModuleId } : {}),
+          updatedAt: nowIso(),
+          version: nextVersion(existing),
+        })
         updated += 1
       }
     }
-    send(res, 200, { ok: true, updated, requested: input.data.ids.length })
+    send(res, 200, { ok: true, updated, requested: ids.length })
+    return true
+  }
+
+  if (method === 'DELETE' && idMatch('/tp/api/testpoints')) {
+    const id = idMatch('/tp/api/testpoints') as string
+    const existing = await testpoints.get(id)
+    if (!existing) throw new HttpError(404, `测试点不存在：${id}`)
+    const linkedCases = (await collect(cases)).filter((tc) => tc.testPointId === id)
+    if (linkedCases.length > 0) {
+      const sampleIds = linkedCases.slice(0, 5).map((tc) => tc.id).join('、')
+      throw new HttpError(409, `测试点正被 ${linkedCases.length} 条测试用例引用（${sampleIds}${linkedCases.length > 5 ? ' 等' : ''}），请先解绑或改为「已废弃」`)
+    }
+    await testpoints.delete?.(id)
+    send(res, 200, { ok: true, id })
     return true
   }
 

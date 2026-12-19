@@ -125,6 +125,7 @@ export interface TpItem {
   description: string
   moduleId: string | null
   docId?: string | null
+  caseCount?: number
   pendingUpdate?: boolean
   version?: number
   updatedAt: string
@@ -169,7 +170,9 @@ export interface FunctionModuleItem {
   description: string
   status: string
   ruleCount: number
+  testpointCount?: number
   caseCount: number
+  openClarificationCount?: number
   version?: number
   updatedAt: string
 }
