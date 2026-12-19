@@ -352,7 +352,7 @@ for (const expected of [
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',
-  '列显示偏好已按页面与表格分别记住',
+  '按页面与表格记住列显示偏好',
   'data-tp-table-id',
   'data-tp-no-fold',
   'data-optional-cols',
@@ -525,7 +525,7 @@ for (const [pageId, expectedList] of [
 }
 
 // v1.5：Web 公共流程与状态。
-for (const expected of ['新建公共流程', '公共流程与状态', '登记可复用的登录 / 准备数据 / 清理步骤']) {
+for (const expected of ['新建公共流程', '公共流程与状态', '沉淀可复用的登录、准备数据与清理步骤']) {
   assert(clientBundleText.includes(expected), `web flow UI is missing ${JSON.stringify(expected)}`)
 }
 const webFlowHtml = renderToStaticMarkup(
@@ -622,7 +622,7 @@ for (const expected of [
   '刷新',
   '新建脚本',
   '脚本列表',
-  '脚本以 TypeScript 保存并支持一键回放，执行截图与日志会自动归档至「测试报告」。',
+  '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。',
   '加载中…',
 ]) {
   assert(webCasesHtml.includes(expected), `web:cases render is missing ${JSON.stringify(expected)}`)
@@ -742,7 +742,7 @@ assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined va
 const pageCases = [
   ['api', 'fixtures', ['测试夹具', '新建夹具']],
   ['api', 'suites', ['测试套件', '新建套件']],
-  ['api', 'plans', ['执行计划', '新建计划', '下次执行', '绑定节点流套件或 Web 套件与执行环境']],
+  ['api', 'plans', ['执行计划', '新建计划', '下次执行', '按 cron 定时执行（插件运行期间生效）或立即执行']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清']],
   ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
   ['testsuite', 'experience', ['经验沉淀']],
