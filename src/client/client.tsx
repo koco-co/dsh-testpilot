@@ -56,7 +56,12 @@ window.__ModuleLoader__.load({
     const React = req('react') as typeof import('react')
     const { useEffect, useState, useCallback } = React
     const useIsomorphicLayoutEffect =
-      typeof document !== 'undefined' && typeof document.createElement === 'function' ? React.useLayoutEffect : useEffect
+      typeof window !== 'undefined' &&
+      typeof window.addEventListener === 'function' &&
+      typeof document !== 'undefined' &&
+      typeof document.createElement === 'function'
+        ? React.useLayoutEffect
+        : useEffect
     const rawH = React.createElement
     // 全局表单/按钮/表格/搜索框统一包装（实现抽离至 ./ui/element-wrapper.ts）
     const h = createElementWrapper({

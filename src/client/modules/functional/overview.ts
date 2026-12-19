@@ -59,6 +59,7 @@ export function createOverviewSection(kit: ClientKit) {
     PageHead,
     ErrorBanner,
     Empty,
+    StatCard,
     ProgressRow,
     buildRequirementOrganizeTask,
     getSharedSettingsSnap,
@@ -178,8 +179,6 @@ export function createOverviewSection(kit: ClientKit) {
       if (item.status !== 'open' || !item.moduleId) continue
       clarificationByModule.set(item.moduleId, (clarificationByModule.get(item.moduleId) ?? 0) + 1)
     }
-    const card = (label: string, value: number | undefined): JSX.Element =>
-      h('div', { className: 'tp-card' }, h('h3', null, label), h('div', { className: 'tp-num' }, value === undefined ? '—' : value))
     const refreshAll = (): void => {
       overview.reload()
       docs.reload()
@@ -375,10 +374,10 @@ export function createOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        card('来源文档', counts?.docs),
-        card('功能模块', counts?.functionModules),
-        card('业务规则', counts?.businessRules),
-        card('测试点', counts?.testpoints),
+        h(StatCard, { label: '来源文档', value: counts?.docs ?? '—' }),
+        h(StatCard, { label: '功能模块', value: counts?.functionModules ?? '—' }),
+        h(StatCard, { label: '业务规则', value: counts?.businessRules ?? '—' }),
+        h(StatCard, { label: '测试点', value: counts?.testpoints ?? '—' }),
       ),
       h(
         'div',

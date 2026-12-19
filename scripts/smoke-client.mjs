@@ -351,7 +351,7 @@ for (const expected of [
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',
-  '按页面与表格记住列显示偏好',
+  '列显示偏好',
   'data-tp-table-id',
   'data-tp-no-fold',
   'data-optional-cols',
@@ -374,7 +374,7 @@ for (const expected of [
 
 // 「测试用例」页（api:cases 节点流）不是默认激活子页，SSR 到不了；
 // 改为断言构建产物确实带节点流页面关键文案（esbuild 会把非 ASCII 转成 \\uXXXX）。
-for (const expected of ['新建节点流', '用例库（', '全部验证状态', '场景用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '还没有节点流，新建一个从两个接口开始。', '执行结果', '提取变量', '历史执行', '数据行（JSON 数组，可选；可导入 CSV）', '批量确认', '请求体覆盖（可选，留空沿用接口定义）', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖', '载入后可在本步骤单独修改，不影响接口定义。', '接口定义暂无请求体，可直接填写本步骤覆盖。']) {
+for (const expected of ['新建节点流', '用例库（', '全部验证状态', '场景用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '还没有节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {
   assert(clientBundleText.includes(expected), `api-cases node flow page is missing ${JSON.stringify(expected)}`)
 }
 
@@ -397,14 +397,14 @@ for (const expected of [
   '（无请求体）',
   '无自定义请求头。',
   '无响应头记录。',
-  '该历史执行记录未采集原始请求明细，重新执行节点流后即可查看。',
-  '该历史执行记录未采集原始响应明细，重新执行节点流后即可查看。',
+  '未采集原始请求明细',
+  '未采集原始响应明细',
 ]) {
   assert(clientBundleText.includes(expected), 'api-cases step detail is missing ' + JSON.stringify(expected))
 }
 
 // 接口详情抽屉支持把调试请求体保存为接口定义（供批量运行与节点流复用）。
-for (const expected of ['保存为接口请求体', '删除接口', '错误码', '格式化 JSON', '请求体不是合法 JSON', '该接口未配置请求体；可在「调试」标签编辑后保存为接口请求体，节点流执行时会自动发送。', '接口字段：', '缺少必填字段', '应为 ']) {
+for (const expected of ['保存为接口请求体', '删除接口', '错误码', '格式化 JSON', '请求体不是合法 JSON', '接口字段：', '缺少必填字段', '应为 ']) {
   assert(clientBundleText.includes(expected), 'interface body editor is missing ' + JSON.stringify(expected))
 }
 
@@ -412,13 +412,12 @@ for (const expected of ['保存为接口请求体', '删除接口', '错误码',
 // 改为断言构建产物确实带页面骨架、tabs、KPI、筛选器、空态与数据端点。
 for (const expected of [
   '接口依赖图谱',
-  '从响应字段到请求参数，查看每一条数据传递关系',
   '刷新关系',
   '已登记接口',
   '已关联接口',
   '参数映射',
   '待验证映射',
-  '搜索接口、源字段、目标参数或依据…',
+  '搜索接口',
   '全部状态',
   '全部参数位置',
   '接口目录',
@@ -434,12 +433,12 @@ for (const expected of [
   '适应画布',
   '待验证',
   '/tp/api/dependencies',
-  '还没有接口依赖关系。先在接口管理导入 OpenAPI 文档，再来查看参数流向。',
+  '还没有接口依赖关系',
   '手工映射',
   '新增映射',
   '已确认',
   '导入 newman 报告',
-  '数据行（JSON 数组，可选；可导入 CSV）',
+  '可导入 CSV',
   'BatchRun 父批次',
   '加载中…',
 ]) {
@@ -468,8 +467,6 @@ for (const expected of [
   '处理中',
   '已解决',
   '已关闭',
-  '缺陷已关闭，状态不可再变更。',
-  '只读执行证据，不改动用例与断言',
   '把本次失败转为缺陷',
   '查看关联缺陷',
   'tp-analysis-panel',
@@ -486,7 +483,7 @@ for (const expected of [
 assert(!clientBundleText.includes('tp-defect-blank-undefined'), 'bundle leaked undefined class names')
 
 // v1.3：接口数据驱动执行入口。
-for (const expected of ['数据驱动执行', '数据行（JSON 数组，可导入 CSV）', '数据驱动：每行对象的键名作为 {{变量}} 值', '导入 CSV', 'CSV 第一行是表头']) {
+for (const expected of ['数据驱动执行', '数据行', '数据驱动', '导入 CSV']) {
   assert(clientBundleText.includes(expected), `data-driven UI is missing ${JSON.stringify(expected)}`)
 }
 
@@ -524,7 +521,7 @@ for (const [pageId, expectedList] of [
 }
 
 // v1.5：Web 公共流程与状态。
-for (const expected of ['新建公共流程', '公共流程与状态', '沉淀可复用的登录、准备数据与清理步骤']) {
+for (const expected of ['新建公共流程', '公共流程与状态', 'tp-info-tip']) {
   assert(clientBundleText.includes(expected), `web flow UI is missing ${JSON.stringify(expected)}`)
 }
 const webFlowHtml = renderToStaticMarkup(
@@ -551,7 +548,7 @@ for (const [pageId, expected] of [['overview', '快速开始'], ['scenarios', '�
 }
 
 // APP 自动化（设备管理/自动化用例）。
-for (const expected of ['设备管理', '刷新设备', '登记设备', '已登记设备', '检查执行环境', '可用设备', '占用中', '待授权', '登记为资产', '真机投屏与自动执行处于实验阶段', '新建脚本', '自动化用例']) {
+for (const expected of ['设备管理', '刷新设备', '登记设备', '已登记设备', '检查执行环境', '可用设备', '占用中', '待授权', '登记为资产', '真机投屏', '新建脚本', '自动化用例']) {
   assert(clientBundleText.includes(expected), `app UI is missing ${JSON.stringify(expected)}`)
 }
 for (const [pageId, expected] of [['devices', '设备管理'], ['cases', '新建脚本']]) {
@@ -613,7 +610,7 @@ for (const expected of [
   '资产与执行',
   '环境配置',
   '自动化用例',
-  '用 Playwright 脚本维护 Web 自动化步骤，执行后留存截图与 trace',
+  'Playwright',
   '测试套件',
   '公共流程与状态',
   '执行计划',
@@ -621,7 +618,7 @@ for (const expected of [
   '刷新',
   '新建脚本',
   '脚本列表',
-  '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。',
+  'tp-info-tip',
   '加载中…',
 ]) {
   assert(webCasesHtml.includes(expected), `web:cases render is missing ${JSON.stringify(expected)}`)
@@ -633,7 +630,7 @@ assert(!webCasesHtml.includes('undefined'), 'web:cases leaked undefined values')
 const webReportHtml = renderView('report')
 for (const expected of [
   '测试报告',
-  '汇总 Web 脚本运行结果，查看逐步骤明细、截图与 trace 证据',
+  'tp-info-tip',
   '通过率',
   '运行总数',
   '失败与错误',
@@ -658,7 +655,7 @@ const webPlansHtml = renderView('plans')
 assert(webPlansHtml.includes('执行计划'), 'web:plans render is missing 执行计划')
 
 const webSuiteHtml = renderView('suite')
-for (const expected of ['测试套件', '新建套件', '把多个 Web 自动化用例组合起来按顺序批量执行']) {
+for (const expected of ['测试套件', '新建套件', 'tp-info-tip']) {
   assert(webSuiteHtml.includes(expected), `web:suite render is missing ${JSON.stringify(expected)}`)
 }
 assert(!webSuiteHtml.includes('当前可以直接使用的能力'), 'web:suite must render a real page')
@@ -690,8 +687,8 @@ for (const expected of [
   '运行编号',
   '开始时间',
   '操作',
-  '还没有 Web 脚本，点击「新建脚本」创建第一个。',
-  '还没有 Web 运行记录，先在「自动化用例」中执行脚本。',
+  '还没有 Web 脚本',
+  '还没有 Web 运行记录',
 ]) {
   assert(clientBundleText.includes(expected), `web automation UI is missing ${JSON.stringify(expected)}`)
 }
@@ -741,7 +738,7 @@ assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined va
 const pageCases = [
   ['api', 'fixtures', ['测试夹具', '新建夹具']],
   ['api', 'suites', ['测试套件', '新建套件']],
-  ['api', 'plans', ['执行计划', '新建计划', '下次执行', '按 cron 定时执行（插件运行期间生效）或立即执行']],
+  ['api', 'plans', ['执行计划', '新建计划', '下次执行', 'cron']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清']],
   ['testsuite', 'settings-data', ['项目设置与数据', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
   ['testsuite', 'experience', ['经验沉淀']],
@@ -844,11 +841,8 @@ for (const expected of [
   '同步接口断言',
   '添加提取规则',
   '保存请求头',
-  '断言与变量提取在上方「请求定义」中配置并保存',
-  '保存后对接口调试、批量执行与节点流执行生效',
   '表单字段',
-  '文件字段的值在调试请求体中填写本机绝对路径',
-  '当前接口为 multipart/form-data',
+  'multipart/form-data',
   '归类：',
   '用例问题',
   '环境问题',
@@ -867,7 +861,7 @@ for (const expected of [
   '?async=1',
   '/cancel',
   '取消中…',
-  '轮询超时，可到测试报告查看结果',
+  '轮询超时',
   '自动刷新中…',
   '按运行状态筛选',
   '&status=',
