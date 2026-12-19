@@ -19,6 +19,11 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     Drawer,
     Empty,
     Field,
+    RowActions,
+    FilterBar,
+    Pager,
+    usePaged,
+    EntityRef,
   } = kit
 
   function WebFlowsPage(): JSX.Element {
@@ -32,7 +37,11 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [editContent, setEditContent] = useState('')
+    const [query, setQuery] = useState('')
     const items = list.data?.items ?? []
+    const kw = query.trim().toLowerCase()
+    const filtered = items.filter((f) => !kw || `${f.id} ${f.name} ${f.description}`.toLowerCase().includes(kw))
+    const paged = usePaged(filtered)
 
     function startCreate(): void {
       setOpen(true)
@@ -123,56 +132,87 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           h('h3', null, '公共流程与状态', h(InfoTip, { text: '沉淀可复用的登录、准备数据与清理步骤，支持一键复制供脚本引用。' })),
           h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建公共流程'),
         ),
+        h(
+          FilterBar,
+          { activeCount: query ? 1 : 0 },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+            placeholder: '搜索流程编号、名称或说明…',
+            'aria-label': '搜索公共流程',
+          }),
+          query ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
+        ),
         items.length === 0
           ? h(Empty, { text: '还没有公共流程。把常用的登录/准备数据步骤沉淀到这里，避免每个脚本重复编写。' })
-          : h(
-              'div',
-              { style: { overflowX: 'auto' } },
-              h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
+          : filtered.length === 0
+            ? h(Empty, { text: '没有匹配的公共流程。' })
+            : h(
+                'div',
+                { style: { overflowX: 'auto' } },
                 h(
-                  'tbody',
-                  null,
-                  items.map((flow) =>
-                    h(
-                      'tr',
-                      { key: flow.id },
-                      h('td', { className: 'tp-mono' }, flow.id),
-                      h('td', null, flow.name),
-                      h('td', { className: 'tp-hint' }, flow.description || '—'),
-                      h('td', null, String(flow.content.length)),
-                      h('td', { className: 'tp-hint' }, nowText(flow.meta.updatedAt)),
+                  'table',
+                  { className: 'tp-table' },
+                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                  h(
+                    'tbody',
+                    null,
+                    paged.items.map((flow) =>
                       h(
-                        'td',
-                        null,
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => startEdit(flow) }, '编辑'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copy(flow) } }, '复制'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void remove(flow) } }, '删除'),
+                        'tr',
+                        { key: flow.id },
+                        h('td', { className: 'tp-mono' }, flow.id),
+                        h('td', null, flow.name),
+                        h('td', { className: 'tp-hint' }, flow.description || '—'),
+                        h('td', null, String(flow.content.length)),
+                        h('td', { className: 'tp-hint' }, nowText(flow.meta.updatedAt)),
+                        h(
+                          'td',
+                          { className: 'tp-table-actions' },
+                          h(RowActions, {
+                            direct: [
+                              { label: '编辑', onClick: () => startEdit(flow) },
+                              { label: '复制', onClick: () => { void copy(flow) } },
+                            ],
+                            overflow: [{ label: '删除', danger: true, onClick: () => { void remove(flow) } }],
+                          }),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+        h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
         message ? h('div', { className: 'tp-hint' }, message) : null,
       ),
       open
         ? h(
-            'form',
-            { className: 'tp-panel', onSubmit: (event: React.FormEvent) => { void save(event) } },
-            h('div', { className: 'tp-panel-head' }, h('h3', null, editingId ? `编辑 ${editingId}` : '新建公共流程')),
-            h(Field, { label: '名称' }, h('input', { className: 'tp-input', value: name, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value), placeholder: '例如 登录准备数据', required: true })),
-            h(Field, { label: '说明（可选）' }, h('input', { className: 'tp-input', value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value) })),
-            h(Field, { label: '步骤内容' }, h('textarea', { style: { minHeight: 200 }, value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '1. 打开 /login\n2. 输入 demo / demo123\n3. 等待跳转到 /', required: true })),
+            Drawer,
+            {
+              title: editingId ? `编辑公共流程 ${editingId}` : '新建公共流程',
+              wide: true,
+              onClose: () => setOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, editingId && editContent !== content ? '内容已修改' : `共 ${content.length} 字符`),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
+                  h('button', { type: 'submit', form: 'tp-webflow-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                ),
+              ),
+            },
             h(
-              'div',
-              { className: 'tp-form-actions' },
-              h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
-              h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+              'form',
+              { id: 'tp-webflow-form', className: 'tp-stack', onSubmit: (event: React.FormEvent) => { void save(event) } },
+              h(Field, { label: '名称' }, h('input', { className: 'tp-input', value: name, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value), placeholder: '例如 登录准备数据', required: true })),
+              h(Field, { label: '说明（可选）' }, h('input', { className: 'tp-input', value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value) })),
+              h(Field, { label: '步骤内容' }, h('textarea', { className: 'tp-textarea', style: { minHeight: 220 }, value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '1. 打开 /login\n2. 输入 demo / demo123\n3. 等待跳转到 /', required: true })),
             ),
-            editingId && editContent !== content ? h('div', { className: 'tp-hint' }, '内容已修改') : null,
           )
         : null,
     )
@@ -193,9 +233,14 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    const [query, setQuery] = useState('')
     const items = list.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
+    const scriptById = new Map(scriptItems.map((s) => [s.id, s]))
     const envItems = environments.data?.items ?? []
+    const kw = query.trim().toLowerCase()
+    const filtered = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw))
+    const paged = usePaged(filtered)
     const toggleScript = (id: string): void => {
       setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
     }
@@ -304,7 +349,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${items.length}）`), h('span', { className: 'tp-hint' }, '把多个 Web 自动化用例组合起来按顺序批量执行；每个用例落一条运行记录')),
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h('span', { className: 'tp-hint' }, '把多个 Web 自动化用例组合起来按顺序批量执行；每个用例落一条运行记录')),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
@@ -315,37 +360,84 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           h('button', { className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建套件'),
         ),
       ),
+      h(
+        FilterBar,
+        { activeCount: query ? 1 : 0 },
+        h('input', {
+          className: 'tp-input',
+          style: { flex: '1 1 220px', maxWidth: 320 },
+          value: query,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+          placeholder: '搜索套件编号、名称或说明…',
+          'aria-label': '搜索 Web 测试套件',
+        }),
+        query ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
+      ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0
         ? h(Empty, { text: '还没有 Web 测试套件。新建套件并选择要批量执行的用例。' })
-        : h(
-            'table',
-            { className: 'tp-table' },
-            h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '用例数'), h('th', null, '用例'), h('th', null, '更新时间'), h('th', null, '操作'))),
-            h('tbody', null,
-              items.map((item) => h('tr', { key: item.id },
-                h('td', { className: 'tp-mono' }, item.id),
-                h('td', null, item.name),
-                h('td', { className: 'tp-mono' }, item.webScriptIds.length),
-                h('td', { className: 'tp-mono' }, item.webScriptIds.join('、') || '—'),
-                h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
-                h('td', { className: 'tp-nowrap' },
-                  h('div', { className: 'tp-table-actions', style: { flexWrap: 'nowrap' } },
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { void runSuite(item) }, disabled: busy }, '批量执行'),
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => startEdit(item) }, '编辑'),
-                    h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeSuite(item) }, disabled: busy }, '删除'),
+        : filtered.length === 0
+          ? h(Empty, { text: '没有匹配的 Web 测试套件。' })
+          : h(
+              'table',
+              { className: 'tp-table' },
+              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '用例数'), h('th', null, '用例'), h('th', null, '更新时间'), h('th', null, '操作'))),
+              h('tbody', null,
+                paged.items.map((item) => h('tr', { key: item.id },
+                  h('td', { className: 'tp-mono' }, item.id),
+                  h('td', null, item.name),
+                  h('td', { className: 'tp-mono' }, item.webScriptIds.length),
+                  h(
+                    'td',
+                    null,
+                    item.webScriptIds.length === 0
+                      ? '—'
+                      : h(
+                          'div',
+                          { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                          item.webScriptIds.slice(0, 3).map((sid) =>
+                            h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid)?.name ?? sid }),
+                          ),
+                          item.webScriptIds.length > 3 ? h('span', { className: 'tp-hint' }, `等 ${item.webScriptIds.length} 个`) : null,
+                        ),
                   ),
-                ),
-              )),
+                  h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
+                  h(
+                    'td',
+                    { className: 'tp-table-actions' },
+                    h(RowActions, {
+                      direct: [
+                        { label: '批量执行', disabled: busy, onClick: () => { void runSuite(item) } },
+                        { label: '编辑', onClick: () => startEdit(item) },
+                      ],
+                      overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void removeSuite(item) } }],
+                    }),
+                  ),
+                )),
+              ),
             ),
-          ),
+      h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
       open
         ? h(
             Drawer,
-            { title: editingId ? `编辑 ${editingId}` : '新建 Web 测试套件', onClose: closeForm },
+            {
+              title: editingId ? `编辑 ${editingId}` : '新建 Web 测试套件',
+              onClose: closeForm,
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, `已选 ${selected.length} 个用例`),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: closeForm }, '取消'),
+                  h('button', { type: 'submit', form: 'tp-websuite-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editingId ? '保存修改' : '保存'),
+                ),
+              ),
+            },
             h(
               'form',
-              { onSubmit: submit },
+              { id: 'tp-websuite-form', onSubmit: submit },
               h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), className: 'tp-textarea', rows: 3 })),
               h(Field, { label: '选择用例（按顺序执行）' },
@@ -358,7 +450,6 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                       )),
                     ),
               ),
-              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editingId ? '保存修改' : '保存')),
             ),
           )
         : null,

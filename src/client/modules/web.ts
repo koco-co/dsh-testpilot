@@ -46,6 +46,11 @@ export function createWebModule(kit: ClientKit) {
     Empty,
     Field,
     InfoTip,
+    EntityRef,
+    RowActions,
+    FilterBar,
+    Pager,
+    usePaged,
     buildWebScriptAiTask,
   } = kit
 
@@ -350,6 +355,34 @@ export function createWebModule(kit: ClientKit) {
       ),
     )
 
+    const drawerFooter = readOnlyView
+      ? script
+        ? h(
+            'div',
+            { className: 'tp-drawer-foot-split' },
+            h('span', { className: 'tp-hint tp-mono' }, script.id),
+            h(
+              'div',
+              { className: 'tp-drawer-foot-group' },
+              h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
+              h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => props.onExecute(script) }, '执行脚本'),
+            ),
+          )
+        : undefined
+      : (isCreate || initialized)
+        ? h(
+            'div',
+            { className: 'tp-drawer-foot-split' },
+            h('span', { className: 'tp-hint' }, '保存后可在列表中执行；执行记录会写入「测试报告」。'),
+            h(
+              'div',
+              { className: 'tp-drawer-foot-group' },
+              h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose, disabled: busy }, '取消'),
+              h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void save(), disabled: busy }, busy ? '保存中…' : '保存'),
+            ),
+          )
+        : undefined
+
     return h(
       Drawer,
       {
@@ -360,6 +393,7 @@ export function createWebModule(kit: ClientKit) {
           ? h('button', { type: 'button', className: 'tp-btn', onClick: props.onEdit }, '编辑')
           : null,
         onClose: props.onClose,
+        footer: drawerFooter,
       },
       h(ErrorBanner, { error: detail.error }),
       h(ErrorBanner, { error }),
@@ -369,34 +403,7 @@ export function createWebModule(kit: ClientKit) {
           : readOnlyBody
         : !isCreate && !initialized
           ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到脚本。' })
-          : h(
-              React.Fragment,
-              null,
-              form,
-              h('div', { className: 'tp-hint' }, '保存后可在列表中执行；执行记录会写入「测试报告」。'),
-              h(
-                'div',
-                { className: 'tp-form-actions' },
-                h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose, disabled: busy }, '取消'),
-                h(
-                  'button',
-                  { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void save(), disabled: busy },
-                  busy ? '保存中…' : '保存',
-                ),
-              ),
-            ),
-      readOnlyView && script
-        ? h(
-            'div',
-            { className: 'tp-form-actions' },
-            h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
-            h(
-              'button',
-              { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => props.onExecute(script) },
-              '执行脚本',
-            ),
-          )
-        : null,
+          : form,
     )
   }
 
@@ -509,21 +516,6 @@ export function createWebModule(kit: ClientKit) {
       background
         ? h('div', { className: 'tp-hint' }, '勾选后立即返回「自动化用例」，运行在后台排队/执行；可在「测试报告」查看进度或取消。')
         : h('div', { className: 'tp-hint' }, '不勾选为同步执行：需要停留在此抽屉等待 Playwright 结果。'),
-      h(
-        'div',
-        { className: 'tp-form-actions' },
-        h(
-          'button',
-          { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void execute(), disabled: busy },
-          busy
-            ? (background ? '启动中…' : '执行中…')
-            : props.script.status === 'draft'
-              ? '试跑（L2 确认）'
-              : background
-                ? '后台执行'
-                : '开始执行',
-        ),
-      ),
     )
 
     const outcome = run && result
@@ -560,6 +552,27 @@ export function createWebModule(kit: ClientKit) {
         subtitle: `${props.script.id} · ${props.script.name}`,
         wide: true,
         onClose: props.onClose,
+        footer: h(
+          'div',
+          { className: 'tp-drawer-foot-split' },
+          h('span', { className: 'tp-hint' }, background ? '后台异步执行' : '同步等待执行结果（超时 60s）'),
+          h(
+            'div',
+            { className: 'tp-drawer-foot-group' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void execute(), disabled: busy },
+              busy
+                ? (background ? '启动中…' : '执行中…')
+                : props.script.status === 'draft'
+                  ? '试跑（L2 确认）'
+                  : background
+                    ? '后台执行'
+                    : '开始执行',
+            ),
+          ),
+        ),
       },
       h(ErrorBanner, { error }),
       h(
@@ -578,19 +591,44 @@ export function createWebModule(kit: ClientKit) {
     const scriptsQuery = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts?limit=100'), [])
     const runsQuery = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=web&limit=100'), [])
     const envsQuery = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const casesQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/cases?limit=200'), [])
     const [editor, setEditor] = useState<{ scriptId: string | null; readOnly: boolean } | null>(null)
     usePageAction('web:new-script', () => setEditor({ scriptId: null, readOnly: false }))
     const [execScript, setExecScript] = useState<WebScript | null>(null)
+    const [query, setQuery] = useState('')
+    const [modeFilter, setModeFilter] = useState<'' | 'headless' | 'headed'>('')
+    const [actionError, setActionError] = useState<string | null>(null)
     /** 后台执行启动后的提示：报告页会轮询同一运行，这里只提示入口。 */
     const [bgNotice, setBgNotice] = useState<string | null>(null)
     const scripts = scriptsQuery.data?.items ?? []
     const environments = envsQuery.data?.items ?? []
+    const caseById = new Map((casesQuery.data?.items ?? []).map((c) => [c.id, c.title]))
     // host 已支持 kind 过滤；再在前端兜底过滤，兼容旧 host。
     const webRuns = (runsQuery.data?.items ?? []).filter((item) => item.kind === 'web')
+    const kw = query.trim().toLowerCase()
+    const filteredScripts = scripts.filter((s) => {
+      if (modeFilter === 'headless' && !s.headless) return false
+      if (modeFilter === 'headed' && s.headless) return false
+      if (kw && !`${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+    const pagedScripts = usePaged(filteredScripts)
     const refresh = (): void => {
       scriptsQuery.reload()
       runsQuery.reload()
       envsQuery.reload()
+    }
+    const removeScript = async (script: WebScript): Promise<void> => {
+      const ok = await confirmDialog(`删除 Web 脚本「${script.name}」？历史运行记录会保留。`, { title: '删除 Web 脚本', confirmLabel: '删除脚本', danger: true })
+      if (!ok) return
+      setActionError(null)
+      try {
+        await call(`/tp/api/webscripts/${encodeURIComponent(script.id)}`, { method: 'DELETE' })
+        setBgNotice(`Web 脚本 ${script.id} 已删除`)
+        scriptsQuery.reload()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      }
     }
     const lastRunOf = (script: WebScript): RunRecord | null =>
       webRuns.find((item) => item.id === script.lastRunId) ??
@@ -605,106 +643,93 @@ export function createWebModule(kit: ClientKit) {
         ? h(ErrorBanner, { error: scriptsQuery.error })
         : scripts.length === 0
           ? h(Empty, { text: '还没有 Web 脚本，点击「新建脚本」创建第一个。' })
-          : h(
-              'div',
-              { className: 'tp-web-list' },
-              scripts.map((script) => {
-                const lastRun = lastRunOf(script)
-                return h(
-                  'div',
-                  { key: script.id, className: 'tp-web-row' },
-                  h(
+          : filteredScripts.length === 0
+            ? h(Empty, { text: '没有匹配的 Web 脚本。' })
+            : h(
+                'div',
+                { className: 'tp-web-list' },
+                pagedScripts.items.map((script) => {
+                  const lastRun = lastRunOf(script)
+                  const syncStatus = (script as WebScript & { syncStatus?: string }).syncStatus
+                  return h(
                     'div',
-                    { className: 'tp-web-row-top' },
+                    { key: script.id, className: 'tp-web-row' },
                     h(
                       'div',
-                      { className: 'tp-web-main' },
+                      { className: 'tp-web-row-top' },
                       h(
                         'div',
-                        { className: 'tp-web-line' },
-                        h('span', { className: 'tp-web-name' }, script.name),
-                        (script as WebScript & { syncStatus?: string }).syncStatus &&
-                        (script as WebScript & { syncStatus?: string }).syncStatus !== 'synced'
-                          ? h(
-                              'span',
-                              { className: 'tp-pill tp-pill-amber' },
-                              (script as WebScript & { syncStatus?: string }).syncStatus === 'pending_sync'
-                                ? '待同步'
-                                : (script as WebScript & { syncStatus?: string }).syncStatus === 'upstream_deprecated'
-                                  ? '上游已废弃'
-                                  : '上游变更预警',
-                            )
-                          : null,
-                        lastRun
-                          ? h(Badge, { status: lastRun.status })
-                          : h('span', { className: 'tp-badge tp-badge-deprecated' }, script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行'),
-                        lastRun && (lastRun.status === 'failed' || lastRun.status === 'error') && script.createdBy === 'ai'
-                          ? h('span', { className: 'tp-hint', style: { color: 'var(--tp-danger, #c93b2b)' } }, '平台回放失败，需排查后使用')
-                          : null,
-                        h('span', { className: 'tp-mono' }, script.id),
+                        { className: 'tp-web-main' },
+                        h(
+                          'div',
+                          { className: 'tp-web-line' },
+                          h('span', { className: 'tp-web-name' }, script.name),
+                          syncStatus && syncStatus !== 'synced'
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-amber' },
+                                syncStatus === 'pending_sync'
+                                  ? '待同步'
+                                  : syncStatus === 'upstream_deprecated'
+                                    ? '上游已废弃'
+                                    : '上游变更预警',
+                              )
+                            : null,
+                          lastRun
+                            ? h(Badge, { status: lastRun.status })
+                            : h('span', { className: 'tp-badge tp-badge-deprecated' }, script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行'),
+                          lastRun && (lastRun.status === 'failed' || lastRun.status === 'error') && script.createdBy === 'ai'
+                            ? h('span', { className: 'tp-hint', style: { color: 'var(--tp-danger, #c93b2b)' } }, '平台回放失败，需排查后使用')
+                            : null,
+                          h('span', { className: 'tp-mono' }, script.id),
+                        ),
+                        script.description ? h('div', { className: 'tp-web-desc' }, script.description) : null,
+                        h(
+                          'div',
+                          { className: 'tp-web-meta' },
+                          h('span', null, `最近执行：${lastRun ? `${lastRun.id} · ${nowText(lastRun.startedAt)}` : '未执行'}`),
+                          script.sourceCaseId
+                            ? h(EntityRef, {
+                                id: script.sourceCaseId,
+                                name: caseById.get(script.sourceCaseId) ?? script.sourceCaseId,
+                                onClick: () => navigateWorkbench('testsuite', 'cases'),
+                              })
+                            : null,
+                          h('span', null, `更新时间：${nowText(script.updatedAt)}`),
+                          h('span', null, script.headless ? 'Headless' : '有头模式'),
+                        ),
                       ),
-                      script.description ? h('div', { className: 'tp-web-desc' }, script.description) : null,
                       h(
                         'div',
-                        { className: 'tp-web-meta' },
-                        h('span', null, `最近执行：${lastRun ? `${lastRun.id} · ${nowText(lastRun.startedAt)}` : '未执行'}`),
-                        script.sourceCaseId
-                          ? h('button', { type: 'button', className: 'tp-link', onClick: () => navigateWorkbench('testsuite', 'cases') }, `来源用例：${script.sourceCaseId}`)
-                          : null,
-                        h('span', null, `更新时间：${nowText(script.updatedAt)}`),
-                        h('span', null, script.headless ? 'Headless' : '有头模式'),
+                        { className: 'tp-table-actions' },
+                        h(RowActions, {
+                          direct: [
+                            { label: '执行', onClick: () => setExecScript(script) },
+                            { label: '编辑', onClick: () => setEditor({ scriptId: script.id, readOnly: false }) },
+                          ],
+                          overflow: [
+                            { label: '查看详情', onClick: () => setEditor({ scriptId: script.id, readOnly: true }) },
+                            syncStatus === 'pending_sync' || syncStatus === 'upstream_warning'
+                              ? {
+                                  label: 'AI 对比更新',
+                                  onClick: () => {
+                                    void buildScriptSyncAiTask(call, 'web', {
+                                      id: script.id,
+                                      name: script.name,
+                                      sourceCaseId: script.sourceCaseId,
+                                      syncStatus,
+                                    }).then((task) => startTestModeAiTask(task))
+                                  },
+                                }
+                              : null,
+                            { label: '删除', danger: true, onClick: () => { void removeScript(script) } },
+                          ],
+                        }),
                       ),
                     ),
-                    h(
-                      'div',
-                      { className: 'tp-table-actions', style: { flexWrap: 'wrap' } },
-                      (script as WebScript & { syncStatus?: string }).syncStatus === 'pending_sync' ||
-                      (script as WebScript & { syncStatus?: string }).syncStatus === 'upstream_warning'
-                        ? h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'tp-btn tp-btn-sm',
-                              onClick: () => {
-                                void buildScriptSyncAiTask(call, 'web', {
-                                  id: script.id,
-                                  name: script.name,
-                                  sourceCaseId: script.sourceCaseId,
-                                  syncStatus: (script as WebScript & { syncStatus?: string }).syncStatus,
-                                }).then((task) => startTestModeAiTask(task))
-                              },
-                            },
-                            'AI 对比更新',
-                          )
-                        : null,
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'tp-btn tp-btn-sm',
-                          onClick: () => setEditor({ scriptId: script.id, readOnly: true }),
-                        },
-                        '查看',
-                      ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'tp-btn tp-btn-sm',
-                          onClick: () => setEditor({ scriptId: script.id, readOnly: false }),
-                        },
-                        '编辑',
-                      ),
-                      h(
-                        'button',
-                        { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => setExecScript(script) },
-                        '执行',
-                      ),
-                    ),
-                  ),
-                )
-              }),
-            )
+                  )
+                }),
+              )
 
     return h(
       React.Fragment,
@@ -746,7 +771,7 @@ export function createWebModule(kit: ClientKit) {
           ),
         ),
       ),
-      h(ErrorBanner, { error: runsQuery.error || envsQuery.error }),
+      h(ErrorBanner, { error: runsQuery.error || envsQuery.error || actionError }),
       bgNotice ? h('div', { className: 'tp-run-live-notice', style: { margin: '0 0 12px' } }, bgNotice) : null,
       h(
         'div',
@@ -755,9 +780,32 @@ export function createWebModule(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '脚本列表'),
-          h('span', { className: 'tp-hint' }, `共 ${scripts.length} 个脚本 · ${webRuns.length} 条 Web 执行记录`),
+          h('span', { className: 'tp-hint' }, `共 ${filteredScripts.length}${filteredScripts.length !== scripts.length ? `/${scripts.length}` : ''} 个脚本 · ${webRuns.length} 条 Web 执行记录`),
+        ),
+        h(
+          FilterBar,
+          { activeCount: [query, modeFilter].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索脚本编号、名称、说明或来源用例…',
+            'aria-label': '搜索 Web 脚本',
+          }),
+          h(
+            Select,
+            { className: 'tp-select', value: modeFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModeFilter(event.target.value as '' | 'headless' | 'headed'), 'aria-label': '按执行模式筛选' },
+            h('option', { value: '' }, '全部模式'),
+            h('option', { value: 'headless' }, 'Headless'),
+            h('option', { value: 'headed' }, '有头模式'),
+          ),
+          query || modeFilter
+            ? h('button', { type: 'button', className: 'tp-btn', onClick: () => { setQuery(''); setModeFilter('') } }, '重置')
+            : null,
         ),
         list,
+        h(Pager, { page: pagedScripts.page, total: filteredScripts.length, onPage: pagedScripts.setPage }),
       ),
       editor
         ? h(WebScriptDrawer, {

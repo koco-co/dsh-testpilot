@@ -245,6 +245,17 @@ export function createInterfacesFormSection(kit: ClientKit) {
         subtitle: source ? `${source.id} · 手工维护接口定义` : '手动登记接口定义；保存后可调试、生成用例',
         wide: true,
         onClose: props.onClose,
+        footer: h(
+          'div',
+          { className: 'tp-drawer-foot-split' },
+          h('span', { className: 'tp-hint' }, source ? `ID：${source.id}` : '手工维护接口定义'),
+          h(
+            'div',
+            { className: 'tp-drawer-foot-group' },
+            h(Button, { onClick: props.onClose }, '取消'),
+            h(Button, { variant: 'primary', disabled: saving, onClick: () => { void save() } }, saving ? '保存中…' : source ? '保存修改' : '登记接口'),
+          ),
+        ),
       },
       h(ErrorBanner, { error }),
       h(
@@ -364,12 +375,6 @@ export function createInterfacesFormSection(kit: ClientKit) {
             placeholder: '{"product_id":"P-1001","quantity":1}',
           }),
           h('div', { className: 'tp-hint' }, '按原文保存与发送；JSON 建议保留合法结构，保存后可在「调试」标签继续调整。'),
-        ),
-        h(
-          'div',
-          { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8, marginTop: 4 } },
-          h(Button, { onClick: props.onClose }, '取消'),
-          h(Button, { variant: 'primary', disabled: saving, onClick: () => { void save() } }, saving ? '保存中…' : source ? '保存修改' : '登记接口'),
         ),
       ),
     )

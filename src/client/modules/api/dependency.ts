@@ -18,6 +18,7 @@ export function createDependencySection(kit: ClientKit) {
     InfoTip,
     Empty,
     Field,
+    Drawer,
     confirmDialog,
   } = kit
 
@@ -794,23 +795,36 @@ export function createDependencySection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '手工映射', h(InfoTip, { text: '自动推断不准时可手工补充，视为已确认并支持随时删除。' })),
-          h(
-            'div',
-            { className: 'tp-row', style: { gap: 8 } },
-            mapOpen
-              ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', disabled: mapBusy, onClick: () => { void createMapping() } }, mapBusy ? '保存中…' : '保存映射')
-              : null,
-            h('button', { type: 'button', className: `tp-btn tp-btn-sm${mapOpen ? '' : ' tp-btn-primary'}`, onClick: () => setMapOpen((v) => !v) }, mapOpen ? '收起' : '新增映射'),
-          ),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => setMapOpen(true) }, '新增映射'),
         ),
-        mapOpen
-          ? h(
+        mapMessage ? h('div', { className: 'tp-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
+      ),
+      mapOpen
+        ? h(
+            Drawer,
+            {
+              title: '新增手工参数映射',
+              subtitle: '手动声明从上游响应字段到下游请求参数的传递关系（视为已确认）。',
+              onClose: () => setMapOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, '提交后立即更新依赖图谱'),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setMapOpen(false) }, '取消'),
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: mapBusy, onClick: () => { void createMapping() } }, mapBusy ? '保存中…' : '保存映射'),
+                ),
+              ),
+            },
+            h(
               'div',
-              { style: { padding: '16px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 12, alignItems: 'end' } },
+              { className: 'tp-stack', style: { gap: 12 } },
               h(
                 Field,
                 { label: '源接口' },
-                h(Select, { value: mapSource, 'aria-label': '源接口', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapSource(event.target.value) },
+                h(Select, { value: mapSource, 'aria-label': '源接口', searchable: true, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapSource(event.target.value) },
                   h('option', { value: '' }, '选择源接口…'),
                   nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
                 ),
@@ -819,7 +833,7 @@ export function createDependencySection(kit: ClientKit) {
               h(
                 Field,
                 { label: '目标接口' },
-                h(Select, { value: mapTarget, 'aria-label': '目标接口', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapTarget(event.target.value) },
+                h(Select, { value: mapTarget, 'aria-label': '目标接口', searchable: true, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapTarget(event.target.value) },
                   h('option', { value: '' }, '选择目标接口…'),
                   nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
                 ),
@@ -832,10 +846,9 @@ export function createDependencySection(kit: ClientKit) {
                   ['path', 'query', 'header', 'body'].map((value) => h('option', { key: value, value }, value)),
                 ),
               ),
-            )
-          : null,
-        mapMessage ? h('div', { className: 'tp-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
-      ),
+            ),
+          )
+        : null,
       h(
         'div',
         { className: 'tp-deps-layout' },

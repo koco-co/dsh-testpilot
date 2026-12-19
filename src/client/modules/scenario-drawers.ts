@@ -54,7 +54,7 @@ export function createScenarioDrawers(kit: ClientKit) {
   } = kit
 
   const rulesEditor = createRulesEditor(kit)
-  const STEP_KIND_LABEL: Record<string, string> = { request: '调用接口', wait: '等待' }
+  const STEP_KIND_LABEL: Record<string, string> = { request: '调用接口', wait: '等待', condition: '条件分支', loop: '循环控制', db_assert: '只读 DB 断言' }
   const MAX_SCENARIO_STEPS = 30
 
   function MethodPill({ method }: { method: string }): JSX.Element {
@@ -502,6 +502,29 @@ export function createScenarioDrawers(kit: ClientKit) {
         flow: true,
         headerExtra: h(Badge, { status: props.scenario.status }),
         onClose: props.onClose,
+        footer: h(
+          'div',
+          { className: 'tp-drawer-foot-split' },
+          h('span', { className: 'tp-hint' }, `共 ${props.scenario.steps.length} 个步骤`),
+          h(
+            'div',
+            { className: 'tp-drawer-foot-group' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !environmentId, onClick: () => { void execute() } },
+              busy
+                ? (background ? '启动中…' : '执行中…')
+                : props.scenario.status === 'draft'
+                  ? '试跑（L2 确认）'
+                  : background
+                    ? '后台执行'
+                    : outcome
+                      ? '再次执行'
+                      : '执行',
+            ),
+          ),
+        ),
       },
       h(ErrorBanner, { error: envs.error ?? error }),
       h(
@@ -536,19 +559,6 @@ export function createScenarioDrawers(kit: ClientKit) {
                 h('option', { key: step.nodeId || idx, value: String(idx) }, `执行至第 ${idx + 1} 步：${step.name}`),
               ),
             ),
-          ),
-          h(
-            'button',
-            { className: 'tp-btn tp-btn-primary', disabled: busy || !environmentId, onClick: () => { void execute() } },
-            busy
-              ? (background ? '启动中…' : '执行中…')
-              : props.scenario.status === 'draft'
-                ? '试跑（L2 确认）'
-                : background
-                  ? '后台执行'
-                  : outcome
-                    ? '再次执行'
-                    : '执行',
           ),
         ),
         h(
@@ -979,6 +989,17 @@ export function createScenarioDrawers(kit: ClientKit) {
         flow: true,
         headerExtra,
         onClose: props.onClose,
+        footer: h(
+          'div',
+          { className: 'tp-drawer-foot-split' },
+          h('span', { className: 'tp-hint' }, dirty ? '存在未保存修改' : `共 ${steps.length} 个步骤`),
+          h(
+            'div',
+            { className: 'tp-drawer-foot-group' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '取消'),
+            h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存'),
+          ),
+        ),
       },
       h(ErrorBanner, { error: detail.error ?? envs.error ?? runs.error ?? apis.error ?? error ?? null }),
       message ? h('div', { className: 'tp-hint' }, message) : null,
@@ -1111,7 +1132,18 @@ export function createScenarioDrawers(kit: ClientKit) {
                                   'div',
                                   { className: 'tp-step-editor-head' },
                                   h('span', { className: 'tp-flow-node' }, `N${index + 1}`),
-                                  h(MethodPill, { method: step.kind === 'wait' ? 'WAIT' : boundApi?.method ?? 'REQ' }),
+                                  h(MethodPill, {
+                                    method:
+                                      step.kind === 'wait'
+                                        ? 'WAIT'
+                                        : step.kind === 'condition'
+                                          ? 'COND'
+                                          : step.kind === 'loop'
+                                            ? 'LOOP'
+                                            : step.kind === 'db_assert'
+                                              ? 'DB'
+                                              : boundApi?.method ?? 'REQ',
+                                  }),
                                   boundApi
                                     ? h('span', { className: 'tp-mono tp-hint tp-ellipsis', style: { maxWidth: 200 }, title: boundApi.path }, boundApi.path)
                                     : null,
@@ -1120,7 +1152,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                                     {
                                       value: step.kind,
                                       onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                        updateStep(index, { kind: event.target.value === 'wait' ? 'wait' : 'request' }),
+                                        updateStep(index, { kind: event.target.value as StepDraft['kind'] }),
                                       'aria-label': `第 ${index + 1} 步类型`,
                                     },
                                     h('option', { value: 'request' }, '调用接口'),
@@ -1500,12 +1532,6 @@ export function createScenarioDrawers(kit: ClientKit) {
                 )
               : null,
           ),
-      h(
-        'div',
-        { className: 'tp-form-actions' },
-        h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '取消'),
-        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存'),
-      ),
     )
   }
 

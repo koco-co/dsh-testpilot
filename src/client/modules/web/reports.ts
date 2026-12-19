@@ -53,6 +53,11 @@ export function createWebReportsSection(
     AnalysisSection,
     DefectSection,
     ReportExportSection,
+    BatchBar,
+    FilterBar,
+    Pager,
+    usePaged,
+    RowActions,
   } = kit
   const { useArtifactToken, WebEvidence, WebStepsTable, webStatusText, webRunDuration } = shared
 
@@ -198,6 +203,10 @@ export function createWebReportsSection(
     /** 同时在 1.5s 粒度轮询单条运行，逐步骤结果填充后立即反映到列表和详情。 */
     const activeRunIds = runs.filter((item) => isRunActive(item.status)).map((item) => item.id)
     const [pollNotice, setPollNotice] = useState<string | null>(null)
+    const [query, setQuery] = useState('')
+    const kw = query.trim().toLowerCase()
+    const filteredRuns = runs.filter((run) => !kw || `${run.id} ${webRunScriptId(run)} ${webRunScriptName(run, scripts)}`.toLowerCase().includes(kw))
+    const pagedRuns = usePaged(filteredRuns)
     useRunPolling(activeRunIds, (run: RunRecord) => setRunOverrides((prev) => ({ ...prev, [run.id]: run })), {
       intervalMs: 1500,
       timeoutMs: 300000,
@@ -216,66 +225,78 @@ export function createWebReportsSection(
         ? h(ErrorBanner, { error: runsQuery.error })
         : runs.length === 0
           ? h(Empty, { text: '还没有 Web 运行记录，先在「自动化用例」中执行脚本。' })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h(
-                'thead',
-                null,
+          : filteredRuns.length === 0
+            ? h(Empty, { text: '没有匹配的 Web 运行记录。' })
+            : h(
+                'table',
+                { className: 'tp-table' },
                 h(
-                  'tr',
+                  'thead',
                   null,
-                  ['选择', '运行编号', '脚本', '状态', '耗时', '开始时间', '操作'].map((label) => h('th', { key: label }, label)),
-                ),
-              ),
-              h(
-                'tbody',
-                null,
-                runs.map((run) =>
                   h(
                     'tr',
-                    { key: run.id },
+                    null,
                     h(
-                      'td',
-                      null,
+                      'th',
+                      { style: { width: 36 } },
                       h('input', {
                         type: 'checkbox',
-                        'aria-label': `选择运行记录 ${run.id}`,
-                        disabled: isRunActive(run.status),
-                        checked: validSelectedIds.includes(run.id),
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(run.id, event.target.checked),
+                        'aria-label': '全选可删除运行记录',
+                        disabled: deletableIds.length === 0,
+                        checked: allSelected,
+                        onChange: toggleAllSelect,
                       }),
                     ),
-                    h('td', null, h('span', { className: 'tp-mono' }, run.id)),
+                    ['运行编号', '脚本', '状态', '耗时', '开始时间', '操作'].map((label) => h('th', { key: label }, label)),
+                  ),
+                ),
+                h(
+                  'tbody',
+                  null,
+                  pagedRuns.items.map((run) =>
                     h(
-                      'td',
-                      null,
-                      h('div', null, h('div', null, webRunScriptName(run, scripts))),
-                      h('div', { className: 'tp-mono' }, webRunScriptId(run)),
-                    ),
-                    h('td', null, h(Badge, { status: run.status })),
-                    h('td', null, webRunDuration(run)),
-                    h('td', null, nowText(run.startedAt)),
-                    h(
-                      'td',
-                      null,
+                      'tr',
+                      { key: run.id },
                       h(
-                        'div',
+                        'td',
+                        null,
+                        h('input', {
+                          type: 'checkbox',
+                          'aria-label': `选择运行记录 ${run.id}`,
+                          disabled: isRunActive(run.status),
+                          checked: validSelectedIds.includes(run.id),
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(run.id, event.target.checked),
+                        }),
+                      ),
+                      h('td', null, h('span', { className: 'tp-mono' }, run.id)),
+                      h(
+                        'td',
+                        null,
+                        h('div', null, h('div', null, webRunScriptName(run, scripts))),
+                        h('div', { className: 'tp-mono' }, webRunScriptId(run)),
+                      ),
+                      h('td', null, h(Badge, { status: run.status })),
+                      h('td', null, webRunDuration(run)),
+                      h('td', null, nowText(run.startedAt)),
+                      h(
+                        'td',
                         { className: 'tp-table-actions' },
-                        h(
-                          'button',
-                          { type: 'button', className: 'tp-btn', onClick: () => setDetailId(run.id) },
-                          '查看',
-                        ),
                         isRunActive(run.status)
-                          ? h(RunCancelButton, { runId: run.id, onCanceled: applyCanceled, onError: setCancelError })
-                          : h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm([run.id]) }, '删除'),
+                          ? h(
+                              'div',
+                              { className: 'tp-row', style: { gap: 6 } },
+                              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setDetailId(run.id) }, '查看'),
+                              h(RunCancelButton, { runId: run.id, onCanceled: applyCanceled, onError: setCancelError }),
+                            )
+                          : h(RowActions, {
+                              direct: [{ label: '查看', onClick: () => setDetailId(run.id) }],
+                              overflow: [{ label: '删除', danger: true, onClick: () => openDeleteConfirm([run.id]) }],
+                            }),
                       ),
                     ),
                   ),
                 ),
-              ),
-            )
+              )
 
     return h(
       React.Fragment,
@@ -304,40 +325,12 @@ export function createWebReportsSection(
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, 'Web 运行记录'),
+          h('h3', null, `Web 运行记录（${filteredRuns.length}${filteredRuns.length !== runs.length ? `/${runs.length}` : ''}）`),
           h(
             'div',
             { className: 'tp-table-actions' },
             runs.some((item) => isRunActive(item.status)) ? h('span', { className: 'tp-run-poll-note' }, '自动刷新中…') : null,
-            h(Select, {
-              className: 'tp-select',
-              value: statusFilter,
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
-              'aria-label': '按运行状态筛选',
-            },
-              h('option', { value: '' }, '全部状态'),
-              [['passed', '通过'], ['failed', '失败'], ['error', '异常'], ['running', '运行中'], ['queued', '排队中'], ['cancelled', '已取消']].map(([value, label]) => h('option', { key: value, value }, label)),
-            ),
-            h(Select, {
-              className: 'tp-select',
-              value: scriptFilter,
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setScriptFilter(event.target.value),
-              'aria-label': '按脚本筛选',
-            },
-              h('option', { value: '' }, '全部脚本'),
-              (scriptsQuery.data?.items ?? []).map((script) => h('option', { key: script.id, value: script.id }, `${script.id} · ${script.name}`)),
-            ),
-            h('span', { className: 'tp-hint' }, `共 ${runs.length} 条 · 支持后台执行与取消`),
-            deletableIds.length > 0
-              ? h('button', { type: 'button', className: 'tp-btn', onClick: toggleAllSelect }, allSelected ? '取消全选' : '全选')
-              : null,
-            validSelectedIds.length > 0
-              ? h(
-                  'button',
-                  { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) },
-                  `批量删除（${validSelectedIds.length}）`,
-                )
-              : null,
+            h('span', { className: 'tp-hint' }, '支持后台执行与取消'),
             h(
               'button',
               { className: 'tp-btn', onClick: () => { setPollNotice(null); runsQuery.reload() } },
@@ -345,9 +338,48 @@ export function createWebReportsSection(
             ),
           ),
         ),
+        h(
+          FilterBar,
+          { activeCount: [query, statusFilter, scriptFilter].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 200px', maxWidth: 280 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索运行编号或脚本…',
+            'aria-label': '搜索 Web 运行记录',
+          }),
+          h(Select, {
+            className: 'tp-select',
+            value: statusFilter,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+            'aria-label': '按运行状态筛选',
+          },
+            h('option', { value: '' }, '全部状态'),
+            [['passed', '通过'], ['failed', '失败'], ['error', '异常'], ['running', '运行中'], ['queued', '排队中'], ['cancelled', '已取消']].map(([value, label]) => h('option', { key: value, value }, label)),
+          ),
+          h(Select, {
+            className: 'tp-select',
+            value: scriptFilter,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setScriptFilter(event.target.value),
+            'aria-label': '按脚本筛选',
+          },
+            h('option', { value: '' }, '全部脚本'),
+            (scriptsQuery.data?.items ?? []).map((script) => h('option', { key: script.id, value: script.id }, `${script.id} · ${script.name}`)),
+          ),
+          query || statusFilter || scriptFilter
+            ? h('button', { type: 'button', className: 'tp-btn', onClick: () => { setQuery(''); setStatusFilter(''); setScriptFilter('') } }, '重置')
+            : null,
+        ),
+        h(
+          BatchBar,
+          { selectedCount: validSelectedIds.length, onClear: () => setSelectedIds([]) },
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) }, `批量删除（${validSelectedIds.length}）`),
+        ),
         pollNotice ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, pollNotice) : null,
         deleteMessage ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, deleteMessage) : null,
         table,
+        h(Pager, { page: pagedRuns.page, total: filteredRuns.length, onPage: pagedRuns.setPage }),
       ),
       deleteTargetIds
         ? h(

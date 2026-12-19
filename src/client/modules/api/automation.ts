@@ -25,6 +25,11 @@ export function createAutomationSection(kit: ClientKit) {
     Empty,
     Field,
     InfoTip,
+    EntityRef,
+    RowActions,
+    FilterBar,
+    Pager,
+    usePaged,
   } = kit
 
   function BusinessFlowsPage(): JSX.Element {
@@ -93,7 +98,11 @@ export function createAutomationSection(kit: ClientKit) {
     const [steps, setSteps] = useState<StepDraft[]>([])
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    const [query, setQuery] = useState('')
     const items = list.data?.items ?? []
+    const kw = query.trim().toLowerCase()
+    const filtered = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw))
+    const paged = usePaged(filtered)
     const openCreate = (): void => {
       setEditing(null)
       setName('')
@@ -181,52 +190,86 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试夹具（${items.length}）`), h(InfoTip, { text: '节点流绑定夹具后，会先执行夹具步骤再执行节点流步骤。' })),
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试夹具（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h(InfoTip, { text: '节点流绑定夹具后，会先执行夹具步骤再执行节点流步骤。' })),
         h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
+      ),
+      h(
+        FilterBar,
+        { activeCount: query ? 1 : 0 },
+        h('input', {
+          className: 'tp-input',
+          style: { flex: '1 1 220px', maxWidth: 320 },
+          value: query,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+          placeholder: '搜索夹具编号、名称或说明…',
+          'aria-label': '搜索测试夹具',
+        }),
+        query ? h('button', { className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
       ),
       items.length === 0
         ? h(Empty, { text: '还没有测试夹具。' })
-        : h(
-            TableFrame,
-            {
-              tableId: 'api-fixtures',
-              className: 'tp-table',
-              columns: [
-                { label: '编号', compact: true },
-                { label: '名称' },
-                { label: '执行步骤' },
-                { label: '前置步骤', optional: true },
-                { label: '后置步骤', optional: true },
-                { label: '操作' },
-              ],
-            },
-            h(
-              'tbody',
-              null,
-              items.map((item) =>
-                h(
-                  'tr',
-                  { key: item.id },
-                  h('td', { className: 'tp-mono' }, item.id),
-                  h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
-                  h('td', { className: 'tp-hint' }, `${(item.steps ?? []).length} 步`),
-                  h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.before || '—'),
-                  h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.after || '—'),
-                  h('td', null, h('div', { className: 'tp-row', style: { gap: 6 } },
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => openEdit(item) }, '编辑'),
-                    h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeFixture(item) } }, '删除'),
-                  )),
+        : filtered.length === 0
+          ? h(Empty, { text: '没有匹配的测试夹具。' })
+          : h(
+              TableFrame,
+              {
+                tableId: 'api-fixtures',
+                className: 'tp-table',
+                columns: [
+                  { label: '编号', compact: true },
+                  { label: '名称' },
+                  { label: '执行步骤' },
+                  { label: '前置步骤', optional: true },
+                  { label: '后置步骤', optional: true },
+                  { label: '操作' },
+                ],
+              },
+              h(
+                'tbody',
+                null,
+                paged.items.map((item) =>
+                  h(
+                    'tr',
+                    { key: item.id },
+                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
+                    h('td', { className: 'tp-hint' }, `${(item.steps ?? []).length} 步`),
+                    h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.before || '—'),
+                    h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.after || '—'),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [{ label: '编辑', onClick: () => openEdit(item) }],
+                        overflow: [{ label: '删除', danger: true, onClick: () => { void removeFixture(item) } }],
+                      }),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+      h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
       open
         ? h(
             Drawer,
-            { title: editing ? `编辑测试夹具 ${editing.id}` : '新建测试夹具', onClose: () => setOpen(false) },
+            {
+              title: editing ? `编辑测试夹具 ${editing.id}` : '新建测试夹具',
+              onClose: () => setOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, `共 ${steps.length} 个可执行步骤`),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
+                  h('button', { type: 'submit', form: 'tp-fixture-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                ),
+              ),
+            },
             h(
               'form',
-              { onSubmit: submit },
+              { id: 'tp-fixture-form', onSubmit: submit },
               h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
               h(
@@ -314,7 +357,6 @@ export function createAutomationSection(kit: ClientKit) {
               ),
               h(Field, { label: '前置步骤（每行一条）' }, h('textarea', { value: before, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setBefore(e.target.value), rows: 4, className: 'tp-input' })),
               h(Field, { label: '后置步骤（每行一条）' }, h('textarea', { value: after, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAfter(e.target.value), rows: 4, className: 'tp-input' })),
-              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,
@@ -339,12 +381,21 @@ export function createAutomationSection(kit: ClientKit) {
     const [result, setResult] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    const [query, setQuery] = useState('')
+    const [kindFilter, setKindFilter] = useState<'' | 'scenario' | 'web' | 'app'>('')
     const items = list.data?.items ?? []
     const scenarioItems = scenarios.data?.items ?? []
     const webScriptItems = webScripts.data?.items ?? []
     const appScriptItems = appScripts.data?.items ?? []
     const envItems = environments.data?.items ?? []
     const kindOf = (item: SuiteItem): 'scenario' | 'web' | 'app' => (item.kind === 'web' ? 'web' : item.kind === 'app' ? 'app' : 'scenario')
+    const kw = query.trim().toLowerCase()
+    const filtered = items.filter((item) => {
+      if (kindFilter && kindOf(item) !== kindFilter) return false
+      if (kw && !`${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+    const paged = usePaged(filtered)
     const kindLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件')
     const unitLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流')
     const drawerKindLabel = (): string => (editing ? kindLabel(kindOf(editing)) : kindLabel('scenario'))
@@ -452,6 +503,19 @@ export function createAutomationSection(kit: ClientKit) {
         setBusy(false)
       }
     }
+    const removeSuite = async (item: SuiteItem): Promise<void> => {
+      const ok = await confirmDialog(`删除测试套件「${item.name}」？不会删除其中的节点流或脚本。`, { title: '删除测试套件', confirmLabel: '删除套件', danger: true })
+      if (!ok) return
+      setError(null)
+      setResult(null)
+      try {
+        await call(`/tp/api/suites/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        setResult(`测试套件 ${item.id} 已删除`)
+        await list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
     return h(
       'div',
       { className: 'tp-stack' },
@@ -459,7 +523,7 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${items.length}）`), h('span', { className: 'tp-hint' }, '把节点流组合成回归套件，按顺序执行')),
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h('span', { className: 'tp-hint' }, '把节点流组合成回归套件，按顺序执行')),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
@@ -470,51 +534,95 @@ export function createAutomationSection(kit: ClientKit) {
           h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建套件'),
         ),
       ),
+      h(
+        FilterBar,
+        { activeCount: [query, kindFilter].filter(Boolean).length },
+        h('input', {
+          className: 'tp-input',
+          style: { flex: '1 1 220px', maxWidth: 320 },
+          value: query,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+          placeholder: '搜索套件编号、名称或说明…',
+          'aria-label': '搜索测试套件',
+        }),
+        h(
+          Select,
+          { className: 'tp-select', value: kindFilter, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(e.target.value as '' | 'scenario' | 'web' | 'app'), 'aria-label': '按套件类型筛选' },
+          h('option', { value: '' }, '全部类型'),
+          h('option', { value: 'scenario' }, '节点流套件'),
+          h('option', { value: 'web' }, 'Web 套件'),
+          h('option', { value: 'app' }, 'APP 套件'),
+        ),
+        query || kindFilter ? h('button', { className: 'tp-btn', onClick: () => { setQuery(''); setKindFilter('') } }, '重置') : null,
+      ),
       result ? h('div', { className: 'tp-success' }, result) : null,
       items.length === 0
         ? h(Empty, { text: '还没有测试套件：新建后选择节点流组合执行。' })
-        : h(
-            TableFrame,
-            {
-              tableId: 'api-suites',
-              className: 'tp-table',
-              columns: [
-                { label: '编号', compact: true },
-                { label: '名称' },
-                { label: '类型', compact: true },
-                { label: '内容' },
-                { label: '操作' },
-              ],
-            },
-            h(
-              'tbody',
-              null,
-              items.map((item) =>
-                h(
-                  'tr',
-                  { key: item.id },
-                  h('td', { className: 'tp-mono' }, item.id),
-                  h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description), item.retryCount ? h('div', { className: 'tp-hint' }, `失败自动重试：${item.retryCount} 次`) : null),
-                  h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, kindLabel(kindOf(item)))),
-                  h('td', { className: 'tp-hint' }, contentOf(item)),
+        : filtered.length === 0
+          ? h(Empty, { text: '没有匹配的测试套件。' })
+          : h(
+              TableFrame,
+              {
+                tableId: 'api-suites',
+                className: 'tp-table',
+                columns: [
+                  { label: '编号', compact: true },
+                  { label: '名称' },
+                  { label: '类型', compact: true },
+                  { label: '内容' },
+                  { label: '操作' },
+                ],
+              },
+              h(
+                'tbody',
+                null,
+                paged.items.map((item) =>
                   h(
-                    'td',
-                    null,
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => runSuite(item), disabled: busy || kindOf(item) === 'app', title: kindOf(item) === 'app' ? 'APP 串行套件自动执行需接入 Appium 与真机/模拟器' : undefined }, busy ? '执行中…' : '执行'),
-                    ' ',
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => openEdit(item) }, '编辑'),
+                    'tr',
+                    { key: item.id },
+                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description), item.retryCount ? h('div', { className: 'tp-hint' }, `失败自动重试：${item.retryCount} 次`) : null),
+                    h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, kindLabel(kindOf(item)))),
+                    h('td', { className: 'tp-hint' }, contentOf(item)),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          { label: busy ? '执行中…' : '执行', disabled: busy || kindOf(item) === 'app', onClick: () => { void runSuite(item) } },
+                          { label: '编辑', onClick: () => openEdit(item) },
+                        ],
+                        overflow: [
+                          { label: '删除', danger: true, onClick: () => { void removeSuite(item) } },
+                        ],
+                      }),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+      h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
       open
         ? h(
             Drawer,
-            { title: editing ? `编辑测试套件 ${editing.id}` : '新建测试套件', onClose: () => setOpen(false) },
+            {
+              title: editing ? `编辑测试套件 ${editing.id}` : '新建测试套件',
+              onClose: () => setOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, drawerKindLabel()),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
+                  h('button', { type: 'submit', form: 'tp-suite-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                ),
+              ),
+            },
             h(
               'form',
-              { onSubmit: submit },
+              { id: 'tp-suite-form', onSubmit: submit },
               h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
               h(
@@ -585,7 +693,6 @@ export function createAutomationSection(kit: ClientKit) {
                     : null,
                 ),
               ),
-              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,
@@ -613,10 +720,26 @@ export function createAutomationSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    const [query, setQuery] = useState('')
+    const [enabledFilter, setEnabledFilter] = useState<'' | 'enabled' | 'disabled'>('')
     const items = list.data?.items ?? []
     const suiteItems = suites.data?.items ?? []
     const envItems = environments.data?.items ?? []
     const appProfileItems = appProfiles.data?.items ?? []
+    const suiteById = new Map(suiteItems.map((s) => [s.id, s]))
+    const envById = new Map(envItems.map((e) => [e.id, e]))
+    const kw = query.trim().toLowerCase()
+    const filtered = items.filter((item) => {
+      if (enabledFilter === 'enabled' && !item.enabled) return false
+      if (enabledFilter === 'disabled' && item.enabled) return false
+      if (kw) {
+        const sName = suiteById.get(item.suiteId)?.name ?? ''
+        const eName = item.environmentId ? (envById.get(item.environmentId)?.name ?? '') : ''
+        if (!`${item.id} ${item.name} ${item.suiteId} ${sName} ${eName} ${item.cron}`.toLowerCase().includes(kw)) return false
+      }
+      return true
+    })
+    const paged = usePaged(filtered)
     const selectedSuite = suiteItems.find((entry) => entry.id === suiteId)
     const isAppSuite = selectedSuite?.kind === 'app'
     const selectedProfile = appProfileItems.find((entry) => entry.id === appProfileId)
@@ -761,7 +884,7 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, '执行计划（' + items.length + '）'), h(InfoTip, { text: '按 cron 定时执行（插件运行期间生效）或立即执行；工具栏环境优先于计划绑定环境。' })),
+        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `执行计划（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h(InfoTip, { text: '按 cron 定时执行（插件运行期间生效）或立即执行；工具栏环境优先于计划绑定环境。' })),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
@@ -772,74 +895,116 @@ export function createAutomationSection(kit: ClientKit) {
           h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建计划'),
         ),
       ),
+      h(
+        FilterBar,
+        { activeCount: [query, enabledFilter].filter(Boolean).length },
+        h('input', {
+          className: 'tp-input',
+          style: { flex: '1 1 220px', maxWidth: 320 },
+          value: query,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+          placeholder: '搜索计划名称、套件、环境或 cron…',
+          'aria-label': '搜索执行计划',
+        }),
+        h(
+          Select,
+          { className: 'tp-select', value: enabledFilter, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnabledFilter(e.target.value as '' | 'enabled' | 'disabled'), 'aria-label': '按启用状态筛选' },
+          h('option', { value: '' }, '全部状态'),
+          h('option', { value: 'enabled' }, '已启用'),
+          h('option', { value: 'disabled' }, '未启用'),
+        ),
+        query || enabledFilter ? h('button', { className: 'tp-btn', onClick: () => { setQuery(''); setEnabledFilter('') } }, '重置') : null,
+      ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0
         ? h(Empty, { text: '还没有执行计划。启用后按 cron 定时执行，列表会显示下次执行时间。' })
-        : h(
-            TableFrame,
-            {
-              tableId: 'api-plans',
-              className: 'tp-table',
-              columns: [
-                { label: '编号', compact: true },
-                { label: '名称' },
-                { label: '套件' },
-                { label: '环境', compact: true },
-                { label: '执行时间', optional: true },
-                { label: '下次执行', optional: true },
-                { label: '状态', compact: true },
-                { label: '操作' },
-              ],
-            },
-            h(
-              'tbody',
-              null,
-              items.map((item) =>
-                h(
-                  'tr',
-                  { key: item.id },
-                  h('td', { className: 'tp-mono' }, item.id),
-                  h('td', null, item.name),
-                  h('td', { className: 'tp-mono' }, item.suiteId || '—'),
-                  h('td', { className: 'tp-mono' },
-                    item.environmentId || '—',
-                    item.appProfileId
-                      ? h(
-                          'div',
-                          { className: 'tp-hint' },
-                          'APP档案：' +
-                            (appProfileItems.find((p) => p.id === item.appProfileId)?.name ?? item.appProfileId),
-                        )
-                      : null,
-                  ),
-                  h('td', { className: 'tp-mono' }, item.cron),
-                  h('td', { className: 'tp-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
-                  h('td', null,
-                    item.enabled ? h('span', { className: 'tp-pill tp-pill-green' }, '已启用') : h('span', { className: 'tp-pill tp-pill-gray' }, '未启用'),
-                    item.lastError ? h('div', { className: 'tp-hint', title: item.lastError }, '上次失败：' + item.lastError.slice(0, 60)) : null,
-                  ),
-                  h(
-                    'td',
-                    null,
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => runPlan(item), disabled: busy }, '立即执行'),
-                    ' ',
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => toggle(item) }, item.enabled ? '停用' : '启用'),
-                    ' ',
-                    h('button', { className: 'tp-btn tp-btn-sm', onClick: () => openEdit(item) }, '编辑'),
-                    ' ',
-                    h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => removePlan(item) }, '删除'),
-                  ),
-                ),
+        : filtered.length === 0
+          ? h(Empty, { text: '没有匹配的执行计划。' })
+          : h(
+              TableFrame,
+              {
+                tableId: 'api-plans',
+                className: 'tp-table',
+                columns: [
+                  { label: '编号', compact: true },
+                  { label: '名称' },
+                  { label: '套件' },
+                  { label: '环境', compact: true },
+                  { label: '执行时间', optional: true },
+                  { label: '下次执行', optional: true },
+                  { label: '状态', compact: true },
+                  { label: '操作' },
+                ],
+              },
+              h(
+                'tbody',
+                null,
+                paged.items.map((item) => {
+                  const s = item.suiteId ? suiteById.get(item.suiteId) : undefined
+                  const e = item.environmentId ? envById.get(item.environmentId) : undefined
+                  return h(
+                    'tr',
+                    { key: item.id },
+                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', null, item.name),
+                    h('td', null, item.suiteId ? h(EntityRef, { id: item.suiteId, name: s?.name ?? item.suiteId }) : '—'),
+                    h('td', null,
+                      item.environmentId ? h(EntityRef, { id: item.environmentId, name: e?.name ?? item.environmentId }) : '—',
+                      item.appProfileId
+                        ? h(
+                            'div',
+                            { className: 'tp-hint' },
+                            'APP档案：' +
+                              (appProfileItems.find((p) => p.id === item.appProfileId)?.name ?? item.appProfileId),
+                          )
+                        : null,
+                    ),
+                    h('td', { className: 'tp-mono' }, item.cron),
+                    h('td', { className: 'tp-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
+                    h('td', null,
+                      item.enabled ? h('span', { className: 'tp-pill tp-pill-green' }, '已启用') : h('span', { className: 'tp-pill tp-pill-gray' }, '未启用'),
+                      item.lastError ? h('div', { className: 'tp-hint', title: item.lastError }, '上次失败：' + item.lastError.slice(0, 60)) : null,
+                    ),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          { label: '立即执行', disabled: busy, onClick: () => { void runPlan(item) } },
+                          { label: item.enabled ? '停用' : '启用', onClick: () => { void toggle(item) } },
+                        ],
+                        overflow: [
+                          { label: '编辑', onClick: () => openEdit(item) },
+                          { label: '删除', danger: true, onClick: () => { void removePlan(item) } },
+                        ],
+                      }),
+                    ),
+                  )
+                }),
               ),
             ),
-          ),
+      h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
       open
         ? h(
             Drawer,
-            { title: editing ? '编辑执行计划 ' + editing.id : '新建执行计划', onClose: () => setOpen(false) },
+            {
+              title: editing ? '编辑执行计划 ' + editing.id : '新建执行计划',
+              onClose: () => setOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, enabled ? '保存后按 cron 自动调度' : '保存为未启用'),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
+                  h('button', { type: 'submit', form: 'tp-plan-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                ),
+              ),
+            },
             h(
               'form',
-              { onSubmit: submit },
+              { id: 'tp-plan-form', onSubmit: submit },
               h(Field, { label: '名称' },
                 h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' + (errs.name ? ' tp-input-err' : '') }),
                 errs.name ? h('div', { className: 'tp-field-err' }, errs.name) : null,
@@ -884,7 +1049,6 @@ export function createAutomationSection(kit: ClientKit) {
                 errs.cron ? h('div', { className: 'tp-field-err' }, errs.cron) : null,
               ),
               h(Field, { label: '启用' }, h('input', { type: 'checkbox', checked: enabled, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked) })),
-              h('div', { className: 'tp-form-actions' }, h('button', { className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存')),
             ),
           )
         : null,

@@ -22,6 +22,10 @@ export function createEnvironmentsSection(kit: ClientKit) {
     Modal,
     ErrorBanner,
     Empty,
+    FilterBar,
+    Pager,
+    usePaged,
+    RowActions,
   } = kit
 
   interface EnvVarDraft {
@@ -68,8 +72,12 @@ export function createEnvironmentsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    const [envQuery, setEnvQuery] = useState('')
 
     const items = list.data?.items ?? []
+    const envKw = envQuery.trim().toLowerCase()
+    const filteredEnvs = items.filter((item) => !envKw || `${item.id} ${item.name} ${item.baseUrl}`.toLowerCase().includes(envKw))
+    const pagedEnvs = usePaged(filteredEnvs)
     const activeEnv = selectedId ? items.find((item) => item.id === selectedId) ?? null : null
 
     const loadIntoDraft = (env: EnvItem): void => {
@@ -649,7 +657,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `测试环境（${items.length}）`),
+          h('h3', null, `测试环境（${filteredEnvs.length}${filteredEnvs.length !== items.length ? `/${items.length}` : ''}）`),
           h(
             'div',
             { className: 'tp-row' },
@@ -657,43 +665,57 @@ export function createEnvironmentsSection(kit: ClientKit) {
             h(Button, { size: 'sm', variant: 'primary', onClick: () => { setCreateErrors({}); setNewName(''); setNewBaseUrl(''); setCreateOpen(true) } }, '新建环境'),
           ),
         ),
-        items.length > 0
-          ? h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '环境名称'), h('th', null, '请求基础地址 base_url'), h('th', null, '变量'), h('th', null, '更新时间'), h('th', null, '操作'))),
-              h(
-                'tbody',
-                null,
-                items.map((item) =>
-                  h(
-                    'tr',
-                    { key: item.id },
-                    h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono', style: { fontSize: 11 } }, item.id)),
-                    h('td', { className: 'tp-mono' }, item.baseUrl),
+        h(
+          FilterBar,
+          { activeCount: envQuery ? 1 : 0 },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: envQuery,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnvQuery(e.target.value),
+            placeholder: '搜索环境名称、编号或 base_url…',
+            'aria-label': '搜索测试环境',
+          }),
+          envQuery ? h('button', { className: 'tp-btn', onClick: () => setEnvQuery('') }, '重置') : null,
+        ),
+        items.length === 0
+          ? h(Empty, { text: '暂无测试环境', hint: '点击右上角「新建环境」配置请求基础地址 base_url 与变量。' })
+          : filteredEnvs.length === 0
+            ? h(Empty, { text: '没有匹配的测试环境。' })
+            : h(
+                'table',
+                { className: 'tp-table' },
+                h('thead', null, h('tr', null, h('th', null, '环境名称'), h('th', null, '请求基础地址 base_url'), h('th', null, '变量'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                h(
+                  'tbody',
+                  null,
+                  pagedEnvs.items.map((item) =>
                     h(
-                      'td',
-                      { className: 'tp-hint' },
-                      item.variables.length > 0
-                        ? item.variables.map((v) => (v.secret ? `${v.key}（密钥）` : v.key)).join('、')
-                        : '—',
-                    ),
-                    h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
-                    h(
-                      'td',
-                      null,
+                      'tr',
+                      { key: item.id },
+                      h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono', style: { fontSize: 11 } }, item.id)),
+                      h('td', { className: 'tp-mono' }, item.baseUrl),
                       h(
-                        'div',
+                        'td',
+                        { className: 'tp-hint' },
+                        item.variables.length > 0
+                          ? item.variables.map((v) => (v.secret ? `${v.key}（密钥）` : v.key)).join('、')
+                          : '—',
+                      ),
+                      h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
+                      h(
+                        'td',
                         { className: 'tp-table-actions' },
-                        h(Button, { size: 'sm', onClick: () => openEnvDetail(item) }, '配置环境'),
-                        h(Button, { size: 'sm', variant: 'danger', onClick: () => { void deleteEnv(item) } }, '删除'),
+                        h(RowActions, {
+                          direct: [{ label: '配置环境', onClick: () => openEnvDetail(item) }],
+                          overflow: [{ label: '删除', danger: true, onClick: () => { void deleteEnv(item) } }],
+                        }),
                       ),
                     ),
                   ),
                 ),
               ),
-            )
-          : h(Empty, { text: '暂无测试环境', hint: '点击右上角「新建环境」配置请求基础地址 base_url 与变量。' }),
+        h(Pager, { page: pagedEnvs.page, total: filteredEnvs.length, onPage: pagedEnvs.setPage }),
       ),
       createOpen
         ? h(

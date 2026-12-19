@@ -52,12 +52,12 @@ export function createInterfacesSection(kit: ClientKit) {
     Drawer,
     Empty,
     StatCard,
-    FilterBar,
     TableFrame,
     Pager,
     usePaged,
     QueryBar,
     RowActions,
+    ActionMenu,
   } = kit
 
   const summary = createSummarySection(kit)
@@ -117,9 +117,6 @@ export function createInterfacesSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [query, setQuery] = useState('')
-    const [methodFilter, setMethodFilter] = useState('')
-    const [moduleFilter, setModuleFilter] = useState('')
-    const [sourceFilter, setSourceFilter] = useState('')
     const [conditions, setConditions] = useState<QueryCondition[]>([])
     const [sort, setSort] = useState<SortState | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
@@ -471,13 +468,11 @@ export function createInterfacesSection(kit: ClientKit) {
     const keyword = query.trim().toLowerCase()
     const filtered = items.filter((item) => {
       if (keyword && !item.path.toLowerCase().includes(keyword) && !item.name.toLowerCase().includes(keyword)) return false
-      if (methodFilter && item.method !== methodFilter) return false
-      if (moduleFilter && item.module !== moduleFilter) return false
-      if (sourceFilter && item.source !== sourceFilter) return false
+      if (!matchesQueryConditions(item, conditions)) return false
       return true
     })
-    const pagedInterfaces = usePaged(filtered)
-    const hasFilter = Boolean(keyword || methodFilter || moduleFilter || sourceFilter)
+    const sortedInterfaces = sortClientItems(filtered, sort)
+    const pagedInterfaces = usePaged(sortedInterfaces)
     // 每个接口最近一次运行（/runs 已按开始时间倒序），用于卡片展示「最近执行」。
     const lastRunByInterface = new Map<string, RunItem>()
     for (const run of runs.data?.items ?? []) {
@@ -486,9 +481,8 @@ export function createInterfacesSection(kit: ClientKit) {
     }
     const resetFilters = (): void => {
       setQuery('')
-      setMethodFilter('')
-      setModuleFilter('')
-      setSourceFilter('')
+      setConditions([])
+      setSort(null)
     }
     return h(
       'div',
@@ -511,7 +505,7 @@ export function createInterfacesSection(kit: ClientKit) {
                 : [],
             actions: [
               h('button', { key: 'history', className: 'tp-btn tp-btn-sm', onClick: () => { void openImportHistory() } }, '查看导入历史'),
-              h('button', { key: 'skip', className: 'tp-btn tp-btn-sm', onClick: () => { setQuery(''); setMethodFilter(''); setModuleFilter(''); setSourceFilter(''); list.reload() } }, '刷新列表'),
+              h('button', { key: 'skip', className: 'tp-btn tp-btn-sm', onClick: () => { resetFilters(); list.reload() } }, '刷新列表'),
             ],
             onClose: () => setImportSummary(null),
           })
@@ -547,10 +541,15 @@ export function createInterfacesSection(kit: ClientKit) {
                 ? envItems.map((env) => h('option', { key: env.id, value: env.id }, `运行环境 · ${env.name}`))
                 : h('option', { value: '' }, '未配置运行环境'),
             ),
-            h('button', { className: 'tp-btn', onClick: () => list.reload() }, '刷新接口'),
             h('button', { className: 'tp-btn', onClick: () => setCreateOpen(true) }, '新建接口'),
-            h('button', { className: 'tp-btn', onClick: () => { void openImportHistory() } }, '导入历史'),
             h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setShowImport(true) }, '导入接口'),
+            h(ActionMenu, {
+              label: '更多',
+              items: [
+                { key: 'history', label: '导入历史', onClick: () => { void openImportHistory() } },
+                { key: 'refresh', label: '刷新接口', onClick: () => list.reload() },
+              ],
+            }),
           ),
         ),
         h(QueryBar, {
@@ -559,41 +558,18 @@ export function createInterfacesSection(kit: ClientKit) {
           onSearchChange: setQuery,
           searchPlaceholder: '搜索接口名称或路径…',
           fields: [
-            { key: 'method', label: '方法', options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m })) },
+            { key: 'method', label: '方法', options: (methods.length > 0 ? methods : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).map((m) => ({ value: m, label: m })) },
             { key: 'module', label: '模块', options: modules.map((m) => ({ value: m, label: m })) },
+            { key: 'source', label: '来源', options: sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] ?? s })) },
             { key: 'status', label: '状态', options: [{ value: 'draft', label: '草稿' }, { value: 'confirmed', label: '已确认' }] },
           ],
           conditions,
           onConditionsChange: setConditions,
           sort,
           onSortChange: setSort,
-          totalCount: filtered.length,
-          onClearAll: () => { resetFilters(); setConditions([]); setSort(null) },
+          totalCount: sortedInterfaces.length,
+          onClearAll: resetFilters,
         }),
-        h(
-          FilterBar,
-          // 窄屏收敛：搜索与三个下拉收进「筛选」按钮，操作按钮始终可见。
-          { activeCount: [query, methodFilter, moduleFilter, sourceFilter].filter(Boolean).length },
-          h(
-            Select,
-            { className: 'tp-select', value: methodFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMethodFilter(event.target.value), 'aria-label': '按请求方法筛选' },
-            h('option', { value: '' }, '全部方法'),
-            methods.map((method) => h('option', { key: method, value: method }, method)),
-          ),
-          h(
-            Select,
-            { className: 'tp-select', value: moduleFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value), 'aria-label': '按模块筛选' },
-            h('option', { value: '' }, '全部模块'),
-            modules.map((module) => h('option', { key: module, value: module }, module)),
-          ),
-          h(
-            Select,
-            { className: 'tp-select', value: sourceFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceFilter(event.target.value), 'aria-label': '按来源筛选' },
-            h('option', { value: '' }, '全部来源'),
-            sources.map((source) => h('option', { key: source, value: source }, SOURCE_LABEL[source] ?? source)),
-          ),
-          hasFilter ? h('button', { className: 'tp-btn', onClick: resetFilters }, '重置列筛选') : null,
-        ),
         items.length === 0
           ? h(Empty, {
               text: '还没有接口',
@@ -629,7 +605,7 @@ export function createInterfacesSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  sortClientItems(filtered.filter((item: ApiItem) => matchesQueryConditions(item, conditions)), sort).slice(0, pagedInterfaces.items.length || 20).map((item: ApiItem) => {
+                  pagedInterfaces.items.map((item: ApiItem) => {
                     const linked = casesByInterface.get(item.id) ?? []
                     const lastRun = lastRunByInterface.get(item.id)
                     return h(
@@ -672,7 +648,7 @@ export function createInterfacesSection(kit: ClientKit) {
                   }),
                 ),
               ),
-        h(Pager, { page: pagedInterfaces.page, total: filtered.length, onPage: pagedInterfaces.setPage }),
+        h(Pager, { page: pagedInterfaces.page, total: sortedInterfaces.length, onPage: pagedInterfaces.setPage }),
         historyOpen
           ? h(
               Drawer,

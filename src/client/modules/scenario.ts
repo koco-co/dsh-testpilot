@@ -234,6 +234,9 @@ export function createScenarioModule(kit: ClientKit) {
     RowActions,
     ActionMenu,
     BatchBar,
+    FilterBar,
+    Pager,
+    usePaged,
     downloadFile,
     navigateWorkbench,
   } = kit
@@ -301,6 +304,7 @@ export function createScenarioModule(kit: ClientKit) {
       }
       return true
     })
+    const pagedScenarios = usePaged(filteredItems)
     const allRuns = runs.data?.items ?? []
     // 后台执行面板：服务端未结束的节点流运行 + 本页刚启动的运行（保留已取消/完成行做即时反馈）。
     const liveById = new Map<string, ScenarioRunRecord>()
@@ -368,8 +372,14 @@ export function createScenarioModule(kit: ClientKit) {
       }
       return true
     })
+    const pagedCases = usePaged(filteredCases)
+    const scenarioNameMap = new Map(items.map((item) => [item.id, item.name]))
     const caseSourceLabel = (item: Record<string, any>): string =>
-      item.scenarioId ? `场景用例 · ${item.scenarioId}` : item.interfaceId ? `接口用例 · ${item.interfaceId}` : '手工用例'
+      item.scenarioId
+        ? `场景 · ${scenarioNameMap.get(item.scenarioId) ?? item.scenarioId}`
+        : item.interfaceId
+          ? `接口 · ${apiMap.get(item.interfaceId)?.name ?? item.interfaceId}`
+          : '手工用例'
     const CASE_SPEC_FIELD_LABELS_LOCAL: Record<string, string> = {
       title: '标题',
       precondition: '前置条件',
@@ -622,62 +632,59 @@ export function createScenarioModule(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-            h(
-              Select,
-              { className: 'tp-select', value: caseSource, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseSource(event.target.value as 'all' | 'scenario' | 'interface' | 'manual'), 'aria-label': '按用例来源筛选' },
-              h('option', { value: 'all' }, '全部来源'),
-              h('option', { value: 'scenario' }, '场景用例'),
-              h('option', { value: 'interface' }, '接口用例'),
-              h('option', { value: 'manual' }, '手工用例'),
-            ),
-            h(
-              Select,
-              { className: 'tp-select', value: caseKind, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseKind(event.target.value as 'all' | 'api' | 'web' | 'manual'), 'aria-label': '按用例类型筛选' },
-              h('option', { value: 'all' }, '全部用例类型'),
-              h('option', { value: 'api' }, '接口用例'),
-              h('option', { value: 'web' }, 'Web 用例'),
-              h('option', { value: 'manual' }, '手工用例'),
-            ),
-            h(
-              Select,
-              { className: 'tp-select', value: caseVerify, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseVerify(event.target.value as 'all' | 'verified' | 'pending' | 'disabled'), 'aria-label': '按验证状态筛选' },
-              h('option', { value: 'all' }, '全部验证状态'),
-              h('option', { value: 'verified' }, '已验证'),
-              h('option', { value: 'pending' }, '待验证'),
-              h('option', { value: 'disabled' }, '已停用'),
-            ),
-            h('button', { className: 'tp-btn', onClick: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all') } }, '清空筛选'),
+            h(ActionMenu, {
+              label: '导出',
+              size: 'sm',
+              disabled: caseBusy || filteredCases.length === 0,
+              items: [
+                { key: 'csv-filtered', label: '导出当前筛选 CSV', onClick: () => exportCasesCsv(false) },
+                { key: 'json-filtered', label: '导出当前筛选 JSON', onClick: exportCasesJson },
+                caseSelected.length > 0
+                  ? { key: 'csv-selected', label: `仅导出选中 ${caseSelected.length} 条`, onClick: () => exportCasesCsv(true) }
+                  : null,
+              ],
+            }),
             h('button', { className: 'tp-btn', onClick: () => cases.reload() }, '刷新'),
           ),
         ),
         h(
-          'div',
-          { className: 'tp-row', style: { marginBottom: 8 } },
+          FilterBar,
+          { activeCount: [caseQuery, caseSource !== 'all' ? caseSource : '', caseKind !== 'all' ? caseKind : '', caseVerify !== 'all' ? caseVerify : ''].filter(Boolean).length },
           h('input', {
             className: 'tp-input',
-            style: { maxWidth: 360 },
+            style: { flex: '1 1 240px', maxWidth: 360 },
             value: caseQuery,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setCaseQuery(event.target.value),
             placeholder: '搜索用例名称、编号或步骤…',
             'aria-label': '搜索测试用例',
           }),
-        ),
-        h(
-          'div',
-          { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' } },
-          h('button', { className: 'tp-btn tp-btn-sm', type: 'button', onClick: toggleAllVisibleCases, disabled: filteredCases.length === 0 }, allVisibleCaseSelected ? '取消全选当前' : '全选当前'),
-          h(ActionMenu, {
-            label: '导出',
-            size: 'sm',
-            disabled: caseBusy || filteredCases.length === 0,
-            items: [
-              { key: 'csv-filtered', label: '导出当前筛选 CSV', onClick: () => exportCasesCsv(false) },
-              { key: 'json-filtered', label: '导出当前筛选 JSON', onClick: exportCasesJson },
-              caseSelected.length > 0
-                ? { key: 'csv-selected', label: `仅导出选中 ${caseSelected.length} 条`, onClick: () => exportCasesCsv(true) }
-                : null,
-            ],
-          }),
+          h(
+            Select,
+            { className: 'tp-select', value: caseSource, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseSource(event.target.value as 'all' | 'scenario' | 'interface' | 'manual'), 'aria-label': '按用例来源筛选' },
+            h('option', { value: 'all' }, '全部来源'),
+            h('option', { value: 'scenario' }, '场景用例'),
+            h('option', { value: 'interface' }, '接口用例'),
+            h('option', { value: 'manual' }, '手工用例'),
+          ),
+          h(
+            Select,
+            { className: 'tp-select', value: caseKind, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseKind(event.target.value as 'all' | 'api' | 'web' | 'manual'), 'aria-label': '按用例类型筛选' },
+            h('option', { value: 'all' }, '全部用例类型'),
+            h('option', { value: 'api' }, '接口用例'),
+            h('option', { value: 'web' }, 'Web 用例'),
+            h('option', { value: 'manual' }, '手工用例'),
+          ),
+          h(
+            Select,
+            { className: 'tp-select', value: caseVerify, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseVerify(event.target.value as 'all' | 'verified' | 'pending' | 'disabled'), 'aria-label': '按验证状态筛选' },
+            h('option', { value: 'all' }, '全部验证状态'),
+            h('option', { value: 'verified' }, '已验证'),
+            h('option', { value: 'pending' }, '待验证'),
+            h('option', { value: 'disabled' }, '已停用'),
+          ),
+          caseQuery || caseSource !== 'all' || caseKind !== 'all' || caseVerify !== 'all'
+            ? h('button', { className: 'tp-btn', onClick: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all') } }, '清空筛选')
+            : null,
         ),
         h(
           BatchBar,
@@ -714,7 +721,7 @@ export function createScenarioModule(kit: ClientKit) {
                       h(
                         'tbody',
                         null,
-                        filteredCases.map((item) =>
+                        pagedCases.items.map((item) =>
                           h(
                             'tr',
                             { key: item.id },
@@ -754,13 +761,30 @@ export function createScenarioModule(kit: ClientKit) {
                       ),
                     ),
                   ),
-                  h('div', { className: 'tp-hint', style: { marginTop: 6 } }, `共 ${filteredCases.length} 条，可横向滚动查看`),
+                  h(Pager, { page: pagedCases.page, total: filteredCases.length, onPage: pagedCases.setPage }),
                 ),
       ),
       caseDetail
         ? h(
             Drawer,
-            { title: caseDetail.title, subtitle: `${caseDetail.id} · ${caseVerifyLabel(caseDetail)} · ${caseStatusLabel(caseDetail)}`, wide: true, onClose: () => setCaseDetailId(null) },
+            {
+              title: caseDetail.title,
+              subtitle: `${caseDetail.id} · ${caseVerifyLabel(caseDetail)} · ${caseStatusLabel(caseDetail)}`,
+              wide: true,
+              onClose: () => setCaseDetailId(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint tp-mono' }, caseDetail.id),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setCaseDetailId(null) }, '关闭'),
+                  caseDetail.review !== 'passed' ? h('button', { type: 'button', className: 'tp-btn', disabled: caseBusy, onClick: () => { void patchCase(caseDetail.id, { review: 'passed' }, '评审已通过') } }, '评审通过') : null,
+                  caseDetail.status === 'draft' ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: caseBusy, onClick: () => { void patchCase(caseDetail.id, { status: 'confirmed' }) } }, '确认启用') : null,
+                ),
+              ),
+            },
             h(
               'dl',
               { className: 'tp-kv' },
@@ -771,12 +795,6 @@ export function createScenarioModule(kit: ClientKit) {
               h(Kv, { label: '团队覆盖' }, caseSpecCoverageLabel(caseDetail)),
               h(Kv, { label: '更新时间' }, nowText(caseDetail.updatedAt)),
               h(Kv, { label: '步骤' }, (caseDetail.steps ?? []).length > 0 ? h('ol', { className: 'tp-defect-steps' }, (caseDetail.steps ?? []).map((step: string, index: number) => h('li', { key: index }, step))) : '暂无步骤'),
-            ),
-            h(
-              'div',
-              { className: 'tp-form-actions' },
-              caseDetail.status === 'draft' ? h('button', { className: 'tp-btn tp-btn-primary', disabled: caseBusy, onClick: () => { void patchCase(caseDetail.id, { status: 'confirmed' }) } }, '确认启用') : null,
-              caseDetail.review !== 'passed' ? h('button', { className: 'tp-btn', disabled: caseBusy, onClick: () => { void patchCase(caseDetail.id, { review: 'passed' }, '评审已通过') } }, '评审通过') : null,
             ),
           )
         : null,
@@ -868,30 +886,33 @@ export function createScenarioModule(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 10 } },
           h('h3', null, `节点流（${filteredItems.length}${filteredItems.length !== items.length ? ` / ${items.length}` : ''}）`),
+          h('button', { className: 'tp-btn', onClick: reloadAll }, '刷新'),
+        ),
+        h(
+          FilterBar,
+          { activeCount: [query, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length },
+          h('input', {
+            className: 'tp-input',
+            style: { flex: '1 1 220px', maxWidth: 320 },
+            value: query,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            placeholder: '搜索节点流编号、名称或说明…',
+            'aria-label': '搜索节点流',
+          }),
           h(
-            'div',
-            { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-            h('input', {
-              className: 'tp-input',
-              style: { width: 220 },
-              value: query,
-              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-              placeholder: '搜索节点流编号、名称或说明…',
-              'aria-label': '搜索节点流',
-            }),
-            h(
-              Select,
-              {
-                value: statusFilter,
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value as 'all' | 'confirmed' | 'draft'),
-                'aria-label': '筛选节点流状态',
-              },
-              h('option', { value: 'all' }, '全部状态'),
-              h('option', { value: 'confirmed' }, '已确认'),
-              h('option', { value: 'draft' }, '草稿'),
-            ),
-            h('button', { className: 'tp-btn', onClick: reloadAll }, '刷新'),
+            Select,
+            {
+              value: statusFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value as 'all' | 'confirmed' | 'draft'),
+              'aria-label': '筛选节点流状态',
+            },
+            h('option', { value: 'all' }, '全部状态'),
+            h('option', { value: 'confirmed' }, '已确认'),
+            h('option', { value: 'draft' }, '草稿'),
           ),
+          query || statusFilter !== 'all'
+            ? h('button', { className: 'tp-btn', onClick: () => { setQuery(''); setStatusFilter('all') } }, '重置')
+            : null,
         ),
         list.loading && items.length === 0
           ? h(Empty, { text: '加载中…' })
@@ -910,7 +931,7 @@ export function createScenarioModule(kit: ClientKit) {
                   h(
                     'tbody',
                     null,
-                    filteredItems.map((scenario) => {
+                    pagedScenarios.items.map((scenario) => {
                       const latest = latestByScenario.get(scenario.id)
                       const boundFixture = scenario.fixtureId ? fixtureMap.get(scenario.fixtureId) : null
                       const chainNodes: Array<{ method: string; label: string }> = []
@@ -1030,6 +1051,7 @@ export function createScenarioModule(kit: ClientKit) {
                     }),
                   ),
                 ),
+        h(Pager, { page: pagedScenarios.page, total: filteredItems.length, onPage: pagedScenarios.setPage }),
       ),
       editor
         ? h(ScenarioEditor, {
