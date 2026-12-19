@@ -148,8 +148,8 @@ export function createOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '接口数量', value: counts ? counts.interfaces : '—', hint: '已登记的接口' }),
-        h(StatCard, { label: '自动化用例', value: counts ? counts.cases : '—', hint: '已生成的接口/节点流用例' }),
+        h(StatCard, { label: '接口数量', value: counts ? counts.interfaces : '—' }),
+        h(StatCard, { label: '自动化用例', value: counts ? counts.cases : '—' }),
         h(StatCard, { label: '执行次数', value: settled.length, hint: '最近 ' + rangeDays + ' 天已结束运行' }),
         h(StatCard, { label: '执行通过率', value: passRate, hint: settled.length > 0 ? '最近 ' + rangeDays + ' 天 ' + settled.length + ' 次运行' : '暂无执行记录' }),
       ),
@@ -159,7 +159,7 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '回放执行趋势（' + rangeDays + ' 天）'), h('span', { className: 'tp-hint' }, envFilter ? '环境：' + (envName.get(envFilter) ?? envFilter) : '全部环境 · 按开始日期统计')),
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '回放执行趋势（' + rangeDays + ' 天）'), envFilter ? h('span', { className: 'tp-hint' }, '环境：' + (envName.get(envFilter) ?? envFilter)) : null),
           runs.loading
             ? h(Empty, { text: '加载中…' })
             : allSettled.length === 0
@@ -208,7 +208,7 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '回放结果分布'), h('span', { className: 'tp-hint' }, '通过率 = 通过 ÷ (通过+失败)')),
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '回放结果分布')),
           runs.loading
             ? h(Empty, { text: '加载中…' })
             : items.length === 0
@@ -417,10 +417,10 @@ export function createOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '接口总数', value: total, hint: '已登记的接口' }),
-        h(StatCard, { label: '已执行接口', value: covered.length, hint: '最近运行出现过' }),
-        h(StatCard, { label: '接口覆盖率', value: total > 0 ? `${(rate * 100).toFixed(1)}%` : '—', hint: '已执行 / 总数' }),
-        h(StatCard, { label: '待补接口', value: total - covered.length, hint: '还没有执行记录' }),
+        h(StatCard, { label: '接口总数', value: total }),
+        h(StatCard, { label: '已执行接口', value: covered.length }),
+        h(StatCard, { label: '接口覆盖率', value: total > 0 ? `${(rate * 100).toFixed(1)}%` : '—' }),
+        h(StatCard, { label: '待补接口', value: total - covered.length }),
       ),
       h(QuickLinks, {
         hint: '覆盖率靠执行记录累积：导入接口后先在「接口管理」调试一次，或生成用例后批量回放。',
@@ -436,7 +436,7 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '覆盖分布'), h('span', { className: 'tp-hint' }, '按接口执行记录统计')),
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '覆盖分布')),
           apis.loading
             ? h(Empty, { text: '加载中…' })
             : total === 0
@@ -478,7 +478,7 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel', style: { gridColumn: '1 / -1' } },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖'), h('span', { className: 'tp-hint' }, '按接口所属模块聚合')),
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖')),
           moduleRows.length === 0
             ? h(Empty, { text: '暂无模块数据。' })
             : h(

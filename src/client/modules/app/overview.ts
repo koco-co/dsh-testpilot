@@ -60,14 +60,14 @@ export function createAppOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '回归批次', value: String(batches.length), hint: '来自 APP 串行套件' }),
-        h(StatCard, { label: '可编排批次', value: String(ready), hint: '脚本齐全、无缺失引用' }),
-        h(StatCard, { label: '在线设备', value: String(onlineDevices), hint: '状态为在线的已登记设备' }),
+        h(StatCard, { label: '回归批次', value: String(batches.length) }),
+        h(StatCard, { label: '可编排批次', value: String(ready) }),
+        h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '回归批次'), h('span', { className: 'tp-hint' }, '真机批量执行将在接入 Appium 后开放')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '回归批次')),
         batches.length === 0
           ? h(Empty, {
               text: '还没有可回归的 APP 批次',
@@ -96,7 +96,6 @@ export function createAppOverviewSection(kit: ClientKit) {
               ),
             ),
       ),
-      h('p', { className: 'tp-hint' }, '接入 Appium 与在线设备后，这里将展示各批次的实际执行结果与通过率。'),
     )
   }
 
@@ -123,14 +122,14 @@ export function createAppOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length), hint: '已登记脚本资产' }),
-        h(StatCard, { label: '串行套件', value: String(suiteItems.length), hint: '可编排执行批次' }),
-        h(StatCard, { label: '执行记录', value: String(runItems.length), hint: 'APP 脚本与套件运行记录' }),
+        h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length) }),
+        h(StatCard, { label: '串行套件', value: String(suiteItems.length) }),
+        h(StatCard, { label: '执行记录', value: String(runItems.length) }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, `运行记录（${runItems.length}）`), h('span', { className: 'tp-hint' }, '按开始时间倒序，展示 APP 脚本与套件运行')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, `运行记录（${runItems.length}）`)),
         runItems.length === 0
           ? h(Empty, {
               text: 'APP 尚无执行记录',
@@ -220,15 +219,15 @@ export function createAppOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length), hint: '已登记脚本资产' }),
-        h(StatCard, { label: '公共流程', value: String(flowItems.length), hint: '可复用步骤片段' }),
-        h(StatCard, { label: '串行套件', value: String(suiteItems.length), hint: '脚本编排批次' }),
-        h(StatCard, { label: '在线设备', value: String(onlineDevices), hint: '真机执行载体' }),
+        h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length) }),
+        h(StatCard, { label: '公共流程', value: String(flowItems.length) }),
+        h(StatCard, { label: '串行套件', value: String(suiteItems.length) }),
+        h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '平台覆盖'), h('span', { className: 'tp-hint' }, '按已登记脚本统计')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '平台覆盖')),
         scriptItems.length === 0
           ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记脚本，才能统计平台覆盖。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
           : h(
@@ -248,7 +247,6 @@ export function createAppOverviewSection(kit: ClientKit) {
               )),
             ),
       ),
-      h('p', { className: 'tp-hint' }, '当前展示脚本资产被套件编排的比例；真机控件级覆盖统计处于实验阶段。'),
     )
   }
 
@@ -374,9 +372,9 @@ export function createAppOverviewSection(kit: ClientKit) {
         'div',
         { className: 'tp-grid' },
         h(StatCard, { label: '已登记设备', value: deviceItems.length, hint: `其中 ${onlineDeviceCount} 台当前在线` }),
-        h(StatCard, { label: 'APP 脚本资产', value: scriptItems.length, hint: '已登记的移动端自动化脚本' }),
-        h(StatCard, { label: '公共流程', value: flowItems.length, hint: '可复用的移动端步骤片段' }),
-        h(StatCard, { label: '串行套件', value: suiteItems.length, hint: '已创建的 APP 串行套件总数' }),
+        h(StatCard, { label: 'APP 脚本资产', value: scriptItems.length }),
+        h(StatCard, { label: '公共流程', value: flowItems.length }),
+        h(StatCard, { label: '串行套件', value: suiteItems.length }),
       ),
       h('div', { className: 'tp-qs-aux', style: { marginTop: 4 } },
         h('span', { className: 'tp-hint' }, '更多配置与统计：'),

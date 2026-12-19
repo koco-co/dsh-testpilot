@@ -148,7 +148,6 @@ export function createGuidesSection(kit: ClientKit) {
               ),
             )
           : null,
-        h('p', { className: 'tp-hint' }, '该能力依赖外部执行环境，当前处于实验阶段，建议优先使用上方已就绪的功能。'),
       ),
     )
   }
@@ -185,8 +184,8 @@ export function createGuidesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '数据库连接', value: conns.data?.items.length ?? 0, hint: '当前可用的只读数据库连接数' }),
-        h(StatCard, { label: '公共 SQL 模板', value: snippets.data?.items.length ?? 0, hint: '已沉淀的可复用查询与校验模板' }),
+        h(StatCard, { label: '数据库连接', value: conns.data?.items.length ?? 0 }),
+        h(StatCard, { label: '公共 SQL 模板', value: snippets.data?.items.length ?? 0 }),
       ),
     )
   }
@@ -220,10 +219,10 @@ export function createGuidesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '缺陷总数', value: items.length, hint: '当前项目累计登记的缺陷' }),
-        h(StatCard, { label: '待处理', value: openCount, hint: '等待定位与认领的缺陷' }),
-        h(StatCard, { label: '处理中', value: progressCount, hint: '正在修复或验证中的缺陷' }),
-        h(StatCard, { label: '已解决 / 关闭', value: doneCount, hint: '已完成修复并关闭的缺陷' }),
+        h(StatCard, { label: '缺陷总数', value: items.length }),
+        h(StatCard, { label: '待处理', value: openCount }),
+        h(StatCard, { label: '处理中', value: progressCount }),
+        h(StatCard, { label: '已解决 / 关闭', value: doneCount }),
       ),
     )
   }

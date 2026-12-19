@@ -521,10 +521,10 @@ export function createInterfacesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '已登记接口', value: items.length, hint: 'OpenAPI 导入与手工登记' }),
-        h(StatCard, { label: '路径模块', value: modules.length, hint: '按接口 module 去重' }),
-        h(StatCard, { label: '请求方法', value: methods.length, hint: '去重后的 HTTP 方法' }),
-        h(StatCard, { label: '数据来源', value: sources.length, hint: 'openapi / 手工' }),
+        h(StatCard, { label: '已登记接口', value: items.length }),
+        h(StatCard, { label: '路径模块', value: modules.length }),
+        h(StatCard, { label: '请求方法', value: methods.length }),
+        h(StatCard, { label: '数据来源', value: sources.length }),
       ),
       h(
         'div',

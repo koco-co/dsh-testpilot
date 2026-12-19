@@ -142,10 +142,10 @@ export function createModulesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '功能模块数', value: items.length, hint: '全部功能模块' }),
-        h(StatCard, { label: '已确认', value: confirmedCount, hint: '已确认状态' }),
-        h(StatCard, { label: '业务规则数', value: ruleTotal, hint: '模块下规则汇总' }),
-        h(StatCard, { label: '测试用例数', value: caseTotal, hint: '模块下用例汇总' }),
+        h(StatCard, { label: '功能模块数', value: items.length }),
+        h(StatCard, { label: '已确认', value: confirmedCount }),
+        h(StatCard, { label: '业务规则数', value: ruleTotal }),
+        h(StatCard, { label: '测试用例数', value: caseTotal }),
       ),
       h(
         'div',
@@ -346,9 +346,9 @@ export function createModulesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '规则数', value: items.length, hint: '全部业务规则' }),
-        h(StatCard, { label: '已确认', value: confirmedCount, hint: '已确认状态' }),
-        h(StatCard, { label: '覆盖模块数', value: coveredModules, hint: '已关联功能模块' }),
+        h(StatCard, { label: '规则数', value: items.length }),
+        h(StatCard, { label: '已确认', value: confirmedCount }),
+        h(StatCard, { label: '覆盖模块数', value: coveredModules }),
       ),
       h(
         'div',
@@ -707,10 +707,10 @@ export function createModulesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '用例总数', value: items.length, hint: '全部测试用例' }),
-        h(StatCard, { label: '所属模块数', value: ownerCount, hint: '已关联功能模块' }),
-        h(StatCard, { label: '有效就绪', value: readyCount, hint: '已确认状态' }),
-        h(StatCard, { label: '待完善', value: pendingCount, hint: '草稿或待确认' }),
+        h(StatCard, { label: '用例总数', value: items.length }),
+        h(StatCard, { label: '所属模块数', value: ownerCount }),
+        h(StatCard, { label: '有效就绪', value: readyCount }),
+        h(StatCard, { label: '待完善', value: pendingCount }),
       ),
       h(
         'div',

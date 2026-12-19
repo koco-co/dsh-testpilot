@@ -354,7 +354,6 @@ export function createSettingsSection(kit: ClientKit) {
         ),
         props.flash ? h('span', { className: 'tp-success', style: { padding: '2px 8px', fontSize: 12 } }, props.flash) : null,
       ),
-      h('p', { className: 'tp-hint', style: { margin: 0 } }, '管理顶部模块与左侧子菜单的显示开关。开启或关闭父模块会批量同步其下全部子菜单；单独调整子菜单不影响父模块状态。'),
       h(WorkspaceRegistrySection),
       h('input', {
         className: 'tp-input',

@@ -183,9 +183,9 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '可用设备', value: available, hint: '状态为在线的已登记设备' }),
-        h(StatCard, { label: '占用中', value: occupied, hint: '正在被任务占用' }),
-        h(StatCard, { label: '待授权', value: pending, hint: 'adb 检测到但未授权调试' }),
+        h(StatCard, { label: '可用设备', value: available }),
+        h(StatCard, { label: '占用中', value: occupied }),
+        h(StatCard, { label: '待授权', value: pending }),
       ),
       detect
         ? h(
@@ -466,7 +466,6 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-row', style: { justifyContent: 'space-between' } },
-        h('p', { className: 'tp-hint' }, '支持登记与编辑移动端脚本资产；真机自动执行目前处于实验阶段。'),
         h(
           'div',
           { className: 'tp-table-actions' },
@@ -789,8 +788,8 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '公共流程', value: String(items.length), hint: '可复用的步骤片段' }),
-        h(StatCard, { label: '内容字符', value: String(totalChars), hint: '全部流程的步骤说明字符数' }),
+        h(StatCard, { label: '公共流程', value: String(items.length) }),
+        h(StatCard, { label: '内容字符', value: String(totalChars) }),
       ),
       h(
         'div',
@@ -1036,14 +1035,14 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '串行套件', value: String(items.length), hint: 'APP 脚本编排批次' }),
-        h(StatCard, { label: '脚本引用', value: String(items.reduce((sum, item) => sum + item.appScriptIds.length, 0)), hint: '套件内脚本引用总数' }),
-        h(StatCard, { label: '已纳入脚本', value: String(referenced.size), hint: '至少被一个套件引用的脚本数' }),
+        h(StatCard, { label: '串行套件', value: String(items.length) }),
+        h(StatCard, { label: '脚本引用', value: String(items.reduce((sum, item) => sum + item.appScriptIds.length, 0)) }),
+        h(StatCard, { label: '已纳入脚本', value: String(referenced.size) }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '套件'), h('span', { className: 'tp-hint' }, `${items.length} 个套件 · 自动执行需接入 Appium`)),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '套件'), h('span', { className: 'tp-hint' }, `${items.length} 个套件`)),
         suites.loading
           ? h(Empty, { text: '加载中…' })
           : items.length === 0

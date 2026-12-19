@@ -451,11 +451,11 @@ export function createPerfRecordsOverviewSection(
       h(
         'div',
         { className: 'tp-kpis tp-kpis-5' },
-        h(StatCard, { label: '压测环境', value: envs.data?.items.length ?? 0, hint: '复用接口测试环境' }),
-        h(StatCard, { label: '压测数据集', value: datasets.data?.items.length ?? 0, hint: '数据驱动压测的数据行集合' }),
-        h(StatCard, { label: '压测场景', value: scenarios.data?.items.length ?? 0, hint: '内置 HTTP 引擎场景' }),
-        h(StatCard, { label: '压测计划', value: plans.data?.items.length ?? 0, hint: '按 cron 定时执行场景' }),
-        h(StatCard, { label: '服务器数据采集', value: collectors.data?.items.length ?? 0, hint: 'Prometheus 兼容 HTTP 数据源' }),
+        h(StatCard, { label: '压测环境', value: envs.data?.items.length ?? 0 }),
+        h(StatCard, { label: '压测数据集', value: datasets.data?.items.length ?? 0 }),
+        h(StatCard, { label: '压测场景', value: scenarios.data?.items.length ?? 0 }),
+        h(StatCard, { label: '压测计划', value: plans.data?.items.length ?? 0 }),
+        h(StatCard, { label: '服务器数据采集', value: collectors.data?.items.length ?? 0 }),
       ),
       h(
         'div',
@@ -490,7 +490,7 @@ export function createPerfRecordsOverviewSection(
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近执行'), h('span', { className: 'tp-hint' }, '执行对象 / 引擎 / 状态 / 请求数 / P95 / 开始时间')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近执行')),
         perfRuns.length === 0
           ? h(Empty, { text: '还没有压测执行。到「压测场景」新建场景并运行。' })
           : h(

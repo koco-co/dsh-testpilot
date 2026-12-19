@@ -178,8 +178,8 @@ export function createOverviewSection(kit: ClientKit) {
       if (item.status !== 'open' || !item.moduleId) continue
       clarificationByModule.set(item.moduleId, (clarificationByModule.get(item.moduleId) ?? 0) + 1)
     }
-    const card = (label: string, value: number | undefined, hint: string): JSX.Element =>
-      h('div', { className: 'tp-card' }, h('h3', null, label), h('div', { className: 'tp-num' }, value === undefined ? '—' : value), h('div', { className: 'tp-hint' }, hint))
+    const card = (label: string, value: number | undefined): JSX.Element =>
+      h('div', { className: 'tp-card' }, h('h3', null, label), h('div', { className: 'tp-num' }, value === undefined ? '—' : value))
     const refreshAll = (): void => {
       overview.reload()
       docs.reload()
@@ -375,10 +375,10 @@ export function createOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        card('来源文档', counts?.docs, '项目文档中的 PRD / 接口说明'),
-        card('功能模块', counts?.functionModules, '按业务域拆分的功能模块'),
-        card('业务规则', counts?.businessRules, '按模块维护的核心业务规则'),
-        card('测试点', counts?.testpoints, '从需求与规则拆出的验证点'),
+        card('来源文档', counts?.docs),
+        card('功能模块', counts?.functionModules),
+        card('业务规则', counts?.businessRules),
+        card('测试点', counts?.testpoints),
       ),
       h(
         'div',
@@ -530,7 +530,7 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '近 7 天运行趋势'), h('span', { className: 'tp-hint' }, '按天统计通过 / 失败')),
+          h('div', { className: 'tp-panel-head' }, h('h3', null, '近 7 天运行趋势')),
           (() => {
             const trend = overview.data?.runsTrend ?? []
             const totals = trend.reduce((sum: number, day: any) => sum + day.passed + day.failed, 0)
@@ -542,7 +542,7 @@ export function createOverviewSection(kit: ClientKit) {
           ? h(
               'div',
               { className: 'tp-panel' },
-              h('div', { className: 'tp-panel-head' }, h('h3', null, '缺陷严重级分布'), h('span', { className: 'tp-hint' }, '未关闭与已关闭合计')),
+              h('div', { className: 'tp-panel-head' }, h('h3', null, '缺陷严重级分布')),
               (() => {
                 const severity = overview.data?.defectSeverity ?? {}
                 const rows = [

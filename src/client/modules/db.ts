@@ -161,9 +161,9 @@ export function createDbModule(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '模板总数', value: counts.total, hint: '公共 SQL 模板' }),
-        h(StatCard, { label: '已绑定连接', value: counts.withConnection, hint: '可直接一键运行' }),
-        h(StatCard, { label: '含绑定参数', value: counts.withParams, hint: 'SQL 内含 {{变量}}' }),
+        h(StatCard, { label: '模板总数', value: counts.total }),
+        h(StatCard, { label: '已绑定连接', value: counts.withConnection }),
+        h(StatCard, { label: '含绑定参数', value: counts.withParams }),
         h(StatCard, {
           label: '最近更新',
           value: latest ? formatDate(latest) : '—',

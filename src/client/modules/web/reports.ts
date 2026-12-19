@@ -289,8 +289,8 @@ export function createWebReportsSection(
         'div',
         { className: 'tp-grid' },
         h(StatCard, { label: '通过率', value: passRate, hint: `通过 ${passed} / ${settled.length} 次已判定` }),
-        h(StatCard, { label: '运行总数', value: runs.length, hint: '最近 100 条运行中的 Web 记录' }),
-        h(StatCard, { label: '失败与错误', value: failed, hint: '打开详情查看步骤与证据' }),
+        h(StatCard, { label: '运行总数', value: runs.length }),
+        h(StatCard, { label: '失败与错误', value: failed }),
         h(StatCard, {
           label: '最近执行',
           value: lastRun ? runStatusLabel(lastRun.status) : '—',
@@ -465,10 +465,10 @@ export function createWebReportsSection(
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: 'Web 脚本', value: scriptItems.length, hint: '已登记的 Playwright 脚本（可执行回放）' }),
+        h(StatCard, { label: 'Web 脚本', value: scriptItems.length }),
         h(StatCard, { label: '回放执行', value: settled.length, hint: '最近 ' + rangeDays + ' 天已判定运行' }),
         h(StatCard, { label: '回放通过率', value: passRate, hint: settled.length > 0 ? passed + ' 次通过 / ' + settled.length + ' 次已判定' : '暂无执行记录' }),
-        h(StatCard, { label: '探索测试点', value: '—', hint: '视觉探索测试（实验性）' }),
+        h(StatCard, { label: '探索测试点', value: '—' }),
       ),
       h(
         'div',
@@ -493,7 +493,7 @@ export function createWebReportsSection(
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近测试活动'), h('span', { className: 'tp-hint' }, pickedEnv ? '环境：' + pickedEnv.name : '全部环境 · 执行方式为脚本回放')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近测试活动'), pickedEnv ? h('span', { className: 'tp-hint' }, '环境：' + pickedEnv.name) : null),
         recent.length === 0
           ? h(Empty, { text: '还没有 Web 执行记录。', hint: '新建 Playwright 脚本并执行后，这里会出现回放记录与证据。', action: h(Button, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
           : h(
@@ -581,7 +581,7 @@ export function createWebReportsSection(
         ],
       }),
       h('div', { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('strong', null, '按脚本覆盖'), h('span', { className: 'tp-hint' }, '取每个用例最近一次回放的步骤结果；Web 执行器暂未回传断言明细，断言失败会体现为步骤失败')),
+        h('div', { className: 'tp-panel-head' }, h('strong', null, '按脚本覆盖')),
         rows.length === 0
           ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-hint' }, '还没有 Web 自动化用例，新增并执行后这里会按脚本展示步骤与断言覆盖。'))
           : h(
@@ -609,7 +609,7 @@ export function createWebReportsSection(
             ),
       ),
       h('div', { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('strong', null, '未覆盖用例'), h('span', { className: 'tp-hint' }, '口径：脚本覆盖率 = 至少执行过一次的 Web 用例占比；步骤与断言覆盖按最近一次回放结果统计，页面元素级覆盖率后续版本评估')),
+        h('div', { className: 'tp-panel-head' }, h('strong', null, '未覆盖用例')),
         uncovered.length === 0
           ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '已全部覆盖'), h('span', { className: 'tp-hint' }, '所有 Web 用例都至少执行过一次；新增脚本后这里会自动列出未覆盖项。'))
           : h('ul', { className: 'tp-gap-list' }, uncovered.map((script) => h('li', { key: script.id }, `${script.id} · ${script.name}（最近更新 ${nowText(script.updatedAt)}）`))),

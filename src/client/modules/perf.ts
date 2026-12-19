@@ -107,7 +107,7 @@ export function createPerfModule(kit: ClientKit) {
         'div',
         { className: 'tp-grid tp-kpis-5' },
         h(StatCard, { label: '请求数', value: total.toLocaleString(), hint: '成功 ' + success + ' / 失败 ' + failed }),
-        h(StatCard, { label: 'TPS', value: tps.toFixed(1), hint: '每秒成功请求数' }),
+        h(StatCard, { label: 'TPS', value: tps.toFixed(1) }),
         h(StatCard, { label: 'P95 延迟', value: formatLatency(p95), hint: '平均 ' + formatLatency(avgMs) }),
         h(StatCard, { label: 'P99 延迟', value: formatLatency(p99), hint: '最大 ' + formatLatency(maxMs) }),
         h(StatCard, { label: '错误率', value: (errorRate * 100).toFixed(2) + '%', hint: '失败 ' + failed + ' 个请求' }),
@@ -131,7 +131,7 @@ export function createPerfModule(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '分位延迟'), h('span', { className: 'tp-hint' }, '相对最大值比例')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '分位延迟')),
         h('div', { className: 'tp-sev-list', style: { padding: '4px 2px' } }, latencyRows.map((row) => h('div', { key: row.key, className: 'tp-sev-row' },
           h('span', { className: 'tp-sev-name' }, row.label),
           h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: Math.max(2, Math.round((row.value / latencyMax) * 100)) + '%', background: row.color } })),
@@ -142,7 +142,7 @@ export function createPerfModule(kit: ClientKit) {
         ? h(
             'div',
             { className: 'tp-panel' },
-            h('div', { className: 'tp-panel-head' }, h('h3', null, '吞吐与并发'), h('span', { className: 'tp-hint' }, '按秒统计请求数，绿色成功 / 红色失败')),
+            h('div', { className: 'tp-panel-head' }, h('h3', null, '吞吐与并发')),
             h(
               'div',
               { className: 'tp-bars' },
@@ -180,27 +180,23 @@ export function createPerfModule(kit: ClientKit) {
               h(StatCard, {
                 label: 'CPU 负载率',
                 value: result.monitorSnapshot.cpuLoadPct != null ? `${result.monitorSnapshot.cpuLoadPct}%` : '—',
-                hint: result.monitorSnapshot.cpuCores ? `${result.monitorSnapshot.cpuCores} 核 · 1m 负载 ${result.monitorSnapshot.loadAvg1m ?? '—'}` : '宿主机估算负载',
+                hint: result.monitorSnapshot.cpuCores ? `${result.monitorSnapshot.cpuCores} 核 · 1m 负载 ${result.monitorSnapshot.loadAvg1m ?? '—'}` : undefined,
               }),
               h(StatCard, {
                 label: '内存占用',
                 value: result.monitorSnapshot.memUsedPct != null ? `${result.monitorSnapshot.memUsedPct}%` : '—',
-                hint: '系统内存使用率',
               }),
               h(StatCard, {
                 label: '进程 RSS',
                 value: result.monitorSnapshot.rssMb != null ? `${result.monitorSnapshot.rssMb} MB` : '—',
-                hint: '压测执行进程常驻内存',
               }),
               h(StatCard, {
                 label: 'JS 堆内存',
                 value: result.monitorSnapshot.heapUsedMb != null ? `${result.monitorSnapshot.heapUsedMb} MB` : '—',
-                hint: 'Node 运行时堆占用',
               }),
               h(StatCard, {
                 label: '扩展面板',
                 value: result.monitorSnapshot.panels?.length ?? 0,
-                hint: 'Prometheus 采集面板数',
               }),
             ),
             result.monitorSnapshot.degradeReason

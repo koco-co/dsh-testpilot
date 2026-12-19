@@ -830,9 +830,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '测试环境', value: String(envItems.length), hint: '来自接口自动化的环境配置' }),
-        h(StatCard, { label: '已登记设备', value: String(deviceItems.length), hint: 'APP 设备清单' }),
-        h(StatCard, { label: '在线设备', value: String(onlineDevices), hint: '状态为在线的设备' }),
+        h(StatCard, { label: '测试环境', value: String(envItems.length) }),
+        h(StatCard, { label: '已登记设备', value: String(deviceItems.length) }),
+        h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
         h(StatCard, { label: '运行环境能力', value: capabilityLabel, hint: capabilityHint }),
       ),
       h(

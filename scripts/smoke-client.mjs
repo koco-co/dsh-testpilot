@@ -284,7 +284,6 @@ for (const expected of [
   '迭代需求梳理',
   'create_clarifications',
   'tp-workbench-settings',
-  '单独调整子菜单不影响父模块状态',
   '/tp/api/settings',
   '/tp/api/function-modules',
   '/tp/api/business-rules',

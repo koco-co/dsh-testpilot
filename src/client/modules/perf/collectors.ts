@@ -311,8 +311,8 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '采集器', value: collectors.length, hint: 'Prometheus 兼容 HTTP 数据源' }),
-        h(StatCard, { label: '已保存面板', value: panelCount, hint: '可直接复用的 PromQL 面板' }),
+        h(StatCard, { label: '采集器', value: collectors.length }),
+        h(StatCard, { label: '已保存面板', value: panelCount }),
         h(StatCard, { label: '当前数据源', value: selected ? selected.name : '—', hint: selected ? selected.baseUrl : '还没有选择采集器' }),
       ),
       collectors.length === 0
@@ -390,11 +390,11 @@ export function createPerfCollectorsSection(kit: ClientKit) {
             result
               ? h('div', { className: 'tp-stack', style: { padding: '0 16px 12px' } },
                   h('div', { className: 'tp-grid' },
-                    h(StatCard, { label: '采样点', value: result.stats.count, hint: '查询窗口内全部序列' }),
-                    h(StatCard, { label: '最小', value: result.stats.min.toFixed(2), hint: '所有序列最小值' }),
-                    h(StatCard, { label: '平均', value: result.stats.avg.toFixed(2), hint: '所有序列平均值' }),
-                    h(StatCard, { label: '最大', value: result.stats.max.toFixed(2), hint: '所有序列最大值' }),
-                    h(StatCard, { label: '最新', value: result.stats.last.toFixed(2), hint: '最后一个采样点' }),
+                    h(StatCard, { label: '采样点', value: result.stats.count }),
+                    h(StatCard, { label: '最小', value: result.stats.min.toFixed(2) }),
+                    h(StatCard, { label: '平均', value: result.stats.avg.toFixed(2) }),
+                    h(StatCard, { label: '最大', value: result.stats.max.toFixed(2) }),
+                    h(StatCard, { label: '最新', value: result.stats.last.toFixed(2) }),
                   ),
                   h(PerfLineChart, { series: result.series }),
                 )

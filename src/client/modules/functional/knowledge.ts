@@ -91,11 +91,11 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '需求文档', value: counts?.docs ?? docItems.length, hint: 'PRD / OpenAPI / 截图说明等来源' }),
-        h(StatCard, { label: '功能模块', value: counts?.functionModules ?? moduleItems.length, hint: '需求拆出的功能模块' }),
-        h(StatCard, { label: '业务规则', value: counts?.businessRules ?? '—', hint: '按模块维护的业务规则' }),
-        h(StatCard, { label: '测试点', value: counts?.testpoints ?? '—', hint: '从需求拆出的验证点' }),
-        h(StatCard, { label: '经验沉淀', value: experienceItems.length, hint: '可复用的测试经验（EXP-）' }),
+        h(StatCard, { label: '需求文档', value: counts?.docs ?? docItems.length }),
+        h(StatCard, { label: '功能模块', value: counts?.functionModules ?? moduleItems.length }),
+        h(StatCard, { label: '业务规则', value: counts?.businessRules ?? '—' }),
+        h(StatCard, { label: '测试点', value: counts?.testpoints ?? '—' }),
+        h(StatCard, { label: '经验沉淀', value: experienceItems.length }),
       ),
       h('div', { className: 'tp-analysis-muted' }, '知识库汇总文档、功能模块、业务规则、测试点与经验沉淀；正文编辑在「项目文档」，模块与规则分别在「功能需求」「业务规则」维护。'),
       h(QuickLinks, {
@@ -110,7 +110,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '模块知识卡片（' + moduleItems.length + '）'), h('span', { className: 'tp-hint' }, '按功能模块汇总规则与用例数量')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '模块知识卡片（' + moduleItems.length + '）')),
         moduleItems.length === 0
           ? h(Empty, { text: '还没有功能模块：先到「功能需求」新建模块，或由 AI 从需求文档生成草稿。' })
           : h(
@@ -130,7 +130,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '需求文档（' + docItems.length + '）'), h('span', { className: 'tp-hint' }, '上传与正文编辑在「项目文档」页')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '需求文档（' + docItems.length + '）')),
         docItems.length === 0
           ? h(Empty, { text: '还没有需求文档：到「项目文档」粘贴 PRD 文本或上传文件。' })
           : h(
@@ -157,7 +157,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '经验沉淀（' + experienceItems.length + '）'), h('span', { className: 'tp-hint' }, '新增与删除在「经验沉淀」页')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '经验沉淀（' + experienceItems.length + '）')),
         experienceItems.length === 0
           ? h(Empty, { text: '还没有经验沉淀：把踩过的坑与可复用的测试做法记一条。' })
           : h(
@@ -244,10 +244,10 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '功能模块', value: moduleItems.length, hint: '当前项目的功能模块' }),
-        h(StatCard, { label: '测试点', value: testpoints.data?.items.length ?? '—', hint: '已梳理的验证点' }),
-        h(StatCard, { label: '业务规则', value: rules.data?.items.length ?? '—', hint: '模块业务规则' }),
-        h(StatCard, { label: '待澄清', value: (clarifications.data?.items ?? []).filter((item) => item.status === 'open').length, hint: '未处理的澄清事项' }),
+        h(StatCard, { label: '功能模块', value: moduleItems.length }),
+        h(StatCard, { label: '测试点', value: testpoints.data?.items.length ?? '—' }),
+        h(StatCard, { label: '业务规则', value: rules.data?.items.length ?? '—' }),
+        h(StatCard, { label: '待澄清', value: (clarifications.data?.items ?? []).filter((item) => item.status === 'open').length }),
       ),
       h(
         'div',
@@ -631,7 +631,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '可能受影响的模块（' + affected.length + '）'), h('span', { className: 'tp-hint' }, '按分析文本命中的模块名称/编号派生，仅作回归范围参考')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '可能受影响的模块（' + affected.length + '）')),
         analysis === null
           ? h(Empty, { text: '完成一次变更分析后，这里会列出分析文本中命中名称或编号的功能模块。' })
           : affected.length === 0
@@ -816,10 +816,10 @@ export function createKnowledgeSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '回归条目', value: entries.length, hint: '按下列派生规则汇总' }),
-        isDefectModuleVisible() ? h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length, hint: '缺陷管理中的 open / 处理中 / 已修复' }) : null,
-        h(StatCard, { label: '失败运行', value: runItems.filter((item) => (item.status === 'failed' || item.status === 'error') && Date.parse(item.startedAt) >= cutoff).length, hint: '最近 14 天内的失败或异常运行' }),
-        h(StatCard, { label: '未覆盖测试点', value: entries.filter((item) => item.kind === '测试点').length, hint: '已确认但所在模块没有用例' }),
+        h(StatCard, { label: '回归条目', value: entries.length }),
+        isDefectModuleVisible() ? h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length }) : null,
+        h(StatCard, { label: '失败运行', value: runItems.filter((item) => (item.status === 'failed' || item.status === 'error') && Date.parse(item.startedAt) >= cutoff).length }),
+        h(StatCard, { label: '未覆盖测试点', value: entries.filter((item) => item.kind === '测试点').length }),
       ),
       h(
         'div',

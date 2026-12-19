@@ -57,7 +57,7 @@ export function createChartComponents(deps: {
     return h(
       'div',
       { className: 'tp-panel' },
-      h('div', { className: 'tp-panel-head' }, h('h3', null, props.title), h('span', { className: 'tp-hint' }, '按开始日期统计')),
+      h('div', { className: 'tp-panel-head' }, h('h3', null, props.title)),
       loading
         ? h(Skeleton, { rows: 4, label: '加载中…' })
         : trendTotal === 0
@@ -113,7 +113,7 @@ export function createChartComponents(deps: {
     return h(
       'div',
       { className: 'tp-panel' },
-      h('div', { className: 'tp-panel-head' }, h('h3', null, props.title), h('span', { className: 'tp-hint' }, '通过率 = 通过 ÷ (通过+失败)')),
+      h('div', { className: 'tp-panel-head' }, h('h3', null, props.title)),
       props.loading
         ? h(Skeleton, { rows: 3, label: '加载中…' })
         : total === 0

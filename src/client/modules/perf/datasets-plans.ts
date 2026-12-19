@@ -132,9 +132,9 @@ export function createPerfDatasetsPlansSection(
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '数据集', value: items.length, hint: '可在压测场景中绑定' }),
-        h(StatCard, { label: '总数据行', value: totalRows, hint: '所有数据集的行数合计' }),
-        h(StatCard, { label: '被引用', value: referenced, hint: '已被压测场景绑定的数据集' }),
+        h(StatCard, { label: '数据集', value: items.length }),
+        h(StatCard, { label: '总数据行', value: totalRows }),
+        h(StatCard, { label: '被引用', value: referenced }),
       ),
       h(
         'div',
@@ -357,10 +357,10 @@ export function createPerfDatasetsPlansSection(
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '压测计划', value: items.length, hint: '定时执行的压测任务' }),
-        h(StatCard, { label: '已启用', value: enabledCount, hint: '按 cron 自动执行' }),
-        h(StatCard, { label: '下次执行', value: nextRun ? nowText(nextRun) : '—', hint: '最近的定时触发时间' }),
-        h(StatCard, { label: '最近执行', value: lastRun ? nowText(lastRun) : '—', hint: '计划最近一次触发时间' }),
+        h(StatCard, { label: '压测计划', value: items.length }),
+        h(StatCard, { label: '已启用', value: enabledCount }),
+        h(StatCard, { label: '下次执行', value: nextRun ? nowText(nextRun) : '—' }),
+        h(StatCard, { label: '最近执行', value: lastRun ? nowText(lastRun) : '—' }),
       ),
       h(
         'div',

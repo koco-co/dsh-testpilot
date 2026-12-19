@@ -820,9 +820,9 @@ export function createScenarioModule(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '节点流数量', value: items.length, hint: '已编排的接口节点流' }),
-        h(StatCard, { label: '已确认', value: confirmed, hint: '草稿确认后生效' }),
-        h(StatCard, { label: '近 7 天执行次数', value: weekRuns.length, hint: '按开始时间统计' }),
+        h(StatCard, { label: '节点流数量', value: items.length }),
+        h(StatCard, { label: '已确认', value: confirmed }),
+        h(StatCard, { label: '近 7 天执行次数', value: weekRuns.length }),
       ),
       liveRuns.length > 0
         ? h(

@@ -233,7 +233,7 @@ export function createRunsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '接口调试'), h('span', { className: 'tp-hint' }, '仅允许回环地址；断言与变量提取取自接口定义')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '接口调试')),
         h(
           'form',
           { className: 'tp-form', onSubmit: execute },

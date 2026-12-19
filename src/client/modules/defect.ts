@@ -480,16 +480,16 @@ export function createDefectModule(kit: DefectModuleKit) {
       h(
         'div',
         { className: 'tp-kpis tp-kpis-5' },
-        h(StatCard, { label: '缺陷总数', value: counts.total, hint: statusFilter || assigneeFilter.trim() ? '当前筛选结果' : '全部缺陷记录' }),
-        h(StatCard, { label: '待处理', value: byStatus('open'), hint: '等待分派或开始处理' }),
-        h(StatCard, { label: '处理中', value: byStatus('in_progress'), hint: '正在排查或修复' }),
-        h(StatCard, { label: '已解决', value: byStatus('resolved'), hint: '等待复验关闭' }),
-        h(StatCard, { label: '已关闭', value: byStatus('closed'), hint: '验证通过后关闭' }),
+        h(StatCard, { label: '缺陷总数', value: counts.total }),
+        h(StatCard, { label: '待处理', value: byStatus('open') }),
+        h(StatCard, { label: '处理中', value: byStatus('in_progress') }),
+        h(StatCard, { label: '已解决', value: byStatus('resolved') }),
+        h(StatCard, { label: '已关闭', value: byStatus('closed') }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '严重级分布'), h('span', { className: 'tp-hint' }, '按当前列表（最多 100 条）统计')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '严重级分布')),
         (() => {
           const order: Array<{ value: string; label: string }> = [
             { value: 'blocker', label: '阻断' },

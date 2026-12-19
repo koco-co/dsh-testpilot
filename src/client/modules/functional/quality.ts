@@ -121,9 +121,9 @@ export function createQualitySection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '待澄清事项', value: counts.total, hint: '全部记录' }),
-        h(StatCard, { label: '待澄清', value: counts.open, hint: '尚未解决' }),
-        h(StatCard, { label: '已澄清', value: counts.total - counts.open, hint: '已解决' }),
+        h(StatCard, { label: '待澄清事项', value: counts.total }),
+        h(StatCard, { label: '待澄清', value: counts.open }),
+        h(StatCard, { label: '已澄清', value: counts.total - counts.open }),
       ),
       h(
         'div',
@@ -227,15 +227,15 @@ export function createQualitySection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: '业务规则', value: ruleItems.length, hint: '已登记规则总数' }),
-        h(StatCard, { label: '测试点', value: tpItems.length, hint: '功能测试点' }),
-        h(StatCard, { label: '测试用例', value: caseItems.length, hint: '含草稿与已就绪' }),
-        h(StatCard, { label: '草稿用例', value: pendingCases.length, hint: '待评审' }),
+        h(StatCard, { label: '业务规则', value: ruleItems.length }),
+        h(StatCard, { label: '测试点', value: tpItems.length }),
+        h(StatCard, { label: '测试用例', value: caseItems.length }),
+        h(StatCard, { label: '草稿用例', value: pendingCases.length }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖'), h('span', { className: 'tp-hint' }, '按功能模块聚合规则与用例')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖')),
         moduleItems.length === 0
           ? h(Empty, { text: '还没有功能模块。' })
           : h(
@@ -265,7 +265,7 @@ export function createQualitySection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`), h('span', { className: 'tp-hint' }, '尚无对应用例的业务规则（按模块聚合判断）')),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`)),
         rulesWithoutCase.length === 0
           ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'), h('span', { className: 'tp-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
           : h(
@@ -306,10 +306,10 @@ export function createQualitySection(kit: ClientKit) {
         ? h(
             'div',
             { className: 'tp-grid' },
-            h(StatCard, { label: '文档覆盖', value: `${summary.docsWithTestPoints}/${summary.docs}`, hint: '已有测试点的需求文档' }),
-            h(StatCard, { label: '规则覆盖', value: `${summary.coveredRules}/${summary.rules}`, hint: '已有测试点的业务规则' }),
-            h(StatCard, { label: '测试点覆盖', value: `${summary.coveredTestPoints}/${summary.testPoints}`, hint: '已有测试用例的测试点' }),
-            h(StatCard, { label: '用例总数', value: summary.cases, hint: '含草稿与已就绪' }),
+            h(StatCard, { label: '文档覆盖', value: `${summary.docsWithTestPoints}/${summary.docs}` }),
+            h(StatCard, { label: '规则覆盖', value: `${summary.coveredRules}/${summary.rules}` }),
+            h(StatCard, { label: '测试点覆盖', value: `${summary.coveredTestPoints}/${summary.testPoints}` }),
+            h(StatCard, { label: '用例总数', value: summary.cases }),
           )
         : null,
       h(QuickLinks, {
@@ -548,9 +548,9 @@ export function createQualitySection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-trace-summary' },
-        h(StatCard, { label: '功能模块', value: moduleList.length, hint: '参与追溯的功能模块' }),
-        h(StatCard, { label: '测试点关联用例', value: `${linkedTotal}/${totalPoints}`, hint: '已有测试用例的测试点' }),
-        h(StatCard, { label: '缺测试设计模块', value: modulesWithoutPoints, hint: '有规则或用例但没有测试点' }),
+        h(StatCard, { label: '功能模块', value: moduleList.length }),
+        h(StatCard, { label: '测试点关联用例', value: `${linkedTotal}/${totalPoints}` }),
+        h(StatCard, { label: '缺测试设计模块', value: modulesWithoutPoints }),
         h(StatCard, { label: '用例关联测试点', value: caseCoverage, hint: `${casesWithPoint}/${caseList.length} 条用例带测试点` }),
       ),
       h(
