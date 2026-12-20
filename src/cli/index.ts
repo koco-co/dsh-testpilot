@@ -655,24 +655,31 @@ async function main(): Promise<void> {
   if (cmd === 'cases') {
     const sub = args[1]
     if (sub === 'generate') {
-      const extra = flags.data || flags.file || flags.stdin === 'true' ? readJsonInput(flags) : {}
+      const rawExtra = flags.data || flags.file || flags.stdin === 'true' ? readJsonInput(flags) : {}
+      const extra =
+        rawExtra && typeof rawExtra === 'object' && !Array.isArray(rawExtra)
+          ? { ...(rawExtra as Record<string, unknown>), ...(flags.env ? { environmentId: flags.env } : {}) }
+          : {}
+      const hasEnv = typeof extra.environmentId === 'string' && extra.environmentId.trim().length > 0
       if (flags.interface) {
+        const suffix = hasEnv ? 'generate-and-run' : 'generate-cases'
         printJson(
-          await request('POST', `/tp/api/interfaces/${encodeURIComponent(flags.interface)}/generate-cases`, extra),
+          await request('POST', `/tp/api/interfaces/${encodeURIComponent(flags.interface)}/${suffix}`, extra),
           flags,
         )
         return
       }
       if (flags.scenario) {
+        const suffix = hasEnv ? 'generate-and-run' : 'generate-cases'
         printJson(
-          await request('POST', `/tp/api/scenarios/${encodeURIComponent(flags.scenario)}/generate-cases`, extra),
+          await request('POST', `/tp/api/scenarios/${encodeURIComponent(flags.scenario)}/${suffix}`, extra),
           flags,
         )
         return
       }
       failJson({
         code: 'MISSING_TARGET',
-        error: '用法：tp cases generate (--interface <API-001> | --scenario <SCN-001>) [--data|--stdin]',
+        error: '用法：tp cases generate (--interface <API-001> | --scenario <SCN-001>) [--env <envId>] [--data|--stdin]',
       })
     }
     failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 cases 子命令：${sub ?? ''}`, hint: '支持：generate' })

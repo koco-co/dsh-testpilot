@@ -2199,9 +2199,49 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'POST' && path === '/tp/api/cases/batch') {
+    const rawBody = (await readJson(req)) as Record<string, unknown>
+    // #102 & #348：AI/CLI 批量写入用例时自动锁定团队已确认用例规范；显式传入未确认规范返回 422。
+    let defaultSpec: CaseSpec | null = null
+    const explicitTopSpecId = typeof rawBody?.caseSpecId === 'string' && rawBody.caseSpecId.trim() ? rawBody.caseSpecId.trim() : null
+    if (explicitTopSpecId) {
+      const found = await caseSpecs.get(explicitTopSpecId)
+      if (!found || found.status !== 'confirmed') {
+        throw new HttpError(422, `用例规范 ${explicitTopSpecId} 尚未确认，不能用于生成`, 'CASE_SPEC_UNCONFIRMED')
+      }
+      defaultSpec = found
+    } else if (isAiOrCliRequest(req)) {
+      const confirmedSpecs = (await collect(caseSpecs))
+        .filter((s) => s.status === 'confirmed')
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      defaultSpec = confirmedSpecs[0] ?? null
+    }
+    const rawItems = Array.isArray(rawBody?.items) ? rawBody.items : []
+    for (const rawItem of rawItems) {
+      if (rawItem && typeof rawItem === 'object' && typeof (rawItem as Record<string, unknown>).caseSpecId === 'string') {
+        const sid = String((rawItem as Record<string, unknown>).caseSpecId).trim()
+        if (sid) {
+          const found = await caseSpecs.get(sid)
+          if (!found || found.status !== 'confirmed') {
+            throw new HttpError(422, `用例规范 ${sid} 尚未确认，不能用于生成`, 'CASE_SPEC_UNCONFIRMED')
+          }
+        }
+      }
+    }
+    const specMap = new Map<string, CaseSpec>()
+    if (defaultSpec) specMap.set(defaultSpec.id, defaultSpec)
+    for (const rawItem of rawItems) {
+      if (rawItem && typeof rawItem === 'object' && typeof (rawItem as Record<string, unknown>).caseSpecId === 'string') {
+        const sid = String((rawItem as Record<string, unknown>).caseSpecId).trim()
+        if (sid && !specMap.has(sid)) {
+          const found = await caseSpecs.get(sid)
+          if (found) specMap.set(sid, found)
+        }
+      }
+    }
+    const creator = createdByOf(req)
     return runAtomicBatch({
       endpoint: 'cases',
-      rawBody: await readJson(req),
+      rawBody,
       schema: testCaseCreate,
       idKind: 'case',
       table: cases,
@@ -2211,26 +2251,35 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
           testPointId: data.testPointId ?? null,
           moduleId: data.moduleId ?? null,
         }),
-      buildRecord: (id, data, at): TestCase => ({
-        id,
-        projectId: activeProjectId,
-        testPointId: data.testPointId ?? null,
-        moduleId: data.moduleId ?? null,
-        interfaceId: data.interfaceId ?? null,
-        scenarioId: data.scenarioId ?? null,
-        caseSpecId: data.caseSpecId ?? null,
-        caseSpecVersion: data.caseSpecVersion ?? 0,
-        caseSpecCoveredFields: data.caseSpecCoveredFields ?? [],
-        title: data.title,
-        kind: data.kind ?? 'manual',
-        priority: data.priority ?? 'P2',
-        steps: data.steps ?? [],
-        status: 'draft',
-        review: 'pending',
-        createdAt: at,
-        updatedAt: at,
-        createdBy: 'human',
-      }),
+      buildRecord: (id, data, at): TestCase => {
+        const spec = (data.caseSpecId ? specMap.get(data.caseSpecId) : null) ?? defaultSpec
+        const covered =
+          data.caseSpecCoveredFields && data.caseSpecCoveredFields.length > 0
+            ? data.caseSpecCoveredFields
+            : spec
+              ? coveredCaseSpecFields(spec.fields)
+              : []
+        return {
+          id,
+          projectId: activeProjectId,
+          testPointId: data.testPointId ?? null,
+          moduleId: data.moduleId ?? null,
+          interfaceId: data.interfaceId ?? null,
+          scenarioId: data.scenarioId ?? null,
+          caseSpecId: data.caseSpecId ?? spec?.id ?? null,
+          caseSpecVersion: data.caseSpecVersion || spec?.version || 0,
+          caseSpecCoveredFields: covered,
+          title: data.title,
+          kind: data.kind ?? 'manual',
+          priority: data.priority ?? 'P2',
+          steps: data.steps ?? [],
+          status: 'draft',
+          review: 'pending',
+          createdAt: at,
+          updatedAt: at,
+          createdBy: creator,
+        }
+      },
     })
   }
 

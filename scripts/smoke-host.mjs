@@ -72,9 +72,11 @@ function tableOf(name) {
 let capturedDomainTables = null
 const domain = { table: (name) => tableOf(name), async close() {} }
 
-// Web 执行证据写到临时目录，冒烟结束后删除。
+// Web 执行证据与 CLI 发现缓存写到临时目录，冒烟结束后删除，不污染开发机真实 ~/.cache/dsh-testpilot。
 const artifactsDir = join(tmpdir(), `dsh-tp-smoke-${process.pid}`)
+const cliCacheDir = join(artifactsDir, 'cache')
 process.env.TP_ARTIFACTS_DIR = artifactsDir
+process.env.TESTPILOT_CACHE_DIR = cliCacheDir
 // #126：跨进程共享的编号序号文件同样隔离到临时目录，避免冒烟把开发机的共享序号推高。
 process.env.TP_COUNTER_FILE = join(artifactsDir, 'counters.json')
 
@@ -152,7 +154,7 @@ const ctx = {
   // 仅用于回归：会话 cwd 经 DSH 工作区登记反查为测试工作区 id（issue #27）。
   workspaceRegistry: {
     async resolveByPath(path) {
-      if (path === '/tmp/tp-smoke-ws-a') return { id: 'ws-a', title: '冒烟工作区 A' }
+      if (path === '/tmp/tp-smoke-ws-a' || path === '/private/tmp/tp-smoke-ws-a') return { id: 'ws-a', title: '冒烟工作区 A' }
       return undefined
     },
     async create(path, title) {
@@ -492,9 +494,59 @@ expect(noToken.status === 401, `无令牌应 401，实际 ${noToken.status}`)
 const health = await api('/tp/api/health')
 expect(health.status === 200 && health.body.storage.state === 'open', 'health 异常')
 expect(health.body.storage.tables.projects === 1, '默认项目未创建')
+expect(health.body.tools?.count === 0 && health.body.tools?.mode === 'cli-first', `CLI-first 应注册 0 个内置工具：${JSON.stringify(health.body.tools)}`)
+
+// #347/#348：校验 Host 已生成 0o600 runtime.json（绝不含 uiNonce）与跨工作区 bin/{tp,tp.cjs} shim
+const runtimeFile = join(cliCacheDir, 'runtime.json')
+const tpShimFile = join(cliCacheDir, 'bin', 'tp')
+const tpCjsShimFile = join(cliCacheDir, 'bin', 'tp.cjs')
+expect(existsSync(runtimeFile) && existsSync(tpShimFile) && existsSync(tpCjsShimFile), 'CLI 发现文件或跨工作区 shim 未生成')
+const runtimeJson = JSON.parse(readFileSync(runtimeFile, 'utf8'))
+expect(runtimeJson.baseUrl === base && runtimeJson.token === token && !('uiNonce' in runtimeJson), `runtime.json 内容异常：${JSON.stringify(runtimeJson)}`)
+if (process.platform !== 'win32') {
+  expect((statSync(runtimeFile).mode & 0o777) === 0o600, `runtime.json 权限应为 0600，实际 ${(statSync(runtimeFile).mode & 0o777).toString(8)}`)
+}
+const cliRun = (args, opts = {}) =>
+  new Promise((resolveRun, rejectRun) => {
+    const cleanEnv = { ...process.env, TESTPILOT_CACHE_DIR: cliCacheDir, ...(opts.env ?? {}) }
+    if (!opts.keepEnvBase) {
+      delete cleanEnv.TP_BASE_URL
+      delete cleanEnv.TP_TOKEN
+      delete cleanEnv.TP_WORKSPACE_ID
+      delete cleanEnv.TP_PROJECT_ID
+    }
+    const child = spawn(process.execPath, [tpCjsShimFile, ...args], {
+      cwd: opts.cwd ?? tmpdir(),
+      env: cleanEnv,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (d) => { stdout += d })
+    child.stderr.on('data', (d) => { stderr += d })
+    child.on('error', rejectRun)
+    child.on('close', (code) => resolveRun({ code, stdout, stderr }))
+    if (opts.stdin !== undefined) child.stdin.write(opts.stdin)
+    child.stdin.end()
+  })
+const cliJson = async (args, opts = {}) => {
+  const res = await cliRun(args, opts)
+  if (res.code !== 0) {
+    throw new Error(`CLI 失败 (${args.join(' ')}): code=${res.code} stderr=${res.stderr} stdout=${res.stdout}`)
+  }
+  return JSON.parse(res.stdout)
+}
+const doctorOut = await cliJson(['doctor'])
 expect(
-  Array.isArray(health.body.tools?.names) && health.body.tools.names.includes('create_clarifications') && health.body.tools.names.includes('list_clarifications'),
-  `#99 工具未注册：${JSON.stringify(health.body.tools?.names ?? []).slice(0, 200)}`,
+  doctorOut.ok === true && doctorOut.runtimeLoaded === true && doctorOut.baseUrl === base && doctorOut.actor === 'ai',
+  `跨目录零配置 tp doctor 失败：${JSON.stringify(doctorOut)}`,
+)
+const cliClarResources = await cliJson(['resources'])
+expect(
+  cliClarResources.ok === true && cliClarResources.resources?.clarifications === '/tp/api/clarifications',
+  `#99 CLI 应支持 clarifications 资源：${JSON.stringify(cliClarResources)}`,
 )
 
 // 更名迁移断言：旧包名路径改写、悬空上传引用剔除、凭据键前缀迁移且不残留旧键。
@@ -611,26 +663,27 @@ expect(specParseBad.status === 422, `空文件解析应 422，实际 ${specParse
 
 
 
-// #102 生成用例应用团队用例规范：工具自动锁定已确认版本并写入用例
-const specCases = await registeredTools.get('create_test_cases').execute(
-  { caseSpecId: 'CSPEC-001', cases: [{ title: '验证规范来源盖章', priority: 'P2', steps: ['打开登录页', '输入错误密码并提交'] }] },
-  undefined,
-)
+// #102 生成用例应用团队用例规范：CLI 批量写入自动锁定已确认版本并写入用例
+const specCases = await cliJson(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify({
+    caseSpecId: 'CSPEC-001',
+    items: [{ title: '验证规范来源盖章', priority: 'P2', steps: ['打开登录页', '输入错误密码并提交'] }],
+  }),
+})
 expect(
   specCases.items.length === 1 &&
     specCases.items[0].caseSpecId === 'CSPEC-001' &&
     specCases.items[0].caseSpecVersion === 1 &&
     JSON.stringify(specCases.items[0].caseSpecCoveredFields) === JSON.stringify(['title', 'expected', 'cleanup']),
-  `工具生成的用例未应用团队规范或覆盖字段错误：${JSON.stringify(specCases.items[0])}`,
+  `CLI 生成的用例未应用团队规范或覆盖字段错误：${JSON.stringify(specCases.items[0])}`,
 )
-let draftSpecRejected = false
-try {
-  await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-002', cases: [{ title: '验证未确认规范', steps: ['步骤'] }] }, undefined)
-} catch {
-  draftSpecRejected = true
-}
-expect(draftSpecRejected, '未确认规范不应可用于生成用例')
-const specCasesDefault = await registeredTools.get('create_test_cases').execute({ cases: [{ title: '验证默认规范兜底', steps: ['步骤'] }] }, undefined)
+const draftSpecRes = await cliRun(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify({ caseSpecId: 'CSPEC-002', items: [{ title: '验证未确认规范', steps: ['步骤'] }] }),
+})
+expect(draftSpecRes.code !== 0 && draftSpecRes.stderr.includes('CASE_SPEC_UNCONFIRMED'), `未确认规范不应可用于生成用例：${draftSpecRes.stderr}`)
+const specCasesDefault = await cliJson(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify([{ title: '验证默认规范兜底', steps: ['步骤'] }]),
+})
 expect(
   specCasesDefault.items[0].caseSpecId === 'CSPEC-001' &&
     specCasesDefault.items[0].caseSpecVersion === 1 &&
@@ -660,9 +713,9 @@ console.log(`- v1.8: 文档检索=${docSearchHit.body.items.length} AI对话=ok`
 const notFound = await api('/tp/api/docs/NOPE')
 expect(notFound.status === 404, '未知文档应 404')
 
-// TestPilot tools：工具注册 + 经 HTTP 调回 /tp/api 的闭环
-expect(registeredTools.size === 30, `应有 30 个 TestPilot 工具，实际 ${registeredTools.size}`)
-// preset-agent：只注入测试模式提示词；6 个测试技能改由 skill-filesystem 在 preset 作用域加载
+// CLI-first：确认内置工具彻底清零，并验证通过跨目录 CLI 通道完成读/写闭环与 L2 拦截
+expect(registeredTools.size === 0, `CLI-first 应注册 0 个 TestPilot 工具，实际 ${registeredTools.size}`)
+// preset-agent：只注入测试模式提示词；8 个测试技能由 skill-filesystem 在 preset 作用域加载
 const presetMod = await import('../dist/host/preset-agent.js')
 const promptSections = []
 presetMod.apply({
@@ -677,17 +730,18 @@ expect(
   ),
   'preset-agent 缺少工作区文件落地规范',
 )
-const listed = await registeredTools.get('list_documents').execute({ limit: 10 }, undefined)
-expect(Array.isArray(listed.items) && listed.items.length === 1, 'list_documents 应返回 1 篇文档')
-const read = await registeredTools.get('read_document').execute({ docId: doc.body.item.id }, undefined)
-expect(read.item.content.includes('登录需求'), `read_document 正文错误：${JSON.stringify(read)}`)
-const points = await registeredTools.get('create_test_points').execute(
-  { docId: doc.body.item.id, points: [{ title: '连续错误密码触发锁定', priority: 'P1' }] },
-  undefined,
-)
-expect(points.items.length === 1 && points.items[0].status === 'draft' && points.items[0].id === 'TP-002', 'create_test_points 应创建草稿 TP-002')
-const moved = await registeredTools.get('set_status').execute({ entity: 'testpoint', id: 'TP-002', status: 'confirmed' }, undefined)
-expect(moved.item.status === 'confirmed', 'set_status 未生效')
+const listed = await cliJson(['query', 'docs', '--limit', '10', '--fields', 'id,title,status'])
+expect(Array.isArray(listed.items) && listed.items.length === 1 && Object.keys(listed.items[0]).length <= 3, `CLI query docs 异常：${JSON.stringify(listed)}`)
+const read = await cliJson(['doc', 'read', doc.body.item.id])
+expect(read.item.content.includes('登录需求'), `CLI doc read 正文错误：${JSON.stringify(read)}`)
+const points = await cliJson(['draft', 'testpoints', '--stdin'], {
+  stdin: JSON.stringify({ items: [{ docId: doc.body.item.id, title: '连续错误密码触发锁定', priority: 'P1' }] }),
+})
+expect(points.items.length === 1 && points.items[0].status === 'draft' && points.items[0].id === 'TP-002', 'CLI draft testpoints 应创建草稿 TP-002')
+const cliConfirmBlocked = await cliRun(['status', 'testpoints', '--id', 'TP-002', '--to', 'confirmed'])
+expect(cliConfirmBlocked.code !== 0 && cliConfirmBlocked.stderr.includes('L2_FORBIDDEN'), `CLI 应拦截直接确认测试点：${cliConfirmBlocked.stderr}`)
+const moved = await api('/tp/api/testpoints/TP-002', { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+expect(moved.status === 200 && moved.body.item.status === 'confirmed', '人工确认 TP-002 未生效')
 // ---------- M2：OpenAPI 导入 / 环境 / 执行 / 运行记录 ----------
 
 const openapiYaml = `openapi: 3.0.0
@@ -763,15 +817,14 @@ expect(blocked.body.result.ok === false && blocked.body.result.error.includes('�
 const runsList = await api('/tp/api/runs')
 expect(runsList.status === 200 && runsList.body.items.length >= 3, `运行记录应 >=3：${runsList.status}`)
 
-const toolInterfaces = await registeredTools.get('list_interfaces').execute({ limit: 50 }, undefined)
-expect(toolInterfaces.items.length === 3, `list_interfaces 应返回 3 个：${toolInterfaces.items.length}`)
-const createdApis = await registeredTools.get('create_interfaces').execute(
-  { interfaces: [{ name: 'AI 登记接口', method: 'GET', path: '/tp/api/runs' }] },
-  undefined,
-)
-expect(createdApis.items.length === 1 && createdApis.items[0].id === 'API-004', 'create_interfaces 应创建 API-004')
-const runTool = await registeredTools.get('run_interface').execute({ interfaceId: 'API-001', environmentId: 'ENV-001' }, undefined)
-expect(runTool.ok === true && runTool.result.ok === true, 'run_interface 应执行成功')
+const toolInterfaces = await cliJson(['query', 'interfaces', '--limit', '50'])
+expect(toolInterfaces.items.length === 3, `CLI query interfaces 应返回 3 个：${toolInterfaces.items.length}`)
+const createdApiOne = await cliJson(['draft', 'interfaces', '--stdin'], {
+  stdin: JSON.stringify({ name: 'AI 登记接口', method: 'GET', path: '/tp/api/runs' }),
+})
+expect(createdApiOne.item?.id === 'API-004', `CLI draft interfaces 应创建 API-004：${JSON.stringify(createdApiOne)}`)
+const runTool = await cliJson(['api', 'run', 'API-001', '--env', 'ENV-001'])
+expect(runTool.ok === true && runTool.result.ok === true, 'CLI api run 应执行成功')
 
 const jsonpathApi = await api('/tp/api/interfaces', {
   method: 'POST',
@@ -1327,35 +1380,46 @@ expect(
 const summaryFallback = await api('/tp/api/reports/summary?format=docx')
 expect(summaryFallback.status === 200 && summaryFallback.body.format === 'md', '汇总报告非法 format 应回退 md')
 
-const toolGenerateScenario = await registeredTools.get('generate_cases_for_scenario').execute({ scenarioId: 'SCN-001', count: 1 }, undefined)
+const toolGenerateScenario = await cliJson(['cases', 'generate', '--scenario', 'SCN-001', '--data', JSON.stringify({ count: 1 })])
 expect(
   toolGenerateScenario.created.length === 1 && toolGenerateScenario.created[0].scenarioId === 'SCN-001',
-  `generate_cases_for_scenario 失败：${JSON.stringify(toolGenerateScenario)}`,
+  `CLI cases generate --scenario 失败：${JSON.stringify(toolGenerateScenario)}`,
 )
 
-const toolGenerateRun = await registeredTools
-  .get('generate_cases_for_interface')
-  .execute({ interfaceId: 'API-001', count: 1, environmentId: 'ENV-001' }, undefined)
+const toolGenerateRun = await cliJson([
+  'cases',
+  'generate',
+  '--interface',
+  'API-001',
+  '--data',
+  JSON.stringify({ count: 1, environmentId: 'ENV-001' }),
+])
 expect(
   toolGenerateRun.created.length === 1 && toolGenerateRun.run?.status === 'passed',
-  `工具生成并运行失败：${JSON.stringify(toolGenerateRun)}`,
+  `CLI 生成并运行失败：${JSON.stringify(toolGenerateRun)}`,
 )
 
-const toolGenerate = await registeredTools.get('generate_cases_for_interface').execute({ interfaceId: 'API-006', count: 1, focus: '冒烟：工具生成' }, undefined)
+const toolGenerate = await cliJson([
+  'cases',
+  'generate',
+  '--interface',
+  'API-006',
+  '--data',
+  JSON.stringify({ count: 1, focus: '冒烟：CLI生成' }),
+])
 expect(
   toolGenerate.created.length === 1 && toolGenerate.created[0].interfaceId === 'API-006' && toolGenerate.created[0].status === 'draft',
-  `generate_cases_for_interface 失败：${JSON.stringify(toolGenerate)}`,
+  `CLI cases generate --interface 失败：${JSON.stringify(toolGenerate)}`,
 )
 
-const toolDefect = await registeredTools.get('create_defect').execute({ title: '人工登记缺陷', severity: 'minor' }, undefined)
-expect(toolDefect.item.id === 'BUG-002' && toolDefect.item.runId === null, `create_defect 错误：${JSON.stringify(toolDefect)}`)
-const toolDefectList = await registeredTools.get('list_defects').execute({ limit: 10 }, undefined)
-expect(toolDefectList.items.length === 2, `list_defects 应返回 2 个：${JSON.stringify(toolDefectList)}`)
-const toolDefectMoved = await registeredTools.get('update_defect_status').execute(
-  { defectId: 'BUG-002', status: 'resolved' },
-  undefined,
-)
-expect(toolDefectMoved.item.status === 'resolved', 'update_defect_status 错误')
+const toolDefect = await cliJson(['draft', 'defects', '--stdin'], {
+  stdin: JSON.stringify({ title: '人工登记缺陷', severity: 'minor' }),
+})
+expect(toolDefect.item.id === 'BUG-002' && toolDefect.item.runId === null, `CLI draft defects 错误：${JSON.stringify(toolDefect)}`)
+const toolDefectList = await cliJson(['query', 'defects', '--limit', '10'])
+expect(toolDefectList.items.length === 2, `CLI query defects 应返回 2 个：${JSON.stringify(toolDefectList)}`)
+const toolDefectMoved = await cliJson(['defect', 'status', 'BUG-002', '--to', 'resolved'])
+expect(toolDefectMoved.item.status === 'resolved', 'CLI defect status 错误')
 
 /* ---------- M3：Web 自动化（fake runner 子进程） ---------- */
 const ws = await api('/tp/api/webscripts', {
@@ -2006,11 +2070,12 @@ expect(productParam && productParam.required === true && productParam.type === '
 expect(fidelityApi.responseFields.includes('id') && fidelityApi.responseFields.includes('amount'), '顶层数组响应字段未展开：' + JSON.stringify(fidelityApi.responseFields))
 expect(fidelityApi.docSource && fidelityApi.docSource.title === '保真度验证', '导入未写入来源文档：' + JSON.stringify(fidelityApi.docSource))
 expect(Array.isArray(fidelityApi.responseExamples) && fidelityApi.responseExamples.length === 1 && fidelityApi.responseExamples[0].includes('ord-1') && !fidelityApi.responseExamples[0].includes('should-be-masked'), '响应示例未收集或未脱敏：' + JSON.stringify(fidelityApi.responseExamples))
-const toolImport = await registeredTools.get('import_interfaces').execute(
-  { content: JSON.stringify({ openapi: '3.0.0', info: { title: 'tool', version: '1' }, paths: { '/api/tool-imported': { get: { summary: '工具导入' } } } }) },
-  undefined,
-)
-expect(toolImport.ok === true && toolImport.imported === 1 && toolImport.items[0].path === '/api/tool-imported', 'import_interfaces 工具导入失败：' + JSON.stringify(toolImport))
+const toolImport = await cliJson(['api', 'import', '--stdin'], {
+  stdin: JSON.stringify({
+    content: JSON.stringify({ openapi: '3.0.0', info: { title: 'tool', version: '1' }, paths: { '/api/tool-imported': { get: { summary: 'CLI导入' } } } }),
+  }),
+})
+expect(toolImport.ok === true && toolImport.imported === 1 && toolImport.items[0].path === '/api/tool-imported', 'CLI api import 失败：' + JSON.stringify(toolImport))
 
 // v1.18.0：multipart 文件上传与二进制响应（OpenAPI / Postman 保留表单字段，执行时文件取本机路径）
 const mediaSpec = {
@@ -2301,7 +2366,8 @@ expect(
 const health2 = await api('/tp/api/health')
 expect(
   health2.body.version === packageVersion &&
-    health2.body.tools.count === 30 &&
+    health2.body.tools.count === 0 &&
+    health2.body.tools.mode === 'cli-first' &&
     health2.body.preset.state === 'ok' &&
     health2.body.storage.tables.webScripts >= 1 &&
     health2.body.storage.tables.runs >= 2 &&
@@ -3661,23 +3727,28 @@ expect(
   `删除关联缺陷后运行记录未解除关联：${JSON.stringify(runAfterDefectDelete.body.item && runAfterDefectDelete.body.item.defectId)}`,
 )
 
-// 回归（issue #27）：TestPilot 工具按会话 cwd 反查工作区并透传，读写不落默认工作区
-const scopedExec = { agent: { session: { header: { cwd: '/tmp/tp-smoke-ws-a' } } } }
-const scopedInterface = await registeredTools.get('create_interfaces').execute(
-  { interfaces: [{ name: '工作区隔离接口', method: 'GET', path: '/tp/api/health' }] },
-  scopedExec,
+// 回归（issue #27 & #347）：CLI 自动透传 cwd，Host 按 cwd 反查工作区并严格隔离，读写不落默认工作区
+mkdirSync('/tmp/tp-smoke-ws-a', { recursive: true })
+const scopedDoctor = await cliJson(['doctor'], { cwd: '/tmp/tp-smoke-ws-a' })
+expect(
+  scopedDoctor.projectId === 'ws-a' && scopedDoctor.workspaceSource === 'cwd',
+  `CLI 未按 cwd 自动识别工作区：${JSON.stringify(scopedDoctor)}`,
 )
-const scopedInterfaceId = scopedInterface.items[0].id
+const scopedInterface = await cliJson(['draft', 'interfaces', '--stdin'], {
+  cwd: '/tmp/tp-smoke-ws-a',
+  stdin: JSON.stringify({ name: '工作区隔离接口', method: 'GET', path: '/tp/api/health' }),
+})
+const scopedInterfaceId = scopedInterface.item.id
 const defaultInterfacesAfterScoped = await api('/tp/api/interfaces?limit=100')
 expect(
   !defaultInterfacesAfterScoped.body.items.some((item) => item.id === scopedInterfaceId),
-  'TestPilot 工具不应把数据写入默认工作区',
+  'CLI 不应把数据写入默认工作区',
 )
 const wsAHeaders = { 'x-tp-workspace': 'ws-a', 'x-tp-workspace-name': encodeURIComponent('冒烟工作区 A') }
 const scopedInterfaces = await api('/tp/api/interfaces?limit=100', { headers: wsAHeaders })
 expect(
   scopedInterfaces.body.items.some((item) => item.id === scopedInterfaceId),
-  'TestPilot 工具未把数据写入会话所属工作区',
+  'CLI 未把数据写入当前目录所属工作区',
 )
 
 // 回归（审计归属）：writeAudit 必须写入当前请求工作区，而不是固定落到默认工作区。
@@ -3986,10 +4057,9 @@ authServer.close()
 // #106 规范版本差异与批量重新生成：dryRun 影响、差异建议、幂等、接受/忽略、已确认用例跳过、失败重试
 const specV2Confirmed = await api('/tp/api/case-specs/CSPEC-002/confirm', { method: 'POST', body: '{}' })
 expect(specV2Confirmed.status === 200 && specV2Confirmed.body.item.status === 'confirmed', '规范 v2 确认失败')
-const regenCreated = await registeredTools.get('create_test_cases').execute(
-  { caseSpecId: 'CSPEC-001', cases: [{ title: '验证规范版本差异', priority: 'P2', steps: ['打开登录页'] }] },
-  undefined,
-)
+const regenCreated = await cliJson(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify({ caseSpecId: 'CSPEC-001', items: [{ title: '验证规范版本差异', priority: 'P2', steps: ['打开登录页'] }] }),
+})
 const regenCase = regenCreated.items[0]
 const regenDry = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [regenCase.id], dryRun: true }) })
 expect(regenDry.status === 200 && regenDry.body.dryRun === true, `规范重生成预估失败：${JSON.stringify(regenDry.body)}`)
@@ -4020,18 +4090,24 @@ expect(
 )
 const sugList = await api('/tp/api/case-spec-suggestions?specId=CSPEC-002')
 expect(sugList.status === 200 && sugList.body.items.some((item) => item.id === 'CSUG-001' && item.status === 'accepted'), '规范建议列表状态错误')
-const ignoreCase = await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证忽略建议用例', steps: ['步骤'] }] }, undefined)
+const ignoreCase = await cliJson(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify({ caseSpecId: 'CSPEC-001', items: [{ title: '验证忽略建议用例', steps: ['步骤'] }] }),
+})
 const regenIgnore = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [ignoreCase.items[0].id] }) })
 expect(regenIgnore.status === 200 && regenIgnore.body.items.length === 1, '忽略用例重生成失败')
 const ignored = await api('/tp/api/case-spec-suggestions/apply', { method: 'POST', body: JSON.stringify({ ids: [regenIgnore.body.items[0].id], action: 'ignore' }) })
 expect(ignored.status === 200 && ignored.body.applied.length === 1, '规范建议忽略失败')
 const ignoredList = await api('/tp/api/case-spec-suggestions?status=ignored')
 expect(ignoredList.status === 200 && ignoredList.body.items.some((item) => item.id === regenIgnore.body.items[0].id), '忽略建议状态未落库')
-const confirmedCase = await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证已确认用例跳过', steps: ['步骤'] }] }, undefined)
+const confirmedCase = await cliJson(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify({ caseSpecId: 'CSPEC-001', items: [{ title: '验证已确认用例跳过', steps: ['步骤'] }] }),
+})
 await api(`/tp/api/cases/${confirmedCase.items[0].id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
 const regenConfirmed = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [confirmedCase.items[0].id] }) })
 expect(regenConfirmed.status === 200 && regenConfirmed.body.impact.skippedConfirmed === 1, '已确认用例应跳过重生成')
-const failedCase = await registeredTools.get('create_test_cases').execute({ caseSpecId: 'CSPEC-001', cases: [{ title: '验证失败重试用例', steps: ['步骤'] }] }, undefined)
+const failedCase = await cliJson(['draft', 'cases', '--stdin'], {
+  stdin: JSON.stringify({ caseSpecId: 'CSPEC-001', items: [{ title: '验证失败重试用例', steps: ['步骤'] }] }),
+})
 const regenFail = await api('/tp/api/case-specs/CSPEC-002/regenerate', { method: 'POST', body: JSON.stringify({ scopeKind: 'case', ids: [failedCase.items[0].id] }) })
 const failSugId = regenFail.body.items[0].id
 await api(`/tp/api/cases/${failedCase.items[0].id}`, { method: 'DELETE' })
@@ -5295,42 +5371,81 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
     body: JSON.stringify({ perfConfirmVus: 50 }),
   })
 
-  // 8. 真实 node dist/cli/tp.cjs 命令执行测试（query / draft / update 及常用别名）
-  const execFileAsync = promisify(execFile)
-  const cliEnv = { ...process.env, TP_BASE_URL: base, TP_TOKEN: token }
-  const runCli = async (args) => {
-    const { stdout } = await execFileAsync(process.execPath, ['dist/cli/tp.cjs', ...args], {
-      cwd: process.cwd(),
-      env: cliEnv,
-      encoding: 'utf8',
-    })
-    return stdout
-  }
-  const cliHelp = await runCli(['help'])
-  expect(cliHelp.includes('tp update <resource> --id <id>'), `CLI help 应包含 update 用法：${cliHelp}`)
-  const cliModDraft = JSON.parse(await runCli(['draft', 'modules', '--data', JSON.stringify({ name: 'CLI烟测模块' })]))
+  // 8. #348 完整 CLI-first 端到端回归（零配置跨目录 shim / stdin / fields / batch追踪 / 领域命令 / 脱敏错误）
+  const cliHelpRes = await cliRun(['help'])
+  expect(cliHelpRes.code === 0 && cliHelpRes.stdout.includes('tp update <resource> --id <id>'), `CLI help 应包含 update 用法：${cliHelpRes.stdout}`)
+  const cliModDraft = await cliJson(['draft', 'modules', '--data', JSON.stringify({ name: 'CLI烟测模块' })])
   expect(cliModDraft.ok === true && cliModDraft.item?.id, `CLI draft modules 失败：${JSON.stringify(cliModDraft)}`)
-  const cliModQuery = JSON.parse(await runCli(['query', 'modules']))
+  const cliModQuery = await cliJson(['query', 'modules'])
   expect(
     cliModQuery.ok === true && cliModQuery.items?.some((m) => m.id === cliModDraft.item.id && m.name === 'CLI烟测模块'),
     `CLI query modules 失败：${JSON.stringify(cliModQuery)}`,
   )
-  const cliModUpdate = JSON.parse(
-    await runCli(['update', 'modules', '--id', cliModDraft.item.id, '--data', JSON.stringify({ name: 'CLI烟测模块-已更新' })]),
-  )
+  const cliModUpdate = await cliJson(['update', 'modules', '--id', cliModDraft.item.id, '--data', JSON.stringify({ name: 'CLI烟测模块-已更新' })])
   expect(cliModUpdate.ok === true && cliModUpdate.item?.name === 'CLI烟测模块-已更新', `CLI update modules 失败：${JSON.stringify(cliModUpdate)}`)
-  const cliSpecs = JSON.parse(await runCli(['query', 'case-specs']))
+  const cliSpecs = await cliJson(['query', 'case-specs'])
   expect(cliSpecs.ok === true && Array.isArray(cliSpecs.items), `CLI query case-specs 失败：${JSON.stringify(cliSpecs)}`)
-  const cliWebDraft = JSON.parse(
-    await runCli(['draft', 'web', '--data', JSON.stringify({ name: 'CLI脚本草稿', source: 'export default async function () {}' })]),
-  )
+  const cliWebDraft = await cliJson(['draft', 'web', '--stdin'], {
+    stdin: JSON.stringify({ name: 'CLI脚本草稿', source: 'export default async function () {}' }),
+  })
   expect(cliWebDraft.ok === true && cliWebDraft.item?.id, `CLI draft web 失败：${JSON.stringify(cliWebDraft)}`)
-  const cliWebUpdate = JSON.parse(
-    await runCli(['update', 'web', '--id', cliWebDraft.item.id, '--data', JSON.stringify({ name: 'CLI脚本草稿-已更新' })]),
-  )
+  const cliWebUpdate = await cliJson(['update', 'web', '--id', cliWebDraft.item.id, '--stdin'], {
+    stdin: JSON.stringify({ name: 'CLI脚本草稿-已更新' }),
+  })
   expect(cliWebUpdate.ok === true && cliWebUpdate.item?.name === 'CLI脚本草稿-已更新', `CLI update web 失败：${JSON.stringify(cliWebUpdate)}`)
 
-  console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfConfirmVus dynamic threshold, CLI query/draft/update & optimistic lock ok')
+  // 批次追踪与审计闭环（x-tp-batch-id + x-tp-skill -> AiWriteBatch.targetIds + ai/generations + audit-logs）
+  const cliBatch = await cliJson(['batch', 'create', '--skill', 'requirement-design', '--object-type', 'case', '--count', '1'])
+  expect(cliBatch.ok === true && cliBatch.batch?.id, `CLI batch create 失败：${JSON.stringify(cliBatch)}`)
+  const cliBatchCase = await cliJson(['draft', 'cases', '--batch', cliBatch.batch.id, '--skill', 'requirement-design', '--stdin'], {
+    stdin: JSON.stringify([{ title: '验证CLI批次追踪用例', steps: ['执行步骤'] }]),
+  })
+  const trackedCaseId = cliBatchCase.items?.[0]?.id
+  expect(Boolean(trackedCaseId), `CLI 批次写用例失败：${JSON.stringify(cliBatchCase)}`)
+  const cliBatchList = await cliJson(['batch', 'list'])
+  const trackedBatch = cliBatchList.items?.find((b) => b.id === cliBatch.batch.id)
+  expect(trackedBatch && trackedBatch.targetIds?.includes(trackedCaseId), `x-tp-batch-id 未自动追加到 AiWriteBatch.targetIds：${JSON.stringify(trackedBatch)}`)
+  const cliAuditAi = await cliJson(['audit', 'list', '--actor', 'ai'])
+  expect(cliAuditAi.ok === true && cliAuditAi.items?.some((a) => a.actor === 'ai'), `CLI audit list --actor ai 异常：${JSON.stringify(cliAuditAi)}`)
+
+  // 领域命令实测：overview / source overview / db connections / db schema / db sql --stdin / db snippet-save / app devices / defect dedup / compact vs pretty
+  const cliOv = await cliJson(['overview'])
+  expect(cliOv.ok === true && cliOv.counts?.docs >= 1, `CLI overview 失败：${JSON.stringify(cliOv)}`)
+  const cliSrc = await cliJson(['source', 'overview'])
+  expect(cliSrc.ok === true, `CLI source overview 失败：${JSON.stringify(cliSrc)}`)
+  const cliDbForbid = await cliRun(['draft', 'db', '--stdin'], {
+    stdin: JSON.stringify({ name: 'CLI禁建库', kind: 'sqlite', path: '/tmp/nope.db' }),
+  })
+  expect(cliDbForbid.code !== 0 && cliDbForbid.stderr.includes('L3_FORBIDDEN'), `CLI 建库应被 L3 拦截：${cliDbForbid.stderr}`)
+  const cliDemoDbPath = join(artifactsDir, 'cli-smoke.sqlite')
+  execFileSync('sqlite3', [cliDemoDbPath, 'CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT); INSERT INTO items VALUES (1, "hello");'])
+  const createdCliDb = await api('/tp/api/db/connections', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'CLI烟测库', kind: 'sqlite', path: cliDemoDbPath }),
+  })
+  expect(createdCliDb.status === 201 && createdCliDb.body.item?.id, `创建 CLI 烟测库失败：${JSON.stringify(createdCliDb.body)}`)
+  const cliDbConns = await cliJson(['db', 'connections'])
+  expect(cliDbConns.ok === true && cliDbConns.items?.some((c) => c.id === createdCliDb.body.item.id), `CLI db connections 失败：${JSON.stringify(cliDbConns)}`)
+  const firstDbId = createdCliDb.body.item.id
+  const cliDbSchema = await cliJson(['db', 'schema', firstDbId])
+  expect(cliDbSchema.ok === true && Array.isArray(cliDbSchema.tables) && cliDbSchema.tables.some((t) => t.name === 'items'), `CLI db schema 失败：${JSON.stringify(cliDbSchema)}`)
+  const cliDbSql = await cliJson(['db', 'sql', firstDbId, '--stdin'], { stdin: 'SELECT id, title FROM items' })
+  expect(cliDbSql.ok === true && Array.isArray(cliDbSql.rows) && cliDbSql.rows.length === 1 && cliDbSql.rows[0].title === 'hello', `CLI db sql --stdin 失败：${JSON.stringify(cliDbSql)}`)
+  const cliSnippet = await cliJson(['db', 'snippet-save', '--stdin'], {
+    stdin: JSON.stringify({ name: 'CLI模板', sql: 'SELECT id, title FROM items', connectionId: firstDbId }),
+  })
+  expect(cliSnippet.ok === true && cliSnippet.item?.id, `CLI db snippet-save 失败：${JSON.stringify(cliSnippet)}`)
+  await api(`/tp/api/sqlsnippets/${cliSnippet.item.id}`, { method: 'DELETE' })
+  await api(`/tp/api/db/connections/${firstDbId}`, { method: 'DELETE' })
+  const cliDevices = await cliJson(['app', 'devices'])
+  expect(cliDevices.ok === true && Array.isArray(cliDevices.items), `CLI app devices 失败：${JSON.stringify(cliDevices)}`)
+  const cliDedup = await cliJson(['defect', 'dedup', '--stdin'], { stdin: JSON.stringify({ title: '人工登记缺陷' }) })
+  expect(cliDedup.ok === true && Array.isArray(cliDedup.matchedOpen) && cliDedup.matchedOpen.length >= 1, `CLI defect dedup 失败：${JSON.stringify(cliDedup)}`)
+  const compactOut = await cliRun(['overview'])
+  const prettyOut = await cliRun(['overview', '--pretty'])
+  expect(!compactOut.stdout.trim().includes('\n') && prettyOut.stdout.trim().includes('\n'), '默认输出应为单行紧凑 JSON，--pretty 应为多行缩进 JSON')
+
+  console.log('- P0 security closure: uiNonce origin guard, 302 pre-send block, plan auth auto-pause, DNS private rebind block, APP prod block/no-schedule, perfConfirmVus dynamic threshold, CLI-first full suite & optimistic lock ok')
 
   // 回归（旧键兼容）：上一版落盘的 security:<id> / app_profile:<id>:<profileId> 必须仍可读取、参与安全判定，
   // 并可通过一次性迁移收敛到带连字符的新命名空间键（旧键删除、新键继续生效）。
@@ -6496,7 +6611,7 @@ console.log('host smoke ok')
 console.log(`- routes: ${['bootstrap', 'health', 'overview', 'docs', 'testpoints', 'cases', 'smoke', 'dependencies'].length} 组 API 通过`)
 console.log(`- ids: ${doc.body.item.id}, ${tp.body.item.id}, ${cs.body.item.id}`)
 console.log(`- overview: docs=${overview.body.counts.docs} tp=${overview.body.counts.testpoints} cases=${overview.body.counts.cases}`)
-console.log(`- tools: ${registeredTools.size} 个 TestPilot 工具；preset test-mode ${preset ? 'ok' : 'missing'}`)
+console.log(`- tools: ${registeredTools.size} 个内置工具（CLI-first 模式）；preset test-mode ${preset ? 'ok' : 'missing'}`)
 console.log(`- v1.1: 生成用例=${generatedIds.join(',')} 场景生成=${scenarioGenerate.body.created.map((item) => item.id).join(',')} 生成并运行=${interfaceRun.body.run.id}/${scenarioGenerateRun.body.run.id} 工具生成=${toolGenerate.created[0].id}`)
 console.log(`- m4: 功能模块=${fm.body.item.id} 规则=${br.body.item.id} 用例=${funcCase.body.item.id} settings.web=${settingsPatch.body.settings.modules.web}`)
 console.log(`- deps: 接口=${dep.stats.registeredInterfaces} 关联=${dep.stats.linkedInterfaces} 映射=${dep.stats.mappingCount} 待验证=${dep.stats.pendingCount}`)

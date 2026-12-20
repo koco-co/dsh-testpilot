@@ -4,7 +4,7 @@
  * 职责：
  * - 打开 testpilot 存储域（storageDomain v27，43 张表，按工作区隔离 JSON per-record）；
  * - 向 Web GUI 暴露本机 API（/tp/api/*，仅监听 127.0.0.1 + 本机令牌校验），各业务域由 routes/* 承接；
- * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 48 个 TestPilot 工具。
+ * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 CLI-first 本地操作通道。
  *
  * 约束：禁止引入原生 Node 模块；环境与数据库密钥仅以 DSH credentials 引用保存。
  */
@@ -76,7 +76,6 @@ import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redac
 import { applyEnvironmentAuth, executeScenario, type DbAssertOutcome, type DbAssertRequest } from "./scenario.js"
 import { runDbQuery } from "./db.js"
 import { substituteVars } from "./http-util.js"
-import { TOOL_NAMES, registerTools } from "./tools.js"
 import { artifactsRoot, cleanupStaleWebJobs, pluginRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
 import { cleanupCliRuntime, ensureCliShims, publishCliRuntime } from "./core/cli-runtime.js"
 import { createAiService } from "./core/ai-service.js"
@@ -102,6 +101,7 @@ import {
   migrateLegacyScopedSettingKeys,
   nowIso,
   repoDir,
+  safeStorageKeyPart,
   send,
   sendFile,
   setActiveUiNonce,
@@ -197,7 +197,6 @@ export function apply(ctx: {
   let domain: Domain | null = null
   let consistencyTimer: ReturnType<typeof setInterval> | null = null
   let openError: Error | null = null
-  let disposeTools: (() => void) | null = null
 
   const origin = (): string | null => {
     try {
@@ -255,32 +254,6 @@ export function apply(ctx: {
     return { projectId: DEFAULT_PROJECT_ID, title: '', source: 'default' }
   }
 
-  /**
-   * TestPilot 工具的工作区归属：AI 会话由测试工作区拉起，SessionHeader.cwd 即工作区目录。
-   * 用 DSH 工作区登记反查 id，再按页面同一套 x-tp-workspace 头透传给本机 API。
-   */
-  const resolveToolWorkspace = async (exec: unknown): Promise<{ id: string; title?: string } | null> => {
-    try {
-      const header = (exec as { agent?: { session?: { header?: { cwd?: unknown; workspaceId?: unknown } } } } | undefined)?.agent
-        ?.session?.header
-      // 优先使用会话显式携带的工作区标识；旧会话可能只有 cwd，再按目录反查注册表。
-      if (typeof header?.workspaceId === 'string' && header.workspaceId.trim() && ctx.workspaceRegistry?.get) {
-        const direct = await ctx.workspaceRegistry.get(header.workspaceId)
-        if (direct?.id) return { id: String(direct.id), ...(direct.title ? { title: direct.title } : {}) }
-      }
-      const cwd = header?.cwd
-      if (typeof cwd !== 'string' || cwd.trim().length === 0) return null
-      const workspace = await ctx.workspaceRegistry?.resolveByPath(cwd)
-      if (!workspace?.id) return null
-      return {
-        id: String(workspace.id),
-        ...(typeof workspace.title === 'string' && workspace.title.length > 0 ? { title: workspace.title } : {}),
-      }
-    } catch {
-      return null
-    }
-  }
-
   /** 环境密钥：明文不进存储域，只存 DSH credentials 引用（F10）。 */
   const MAX_ACTIVE_RUNS = 3
   const credentialName = (environmentId: string, key: string): string =>
@@ -331,8 +304,6 @@ export function apply(ctx: {
     state: 'pending',
     error: null,
   }
-  const toolNames: string[] = []
-  let toolError: string | null = null
   const { formatLlmFailure, callModelForJson, analyzeRun, resolveTeamCaseSpec, generateCasesForInterface, generateCasesForScenario } = createAiService({
     getDomain: () => domain,
     llm: ctx.llm,
@@ -640,14 +611,7 @@ export function apply(ctx: {
     },
   })
 
-  if (ctx.tools) {
-    try {
-      disposeTools = registerTools(ctx.tools, { token, getOrigin: origin, resolveWorkspace: resolveToolWorkspace })
-      toolNames.push(...TOOL_NAMES)
-    } catch (error) {
-      toolError = toErrorMessage(error)
-    }
-  }
+  // CLI-first：不再向 DSH 注册冗余内置 Tools（全部由本地 CLI 通道承接，最大化释放上下文 Token）。
 
   const ready = (async () => {
     try {
@@ -708,7 +672,6 @@ export function apply(ctx: {
     activeRuns.clear()
     clearAllTimers()
     clearAllRunEventChannels()
-    disposeTools?.()
     void domain?.close?.()
   })
 
@@ -920,7 +883,7 @@ export function apply(ctx: {
         version: PLUGIN_VERSION,
         auth: 'loopback',
         storage,
-        tools: { count: toolNames.length, names: toolNames, error: toolError },
+        tools: { count: 0, names: [], mode: 'cli-first', error: null },
         preset: presetState,
         activeRuns: activeRuns.size,
         scheduler: getSchedulerInfo(),
@@ -1141,15 +1104,15 @@ export function apply(ctx: {
         rawSession ||
         (isAiOrCliRequest(req)
           ? requestBatchId
-            ? `batch:${requestBatchId}`
-            : `cli:${meta?.skill || requestSkill || 'general'}:${at.slice(0, 10)}`
+            ? `batch-${safeStorageKeyPart(requestBatchId)}`
+            : `cli-${safeStorageKeyPart(meta?.skill || requestSkill || 'general')}-${at.slice(0, 10)}`
           : '')
       if (!sessionId) return
       const merge = (current: string[]): string[] => Array.from(new Set([...current, ...ids]))
 
-      // 1. 兼容旧 generationrecords（前 3 类资产）
+      // 1. 兼容旧 generationrecords（前 3 类资产；key 仅允许 [A-Za-z0-9._-]）
       if (kind === 'rule' || kind === 'point' || kind === 'clarification') {
-        const key = `GEN-${sessionId}`
+        const key = `GEN-${safeStorageKeyPart(sessionId)}`
         const existing = (await generationRecords.get(key)) ?? null
         const record: GenerationRecord = existing
           ? {
