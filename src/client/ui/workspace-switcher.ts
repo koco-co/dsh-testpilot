@@ -155,6 +155,21 @@ export function createWorkspaceSwitcher(deps: {
       setOpen(false)
       setAdding(true)
     }
+    useEffect(() => {
+      if (typeof window === 'undefined') return undefined
+      const onPrompt = (event: Event): void => {
+        const mode = (event as CustomEvent<{ mode?: 'add' | 'select' }>).detail?.mode
+        if (mode === 'select' && items.length > 0) {
+          setAdding(false)
+          setOpen(true)
+        } else {
+          setOpen(false)
+          setAdding(true)
+        }
+      }
+      window.addEventListener('tp:prompt-workspace', onPrompt)
+      return () => window.removeEventListener('tp:prompt-workspace', onPrompt)
+    }, [items.length])
     const remove = async (item: WorkspaceOption): Promise<void> => {
       const ok = await confirmDialog(`将「${item.title}」移出测试工作区列表？不会删除该工作区已有的测试数据，之后可重新添加。`, {
         title: '移除测试工作区',

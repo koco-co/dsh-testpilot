@@ -895,6 +895,23 @@ window.__ModuleLoader__.load({
     const { ErrorBoundary } = createErrorBoundaries({
       React,
       h,
+      if (!workspaceSnapshot.activeId) {
+        const hasRegistered = visibleWorkspaces(workspaceSnapshot).length > 0
+        const ok = await confirmDialog(
+          hasRegistered
+            ? '使用 AI 助手需要先选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在打开顶栏工作区选择器？'
+            : '使用 AI 助手需要先添加并选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在添加工作区？',
+          {
+            title: hasRegistered ? '请先选择工作区' : '请先添加工作区',
+            confirmLabel: hasRegistered ? '选择工作区' : '去添加工作区',
+            danger: false,
+          },
+        )
+        if (ok && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('tp:prompt-workspace', { detail: { mode: hasRegistered ? 'select' : 'add' } }))
+        }
+        return ''
+      }
       onReportError: reportClientError,
       onCopySuccess: () => showToast.info('已复制脱敏错误详情'),
       onCopyError: () => showToast.error('复制失败，请手动记录错误编号'),
