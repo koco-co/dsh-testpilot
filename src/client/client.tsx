@@ -327,6 +327,25 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('tp:page-action', onPageAction)
       }, [action])
     }
+    /** 页面级轻量状态记忆（按当前工作区隔离，切页保留筛选条件与标签页，切工作区自动隔离）。 */
+    const pageMemoryStore = new Map<string, unknown>()
+    function usePageMemory<T>(key: string, initialValue: T): [T, React.Dispatch<React.SetStateAction<T>>] {
+      const scopedKey = `${workspaceSnapshot.activeId || '__default__'}:${key}`
+      const [value, setValue] = useState<T>(() =>
+        pageMemoryStore.has(scopedKey) ? (pageMemoryStore.get(scopedKey) as T) : initialValue,
+      )
+      const setPersisted = useCallback<React.Dispatch<React.SetStateAction<T>>>(
+        (next) => {
+          setValue((prev) => {
+            const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next
+            pageMemoryStore.set(scopedKey, resolved)
+            return resolved
+          })
+        },
+        [scopedKey],
+      )
+      return [value, setPersisted]
+    }
     // 样式与 CSS 必须留在 factory 内：DSH 的 client bundle 契约是脚本执行只注册 factory，
     // 所有副作用（含 CSS 注入）都在 materialize 时发生；顶层 lexical 声明会污染 combo
     // 脚本的全局作用域（bundle 被重复执行时报 Identifier already declared）。
@@ -876,6 +895,23 @@ window.__ModuleLoader__.load({
       if (!aiSessionBridge) {
         throw new Error('当前页面未检测到 DSH 会话服务，请直接在左侧新建「测试模式」会话继续操作。')
       }
+      if (!workspaceSnapshot.activeId) {
+        const hasRegistered = visibleWorkspaces(workspaceSnapshot).length > 0
+        const ok = await confirmDialog(
+          hasRegistered
+            ? '使用 AI 助手需要先选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在打开顶栏工作区选择器？'
+            : '使用 AI 助手需要先添加并选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在添加工作区？',
+          {
+            title: hasRegistered ? '请先选择工作区' : '请先添加工作区',
+            confirmLabel: hasRegistered ? '选择工作区' : '去添加工作区',
+            danger: false,
+          },
+        )
+        if (ok && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('tp:prompt-workspace', { detail: { mode: hasRegistered ? 'select' : 'add' } }))
+        }
+        return ''
+      }
       return aiSessionBridge(task)
     }
 
@@ -895,23 +931,6 @@ window.__ModuleLoader__.load({
     const { ErrorBoundary } = createErrorBoundaries({
       React,
       h,
-      if (!workspaceSnapshot.activeId) {
-        const hasRegistered = visibleWorkspaces(workspaceSnapshot).length > 0
-        const ok = await confirmDialog(
-          hasRegistered
-            ? '使用 AI 助手需要先选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在打开顶栏工作区选择器？'
-            : '使用 AI 助手需要先添加并选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在添加工作区？',
-          {
-            title: hasRegistered ? '请先选择工作区' : '请先添加工作区',
-            confirmLabel: hasRegistered ? '选择工作区' : '去添加工作区',
-            danger: false,
-          },
-        )
-        if (ok && typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('tp:prompt-workspace', { detail: { mode: hasRegistered ? 'select' : 'add' } }))
-        }
-        return ''
-      }
       onReportError: reportClientError,
       onCopySuccess: () => showToast.info('已复制脱敏错误详情'),
       onCopyError: () => showToast.error('复制失败，请手动记录错误编号'),
@@ -985,6 +1004,7 @@ window.__ModuleLoader__.load({
       useAutoRefresh,
       useRunPolling,
       usePageAction,
+      usePageMemory,
       requestPageAction,
       navigateWorkbench,
       activateImportedWorkspace,
@@ -1343,9 +1363,24 @@ window.__ModuleLoader__.load({
         const initial = props.initialView
         return initial?.moduleId && initial.pageId ? { [initial.moduleId]: initial.pageId } : {}
       })
+      const [returnCrumb, setReturnCrumb] = useState<{ moduleId: string; pageId: string; label: string } | null>(null)
+      const currentRouteRef = React.useRef<{ moduleId: string; pageId: string; label: string; moduleLabel: string }>({
+        moduleId: 'testsuite',
+        pageId: '',
+        label: '',
+        moduleLabel: '',
+      })
 
       useEffect(() => {
         workbenchNavigator = (moduleId: string, pageId: string) => {
+          const cur = currentRouteRef.current
+          if (cur.pageId && (cur.moduleId !== moduleId || cur.pageId !== pageId)) {
+            setReturnCrumb({
+              moduleId: cur.moduleId,
+              pageId: cur.pageId,
+              label: cur.moduleId === moduleId ? cur.label : `${cur.moduleLabel} · ${cur.label}`,
+            })
+          }
           setActiveModuleId(moduleId)
           setActivePageByModule((prev) => ({ ...prev, [moduleId]: pageId }))
         }
@@ -1463,6 +1498,12 @@ window.__ModuleLoader__.load({
       const visiblePages = groups.reduce<WorkbenchPageDef[]>((all, group) => all.concat(group.items), [])
       const storedPageId = activePageByModule[module.id]
       const currentPage = visiblePages.find((page) => page.id === storedPageId) ?? visiblePages[0] ?? null
+      currentRouteRef.current = {
+        moduleId: module.id,
+        pageId: currentPage?.id ?? '',
+        label: currentPage ? t(currentPage.labelKey) : '',
+        moduleLabel: t(module.labelKey),
+      }
 
       useEffect(() => {
         if (!currentPage) {
@@ -1732,8 +1773,12 @@ window.__ModuleLoader__.load({
         { className: 'tp-mobile-nav-caret', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
         h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
       )
-      const goPage = (pageId: string): void => {
+      const selectPageManually = (pageId: string): void => {
+        setReturnCrumb(null)
         setActivePageByModule((prev) => ({ ...prev, [module.id]: pageId }))
+      }
+      const goPage = (pageId: string): void => {
+        selectPageManually(pageId)
         setMobileNavOpen(null)
       }
 
@@ -1829,7 +1874,10 @@ window.__ModuleLoader__.load({
                           'aria-label': t(item.labelKey),
                           className: `tp-topnav-item${item.id === module.id ? ' tp-topnav-item-active' : ''}`,
                           title: t(item.labelKey),
-                          onClick: () => setActiveModuleId(item.id),
+                          onClick: () => {
+                            setReturnCrumb(null)
+                            setActiveModuleId(item.id)
+                          },
                         },
                         renderModuleIcon(item.id),
                         h('span', { className: 'tp-topnav-label' }, t(item.labelKey)),
@@ -1896,7 +1944,7 @@ window.__ModuleLoader__.load({
                           title: t(quickstartPage.labelKey),
                           'aria-label': t(quickstartPage.labelKey),
                           'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
-                          onClick: () => setActivePageByModule((prev) => ({ ...prev, [module.id]: quickstartPage.id })),
+                          onClick: () => selectPageManually(quickstartPage.id),
                         },
                         renderSubmenuIcon(quickstartPage.id),
                       )
@@ -1915,7 +1963,7 @@ window.__ModuleLoader__.load({
                             title: t(page.labelKey),
                             'aria-label': t(page.labelKey),
                             'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
-                            onClick: () => setActivePageByModule((prev) => ({ ...prev, [module.id]: page.id })),
+                            onClick: () => selectPageManually(page.id),
                           },
                           renderSubmenuIcon(page.id),
                         ),
@@ -1962,7 +2010,7 @@ window.__ModuleLoader__.load({
                         type: 'button',
                         className: `tp-subnav-parent-link${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-parent-link-active' : ''}`,
                         'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
-                        onClick: () => setActivePageByModule((prev) => ({ ...prev, [module.id]: quickstartPage.id })),
+                        onClick: () => selectPageManually(quickstartPage.id),
                       },
                       h('span', { className: 'tp-subnav-item-label' }, t(quickstartPage.labelKey)),
                       h('span', { className: 'tp-exp-badge' }, '实验性'),
@@ -2000,7 +2048,7 @@ window.__ModuleLoader__.load({
                               type: 'button',
                               className: `tp-subnav-item${currentPage && page.id === currentPage.id ? ' tp-subnav-item-active' : ''}`,
                               'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
-                              onClick: () => setActivePageByModule((prev) => ({ ...prev, [module.id]: page.id })),
+                              onClick: () => selectPageManually(page.id),
                             },
                             h(
                               'span',
@@ -2090,6 +2138,41 @@ window.__ModuleLoader__.load({
                     ? h(
                         React.Fragment,
                         { key: workspacePageKey },
+                        returnCrumb
+                          ? h(
+                              'div',
+                              {
+                                className: 'tp-callout tp-callout-info',
+                                style: { marginBottom: 12, alignItems: 'center' },
+                                role: 'navigation',
+                                'aria-label': '跨页返回导航',
+                              },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm',
+                                  onClick: () => {
+                                    const target = returnCrumb
+                                    setReturnCrumb(null)
+                                    setActiveModuleId(target.moduleId)
+                                    setActivePageByModule((prev) => ({ ...prev, [target.moduleId]: target.pageId }))
+                                  },
+                                },
+                                `← 返回「${returnCrumb.label}」`,
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm',
+                                  'aria-label': '关闭返回提示',
+                                  onClick: () => setReturnCrumb(null),
+                                },
+                                '关闭',
+                              ),
+                            )
+                          : null,
                         currentPage.ownHead
                           ? null
                           : h(

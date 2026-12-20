@@ -26,6 +26,7 @@ export function createModulesSection(kit: ClientKit) {
     call,
     useLoad,
     usePageAction,
+    usePageMemory,
     requestPageAction,
     nowText,
     Badge,
@@ -70,8 +71,8 @@ export function createModulesSection(kit: ClientKit) {
   /** 功能模块：清单 + 详情聚合抽屉（规则/测试点/用例/待澄清）+ 带上下文跨页跳转。 */
   function FunctionModulesPage(): JSX.Element {
     const list = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
-    const [query, setQuery] = useState('')
-    const [statusFilter, setStatusFilter] = useState('')
+    const [query, setQuery] = usePageMemory('modules:query', '')
+    const [statusFilter, setStatusFilter] = usePageMemory('modules:status', '')
     const [createOpen, setCreateOpen] = useState(false)
     const [newName, setNewName] = useState('')
     const [newDesc, setNewDesc] = useState('')
@@ -634,10 +635,10 @@ export function createModulesSection(kit: ClientKit) {
   function BusinessRulesPage(): JSX.Element {
     const list = useLoad<{ items: BusinessRuleItem[] }>(() => call('/tp/api/business-rules'), [])
     const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
-    const [query, setQuery] = useState('')
-    const [moduleFilter, setModuleFilter] = useState('')
-    const [statusFilter, setStatusFilter] = useState('')
-    const [pendingOnly, setPendingOnly] = useState(false)
+    const [query, setQuery] = usePageMemory('rules:query', '')
+    const [moduleFilter, setModuleFilter] = usePageMemory('rules:module', '')
+    const [statusFilter, setStatusFilter] = usePageMemory('rules:status', '')
+    const [pendingOnly, setPendingOnly] = usePageMemory('rules:pending', false)
     const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -1326,13 +1327,13 @@ export function createModulesSection(kit: ClientKit) {
   function FunctionalCasesPage(): JSX.Element {
     const list = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases?limit=1000'), [])
     const modulesQuery = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
-    const [query, setQuery] = useState('')
-    const [moduleFilter, setModuleFilter] = useState('')
-    const [testPointFilter, setTestPointFilter] = useState('')
-    const [priorityFilter, setPriorityFilter] = useState('')
-    const [statusFilter, setStatusFilter] = useState('')
-    const [reviewFilter, setReviewFilter] = useState('')
-    const [pendingOnly, setPendingOnly] = useState(false)
+    const [query, setQuery] = usePageMemory('cases:query', '')
+    const [moduleFilter, setModuleFilter] = usePageMemory('cases:module', '')
+    const [testPointFilter, setTestPointFilter] = usePageMemory('cases:tp', '')
+    const [priorityFilter, setPriorityFilter] = usePageMemory('cases:priority', '')
+    const [statusFilter, setStatusFilter] = usePageMemory('cases:status', '')
+    const [reviewFilter, setReviewFilter] = usePageMemory('cases:review', '')
+    const [pendingOnly, setPendingOnly] = usePageMemory('cases:pending', false)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)

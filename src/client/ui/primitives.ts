@@ -358,7 +358,7 @@ export function createUiPrimitives(deps: {
    * 展开状态只影响呈现，筛选控件的状态仍由页面自己持有，避免重复挂载控件。
    */
   function FilterBar(props: { activeCount?: number; children?: React.ReactNode }): JSX.Element {
-    const [open, setOpen] = useState(false)
+    const [open, setOpen] = useState(() => (props.activeCount ?? 0) > 0)
     // 以筛选条自身宽度判断是否收敛：内容区 679px 时控件已换行成两排，低于 640px 收进按钮。
     const [compact, setCompact] = useState(false)
     const barRef = React.useRef<HTMLDivElement | null>(null)

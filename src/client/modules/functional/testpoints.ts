@@ -18,6 +18,7 @@ export function createTestpointsSection(kit: ClientKit) {
     call,
     useLoad,
     usePageAction,
+    usePageMemory,
     requestPageAction,
     startTestModeAiTask,
     confirmDialog,
@@ -46,13 +47,13 @@ export function createTestpointsSection(kit: ClientKit) {
     const modules = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/function-modules'), [])
     const docs = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/docs'), [])
 
-    const [query, setQuery] = useState('')
-    const [moduleFilter, setModuleFilter] = useState('')
-    const [docFilter, setDocFilter] = useState('')
-    const [categoryFilter, setCategoryFilter] = useState('')
-    const [priorityFilter, setPriorityFilter] = useState('')
-    const [statusFilter, setStatusFilter] = useState('')
-    const [pendingOnly, setPendingOnly] = useState(false)
+    const [query, setQuery] = usePageMemory('testpoints:query', '')
+    const [moduleFilter, setModuleFilter] = usePageMemory('testpoints:module', '')
+    const [docFilter, setDocFilter] = usePageMemory('testpoints:doc', '')
+    const [categoryFilter, setCategoryFilter] = usePageMemory('testpoints:category', '')
+    const [priorityFilter, setPriorityFilter] = usePageMemory('testpoints:priority', '')
+    const [statusFilter, setStatusFilter] = usePageMemory('testpoints:status', '')
+    const [pendingOnly, setPendingOnly] = usePageMemory('testpoints:pending', false)
     const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
     const [contextChip, setContextChip] = useState<string | null>(null)
 

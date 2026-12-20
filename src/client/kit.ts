@@ -88,6 +88,7 @@ export interface ClientKit
   useAutoRefresh: (active: boolean, reload: () => void, intervalMs: number) => void
   useRunPolling: <T extends Record<string, any> = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions) => void
   usePageAction: <T = unknown>(action: string, handler: (payload?: T) => void) => void
+  usePageMemory: <T>(key: string, initialValue: T) => [T, React.Dispatch<React.SetStateAction<T>>]
   requestPageAction: (moduleId: string, pageId: string, action: string, payload?: unknown) => void
   navigateWorkbench: (moduleId: string, pageId: string) => void
   /** 「导入到新建空白工作区」前端闭环：并入快照 → 登记 workspace-registry → 切换 active 并通知订阅者。 */

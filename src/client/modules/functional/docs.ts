@@ -158,6 +158,7 @@ export function createDocsSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    usePageMemory,
     requestPageAction,
     nowText,
     Badge,
@@ -181,9 +182,9 @@ export function createDocsSection(kit: ClientKit) {
   } = kit
 
   function DocsTab(): JSX.Element {
-    const [search, setSearch] = useState('')
-    const [statusFilter, setStatusFilter] = useState('')
-    const [sourceFilter, setSourceFilter] = useState('')
+    const [search, setSearch] = usePageMemory('docs:search', '')
+    const [statusFilter, setStatusFilter] = usePageMemory('docs:status', '')
+    const [sourceFilter, setSourceFilter] = usePageMemory('docs:source', '')
     const docs = useLoad<{ items: DocItem[] }>(() => call(`/tp/api/docs${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`), [search])
 
     const [selected, setSelected] = useState<DocItem | null>(null)

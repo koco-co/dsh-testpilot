@@ -25,6 +25,7 @@ export function createQualitySection(kit: ClientKit) {
     call,
     useLoad,
     usePageAction,
+    usePageMemory,
     requestPageAction,
     startTestModeAiTask,
     confirmDialog,
@@ -54,9 +55,9 @@ export function createQualitySection(kit: ClientKit) {
   function ClarificationsPage(): JSX.Element {
     const list = useLoad<{ items: ClarificationItem[]; counts: { total: number; open: number } }>(() => call('/tp/api/clarifications'), [])
     const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
-    const [query, setQuery] = useState('')
-    const [status, setStatus] = useState('')
-    const [moduleFilter, setModuleFilter] = useState('')
+    const [query, setQuery] = usePageMemory('clarifications:query', '')
+    const [status, setStatus] = usePageMemory('clarifications:status', '')
+    const [moduleFilter, setModuleFilter] = usePageMemory('clarifications:module', '')
     const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -1447,10 +1448,10 @@ export function createQualitySection(kit: ClientKit) {
 
   /** 追溯矩阵：4 标签页整合模块矩阵、用例追溯、模块覆盖审计与需求覆盖率（含 AI 补全缺口）。 */
   function TraceabilityPage(): JSX.Element {
-    const [tab, setTab] = useState<'matrix' | 'cases' | 'audit' | 'coverage'>('matrix')
-    const [moduleFilter, setModuleFilter] = useState('')
-    const [stateFilter, setStateFilter] = useState('')
-    const [query, setQuery] = useState('')
+    const [tab, setTab] = usePageMemory<'matrix' | 'cases' | 'audit' | 'coverage'>('traceability:tab', 'matrix')
+    const [moduleFilter, setModuleFilter] = usePageMemory('traceability:module', '')
+    const [stateFilter, setStateFilter] = usePageMemory('traceability:state', '')
+    const [query, setQuery] = usePageMemory('traceability:query', '')
     const modules = useLoad<{ items: TraceModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const rules = useLoad<{ items: TraceRuleItem[] }>(() => call('/tp/api/business-rules'), [])
     const points = useLoad<{ items: TracePointItem[] }>(() => call('/tp/api/testpoints?limit=1000'), [])
