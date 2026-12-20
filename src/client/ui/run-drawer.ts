@@ -71,6 +71,30 @@ export function createRunDrawerSection(kit: ClientKit) {
     )
   }
 
+  /** Web 沙箱审计（#152）：至少新运行可从通用运行中心直接核查来源、权限与网络访问。 */
+  function WebAuditDetails({ run }: { run: RunRecord }): JSX.Element | null {
+    const audit = run.webAudit
+    if (!audit) return null
+    const source = [
+      audit.scriptId,
+      audit.scriptName,
+      audit.scriptCreator === 'ai' ? 'AI 生成' : '人工创建',
+      audit.sourceCaseId || '',
+      audit.batchId || '',
+    ].filter(Boolean).join(' · ')
+    return h(
+      DrawerSection,
+      { title: 'Web 执行审计' },
+      h(
+        'dl',
+        { className: 'tp-kv' },
+        h(Kv, { label: '脚本来源' }, source),
+        h(Kv, { label: '权限模式' }, h('span', { className: 'tp-mono' }, audit.permissionMode)),
+        h(Kv, { label: '是否访问网络' }, audit.networkAccessed ? '是' : '否'),
+      ),
+    )
+  }
+
   /** 缺陷区：一键创建；已有缺陷时按 run.defectId 拉取状态并做合法流转。 */
   function DefectSection(props: { run: RunRecord; onChange: (run: RunRecord) => void }): JSX.Element | null {
     const run = props.run
@@ -323,6 +347,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                     h(Kv, { label: '请求体' }, run.request.body ? h('pre', { className: 'tp-code' }, run.request.body) : '无'),
                   ),
             ),
+            run.webAudit ? h(WebAuditDetails, { run }) : null,
             runSteps.length > 0
               ? h(
                   DrawerSection,

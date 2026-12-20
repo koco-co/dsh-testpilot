@@ -79,6 +79,11 @@ process.env.TP_ARTIFACTS_DIR = artifactsDir
 process.env.TESTPILOT_CACHE_DIR = cliCacheDir
 // #126：跨进程共享的编号序号文件同样隔离到临时目录，避免冒烟把开发机的共享序号推高。
 process.env.TP_COUNTER_FILE = join(artifactsDir, 'counters.json')
+// #152：在宿主启动前模拟 kill -9 留下的 Web job（含 vars.enc），启动初始化应自行清理。
+const crashedWebJobDir = join(artifactsDir, 'jobs', 'job-smoke-crashed')
+mkdirSync(crashedWebJobDir, { recursive: true })
+writeFileSync(join(crashedWebJobDir, 'job.json'), '{}')
+writeFileSync(join(crashedWebJobDir, 'vars.enc'), '{"encrypted":"orphan"}')
 
 let route
 let disposed = false
@@ -269,6 +274,17 @@ const ctx = {
       const jobText = readFileSync(spec.argv[2], 'utf8')
       const jobMode = statSync(spec.argv[2]).mode & 0o777
       const job = JSON.parse(jobText)
+      if (spec.argv.some((arg) => arg.endsWith('/web.cjs') || arg.endsWith('\\web.cjs'))) {
+        const varsEncPath = join(job.outDir, 'vars.enc')
+        spec.smokeSnapshot = {
+          jobDir: job.outDir,
+          jobDirMode: statSync(job.outDir).mode & 0o777,
+          jobMode,
+          jobText,
+          varsEncText: readFileSync(varsEncPath, 'utf8'),
+          varsEncMode: statSync(varsEncPath).mode & 0o777,
+        }
+      }
       if (jobMode !== 0o600) throw new Error(`job.json 权限应为 0o600，实际 ${jobMode.toString(8)}`)
       if ('variables' in job) throw new Error('job.json 不应包含 variables 明文')
       mkdirSync(join(job.outDir, 'screenshots'), { recursive: true })
@@ -289,6 +305,7 @@ const ctx = {
                 artifacts: ['screenshots/final.png', 'trace.zip'],
                 durationMs: 150,
                 browser: 'fake-chrome/1.0',
+                networkAccessed: false,
               }
             : {
                 status: 'passed',
@@ -300,6 +317,7 @@ const ctx = {
                 artifacts: ['screenshots/final.png', 'trace.zip'],
                 durationMs: 150,
                 browser: 'fake-chrome/1.0',
+                networkAccessed: true,
               },
         ),
       )
@@ -495,6 +513,8 @@ const health = await api('/tp/api/health')
 expect(health.status === 200 && health.body.storage.state === 'open', 'health 异常')
 expect(health.body.storage.tables.projects === 1, '默认项目未创建')
 expect(health.body.tools?.count === 0 && health.body.tools?.mode === 'cli-first', `CLI-first 应注册 0 个内置工具：${JSON.stringify(health.body.tools)}`)
+for (let i = 0; i < 40 && existsSync(crashedWebJobDir); i += 1) await new Promise((resolveWait) => setTimeout(resolveWait, 50))
+expect(!existsSync(crashedWebJobDir), '#152 宿主启动应清理崩溃残留的 Web job 目录与 vars.enc')
 
 // #347/#348：校验 Host 已生成 0o600 runtime.json（绝不含 uiNonce）与跨工作区 bin/{tp,tp.cjs} shim
 const runtimeFile = join(cliCacheDir, 'runtime.json')
@@ -1492,6 +1512,31 @@ expect(
 )
 expect(webSpawns.length === 1 && webSpawns[0].argv.length === 4, `runner 未按预期 spawn：${JSON.stringify(webSpawns)}`)
 const webRunId = webRun.body.run.id
+const webAudit = webRun.body.run.webAudit
+expect(
+  webAudit &&
+    webAudit.scriptId === 'WEB-001' &&
+    webAudit.scriptName === '靶场冒烟' &&
+    webAudit.scriptCreator === 'human' &&
+    webAudit.permissionMode === 'vm-isolated' &&
+    webAudit.networkAccessed === true,
+  `同步 Web 运行应落盘完整沙箱审计：${JSON.stringify(webAudit)}`,
+)
+const webAuditLogs = await api('/tp/api/audit-logs?q=web.execute')
+const webStartAudit = webAuditLogs.body.items.find((item) => item.action === 'web.execute.start' && item.target === 'WEB-001')
+const webFinishAudit = webAuditLogs.body.items.find((item) => item.action === 'web.execute' && item.target === 'WEB-001')
+expect(
+  webStartAudit &&
+    webStartAudit.detail.includes('脚本来源=WEB-001 靶场冒烟（人工创建）') &&
+    webStartAudit.detail.includes('权限模式=vm-isolated') &&
+    webStartAudit.detail.includes(`运行=${webRunId}`) &&
+    webStartAudit.detail.includes('网络访问=待执行') &&
+    webFinishAudit &&
+    webFinishAudit.detail.includes(`运行=${webRunId}`) &&
+    webFinishAudit.detail.includes('网络访问=是') &&
+    webFinishAudit.detail.includes('状态=passed'),
+  `Web 执行前后审计缺失：${JSON.stringify({ start: webStartAudit, finish: webFinishAudit })}`,
+)
 const wsAfter = await api('/tp/api/webscripts/WEB-001')
 expect(wsAfter.body.item.lastRunId === webRunId, 'lastRunId 未回填')
 const artifactPng = await fetch(`${base}/tp/api/artifacts/${webRunId}/screenshots/final.png?token=${encodeURIComponent(token)}`)
@@ -1520,6 +1565,7 @@ const webFailRun = await api('/tp/api/webscripts/WEB-002/execute', {
   body: JSON.stringify({ baseUrl: 'http://127.0.0.1:4173' }),
 })
 expect(webFailRun.status === 200 && webFailRun.body.run.status === 'failed', `失败 Web 执行未失败：${JSON.stringify(webFailRun.body)}`)
+expect(webFailRun.body.run.webAudit?.networkAccessed === false, `未联网的失败运行应记录 networkAccessed=false：${JSON.stringify(webFailRun.body.run.webAudit)}`)
 const webDefect = await api('/tp/api/defects', {
   method: 'POST',
   body: JSON.stringify({ runId: webFailRun.body.run.id }),
@@ -1544,7 +1590,10 @@ const webAsync = await api('/tp/api/webscripts/WEB-001/execute?async=1', {
 expect(webAsync.status === 202 && webAsync.body.run.status === 'queued', `异步 Web 执行应 202 queued：${JSON.stringify(webAsync.body)}`)
 const webAsyncDone = await pollRun(webAsync.body.run.id)
 expect(
-  webAsyncDone.status === 'passed' && webAsyncDone.artifacts.length === 2,
+  webAsyncDone.status === 'passed' &&
+    webAsyncDone.artifacts.length === 2 &&
+    webAsyncDone.webAudit?.networkAccessed === true &&
+    webAsyncDone.webAudit?.permissionMode === 'vm-isolated',
   `异步 Web 执行未通过：${JSON.stringify(webAsyncDone)}`,
 )
 
@@ -1591,6 +1640,29 @@ await api('/tp/api/environments/ENV-002', {
   method: 'PATCH',
   body: JSON.stringify({ authConfig: { type: 'none' } }),
 })
+const secretWebRun = await api('/tp/api/webscripts/WEB-001/execute', {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: 'ENV-002' }),
+})
+const secretWebSnapshot = webSpawns[webSpawns.length - 1]?.smokeSnapshot
+expect(
+  secretWebRun.status === 200 &&
+    secretWebRun.body.run.status === 'passed' &&
+    secretWebRun.body.run.webAudit?.networkAccessed === true &&
+    secretWebRun.body.run.webAudit?.scriptId === 'WEB-001',
+  `带密钥环境 Web 执行失败：${JSON.stringify(secretWebRun.body)}`,
+)
+expect(
+  secretWebSnapshot &&
+    secretWebSnapshot.jobMode === 0o600 &&
+    secretWebSnapshot.jobDirMode === 0o700 &&
+    secretWebSnapshot.varsEncMode === 0o600 &&
+    !secretWebSnapshot.jobText.includes('sekret-123') &&
+    !secretWebSnapshot.varsEncText.includes('sekret-123') &&
+    !webSpawns[webSpawns.length - 1].argv.join(' ').includes('sekret-123'),
+  `Web 密钥不得明文落入 job/argv：${JSON.stringify(secretWebSnapshot && { ...secretWebSnapshot, jobText: undefined, varsEncText: undefined })}`,
+)
+expect(!existsSync(secretWebSnapshot.jobDir), 'Web 运行结束后应清理临时 job 目录')
 
 const duplicateEnv = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ name: '密钥环境', baseUrl: 'http://127.0.0.1:4173' }) })
 expect(duplicateEnv.status === 422 && String(duplicateEnv.body.error).includes('同名'), `重名环境应 422：${JSON.stringify(duplicateEnv.body)}`)
@@ -4280,7 +4352,28 @@ try {
   blockedEval = true
 }
 expect(blockedEval, 'Web 沙箱应禁止 new Function / eval 逃逸')
-console.log('- #152: 沙箱禁require/eval=ok secret不落盘=ok job权限=600')
+let blockedFs = false
+try {
+  loadSandboxedScript(`const fs = require('node:fs'); export default async function() {}`)
+} catch (err) {
+  blockedFs = String(err?.message ?? '').includes('沙箱权限拒绝')
+}
+expect(blockedFs, 'Web 沙箱应禁止 require("node:fs")')
+let sandboxEnvLeaked = false
+try {
+  const envEntry = loadSandboxedScript(`export default async function() {
+    if (Object.keys(process.env).length > 0) throw new Error('PROCESS_ENV_LEAK')
+    try { process.env.secretToken = 'forged' } catch {}
+    if (Object.keys(process.env).length > 0) throw new Error('PROCESS_ENV_MUTATED')
+  }`)
+  await envEntry({})
+} catch (err) {
+  if (String(err?.message ?? '').includes('PROCESS_ENV')) sandboxEnvLeaked = true
+  else throw err
+}
+expect(!sandboxEnvLeaked, 'Web 沙箱内 process.env 应为空且不可被写入')
+
+console.log('- #152: 沙箱禁require/fs/eval/process.env=ok secret不落盘=ok job权限=600/700 崩溃残留清理=ok')
 
 // #154：取消幂等性 + 一致性巡检对悬挂运行的对账回收
 const cancelAgain = await api(`/tp/api/runs/${canceled.body.item.id}/cancel`, { method: 'POST' })

@@ -20,6 +20,17 @@ export interface RunAnalysis {
   at: string
 }
 
+/** Web 沙箱执行审计（#152）：运行中心直接展示。 */
+export interface WebRunAudit {
+  scriptId: string
+  scriptName: string
+  scriptCreator: 'human' | 'ai'
+  sourceCaseId?: string | null
+  batchId?: string | null
+  permissionMode: 'vm-isolated'
+  networkAccessed: boolean
+}
+
 /** 运行记录里的单步骤结果（节点流 / Web 用例）。 */
 export interface RunStepResult {
   index: number
@@ -62,6 +73,8 @@ export interface RunRecord {
   steps?: RunStepResult[]
   /** Web 运行证据相对路径（截图 / trace）。 */
   artifacts?: string[]
+  /** Web 沙箱审计（#152）。 */
+  webAudit?: WebRunAudit | null
   /** 数据驱动执行时本行使用的数据（JSON 文本）。 */
   dataRow?: string | null
   /** 性能压测汇总（kind=perf 时存在）。 */

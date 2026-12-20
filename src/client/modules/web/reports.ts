@@ -73,6 +73,7 @@ export function createWebReportsSection(
       if (detail.data?.item) setLocalRun(detail.data.item)
     }, [detail.data])
     const run = localRun ?? detail.data?.item ?? null
+    const webAudit = run?.webAudit
     return h(
       Drawer,
       {
@@ -104,6 +105,25 @@ export function createWebReportsSection(
               ),
               run.error ? h('div', { className: 'tp-error' }, run.error) : null,
             ),
+            webAudit
+              ? h(
+                  DrawerSection,
+                  { title: 'Web 执行审计' },
+                  h(
+                    'dl',
+                    { className: 'tp-kv' },
+                    h(
+                      Kv,
+                      { label: '脚本来源' },
+                      [webAudit.scriptId, webAudit.scriptName, webAudit.scriptCreator === 'ai' ? 'AI 生成' : '人工创建', webAudit.sourceCaseId || '', webAudit.batchId || '']
+                        .filter(Boolean)
+                        .join(' · '),
+                    ),
+                    h(Kv, { label: '权限模式' }, h('span', { className: 'tp-mono' }, webAudit.permissionMode)),
+                    h(Kv, { label: '是否访问网络' }, webAudit.networkAccessed ? '是' : '否'),
+                  ),
+                )
+              : null,
             h(DrawerSection, { title: '执行步骤' }, h(WebStepsTable, { steps: run.steps ?? [] })),
             h(
               DrawerSection,

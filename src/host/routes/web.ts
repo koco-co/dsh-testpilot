@@ -34,6 +34,26 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     resolveArtifactPaths, recordGenerated,
   } = rc.services
 
+  /** Web 执行审计的字段与运行记录保持一致（#152）。 */
+  const makeWebAudit = (script: WebScript, networkAccessed: boolean) => ({
+    scriptId: script.id,
+    scriptName: script.name,
+    scriptCreator: script.createdBy,
+    sourceCaseId: script.sourceCaseId ?? null,
+    batchId: script.batchId ?? null,
+    permissionMode: 'vm-isolated' as const,
+    networkAccessed,
+  })
+  const webAuditDetail = (script: WebScript, status: string, networkAccessed: boolean | undefined, runId: string): string => {
+    const source = [
+      `脚本来源=${script.id} ${script.name}（${script.createdBy === 'ai' ? 'AI 生成' : '人工创建'}）`,
+      script.sourceCaseId ? `来源用例=${script.sourceCaseId}` : '',
+      script.batchId ? `来源批次=${script.batchId}` : '',
+    ].filter(Boolean).join(' ')
+    const network = networkAccessed === undefined ? '待执行' : networkAccessed ? '是' : '否'
+    return `${source} 权限模式=vm-isolated 网络访问=${network} 状态=${status} 运行=${runId}`
+  }
+
   /* ---------------- Web 公共流程（v1.5）：可复用步骤片段 ---------------- */
 
   const webFlows = async (): Promise<WebFlow[]> => {
@@ -276,6 +296,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       }
       await runs.put(runId, stub)
       activeRuns.set(runId, controller)
+      await writeAudit('web.execute.start', script.id, webAuditDetail(script, 'running', undefined, runId)).catch(() => undefined)
       send(res, 202, { ok: true, run: stub, async: true })
       void (async () => {
         const startedAt = nowIso()
@@ -314,6 +335,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
               error: redactText(step.error, webSecrets),
             })),
             artifacts: outcome.artifacts,
+            webAudit: makeWebAudit(script, outcome.networkAccessed === true),
             status,
             error: controller.signal.aborted ? '执行已取消' : redactText(outcome.error, webSecrets),
             startedAt,
@@ -322,7 +344,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
           }
           const persisted = await putRunIfNotTerminal(runs, finalRun)
           await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
-          await writeAudit('web.execute', script.id, `沙箱模式=vm-isolated 状态=${persisted.status} 运行=${runId}`).catch(() => undefined)
+          await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, persisted.webAudit?.networkAccessed, runId)).catch(() => undefined)
           await writeRunLog(webArtifactRoot, runId, persisted).catch(() => undefined)
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
@@ -330,6 +352,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
           const errMsg = controller.signal.aborted ? '执行已取消' : redactText(humanizeHostError(error, { fallback: 'Web 脚本执行异常' }), webSecrets)
           const failedRun: Run = {
             ...stub,
+            webAudit: makeWebAudit(script, false),
             status: controller.signal.aborted ? 'canceled' : 'error',
             error: errMsg,
             heartbeatAt: finishedAt,
@@ -339,6 +362,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             updatedAt: finishedAt,
           }
           const persisted = await putRunIfNotTerminal(runs, failedRun)
+          await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, false, runId)).catch(() => undefined)
           await writeRunLog(webArtifactRoot, runId, persisted).catch(() => undefined)
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } finally {
@@ -359,6 +383,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       throw new HttpError(422, toErrorMessage(error))
     }
     const startedAt = nowIso()
+    await writeAudit('web.execute.start', script.id, webAuditDetail(script, 'running', undefined, runId)).catch(() => undefined)
     const outcome: WebOutcome = await runWebScript({
       script: script.source,
       baseUrl,
@@ -369,8 +394,10 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       spawn: ctx.subprocess.spawn.bind(ctx.subprocess) as unknown as WebSpawnFn,
       resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
       artifactsRoot: webArtifactRoot,
+      allowlist: wsSec.allowlist,
     })
     const finishedAt = nowIso()
+    const webAudit = makeWebAudit(script, outcome.networkAccessed === true)
     const run: Run = {
       id: runId,
       projectId: activeProjectId,
@@ -397,6 +424,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         error: redactText(step.error, webSecrets),
       })),
       artifacts: outcome.artifacts,
+      webAudit,
       defectId: null,
       analysis: null,
       status: outcome.status,
@@ -409,6 +437,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     }
     await runs.put(runId, run)
     await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
+    await writeAudit('web.execute', script.id, webAuditDetail(script, run.status, webAudit.networkAccessed, runId)).catch(() => undefined)
     if (!isTrial) await recomputeCasesForRun(rc.tableOf, run)
     await writeRunLog(webArtifactRoot, runId, { ...run, projectId: activeProjectId }).catch(() => undefined)
     send(res, 200, { ok: true, run, result: outcome })

@@ -1011,6 +1011,17 @@ export const appFlowPatch = z.object({
 })
 export type AppFlow = z.infer<typeof appFlowSchema>
 
+/** Web 沙箱运行审计：随运行记录保存，运行中心可直接查看。 */
+export const webRunAuditSchema = z.object({
+  scriptId: z.string().regex(/^WEB-\d{3,}$/),
+  scriptName: z.string().max(120),
+  scriptCreator: z.enum(['human', 'ai']),
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
+  permissionMode: z.literal('vm-isolated'),
+  networkAccessed: z.boolean(),
+})
+
 export const runSchema = z.object({
   id: z.string().regex(/^RUN-\d{3,}$/),
   projectId: z.string(),
@@ -1052,6 +1063,8 @@ export const runSchema = z.object({
   steps: z.array(runStepSchema).max(60).default([]),
   /** Web 执行证据相对路径（截图 / trace.zip），由 /tp/api/artifacts 提供。 */
   artifacts: z.array(z.string().max(500)).max(50).default([]),
+  /** Web 沙箱审计（#152）：脚本来源、权限模式与实际网络访问情况。 */
+  webAudit: webRunAuditSchema.nullable().optional(),
   /**
    * 本次运行实际使用的产物根目录（绝对路径，#122 返修）。
    * 固化后即使之后改了设置或切了工作区，旧运行的证据仍然找得到；缺失时回退当前解析结果。

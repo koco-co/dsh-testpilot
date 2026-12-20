@@ -28,6 +28,8 @@ export interface WebOutcome {
   artifacts: string[]
   durationMs: number
   browser: string
+  /** 本次执行是否实际发起过 http(s) 请求。 */
+  networkAccessed?: boolean
 }
 
 export interface WebSpawnSpecLike {
@@ -235,7 +237,7 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
     })
     const outcome = await handle.done
     if (options.signal?.aborted) {
-      return { status: 'canceled', steps: [], error: '执行已取消', artifacts: [], durationMs: Date.now() - startedAt, browser: 'unknown' }
+      return { status: 'canceled', steps: [], error: '执行已取消', artifacts: [], durationMs: Date.now() - startedAt, browser: 'unknown', networkAccessed: false }
     }
     const resultPath = join(jobDir, 'result.json')
 
@@ -249,12 +251,13 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
         artifacts: [],
         durationMs: Date.now() - startedAt,
         browser: 'unknown',
+        networkAccessed: false,
       }
     }
 
     const raw = JSON.parse(await readFile(resultPath, 'utf8')) as WebOutcome
     const saved = await collectArtifacts(jobDir, options.runId, raw.artifacts ?? [], root)
-    return { ...raw, artifacts: saved }
+    return { ...raw, artifacts: saved, networkAccessed: raw.networkAccessed === true }
   } catch (error) {
     return {
       status: 'error',
@@ -263,6 +266,7 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
       artifacts: [],
       durationMs: Date.now() - startedAt,
       browser: 'unknown',
+      networkAccessed: false,
     }
   } finally {
     await rm(jobDir, { recursive: true, force: true }).catch(() => undefined)

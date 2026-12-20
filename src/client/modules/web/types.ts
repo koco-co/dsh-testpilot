@@ -1,4 +1,5 @@
 /** Web 自动化模块共享类型与纯辅助函数。 */
+import type { WebRunAudit } from '../run-types.js'
 
 export interface RunRecord {
   id: string
@@ -64,6 +65,8 @@ export interface WebRunStep {
   assertions?: Array<{ status?: string; passed?: boolean }>
 }
 
+export type { WebRunAudit }
+
 export interface WebExecuteResult {
   status: string
   steps: Array<{ name: string; status: string; ms: number; error: string | null }>
@@ -73,7 +76,7 @@ export interface WebExecuteResult {
   browser: string
 }
 
-export type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[]; sourceCaseId?: string | null }
+export type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[]; sourceCaseId?: string | null; webAudit?: WebRunAudit | null }
 
 export const WEB_DEFAULT_BASE_URL = "http://127.0.0.1:4173"
 export const WEB_DEFAULT_SOURCE = [

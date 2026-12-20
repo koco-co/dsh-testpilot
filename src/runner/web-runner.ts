@@ -47,6 +47,8 @@ export interface WebRunnerResult {
   artifacts: string[]
   durationMs: number
   browser: string
+  /** 本次执行是否实际发起过 http(s) 请求（含被白名单拦截的请求）。 */
+  networkAccessed: boolean
 }
 
 type StepFn = <T>(name: string, fn: () => Promise<T> | T) => Promise<T>
@@ -122,6 +124,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
   let context: BrowserContext | null = null
   let page: Page | null = null
   let tracingStarted = false
+  let networkAccessed = false
 
   ensureDir(job.outDir)
 
@@ -175,6 +178,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     }
     await page.route('**/*', async (route) => {
       const req = route.request()
+      if (/^https?:/i.test(req.url())) networkAccessed = true
       const resourceType = req.resourceType()
       if (req.isNavigationRequest() || resourceType === 'fetch' || resourceType === 'xhr') {
         const err = await verifyNavUrl(req.url())
@@ -210,7 +214,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
 
     const finalShot = await capture(page, job.outDir, 'final')
     if (finalShot) artifacts.push(finalShot)
-    return { status: 'passed', steps, error: null, artifacts, durationMs: Date.now() - startedAt, browser: launched.version() }
+    return { status: 'passed', steps, error: null, artifacts, durationMs: Date.now() - startedAt, browser: launched.version(), networkAccessed }
   }
 
   try {
@@ -234,6 +238,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
         artifacts,
         durationMs: Date.now() - startedAt,
         browser: browser ? (browser as Browser).version() : 'unknown',
+        networkAccessed,
       },
       context,
       tracingStarted,

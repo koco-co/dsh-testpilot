@@ -149,6 +149,13 @@ try {
     `Web 通过用例执行失败：${JSON.stringify(okRun.body)}`,
   )
   expect(/^\d+\.\d+/.test(okRun.body.result.browser), `浏览器信息异常：${okRun.body.result.browser}`)
+  expect(
+    okRun.body.result.networkAccessed === true &&
+      okRun.body.run.webAudit?.networkAccessed === true &&
+      okRun.body.run.webAudit?.scriptId === okScript.body.item.id &&
+      okRun.body.run.webAudit?.permissionMode === 'vm-isolated',
+    `真实 runner 应记录网络访问与沙箱审计：${JSON.stringify(okRun.body.run.webAudit)} result=${JSON.stringify(okRun.body.result.networkAccessed)}`,
+  )
   const passedRun = okRun.body.run
   const pngPath = join(artifactsDir, 'runs', passedRun.id, 'screenshots', 'final.png')
   const tracePath = join(artifactsDir, 'runs', passedRun.id, 'trace.zip')
@@ -184,6 +191,10 @@ try {
   })
   expect(failRun.status === 200 && failRun.body.run.status === 'failed', `失败脚本应 failed：${JSON.stringify(failRun.body)}`)
   expect(failRun.body.run.error.includes('预期内的失败'), `失败原因缺失：${failRun.body.run.error}`)
+  expect(
+    failRun.body.result.networkAccessed === true && failRun.body.run.webAudit?.networkAccessed === true,
+    `失败前已访问网络的运行也应记录 networkAccessed=true：${JSON.stringify(failRun.body.run.webAudit)}`,
+  )
   const failDir = join(artifactsDir, 'runs', failRun.body.run.id)
   expect(existsSync(join(failDir, 'screenshots', 'failure.png')), '失败运行缺少 failure.png')
   expect(existsSync(join(failDir, 'trace.zip')), '失败运行缺少 trace.zip')
@@ -201,6 +212,23 @@ try {
   const runs = await api('/tp/api/runs?limit=10')
   const webRuns = runs.body.items.filter((item) => item.kind === 'web')
   expect(webRuns.length === 2, `运行记录应有 2 条 web：${webRuns.length}`)
+  const audit = await api('/tp/api/audit-logs?q=web.execute')
+  expect(
+    audit.body.items.some(
+      (item) =>
+        item.action === 'web.execute.start' &&
+        item.target === okScript.body.item.id &&
+        item.detail.includes(`运行=${passedRun.id}`),
+    ) &&
+      audit.body.items.some(
+        (item) =>
+          item.action === 'web.execute' &&
+          item.target === okScript.body.item.id &&
+          item.detail.includes(`运行=${passedRun.id}`) &&
+          item.detail.includes('网络访问=是'),
+      ),
+    '真实 Web 执行缺少前后审计记录',
+  )
 
   await new Promise((resolve) => server.close(resolve))
   console.log('web smoke ok')
