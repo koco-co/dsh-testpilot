@@ -1244,5 +1244,6 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-hidden-alert-panel { border-color: var(--tp-warning-border); }
 .tp-settings-brand { font-size: 15px; font-weight: 600; color: var(--tp-text-primary); }
 .tp-settings-card-title { font-size: var(--tp-fs-base); font-weight: 600; color: var(--tp-text-primary); }
+.tp-dirty-pill { display: inline-flex; align-items: center; margin-left: 8px; height: 18px; padding: 0 7px; border-radius: var(--tp-radius-pill); background: var(--tp-warning-fill); border: .5px solid var(--tp-warning-border); color: var(--tp-warning-text); font-size: var(--tp-fs-xs); font-weight: 500; vertical-align: middle; }
 `
 

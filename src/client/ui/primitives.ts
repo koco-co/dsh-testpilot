@@ -51,8 +51,9 @@ export function createUiPrimitives(deps: {
   useEffect: typeof import('react').useEffect
   useIsomorphicLayoutEffect: typeof import('react').useLayoutEffect
   inferButtonIcon: (children: React.ReactNode) => React.ReactNode
+  confirmDiscard?: () => Promise<boolean>
 }) {
-  const { React, h, useState, useEffect, useIsomorphicLayoutEffect, inferButtonIcon } = deps
+  const { React, h, useState, useEffect, useIsomorphicLayoutEffect, inferButtonIcon, confirmDiscard } = deps
 
   function Button(props: {
     children?: React.ReactNode
@@ -571,10 +572,31 @@ export function createUiPrimitives(deps: {
     )
   }
 
-  /** 组件层：模态框（禁用遮罩点击误关，必须通过内部操作按钮或 Esc 关闭）。 */
-  function Modal(props: { title: string; description?: string; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }): JSX.Element {
+  /** 组件层：模态框（禁用遮罩点击误关，必须通过内部操作按钮或 Esc 关闭；dirty 为 true 时离开前弹窗确认）。 */
+  function Modal(props: { title: string; description?: string; dirty?: boolean; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }): JSX.Element {
     const dialogRef = React.useRef<HTMLDivElement | null>(null)
-    useDialogDismiss(props.onClose, dialogRef)
+    const confirmingRef = React.useRef(false)
+    const dirtyRef = React.useRef(Boolean(props.dirty))
+    dirtyRef.current = Boolean(props.dirty)
+    const onCloseRef = React.useRef(props.onClose)
+    onCloseRef.current = props.onClose
+    const requestClose = (): void => {
+      if (!dirtyRef.current || !confirmDiscard) {
+        onCloseRef.current()
+        return
+      }
+      if (confirmingRef.current) return
+      confirmingRef.current = true
+      void confirmDiscard()
+        .then((ok) => {
+          confirmingRef.current = false
+          if (ok) onCloseRef.current()
+        })
+        .catch(() => {
+          confirmingRef.current = false
+        })
+    }
+    useDialogDismiss(requestClose, dialogRef)
     return h(
       'div',
       { className: 'tp-modal-mask' },
@@ -595,10 +617,10 @@ export function createUiPrimitives(deps: {
           h(
             'div',
             { style: { minWidth: 0 } },
-            h('h3', { className: 'tp-modal-title' }, props.title),
+            h('h3', { className: 'tp-modal-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
             props.description ? h('p', { className: 'tp-modal-desc' }, props.description) : null,
           ),
-          h(DialogClose, { onClick: props.onClose }),
+          h(DialogClose, { onClick: requestClose }),
         ),
         h('div', { className: 'tp-modal-body' }, props.children),
         props.footer ? h('div', { className: 'tp-modal-foot' }, props.footer) : null,
@@ -606,7 +628,7 @@ export function createUiPrimitives(deps: {
     )
   }
 
-  /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC；查看详情类可传 backdropDismiss 开启点击遮罩关闭。 */
+  /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC；查看详情类可传 backdropDismiss 开启点击遮罩关闭；dirty 为 true 时离开前弹窗确认。 */
   function Drawer(props: {
     title: string
     subtitle?: string
@@ -615,6 +637,8 @@ export function createUiPrimitives(deps: {
     flow?: boolean
     /** 允许点击遮罩关闭（仅用于只读查看详情抽屉；编辑/新建表单保持 false 防止误丢改动）。 */
     backdropDismiss?: boolean
+    /** 表单是否存在未保存改动：为 true 时点击关闭或按 Esc 会二次确认，并展示「未保存」标识。 */
+    dirty?: boolean
     headerExtra?: React.ReactNode
     /** 底部固定操作区：抽屉内容区独立滚动，操作区始终可见。 */
     footer?: React.ReactNode
@@ -622,14 +646,36 @@ export function createUiPrimitives(deps: {
     children?: React.ReactNode
   }): JSX.Element {
     const dialogRef = React.useRef<HTMLElement | null>(null)
-    useDialogDismiss(props.onClose, dialogRef)
+    const confirmingRef = React.useRef(false)
+    const dirtyRef = React.useRef(Boolean(props.dirty))
+    dirtyRef.current = Boolean(props.dirty)
+    const onCloseRef = React.useRef(props.onClose)
+    onCloseRef.current = props.onClose
+    const requestClose = (): void => {
+      if (!dirtyRef.current || !confirmDiscard) {
+        onCloseRef.current()
+        return
+      }
+      if (confirmingRef.current) return
+      confirmingRef.current = true
+      void confirmDiscard()
+        .then((ok) => {
+          confirmingRef.current = false
+          if (ok) onCloseRef.current()
+        })
+        .catch(() => {
+          confirmingRef.current = false
+        })
+    }
+    useDialogDismiss(requestClose, dialogRef)
+    const canBackdropDismiss = Boolean(props.backdropDismiss && !props.dirty)
     return h(
       'div',
       {
-        className: props.backdropDismiss ? 'tp-drawer-mask tp-drawer-mask-dismissible' : 'tp-drawer-mask',
-        onClick: props.backdropDismiss
+        className: canBackdropDismiss ? 'tp-drawer-mask tp-drawer-mask-dismissible' : 'tp-drawer-mask',
+        onClick: canBackdropDismiss
           ? (event: React.MouseEvent) => {
-              if (event.target === event.currentTarget) props.onClose()
+              if (event.target === event.currentTarget) requestClose()
             }
           : undefined,
       },
@@ -650,10 +696,10 @@ export function createUiPrimitives(deps: {
           h(
             'div',
             { style: { minWidth: 0 } },
-            h('h3', { className: 'tp-drawer-title' }, props.title),
+            h('h3', { className: 'tp-drawer-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
             props.subtitle ? h('div', { className: 'tp-hint' }, props.subtitle) : null,
           ),
-          h('div', { className: 'tp-drawer-actions' }, props.headerExtra ?? null, h(DialogClose, { onClick: props.onClose })),
+          h('div', { className: 'tp-drawer-actions' }, props.headerExtra ?? null, h(DialogClose, { onClick: requestClose })),
         ),
         h('div', { className: 'tp-drawer-body' }, props.children),
         props.footer ? h('div', { className: 'tp-drawer-foot' }, props.footer) : null,

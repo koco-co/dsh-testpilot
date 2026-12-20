@@ -21,6 +21,7 @@ export function createTestpointsSection(kit: ClientKit) {
     usePageMemory,
     requestPageAction,
     startTestModeAiTask,
+    showToast,
     confirmDialog,
     nowText,
     Badge,
@@ -62,6 +63,9 @@ export function createTestpointsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    useEffect(() => {
+      if (notice) showToast.success(notice)
+    }, [notice])
 
     // 详情/编辑抽屉
     const [activeId, setActiveId] = useState<string | null>(null)
@@ -705,6 +709,7 @@ export function createTestpointsSection(kit: ClientKit) {
               subtitle: `${CATEGORY_LABEL[activeItem.category] ?? activeItem.category} · ${activeItem.priority}`,
               wide: true,
               backdropDismiss: !editMode,
+              dirty: editMode && (editTitle !== activeItem.title || editDescription !== (activeItem.description ?? '') || editModuleId !== (activeItem.moduleId ?? '') || editPriority !== activeItem.priority || editCategory !== activeItem.category),
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)
@@ -824,6 +829,7 @@ export function createTestpointsSection(kit: ClientKit) {
             {
               title: '新建测试点',
               wide: true,
+              dirty: Boolean(newTitle.trim() || newDescription.trim()),
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',

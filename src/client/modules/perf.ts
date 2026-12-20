@@ -33,6 +33,7 @@ export function createPerfModule(kit: ClientKit) {
     usePageAction,
     navigateWorkbench,
     startTestModeAiTask,
+    showToast,
     confirmDialog,
     isRunActive,
     Badge,
@@ -431,6 +432,7 @@ export function createPerfModule(kit: ClientKit) {
         })
         if (editingId) await call('/tp/api/perf/scenarios/' + editingId, { method: 'PATCH', body: payloadText })
         else await call('/tp/api/perf/scenarios', { method: 'POST', body: payloadText })
+        showToast.success(editingId ? `已保存压测场景 ${editingId}` : '已新建压测场景')
         setShowForm(false)
         list.reload()
       } catch (cause) {
@@ -444,6 +446,7 @@ export function createPerfModule(kit: ClientKit) {
       setError(null)
       try {
         await call('/tp/api/perf/scenarios/' + scenario.id, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        showToast.success(`已确认压测场景 ${scenario.id}`)
         list.reload()
       } catch (cause) {
         setError(toErrorMessage(cause))
@@ -621,6 +624,12 @@ export function createPerfModule(kit: ClientKit) {
             title: editingId ? '编辑压测场景' : '新建压测场景',
             subtitle: '内置 HTTP 引擎对目标地址做固定并发压测；地址必须在回环或白名单内。',
             wide: true,
+            dirty: (() => {
+              const orig = editingId ? (list.data?.items ?? []).find((x) => x.id === editingId) : null
+              return orig
+                ? name !== orig.name || url !== orig.url || description !== orig.description || body !== (orig.body ?? '') || method !== orig.method
+                : Boolean(name.trim() || description.trim() || body.trim() || headersRows.length > 0 || url.trim() !== 'http://127.0.0.1:4173/health')
+            })(),
             onClose: () => setShowForm(false),
             footer: h(
               'div',

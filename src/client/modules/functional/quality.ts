@@ -28,6 +28,7 @@ export function createQualitySection(kit: ClientKit) {
     usePageMemory,
     requestPageAction,
     startTestModeAiTask,
+    showToast,
     confirmDialog,
     formatDate,
     Badge,
@@ -63,6 +64,9 @@ export function createQualitySection(kit: ClientKit) {
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [batchModuleId, setBatchModuleId] = useState('')
     const [notice, setNotice] = useState<string | null>(null)
+    useEffect(() => {
+      if (notice) showToast.success(notice)
+    }, [notice])
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
 
@@ -844,6 +848,7 @@ export function createQualitySection(kit: ClientKit) {
                   : '未关联功能模块',
               wide: true,
               backdropDismiss: !editMode,
+              dirty: editMode && (editTitle !== activeItem.title || editBackground !== (activeItem.background ?? '') || editImpact !== (activeItem.impact ?? '') || editDetail !== (activeItem.detail ?? '')),
               headerExtra:
                 !editMode && filtered.length > 1 && activeIndex >= 0
                   ? h(
@@ -1098,6 +1103,7 @@ export function createQualitySection(kit: ClientKit) {
             {
               title: '新建待澄清事项',
               wide: true,
+              dirty: Boolean(newTitle.trim() || newBackground.trim() || newImpact.trim() || newOptions.length > 0),
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',

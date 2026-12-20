@@ -22,6 +22,7 @@ export function createDbModule(kit: ClientKit) {
     React,
     h,
     useState,
+    useEffect,
     call,
     useLoad,
     requestPageAction,
@@ -43,6 +44,7 @@ export function createDbModule(kit: ClientKit) {
     FilterBar,
     Pager,
     usePaged,
+    showToast,
   } = kit
 
   const { DbSchemaPage } = createDbSchemaPage(kit)
@@ -64,6 +66,9 @@ export function createDbModule(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    useEffect(() => {
+      if (notice) showToast.success(notice)
+    }, [notice])
     const items = snippets.data?.items ?? []
     const connectionItems = connections.data?.items ?? []
     const counts = snippets.data?.counts ?? { total: 0, withConnection: 0, withParams: 0 }
@@ -282,6 +287,7 @@ export function createDbModule(kit: ClientKit) {
               title: editingId ? `编辑公共 SQL · ${editingId}` : '新建公共 SQL',
               subtitle: '公共 SQL 只保存只读模板；执行仍走「SQL 查询」页的单条只读校验。',
               wide: true,
+              dirty: Boolean(draft.name.trim() || draft.sql.trim() || draft.description.trim()),
               onClose: () => setEditorOpen(false),
               footer: h(
                 'div',
@@ -633,6 +639,7 @@ export function createDbModule(kit: ClientKit) {
               title: modalMode === 'edit' ? '编辑数据库连接' : '新建数据库连接',
               subtitle: `${activeEnvLabel} · 远程密码安全存于 DSH 凭据，查询默认只读`,
               wide: true,
+              dirty: Boolean(name.trim() || host.trim() || database.trim() || note.trim()),
               onClose: () => { setModalMode(null); setEditingId(null) },
               footer: h(
                 'div',

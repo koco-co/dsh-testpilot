@@ -77,17 +77,19 @@ window.__ModuleLoader__.load({
       title: string
       message: string
       confirmLabel: string
+      cancelLabel: string
       danger: boolean
       resolve: (ok: boolean) => void
     }
     let activeConfirmRequest: ConfirmRequest | null = null
     const confirmListeners = new Set<() => void>()
-    function confirmDialog(message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
+    function confirmDialog(message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }): Promise<boolean> {
       return new Promise<boolean>((resolve) => {
         activeConfirmRequest = {
           title: options?.title ?? '确认操作',
           message,
           confirmLabel: options?.confirmLabel ?? '确认删除',
+          cancelLabel: options?.cancelLabel ?? '取消',
           danger: options?.danger ?? true,
           resolve,
         }
@@ -809,6 +811,13 @@ window.__ModuleLoader__.load({
       useEffect,
       useIsomorphicLayoutEffect,
       inferButtonIcon,
+      confirmDiscard: () =>
+        confirmDialog('当前表单有未保存的改动，确定放弃并关闭吗？', {
+          title: '放弃未保存改动',
+          confirmLabel: '放弃并关闭',
+          cancelLabel: '继续编辑',
+          danger: true,
+        }),
     })
 
     const {
@@ -874,7 +883,7 @@ window.__ModuleLoader__.load({
           footer: h(
             React.Fragment,
             null,
-            h('button', { type: 'button', className: 'tp-btn', onClick: () => settleConfirm(false) }, '取消'),
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => settleConfirm(false) }, req.cancelLabel),
             h(
               'button',
               {

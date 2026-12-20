@@ -66,6 +66,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     ErrorBanner,
     Drawer,
     Field,
+    showToast,
     AssertionsTable,
     buildInterfaceAiTask,
     buildScenarioAiTask,
@@ -208,10 +209,12 @@ export function createInterfacesFormSection(kit: ClientKit) {
         }
         if (source) {
           await call(`/tp/api/interfaces/${encodeURIComponent(source.id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+          showToast.success(`已保存接口 ${source.id}`)
           props.onSaved(`接口 ${source.id} 已保存`)
         } else {
           // 宿主路由会固定写入 source='manual' 与 status='draft'，无需前端传来源。
           await call('/tp/api/interfaces', { method: 'POST', body: JSON.stringify(payload) })
+          showToast.success('已新建接口（草稿）')
           props.onSaved('接口已登记（来源：手工），可继续调试或生成用例')
         }
         props.onClose()
@@ -228,6 +231,9 @@ export function createInterfacesFormSection(kit: ClientKit) {
         title: source ? '编辑接口' : '新建接口',
         subtitle: source ? `${source.id} · 手工维护接口定义` : '手动登记接口定义；保存后可调试、生成用例',
         wide: true,
+        dirty: source
+          ? Boolean(name !== source.name || method !== source.method || path !== source.path || module !== (source.module ?? '') || summary !== (source.summary ?? ''))
+          : Boolean(name.trim() || path.trim() || summary.trim() || body.trim()),
         onClose: props.onClose,
         footer: h(
           'div',

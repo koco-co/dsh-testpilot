@@ -42,6 +42,7 @@ export function createModulesSection(kit: ClientKit) {
     DrawerSection,
     Kv,
     RunDrawer,
+    showToast,
     confirmDialog,
     TableFrame,
     RowActions,
@@ -92,6 +93,9 @@ export function createModulesSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
+    useEffect(() => {
+      if (message) showToast.success(message)
+    }, [message])
 
     usePageAction<FunctionalFilterPayload>(FUNCTIONAL_ACTIONS.filterModules, (payload) => {
       if (!payload) return
@@ -411,6 +415,7 @@ export function createModulesSection(kit: ClientKit) {
               subtitle: `规则 ${activeModule.ruleCount} · 测试点 ${activeModule.testpointCount ?? 0} · 用例 ${activeModule.caseCount} · 待澄清 ${activeModule.openClarificationCount ?? 0}`,
               wide: true,
               backdropDismiss: !editMode,
+              dirty: editMode && (editName !== activeModule.name || editDesc !== (activeModule.description ?? '')),
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)
@@ -609,6 +614,7 @@ export function createModulesSection(kit: ClientKit) {
             {
               title: '新建功能模块',
               wide: true,
+              dirty: Boolean(newName.trim() || newDesc.trim()),
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',
@@ -657,6 +663,9 @@ export function createModulesSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
+    useEffect(() => {
+      if (message) showToast.success(message)
+    }, [message])
 
     usePageAction<GenerationFilterState>(GENERATION_META.rule.action, (payload) => {
       if (payload && Array.isArray(payload.ids)) {
@@ -1169,6 +1178,7 @@ export function createModulesSection(kit: ClientKit) {
               subtitle: activeRule.moduleId ? `所属模块：${moduleMap.get(activeRule.moduleId) ?? activeRule.moduleId}（${activeRule.moduleId}）` : '未归类',
               wide: true,
               backdropDismiss: !editMode,
+              dirty: editMode && (editTitle !== activeRule.title || editContent !== (activeRule.content ?? '') || editModuleId !== (activeRule.moduleId ?? '')),
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)
@@ -1262,6 +1272,7 @@ export function createModulesSection(kit: ClientKit) {
             {
               title: '新建业务规则',
               wide: true,
+              dirty: Boolean(title.trim() || content.trim()),
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',
@@ -1329,6 +1340,9 @@ export function createModulesSection(kit: ClientKit) {
     const [pendingOnly, setPendingOnly] = usePageMemory('cases:pending', false)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    useEffect(() => {
+      if (notice) showToast.success(notice)
+    }, [notice])
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
 
@@ -2268,6 +2282,7 @@ export function createModulesSection(kit: ClientKit) {
               title: '新建结构化测试用例',
               subtitle: '保存为草稿后可提交 AI 预评审或批量审批',
               wide: true,
+              dirty: Boolean(title.trim() || preconditions.trim() || testData.trim() || tags.length > 0 || newSteps.some((s) => s.action.trim() || s.expected.trim())),
               onClose: () => setFormOpen(false),
               footer: h(
                 'div',
@@ -2715,6 +2730,10 @@ export function createModulesSection(kit: ClientKit) {
               title: `编辑用例 · ${editId}`,
               subtitle: '支持结构化前置条件、测试数据、标签与步骤预期编辑',
               wide: true,
+              dirty: (() => {
+                const cur = items.find((item) => item.id === editId)
+                return Boolean(cur && (editTitle !== cur.title || editPriority !== cur.priority || editModuleId !== (cur.moduleId ?? '') || editPreconditions !== (cur.preconditions ?? '') || editTestData !== (cur.testData ?? '')))
+              })(),
               onClose: () => setEditId(null),
               footer: h(
                 'div',

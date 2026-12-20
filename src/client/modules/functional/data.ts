@@ -21,6 +21,7 @@ export function createDataSection(kit: ClientKit) {
     queueRestoreNotice,
     consumeRestoreNotice,
     navigateWorkbench,
+    showToast,
     confirmDialog,
     downloadFile,
     nowText,
@@ -805,6 +806,9 @@ export function createDataSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    useEffect(() => {
+      if (notice) showToast.success(notice)
+    }, [notice])
 
     const items = list.data?.items ?? []
     const allTags = Array.from(new Set(items.flatMap((item) => item.tags ?? []))).sort()
@@ -1004,6 +1008,7 @@ export function createDataSection(kit: ClientKit) {
               title: '新建经验沉淀',
               subtitle: '沉淀测试方法、环境踩坑或接口编排经验，供团队与 AI 会话检索。',
               wide: true,
+              dirty: Boolean(title.trim() || content.trim() || tags.length > 0),
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',
@@ -1030,6 +1035,7 @@ export function createDataSection(kit: ClientKit) {
               subtitle: `${detailItem.id} · 更新于 ${nowText(detailItem.meta.updatedAt)}${typeof detailItem.citeCount === 'number' && detailItem.citeCount > 0 ? ` · 已引用 ${detailItem.citeCount} 次` : ''}`,
               wide: true,
               backdropDismiss: !editMode,
+              dirty: editMode && (editTitle !== detailItem.title || editContent !== (detailItem.content ?? '') || editTags.join(',') !== (detailItem.tags ?? []).join(',')),
               onClose: () => {
                 setDetailId(null)
                 setEditMode(false)

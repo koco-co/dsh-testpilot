@@ -52,6 +52,7 @@ export function createWebModule(kit: ClientKit) {
     FilterBar,
     Pager,
     usePaged,
+    showToast,
     buildWebScriptAiTask,
   } = kit
 
@@ -251,6 +252,7 @@ export function createWebModule(kit: ClientKit) {
             }),
           })
         }
+        showToast.success(isCreate ? '已新建 Web 脚本' : '已保存 Web 脚本')
         props.onSaved()
         props.onClose()
       } catch (err) {
@@ -390,6 +392,10 @@ export function createWebModule(kit: ClientKit) {
         title: isCreate ? '新建脚本' : `脚本详情 ${props.scriptId as string}`,
         subtitle: script ? script.name : '用 Playwright 脚本维护 Web 自动化步骤',
         wide: true,
+        backdropDismiss: readOnlyView,
+        dirty: !readOnlyView && (isCreate
+          ? Boolean(name.trim() || description.trim() || source.trim())
+          : Boolean(script && (name !== script.name || description !== (script.description ?? '') || source !== script.source || headless !== script.headless))),
         headerExtra: readOnlyView
           ? h('button', { type: 'button', className: 'tp-btn', onClick: props.onEdit }, '编辑')
           : null,

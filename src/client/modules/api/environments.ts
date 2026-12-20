@@ -12,6 +12,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
   const {
     h,
     useState,
+    useEffect,
     call,
     useLoad,
     confirmDialog,
@@ -26,6 +27,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
     Pager,
     usePaged,
     RowActions,
+    showToast,
   } = kit
 
   interface EnvVarDraft {
@@ -72,6 +74,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    useEffect(() => {
+      if (notice) showToast.success(notice)
+    }, [notice])
     const [envQuery, setEnvQuery] = useState('')
 
     const items = list.data?.items ?? []

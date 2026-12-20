@@ -99,7 +99,7 @@ export interface ClientKit
   consumeRestoreNotice: (workspaceId: string) => PendingRestoreNotice | null
   startTestModeAiTask: (task: AiSessionTask) => Promise<string>
   showToast: ReturnType<typeof createToastSystem>['showToast']
-  confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
+  confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
   nowText: (iso: string | undefined) => string
   formatDate: (value: string | undefined, options?: { withTime?: boolean }) => string

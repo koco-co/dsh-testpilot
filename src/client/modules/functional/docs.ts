@@ -156,6 +156,7 @@ export function createDocsSection(kit: ClientKit) {
     React,
     h,
     useState,
+    useEffect,
     call,
     useLoad,
     usePageMemory,
@@ -178,6 +179,7 @@ export function createDocsSection(kit: ClientKit) {
     Pager,
     usePaged,
     confirmDialog,
+    showToast,
     startTestModeAiTask,
   } = kit
 
@@ -203,6 +205,9 @@ export function createDocsSection(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
     const [importBusy, setImportBusy] = useState(false)
     const [importMessage, setImportMessage] = useState<string | null>(null)
+    useEffect(() => {
+      if (importMessage) showToast.success(importMessage)
+    }, [importMessage])
     const [pendingFile, setPendingFile] = useState<File | null>(null)
     const [pendingError, setPendingError] = useState<string | null>(null)
     const [pending, setPending] = useState<{ name: string; format: string; size: number; chars: number; openapi: boolean; docx: boolean; pdf: boolean } | null>(null)
@@ -1022,6 +1027,7 @@ export function createDocsSection(kit: ClientKit) {
             {
               title: '新建需求文档',
               wide: true,
+              dirty: Boolean(title.trim() || content.trim()),
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',
@@ -1214,6 +1220,7 @@ export function createDocsSection(kit: ClientKit) {
               subtitle: `${selected.format.toUpperCase()} · ${editContent.length} 字符${(selected.version ?? 0) > 0 ? ` · v${selected.version}` : ''}`,
               wide: true,
               backdropDismiss: docViewMode !== 'edit',
+              dirty: docViewMode === 'edit' && (editTitle !== selected.title || editContent !== (selected.content ?? '') || editIteration !== (selected.isIteration === true)),
               headerExtra: h(Seg, {
                 value: docViewMode,
                 items: [

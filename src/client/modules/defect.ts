@@ -68,6 +68,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     Select,
     Seg,
     confirmDialog,
+    showToast,
     startTestModeAiTask,
     ErrorBanner,
     Drawer,
@@ -299,6 +300,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         )
         const failed = results.filter((r) => r.status === 'rejected')
         if (failed.length > 0) setError(`${failed.length} 条缺陷删除失败`)
+        else showToast.success(`已删除 ${validSelectedIds.length} 条缺陷`)
         setSelectedIds([])
         list.reload()
       } finally {
@@ -318,6 +320,7 @@ export function createDefectModule(kit: DefectModuleKit) {
           method: 'PATCH',
           body: JSON.stringify({ status }),
         })
+        showToast.success(`已更新缺陷 ${id} 状态为「${DEFECT_STATUS_LABEL_EXT[status] ?? status}」`)
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -366,6 +369,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         setExpected('')
         setActual('')
         setSteps('')
+        showToast.success('已新建缺陷')
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -413,6 +417,7 @@ export function createDefectModule(kit: DefectModuleKit) {
           }),
         })
         setEditId(null)
+        showToast.success(`已保存缺陷 ${id}`)
         list.reload()
       } catch (err) {
         setEditError(toErrorMessage(err))
@@ -434,6 +439,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         await call(`/tp/api/defects/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
         if (selectedId === item.id) setSelectedId(null)
         if (editId === item.id) setEditId(null)
+        showToast.success(`已删除缺陷 ${item.id}`)
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -679,6 +685,7 @@ export function createDefectModule(kit: DefectModuleKit) {
               {
                 title: '新建缺陷',
                 subtitle: '保存后列表保持原位；可继续在详情抽屉中补充信息与流转状态。',
+                dirty: Boolean(title.trim() || description.trim() || expected.trim() || actual.trim() || steps.trim() || assignee.trim()),
                 onClose: () => setCreating(false),
                 footer: [
                   h('button', { key: 'cancel', type: 'button', className: 'tp-btn', onClick: () => setCreating(false) }, '取消'),
@@ -881,6 +888,10 @@ export function createDefectModule(kit: DefectModuleKit) {
               title: `编辑缺陷 ${editId}`,
               subtitle: '保存后立即写入缺陷记录，可同步调整指派人与复现步骤',
               wide: true,
+              dirty: (() => {
+                const cur = items.find((item) => item.id === editId)
+                return Boolean(cur && (editTitle !== cur.title || editSeverity !== cur.severity || editDescription !== cur.description || editExpected !== cur.expected || editActual !== cur.actual || editAssignee !== (cur.assignee ?? '')))
+              })(),
               onClose: () => setEditId(null),
               footer: h(
                 'div',
