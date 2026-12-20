@@ -33,6 +33,7 @@ export function createRunDrawerSection(kit: ClientKit) {
     jsonText,
     getCachedToken,
     activeWorkspaceId,
+    downloadFile,
     Drawer,
     DrawerSection,
     Kv,
@@ -105,6 +106,10 @@ export function createRunDrawerSection(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
+      if (!isDefectModuleVisible()) {
+        setDefect(null)
+        return
+      }
       if (!defectId) {
         setDefect(null)
         return
@@ -127,6 +132,8 @@ export function createRunDrawerSection(kit: ClientKit) {
         alive = false
       }
     }, [defectId])
+
+    if (!isDefectModuleVisible()) return h(DefectDraftSection, { run })
 
     const createDefect = async (): Promise<void> => {
       setBusy(true)
@@ -165,9 +172,6 @@ export function createRunDrawerSection(kit: ClientKit) {
         setBusy(false)
       }
     }
-
-    // 缺陷管理默认下线后，运行详情不再出现「创建缺陷」入口；历史 run.defectId 仍保留在数据中。
-    if (!isDefectModuleVisible()) return null
 
     if (!defectId) {
       return h(
@@ -222,6 +226,56 @@ export function createRunDrawerSection(kit: ClientKit) {
         : defect
           ? h('div', { className: 'tp-analysis-muted' }, '缺陷已关闭，状态不可再变更。')
           : null,
+    )
+  }
+
+  /** 缺陷管理隐藏后的失败归因降级：只读导出 Markdown 草稿，不调用缺陷台账、不出现入库入口。 */
+  function DefectDraftSection({ run }: { run: RunRecord }): JSX.Element | null {
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    if (run.status === 'passed') return null
+
+    const exportDraft = async (): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        const data = (await call(`/tp/api/runs/${encodeURIComponent(run.id)}/defect-draft`)) as {
+          filename?: string
+          content?: string
+          contentType?: string
+        }
+        downloadFile(
+          String(data.filename ?? `defect-draft-${run.id}.md`),
+          String(data.content ?? ''),
+          String(data.contentType ?? 'text/markdown; charset=utf-8'),
+        )
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    return h(
+      DrawerSection,
+      { title: '缺陷草稿' },
+      h('div', { className: 'tp-hint' }, '缺陷管理已隐藏：失败归因仍可导出标准 Markdown 缺陷草稿，不会写入缺陷台账。'),
+      h(ErrorBanner, { error }),
+      h(
+        'div',
+        { className: 'tp-defect-actions' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn',
+            disabled: busy,
+            'data-tp-defect-draft-export': 'true',
+            onClick: () => { void exportDraft() },
+          },
+          busy ? '生成中…' : '导出缺陷草稿（Markdown）',
+        ),
+      ),
     )
   }
 

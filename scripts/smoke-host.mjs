@@ -5162,6 +5162,21 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   expect(toOpen.status === 200 && toCannot.status === 200 && reopen.status === 200, '#281 缺陷新状态机流转失败')
   const mdExp = await api(`/tp/api/defects/${d281.body.item.id}/export`)
   expect(mdExp.status === 200 && mdExp.body.content.includes('P0缺陷状态机测试'), '#281 缺陷 Markdown 导出失败')
+  const draft281 = await api(`/tp/api/runs/${failRun.body.run.id}/defect-draft`)
+  expect(
+    draft281.status === 200 &&
+      draft281.body.filename === `defect-draft-${failRun.body.run.id}.md` &&
+      draft281.body.contentType.startsWith('text/markdown') &&
+      draft281.body.content.includes(`# 缺陷草稿 ${failRun.body.run.id}`) &&
+      draft281.body.content.includes(`- **关联运行**：${failRun.body.run.id}`) &&
+      draft281.body.content.includes('## 问题描述') &&
+      draft281.body.content.includes('## 预期结果') &&
+      draft281.body.content.includes('## 实际结果') &&
+      draft281.body.content.includes('## 复现步骤') &&
+      draft281.body.content.includes('【AI 失败归因') &&
+      draft281.body.content.includes('1. GET '),
+    `#281 隐藏缺陷管理后的失败归因草稿导出异常：${JSON.stringify(draft281.body)}`,
+  )
   console.log('- #281: defect extended statuses & Markdown export ok')
 }
 

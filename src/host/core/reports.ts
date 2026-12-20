@@ -89,6 +89,40 @@ export function deriveDefectFromRun(
   return { title, description, expected, actual, steps }
 }
 
+/** 隐藏缺陷管理后，从已脱敏的失败运行派生可直接复制/导出的标准 Markdown 缺陷草稿。 */
+export function buildDefectDraftFromRun(
+  run: Run,
+  iface: Interface | null,
+): { filename: string; contentType: string; content: string } {
+  const draft = deriveDefectFromRun(run, iface)
+  const lines = [
+    `# 缺陷草稿 ${draft.title}`,
+    '',
+    '- **严重级**：normal',
+    '- **状态**：draft',
+    `- **关联运行**：${run.id}`,
+    '- **复现次数**：1',
+    '',
+    '## 问题描述',
+    draft.description || '—',
+    '',
+    '## 预期结果',
+    draft.expected || '—',
+    '',
+    '## 实际结果',
+    draft.actual || '—',
+    '',
+    '## 复现步骤',
+    ...(draft.steps.length > 0 ? draft.steps.map((step, index) => `${index + 1}. ${step}`) : ['—']),
+    '',
+  ]
+  return {
+    filename: `defect-draft-${run.id}.md`,
+    contentType: 'text/markdown; charset=utf-8',
+    content: lines.join('\n'),
+  }
+}
+
 function reportValue(value: unknown): string {
   if (value === undefined || value === null) return '—'
   if (typeof value === 'string') return value

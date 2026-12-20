@@ -42,7 +42,7 @@ import { redactText, sanitizeRun } from "../redact.js"
 import { artifactsRoot } from "../web.js"
 import { cronNext } from "../core/cron.js"
 import { ensureDefaultProject, normalizeScenarioSteps } from "../core/storage.js"
-import { buildRunReport, buildRunsReport, deriveDefectFromRun, renderReportPdf } from "../core/reports.js"
+import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, deriveDefectFromRun, renderReportPdf } from "../core/reports.js"
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from "../core/run-events.js"
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -538,6 +538,17 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     }
     const format = requested === 'json' || requested === 'html' ? requested : 'md'
     send(res, 200, { ok: true, ...buildRunReport(item, linked, format, webScript) })
+    return true
+  }
+
+  const defectDraftMatch = /^\/tp\/api\/runs\/(RUN-\d{3,})\/defect-draft$/.exec(path)
+  if (method === 'GET' && defectDraftMatch) {
+    const id = defectDraftMatch[1]
+    const rawItem = await runs.get(id)
+    if (!rawItem) throw new HttpError(404, `运行记录不存在：${id}`)
+    const item = sanitizeRun(rawItem)
+    const iface = item.interfaceId ? ((await interfaces.get(item.interfaceId)) ?? null) : null
+    send(res, 200, { ok: true, ...buildDefectDraftFromRun(item, iface) })
     return true
   }
 

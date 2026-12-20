@@ -153,6 +153,7 @@ const created = {
   caseRefId: '',
   caseCreatedId: '',
   defectIds: [],
+  runIds: [],
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -164,6 +165,8 @@ let allowExpected422 = false
 let allowExpected409 = false
 let collector424Count = 0
 const sseRequests = []
+/** 原缺陷模块显隐状态；仅 #281 的隐藏态回归会临时修改，并在 finally 中恢复。 */
+let defectVisibilityBefore = null
 /** 真实 UI 当前选中的工作区（由插件请求头观察得到；创建测试资产必须落在同一工作区）。 */
 let uiWorkspaceId = ''
 
@@ -876,10 +879,81 @@ try {
   await compareDrawer2.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 13: 压测记录设为基线、基线对比抽屉与清除基线闭环通过')
 
+  // E2E 14（#281）：隐藏缺陷管理后，失败归因不渲染入库入口，仍可下载脱敏 Markdown 缺陷草稿。
+  defectVisibilityBefore = (await api('/tp/api/settings')).settings.modules.defect === true
+  await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: false } }) })
+  const hiddenFail = await api('/tp/api/execute', {
+    method: 'POST',
+    body: JSON.stringify({
+      interfaceId: created.ifaceId,
+      environmentId: created.envId,
+      assertions: [{ type: 'status', expected: 599 }],
+    }),
+  })
+  const hiddenRunId = hiddenFail.run.id
+  created.runIds.push(hiddenRunId)
+  assert(hiddenFail.run.status === 'failed', `#281 失败运行构造异常：${JSON.stringify(hiddenFail.run.status)}`)
+  const defectsBefore = await api('/tp/api/defects?limit=200')
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await openTestPilot()
+  assert(
+    (await page.locator('.tp-topnav button', { hasText: '缺陷管理' }).count()) === 0,
+    '#281 隐藏缺陷管理后顶栏仍出现入口',
+  )
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试报告')
+  const hiddenRunSearch = page.getByPlaceholder('搜索运行编号或请求 URL…')
+  await hiddenRunSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await hiddenRunSearch.fill(hiddenRunId)
+  const hiddenRunRow = page.locator('tr', { hasText: hiddenRunId }).first()
+  await hiddenRunRow.waitFor({ state: 'visible', timeout: 10000 })
+  await hiddenRunRow.locator('button', { hasText: '查看' }).click()
+  const draftDrawer = page.locator('.tp-drawer').filter({ hasText: hiddenRunId })
+  await draftDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const draftButton = draftDrawer.locator('[data-tp-defect-draft-export]')
+  await draftButton.waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await draftDrawer.getByText('一键创建缺陷', { exact: true }).count()) === 0 &&
+      (await draftDrawer.getByText('创建中…', { exact: true }).count()) === 0,
+    '#281 隐藏缺陷管理后仍出现失效的缺陷入库按钮',
+  )
+  await draftDrawer.getByText('缺陷草稿', { exact: true }).first().waitFor({ state: 'visible', timeout: 5000 })
+  const [draftDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    draftButton.click(),
+  ])
+  assert(
+    draftDownload.suggestedFilename() === `defect-draft-${hiddenRunId}.md`,
+    `#281 缺陷草稿下载文件名异常：${draftDownload.suggestedFilename()}`,
+  )
+  const draftPath = await draftDownload.path()
+  const draftMarkdown = draftPath ? fs.readFileSync(draftPath, 'utf8') : ''
+  assert(
+    draftMarkdown.includes(`# 缺陷草稿 ${hiddenRunId}`) &&
+      draftMarkdown.includes(`- **关联运行**：${hiddenRunId}`) &&
+      draftMarkdown.includes('## 问题描述') &&
+      draftMarkdown.includes('## 预期结果') &&
+      draftMarkdown.includes('## 实际结果') &&
+      draftMarkdown.includes('## 复现步骤'),
+    `#281 下载的缺陷草稿内容不完整：${JSON.stringify(draftMarkdown.slice(0, 500))}`,
+  )
+  const defectsAfter = await api('/tp/api/defects?limit=200')
+  assert(
+    (defectsAfter.items || []).length === (defectsBefore.items || []).length,
+    '#281 隐藏态导出缺陷草稿不应写入缺陷台账',
+  )
+  await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) })
+  assert((await api('/tp/api/settings')).settings.modules.defect === defectVisibilityBefore, '#281 未恢复缺陷模块显隐设置')
+  console.log('✓ E2E 14: 隐藏缺陷管理后失败归因仅导出 Markdown 缺陷草稿且不写入台账通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (13/13, 0 console errors)')
+  console.log('ALL E2E PASSED (14/14, 0 console errors)')
 } finally {
+  if (defectVisibilityBefore !== null) {
+    await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
+  }
   // 清理测试数据（按外键引用反序清理：缺陷 → 用例 → 测试点 → 待澄清 → 功能模块）
+  for (const rid of created.runIds) await api(`/tp/api/runs/${rid}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
   for (const did of created.defectIds) await api(`/tp/api/defects/${did}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
