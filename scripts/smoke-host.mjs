@@ -6630,6 +6630,34 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #301/#304/#305/#306/#307: full cross-module functional/api/web/perf/db optimistic lock & D1-D8 regression ok')
 }
 
+// #211: OpenAPI 3 servers 的路径前缀必须并入导入接口路径（operation/path/root 三级覆盖）。
+{
+  const prefixedOpenapi = JSON.stringify({
+    openapi: '3.0.3',
+    info: { title: 'server prefix smoke', version: '1.0' },
+    servers: [{ url: 'https://petstore3.swagger.io/api/v3/' }],
+    paths: {
+      '/pet': { get: { summary: 'root server' } },
+      '/override': {
+        servers: [{ url: '/path-base' }],
+        get: { servers: [{ url: '/v2' }], summary: 'operation server' },
+        post: { summary: 'path server' },
+      },
+    },
+  })
+  const serverImport = await api('/tp/api/interfaces/import', {
+    method: 'POST',
+    body: JSON.stringify({ content: prefixedOpenapi }),
+  })
+  const serverPaths = (serverImport.body.items || []).map((item) => `${item.method} ${item.path}`).sort()
+  expect(
+    serverImport.status === 200 &&
+      serverImport.body.imported === 3 &&
+      JSON.stringify(serverPaths) === JSON.stringify(['GET /api/v3/pet', 'GET /v2/override', 'POST /path-base/override']),
+    `[#211] OpenAPI servers 前缀未并入导入路径：${JSON.stringify({ status: serverImport.status, paths: serverPaths })}`,
+  )
+}
+
 server.close()
 if (ownedTargetProc) {
   try {

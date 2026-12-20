@@ -500,6 +500,30 @@ function collectErrorCodes(doc: Record<string, unknown>, op: Record<string, unkn
   return out.length > 0 ? out : undefined
 }
 
+/** OpenAPI 3 server URL 的路径部分；operation/path/root 三级 servers 按优先级覆盖。 */
+function serverPathPrefix(doc: Record<string, unknown>, item: Record<string, unknown>, op: Record<string, unknown>): string {
+  const opServers = asArray(op.servers)
+  const itemServers = asArray(item.servers)
+  const servers = opServers.length > 0 ? opServers : itemServers.length > 0 ? itemServers : asArray(doc.servers)
+  for (const rawServer of servers) {
+    const server = asRecord(rawServer)
+    const variables = asRecord(server.variables)
+    const expanded = text(server.url).replace(/\{([^{}]+)\}/g, (match, name: string) => {
+      const variable = asRecord(variables[name])
+      return text(variable.default) || match
+    })
+    if (!expanded || expanded.includes('{')) continue
+    try {
+      const pathname = new URL(expanded, 'https://openapi.invalid').pathname.replace(/\/+$/, '')
+      if (!pathname || pathname === '/') return ''
+      return pathname.startsWith('/') ? pathname : `/${pathname}`
+    } catch {
+      // 忽略无效 server URL，继续看下一个候选。
+    }
+  }
+  return ''
+}
+
 export function parseOpenApi(content: string, meta?: { fileName?: string }): ImportResult {
   if (content.length > 1_500_000) throw new Error('OpenAPI 文档超过 1.5 MB 上限')
   let doc: Record<string, unknown>
@@ -532,10 +556,12 @@ export function parseOpenApi(content: string, meta?: { fileName?: string }): Imp
       const auth = securityAuth(doc, op)
       const request = requestContentOf(doc, op)
       const formRequest = request !== null && /multipart\/form-data|x-www-form-urlencoded/i.test(request.contentType)
+      const serverPrefix = serverPathPrefix(doc, item, op)
+      const operationPath = `${serverPrefix}${path.startsWith('/') ? path : `/${path}`}`
       interfaces.push({
-        name: summary.slice(0, 120) || text(op.operationId) || `${method.toUpperCase()} ${path}`,
+        name: summary.slice(0, 120) || text(op.operationId) || `${method.toUpperCase()} ${operationPath}`,
         method: method.toUpperCase() as ImportedInterface['method'],
-        path,
+        path: operationPath,
         module: text(tags[0]).slice(0, 80) || '默认',
         summary: summary.slice(0, 2000),
         params: collectParams(doc, op, path, auth.params),
