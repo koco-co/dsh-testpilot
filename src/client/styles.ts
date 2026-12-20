@@ -198,8 +198,8 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-badge-failed { border-color: var(--tp-danger-border); background: color-mix(in srgb, var(--tp-danger-text) 12%, transparent); color: var(--tp-danger-text); }
 .tp-drawer-mask { inset: 0; z-index: 1200; display: flex; justify-content: flex-end; background: var(--tp-scrim); position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; height: 100vh !important; width: 100vw !important; align-items: stretch !important; backdrop-filter: blur(2px); }
 .tp-drawer-mask-dismissible { cursor: pointer; }
-.tp-drawer { width: 480px; max-width: 100vw; display: flex; flex-direction: column; background: var(--tp-bg-layer-2); border-left: .5px solid var(--tp-border-2); box-shadow: var(--tp-shadow-lg); height: 100% !important; max-height: 100vh !important; overflow: hidden !important; border-radius: 0 !important; cursor: default; animation: tpDrawerIn .18s cubic-bezier(.16,1,.3,1); }
-.tp-drawer-wide { width: 680px; }
+.tp-drawer { box-sizing: border-box; width: clamp(420px, var(--tp-content-w, 480px), 560px); max-width: 100vw; display: flex; flex-direction: column; background: var(--tp-bg-layer-2); border-left: .5px solid var(--tp-border-2); box-shadow: var(--tp-shadow-lg); height: 100% !important; max-height: 100vh !important; overflow: hidden !important; border-radius: 0 !important; cursor: default; animation: tpDrawerIn .18s cubic-bezier(.16,1,.3,1); }
+.tp-drawer-wide { width: clamp(560px, var(--tp-content-w, 680px), 760px); }
 .tp-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: .5px solid var(--tp-border-1); flex: 0 0 auto; }
 .tp-drawer-title { margin: 0; font-size: var(--tp-fs-md); font-weight: 600; line-height: 22px; color: var(--tp-text-primary); }
 .tp-drawer-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -291,7 +291,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-bar-label { font-size: var(--tp-fs-xs); color: var(--tp-text-tertiary); white-space: nowrap; }
 .tp-donut-body { display: flex; align-items: center; gap: 18px; padding: 18px 16px; flex-wrap: wrap; }
 .tp-donut-legend { display: flex; flex-direction: column; gap: 8px; font-size: var(--tp-fs-sm); }
-.tp-drawer-flow { width: 600px; }
+.tp-drawer-flow { width: clamp(520px, var(--tp-content-w, 600px), 700px); }
 .tp-flow { display: flex; flex-direction: column; }
 .tp-flow-item { display: flex; gap: 10px; }
 .tp-flow-rail { flex: 0 0 28px; display: flex; flex-direction: column; align-items: center; }

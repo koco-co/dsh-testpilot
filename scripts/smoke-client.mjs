@@ -785,6 +785,22 @@ assert(renderedFrameCount === renderedTableCount, `every tp-table must be wrappe
 assert(clientBundleText.includes('tp-table-scroll'), 'tables must stay inside tp-table-scroll')
 assert(!tableHtml.includes('tp-table-cols-toggle'), 'table fold toggle must not render before layout measurement')
 
+// 抽屉宽度契约：跟随内容区测宽变量，并保留标准/宽版/流程三种上下限（#79）。
+assert(
+  clientBundleText.includes(
+    '.tp-drawer { box-sizing: border-box; width: clamp(420px, var(--tp-content-w, 480px), 560px);',
+  ),
+  'standard drawer width must stay responsive within 420–560px',
+)
+assert(
+  clientBundleText.includes('.tp-drawer-wide { width: clamp(560px, var(--tp-content-w, 680px), 760px); }'),
+  'wide drawer width must stay responsive within 560–760px',
+)
+assert(
+  clientBundleText.includes('.tp-drawer-flow { width: clamp(520px, var(--tp-content-w, 600px), 700px); }'),
+  'flow drawer width must stay responsive within 520–700px',
+)
+
 // 「缺陷管理 → 缺陷列表」（defect:defects）SSR：指标、筛选、列表区、空态必须直接可见。
 const defectHtml = renderInitialView({ moduleId: 'defect', pageId: 'defects', settings: { modules: { defect: true }, submenus: {} } })
 for (const expected of [
