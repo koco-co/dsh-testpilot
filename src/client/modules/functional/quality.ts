@@ -84,10 +84,7 @@ export function createQualitySection(kit: ClientKit) {
     const [newModuleId, setNewModuleId] = useState('')
     const [newBackground, setNewBackground] = useState('')
     const [newImpact, setNewImpact] = useState('')
-    const [newOptions, setNewOptions] = useState<ClarificationOption[]>([
-      { label: '', description: '' },
-      { label: '', description: '' },
-    ])
+    const [newOptions, setNewOptions] = useState<ClarificationOption[]>([])
 
     usePageAction<GenerationFilterState>(GENERATION_META.clarification.action, (payload) => {
       if (payload && Array.isArray(payload.ids)) {
@@ -206,7 +203,7 @@ export function createQualitySection(kit: ClientKit) {
         setNewModuleId('')
         setNewBackground('')
         setNewImpact('')
-        setNewOptions([{ label: '', description: '' }, { label: '', description: '' }])
+        setNewOptions([])
         setNotice('已新建待澄清事项')
         await list.reload()
       } catch (err) {

@@ -1969,7 +1969,7 @@ export function createModulesSection(kit: ClientKit) {
             'div',
             { className: 'tp-toolbar' },
             h('button', { type: 'button', className: 'tp-btn', onClick: () => { void openAiGenerateCases() } }, 'AI 生成用例'),
-            h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成批次（${activeBatchCount}）` : '生成批次'),
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成 Web 自动化批次（${activeBatchCount}）` : '生成 Web 自动化批次'),
             h(
               'button',
               {
