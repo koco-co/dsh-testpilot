@@ -173,6 +173,8 @@ export interface CaseItem {
   testPointId?: string | null
   interfaceId?: string | null
   scenarioId?: string | null
+  caseSpecId?: string | null
+  caseSpecVersion?: number
   webScriptId?: string | null
   appScriptId?: string | null
   linkedScenarios?: string[]

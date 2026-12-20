@@ -2419,6 +2419,8 @@ export function createModulesSection(kit: ClientKit) {
                 h('dd', null, h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? moduleMap.get(detail.moduleId) : null, fallback: '未归类' })),
                 h('dt', null, '关联测试点'),
                 h('dd', null, h(EntityRef, { id: detail.testPointId, name: detail.testPointId ? tpMap.get(detail.testPointId)?.title : null, fallback: '未关联' })),
+                h('dt', null, '规范来源'),
+                h('dd', null, detail.caseSpecId ? `${detail.caseSpecId}（v${Number(detail.caseSpecVersion) || 0}）` : '内置规范'),
                 detail.tags && detail.tags.length > 0
                   ? h(
                       React.Fragment,

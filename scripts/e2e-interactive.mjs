@@ -774,6 +774,7 @@ try {
   assert(detailText.includes('使用相同流水号重放支付成功回调'), `详情应回显第 2 步操作，实际：${detailText}`)
   assert(detailText.includes('返回幂等成功，不重复扣减库存或入账'), `详情应回显第 2 步预期结果，实际：${detailText}`)
   assert(detailText.includes('E2E_支付回调幂等测试点'), `详情应回显关联测试点名称，实际：${detailText}`)
+  assert(detailText.includes('规范来源') && detailText.includes('内置规范'), `未绑定团队规范的历史用例详情应显示规范来源为内置规范，实际：${detailText}`)
   await caseDetailDrawer.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 11: 测试用例结构化新建 Drawer（模块联动测试点 + 双列步骤/标签/数据）保存与详情回显通过')
 
