@@ -384,6 +384,7 @@ window.__ModuleLoader__.load({
       reload: () => void
     }
 
+    const USE_LOAD_TIMEOUT_MS = 30_000
     function useLoad<T>(loader: () => Promise<T>, deps: unknown[]): AsyncState<T> {
       const [data, setData] = useState<T | null>(null)
       const [error, setError] = useState<string | null>(null)
@@ -394,18 +395,25 @@ window.__ModuleLoader__.load({
         let alive = true
         setLoading(true)
         setError(null)
-        loader()
+        // 接口长时间无响应时转为错误态，避免页面永久停在「加载中…」；用户可点刷新重试
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('请求超时，请检查宿主是否在线后点击「刷新」重试')), USE_LOAD_TIMEOUT_MS)
+        })
+        Promise.race([loader(), timeout])
           .then((value) => {
-            if (alive) setData(value)
+            if (alive) setData(value as T)
           })
           .catch((err: unknown) => {
             if (alive) setError(toErrorMessage(err))
           })
           .finally(() => {
+            if (timer) clearTimeout(timer)
             if (alive) setLoading(false)
           })
         return () => {
           alive = false
+          if (timer) clearTimeout(timer)
         }
         // 仅按调用方显式传入的 deps 与 tick 触发重新拉取，避免 loader 闭包引用变化导致循环请求
       }, [tick, ...deps])
