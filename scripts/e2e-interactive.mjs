@@ -736,7 +736,9 @@ try {
   await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().waitFor({ state: 'visible', timeout: 5000 })
   await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().click()
 
-  // 填写前置条件、测试数据、标签
+  // 次要字段默认折叠，先像用户一样展开「更多信息」，再填写前置条件、测试数据、标签
+  await caseDrawer.locator('details.tp-more-fields summary').click()
+  await caseDrawer.locator('textarea[placeholder*="已存在已激活测试账号"]').waitFor({ state: 'visible', timeout: 5000 })
   await caseDrawer.locator('textarea[placeholder*="已存在已激活测试账号"]').fill('订单已创建且处于待支付状态')
   await caseDrawer.locator('textarea[placeholder*="username=demo_user"]').fill('orderNo=ORD-2026-001, amount=9900')
   const tagInput = caseDrawer.locator('input[placeholder*="输入标签后按回车"]')
