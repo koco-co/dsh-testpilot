@@ -240,6 +240,7 @@ export function createSimulatorModals(kit: ClientKit) {
             {
               title: '系统镜像详情',
               subtitle: imageDetail.displayName + ' · API ' + imageDetail.apiLevel,
+              backdropDismiss: true,
               onClose: () => setImageDetail(null),
               footer: h(
                 'div',
@@ -449,6 +450,7 @@ export function createSimulatorModals(kit: ClientKit) {
               title: '启动日志 · ' + avdLogTarget.name,
               subtitle: avdLogTarget.path,
               wide: true,
+              backdropDismiss: true,
               onClose: () => setAvdLogTarget(null),
               footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } }, h(Button, { variant: 'primary', onClick: () => setAvdLogTarget(null) }, '关闭')),
             },
@@ -462,6 +464,7 @@ export function createSimulatorModals(kit: ClientKit) {
               title: '安装指引',
               subtitle: '准备 JDK 17+，或复用本机已有的 Android SDK',
               wide: true,
+              backdropDismiss: true,
               onClose: () => setGuideOpen(false),
             },
             h(

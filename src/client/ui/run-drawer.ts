@@ -293,6 +293,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         title: run ? `运行详情 ${run.id}` : `运行详情 ${props.runId}`,
         subtitle: run ? (run.kind === 'app' ? `APP 脚本 · ${appScriptId}` : `${run.request.method} ${run.request.url}`) : undefined,
         wide: true,
+        backdropDismiss: true,
         headerExtra: run ? h(Badge, { status: run.status }) : null,
         onClose: props.onClose,
       },

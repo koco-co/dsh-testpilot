@@ -716,6 +716,7 @@ export function createAppAssetsSection(kit: ClientKit) {
               title: `${viewing.id} · ${viewing.name}`,
               subtitle: `${viewing.platform === 'ios' ? 'iOS' : 'Android'} · ${viewing.source.length} 字符${viewing.sourceCaseId ? ` · 来源用例 ${viewing.sourceCaseId}` : ''}`,
               wide: true,
+              backdropDismiss: true,
               onClose: () => setViewing(null),
               footer: h(
                 'div',
@@ -777,7 +778,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       runResult
         ? h(
             Drawer,
-            { title: `执行结果 · ${runResult.id}`, subtitle: `状态：${runResult.status}`, wide: true, onClose: () => setRunResult(null) },
+            { title: `执行结果 · ${runResult.id}`, subtitle: `状态：${runResult.status}`, wide: true, backdropDismiss: true, onClose: () => setRunResult(null) },
             runResult.error ? h(ErrorBanner, { error: runResult.error }) : null,
             h(
               DrawerSection,
@@ -1004,6 +1005,7 @@ export function createAppAssetsSection(kit: ClientKit) {
               title: `${viewing.id} · ${viewing.name}`,
               subtitle: viewing.description || '公共流程步骤片段',
               wide: true,
+              backdropDismiss: true,
               onClose: () => setViewing(null),
               footer: h(
                 'div',
@@ -1318,6 +1320,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             {
               title: `${viewing.id} · ${viewing.name}`,
               subtitle: `${viewing.appScriptIds.length} 个脚本 · 自动执行需接入 Appium`,
+              backdropDismiss: true,
               onClose: () => setViewing(null),
               footer: h(
                 'div',
@@ -1368,7 +1371,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       suiteResults
         ? h(
             Drawer,
-            { title: `套件执行结果 · ${suiteResults.suite.id}`, subtitle: `共 ${suiteResults.results.length} 个脚本`, wide: true, onClose: () => setSuiteResults(null) },
+            { title: `套件执行结果 · ${suiteResults.suite.id}`, subtitle: `共 ${suiteResults.results.length} 个脚本`, wide: true, backdropDismiss: true, onClose: () => setSuiteResults(null) },
             h(
               DrawerSection,
               { title: '逐脚本结果' },

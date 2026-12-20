@@ -252,6 +252,7 @@ export function createPerfDatasetsPlansSection(
             title: opened.name,
             subtitle: opened.id + ' · ' + opened.rows.length + ' 行 · ' + refScenarios(opened.id).length + ' 个场景引用',
             wide: true,
+            backdropDismiss: true,
             onClose: () => setDetailId(null),
             footer: h(
               'div',
@@ -533,7 +534,7 @@ export function createPerfDatasetsPlansSection(
         )
         : null,
       report
-        ? h(Drawer, { title: '压测报告 · ' + report.planName, subtitle: report.runId, wide: true, onClose: () => setReport(null) },
+        ? h(Drawer, { title: '压测报告 · ' + report.planName, subtitle: report.runId, wide: true, backdropDismiss: true, onClose: () => setReport(null) },
             h('div', { className: 'tp-stack' }, h(PerfResultPanel, { result: report.data, runId: report.runId })),
           )
         : null,

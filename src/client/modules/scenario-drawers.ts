@@ -693,6 +693,7 @@ export function createScenarioDrawers(kit: ClientKit) {
         title: `${props.scenario.id} 执行结果`,
         subtitle: props.scenario.name,
         flow: true,
+        backdropDismiss: true,
         headerExtra: latest ? h(Badge, { status: latest.status }) : null,
         onClose: props.onClose,
       },

@@ -98,9 +98,17 @@ export function createCommonComponents(deps: {
     type?: 'button' | 'submit'
     onClick?: () => void
   }) => JSX.Element
+  Select: (props: {
+    value?: string
+    className?: string
+    searchable?: boolean
+    'aria-label'?: string
+    onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void
+    children?: React.ReactNode
+  }) => JSX.Element
   navigateWorkbench: (moduleId: string, pageId: string) => void
 }) {
-  const { React, h, useState, Button, navigateWorkbench } = deps
+  const { React, h, useState, Button, Select, navigateWorkbench } = deps
 
   /** 空态：图标 + 标题 + 可选说明/CTA，几何对齐内置「自动化任务」空态。 */
   function Empty(props: { text: string; hint?: string; action?: React.ReactNode }): JSX.Element {
@@ -196,11 +204,13 @@ export function createCommonComponents(deps: {
     if (props.total <= PAGE_SIZE_OPTIONS[0]!) return null
     const page = Math.min(Math.max(1, props.page), pageCount)
     const submitJump = (): void => {
-      const num = Number.parseInt(jumpInput, 10)
+      const trimmed = jumpInput.trim()
+      if (!trimmed) return
+      const num = Number.parseInt(trimmed, 10)
       if (Number.isFinite(num) && num >= 1 && num <= pageCount) {
         props.onPage(num)
-        setJumpInput('')
       }
+      setJumpInput('')
     }
     return h(
       'div',
@@ -229,14 +239,15 @@ export function createCommonComponents(deps: {
       ),
       props.pageSize === undefined
         ? h(
-            'select',
+            Select,
             {
-              className: 'tp-pager-size',
-              value: globalSize,
+              className: 'tp-pager-size-select',
+              value: String(globalSize),
+              searchable: false,
               'aria-label': '每页条数',
               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setGlobalPageSize(Number(e.target.value)),
             },
-            PAGE_SIZE_OPTIONS.map((n) => h('option', { key: n, value: n }, `${n} 条/页`)),
+            PAGE_SIZE_OPTIONS.map((n) => h('option', { key: n, value: String(n) }, `${n} 条/页`)),
           )
         : null,
       pageCount > 7
@@ -292,7 +303,16 @@ export function createCommonComponents(deps: {
     }
     return h(
       'span',
-      { className: 'tp-info-tip', tabIndex: 0, 'aria-label': props.label ?? '详细说明', onMouseEnter: placePop, onFocus: placePop },
+      {
+        className: 'tp-info-tip',
+        tabIndex: 0,
+        'aria-label': props.label ?? '详细说明',
+        onMouseEnter: placePop,
+        onFocus: placePop,
+        onKeyDown: (event: React.KeyboardEvent<HTMLSpanElement>) => {
+          if (event.key === 'Escape') event.currentTarget.blur()
+        },
+      },
       h(
         'span',
         { className: 'tp-info-tip-btn', 'aria-hidden': 'true' },

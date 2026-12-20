@@ -705,6 +705,7 @@ export function createTestpointsSection(kit: ClientKit) {
               title: editMode ? `编辑测试点 · ${activeItem.id}` : `${activeItem.id} · ${activeItem.title}`,
               subtitle: `${CATEGORY_LABEL[activeItem.category] ?? activeItem.category} · ${activeItem.priority}`,
               wide: true,
+              backdropDismiss: !editMode,
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)

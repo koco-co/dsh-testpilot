@@ -411,6 +411,7 @@ export function createModulesSection(kit: ClientKit) {
               title: editMode ? `编辑功能模块 · ${activeModule.id}` : `${activeModule.id} · ${activeModule.name}`,
               subtitle: `规则 ${activeModule.ruleCount} · 测试点 ${activeModule.testpointCount ?? 0} · 用例 ${activeModule.caseCount} · 待澄清 ${activeModule.openClarificationCount ?? 0}`,
               wide: true,
+              backdropDismiss: !editMode,
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)
@@ -1176,6 +1177,7 @@ export function createModulesSection(kit: ClientKit) {
               title: editMode ? `编辑业务规则 · ${activeRule.id}` : `${activeRule.id} · ${activeRule.title}`,
               subtitle: activeRule.moduleId ? `所属模块：${moduleMap.get(activeRule.moduleId) ?? activeRule.moduleId}（${activeRule.moduleId}）` : '未归类',
               wide: true,
+              backdropDismiss: !editMode,
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)
@@ -2351,6 +2353,7 @@ export function createModulesSection(kit: ClientKit) {
               title: `${detail.id} · ${detail.title}`,
               subtitle: `${detail.priority} · ${moduleName(detail.moduleId)}`,
               wide: true,
+              backdropDismiss: true,
               onClose: () => setDetailId(null),
               footer: h(
                 'div',
@@ -2653,6 +2656,7 @@ export function createModulesSection(kit: ClientKit) {
               title: 'Web 自动化批量生成批次',
               subtitle: '进度按「是否出现新关联脚本」实时判定；可结束批次并对未生成项发起重试。',
               wide: true,
+              backdropDismiss: true,
               onClose: () => setBatchDrawerOpen(false),
             },
             (batchesQuery.data?.items ?? []).length === 0

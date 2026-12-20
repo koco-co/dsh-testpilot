@@ -774,6 +774,7 @@ export function createPerfModule(kit: ClientKit) {
             title: opened.name,
             subtitle: opened.id + ' · 内置 HTTP · ' + opened.vus + ' 并发 · ' + opened.durationSec + 's',
             wide: true,
+            backdropDismiss: true,
             onClose: () => setDetailId(null),
             footer: h(
               'div',

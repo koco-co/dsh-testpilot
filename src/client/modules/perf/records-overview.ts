@@ -410,6 +410,7 @@ export function createPerfRecordsOverviewSection(
               title: `基线对比 · ${compareRunId}`,
               subtitle: '对比当前运行与场景基线的关键延迟、吞吐与错误率变化',
               wide: true,
+              backdropDismiss: true,
               onClose: () => setCompareRunId(null),
               footer: h(
                 'div',
@@ -454,6 +455,7 @@ export function createPerfRecordsOverviewSection(
             title: '压测报告',
             subtitle: opened.id + ' · ' + opened.request.method + ' ' + opened.request.url,
             wide: true,
+            backdropDismiss: true,
             onClose: () => setOpenId(null),
             footer: h(
               'div',
@@ -634,7 +636,7 @@ export function createPerfRecordsOverviewSection(
             ),
       ),
       opened
-        ? h(Drawer, { title: '压测报告', subtitle: opened.id, wide: true, onClose: () => setReportId(null) },
+        ? h(Drawer, { title: '压测报告', subtitle: opened.id, wide: true, backdropDismiss: true, onClose: () => setReportId(null) },
             opened.perf ? h(PerfResultPanel, { title: '性能指标与 SLA 判定', result: opened.perf as PerfResultData, runId: opened.id }) : h(Empty, { text: '这条运行没有压测数据。' }),
           )
         : null,

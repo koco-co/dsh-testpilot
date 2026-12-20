@@ -1009,6 +1009,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         title: defect.title,
         subtitle: `${defect.id} · ${DEFECT_STATUS_LABEL[defect.status]}`,
         wide: true,
+        backdropDismiss: true,
         onClose: props.onClose,
         footer: h(
           'div',

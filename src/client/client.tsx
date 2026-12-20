@@ -827,7 +827,7 @@ window.__ModuleLoader__.load({
       ProgressRow,
       EntityRef,
       TagInput,
-    } = createCommonComponents({ React, h, useState, Button, navigateWorkbench })
+    } = createCommonComponents({ React, h, useState, Button, Select, navigateWorkbench })
 
     const { QueryBar } = createQueryBar({
       React,
@@ -1011,6 +1011,7 @@ window.__ModuleLoader__.load({
       queueRestoreNotice,
       consumeRestoreNotice,
       startTestModeAiTask,
+      showToast,
       confirmDialog,
       downloadFile,
       nowText,

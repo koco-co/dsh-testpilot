@@ -1221,6 +1221,7 @@ export function createDocsSection(kit: ClientKit) {
               title: `${selected.id} · ${selected.title}`,
               subtitle: `${selected.format.toUpperCase()} · ${editContent.length} 字符${(selected.version ?? 0) > 0 ? ` · v${selected.version}` : ''}`,
               wide: true,
+              backdropDismiss: docViewMode !== 'edit',
               headerExtra: h(Seg, {
                 value: docViewMode,
                 items: [

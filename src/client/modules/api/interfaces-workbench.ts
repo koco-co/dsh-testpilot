@@ -39,6 +39,7 @@ export function createInterfacesWorkbenchSection(
     Badge,
     Button,
     Select,
+    showToast,
     Modal,
     ErrorBanner,
     Drawer,
@@ -73,8 +74,6 @@ export function createInterfacesWorkbenchSection(
     const [execResult, setExecResult] = useState<RunRecord | null>(null)
     /** 执行前置校验：把问题定位到具体字段，避免点击后界面毫无反应。 */
     const [execFieldError, setExecFieldError] = useState<{ field: 'env' | 'headers' | 'variables' | 'body'; message: string } | null>(null)
-    /** 右上角瞬时提示，用于告知「为什么没有执行」。 */
-    const [execNotice, setExecNotice] = useState<string | null>(null)
     /** 执行结束后结果区高亮 2 秒，帮助用户定位到刚产生的记录。 */
     const [execFlash, setExecFlash] = useState(false)
     const [execCopied, setExecCopied] = useState(false)
@@ -360,14 +359,13 @@ export function createInterfacesWorkbenchSection(
       const issue = validateExecInput()
       if (issue) {
         setExecFieldError(issue)
-        setExecNotice(issue.message)
+        showToast.error(issue.message)
         setRequestError(null)
         if (issue.field === 'body') setBodyError(issue.message)
         focusExecField(issue.field)
         return
       }
       setExecFieldError(null)
-      setExecNotice(null)
       setBodyError(null)
       setRunning(true)
       setActionError(null)
@@ -396,13 +394,6 @@ export function createInterfacesWorkbenchSection(
       }
     }
 
-    /** 右上角提示 4 秒后自动收起，避免遮挡操作。 */
-    useEffect(() => {
-      if (!execNotice) return
-      const timer = window.setTimeout(() => setExecNotice(null), 4000)
-      return () => { window.clearTimeout(timer) }
-    }, [execNotice])
-
     /** 复制本次执行的失败信息，便于贴到缺陷或对话里。 */
     const copyExecError = async (): Promise<void> => {
       const failed = (execResult?.assertions ?? [])
@@ -413,10 +404,10 @@ export function createInterfacesWorkbenchSection(
         '本次执行没有可复制的错误信息。'
       if (await copyText(text)) {
         setExecCopied(true)
-        setExecNotice('已复制错误信息')
+        showToast.success('已复制错误信息')
         window.setTimeout(() => setExecCopied(false), 2000)
       } else {
-        setExecNotice('浏览器未允许写入剪贴板，请手动选择错误文本复制。')
+        showToast.error('浏览器未允许写入剪贴板，请手动选择错误文本复制。')
       }
     }
 
@@ -687,7 +678,6 @@ export function createInterfacesWorkbenchSection(
                 h('span', { className: 'tp-mono', style: { color: 'var(--dsw-alias-label-primary,#161616)' } }, `${item.method} ${item.path}`),
               ),
             ),
-            execNotice ? h('div', { className: 'tp-toast tp-toast-error tp-toast-right', role: 'alert' }, execNotice) : null,
             h(
               'div',
               { className: 'tp-panel', style: { padding: '12px 14px', marginTop: 4 } },

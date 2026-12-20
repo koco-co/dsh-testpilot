@@ -974,6 +974,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
               title: `规范差异明细 · ${inspectSuggestion.id}`,
               subtitle: `用例 ${inspectSuggestion.caseId} → 目标规范 ${inspectSuggestion.specId}（v${inspectSuggestion.specVersion}）`,
               wide: true,
+              backdropDismiss: true,
               onClose: () => setInspectSuggestion(null),
               footer:
                 inspectSuggestion.status === 'pending'
@@ -1163,6 +1164,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
               title: `用例规范 ${history.id}`,
               subtitle: `v${history.version} · ${history.status === 'confirmed' ? '已确认' : '草稿'} · 更新于 ${formatDate(history.updatedAt)}`,
               wide: true,
+              backdropDismiss: true,
               onClose: () => setHistory(null),
               footer: h(
                 'div',

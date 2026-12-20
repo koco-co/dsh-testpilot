@@ -65,6 +65,7 @@ export function createSettingsSection(kit: ClientKit) {
     useLoad,
     formatDate,
     Button,
+    Select,
     ErrorBanner,
     Empty,
     Modal,
@@ -813,10 +814,12 @@ export function createSettingsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
                 h(
-                  'select',
+                  Select,
                   {
-                    className: 'tp-input',
-                    style: { width: 'auto', minWidth: 130 },
+                    className: 'tp-select',
+                    style: { minWidth: 150 },
+                    searchable: false,
+                    'aria-label': '白名单规则类型',
                     value: wlKind,
                     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setWlKind(e.target.value as AllowlistEntryKind),
                   },

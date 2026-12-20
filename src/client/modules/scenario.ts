@@ -771,6 +771,7 @@ export function createScenarioModule(kit: ClientKit) {
               title: caseDetail.title,
               subtitle: `${caseDetail.id} · ${caseVerifyLabel(caseDetail)} · ${caseStatusLabel(caseDetail)}`,
               wide: true,
+              backdropDismiss: true,
               onClose: () => setCaseDetailId(null),
               footer: h(
                 'div',

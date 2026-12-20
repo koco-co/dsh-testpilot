@@ -83,7 +83,10 @@ export function createUiPrimitives(deps: {
         if (root && event.target instanceof Node && !root.contains(event.target)) setOpen(false)
       }
       const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') setOpen(false)
+        if (event.key === 'Escape') {
+          setOpen(false)
+          moreRef.current?.querySelector<HTMLButtonElement>('.tp-row-actions-more-btn')?.focus()
+        }
       }
       document.addEventListener('mousedown', onOutside)
       document.addEventListener('touchstart', onOutside)
@@ -122,7 +125,7 @@ export function createUiPrimitives(deps: {
       'div',
       { className: 'tp-row-actions', ref: rootRef },
       direct.map((action, index) =>
-        h('button', { key: `direct-${index}`, type: 'button', className: action.danger ? 'tp-btn tp-btn-danger' : 'tp-btn', disabled: action.disabled, title: action.title, onClick: action.onClick }, action.label),
+        h('button', { key: `direct-${index}`, type: 'button', className: action.danger ? 'tp-btn tp-btn-sm tp-btn-danger' : 'tp-btn tp-btn-sm', disabled: action.disabled, title: action.title, onClick: action.onClick }, action.label),
       ),
       overflow.length > 0
         ? h(
@@ -132,7 +135,7 @@ export function createUiPrimitives(deps: {
               'button',
               {
                 type: 'button',
-                className: open ? 'tp-btn tp-row-actions-more-btn tp-row-actions-more-btn-open' : 'tp-btn tp-row-actions-more-btn',
+                className: open ? 'tp-btn tp-btn-sm tp-row-actions-more-btn tp-row-actions-more-btn-open' : 'tp-btn tp-btn-sm tp-row-actions-more-btn',
                 'aria-haspopup': 'menu',
                 'aria-expanded': open,
                 title: '更多操作',
@@ -191,6 +194,8 @@ export function createUiPrimitives(deps: {
     const [query, setQuery] = useState('')
     const [focusIdx, setFocusIdx] = useState(-1)
     const wrapRef = React.useRef<HTMLDivElement | null>(null)
+    const menuRef = React.useRef<HTMLDivElement | null>(null)
+    const searchInputRef = React.useRef<HTMLInputElement | null>(null)
     const currentValue = props.value !== undefined ? String(props.value) : props.defaultValue !== undefined ? String(props.defaultValue) : ''
     const selected =
       options.find((opt) => opt.value === currentValue) ??
@@ -246,11 +251,26 @@ export function createUiPrimitives(deps: {
       }
     }, [open, focusIdx, visibleOptions])
 
+    useEffect(() => {
+      if (!open || !showSearch) return
+      searchInputRef.current?.focus({ preventScroll: true })
+    }, [open, showSearch])
+
+    useEffect(() => {
+      if (!open || focusIdx < 0) return
+      const menu = menuRef.current
+      if (!menu) return
+      const target = menu.querySelectorAll<HTMLElement>('[role="option"]')[focusIdx]
+      target?.scrollIntoView({ block: 'nearest' })
+    }, [open, focusIdx])
+
     const toggle = (): void => {
       if (props.disabled) return
       if (!open && wrapRef.current && typeof window !== 'undefined') {
         const rect = wrapRef.current.getBoundingClientRect()
-        setOpenUp(window.innerHeight - rect.bottom < 220 && rect.top > 220)
+        const spaceBelow = window.innerHeight - rect.bottom
+        const spaceAbove = rect.top
+        setOpenUp(spaceBelow < 240 && spaceAbove > spaceBelow)
       }
       if (!open) {
         setQuery('')
@@ -285,17 +305,21 @@ export function createUiPrimitives(deps: {
       open
         ? h(
             'div',
-            { className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`, role: 'listbox' },
+            { ref: menuRef, className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`, role: 'listbox' },
             showSearch
               ? h(
                   'div',
                   { className: 'tp-select-search' },
                   h('input', {
+                    ref: searchInputRef,
                     className: 'tp-input tp-select-search-input',
                     value: query,
                     placeholder: '搜索选项…',
                     'aria-label': '搜索选项',
-                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                      setQuery(event.target.value)
+                      setFocusIdx(0)
+                    },
                   }),
                 )
               : null,
@@ -422,7 +446,7 @@ export function createUiPrimitives(deps: {
           el.contains(mask) ||
           el.classList.contains('tp-modal-mask') ||
           el.classList.contains('tp-drawer-mask') ||
-          el.classList.contains('tp-toast')
+          el.classList.contains('tp-toast-host')
         ) {
           continue
         }
@@ -558,13 +582,15 @@ export function createUiPrimitives(deps: {
     )
   }
 
-  /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC（禁用遮罩点击误关）。 */
+  /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC；查看详情类可传 backdropDismiss 开启点击遮罩关闭。 */
   function Drawer(props: {
     title: string
     subtitle?: string
     wide?: boolean
     /** 用例节点流编排 / 执行结果抽屉：520px（与既有 wide 560px 区分）。 */
     flow?: boolean
+    /** 允许点击遮罩关闭（仅用于只读查看详情抽屉；编辑/新建表单保持 false 防止误丢改动）。 */
+    backdropDismiss?: boolean
     headerExtra?: React.ReactNode
     /** 底部固定操作区：抽屉内容区独立滚动，操作区始终可见。 */
     footer?: React.ReactNode
@@ -575,7 +601,14 @@ export function createUiPrimitives(deps: {
     useDialogDismiss(props.onClose, dialogRef)
     return h(
       'div',
-      { className: 'tp-drawer-mask' },
+      {
+        className: props.backdropDismiss ? 'tp-drawer-mask tp-drawer-mask-dismissible' : 'tp-drawer-mask',
+        onClick: props.backdropDismiss
+          ? (event: React.MouseEvent) => {
+              if (event.target === event.currentTarget) props.onClose()
+            }
+          : undefined,
+      },
       h(
         'aside',
         {
@@ -612,7 +645,7 @@ export function createUiPrimitives(deps: {
     return h(React.Fragment, null, h('dt', null, props.label), h('dd', null, props.children))
   }
 
-  /** 按钮锚定下拉菜单（点击外部或 Esc 关闭，用于「导入/接入」「更多」合并菜单）。 */
+  /** 按钮锚定下拉菜单（点击外部或 Esc 关闭，支持键盘导航与贴底向上翻转）。 */
   function ActionMenu(props: {
     label: string
     items: Array<RowAction | null | undefined>
@@ -620,7 +653,9 @@ export function createUiPrimitives(deps: {
     disabled?: boolean
   }): JSX.Element {
     const [open, setOpen] = React.useState(false)
+    const [placement, setPlacement] = React.useState<'down' | 'up'>('down')
     const rootRef = React.useRef<HTMLDivElement | null>(null)
+    const menuRef = React.useRef<HTMLDivElement | null>(null)
     const items = props.items.filter((x): x is RowAction => Boolean(x))
     React.useEffect(() => {
       if (!open) return undefined
@@ -629,7 +664,29 @@ export function createUiPrimitives(deps: {
         if (root && event.target instanceof Node && !root.contains(event.target)) setOpen(false)
       }
       const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') setOpen(false)
+        if (event.key === 'Escape') {
+          setOpen(false)
+          rootRef.current?.querySelector<HTMLButtonElement>(':scope > button')?.focus()
+          return
+        }
+        const menu = menuRef.current
+        if (!menu) return
+        const nodes = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'))
+        if (nodes.length === 0) return
+        const idx = nodes.indexOf(document.activeElement as HTMLButtonElement)
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          nodes[(idx + 1) % nodes.length]?.focus()
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          nodes[(idx - 1 + nodes.length) % nodes.length]?.focus()
+        } else if (event.key === 'Home') {
+          event.preventDefault()
+          nodes[0]?.focus()
+        } else if (event.key === 'End') {
+          event.preventDefault()
+          nodes[nodes.length - 1]?.focus()
+        }
       }
       document.addEventListener('mousedown', onOutside)
       document.addEventListener('touchstart', onOutside)
@@ -638,6 +695,20 @@ export function createUiPrimitives(deps: {
         document.removeEventListener('mousedown', onOutside)
         document.removeEventListener('touchstart', onOutside)
         document.removeEventListener('keydown', onKey)
+      }
+    }, [open])
+
+    useIsomorphicLayoutEffect(() => {
+      if (!open) {
+        setPlacement('down')
+        return
+      }
+      const root = rootRef.current
+      const menu = menuRef.current
+      if (!root || !menu || typeof window === 'undefined') return
+      const rect = root.getBoundingClientRect()
+      if (rect.bottom + 6 + menu.offsetHeight > window.innerHeight - 8 && rect.top - 8 - menu.offsetHeight > 8) {
+        setPlacement('up')
       }
     }, [open])
 
@@ -659,7 +730,7 @@ export function createUiPrimitives(deps: {
       open
         ? h(
             'div',
-            { className: 'tp-action-menu', role: 'menu' },
+            { ref: menuRef, className: placement === 'up' ? 'tp-action-menu tp-action-menu-up' : 'tp-action-menu', role: 'menu' },
             items.map((item, idx) =>
               h(
                 'button',

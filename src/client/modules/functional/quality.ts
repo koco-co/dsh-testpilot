@@ -851,6 +851,7 @@ export function createQualitySection(kit: ClientKit) {
                   ? `所属模块：${moduleNameMap.get(activeItem.moduleId) ?? activeItem.moduleId}（${activeItem.moduleId}）`
                   : '未关联功能模块',
               wide: true,
+              backdropDismiss: !editMode,
               headerExtra:
                 !editMode && filtered.length > 1 && activeIndex >= 0
                   ? h(

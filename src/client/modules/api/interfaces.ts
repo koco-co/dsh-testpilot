@@ -656,6 +656,7 @@ export function createInterfacesSection(kit: ClientKit) {
               {
                 title: '导入历史',
                 subtitle: '按工作区隔离，仅展示当前工作区的导入记录。',
+                backdropDismiss: true,
                 onClose: () => setHistoryOpen(false),
               },
               historyError ? h(ErrorBanner, { error: historyError }) : null,

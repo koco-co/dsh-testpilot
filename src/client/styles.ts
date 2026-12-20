@@ -418,9 +418,6 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-modal .tp-field, .tp-modal .tp-form > label, .tp-modal .tp-form .tp-row > label { min-width: 0; }
 .tp-modal input:not([type="checkbox"]):not([type="radio"]), .tp-modal select, .tp-modal textarea { max-width: 100%; box-sizing: border-box; }
 .tp-modal-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: .5px solid var(--tp-border-1); background: var(--tp-bg-layer-2); }
-.tp-toast { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); background: var(--tp-toast-bg); color: var(--tp-toast-text); padding: 12px 16px; border-radius: var(--tp-radius-lg); font-size: var(--tp-fs-md); line-height: 22px; box-shadow: var(--tp-shadow-sm); z-index: 2000; max-width: min(640px,calc(100vw - 48px)); }
-.tp-toast-error { background: var(--tp-danger-text); }
-.tp-toast-right { left: auto; right: 24px; transform: none; top: 24px; max-width: min(420px,calc(100vw - 48px)); }
 .tp-apk-drop-mask { position: fixed; inset: 0; z-index: 1800; background: color-mix(in srgb, var(--tp-text-primary) 28%, transparent); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; }
 .tp-apk-drop-card { width: min(440px,100%); background: var(--tp-bg-layer-2); border: 2px dashed var(--tp-fill-primary); border-radius: var(--tp-radius-lg); padding: 28px 24px; text-align: center; box-shadow: var(--tp-shadow-sm); display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .tp-apk-drop-card.tp-apk-drop-reject { border-color: var(--tp-danger-text); }

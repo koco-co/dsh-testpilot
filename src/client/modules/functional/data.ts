@@ -1031,6 +1031,7 @@ export function createDataSection(kit: ClientKit) {
               title: editMode ? `编辑经验 · ${detailItem.id}` : detailItem.title,
               subtitle: `${detailItem.id} · 更新于 ${nowText(detailItem.meta.updatedAt)}${typeof detailItem.citeCount === 'number' && detailItem.citeCount > 0 ? ` · 已引用 ${detailItem.citeCount} 次` : ''}`,
               wide: true,
+              backdropDismiss: !editMode,
               onClose: () => {
                 setDetailId(null)
                 setEditMode(false)

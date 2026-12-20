@@ -79,6 +79,7 @@ export function createWebReportsSection(
         title: `运行详情 ${props.runId}`,
         subtitle: run ? run.request.url : undefined,
         wide: true,
+        backdropDismiss: true,
         headerExtra: run ? h(Badge, { status: run.status }) : null,
         onClose: props.onClose,
       },

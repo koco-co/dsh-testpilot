@@ -11,6 +11,7 @@ import type { createUiPrimitives } from './ui/primitives.js'
 import type { createCommonComponents, jsonText, methodClass, shortRepoPath } from './ui/components.js'
 import type { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import type { createWorkspaceSwitcher } from './ui/workspace-switcher.js'
+import type { createToastSystem } from './ui/toast.js'
 import type { RunRecord } from './modules/run-types.js'
 import type { DefectStatus } from '../shared/entities.js'
 
@@ -97,6 +98,7 @@ export interface ClientKit
   queueRestoreNotice: (notice: PendingRestoreNotice) => void
   consumeRestoreNotice: (workspaceId: string) => PendingRestoreNotice | null
   startTestModeAiTask: (task: AiSessionTask) => Promise<string>
+  showToast: ReturnType<typeof createToastSystem>['showToast']
   confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
   nowText: (iso: string | undefined) => string
