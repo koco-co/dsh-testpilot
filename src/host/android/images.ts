@@ -8,13 +8,14 @@
  * - 安装前校验磁盘余量（至少 8 GB），未安装运行环境时给引导而不是报错；
  * - 目录清单一律以 sdkmanager --list 的真实输出为准，并缓存 30 秒。
  */
-import { spawn, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstat, readdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
+import { runSdkmanagerCommand } from './exec.js'
 import { pathExists, freeDiskBytes } from './fs.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -231,52 +232,6 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     return names.sort((a, b) => a.localeCompare(b))
   }
 
-  function runCommand(
-    sdkmanager: string,
-    sdkRoot: string,
-    args: string[],
-    javaHome: string | null,
-    timeoutMs: number,
-    onData: (text: string) => void,
-    registerChild: (child: ChildProcess | null) => void,
-  ): Promise<number> {
-    return new Promise((resolve, reject) => {
-      const env: NodeJS.ProcessEnv = { ...process.env }
-      if (javaHome) {
-        env.JAVA_HOME = javaHome
-        env.PATH = join(javaHome, 'bin') + delimiter + (process.env.PATH ?? '')
-      }
-      let child: ChildProcess
-      try {
-        child = spawn(sdkmanager, ['--sdk_root=' + sdkRoot, ...args], { env, stdio: ['pipe', 'pipe', 'pipe'] })
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error(String(error)))
-        return
-      }
-      registerChild(child)
-      child.stdout?.on('data', (chunk: Buffer) => onData(chunk.toString('utf8')))
-      child.stderr?.on('data', (chunk: Buffer) => onData(chunk.toString('utf8')))
-      try {
-        // 许可交互统一应答 y；sdkmanager 在 stdin 关闭后不会无限等待。
-        child.stdin?.write('y\n'.repeat(40))
-        child.stdin?.end()
-      } catch {
-        // stdin 已关闭时忽略。
-      }
-      const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
-      child.on('error', (error) => {
-        clearTimeout(timer)
-        registerChild(null)
-        reject(error)
-      })
-      child.on('close', (code) => {
-        clearTimeout(timer)
-        registerChild(null)
-        resolve(code ?? 1)
-      })
-    })
-  }
-
   function parseRows(lines: string[]): RawImageRow[] {
     const rows: RawImageRow[] = []
     let section: 'installed' | 'available' | null = null
@@ -306,7 +261,7 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     javaHome: string | null,
   ): Promise<RawImageRow[]> {
     const chunks: string[] = []
-    const code = await runCommand(
+    const code = await runSdkmanagerCommand(
       sdkmanager,
       sdkRoot,
       ['--list', '--channel=0'],
@@ -503,7 +458,7 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     appendLog(internal, 'sdkmanager --install ' + imageId)
     let lastPercent = 4
     try {
-      const code = await runCommand(
+      const code = await runSdkmanagerCommand(
         sdkmanager,
         sdkRoot,
         ['--install', imageId],
@@ -582,7 +537,7 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     let usedFallback = false
     let code: number | null = null
     try {
-      code = await runCommand(
+      code = await runSdkmanagerCommand(
         info.sdkmanager,
         info.sdk.root,
         ['--uninstall', imageId],

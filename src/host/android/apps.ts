@@ -8,7 +8,7 @@
  * - 包名与版本优先通过 SDK build-tools 中的 `aapt2` / `aapt` 解析，缺失时回退 `adb shell pm list packages -f`。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { execTextCommand } from './exec.js'
+import { adbEnv, execTextCommand } from './exec.js'
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { access, constants, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
@@ -114,14 +114,6 @@ function validateSerial(raw: string): string {
     throw new AndroidAppsError(422, '设备序列号格式非法，仅支持 adb 序列号、IP:端口或 emulator-端口。')
   }
   return serial
-}
-
-function adbEnv(info: AndroidToolchainInfo): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    ANDROID_SDK_ROOT: info.sdk.root,
-    ANDROID_HOME: info.sdk.root,
-  }
 }
 
 function execCmd(

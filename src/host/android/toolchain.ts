@@ -9,7 +9,7 @@
  * - 许可必须由用户在 UI 明确勾选后，宿主才向 sdkmanager --licenses 写入 y。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { execTextCommand } from './exec.js'
+import { runCommand } from './exec.js'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
@@ -180,14 +180,6 @@ async function dirExists(path: string): Promise<boolean> {
   }
 }
 
-function runCommand(
-  file: string,
-  args: string[],
-  options: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
-): Promise<{ code: number; stdout: string; stderr: string }> {
-  return execTextCommand(file, args, { timeoutMs: options.timeoutMs ?? 8_000, env: options.env, maxBuffer: 8 * 1024 * 1024 })
-}
-
 async function findExecutableInPath(name: string): Promise<string | null> {
   const entries = (process.env.PATH ?? '').split(delimiter).filter((item) => item.length > 0)
   for (const dir of entries) {
@@ -254,7 +246,7 @@ async function inspectJava(seed: JavaSeed): Promise<AndroidJavaInfo> {
   if (!(await fileExists(seed.path))) {
     return { ...unavailableJava(seed.source), path: seed.path, home }
   }
-  const result = await runCommand(seed.path, ['-version'], { timeoutMs: 5_000 })
+  const result = await runCommand(seed.path, ['-version'], { timeoutMs: 5_000, maxBuffer: 8 * 1024 * 1024 })
   const text = (result.stderr || result.stdout).trim()
   const match = /version "([^"]+)"/.exec(text) ?? /version '([^']+)'/.exec(text)
   const rawVersion = match?.[1] ?? null
@@ -436,12 +428,12 @@ async function extractZip(zipPath: string, destination: string): Promise<void> {
   await mkdir(destination, { recursive: true })
   const unzip = (await fileExists('/usr/bin/unzip')) ? '/usr/bin/unzip' : await findExecutableInPath('unzip')
   if (unzip) {
-    const result = await runCommand(unzip, ['-q', '-o', zipPath, '-d', destination], { timeoutMs: 180_000 })
+    const result = await runCommand(unzip, ['-q', '-o', zipPath, '-d', destination], { timeoutMs: 180_000, maxBuffer: 8 * 1024 * 1024 })
     if (result.code === 0) return
   }
   const ditto = '/usr/bin/ditto'
   if (await fileExists(ditto)) {
-    const result = await runCommand(ditto, ['-x', '-k', zipPath, destination], { timeoutMs: 180_000 })
+    const result = await runCommand(ditto, ['-x', '-k', zipPath, destination], { timeoutMs: 180_000, maxBuffer: 8 * 1024 * 1024 })
     if (result.code === 0) return
     throw new AndroidToolchainError(500, '解压命令行工具失败：' + (result.stderr.trim().slice(0, 200) || '未知错误'))
   }

@@ -241,17 +241,9 @@ export function createScenarioModule(kit: ClientKit) {
     navigateWorkbench,
   } = kit
 
-  const { ScenarioResultView, ScenarioHistory, ScenarioExecuteDrawer, ScenarioResultDrawer, ScenarioEditor } = createScenarioDrawers(kit)
+  const { MethodPill, ScenarioResultView, ScenarioHistory, ScenarioExecuteDrawer, ScenarioResultDrawer, ScenarioEditor } = createScenarioDrawers(kit)
 
   /** 与 host 的 scenarioStepInput 上限一致（steps.max(30)）。 */
-
-  function MethodPill({ method }: { method: string }): JSX.Element {
-    const upper = String(method || 'GET').toUpperCase()
-    const key = upper === 'FIX' || upper === 'WAIT' || upper === 'GET' || upper === 'POST' || upper === 'PUT' || upper === 'PATCH' || upper === 'DELETE'
-      ? upper.toLowerCase()
-      : 'wait'
-    return h('span', { className: `tp-method-pill tp-method-${key}` }, upper)
-  }
 
   /** 「测试用例」页：节点流列表 + 新建 / 编排 / 执行 / 查看结果。 */
   function ScenarioPage(): JSX.Element {

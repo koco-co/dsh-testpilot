@@ -9,12 +9,12 @@
  * - 运行状态由 ps 中 emulator -avd 进程与 adb devices 合并得出，孤儿进程单独标注。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { execTextCommand } from './exec.js'
+import { adbEnv, runCommand } from './exec.js'
 import { randomUUID } from 'node:crypto'
 import { openSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 
 import { ANDROID_AVD_NAME_PATTERN, type AndroidAvd } from './avds.js'
 import type { AndroidToolchainInfo } from './toolchain.js'
@@ -128,22 +128,12 @@ interface ProcessEntry {
   elapsedSeconds: number | null
 }
 
-interface CommandResult {
-  code: number
-  stdout: string
-  stderr: string
-}
-
 interface StartContext {
   internal: JobInternal
   info: AndroidToolchainInfo
   avd: AndroidAvd
   logPath: string
   headless: boolean
-}
-
-function runCommand(command: string, args: string[], timeoutMs: number, env?: NodeJS.ProcessEnv): Promise<CommandResult> {
-  return execTextCommand(command, args, { timeoutMs, env })
 }
 
 function delay(ms: number): Promise<void> {
@@ -216,18 +206,9 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     return internal
   }
 
-  function adbEnv(info: AndroidToolchainInfo): NodeJS.ProcessEnv {
-    const env: NodeJS.ProcessEnv = { ...process.env, ANDROID_SDK_ROOT: info.sdk.root, ANDROID_HOME: info.sdk.root }
-    if (info.java.home) {
-      env.JAVA_HOME = info.java.home
-      env.PATH = join(info.java.home, 'bin') + delimiter + (process.env.PATH ?? '')
-    }
-    return env
-  }
-
   async function listProcesses(): Promise<ProcessEntry[]> {
     if (process.platform === 'win32') return []
-    const result = await runCommand('ps', ['-axo', 'pid=,etime=,command='], 8_000)
+    const result = await runCommand('ps', ['-axo', 'pid=,etime=,command='], { timeoutMs: 8_000 })
     if (result.code !== 0 && !result.stdout.trim()) return []
     const entries: ProcessEntry[] = []
     for (const line of result.stdout.split(/\r?\n/)) {
@@ -271,7 +252,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
 
   async function adbDevices(adb: string, env: NodeJS.ProcessEnv): Promise<Map<string, string>> {
     const devices = new Map<string, string>()
-    const result = await runCommand(adb, ['devices'], 8_000, env)
+    const result = await runCommand(adb, ['devices'], { timeoutMs: 8_000, env })
     for (const line of result.stdout.split(/\r?\n/).slice(1)) {
       const trimmed = line.trim()
       if (!trimmed) continue
@@ -282,7 +263,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
   }
 
   async function bootCompleted(adb: string, serial: string, env: NodeJS.ProcessEnv): Promise<boolean> {
-    const result = await runCommand(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], 3_000, env)
+    const result = await runCommand(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 3_000, env })
     return result.stdout.trim() === '1'
   }
 
@@ -294,8 +275,8 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const info = await options.probe()
     const adb = info.sdk.adb
     const processes = await listProcesses()
-    const devices = adb ? await adbDevices(adb, adbEnv(info)) : new Map<string, string>()
-    const env = adbEnv(info)
+    const devices = adb ? await adbDevices(adb, adbEnv(info, { includeJava: true })) : new Map<string, string>()
+    const env = adbEnv(info, { includeJava: true })
     const list: AndroidSession[] = []
     const seen = new Set<string>()
     const coveredSerials = new Set<string>()
@@ -388,7 +369,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       activeStarts.delete(avd.name)
       return
     }
-    const env = adbEnv(info)
+    const env = adbEnv(info, { includeJava: true })
     const ports = await pickPort(adb, env)
     let lastError = ''
     for (const port of ports) {
@@ -526,7 +507,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const info = await options.probe()
     if (!info.sdk.adb) throw new AndroidSessionsError(422, '缺少 adb，请先完成 Android 运行环境安装。')
     const adb = info.sdk.adb
-    const env = adbEnv(info)
+    const env = adbEnv(info, { includeJava: true })
     const processes = await listProcesses()
     const target = processes.find((entry) => entry.name === avdName)
     if (!target) throw new AndroidSessionsError(409, '该虚拟设备未在运行。')
@@ -542,7 +523,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const orphan = serial === null || !devices.has(serial)
     let forced = false
     if (!orphan && serial) {
-      await runCommand(adb, ['-s', serial, 'emu', 'kill'], 8_000, env)
+      await runCommand(adb, ['-s', serial, 'emu', 'kill'], { timeoutMs: 8_000, env })
     }
     const processGone = async (): Promise<boolean> => !(await listProcesses()).some((entry) => entry.name === avdName)
     const serialGone = async (): Promise<boolean> => (serial === null ? true : !(await adbDevices(adb, env)).has(serial))

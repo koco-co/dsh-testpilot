@@ -11,7 +11,7 @@
  *   输入与落盘截图返回 409，避免前端反复报错。
  */
 import { spawn } from 'node:child_process'
-import { execTextCommand } from './exec.js'
+import { adbEnv, runCommand } from './exec.js'
 import {formatBytes, toErrorMessage } from '../../shared/utils.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -159,14 +159,6 @@ function isCoord(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100_000
 }
 
-function adbEnv(info: AndroidToolchainInfo): NodeJS.ProcessEnv {
-  return { ...process.env, ANDROID_SDK_ROOT: info.sdk.root, ANDROID_HOME: info.sdk.root }
-}
-
-function runCommand(adb: string, args: string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
-  return execTextCommand(adb, args, { timeoutMs, env })
-}
-
 /** 读取二进制 stdout（PNG），避免按文本编码破坏画面。 */
 function runBinary(adb: string, args: string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<CommandBinaryResult> {
   return new Promise((resolve) => {
@@ -246,7 +238,7 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
       return { info, adb: '', env: adbEnv(info), serial, source, state: 'missing', ready: false, reason: '未找到 adb，请先在「环境与模拟」完成 Android 运行环境安装。' }
     }
     const env = adbEnv(info)
-    const result = await runCommand(adb, ['devices'], 8_000, env)
+    const result = await runCommand(adb, ['devices'], { timeoutMs: 8_000, env })
     const states = new Map<string, string>()
     for (const line of result.stdout.split(/\r?\n/).slice(1)) {
       const trimmed = line.trim()
@@ -368,16 +360,16 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
       case 'rotate': {
         let target = action.orientation === 'landscape' ? '1' : action.orientation === 'portrait' ? '0' : ''
         if (!target) {
-          const current = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'get', 'system', 'user_rotation'], 4_000, device.env)
+          const current = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'get', 'system', 'user_rotation'], { timeoutMs: 4_000, env: device.env })
           const value = current.stdout.trim()
           target = value === '1' || value === '3' ? '0' : '1'
         }
-        const disableAuto = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'], 4_000, device.env)
+        const disableAuto = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'], { timeoutMs: 4_000, env: device.env })
         if (disableAuto.code !== 0) {
           const detail = disableAuto.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(disableAuto.code)
           throw new AndroidRemoteError(409, '关闭自动旋转失败：' + detail)
         }
-        const applyRot = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'user_rotation', target], 4_000, device.env)
+        const applyRot = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'user_rotation', target], { timeoutMs: 4_000, env: device.env })
         if (applyRot.code !== 0) {
           const detail = applyRot.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(applyRot.code)
           throw new AndroidRemoteError(409, '切换屏幕方向失败：' + detail)
@@ -393,7 +385,7 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
       default:
         throw new AndroidRemoteError(422, '不支持的操作类型。')
     }
-    const result = await runCommand(device.adb, args, 8_000, device.env)
+    const result = await runCommand(device.adb, args, { timeoutMs: 8_000, env: device.env })
     if (result.code !== 0) {
       const detail = result.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(result.code)
       throw new AndroidRemoteError(409, label + '失败：' + detail)

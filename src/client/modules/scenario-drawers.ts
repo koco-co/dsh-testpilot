@@ -1538,6 +1538,7 @@ export function createScenarioDrawers(kit: ClientKit) {
 
 
   return {
+    MethodPill,
     ScenarioResultView,
     ScenarioHistory,
     ScenarioExecuteDrawer,
