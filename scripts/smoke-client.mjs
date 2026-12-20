@@ -801,6 +801,26 @@ assert(
   'flow drawer width must stay responsive within 520–700px',
 )
 
+// 移动卡片操作区契约：主操作触控目标与按钮间距不能因紧凑化回退（#92）。
+const mobileCardActions =
+  '.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-table tbody > tr > td[data-tp-cell="actions"]'
+assert(
+  clientBundleText.includes(
+    `${mobileCardActions} { order: 99; flex: 0 0 auto; margin-left: auto; display: flex !important; flex-wrap: nowrap; align-items: center; height: 32px; max-height: 32px; gap: 8px; overflow: visible !important; }`,
+  ),
+  'mobile card actions must keep an 8px gap',
+)
+assert(
+  clientBundleText.includes(`${mobileCardActions} .tp-row-actions { width: auto; flex-wrap: nowrap; gap: 8px; }`),
+  'mobile card action groups must keep an 8px gap',
+)
+assert(
+  clientBundleText.includes(
+    `${mobileCardActions} .tp-btn, ${mobileCardActions} button, ${mobileCardActions} a[role="button"], ${mobileCardActions} a.tp-btn { min-height: 44px; min-width: 44px; height: 44px; padding: 0 10px; flex: 0 0 auto; justify-content: center; white-space: nowrap; }`,
+  ),
+  'mobile card actions must keep 44px touch targets',
+)
+
 // 「缺陷管理 → 缺陷列表」（defect:defects）SSR：指标、筛选、列表区、空态必须直接可见。
 const defectHtml = renderInitialView({ moduleId: 'defect', pageId: 'defects', settings: { modules: { defect: true }, submenus: {} } })
 for (const expected of [
