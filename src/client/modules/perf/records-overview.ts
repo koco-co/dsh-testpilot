@@ -293,9 +293,9 @@ export function createPerfRecordsOverviewSection(
         list.loading
           ? h(Empty, { text: '加载中…' })
           : runs.length === 0
-            ? h(Empty, { text: '还没有压测记录。到「压测场景」页点「开始压测」。' })
+            ? h(Empty, { text: '暂无压测记录', hint: '先在「压测场景」页发起压测。' })
             : filteredRuns.length === 0
-              ? h(Empty, { text: '没有匹配的压测记录。' })
+              ? h(Empty, { text: '暂无匹配的压测记录', hint: '请调整搜索词或状态筛选。' })
               : h(
                   'table',
                   { className: 'tp-table' },
@@ -584,7 +584,7 @@ export function createPerfRecordsOverviewSection(
                 h('div', { className: 'tp-kv' }, h('span', null, '错误率'), h('span', { className: 'tp-mono' }, (last.perf.errorRate * 100).toFixed(2) + '%')),
                 h('div', { className: 'tp-row' }, h(Button, { size: 'sm', onClick: () => setReportId(last.id) }, '查看报告')),
               )
-            : h(Empty, { text: '还没有已完成的压测。' }),
+            : h(Empty, { text: '暂无已完成的压测' }),
         ),
       ),
       h(
@@ -592,7 +592,7 @@ export function createPerfRecordsOverviewSection(
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '最近执行')),
         perfRuns.length === 0
-          ? h(Empty, { text: '还没有压测执行。到「压测场景」新建场景并运行。' })
+          ? h(Empty, { text: '暂无压测执行记录', hint: '前往「压测场景」新建场景并运行。' })
           : h(
               'table',
               { className: 'tp-table' },
@@ -617,7 +617,7 @@ export function createPerfRecordsOverviewSection(
         ),
         (collectors.data?.items.length ?? 0) === 0
           ? h(Empty, {
-              text: '还没有配置服务器数据采集器。',
+              text: '暂无服务器数据采集器',
               hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
               action: h(Button, { variant: 'primary', onClick: () => requestPageAction('perf', 'collectors', 'perf:new-collector') }, '新建采集器'),
             })

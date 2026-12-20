@@ -226,9 +226,9 @@ export function createWebReportsSection(
       : runsQuery.error
         ? h(ErrorBanner, { error: runsQuery.error })
         : runs.length === 0
-          ? h(Empty, { text: '还没有 Web 运行记录，先在「自动化用例」中执行脚本。' })
+          ? h(Empty, { text: '暂无 Web 运行记录', hint: '先在「自动化用例」页执行 Playwright 脚本。' })
           : filteredRuns.length === 0
-            ? h(Empty, { text: '没有匹配的 Web 运行记录。' })
+            ? h(Empty, { text: '暂无匹配的 Web 运行记录', hint: '请调整搜索词或状态筛选。' })
             : h(
                 'table',
                 { className: 'tp-table' },
@@ -529,7 +529,7 @@ export function createWebReportsSection(
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '最近测试活动'), pickedEnv ? h('span', { className: 'tp-hint' }, '环境：' + pickedEnv.name) : null),
         recent.length === 0
-          ? h(Empty, { text: '还没有 Web 执行记录。', hint: '新建 Playwright 脚本并执行后，这里会出现回放记录与证据。', action: h(Button, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
+          ? h(Empty, { text: '暂无 Web 执行记录', hint: '新建并执行 Playwright 脚本后，将在此展示回放记录与截图证据。', action: h(Button, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
           : h(
               'table',
               { className: 'tp-table' },

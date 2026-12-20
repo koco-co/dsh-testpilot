@@ -352,8 +352,8 @@ export function createSettingsSection(kit: ClientKit) {
       }),
       treeModules.length === 0
         ? h(Empty, {
-            text: '没有匹配的菜单项',
-            hint: '换个关键词试试，或清空搜索查看全部模块与子菜单。',
+            text: '暂无匹配的菜单项',
+            hint: '调整关键词，或清空搜索查看全部模块与子菜单。',
             action: h(Button, { onClick: () => setQuery('') }, '清空搜索'),
           })
         : h(

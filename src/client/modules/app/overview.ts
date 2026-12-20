@@ -74,8 +74,8 @@ export function createAppOverviewSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, '回归批次')),
         batches.length === 0
           ? h(Empty, {
-              text: '还没有可回归的 APP 批次',
-              hint: '先到「串行套件」把多个 APP 脚本编排成一个批次。',
+              text: '暂无可回归的 APP 批次',
+              hint: '先到「串行套件」编排多个 APP 脚本为批次。',
               action: h(NavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件'),
             })
           : h(
@@ -165,7 +165,7 @@ export function createAppOverviewSection(kit: ClientKit) {
               action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例'),
             })
           : filteredRuns.length === 0
-            ? h(Empty, { text: '没有匹配的 APP 运行记录。' })
+            ? h(Empty, { text: '暂无匹配的 APP 运行记录', hint: '请调整搜索词或状态筛选。' })
             : h(
                 'table',
                 { className: 'tp-table' },
@@ -192,7 +192,7 @@ export function createAppOverviewSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '资产就绪度'), h('span', { className: 'tp-hint' }, `${covered}/${scriptItems.length} 个脚本已纳入套件`)),
         scriptItems.length === 0
-          ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记 Appium / WebdriverIO 脚本。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
+          ? h(Empty, { text: '暂无 APP 脚本资产', hint: '先新建 Appium / WebdriverIO 脚本。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
           : h(
               'table',
               { className: 'tp-table' },
@@ -275,7 +275,7 @@ export function createAppOverviewSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '平台覆盖')),
         scriptItems.length === 0
-          ? h(Empty, { text: '还没有 APP 脚本资产', hint: '先登记脚本，才能统计平台覆盖。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
+          ? h(Empty, { text: '暂无 APP 脚本资产', hint: '新建脚本后即可统计平台覆盖情况。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '新建脚本') })
           : h(
               'table',
               { className: 'tp-table' },

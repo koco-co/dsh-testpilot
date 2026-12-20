@@ -324,7 +324,7 @@ export function createUiPrimitives(deps: {
                 )
               : null,
             visibleOptions.length === 0
-              ? h('div', { className: 'tp-select-empty' }, '没有匹配的选项')
+              ? h('div', { className: 'tp-select-empty' }, '暂无匹配选项')
               : visibleOptions.map((opt, idx) => {
               const isSelected = opt.value === currentValue
               const isFocused = idx === focusIdx

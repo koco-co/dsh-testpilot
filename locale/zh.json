@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "TestPilot",
-    "description": "一个入口串起需求、业务规则、测试点、用例，接口 / Web / APP / 性能执行与数据库核验，直到报告与缺陷闭环；AI 负责生成草稿、预执行核查与失败归因。",
+    "description": "一体化 AI 测试工作台：覆盖功能测试、接口 / Web / APP 自动化、性能测试、只读数据库核验与缺陷闭环；AI 辅助生成草稿与失败归因，关键节点由人工确认。",
     "detail": "docs/DETAIL.md"
   }
 }

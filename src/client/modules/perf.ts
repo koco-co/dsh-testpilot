@@ -553,9 +553,9 @@ export function createPerfModule(kit: ClientKit) {
           query || statusFilter ? h(Button, { onClick: () => { setQuery(''); setStatusFilter('') } }, '重置') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有压测场景', hint: '定义目标 URL、并发与时长；绑定数据集后可按不同参数轮换压测。', action: h(Button, { onClick: openCreate }, '新建场景') })
+          ? h(Empty, { text: '暂无压测场景', hint: '定义目标 URL、并发与时长；绑定数据集后可按行轮换参数压测。', action: h(Button, { onClick: openCreate }, '新建场景') })
           : filteredItems.length === 0
-            ? h(Empty, { text: '没有匹配的压测场景。' })
+            ? h(Empty, { text: '暂无匹配的压测场景', hint: '请调整搜索词。' })
             : h(
                 TableFrame,
                 {

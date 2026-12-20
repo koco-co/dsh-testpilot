@@ -672,7 +672,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         items.length === 0
           ? h(Empty, { text: '暂无测试环境', hint: '点击右上角「新建环境」配置请求基础地址 base_url 与变量。' })
           : filteredEnvs.length === 0
-            ? h(Empty, { text: '没有匹配的测试环境。' })
+            ? h(Empty, { text: '暂无匹配的测试环境', hint: '请调整搜索词或状态筛选。' })
             : h(
                 'table',
                 { className: 'tp-table' },

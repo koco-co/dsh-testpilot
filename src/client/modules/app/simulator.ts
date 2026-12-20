@@ -1167,9 +1167,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
               ? h(Empty, { text: '未能读取系统镜像目录', hint: '点「刷新」重试。' })
               : !catalog.sdkReady
                 ? h(Empty, {
-                    text: '尚未安装 Android 运行环境',
-                    hint: '先安装 cmdline-tools、platform-tools 与 emulator，安装完成后回到本页下载系统镜像。',
-                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '先安装运行环境'),
+                    text: '未安装 Android 运行环境',
+                    hint: '先安装 cmdline-tools、platform-tools 与 emulator，完成后即可下载系统镜像。',
+                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '安装运行环境'),
                   })
                 : visibleImages.length === 0
                   ? h(Empty, {
@@ -1278,9 +1278,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
               size: 'sm',
               variant: 'primary',
               disabled: avdCatalog === null || !avdCatalog.sdkReady || installedImageItems.length === 0,
-              title: avdCatalog !== null && !avdCatalog.sdkReady ? '请先安装 Android 运行环境' : installedImageItems.length === 0 ? '请先下载并安装系统镜像' : '创建虚拟设备',
+              title: avdCatalog !== null && !avdCatalog.sdkReady ? '请先安装 Android 运行环境' : installedImageItems.length === 0 ? '请先下载并安装系统镜像' : '新建虚拟设备',
               onClick: openAvdCreate,
-            }, '创建虚拟设备'),
+            }, '新建虚拟设备'),
             h('label', {
               className: 'tp-row',
               style: { gap: 6, fontSize: 12, cursor: 'pointer', userSelect: 'none' },
@@ -1303,14 +1303,14 @@ export function createAppSimulatorSection(kit: ClientKit) {
               ? h(Empty, { text: '未能读取虚拟设备列表', hint: '点「刷新」重试。' })
               : !avdCatalog.sdkReady
                 ? h(Empty, {
-                    text: '尚未安装 Android 运行环境',
-                    hint: '创建虚拟设备需要 avdmanager 与 emulator，请先安装运行环境。',
-                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '先安装运行环境'),
+                    text: '未安装 Android 运行环境',
+                    hint: '新建虚拟设备需要 avdmanager 与 emulator，请先安装运行环境。',
+                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '安装运行环境'),
                   })
                 : installedImageItems.length === 0
                   ? h(Empty, {
-                      text: '还没有已安装的系统镜像',
-                      hint: '虚拟设备必须基于已下载的系统镜像创建；请先在「Android 系统镜像」面板下载并安装镜像。',
+                      text: '暂无已安装的系统镜像',
+                      hint: '虚拟设备需基于已安装的系统镜像创建，请先在「Android 系统镜像」下载安装。',
                       action: h(Button, {
                         size: 'sm',
                         variant: 'primary',
@@ -1422,8 +1422,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
           ? h(Empty, { text: '加载中…' })
           : envItems.length === 0
             ? h(Empty, {
-                text: '还没有配置测试环境',
-                hint: '测试环境由接口自动化模块统一维护；配置 Base URL 与变量后，APP 用例可在该环境上执行。',
+                text: '暂无测试环境',
+                hint: '测试环境由接口自动化模块统一维护，配置 Base URL 与变量后即可供 APP 用例复用。',
                 action: h(NavButton, { moduleId: 'api', pageId: 'environments', variant: 'primary' }, '去环境管理'),
               })
             : h(
@@ -1456,8 +1456,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
           ? h(Empty, { text: '加载中…' })
           : deviceItems.length === 0 && sessionItems.length === 0
             ? h(Empty, {
-                text: '还没有登记移动设备，也没有运行中的模拟器',
-                hint: '先到设备管理检测 adb 环境或手动登记设备；也可以在虚拟设备列表中点「启动」，开机后会自动出现在这里。',
+                text: '暂无可用设备或运行中的模拟器',
+                hint: '可在设备管理检测 adb 或手动登记设备，也可在虚拟设备列表中启动模拟器。',
                 action: h(NavButton, { moduleId: 'app', pageId: 'devices', variant: 'primary' }, '去设备管理'),
               })
             : h(

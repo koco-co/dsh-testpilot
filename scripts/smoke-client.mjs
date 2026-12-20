@@ -96,12 +96,12 @@ const EXPECTED_ZH = {
   pageWebExplore: '探索测试',
   pageWebEnv: '环境配置',
   pageWebCases: '自动化用例',
-  pageWebCasesSub: '用 Playwright 脚本维护 Web 自动化步骤，执行后留存截图与 trace',
+  pageWebCasesSub: '使用 Playwright 脚本维护 Web 自动化步骤，执行后自动留存截图与 Trace 追踪文件',
   pageWebSuites: '测试套件',
   pageWebFlows: '公共流程与状态',
   pageWebCoverage: '覆盖率分析',
   pageWebReports: '测试报告',
-  pageWebReportsSub: '汇总 Web 脚本运行结果，查看逐步骤明细、截图与 trace 证据',
+  pageWebReportsSub: '汇总 Web 脚本运行结果，查看逐步骤明细、截图与 Trace 证据',
   pageAppDevices: '设备管理',
   pageAppDeviceWorkbench: '设备工作台',
   pageAppEnvSimulator: '环境与模拟',
@@ -374,7 +374,7 @@ for (const expected of [
 
 // 「测试用例」页（api:cases 节点流）不是默认激活子页，SSR 到不了；
 // 改为断言构建产物确实带节点流页面关键文案（esbuild 会把非 ASCII 转成 \\uXXXX）。
-for (const expected of ['新建节点流', '用例库（', '全部验证状态', '场景用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '还没有节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {
+for (const expected of ['新建节点流', '用例库（', '全部验证状态', '场景用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '暂无节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {
   assert(clientBundleText.includes(expected), `api-cases node flow page is missing ${JSON.stringify(expected)}`)
 }
 
@@ -433,9 +433,9 @@ for (const expected of [
   '适应画布',
   '待验证',
   '/tp/api/dependencies',
-  '还没有接口依赖关系',
+  '暂无接口依赖关系',
   '手工映射',
-  '新增映射',
+  '新建映射',
   '已确认',
   '导入 newman 报告',
   '可导入 CSV',
@@ -529,7 +529,7 @@ const webFlowHtml = renderToStaticMarkup(
     initialView: { moduleId: 'web', pageId: 'flow', settings: { modules: { web: true }, submenus: {} } },
   }),
 )
-for (const expected of ['公共流程与状态', '新建公共流程', '还没有公共流程']) {
+for (const expected of ['公共流程与状态', '新建公共流程', '暂无公共流程']) {
   assert(webFlowHtml.includes(expected), `web:flow render is missing ${JSON.stringify(expected)}`)
 }
 
@@ -589,7 +589,7 @@ const envSimulatorHtml = renderToStaticMarkup(
     initialView: { moduleId: 'app', pageId: 'env-simulator', settings: { modules: { app: true }, submenus: {} } },
   }),
 )
-for (const expected of ['环境与模拟', '运行环境能力', '安装运行环境', '安装指引', '模拟器运行会话', 'Android 系统镜像', '可下载', '已安装', '虚拟设备', '创建虚拟设备', 'Android Studio']) {
+for (const expected of ['环境与模拟', '运行环境能力', '安装运行环境', '安装指引', '模拟器运行会话', 'Android 系统镜像', '可下载', '已安装', '虚拟设备', '新建虚拟设备', 'Android Studio']) {
   assert(envSimulatorHtml.includes(expected), `app:env-simulator render is missing ${JSON.stringify(expected)}`)
 }
 assert(!envSimulatorHtml.includes('这个页面还没有实现'), 'app:env-simulator 不应再是占位页')
@@ -687,8 +687,8 @@ for (const expected of [
   '运行编号',
   '开始时间',
   '操作',
-  '还没有 Web 脚本',
-  '还没有 Web 运行记录',
+  '暂无 Web 脚本',
+  '暂无 Web 运行记录',
 ]) {
   assert(clientBundleText.includes(expected), `web automation UI is missing ${JSON.stringify(expected)}`)
 }

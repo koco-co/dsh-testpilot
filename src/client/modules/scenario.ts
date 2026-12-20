@@ -696,9 +696,9 @@ export function createScenarioModule(kit: ClientKit) {
         cases.loading && caseItems.length === 0
           ? h(Empty, { text: '加载中…' })
           : caseItems.length === 0
-            ? h(Empty, { text: '还没有测试用例', hint: '可通过接口详情「生成用例」或节点流「按场景生成用例」生成草稿，生成后会统一出现在这里。' })
+            ? h(Empty, { text: '暂无测试用例', hint: '可通过接口详情「生成用例」或节点流「按场景生成用例」生成草稿。' })
             : filteredCases.length === 0
-              ? h(Empty, { text: '没有匹配的用例，试试调整搜索关键字或筛选条件。' })
+              ? h(Empty, { text: '暂无匹配的测试用例', hint: '请调整搜索词或筛选条件。' })
               : h(
                   React.Fragment,
                   null,
@@ -918,9 +918,9 @@ export function createScenarioModule(kit: ClientKit) {
         list.loading && items.length === 0
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
-            ? h(Empty, { text: '还没有节点流，新建一个从两个接口开始。' })
+            ? h(Empty, { text: '暂无节点流', hint: '点击「新建节点流」，从编排两个关联接口开始。' })
             : filteredItems.length === 0
-              ? h(Empty, { text: '没有匹配的节点流，请调整搜索关键字或状态筛选。' })
+              ? h(Empty, { text: '暂无匹配的节点流', hint: '请调整搜索词或状态筛选。' })
               : h(
                   'table',
                   { className: 'tp-table' },

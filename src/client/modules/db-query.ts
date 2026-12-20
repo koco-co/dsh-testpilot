@@ -1000,7 +1000,7 @@ export function createDbQueryPage(kit: ClientKit) {
         : h(
             'div',
             { className: 'tp-panel', style: { padding: '18px' } },
-            h(Empty, { text: '尚未执行查询', hint: '可点击左侧数据表的「查前20」或直接输入只读 SQL 后按 Cmd/Ctrl+Enter 运行。' }),
+            h(Empty, { text: '暂无查询结果', hint: '点击左侧数据表的「查前20」，或输入只读 SQL 后按 Cmd/Ctrl+Enter 执行。' }),
           ),
         ),
       ),

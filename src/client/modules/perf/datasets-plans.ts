@@ -163,9 +163,9 @@ export function createPerfDatasetsPlansSection(
           query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有压测数据集', hint: '录入用户名/密码/关键词等参数，让压测按不同数据轮换请求。', action: h(Button, { onClick: openCreate }, '新建数据集') })
+          ? h(Empty, { text: '暂无压测数据集', hint: '录入用户名、密码或关键词等参数，压测时按行轮换请求。', action: h(Button, { onClick: openCreate }, '新建数据集') })
           : filteredItems.length === 0
-            ? h(Empty, { text: '没有匹配的压测数据集。' })
+            ? h(Empty, { text: '暂无匹配的压测数据集', hint: '请调整搜索词。' })
             : h(
                 'table',
                 { className: 'tp-table' },
@@ -456,9 +456,9 @@ export function createPerfDatasetsPlansSection(
           query || enabledFilter ? h(Button, { onClick: () => { setQuery(''); setEnabledFilter('') } }, '重置') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有压测计划', hint: '把常用压测场景按 cron 定时执行，例如每个工作日 9 点跑一次基线压测。', action: h(Button, { onClick: openCreate }, '新建计划') })
+          ? h(Empty, { text: '暂无压测计划', hint: '为常用压测场景配置 cron 定时执行，如每个工作日 9 点运行基线压测。', action: h(Button, { onClick: openCreate }, '新建计划') })
           : filteredItems.length === 0
-            ? h(Empty, { text: '没有匹配的压测计划。' })
+            ? h(Empty, { text: '暂无匹配的压测计划', hint: '请调整搜索词或状态筛选。' })
             : h(
                 'table',
                 { className: 'tp-table' },

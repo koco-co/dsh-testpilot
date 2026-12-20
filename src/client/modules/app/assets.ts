@@ -294,9 +294,9 @@ export function createAppAssetsSection(kit: ClientKit) {
         list.loading
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
-            ? h(Empty, { text: '还没有登记设备。点「检查执行环境」检测 adb，或手动「登记设备」。' })
+            ? h(Empty, { text: '暂无已登记设备', hint: '点击「检查执行环境」自动探测 adb，或手动「登记设备」。' })
             : filteredItems.length === 0
-              ? h(Empty, { text: '没有匹配的已登记设备。' })
+              ? h(Empty, { text: '暂无匹配的已登记设备', hint: '请调整搜索词或平台筛选。' })
               : h('div', { className: 'tp-device-grid', style: { padding: '12px 16px' } }, pagedItems.items.map((item) => h('div', { key: item.id, className: 'tp-card tp-device-preview-card' },
                   h(AndroidDeviceLivePreview, {
                     serial: item.platform === 'android' ? (item.serial || null) : null,
@@ -566,12 +566,12 @@ export function createAppAssetsSection(kit: ClientKit) {
         ),
         items.length === 0
           ? h(Empty, {
-              text: '还没有 APP 自动化用例',
-              hint: '把 Appium / WebdriverIO 脚本登记为资产，后续真机执行接入后可直接复用。',
+              text: '暂无 APP 自动化用例',
+              hint: '将 Appium / WebdriverIO 脚本登记为资产，接入真机或模拟器后即可直接复用。',
               action: h(Button, { onClick: openCreate }, '新建脚本'),
             })
           : filteredItems.length === 0
-            ? h(Empty, { text: '没有匹配的 APP 脚本。' })
+            ? h(Empty, { text: '暂无匹配的 APP 脚本', hint: '请调整搜索词或平台筛选。' })
             : h(
                 TableFrame,
                 {
@@ -927,12 +927,12 @@ export function createAppAssetsSection(kit: ClientKit) {
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
             ? h(Empty, {
-                text: '还没有 APP 公共流程',
-                hint: '把登录、加购、下单等可复用的步骤片段登记为公共流程。',
+                text: '暂无 APP 公共流程',
+                hint: '将登录、加购、下单等可复用步骤沉淀为公共流程。',
                 action: h(Button, { onClick: openCreate }, '新建公共流程'),
               })
             : filteredItems.length === 0
-              ? h(Empty, { text: '没有匹配的 APP 公共流程。' })
+              ? h(Empty, { text: '暂无匹配的 APP 公共流程', hint: '请调整搜索词或筛选条件。' })
               : h(
                   'table',
                   { className: 'tp-table' },
@@ -1213,12 +1213,12 @@ export function createAppAssetsSection(kit: ClientKit) {
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
             ? h(Empty, {
-                text: '还没有 APP 串行套件',
-                hint: '把多个 APP 自动化用例编排成一个串行批次。',
+                text: '暂无 APP 串行套件',
+                hint: '将多个 APP 自动化用例编排为串行执行批次。',
                 action: h(Button, { variant: 'primary', onClick: openCreate }, '新建套件'),
               })
             : filteredItems.length === 0
-              ? h(Empty, { text: '没有匹配的 APP 串行套件。' })
+              ? h(Empty, { text: '暂无匹配的 APP 串行套件', hint: '请调整搜索词或筛选条件。' })
               : h(
                   'table',
                   { className: 'tp-table' },

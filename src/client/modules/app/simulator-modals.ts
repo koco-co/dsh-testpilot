@@ -300,7 +300,7 @@ export function createSimulatorModals(kit: ClientKit) {
         ? h(
             Modal,
             {
-              title: '创建虚拟设备',
+              title: '新建虚拟设备',
               description: '按向导填写名称、选择系统镜像与机型资源；创建过程调用官方 avdmanager，完成后立即出现在列表中。',
               onClose: () => { if (avdBusy !== 'create') setAvdCreateOpen(false) },
               footer: h(

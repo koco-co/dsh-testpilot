@@ -187,7 +187,7 @@ export function createDependencySection(kit: ClientKit) {
         ),
       ),
       props.visibleNodes.length === 0
-        ? h(Empty, { text: '没有匹配的接口。' })
+        ? h(Empty, { text: '暂无匹配的接口', hint: '请调整模块筛选或搜索词。' })
         : h(
             'div',
             { className: 'tp-deps-catalog-list' },
@@ -413,7 +413,7 @@ export function createDependencySection(kit: ClientKit) {
           }),
         ),
       ),
-      props.mappings.length === 0 ? h('div', { className: 'tp-deps-graph-empty' }, '没有匹配的参数映射。') : null,
+      props.mappings.length === 0 ? h('div', { className: 'tp-deps-graph-empty' }, '暂无匹配的参数映射') : null,
       h('div', { className: 'tp-deps-graph-count' }, `当前显示 ${props.mappings.length} / ${props.totalMappings} 参数映射`),
     )
   }
@@ -422,7 +422,7 @@ export function createDependencySection(kit: ClientKit) {
     mappings: DependencyMapping[]
     nodeById: Map<string, DependencyNode>
   }): JSX.Element {
-    if (props.mappings.length === 0) return h(Empty, { text: '没有匹配的参数映射。' })
+    if (props.mappings.length === 0) return h(Empty, { text: '暂无匹配的参数映射', hint: '请调整筛选条件或新建手工映射。' })
     const groups = new Map<string, DependencyMapping[]>()
     for (const mapping of props.mappings) {
       const bucket = groups.get(mapping.sourceInterfaceId)
@@ -480,7 +480,7 @@ export function createDependencySection(kit: ClientKit) {
     onDelete?: (id: string) => void
   }): JSX.Element {
     const paged = usePaged(props.mappings)
-    if (props.mappings.length === 0) return h(Empty, { text: '没有匹配的参数映射。' })
+    if (props.mappings.length === 0) return h(Empty, { text: '暂无匹配的参数映射', hint: '请调整筛选条件或新建手工映射。' })
     const nodeCell = (id: string): JSX.Element => {
       const node = props.nodeById.get(id)
       if (!node) return h('span', { className: 'tp-mono' }, id)
@@ -746,7 +746,7 @@ export function createDependencySection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel' },
-          h(Empty, { text: '还没有接口依赖关系。先在接口管理导入 OpenAPI 文档，再来查看参数流向。' }),
+          h(Empty, { text: '暂无接口依赖关系', hint: '先在「接口管理」导入 OpenAPI 文档，系统将自动推导参数流向。' }),
         ),
       )
     }
@@ -803,7 +803,7 @@ export function createDependencySection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '手工映射', h(InfoTip, { text: '自动推断不准时可手工补充，视为已确认并支持随时删除。' })),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => setMapOpen(true) }, '新增映射'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => setMapOpen(true) }, '新建映射'),
         ),
         mapMessage ? h('div', { className: 'tp-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
       ),
@@ -811,7 +811,7 @@ export function createDependencySection(kit: ClientKit) {
         ? h(
             Drawer,
             {
-              title: '新增手工参数映射',
+              title: '新建手工参数映射',
               subtitle: '手动声明从上游响应字段到下游请求参数的传递关系（视为已确认）。',
               onClose: () => setMapOpen(false),
               footer: h(

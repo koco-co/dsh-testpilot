@@ -127,7 +127,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '模块知识卡片（' + moduleItems.length + '）')),
         moduleItems.length === 0
-          ? h(Empty, { text: '还没有功能模块：先到「功能模块」新建模块，或由 AI 从需求文档生成草稿。' })
+          ? h(Empty, { text: '暂无功能模块', hint: '先在「功能模块」新建，或由 AI 从需求文档生成草稿。' })
           : h(
               'div',
               { className: 'tp-grid' },
@@ -147,7 +147,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '需求文档（' + docItems.length + '）')),
         docItems.length === 0
-          ? h(Empty, { text: '还没有需求文档：到「项目文档」粘贴 PRD 文本或上传文件。' })
+          ? h(Empty, { text: '暂无需求文档', hint: '前往「项目文档」粘贴 PRD 文本或上传文件。' })
           : h(
               'table',
               { className: 'tp-table' },
@@ -174,7 +174,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '经验沉淀（' + experienceItems.length + '）')),
         experienceItems.length === 0
-          ? h(Empty, { text: '还没有经验沉淀：把踩过的坑与可复用的测试做法记一条。' })
+          ? h(Empty, { text: '暂无经验沉淀', hint: '记录排障经验与可复用的测试方法，便于团队共享。' })
           : h(
               'table',
               { className: 'tp-table' },
@@ -310,7 +310,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           { className: 'tp-panel' },
           h('div', { className: 'tp-panel-head' }, h('h3', null, '功能模块（' + moduleItems.length + '）')),
           moduleItems.length === 0
-            ? h(Empty, { text: '还没有功能模块：先到「功能模块」新建。' })
+            ? h(Empty, { text: '暂无功能模块', hint: '先在「功能模块」页新建模块。' })
             : h(
                 'div',
                 { style: { display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 8px 10px' } },
@@ -362,7 +362,7 @@ export function createKnowledgeSection(kit: ClientKit) {
               ),
               tab === 'testpoints'
                 ? tpItems.length === 0
-                  ? h(Empty, { text: '该模块还没有测试点：到「测试点」新建，或用 AI 生成草稿。' })
+                  ? h(Empty, { text: '该模块暂无测试点', hint: '前往「测试点」新建，或由 AI 生成草稿。' })
                   : h(
                       'table',
                       { className: 'tp-table' },
@@ -386,7 +386,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                 : null,
               tab === 'rules'
                 ? ruleItems.length === 0
-                  ? h(Empty, { text: '该模块还没有业务规则：到「业务规则」新建。' })
+                  ? h(Empty, { text: '该模块暂无业务规则', hint: '前往「业务规则」新建规则。' })
                   : h(
                       'div',
                       { className: 'tp-stack' },

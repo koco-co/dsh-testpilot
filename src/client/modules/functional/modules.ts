@@ -318,9 +318,9 @@ export function createModulesSection(kit: ClientKit) {
           activeFilterCount > 0 ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setQuery(''); setStatusFilter('') } }, '清空筛选') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有功能模块，先新建一个，再拆业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
+          ? h(Empty, { text: '暂无功能模块', hint: '先新建功能模块，再拆分业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
           : filtered.length === 0
-            ? h(Empty, { text: '没有匹配的功能模块，换个关键词试试。' })
+            ? h(Empty, { text: '暂无匹配的功能模块', hint: '请调整搜索词或状态筛选。' })
             : h(
                 'table',
                 { className: 'tp-table' },
@@ -1068,9 +1068,9 @@ export function createModulesSection(kit: ClientKit) {
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有业务规则，先选功能模块，再补充规则说明。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : ''); setError(null); setCreateOpen(true) } }, '新建业务规则') })
+          ? h(Empty, { text: '暂无业务规则', hint: '关联功能模块后补充规则说明与边界条件。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : ''); setError(null); setCreateOpen(true) } }, '新建业务规则') })
           : filtered.length === 0
-            ? h(Empty, { text: '没有匹配的业务规则，换个筛选条件试试。' })
+            ? h(Empty, { text: '暂无匹配的业务规则', hint: '请调整搜索词或筛选条件。' })
             : h(
                 'table',
                 { className: 'tp-table' },
@@ -2106,9 +2106,9 @@ export function createModulesSection(kit: ClientKit) {
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有测试用例', hint: '新建一条结构化用例，或点击「AI 生成用例」基于测试点快速沉淀草稿。', action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例') })
+          ? h(Empty, { text: '暂无测试用例', hint: '新建结构化用例，或点击「AI 生成用例」基于测试点生成草稿。', action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例') })
           : filtered.length === 0
-            ? h(Empty, { text: '没有匹配的用例，试试调整筛选条件。' })
+            ? h(Empty, { text: '暂无匹配的测试用例', hint: '请调整搜索词或筛选条件。' })
             : h(
                 TableFrame,
                 {

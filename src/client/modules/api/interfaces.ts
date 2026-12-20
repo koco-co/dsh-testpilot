@@ -573,8 +573,8 @@ export function createInterfacesSection(kit: ClientKit) {
         }),
         items.length === 0
           ? h(Empty, {
-              text: '还没有接口',
-              hint: '粘贴 OpenAPI 3 或 Postman Collection 导入，或手动登记后调试。',
+              text: '暂无接口',
+              hint: '支持粘贴或上传 OpenAPI 3 / Postman Collection 导入，或手工新建接口。',
               action: h(
                 'div',
                 { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
@@ -584,8 +584,9 @@ export function createInterfacesSection(kit: ClientKit) {
             })
           : filtered.length === 0
             ? h(Empty, {
-                text: '没有匹配的接口，试试调整搜索或筛选条件。',
-                action: h(Button, { onClick: () => { resetFilters(); setConditions([]); setSort(null) } }, '清除搜索与筛选'),
+                text: '暂无匹配的接口',
+                hint: '请调整搜索词或筛选条件。',
+                action: h(Button, { onClick: () => { resetFilters(); setConditions([]); setSort(null) } }, '清除筛选'),
               })
             : h(
                 TableFrame,
@@ -663,7 +664,7 @@ export function createInterfacesSection(kit: ClientKit) {
               historyLoading
                 ? h('div', { className: 'tp-hint' }, '正在读取导入记录…')
                 : (historyItems ?? []).length === 0
-                  ? h(Empty, { text: '还没有导入记录', hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，这里会保留每次的摘要。' })
+                  ? h(Empty, { text: '暂无导入记录', hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，每次导入摘要将留存此处。' })
                   : h(
                       'div',
                       { className: 'tp-stack', style: { gap: 10 } },

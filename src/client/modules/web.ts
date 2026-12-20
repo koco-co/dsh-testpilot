@@ -643,9 +643,9 @@ export function createWebModule(kit: ClientKit) {
       : scriptsQuery.error
         ? h(ErrorBanner, { error: scriptsQuery.error })
         : scripts.length === 0
-          ? h(Empty, { text: '还没有 Web 脚本，点击「新建脚本」创建第一个。' })
+          ? h(Empty, { text: '暂无 Web 脚本', hint: '点击右上角「新建脚本」创建第一条 Playwright 自动化脚本。' })
           : filteredScripts.length === 0
-            ? h(Empty, { text: '没有匹配的 Web 脚本。' })
+            ? h(Empty, { text: '暂无匹配的 Web 脚本', hint: '请调整搜索词或状态筛选。' })
             : h(
                 'div',
                 { className: 'tp-web-list' },

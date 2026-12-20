@@ -963,8 +963,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         ? h(Empty, { text: '正在加载设备与模拟器…' })
         : devices.length === 0 && sessionItems.length === 0
           ? h(Empty, {
-              text: '还没有可用设备',
-              hint: '先到「环境与模拟」启动一台 Android 模拟器，或到设备管理检测 adb、手动登记设备，再回到工作台选择使用。',
+              text: '暂无可用设备',
+              hint: '先在「环境与模拟」启动一台 Android 模拟器，或在「设备管理」检测 adb 并登记设备。',
               action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
             })
           : h(

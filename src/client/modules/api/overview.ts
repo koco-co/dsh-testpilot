@@ -443,7 +443,7 @@ export function createOverviewSection(kit: ClientKit) {
           apis.loading
             ? h(Empty, { text: '加载中…' })
             : total === 0
-              ? h(Empty, { text: '还没有登记接口：先在「接口管理」导入 OpenAPI 文档。' })
+              ? h(Empty, { text: '暂无接口资产', hint: '先在「接口管理」导入 OpenAPI 文档或新建接口。' })
               : h(
                   'div',
                   { className: 'tp-chart-body' },

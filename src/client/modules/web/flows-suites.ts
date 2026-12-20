@@ -147,9 +147,9 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           query ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有公共流程。把常用的登录/准备数据步骤沉淀到这里，避免每个脚本重复编写。' })
+          ? h(Empty, { text: '暂无公共流程', hint: '将登录、准备数据等高频步骤沉淀为公共流程，供多个脚本复用。' })
           : filtered.length === 0
-            ? h(Empty, { text: '没有匹配的公共流程。' })
+            ? h(Empty, { text: '暂无匹配的公共流程', hint: '请调整搜索词。' })
             : h(
                 'div',
                 { style: { overflowX: 'auto' } },
@@ -376,9 +376,9 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0
-        ? h(Empty, { text: '还没有 Web 测试套件。新建套件并选择要批量执行的用例。' })
+        ? h(Empty, { text: '暂无 Web 测试套件', hint: '新建套件并勾选需要批量执行的自动化用例。' })
         : filtered.length === 0
-          ? h(Empty, { text: '没有匹配的 Web 测试套件。' })
+          ? h(Empty, { text: '暂无匹配的 Web 测试套件', hint: '请调整搜索词。' })
           : h(
               'table',
               { className: 'tp-table' },

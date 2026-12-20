@@ -53,7 +53,7 @@ export function createAutomationSection(kit: ClientKit) {
           h('h3', null, `业务流程（${items.length}）`, h(InfoTip, { text: '由「测试用例 → 节点流」自动汇总，编辑请前往节点流页面。' })),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有业务流程', hint: '先在「测试用例」创建节点流（选择接口 + 断言），保存后会自动汇总到这里。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })
+          ? h(Empty, { text: '暂无业务流程', hint: '在「测试用例」页新建节点流并保存后，将自动汇总展示。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })
           : h(
               TableFrame,
               {
@@ -208,9 +208,9 @@ export function createAutomationSection(kit: ClientKit) {
         query ? h('button', { className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
       ),
       items.length === 0
-        ? h(Empty, { text: '还没有测试夹具。' })
+        ? h(Empty, { text: '暂无测试夹具', hint: '新建登录鉴权或前置数据准备夹具，供多条接口用例复用。' })
         : filtered.length === 0
-          ? h(Empty, { text: '没有匹配的测试夹具。' })
+          ? h(Empty, { text: '暂无匹配的测试夹具', hint: '请调整搜索词或筛选条件。' })
           : h(
               TableFrame,
               {
@@ -558,9 +558,9 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       result ? h('div', { className: 'tp-success' }, result) : null,
       items.length === 0
-        ? h(Empty, { text: '还没有测试套件：新建后选择节点流组合执行。' })
+        ? h(Empty, { text: '暂无测试套件', hint: '新建套件后可选择多个节点流组合执行。' })
         : filtered.length === 0
-          ? h(Empty, { text: '没有匹配的测试套件。' })
+          ? h(Empty, { text: '暂无匹配的测试套件', hint: '请调整搜索词或筛选条件。' })
           : h(
               TableFrame,
               {
@@ -918,9 +918,9 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0
-        ? h(Empty, { text: '还没有执行计划。启用后按 cron 定时执行，列表会显示下次执行时间。' })
+        ? h(Empty, { text: '暂无执行计划', hint: '新建并启用计划后按 cron 定时触发，列表将展示下次执行时间。' })
         : filtered.length === 0
-          ? h(Empty, { text: '没有匹配的执行计划。' })
+          ? h(Empty, { text: '暂无匹配的执行计划', hint: '请调整搜索词或筛选条件。' })
           : h(
               TableFrame,
               {

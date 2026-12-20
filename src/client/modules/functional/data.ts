@@ -67,7 +67,7 @@ export function createDataSection(kit: ClientKit) {
           h('span', { className: 'tp-hint' }, '需求文档索引；导入与编辑在「项目文档」页'),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有文档：在「项目文档」粘贴 PRD 或 OpenAPI 文档。' })
+          ? h(Empty, { text: '暂无项目文档', hint: '在「项目文档」粘贴 PRD 或上传 OpenAPI 文档即可开始。' })
           : h(
               'table',
               { className: 'tp-table' },
@@ -925,9 +925,9 @@ export function createDataSection(kit: ClientKit) {
           activeFilterCount > 0 ? h(Button, { size: 'sm', onClick: () => { setQuery(''); setTagFilter('') } }, '清空筛选') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复看。', action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验') })
+          ? h(Empty, { text: '暂无经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复用。', action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验') })
           : visible.length === 0
-            ? h(Empty, { text: '没有匹配的经验条目', action: h(Button, { onClick: () => { setQuery(''); setTagFilter('') } }, '清除筛选') })
+            ? h(Empty, { text: '暂无匹配的经验条目', hint: '请调整搜索词或标签筛选。', action: h(Button, { onClick: () => { setQuery(''); setTagFilter('') } }, '清除筛选') })
             : h(
                 'div',
                 { className: 'tp-stack', style: { padding: '0 16px 16px', gap: 10 } },

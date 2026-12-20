@@ -334,15 +334,15 @@ export function createDbSchemaPage(kit: ClientKit) {
                         'div',
                         { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between' } },
                         h('span', { className: 'tp-hint' }, `共 ${tableMappings.length} 条 · 连接内合计 ${allMappings.length} 条；字段映射用于把数据库字段与业务字段名、用例断言字段对齐。`),
-                        h(Button, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新增字段映射'),
+                        h(Button, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新建字段映射'),
                       ),
                       cols.length === 0
                         ? h(Empty, { text: '请先选择左侧数据表' })
                         : tableMappings.length === 0
                           ? h(Empty, {
-                              text: '当前数据表还没有字段映射。',
-                              hint: '新增映射后，可在 SQL 查询与 AI 生成 SQL 时按业务字段名理解表结构。',
-                              action: h(Button, { onClick: openMappingCreate }, '新增字段映射'),
+                              text: '当前数据表暂无字段映射',
+                              hint: '建立映射后，可在 SQL 查询与 AI 生成 SQL 时按业务字段名理解表结构。',
+                              action: h(Button, { onClick: openMappingCreate }, '新建字段映射'),
                             })
                           : h(
                               React.Fragment,
@@ -439,7 +439,7 @@ export function createDbSchemaPage(kit: ClientKit) {
         ? h(
             Drawer,
             {
-              title: mappingEditing ? `编辑字段映射 · ${mappingTable}.${mappingColumn}` : '新增字段映射',
+              title: mappingEditing ? `编辑字段映射 · ${mappingTable}.${mappingColumn}` : '新建字段映射',
               subtitle: '字段映射随数据库连接保存，用于把数据库字段与业务字段名、用例断言字段对齐。',
               onClose: () => setMappingOpen(false),
               footer: h(

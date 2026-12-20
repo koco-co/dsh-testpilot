@@ -573,7 +573,7 @@ export function createOverviewSection(kit: ClientKit) {
                   { key: 'minor', label: '轻微', color: 'var(--tp-text-tertiary)' },
                 ]
                 const total = rows.reduce((sum, row) => sum + (severity[row.key] ?? 0), 0)
-                if (total === 0) return h(Empty, { text: '还没有缺陷记录。' })
+                if (total === 0) return h(Empty, { text: '暂无缺陷记录' })
                 return h(
                   'div',
                   { className: 'tp-sev-list' },
@@ -606,7 +606,7 @@ export function createOverviewSection(kit: ClientKit) {
               ],
             },
             docItems.length === 0
-              ? h(Empty, { text: '还没有需求文档。', hint: '先在「项目文档」粘贴 PRD 或上传文档，再用「整理需求」生成草稿。' })
+              ? h(Empty, { text: '暂无需求文档', hint: '在「项目文档」粘贴 PRD 或上传文件，再用「整理需求」生成草稿。' })
               : h(
                   'table',
                   { className: 'tp-table' },

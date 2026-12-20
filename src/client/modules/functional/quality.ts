@@ -846,7 +846,7 @@ export function createQualitySection(kit: ClientKit) {
             {
               title: editMode ? `编辑待澄清 · ${activeItem.id}` : `${activeItem.id} · ${activeItem.title}`,
               subtitle: editMode
-                ? '修改问题描述与候选方案'
+                ? '编辑问题描述与候选方案'
                 : activeItem.moduleId
                   ? `所属模块：${moduleNameMap.get(activeItem.moduleId) ?? activeItem.moduleId}（${activeItem.moduleId}）`
                   : '未关联功能模块',
@@ -1220,7 +1220,7 @@ export function createQualitySection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖')),
         moduleItems.length === 0
-          ? h(Empty, { text: '还没有功能模块。' })
+          ? h(Empty, { text: '暂无功能模块' })
           : h(
               'table',
               // 覆盖审计只有四列，且每列都参与缺口判断，窄屏下不折叠。
@@ -1250,7 +1250,7 @@ export function createQualitySection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`)),
         ruleItems.length === 0
-          ? h(Empty, { text: '还没有业务规则，暂无覆盖缺口可计算。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'business-rules', size: 'sm' }, '去业务规则') })
+          ? h(Empty, { text: '暂无业务规则', hint: '先新建或整理业务规则，系统将自动计算覆盖缺口。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'business-rules', size: 'sm' }, '去业务规则') })
           : rulesWithoutCase.length === 0
           ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'), h('span', { className: 'tp-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
           : h(
@@ -1677,7 +1677,7 @@ export function createQualitySection(kit: ClientKit) {
                         ),
                       )
                   : filteredCases.length === 0
-                    ? h(Empty, { text: '还没有可追溯的测试用例。', hint: '在「测试用例」页新建用例并关联测试点后，这里会自动出现。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
+                    ? h(Empty, { text: '暂无可追溯的测试用例', hint: '在「测试用例」页新建用例并关联测试点后，将自动展示追溯关系。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
                     : h(
                         TableFrame,
                         {

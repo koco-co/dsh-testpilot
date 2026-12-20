@@ -1262,7 +1262,8 @@ export function createInterfacesWorkbenchSection(
                 ),
                 linkedCases.length === 0
                   ? h(Empty, {
-                      text: '还没有关联用例，回接口列表点「生成用例」，或在「测试用例」页手工新建后关联本接口。',
+                      text: '暂无关联用例',
+                      hint: '可点击下方「生成用例」，或在「测试用例」页新建用例后关联本接口。',
                       action: h(Button, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                     })
                   : h(
