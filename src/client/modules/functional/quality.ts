@@ -1250,7 +1250,9 @@ export function createQualitySection(kit: ClientKit) {
         'div',
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`)),
-        rulesWithoutCase.length === 0
+        ruleItems.length === 0
+          ? h(Empty, { text: '还没有业务规则，暂无覆盖缺口可计算。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'business-rules', size: 'sm' }, '去业务规则') })
+          : rulesWithoutCase.length === 0
           ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'), h('span', { className: 'tp-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
           : h(
               'table',

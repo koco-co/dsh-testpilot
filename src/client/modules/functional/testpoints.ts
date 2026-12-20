@@ -151,13 +151,13 @@ export function createTestpointsSection(kit: ClientKit) {
       setError(null)
     }
 
-    const submitCreate = async (event: React.FormEvent): Promise<void> => {
+    const submitCreate = async (event: React.FormEvent, confirmNow = false): Promise<void> => {
       event.preventDefault()
       if (!newTitle.trim()) return
       setBusy(true)
       setError(null)
       try {
-        await call('/tp/api/testpoints', {
+        const created = (await call('/tp/api/testpoints', {
           method: 'POST',
           body: JSON.stringify({
             title: newTitle.trim(),
@@ -167,11 +167,14 @@ export function createTestpointsSection(kit: ClientKit) {
             moduleId: newModuleId || null,
             docId: newDocId || null,
           }),
-        })
+        })) as { item?: { id: string } } | undefined
+        if (confirmNow && created?.item?.id) {
+          await call(`/tp/api/testpoints/${created.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        }
         setNewTitle('')
         setNewDescription('')
         setCreateOpen(false)
-        setNotice('已新建测试点草稿')
+        setNotice(confirmNow ? '已新建并确认测试点' : '已新建测试点草稿')
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -825,7 +828,10 @@ export function createTestpointsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(false) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-tp-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                h('div', { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'submit', form: 'tp-tp-create-form', className: 'tp-btn', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !newTitle.trim(), onClick: (e: React.MouseEvent) => { void submitCreate(e as unknown as React.FormEvent, true) } }, '保存并确认'),
+                ),
               ),
             },
             h(ErrorBanner, { error }),

@@ -419,7 +419,7 @@ export function createOverviewSection(kit: ClientKit) {
                   h(ProgressRow, { key: 'tps', label: '已确认测试点', current: progress.testpoints.confirmed, total: progress.testpoints.total }),
                   h(ProgressRow, { key: 'cases', label: '已确认测试用例', current: progress.cases.confirmed, total: progress.cases.total }),
                 ]
-              : h(Empty, { text: '加载中…' }),
+              : h(Empty, { text: overview.loading ? '加载中…' : '暂无进度数据', hint: overview.loading ? undefined : '加载失败时可点击右上角「刷新」重试。' }),
           ),
         ),
         h(

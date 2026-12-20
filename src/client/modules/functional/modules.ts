@@ -716,15 +716,15 @@ export function createModulesSection(kit: ClientKit) {
       setError(null)
     }
 
-    const submitCreate = async (event: React.FormEvent): Promise<void> => {
+    const submitCreate = async (event: React.FormEvent, confirmNow = false): Promise<void> => {
       event.preventDefault()
       if (!title.trim()) return
       setBusy(true)
       setError(null)
       setMessage(null)
       try {
-        await call('/tp/api/business-rules', { method: 'POST', body: JSON.stringify({ moduleId: moduleId || null, title: title.trim(), content: content.trim() }) })
-        setMessage('业务规则已创建为草稿，确认后进入正式规则集。')
+        await call('/tp/api/business-rules', { method: 'POST', body: JSON.stringify({ moduleId: moduleId || null, title: title.trim(), content: content.trim(), ...(confirmNow ? { status: 'confirmed' } : {}) }) })
+        setMessage(confirmNow ? '业务规则已创建并确认。' : '业务规则已创建为草稿，确认后进入正式规则集。')
         setCreateOpen(false)
         setTitle('')
         setContent('')
@@ -1273,7 +1273,10 @@ export function createModulesSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(false) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-rule-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                h('div', { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'submit', form: 'tp-rule-create-form', className: 'tp-btn', disabled: busy }, busy ? '保存中…' : '保存草稿'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !title.trim(), onClick: (e: React.MouseEvent) => { void submitCreate(e as unknown as React.FormEvent, true) } }, '保存并确认'),
+                ),
               ),
             },
             h(ErrorBanner, { error }),
@@ -2331,10 +2334,12 @@ export function createModulesSection(kit: ClientKit) {
                   ...createTpOptions.map((tp) => h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`)),
                 ),
               ),
-              h(Field, { label: '前置条件（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: preconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setPreconditions(e.target.value), placeholder: '例如：已存在已激活测试账号，未处于锁定态' })),
-              h(Field, { label: '测试数据（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: testData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setTestData(e.target.value), placeholder: '例如：username=demo_user，password=Wrong#123' })),
-              h(Field, { label: '标签（可选）' }, h(TagInput, { value: tags, onChange: setTags, placeholder: '输入标签后按回车（如 冒烟 / 鉴权 / 边界）', allowComma: true })),
               h(Field, { label: '操作步骤与预期结果' }, renderStructuredStepsEditor(newSteps, setNewSteps)),
+              h('details', { className: 'tp-stack tp-more-fields' }, h('summary', { className: 'tp-hint', style: { cursor: 'pointer' } }, '更多信息（前置条件 / 测试数据 / 标签，可选）'),
+                h(Field, { label: '前置条件（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: preconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setPreconditions(e.target.value), placeholder: '例如：已存在已激活测试账号，未处于锁定态' })),
+                h(Field, { label: '测试数据（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: testData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setTestData(e.target.value), placeholder: '例如：username=demo_user，password=Wrong#123' })),
+                h(Field, { label: '标签（可选）' }, h(TagInput, { value: tags, onChange: setTags, placeholder: '输入标签后按回车（如 冒烟 / 鉴权 / 边界）', allowComma: true })),
+              ),
             ),
           )
         : null,

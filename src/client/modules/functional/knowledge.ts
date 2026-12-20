@@ -973,7 +973,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           ),
         ),
         filtered.length === 0
-          ? h(Empty, { text: entries.length === 0 ? (isDefectModuleVisible() ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。' : '当前没有需要回归的条目：最近 14 天没有失败运行，测试点与规则都有用例覆盖。') : '当前筛选条件下没有条目，试试切换类型或模块。' })
+          ? h(Empty, { text: entries.length === 0 && tpItems.length === 0 && moduleItems.length === 0 ? '还没有测试点与功能模块，暂无可回归的条目。' : entries.length === 0 ? (isDefectModuleVisible() ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。' : '当前没有需要回归的条目：最近 14 天没有失败运行，测试点与规则都有用例覆盖。') : '当前筛选条件下没有条目，试试切换类型或模块。' })
           : h(
               TableFrame,
               {
