@@ -13,6 +13,13 @@ fi
 
 mkdir -p "$(dirname "$LOG")"
 
+# 清理其他端口遗留的 qa-audit 宿主，避免多实例并发写入导致列表快照滞后
+stale="$(pgrep -f 'dsh qa-audit' 2>/dev/null || true)"
+for pid in $stale; do
+  [ "$pid" = "$$" ] || [ "$pid" = "$PPID" ] && continue
+  kill "$pid" 2>/dev/null || true
+done
+
 listener_pids() {
   lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null || true
 }
