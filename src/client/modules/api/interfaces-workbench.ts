@@ -48,6 +48,8 @@ export function createInterfacesWorkbenchSection(
     Field,
     AssertionsTable,
     CsvImportButton,
+    Pager,
+    usePaged,
   } = kit
 
   const rulesEditor = createRulesEditor(kit)
@@ -95,6 +97,8 @@ export function createInterfacesWorkbenchSection(
     const [tab, setTab] = useState<'doc' | 'debug' | 'cases'>('doc')
     const cases = useLoad<{ items: Array<{ id: string; title: string; priority: string; status: string; updatedAt: string; interfaceId?: string | null }> }>(() => call('/tp/api/cases'), [props.apiId])
     const linkedCases = (cases.data?.items ?? []).filter((entry) => entry.interfaceId === props.apiId)
+    const pagedDataRows = usePaged(dataResult?.rows ?? [])
+    const pagedLinkedCases = usePaged(linkedCases)
     /** 引用本接口的节点流，供「按场景生成用例」选择场景。 */
     const scenarios = useLoad<{ items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null }> }> }>(() => call('/tp/api/scenarios'), [])
     const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) => (entry.steps ?? []).some((step) => step.interfaceId === props.apiId))
@@ -1117,7 +1121,7 @@ export function createInterfacesWorkbenchSection(
                         h(
                           'tbody',
                           null,
-                          dataResult.rows.map((row) =>
+                          pagedDataRows.items.map((row) =>
                             h(
                               'tr',
                               { key: row.runId },
@@ -1132,6 +1136,7 @@ export function createInterfacesWorkbenchSection(
                         ),
                       ),
                     ),
+                    h(Pager, { page: pagedDataRows.page, total: dataResult.rows.length, onPage: pagedDataRows.setPage }),
                   )
                 : null,
                 ),
@@ -1281,13 +1286,16 @@ export function createInterfacesWorkbenchSection(
                       action: h(Button, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                     })
                   : h(
+                      'div',
+                      null,
+                      h(
                       'table',
                       { className: 'tp-table' },
                       h('thead', null, h('tr', null, h('th', null, '用例编号'), h('th', null, '标题'), h('th', null, '优先级'), h('th', null, '状态'), h('th', null, '操作'))),
                       h(
                         'tbody',
                         null,
-                        linkedCases.map((entry) =>
+                        pagedLinkedCases.items.map((entry) =>
                           h(
                             'tr',
                             { key: entry.id },
@@ -1314,6 +1322,8 @@ export function createInterfacesWorkbenchSection(
                           ),
                         ),
                       ),
+                    ),
+                      h(Pager, { page: pagedLinkedCases.page, total: linkedCases.length, onPage: pagedLinkedCases.setPage }),
                     ),
               ),
             ),

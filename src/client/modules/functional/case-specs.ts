@@ -125,6 +125,8 @@ export function createCaseSpecsSection(kit: ClientKit) {
     formatDate,
     startTestModeAiTask,
     confirmDialog,
+    Pager,
+    usePaged,
   } = kit
 
   const MAX_FILES = 5
@@ -573,6 +575,8 @@ export function createCaseSpecsSection(kit: ClientKit) {
     const pendingSugIds = pendingSuggestions.map((s) => s.id)
     const allPendingSugSelected = pendingSugIds.length > 0 && pendingSugIds.every((id) => pickedSugs.includes(id))
 
+    const pagedItems = usePaged(items)
+    const pagedSuggestions = usePaged(suggestions)
     return h(
       'div',
       { className: 'tp-stack' },
@@ -774,7 +778,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     h(
                       'tbody',
                       null,
-                      items.map((item) =>
+                      pagedItems.items.map((item) =>
                         h(
                           'tr',
                           { key: item.id },
@@ -801,6 +805,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                       ),
                     ),
                   ),
+              h(Pager, { page: pagedItems.page, total: items.length, onPage: pagedItems.setPage }),
             ),
             items.length >= 2
               ? h(
@@ -908,7 +913,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   h(
                     'tbody',
                     null,
-                    suggestions.map((item) =>
+                    pagedSuggestions.items.map((item) =>
                       h(
                         'tr',
                         { key: item.id },
@@ -958,6 +963,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     ),
                   ),
                 ),
+              h(Pager, { page: pagedSuggestions.page, total: suggestions.length, onPage: pagedSuggestions.setPage }),
           )
         : null,
 

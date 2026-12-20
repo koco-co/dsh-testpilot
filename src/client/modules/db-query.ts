@@ -33,6 +33,8 @@ export function createDbQueryPage(kit: ClientKit) {
     Field,
     ActionMenu,
     buildDbSqlAiTask,
+    Pager,
+    usePaged,
   } = kit
 
   /* ---------------- SQL 查询：Ctrl+空格 补全（v1.19） ---------------- */
@@ -146,6 +148,7 @@ export function createDbQueryPage(kit: ClientKit) {
     const selectedId = items.some((item) => item.id === connectionId) ? connectionId : items[0]?.id ?? ''
     const activeConn = items.find((i) => i.id === selectedId) ?? null
     const columns = result && result.rows.length > 0 ? Object.keys(result.rows[0]) : []
+    const pagedRows = usePaged(result?.rows ?? [])
     const lineCount = Math.max(6, sql.split('\n').length)
     const textareaRef = React.useRef<HTMLTextAreaElement | null>(null)
     const completionListRef = React.useRef<HTMLDivElement | null>(null)
@@ -1005,10 +1008,15 @@ export function createDbQueryPage(kit: ClientKit) {
             result.rows.length === 0
               ? h(Empty, { text: '查询没有返回数据' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column }, column)))),
-                  h('tbody', null, result.rows.map((row, index) => h('tr', { key: index }, columns.map((column) => h('td', { key: column, className: 'tp-mono' }, renderDbValue(row[column])))))),
+                  React.Fragment,
+                  null,
+                  h(
+                    'table',
+                    { className: 'tp-table' },
+                    h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column }, column)))),
+                    h('tbody', null, pagedRows.items.map((row, index) => h('tr', { key: index }, columns.map((column) => h('td', { key: column, className: 'tp-mono' }, renderDbValue(row[column])))))),
+                  ),
+                  h(Pager, { page: pagedRows.page, total: result.rows.length, onPage: pagedRows.setPage }),
                 ),
           )
         : h(

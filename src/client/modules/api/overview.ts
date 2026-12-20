@@ -31,6 +31,8 @@ export function createOverviewSection(kit: ClientKit) {
     Empty,
     StatCard,
     RunDrawer,
+    Pager,
+    usePaged,
   } = kit
 
   function ApiOverviewPage(): JSX.Element {
@@ -410,6 +412,7 @@ export function createOverviewSection(kit: ClientKit) {
     const uncovered = apiItems.filter((item) => !executed.has(item.id)).slice(0, 20)
     const donutRadius = 44
     const donutCircumference = 2 * Math.PI * donutRadius
+    const pagedModuleRows = usePaged(moduleRows)
     return h(
       'div',
       { className: 'tp-stack' },
@@ -488,7 +491,7 @@ export function createOverviewSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  moduleRows.map((row) =>
+                  pagedModuleRows.items.map((row) =>
                     h(
                       'tr',
                       { key: row.module },
@@ -501,6 +504,7 @@ export function createOverviewSection(kit: ClientKit) {
                   ),
                 ),
               ),
+          h(Pager, { page: pagedModuleRows.page, total: moduleRows.length, onPage: pagedModuleRows.setPage }),
         ),
       ),
       h(

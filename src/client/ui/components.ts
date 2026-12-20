@@ -125,8 +125,41 @@ export function createCommonComponents(deps: {
     )
   }
 
-  /** 长列表分页（#62）：每页 20 条，筛选结果变化时回到第 1 页。 */
-  function usePaged<T>(items: T[], pageSize = 20): { page: number; setPage: (page: number) => void; items: T[]; pageCount: number } {
+  /** 全局每页条数（localStorage 记忆，所有分页共享）。 */
+  const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
+  const PAGE_SIZE_KEY = 'testpilot.pageSize'
+  const pageSizeListeners = new Set<() => void>()
+  let globalPageSize = 20
+  try {
+    const saved = Number.parseInt(window.localStorage.getItem(PAGE_SIZE_KEY) ?? '', 10)
+    if (PAGE_SIZE_OPTIONS.includes(saved)) globalPageSize = saved
+  } catch {
+    /* localStorage 不可用时使用默认值 */
+  }
+  function setGlobalPageSize(size: number): void {
+    if (!PAGE_SIZE_OPTIONS.includes(size) || size === globalPageSize) return
+    globalPageSize = size
+    try {
+      window.localStorage.setItem(PAGE_SIZE_KEY, String(size))
+    } catch {
+      /* ignore */
+    }
+    pageSizeListeners.forEach((fn) => fn())
+  }
+  function usePageSize(): number {
+    const [, force] = React.useReducer((n: number) => n + 1, 0)
+    React.useEffect(() => {
+      pageSizeListeners.add(force as () => void)
+      return () => {
+        pageSizeListeners.delete(force as () => void)
+      }
+    }, [])
+    return globalPageSize
+  }
+
+  /** 长列表分页：每页条数取全局设置，筛选结果或每页条数变化时回到第 1 页。 */
+  function usePaged<T>(items: T[], _legacyPageSize?: number): { page: number; setPage: (page: number) => void; items: T[]; pageCount: number } {
+    const pageSize = usePageSize()
     const [page, setPage] = React.useState(1)
     const pageCount = Math.max(1, Math.ceil(items.length / pageSize))
     React.useEffect(() => {
@@ -134,48 +167,99 @@ export function createCommonComponents(deps: {
     }, [pageCount])
     React.useEffect(() => {
       setPage(1)
-    }, [items.length])
+    }, [items.length, pageSize])
     const safePage = Math.min(Math.max(1, page), pageCount)
     return { page: safePage, setPage, items: items.slice((safePage - 1) * pageSize, safePage * pageSize), pageCount }
   }
 
+  /** 页码序列：始终含首尾页与当前页前后 1 页，其余以 null 表示省略号。 */
+  function buildPageList(page: number, pageCount: number): Array<number | null> {
+    if (pageCount <= 7) return Array.from({ length: pageCount }, (_, i) => i + 1)
+    const set = new Set<number>([1, pageCount, page - 1, page, page + 1])
+    if (page <= 3) [2, 3, 4].forEach((n) => set.add(n))
+    if (page >= pageCount - 2) [pageCount - 3, pageCount - 2, pageCount - 1].forEach((n) => set.add(n))
+    const nums = [...set].filter((n) => n >= 1 && n <= pageCount).sort((x, y) => x - y)
+    const out: Array<number | null> = []
+    nums.forEach((n, i) => {
+      if (i > 0 && n - nums[i - 1]! > 1) out.push(null)
+      out.push(n)
+    })
+    return out
+  }
+
   function Pager(props: { page: number; total: number; pageSize?: number; onPage: (page: number) => void }): JSX.Element | null {
-    const pageSize = props.pageSize ?? 20
+    const globalSize = usePageSize()
+    const pageSize = props.pageSize ?? globalSize
     const pageCount = Math.max(1, Math.ceil(props.total / pageSize))
     const [jumpInput, setJumpInput] = React.useState('')
-    if (props.total <= pageSize) return null
+    // 总数不超过最小档位时无需分页
+    if (props.total <= PAGE_SIZE_OPTIONS[0]!) return null
     const page = Math.min(Math.max(1, props.page), pageCount)
+    const submitJump = (): void => {
+      const num = Number.parseInt(jumpInput, 10)
+      if (Number.isFinite(num) && num >= 1 && num <= pageCount) {
+        props.onPage(num)
+        setJumpInput('')
+      }
+    }
     return h(
       'div',
       { className: 'tp-pager' },
-      h('span', { className: 'tp-hint' }, `第 ${page} / ${pageCount} 页 · 共 ${props.total} 条`),
-      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: page <= 1, onClick: () => props.onPage(page - 1) }, '上一页'),
-      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: page >= pageCount, onClick: () => props.onPage(page + 1) }, '下一页'),
-      pageCount > 10
+      h('span', { className: 'tp-pager-total' }, `共 ${props.total} 条`),
+      h(
+        'div',
+        { className: 'tp-pager-nav' },
+        h('button', { type: 'button', className: 'tp-pager-btn', disabled: page <= 1, 'aria-label': '上一页', onClick: () => props.onPage(page - 1) }, '‹'),
+        ...buildPageList(page, pageCount).map((n, i) =>
+          n === null
+            ? h('span', { key: `e${i}`, className: 'tp-pager-ellipsis' }, '…')
+            : h(
+                'button',
+                {
+                  key: n,
+                  type: 'button',
+                  className: `tp-pager-btn${n === page ? ' tp-pager-btn-active' : ''}`,
+                  'aria-current': n === page ? 'page' : undefined,
+                  onClick: () => props.onPage(n),
+                },
+                String(n),
+              ),
+        ),
+        h('button', { type: 'button', className: 'tp-pager-btn', disabled: page >= pageCount, 'aria-label': '下一页', onClick: () => props.onPage(page + 1) }, '›'),
+      ),
+      props.pageSize === undefined
+        ? h(
+            'select',
+            {
+              className: 'tp-pager-size',
+              value: globalSize,
+              'aria-label': '每页条数',
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setGlobalPageSize(Number(e.target.value)),
+            },
+            PAGE_SIZE_OPTIONS.map((n) => h('option', { key: n, value: n }, `${n} 条/页`)),
+          )
+        : null,
+      pageCount > 7
         ? h(
             'form',
             {
               className: 'tp-pager-jump',
-              style: { display: 'inline-flex', alignItems: 'center', gap: 4 },
               onSubmit: (e: React.FormEvent) => {
                 e.preventDefault()
-                const num = Number.parseInt(jumpInput, 10)
-                if (Number.isFinite(num) && num >= 1 && num <= pageCount) {
-                  props.onPage(num)
-                  setJumpInput('')
-                }
+                submitJump()
               },
             },
+            h('span', null, '跳至'),
             h('input', {
               type: 'number',
               min: 1,
               max: pageCount,
-              placeholder: '页码',
               value: jumpInput,
+              'aria-label': '跳转页码',
               onChange: (e: React.ChangeEvent<HTMLInputElement>) => setJumpInput(e.target.value),
-              style: { width: 56, padding: '2px 6px', fontSize: 12 },
+              onBlur: submitJump,
             }),
-            h('button', { type: 'submit', className: 'tp-btn tp-btn-sm' }, '跳转'),
+            h('span', null, '页'),
           )
         : null,
     )

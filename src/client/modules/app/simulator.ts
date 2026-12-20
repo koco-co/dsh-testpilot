@@ -49,6 +49,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
     Field,
     StatCard,
     RowActions,
+    Pager,
+    usePaged,
   } = kit
 
   /**
@@ -813,6 +815,11 @@ export function createAppSimulatorSection(kit: ClientKit) {
       { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ?? '未检测到', status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
     ]
 
+    const pagedImages = usePaged(visibleImages)
+    const pagedAvds = usePaged(visibleAvds)
+    const pagedEnvs = usePaged(envItems)
+    const pagedDevices = usePaged(deviceItems)
+    const pagedSessions = usePaged(sessionItems)
     return h(
       'div',
       { className: 'tp-stack' },
@@ -1182,7 +1189,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           h(
                             'tbody',
                             null,
-                            visibleImages.map((image) => {
+                            pagedImages.items.map((image) => {
                               const rowBusy = imageJobActive && imageJob !== null && imageJob.imageId === image.id
                               const rowFailed = imageJob !== null && imageJob.imageId === image.id && imageJob.status === 'failed'
                               const usedBy = image.usedByAvds.length
@@ -1231,6 +1238,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                         ),
                       ),
                     ),
+          h(Pager, { page: pagedImages.page, total: visibleImages.length, onPage: pagedImages.setPage }),
         ),
       ),
       h(
@@ -1327,7 +1335,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                             h(
                               'tbody',
                               null,
-                              visibleAvds.map((avd) =>
+                              pagedAvds.items.map((avd) =>
                                 h(
                                   'tr',
                                   { key: avd.name },
@@ -1403,6 +1411,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           ),
                         ),
                       ),
+          h(Pager, { page: pagedAvds.page, total: visibleAvds.length, onPage: pagedAvds.setPage }),
         ),
       ),
       h(
@@ -1424,7 +1433,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  envItems.map((env) =>
+                  pagedEnvs.items.map((env) =>
                     h(
                       'tr',
                       { key: env.id },
@@ -1437,6 +1446,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   ),
                 ),
               ),
+        h(Pager, { page: pagedEnvs.page, total: envItems.length, onPage: pagedEnvs.setPage }),
       ),
       h(
         'div',
@@ -1457,7 +1467,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  deviceItems.map((device) =>
+                  pagedDevices.items.map((device) =>
                     h(
                       'tr',
                       { key: device.id },
@@ -1508,6 +1518,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   ),
                 ),
               ),
+        h(Pager, { page: pagedDevices.page, total: deviceItems.length, onPage: pagedDevices.setPage }),
       ),
       h(
         'div',
@@ -1527,7 +1538,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  sessionItems.map((session) =>
+                  pagedSessions.items.map((session) =>
                     h(
                       'tr',
                       { key: 'live:' + session.name },
@@ -1548,6 +1559,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   ),
                 ),
               ),
+        h(Pager, { page: pagedSessions.page, total: sessionItems.length, onPage: pagedSessions.setPage }),
       ),
       h(SimulatorModals, {
         info, catalog, avdCatalog, installedImageItems, freeDiskText,

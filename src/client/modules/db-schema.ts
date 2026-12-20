@@ -14,6 +14,7 @@ import { toErrorMessage } from '../../shared/utils.js'
 
 export function createDbSchemaPage(kit: ClientKit) {
   const {
+    React,
     h,
     useState,
     call,
@@ -29,6 +30,8 @@ export function createDbSchemaPage(kit: ClientKit) {
     Empty,
     Field,
     RowActions,
+    Pager,
+    usePaged,
   } = kit
 
   function DbSchemaPage(): JSX.Element {
@@ -95,6 +98,8 @@ export function createDbSchemaPage(kit: ClientKit) {
     const schemaGroupName = tables.data?.schemaName || activeConn?.database || 'main'
     const allMappings = activeConn?.fieldMappings ?? []
     const tableMappings = allMappings.filter((m) => m.table === selectedTableFull || m.table === selectedTable)
+    const pagedCols = usePaged(cols)
+    const pagedMappings = usePaged(tableMappings)
 
     const openMappingCreate = (): void => {
       setMappingEditing(false)
@@ -293,13 +298,16 @@ export function createDbSchemaPage(kit: ClientKit) {
                   ? cols.length === 0
                     ? h(Empty, { text: detail.loading ? '正在加载字段定义…' : '选择左侧数据表查看结构' })
                     : h(
+                        React.Fragment,
+                        null,
+                        h(
                         'table',
                         { className: 'tp-table' },
                         h('thead', null, h('tr', null, h('th', null, '字段名'), h('th', null, '类型'), h('th', null, '可空'), h('th', null, '主键'), h('th', null, '默认值'), h('th', null, '说明'))),
                         h(
                           'tbody',
                           null,
-                          cols.map((col, idx) => {
+                          pagedCols.items.map((col, idx) => {
                             const nullable = col.nullable !== undefined ? col.nullable : Number(col.notnull ?? 0) === 0
                             const isPk = col.primaryKey !== undefined ? col.primaryKey : Number(col.pk ?? 0) > 0
                             const defVal = col.defaultValue !== undefined ? col.defaultValue : col.dflt_value
@@ -315,6 +323,8 @@ export function createDbSchemaPage(kit: ClientKit) {
                             )
                           }),
                         ),
+                      ),
+                        h(Pager, { page: pagedCols.page, total: cols.length, onPage: pagedCols.setPage }),
                       )
                   : activeTab === 'mapping'
                   ? h(
@@ -335,13 +345,16 @@ export function createDbSchemaPage(kit: ClientKit) {
                               action: h(Button, { onClick: openMappingCreate }, '新增字段映射'),
                             })
                           : h(
+                              React.Fragment,
+                              null,
+                              h(
                               'table',
                               { className: 'tp-table' },
                               h('thead', null, h('tr', null, h('th', null, '字段'), h('th', null, '业务字段名'), h('th', null, '映射说明'), h('th', null, '更新时间'), h('th', null, '操作'))),
                               h(
                                 'tbody',
                                 null,
-                                tableMappings.map((mapping) => h(
+                                pagedMappings.items.map((mapping) => h(
                                   'tr',
                                   { key: `${mapping.table}.${mapping.column}` },
                                   h('td', { className: 'tp-mono' }, mapping.column),
@@ -358,6 +371,8 @@ export function createDbSchemaPage(kit: ClientKit) {
                                   ),
                                 )),
                               ),
+                            ),
+                              h(Pager, { page: pagedMappings.page, total: tableMappings.length, onPage: pagedMappings.setPage }),
                             ),
                     )
                   : h(

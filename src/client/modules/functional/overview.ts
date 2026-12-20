@@ -67,6 +67,8 @@ export function createOverviewSection(kit: ClientKit) {
     buildRequirementOrganizeTask,
     getSharedSettingsSnap,
     publishSharedSettings,
+    Pager,
+    usePaged,
   } = kit
 
   /** 近 N 天运行趋势折线图：Y 轴刻度、水平网格线、逐点 Tooltip 与峰值标注。 */
@@ -227,6 +229,7 @@ export function createOverviewSection(kit: ClientKit) {
         setRestoringHiddenModule(null)
       }
     }
+    const pagedModules = usePaged(modules)
     return h(
       'div',
       { className: 'tp-grid', style: { gridTemplateColumns: '1fr' } },
@@ -529,7 +532,7 @@ export function createOverviewSection(kit: ClientKit) {
               h(
                 'tbody',
                 null,
-                modules.map((module: any) =>
+                pagedModules.items.map((module: any) =>
                   h(
                     'tr',
                     { key: module.id },
@@ -564,6 +567,7 @@ export function createOverviewSection(kit: ClientKit) {
                 h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '新建功能模块'),
               ),
             }),
+        h(Pager, { page: pagedModules.page, total: modules.length, onPage: pagedModules.setPage }),
       ),
       h(
         'div',

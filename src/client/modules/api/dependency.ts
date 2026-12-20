@@ -20,6 +20,8 @@ export function createDependencySection(kit: ClientKit) {
     Field,
     Drawer,
     confirmDialog,
+    Pager,
+    usePaged,
   } = kit
 
   /* ---------------- 接口依赖图谱：从响应字段到请求参数 ---------------- */
@@ -477,6 +479,7 @@ export function createDependencySection(kit: ClientKit) {
     nodeById: Map<string, DependencyNode>
     onDelete?: (id: string) => void
   }): JSX.Element {
+    const paged = usePaged(props.mappings)
     if (props.mappings.length === 0) return h(Empty, { text: '没有匹配的参数映射。' })
     const nodeCell = (id: string): JSX.Element => {
       const node = props.nodeById.get(id)
@@ -489,6 +492,9 @@ export function createDependencySection(kit: ClientKit) {
       )
     }
     return h(
+      React.Fragment,
+      null,
+      h(
       'div',
       { className: 'tp-deps-table-wrap' },
       h(
@@ -513,7 +519,7 @@ export function createDependencySection(kit: ClientKit) {
         h(
           'tbody',
           null,
-          props.mappings.map((mapping) =>
+          paged.items.map((mapping) =>
             h(
               'tr',
               { key: mapping.id },
@@ -541,6 +547,8 @@ export function createDependencySection(kit: ClientKit) {
           ),
         ),
       ),
+      ),
+      h(Pager, { page: paged.page, total: props.mappings.length, onPage: paged.setPage }),
     )
   }
 
