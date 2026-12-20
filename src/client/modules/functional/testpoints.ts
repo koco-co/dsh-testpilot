@@ -32,6 +32,7 @@ export function createTestpointsSection(kit: ClientKit) {
     Drawer,
     DrawerSection,
     Empty,
+    NavButton,
     Field,
     StatCard,
     Pager,
@@ -464,7 +465,7 @@ export function createTestpointsSection(kit: ClientKit) {
               },
             },
             h('option', { value: '' }, '全部模块'),
-            h('option', { value: '__none__' }, '未归属模块'),
+            h('option', { value: '__none__' }, '未指定模块'),
             ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
           ),
           h(
@@ -627,7 +628,7 @@ export function createTestpointsSection(kit: ClientKit) {
                       h(EntityRef, {
                         id: tp.moduleId,
                         name: tp.moduleId ? moduleMap.get(tp.moduleId) : null,
-                        fallback: '未归属',
+                        fallback: '未指定模块',
                         onClick: tp.moduleId
                           ? () => {
                               setModuleFilter(tp.moduleId ?? '')
@@ -681,7 +682,15 @@ export function createTestpointsSection(kit: ClientKit) {
             )
           : h(Empty, {
               text: allItems.length === 0 ? '还没有测试点' : '没有匹配的测试点',
-              hint: allItems.length === 0 ? '可以手工新建测试点，或在「需求文档」一键让 AI 拆解草稿。' : undefined,
+              hint: allItems.length === 0 ? '可以手工新建测试点，或在「项目文档」一键让 AI 拆解草稿。' : undefined,
+              action: allItems.length === 0
+                ? h(
+                    'div',
+                    { className: 'tp-row-actions' },
+                    h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建测试点'),
+                    h(NavButton, { moduleId: 'testsuite', pageId: 'docs' }, '去项目文档'),
+                  )
+                : undefined,
             }),
         items.length > 0 ? h(Pager, { page: pagedItems.page, total: items.length, onPage: pagedItems.setPage }) : null,
       ),
@@ -763,7 +772,7 @@ export function createTestpointsSection(kit: ClientKit) {
                     h(
                       Select,
                       { className: 'tp-select', value: editModuleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(e.target.value) },
-                      h('option', { value: '' }, '未归属'),
+                      h('option', { value: '' }, '未指定模块'),
                       ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
                     ),
                   ),
@@ -782,7 +791,7 @@ export function createTestpointsSection(kit: ClientKit) {
                     h(Badge, { status: activeItem.status }),
                     h('span', { className: 'tp-pill tp-pill-gray' }, CATEGORY_LABEL[activeItem.category] ?? activeItem.category),
                     h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, activeItem.priority),
-                    h(EntityRef, { id: activeItem.moduleId, name: activeItem.moduleId ? moduleMap.get(activeItem.moduleId) : null, fallback: '未归属模块' }),
+                    h(EntityRef, { id: activeItem.moduleId, name: activeItem.moduleId ? moduleMap.get(activeItem.moduleId) : null, fallback: '未指定模块' }),
                     h('span', null, `更新于 ${nowText(activeItem.updatedAt)}`),
                   ),
                   activeItem.pendingUpdate
@@ -839,7 +848,7 @@ export function createTestpointsSection(kit: ClientKit) {
                   h(
                     Select,
                     { className: 'tp-select', value: newModuleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setNewModuleId(e.target.value) },
-                    h('option', { value: '' }, '未归属'),
+                    h('option', { value: '' }, '未指定模块'),
                     ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
                   ),
                 ),
@@ -849,7 +858,7 @@ export function createTestpointsSection(kit: ClientKit) {
                   h(
                     Select,
                     { className: 'tp-select', value: newDocId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setNewDocId(e.target.value) },
-                    h('option', { value: '' }, '不关联'),
+                    h('option', { value: '' }, '未指定文档'),
                     ...docItems.map((doc) => h('option', { key: doc.id, value: doc.id }, `${doc.title}（${doc.id}）`)),
                   ),
                 ),

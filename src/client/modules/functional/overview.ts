@@ -518,7 +518,7 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `功能需求进度（${counts?.functionModules ?? modules.length}）`),
+          h('h3', null, `功能模块进度（${counts?.functionModules ?? modules.length}）`),
           h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '查看全部模块'),
         ),
         modules.length > 0

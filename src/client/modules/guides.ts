@@ -99,11 +99,11 @@ export function createGuidesSection(kit: ClientKit) {
       title: '公共规范',
       subtitle: '测试设计、评审与追溯的统一约定',
       sections: [
-        { heading: '需求与规则', items: ['每个业务规则必须能追溯到功能需求与测试点；', '规则编号 BR-xxx 与需求段号在描述中互相引用；', '歧义点先登记待澄清事项，澄清后再补用例。'] },
+        { heading: '需求与规则', items: ['每个业务规则必须能追溯到功能模块与测试点；', '规则编号 BR-xxx 与需求段号在描述中互相引用；', '歧义点先登记待澄清事项，澄清后再补用例。'] },
         { heading: '测试设计', items: ['功能模块 → 业务规则 → 测试点 → 测试用例四级追溯；', '优先级 P0 覆盖主流程，P1 覆盖边界，P2/P3 覆盖异常组合；', 'AI 生成内容一律先草稿，人工评审通过后生效。'] },
         { heading: '评审与效率', items: ['用例状态：草稿 → 已就绪 → 弃用；评审结论独立记录；', '覆盖审计按模块查看规则/测试点/用例的缺口与草稿比例。'] },
       ],
-      links: [{ label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' }, { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' }],
+      links: [{ label: '去功能模块', moduleId: 'testsuite', pageId: 'function-modules' }, { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' }],
     })
   }
 

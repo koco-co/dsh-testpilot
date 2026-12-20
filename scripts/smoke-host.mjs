@@ -1843,7 +1843,7 @@ expect(
     overviewV12.body.counts.clarifications === 1,
   `overview 资源计数错误：${JSON.stringify(overviewV12.body.counts)}`,
 )
-// 概览「功能需求进度」表需要每模块的测试点数与待澄清数（视频对齐）。
+// 概览「功能模块进度」表需要每模块的测试点数与待澄清数（视频对齐）。
 const overviewModuleTracked = (overviewV12.body.modules || []).find((item) => item.id === 'MOD-001')
 expect(
   overviewModuleTracked &&

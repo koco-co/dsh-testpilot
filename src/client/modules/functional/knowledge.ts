@@ -112,11 +112,11 @@ export function createKnowledgeSection(kit: ClientKit) {
         h(StatCard, { label: '测试点', value: counts?.testpoints ?? '—' }),
         h(StatCard, { label: '经验沉淀', value: experienceItems.length }),
       ),
-      h('div', { className: 'tp-analysis-muted' }, '知识库汇总文档、功能模块、业务规则、测试点与经验沉淀；正文编辑在「项目文档」，模块与规则分别在「功能需求」「业务规则」维护。'),
+      h('div', { className: 'tp-analysis-muted' }, '知识库汇总文档、功能模块、业务规则、测试点与经验沉淀；正文编辑在「项目文档」，模块与规则分别在「功能模块」「业务规则」维护。'),
       h(QuickLinks, {
         links: [
           { label: '维护项目文档', moduleId: 'testsuite', pageId: 'docs' },
-          { label: '维护功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
+          { label: '维护功能模块', moduleId: 'testsuite', pageId: 'function-modules' },
           { label: '维护业务规则', moduleId: 'testsuite', pageId: 'business-rules' },
           { label: '维护测试点', moduleId: 'testsuite', pageId: 'testpoints' },
           { label: '记经验', moduleId: 'testsuite', pageId: 'experience' },
@@ -127,7 +127,7 @@ export function createKnowledgeSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '模块知识卡片（' + moduleItems.length + '）')),
         moduleItems.length === 0
-          ? h(Empty, { text: '还没有功能模块：先到「功能需求」新建模块，或由 AI 从需求文档生成草稿。' })
+          ? h(Empty, { text: '还没有功能模块：先到「功能模块」新建模块，或由 AI 从需求文档生成草稿。' })
           : h(
               'div',
               { className: 'tp-grid' },
@@ -310,7 +310,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           { className: 'tp-panel' },
           h('div', { className: 'tp-panel-head' }, h('h3', null, '功能模块（' + moduleItems.length + '）')),
           moduleItems.length === 0
-            ? h(Empty, { text: '还没有功能模块：先到「功能需求」新建。' })
+            ? h(Empty, { text: '还没有功能模块：先到「功能模块」新建。' })
             : h(
                 'div',
                 { style: { display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 8px 10px' } },
@@ -444,7 +444,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                   )
                 : null,
             )
-          : h('div', { className: 'tp-panel' }, h(Empty, { text: '先在「功能需求」建立功能模块，业务分析会按模块汇总测试点、规则与待澄清。' })),
+          : h('div', { className: 'tp-panel' }, h(Empty, { text: '先在「功能模块」建立功能模块，业务分析会按模块汇总测试点、规则与待澄清。' })),
       ),
     )
   }

@@ -72,7 +72,7 @@ const EXPECTED_ZH = {
   pageTestsuiteRegression: '回归清单',
   pageTestsuiteRequirementCoverage: '需求覆盖',
   pageTestsuiteDbDesign: '数据库设计',
-  pageTestsuiteFunctionModules: '功能需求',
+  pageTestsuiteFunctionModules: '功能模块',
   pageTestsuiteBusinessRules: '业务规则',
   pageTestsuiteTestpoints: '测试点',
   pageTestsuiteCases: '测试用例',
@@ -229,7 +229,7 @@ const MUST_INCLUDE = [
   '测试概览',
   '项目文档',
   '经验沉淀',
-  '功能需求',
+  '功能模块',
   '业务规则',
   '测试点',
   '用例规范',
@@ -260,7 +260,7 @@ for (const unexpected of MUST_EXCLUDE) {
 assert(!mainHtml.includes('undefined'), 'workbench render leaked undefined values')
 assert(!mainHtml.includes('这个页面还没有实现'), 'default workbench page must be implemented (快速开始)')
 // 快速开始与概览快捷入口
-for (const expected of ['接入需求', '整理需求与测试点', '校准用例规范', '生成与评审用例', '辅助分析（可选）', '整理需求', '需求整理记录', '经验沉淀', '查看测试点', '待澄清事项', '测试设计进度', '功能需求进度']) {
+for (const expected of ['接入需求', '整理需求与测试点', '校准用例规范', '生成与评审用例', '辅助分析（可选）', '整理需求', '需求整理记录', '经验沉淀', '查看测试点', '待澄清事项', '测试设计进度', '功能模块进度']) {
   assert(mainHtml.includes(expected), 'project overview is missing quick action ' + JSON.stringify(expected))
 }
 assert(!mainHtml.includes('QA'), 'workbench render must not contain the old QA term')

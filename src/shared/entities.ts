@@ -250,7 +250,7 @@ export const testCaseSchema = z.object({
   ...meta,
 })
 
-/** 功能测试·功能需求（功能模块）。 */
+/** 功能测试·功能模块。 */
 export const FUNCTION_MODULE_STATUS = z.enum(['draft', 'confirmed', 'deprecated'])
 
 export const functionModuleSchema = z.object({

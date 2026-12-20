@@ -67,7 +67,7 @@ export function createModulesSection(kit: ClientKit) {
     return h('span', { className: `tp-badge ${className}` }, REVIEW_LABEL[review] ?? review)
   }
 
-  /** 功能需求：功能模块清单 + 详情聚合抽屉（规则/测试点/用例/待澄清）+ 带上下文跨页跳转。 */
+  /** 功能模块：清单 + 详情聚合抽屉（规则/测试点/用例/待澄清）+ 带上下文跨页跳转。 */
   function FunctionModulesPage(): JSX.Element {
     const list = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [query, setQuery] = useState('')
@@ -317,7 +317,7 @@ export function createModulesSection(kit: ClientKit) {
           activeFilterCount > 0 ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setQuery(''); setStatusFilter('') } }, '清空筛选') : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有功能模块，先新建一个，再拆业务规则与测试用例。' })
+          ? h(Empty, { text: '还没有功能模块，先新建一个，再拆业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
           : filtered.length === 0
             ? h(Empty, { text: '没有匹配的功能模块，换个关键词试试。' })
             : h(
@@ -1066,7 +1066,7 @@ export function createModulesSection(kit: ClientKit) {
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
         ),
         items.length === 0
-          ? h(Empty, { text: '还没有业务规则，先选功能模块，再补充规则说明。' })
+          ? h(Empty, { text: '还没有业务规则，先选功能模块，再补充规则说明。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : ''); setError(null); setCreateOpen(true) } }, '新建业务规则') })
           : filtered.length === 0
             ? h(Empty, { text: '没有匹配的业务规则，换个筛选条件试试。' })
             : h(

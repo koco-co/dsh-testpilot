@@ -650,7 +650,7 @@ try {
   console.log('✓ E2E 8: 待澄清事项单选方案卡片确认与列表结论回显通过')
 
   // ── 用例 9：功能模块详情 Drawer 聚合展示 + 跨页带 moduleId 跳转测试点 ────
-  await clickSubmenu('功能需求')
+  await clickSubmenu('功能模块')
   const modRow = page.locator('tr', { hasText: 'E2E_订单模块' }).first()
   await modRow.waitFor({ state: 'visible', timeout: 10000 })
   await modRow.locator('button', { hasText: '详情' }).first().click()

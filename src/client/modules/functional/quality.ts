@@ -722,7 +722,7 @@ export function createQualitySection(kit: ClientKit) {
           ),
         ),
         filtered.length === 0
-          ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。' })
+          ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。', hint: items.length === 0 ? '需求中有歧义或缺失信息时在这里登记，处理完成前相关用例保持草稿。' : undefined, action: items.length === 0 ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => setCreateOpen(true) }, '新建待澄清') : undefined })
           : h(
               'table',
               { className: 'tp-table' },
@@ -980,7 +980,7 @@ export function createQualitySection(kit: ClientKit) {
                         value: editModuleId,
                         onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(e.target.value),
                       },
-                      h('option', { value: '' }, '不关联模块'),
+                      h('option', { value: '' }, '未指定模块'),
                       ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
                     ),
                   ),
@@ -1140,7 +1140,7 @@ export function createQualitySection(kit: ClientKit) {
                     value: newModuleId,
                     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setNewModuleId(e.target.value),
                   },
-                  h('option', { value: '' }, '不关联模块'),
+                  h('option', { value: '' }, '未指定模块'),
                   ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
                 ),
               ),
@@ -1202,7 +1202,7 @@ export function createQualitySection(kit: ClientKit) {
       h(QuickLinks, {
         hint: '审计只读：缺口按模块汇总，补规则/测试点/用例请到对应页面。',
         links: [
-          { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
+          { label: '去功能模块', moduleId: 'testsuite', pageId: 'function-modules' },
           { label: '去业务规则', moduleId: 'testsuite', pageId: 'business-rules' },
           { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' },
           { label: '去测试用例', moduleId: 'testsuite', pageId: 'cases' },
@@ -1299,7 +1299,7 @@ export function createQualitySection(kit: ClientKit) {
       h(QuickLinks, {
         hint: '覆盖率为只读派生：通过给业务规则/测试点补测试用例提升。',
         links: [
-          { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
+          { label: '去功能模块', moduleId: 'testsuite', pageId: 'function-modules' },
           { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' },
           { label: '去测试用例', moduleId: 'testsuite', pageId: 'cases' },
         ],
@@ -1339,7 +1339,7 @@ export function createQualitySection(kit: ClientKit) {
         (data.data?.modules ?? []).length === 0
           ? h(Empty, {
               text: '暂无功能模块覆盖明细',
-              hint: '先在「功能需求」中维护功能模块，或点击右上角「AI 补全缺口」生成业务规则、测试点与用例草稿。',
+              hint: '先在「功能模块」中维护功能模块，或点击右上角「AI 补全缺口」生成业务规则、测试点与用例草稿。',
             })
           : h(
               TableFrame,
@@ -1511,7 +1511,7 @@ export function createQualitySection(kit: ClientKit) {
       }
     }
     const rows: TraceMatrixRow[] = moduleList.map((mod) => buildRow(mod.id, mod.id, mod.name))
-    const unassigned = buildRow('', '—', '未归属模块')
+    const unassigned = buildRow('', '—', '未指定模块')
     if (unassigned.rules + unassigned.points + unassigned.cases > 0) rows.push(unassigned)
     const filteredRows = rows.filter((row) => {
       if (moduleFilter && row.key !== moduleFilter) return false
@@ -1616,7 +1616,7 @@ export function createQualitySection(kit: ClientKit) {
                 ),
                 tab === 'matrix'
                   ? filteredRows.length === 0
-                    ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能需求」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能需求') })
+                    ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能模块」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能模块') })
                     : h(
                         TableFrame,
                         {
@@ -1814,7 +1814,7 @@ export function createQualitySection(kit: ClientKit) {
               h(QuickLinks, {
                 hint: '追溯矩阵为只读派生：补齐测试点或用例关联即可提升完整度。',
                 links: [
-                  { label: '去功能需求', moduleId: 'testsuite', pageId: 'function-modules' },
+                  { label: '去功能模块', moduleId: 'testsuite', pageId: 'function-modules' },
                   { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' },
                   { label: '去测试用例', moduleId: 'testsuite', pageId: 'cases' },
                 ],

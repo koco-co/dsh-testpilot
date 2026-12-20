@@ -1107,7 +1107,7 @@ export function createDocsSection(kit: ClientKit) {
               h(
                 Select,
                 { className: 'tp-select', value: designDocId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDesignDocId(event.target.value) },
-                h('option', { value: '' }, '不关联'),
+                h('option', { value: '' }, '未指定文档'),
                 ...items.filter((item) => item.sourceType !== 'design').map((item) => h('option', { key: item.id, value: item.id }, `${item.title.slice(0, 24)}（${item.id}）`)),
               ),
             ),
