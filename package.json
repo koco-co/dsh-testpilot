@@ -15,10 +15,11 @@
     "test:web": "node scripts/smoke-web.mjs",
     "test:e2e": "node scripts/e2e-interactive.mjs",
     "check:skills": "node scripts/check-skills.mjs",
-    "audit:ui": "node scripts/narrow-audit.mjs --presets desktop,mobile",
+    "audit:ui": "node scripts/narrow-audit.mjs --presets desktop,mobile && node scripts/keyboard-audit.mjs",
     "audit:narrow": "node scripts/narrow-audit.mjs",
     "audit:narrow:fast": "node scripts/narrow-audit.mjs --widths 1440,1024,900",
-    "demo:db": "node scripts/make-demo-db.mjs"
+    "demo:db": "node scripts/make-demo-db.mjs",
+    "audit:keyboard": "node scripts/keyboard-audit.mjs"
   },
   "main": "./dist/host/index.js",
   "bin": {

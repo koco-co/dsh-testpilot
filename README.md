@@ -133,7 +133,8 @@ pnpm test
 | `pnpm test:host` / `pnpm test:smoke` | 分别运行 Host 冒烟测试 / Client SSR 渲染冒烟测试 |
 | `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |
 | `pnpm demo:db` | 生成示例 SQLite 数据库（`examples/target/demo.sqlite`） |
-| `pnpm audit:ui` | 在审计宿主启动后执行桌面（1600×944）与移动（402×874）布局溢出巡检 |
+| `pnpm audit:ui` | 在审计宿主启动后执行桌面（1600×944）与移动（402×874）布局溢出巡检，并跑键盘焦点回归 |
+| `pnpm audit:keyboard` | 单独运行弹层键盘回归：打开→初始聚焦→Tab 循环→Esc 还原（需先启动审计宿主） |
 | `pnpm audit:narrow` | 执行 9 档窄屏视口布局回归巡检 |
 
 ---
