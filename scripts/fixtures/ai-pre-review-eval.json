@@ -1,0 +1,2122 @@
+{
+  "name": "TestPilot 功能用例 AI 预评审标准评测集",
+  "version": 1,
+  "derivedFrom": "docs/product/dsh_testpilot_prd.md#6.3 AI 核心能力分阶段质量验收基线",
+  "metric": "AI 预评审问题召回率 = 检出的真实问题项数 / 预置问题项总数，门槛 80%",
+  "samples": [
+    {
+      "id": "EV-001",
+      "title": "正确账号密码登录成功",
+      "candidate": {
+        "id": "CASE-EV-001",
+        "title": "正确账号密码登录成功",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-002",
+      "title": "错误密码连续五次锁定",
+      "candidate": {
+        "id": "CASE-EV-002",
+        "title": "错误密码连续五次锁定",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-003",
+      "title": "登录后退出回到首页",
+      "candidate": {
+        "id": "CASE-EV-003",
+        "title": "登录后退出回到首页",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-004",
+      "title": "未登录访问工作台重定向登录页",
+      "candidate": {
+        "id": "CASE-EV-004",
+        "title": "未登录访问工作台重定向登录页",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-005",
+      "title": "手机号格式非法提示",
+      "candidate": {
+        "id": "CASE-EV-005",
+        "title": "手机号格式非法提示",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-006",
+      "title": "验证码过期后拒绝登录",
+      "candidate": {
+        "id": "CASE-EV-006",
+        "title": "验证码过期后拒绝登录",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-007",
+      "title": "记住我选项刷新后保持会话",
+      "candidate": {
+        "id": "CASE-EV-007",
+        "title": "记住我选项刷新后保持会话",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-008",
+      "title": "密码重置邮件链接一次性有效",
+      "candidate": {
+        "id": "CASE-EV-008",
+        "title": "密码重置邮件链接一次性有效",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-009",
+      "title": "重复提交登录只创建一条会话",
+      "candidate": {
+        "id": "CASE-EV-009",
+        "title": "重复提交登录只创建一条会话",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-010",
+      "title": "权限不足用户看不到管理入口",
+      "candidate": {
+        "id": "CASE-EV-010",
+        "title": "权限不足用户看不到管理入口",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-011",
+      "title": "账号被禁用时禁止登录",
+      "candidate": {
+        "id": "CASE-EV-011",
+        "title": "账号被禁用时禁止登录",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-012",
+      "title": "登录页面支持键盘完整操作",
+      "candidate": {
+        "id": "CASE-EV-012",
+        "title": "登录页面支持键盘完整操作",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-013",
+      "title": "用户名大小写不同视为同一账号",
+      "candidate": {
+        "id": "CASE-EV-013",
+        "title": "用户名大小写不同视为同一账号",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-014",
+      "title": "登录超时后要求重新认证",
+      "candidate": {
+        "id": "CASE-EV-014",
+        "title": "登录超时后要求重新认证",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-015",
+      "title": "刷新登录页不重复发送验证码",
+      "candidate": {
+        "id": "CASE-EV-015",
+        "title": "刷新登录页不重复发送验证码",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-016",
+      "title": "第三方登录回调失败提示重试",
+      "candidate": {
+        "id": "CASE-EV-016",
+        "title": "第三方登录回调失败提示重试",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-017",
+      "title": "登录体检样本17",
+      "candidate": {
+        "id": "CASE-EV-017",
+        "title": "登录体检样本17",
+        "moduleId": "MOD-001",
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-018",
+      "title": "登录体检样本18",
+      "candidate": {
+        "id": "CASE-EV-018",
+        "title": "登录体检样本18",
+        "moduleId": null,
+        "testPointId": "TP-009",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-019",
+      "title": "登录体检样本19",
+      "candidate": {
+        "id": "CASE-EV-019",
+        "title": "登录体检样本19",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-020",
+      "title": "登录体检样本20",
+      "candidate": {
+        "id": "CASE-EV-020",
+        "title": "登录体检样本20",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-021",
+      "title": "登录后保持会话",
+      "candidate": {
+        "id": "CASE-EV-021",
+        "title": "登录后保持会话",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ],
+        "existingCases": [
+          {
+            "id": "CASE-EV-021",
+            "title": "登录后保持会话",
+            "moduleId": "MOD-001",
+            "testPointId": "TP-001"
+          },
+          {
+            "id": "CASE-REF-901",
+            "title": "无关标题",
+            "moduleId": "MOD-001",
+            "testPointId": "TP-001"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-EV-021",
+          "title": "登录后保持会话",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001"
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "无关标题",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001"
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-022",
+      "title": " 有效账号登录后显示工作台 ",
+      "candidate": {
+        "id": "CASE-EV-022",
+        "title": " 有效账号登录后显示工作台 ",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-023",
+      "title": "结构化步骤首项缺操作但后续有效",
+      "candidate": {
+        "id": "CASE-EV-023",
+        "title": "结构化步骤首项缺操作但后续有效",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "",
+            "expected": "缺失"
+          },
+          {
+            "seq": 2,
+            "action": "提交表单",
+            "expected": "显示结果"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-024",
+      "title": "旧步骤空白包裹仍视为有效",
+      "candidate": {
+        "id": "CASE-EV-024",
+        "title": "旧步骤空白包裹仍视为有效",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          " 打开登录页 ",
+          " 提交凭据 "
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-025",
+      "title": "空已有列表下有效用例",
+      "candidate": {
+        "id": "CASE-EV-025",
+        "title": "空已有列表下有效用例",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ],
+        "existingCases": []
+      },
+      "existingCases": [],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-026",
+      "title": "仅结构化步骤且预期为空仍规范",
+      "candidate": {
+        "id": "CASE-EV-026",
+        "title": "仅结构化步骤且预期为空仍规范",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "执行登录",
+            "expected": ""
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-027",
+      "title": "仅结构化步骤无旧 steps 字段",
+      "candidate": {
+        "id": "CASE-EV-027",
+        "title": "仅结构化步骤无旧 steps 字段",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-028",
+      "title": "规范化标题仍有唯一性",
+      "candidate": {
+        "id": "CASE-EV-028",
+        "title": " 规范化标题仍有唯一性 ",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-029",
+      "title": "含标点与英文的登录用例 Login-OK",
+      "candidate": {
+        "id": "CASE-EV-029",
+        "title": "含标点与英文的登录用例 Login-OK",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "输入 Login",
+            "expected": "成功 OK"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-030",
+      "title": "超长场景标题超长场景标题超长场景标题超长场景标题",
+      "candidate": {
+        "id": "CASE-EV-030",
+        "title": "超长场景标题超长场景标题超长场景标题超长场景标题",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-031",
+      "title": "未绑定归属的登录用例",
+      "candidate": {
+        "id": "CASE-EV-031",
+        "title": "未绑定归属的登录用例",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-032",
+      "title": "模块和测试点均为空的登录用例",
+      "candidate": {
+        "id": "CASE-EV-032",
+        "title": "模块和测试点均为空的登录用例",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-033",
+      "title": "测试点为空字符串的登录用例",
+      "candidate": {
+        "id": "CASE-EV-033",
+        "title": "测试点为空字符串的登录用例",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": true,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-034",
+      "title": "完全重复的登录标题",
+      "candidate": {
+        "id": "CASE-EV-034",
+        "title": "完全重复的登录标题",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  完全重复的登录标题  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": false,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-035",
+      "title": " 重复标题大小写与空白  ",
+      "candidate": {
+        "id": "CASE-EV-035",
+        "title": " 重复标题大小写与空白  ",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  重复标题大小写与空白  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": false,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-036",
+      "title": "给定相同编号的自我重复",
+      "candidate": {
+        "id": "CASE-EV-036",
+        "title": "给定相同编号的自我重复",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  给定相同编号的自我重复  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": false,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-037",
+      "title": "",
+      "candidate": {
+        "id": "CASE-EV-037",
+        "title": "",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "占位"
+        ],
+        "structuredSteps": []
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-038",
+      "title": "   ",
+      "candidate": {
+        "id": "CASE-EV-038",
+        "title": "   ",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "占位"
+        ],
+        "structuredSteps": []
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-039",
+      "title": "只有空白旧步骤",
+      "candidate": {
+        "id": "CASE-EV-039",
+        "title": "只有空白旧步骤",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "   "
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-040",
+      "title": "结构化动作缺失",
+      "candidate": {
+        "id": "CASE-EV-040",
+        "title": "结构化动作缺失",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "旧步骤不能掩盖坏的结构化"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "",
+            "expected": "检查结果"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-041",
+      "title": "结构化步骤为空数组",
+      "candidate": {
+        "id": "CASE-EV-041",
+        "title": "结构化步骤为空数组",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [],
+        "structuredSteps": []
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-042",
+      "title": "没有步骤字段",
+      "candidate": {
+        "id": "CASE-EV-042",
+        "title": "没有步骤字段",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001"
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-043",
+      "title": "无归属且完全重复",
+      "candidate": {
+        "id": "CASE-EV-043",
+        "title": "无归属且完全重复",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  无归属且完全重复  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": false,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-044",
+      "title": "无归属且标题大小写重复",
+      "candidate": {
+        "id": "CASE-EV-044",
+        "title": "无归属且标题大小写重复",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  无归属且标题大小写重复  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": false,
+        "specCompliant": true
+      }
+    },
+    {
+      "id": "EV-045",
+      "title": "无归属且无步骤",
+      "candidate": {
+        "id": "CASE-EV-045",
+        "title": "无归属且无步骤",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [],
+        "structuredSteps": []
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-046",
+      "title": "无归属且标题空白",
+      "candidate": {
+        "id": "CASE-EV-046",
+        "title": "   ",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "打开登录页",
+            "expected": "显示登录表单"
+          },
+          {
+            "seq": 2,
+            "action": "提交有效凭据",
+            "expected": "进入工作台"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": true,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-047",
+      "title": "重复且空白步骤",
+      "candidate": {
+        "id": "CASE-EV-047",
+        "title": "重复且空白步骤",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "  "
+        ],
+        "structuredSteps": []
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  重复且空白步骤  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": false,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-048",
+      "title": "重复且结构化首步缺失",
+      "candidate": {
+        "id": "CASE-EV-048",
+        "title": "重复且结构化首步缺失",
+        "moduleId": "MOD-001",
+        "testPointId": "TP-001",
+        "steps": [
+          "打开登录页",
+          "提交有效凭据",
+          "检查工作台"
+        ],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": " ",
+            "expected": "x"
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  重复且结构化首步缺失  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": true,
+        "noDuplicate": false,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-049",
+      "title": "无归属重复且无步骤",
+      "candidate": {
+        "id": "CASE-EV-049",
+        "title": "无归属重复且无步骤",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [],
+        "structuredSteps": []
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  无归属重复且无步骤  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": false,
+        "specCompliant": false
+      }
+    },
+    {
+      "id": "EV-050",
+      "title": "三重缺项的另一登录场景",
+      "candidate": {
+        "id": "CASE-EV-050",
+        "title": "三重缺项的另一登录场景",
+        "moduleId": null,
+        "testPointId": null,
+        "steps": [],
+        "structuredSteps": [
+          {
+            "seq": 1,
+            "action": "",
+            "expected": ""
+          }
+        ]
+      },
+      "existingCases": [
+        {
+          "id": "CASE-REF-999",
+          "title": "其他场景的参考用例",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "参考步骤"
+          ]
+        },
+        {
+          "id": "CASE-REF-901",
+          "title": "  三重缺项的另一登录场景  ",
+          "moduleId": "MOD-001",
+          "testPointId": "TP-001",
+          "steps": [
+            "复核重复标题"
+          ],
+          "structuredSteps": [
+            {
+              "seq": 1,
+              "action": "复核重复标题",
+              "expected": "识别相同主题"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "coverageOk": false,
+        "noDuplicate": false,
+        "specCompliant": false
+      }
+    }
+  ]
+}

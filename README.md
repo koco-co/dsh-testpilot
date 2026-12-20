@@ -130,8 +130,9 @@ pnpm test
 | `pnpm check` | 构建并对产物执行 `node --check` 语法检查 |
 | `pnpm check:skills` | 校验 `skills/` 8 个技能、提示词与 CLI 命令/资源别名及页面入口的一致性（拦截已下线工具名） |
 | `pnpm audit:tokens` | 静态校验设计 Token 指纹：同上下文重复选择器、组件区硬编码色值与字号/圆角/阴影阈值 |
-| `pnpm test` | 运行 Host 与 Client 冒烟测试（需先启动 `pnpm target`） |
+| `pnpm test` | 运行 Host、Client 冒烟测试与功能用例 AI 预评审的 50 组样本评测（需先启动 `pnpm target`；评测门槛：召回率 ≥80%，误报 0） |
 | `pnpm test:host` / `pnpm test:smoke` | 分别运行 Host 冒烟测试 / Client SSR 渲染冒烟测试 |
+| `pnpm eval:prereview` | 单独运行功能用例 AI 预评审评测集（30 项预置问题，检查分项/总召回率、误报与完全命中） |
 | `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |
 | `pnpm demo:db` | 生成示例 SQLite 数据库（`examples/target/demo.sqlite`） |
 | `pnpm audit:ui` | 在审计宿主启动后执行桌面（1600×944）与移动（402×874）布局溢出巡检，并跑键盘焦点回归 |

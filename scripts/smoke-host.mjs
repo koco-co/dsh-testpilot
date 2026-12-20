@@ -358,6 +358,23 @@ await tableOf('environments').put('ENV-LEGACY-1', {
   createdBy: 'human',
 })
 credentials.set('TP_SUITE_ENV_LEGACY_1_TOKEN', 'legacy-secret')
+// #279：预置只有旧版字符串步骤的历史用例；启动时应幂等补出结构化步骤且不改原编号/原字段。
+await tableOf('cases').put('CASE-LEGACY-1', {
+  id: 'CASE-LEGACY-1',
+  projectId: 'PROJ-LEGACY',
+  testPointId: null,
+  moduleId: null,
+  title: '更名前的旧步骤用例',
+  kind: 'manual',
+  priority: 'P2',
+  steps: ['打开旧页面', '点击保存'],
+  status: 'draft',
+  review: 'pending',
+  reviewStage: 'draft',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  createdBy: 'human',
+})
 
 apply(ctx)
 
@@ -621,8 +638,20 @@ expect(
   credentials.get('TESTPILOT_ENV_LEGACY_1_TOKEN') === 'legacy-secret' && !credentials.has('TP_SUITE_ENV_LEGACY_1_TOKEN'),
   `凭据键未迁移：${JSON.stringify([...credentials.keys()])}`,
 )
+const migratedCase = tables.get('cases').get('CASE-LEGACY-1')
+expect(
+  migratedCase?.steps?.length === 2 &&
+    migratedCase.structuredSteps?.length === 2 &&
+    migratedCase.structuredSteps[0]?.seq === 1 &&
+    migratedCase.structuredSteps[0]?.action === '打开旧页面' &&
+    migratedCase.structuredSteps[0]?.expected === '' &&
+    migratedCase.structuredSteps[1]?.seq === 2 &&
+    migratedCase.structuredSteps[1]?.action === '点击保存' &&
+    migratedCase.title === '更名前的旧步骤用例',
+  `#279 旧步骤迁移失败：${JSON.stringify(migratedCase?.structuredSteps)}`,
+)
 // 迁移断言完成后清掉种子，避免影响后续工作区计数断言。
-for (const [table, key] of [['docs', 'DOC-LEGACY-1'], ['settings', 'migration-probe'], ['environments', 'ENV-LEGACY-1']]) {
+for (const [table, key] of [['docs', 'DOC-LEGACY-1'], ['settings', 'migration-probe'], ['environments', 'ENV-LEGACY-1'], ['cases', 'CASE-LEGACY-1']]) {
   tables.get(table)?.delete(key)
 }
 
@@ -5087,6 +5116,19 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
 // #279：功能测试 P0（结构化用例、AI 预评审 3 项判据、L2 批量通过、修改已通过用例保留快照）
 {
+  const legacyCreate = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({ title: '仅旧步骤创建279', steps: ['打开登录页', '检查工作台'] }),
+  })
+  expect(
+    legacyCreate.status === 201 &&
+      legacyCreate.body.item.steps.length === 2 &&
+      legacyCreate.body.item.structuredSteps?.length === 2 &&
+      legacyCreate.body.item.structuredSteps[1].action === '检查工作台',
+    `#279 只传旧 steps 创建应补齐结构化步骤：${JSON.stringify(legacyCreate.body)}`,
+  )
+  await api(`/tp/api/cases/${legacyCreate.body.item.id}`, { method: 'DELETE' })
+
   const c279 = await api('/tp/api/cases', {
     method: 'POST',
     body: JSON.stringify({
@@ -5103,25 +5145,89 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   expect(c279.status === 201 && c279.body.item.preconditions === '用户已登录', '#279 结构化字段保存失败')
 
   const preRev = await api(`/tp/api/cases/${c279.body.item.id}/submit-review`, { method: 'POST' })
-  expect(preRev.status === 200 && preRev.body.aiPreReview.specCompliant === true, '#279 AI 预评审应返回 3 项判据')
+  expect(
+    preRev.status === 200 &&
+      preRev.body.aiPreReview?.specCompliant === true &&
+      preRev.body.aiPreReview.coverageOk === false &&
+      preRev.body.aiPreReview.noDuplicate === true &&
+      typeof preRev.body.aiPreReview.summary === 'string',
+    `#279 AI 预评审应返回真实 3 项判据：${JSON.stringify(preRev.body.aiPreReview)}`,
+  )
+
+  const rejected279 = await api(`/tp/api/cases/${c279.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      review: 'rejected',
+      reviewStage: 'rejected',
+      rejectReason: '缺少异常分支与边界数据',
+      expectedVersion: preRev.body.item.version,
+    }),
+  })
+  expect(
+    rejected279.status === 200 && rejected279.body.item.review === 'rejected' && rejected279.body.item.reviewStage === 'rejected',
+    `#279 应能带原因打回修订：${JSON.stringify(rejected279.body)}`,
+  )
+  const revised279 = await api(`/tp/api/cases/${c279.body.item.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      title: '结构化用例279-按打回意见修订',
+      steps: ['打开首页', '提交错误密码', '断言提示与失败次数'],
+      structuredSteps: [
+        { seq: 1, action: '打开首页', expected: '展示登录表单' },
+        { seq: 2, action: '提交错误密码', expected: '提示凭据错误并累计失败次数' },
+        { seq: 3, action: '再次提交错误密码', expected: '达到上限后锁定账号' },
+      ],
+      moduleId: 'MOD-001',
+      testPointId: 'TP-001',
+      expectedVersion: rejected279.body.item.version,
+    }),
+  })
+  expect(
+    revised279.status === 200 &&
+      revised279.body.item.status === 'draft' &&
+      revised279.body.item.review === 'pending' &&
+      revised279.body.item.reviewStage === 'draft' &&
+      revised279.body.item.rejectReason === '缺少异常分支与边界数据' &&
+      revised279.body.item.structuredSteps?.length === 3,
+    `#279 打回后修订内容应退回草稿待评审并保留打回原因：${JSON.stringify(revised279.body.item)}`,
+  )
 
   const bulk = await api('/tp/api/cases/bulk-approve', {
     method: 'POST',
     body: JSON.stringify({ ids: [c279.body.item.id] }),
   })
-  expect(bulk.status === 200 && bulk.body.approvedCount === 1, '#279 L2 批量通过失败')
+  expect(bulk.status === 200 && bulk.body.approvedCount === 1, `#279 修订后 L2 批量通过失败：${JSON.stringify(bulk.body)}`)
+
+  const approved279 = (await api('/tp/api/cases?limit=1000')).body.items.find((item) => item.id === c279.body.item.id)
+  expect(
+    approved279?.status === 'confirmed' &&
+      approved279.review === 'passed' &&
+      approved279.lastApprovedSnapshot?.title === '结构化用例279-按打回意见修订',
+    `#279 批量通过应生效并记录审批快照：${JSON.stringify(approved279)}`,
+  )
 
   const demoted = await api(`/tp/api/cases/${c279.body.item.id}`, {
     method: 'PATCH',
-    body: JSON.stringify({ title: '结构化用例279-修改退回草稿' }),
+    body: JSON.stringify({ title: '结构化用例279-修改退回草稿', expectedVersion: approved279.version }),
   })
   expect(
     demoted.status === 200 &&
       demoted.body.item.status === 'draft' &&
-      demoted.body.item.lastApprovedSnapshot?.title === '结构化用例279',
-    '#279 修改已通过用例应退回草稿并保留 lastApprovedSnapshot',
+      demoted.body.item.lastApprovedSnapshot?.title === '结构化用例279-按打回意见修订',
+    `#279 修改已通过用例应退回草稿并保留 lastApprovedSnapshot：${JSON.stringify(demoted.body.item)}`,
   )
-  console.log('- #279: structured cases, 3-criteria AI pre-review, bulk approve & snapshot ok')
+
+  const restored = await api(`/tp/api/cases/${c279.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'deprecated', expectedVersion: demoted.body.item.version }) })
+  const restoredAgain = await api(`/tp/api/cases/${c279.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'draft', expectedVersion: restored.body.item.version }) })
+  expect(
+    restored.status === 200 &&
+      restored.body.item.reviewStage === 'deprecated' &&
+      restoredAgain.status === 200 &&
+      restoredAgain.body.item.reviewStage === 'draft' &&
+      restoredAgain.body.item.status === 'draft',
+    '#279 废弃与恢复草稿应保持评审阶段一致',
+  )
+  console.log('- #279: structured cases, legacy migration, 3-criteria AI pre-review, rejected revision, bulk approve, snapshot & restore ok')
 }
 
 // #280：自动化与性能 P0（APP 应用档案 L3、DB 生产禁 AI 读取、压测 >50 并发强确认）

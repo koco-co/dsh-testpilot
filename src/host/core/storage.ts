@@ -21,7 +21,9 @@ import {
   type Project,
   type ScenarioStep,
   type ScenarioStepInput,
+  type TestCase,
   type WorkspaceSettings,
+  structuredStepsFromLegacySteps,
 } from '../../shared/entities.js'
 import { domainSpec } from '../domain.js'
 import { DEFAULT_PROJECT_ID, HttpError, nowIso } from './http.js'
@@ -370,6 +372,36 @@ export async function migrateRenamedData(domain: Domain, credentials: Credential
       await credentials.unset(legacy).catch(() => { /* 旧凭据可能已不存在，清理失败不影响主流程 */ })
     }
   }
+}
+
+/**
+ * #279：把历史用例的 `steps: string[]` 幂等补成结构化步骤。
+ * 只新增 structuredSteps，原 steps、编号及全部业务字段保持不变；写入或校验失败整体回滚。
+ */
+export async function migrateLegacyCaseSteps(domain: Domain): Promise<number> {
+  const table = domain.table<TestCase>('cases')
+  const changes: Array<{ key: string; before: TestCase; after: TestCase }> = []
+  for await (const [key, existing] of table.entries()) {
+    if (!Array.isArray(existing.steps) || existing.steps.length === 0) continue
+    if (existing.structuredSteps && existing.structuredSteps.length > 0) continue
+    changes.push({ key, before: existing, after: { ...existing, structuredSteps: structuredStepsFromLegacySteps(existing.steps) } })
+  }
+  if (changes.length === 0) return 0
+  try {
+    for (const change of changes) await table.put(change.key, change.after)
+    for (const change of changes) {
+      const stored = await table.get(change.key)
+      const { structuredSteps: _derived, ...beforeRest } = change.before
+      const { structuredSteps: _migrated, ...afterRest } = stored ?? {}
+      if (JSON.stringify(beforeRest) !== JSON.stringify(afterRest)) {
+        throw new Error(`旧用例步骤迁移校验失败：${change.key} 出现非结构化字段变化`)
+      }
+    }
+  } catch (error) {
+    for (const change of changes) await table.put(change.key, change.before).catch(() => undefined)
+    throw error
+  }
+  return changes.length
 }
 
 const counterQueues = new Map<string, Promise<void>>()

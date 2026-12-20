@@ -27,6 +27,7 @@ import {
   testCaseCreate,
   testCasePatch,
   testCaseRestore,
+  structuredStepsFromLegacySteps,
   CASE_SPEC_FIELD_LABELS,
   caseSpecCreate,
   caseSpecDraftSchema,
@@ -68,6 +69,7 @@ import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch,
 import { consumeOneTimeCredential } from "../core/credentials.js"
 import { computeCaseAggregatedStatus, findPendingUpdateBlocker, propagateCaseSyncStatus, propagateDocUpdate } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
+import { evaluateAiPreReview } from '../../shared/ai-pre-review.js'
 import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
 import { extractDocxText, isDocxFileName } from "../docx.js"
@@ -1750,7 +1752,11 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       ...(input.data.testData !== undefined ? { testData: input.data.testData } : {}),
       ...(input.data.tags !== undefined ? { tags: input.data.tags } : {}),
       steps: input.data.steps ?? [],
-      ...(input.data.structuredSteps !== undefined ? { structuredSteps: input.data.structuredSteps } : {}),
+      ...(input.data.structuredSteps !== undefined
+        ? { structuredSteps: input.data.structuredSteps }
+        : input.data.steps?.length
+          ? { structuredSteps: structuredStepsFromLegacySteps(input.data.steps) }
+          : {}),
       status: 'draft',
       review: 'pending',
       reviewStage: 'draft',
@@ -1836,16 +1842,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     })
     if (pendingBlocker) throw new HttpError(409, pendingBlocker, 'PENDING_UPDATE_BLOCKED')
     const allCases = await collect(cases)
-    const duplicate = allCases.some((c) => c.id !== id && c.title.trim() === existing.title.trim())
-    const coverageOk = Boolean(existing.testPointId || existing.moduleId)
-    const specCompliant = existing.title.trim().length > 0 && existing.steps.length > 0
-    const aiPreReview = {
-      coverageOk,
-      noDuplicate: !duplicate,
-      specCompliant,
-      summary: coverageOk && !duplicate && specCompliant ? '3 项核查均通过，建议人工终审放行' : '存在覆盖/重复或规范缺项，请人工复核明细',
-      at: nowIso(),
-    }
+    const aiPreReview = { ...evaluateAiPreReview(existing, allCases), at: nowIso() }
     const item: TestCase = {
       ...existing,
       review: 'pending',
@@ -1961,6 +1958,16 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       input.data.preconditions !== undefined ||
       input.data.testData !== undefined
     const demoteApproved = existing.review === 'passed' && contentEdited && input.data.review === undefined && input.data.status === undefined
+    const demoteRejected =
+      existing.review === 'rejected' &&
+      contentEdited &&
+      input.data.review === undefined &&
+      input.data.reviewStage === undefined &&
+      input.data.status === undefined
+    const structuredStepsPatch =
+      input.data.structuredSteps === undefined && input.data.steps !== undefined
+        ? { structuredSteps: structuredStepsFromLegacySteps(input.data.steps) }
+        : {}
     const at = nowIso()
     const snapshotPatch =
       demoteApproved && !existing.lastApprovedSnapshot
@@ -1993,8 +2000,10 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     const item: TestCase = {
       ...existing,
       ...input.data,
+      ...structuredStepsPatch,
       ...snapshotPatch,
       ...(demoteApproved ? { status: 'draft', review: 'pending', reviewStage: 'draft', pendingUpdate: false } : {}),
+      ...(demoteRejected ? { status: 'draft', review: 'pending', reviewStage: 'draft', pendingUpdate: false } : {}),
       ...(isReApproving ? { status: 'confirmed', review: 'passed', reviewStage: 'approved', pendingUpdate: false } : {}),
       ...(isDeprecating ? { status: 'deprecated', reviewStage: 'deprecated' } : {}),
       ...(isRestoringFromDeprecated ? { status: 'draft', reviewStage: 'draft' } : {}),

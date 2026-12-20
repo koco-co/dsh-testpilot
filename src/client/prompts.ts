@@ -172,6 +172,50 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     }
   }
 
+  /** 构造「评审不通过 → 交 AI 修订」的功能用例任务（#279）。 */
+  function buildCaseRevisionAiTask(item: {
+    id: string
+    version?: number
+    title: string
+    moduleId?: string | null
+    testPointId?: string | null
+    preconditions?: string
+    testData?: string
+    tags?: string[]
+    steps?: string[]
+    structuredSteps?: Array<{ seq: number; action: string; expected: string }>
+    rejectReason?: string
+  }): AiSessionTask {
+    const structuredText = (item.structuredSteps ?? [])
+      .map((step) => `${step.seq}. 操作：${step.action || '（缺失）'}；预期：${step.expected || '（未填写）'}`)
+      .join('\n')
+    const legacyText = (item.steps ?? []).map((step, index) => `${index + 1}. ${step}`).join('\n')
+    return {
+      title: `请按打回意见修订被退回的功能用例 ${item.id}：`,
+      skill: 'requirement-design',
+      instruction: [
+        '请依据 `requirement-design` 技能的标准流程，逐条核对打回原因并修订上述功能用例：',
+        '',
+        `1. **先读最新内容**：执行 \`tp query cases --id ${item.id}\`，确认当前版本、打回原因、归属与完整步骤；不要另建重复用例。`,
+        `2. **原地修订**：用 \`tp update cases --id ${item.id} --version <最新version> --stdin\` 写回修订内容；至少传入 \`title\`、\`steps\` 和按 1..N 编号的 \`structuredSteps\`（每项包含 action 与 expected），并补齐或修正缺失的前置条件、测试数据、标签及 moduleId/testPointId。若收到版本冲突，先重新读取最新 version 再重试，禁止绕过并发保护。`,
+        '3. **保持草稿待审**：只修订内容字段，不传 review/status/approved，不自行确认通过；保持原编号、来源与团队用例规范引用，并让人工在界面复核后再提交评审。',
+        '4. **汇报变更**：列出逐条打回意见对应的改动、仍存在的疑点及当前版本号。',
+      ].join('\n'),
+      context: [
+        `- 被打回用例：${item.id} · ${item.title}（当前版本 ${String(item.version ?? '未知')}）`,
+        item.rejectReason ? `- 打回原因：${item.rejectReason}` : '- 打回原因：未记录，请先核对用例与最新评审要求',
+        item.moduleId ? `- 所属模块：${item.moduleId}` : '- 所属模块：未关联（请按需补充）',
+        item.testPointId ? `- 关联测试点：${item.testPointId}` : '',
+        item.preconditions ? `- 前置条件：${item.preconditions}` : '',
+        item.testData ? `- 测试数据：${item.testData}` : '',
+        item.tags?.length ? `- 标签：${item.tags.join('、')}` : '',
+        `- 当前步骤（结构化）：\n${structuredText || legacyText || '（暂无步骤，请依据标题与打回意见补齐）'}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    }
+  }
+
   /** 构造从功能用例生成 APP Appium/WebdriverIO 脚本的 AI 任务（#189）。 */
   function buildAppScriptFromCaseAiTask(item: {
     id: string
@@ -489,6 +533,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     buildPerfScenarioAiTask,
     buildWebScriptAiTask,
     buildWebScriptFromCaseAiTask,
+    buildCaseRevisionAiTask,
     buildAppScriptFromCaseAiTask,
     buildBatchWebScriptsAiTask,
     buildInterfaceAiTask,

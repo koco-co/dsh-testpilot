@@ -1864,6 +1864,13 @@ export type Project = z.infer<typeof projectSchema>
 export type Doc = z.infer<typeof docSchema>
 export type TestPoint = z.infer<typeof testPointSchema>
 export type TestCase = z.infer<typeof testCaseSchema>
+
+/** 仅携带旧版字符串步骤时，按原顺序无损补出结构化步骤（#279）。 */
+export function structuredStepsFromLegacySteps(
+  steps: readonly string[],
+): Array<{ seq: number; action: string; expected: string }> {
+  return steps.map((action, index) => ({ seq: index + 1, action, expected: '' }))
+}
 export type FunctionModule = z.infer<typeof functionModuleSchema>
 export type BusinessRule = z.infer<typeof businessRuleSchema>
 export type WorkspaceSettings = z.infer<typeof workspaceSettingsSchema>

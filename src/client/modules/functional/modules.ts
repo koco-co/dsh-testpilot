@@ -55,6 +55,7 @@ export function createModulesSection(kit: ClientKit) {
     usePaged,
     startTestModeAiTask,
     buildWebScriptFromCaseAiTask,
+    buildCaseRevisionAiTask,
     buildAppScriptFromCaseAiTask,
     buildBatchWebScriptsAiTask,
     navigateWorkbench,
@@ -1550,6 +1551,27 @@ export function createModulesSection(kit: ClientKit) {
       }
     }
 
+    const startCaseRevisionAi = async (item: CaseItem): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        // 先退回草稿/待评审，确保 AI 能通过版本校验原地修订，且修订后必须重新走评审。
+        const res = (await call(`/tp/api/cases/${encodeURIComponent(item.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ review: 'pending', reviewStage: 'draft', status: 'draft', expectedVersion: item.version }),
+        })) as { item?: CaseItem }
+        if (!res?.item) throw new Error('退回待修订状态失败：未返回用例')
+        list.reload()
+        await startTestModeAiTask(buildCaseRevisionAiTask(res.item))
+        setNotice(`${item.id} 已退回草稿并预填 AI 修订任务`)
+      } catch (err) {
+        setError(toErrorMessage(err))
+        list.reload()
+      } finally {
+        setBusy(false)
+      }
+    }
+
     const confirmNoUpdateCase = async (item: CaseItem): Promise<void> => {
       setBusy(true)
       setError(null)
@@ -2246,6 +2268,9 @@ export function createModulesSection(kit: ClientKit) {
                             { label: '提交 AI 预评审', disabled: busy, onClick: () => { void submitPreReview(item) } },
                             { label: '评审通过', disabled: busy || item.review === 'passed', onClick: () => { void patch(item.id, { review: 'passed', status: 'confirmed' }, `${item.id} 已评审通过`) } },
                             { label: '打回修订', disabled: busy, onClick: () => { setRejectTarget(item); setRejectReason(item.rejectReason ?? '') } },
+                            item.review === 'rejected'
+                              ? { label: '交 AI 修订', disabled: busy, onClick: () => { void startCaseRevisionAi(item) } }
+                              : null,
                             item.review === 'passed' || item.reviewStage === 'pending_review'
                               ? { label: '撤回评审', disabled: busy, onClick: () => { void withdrawReview(item) } }
                               : null,
@@ -2373,6 +2398,9 @@ export function createModulesSection(kit: ClientKit) {
                   { className: 'tp-drawer-foot-group' },
                   detail.pendingUpdate
                     ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void confirmNoUpdateCase(detail) } }, '确认无需修订')
+                    : null,
+                  detail.review === 'rejected'
+                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void startCaseRevisionAi(detail) } }, '交 AI 修订')
                     : null,
                   h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void submitPreReview(detail) } }, 'AI 预评审'),
                   h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { setRejectTarget(detail); setRejectReason(detail.rejectReason ?? '') } }, '打回修订'),

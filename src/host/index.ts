@@ -115,6 +115,7 @@ import {
   createScopedDomain,
   credentialRef,
   ensureDefaultProject,
+  migrateLegacyCaseSteps,
   migrateRenamedData,
   nextEntityId,
   resolveActiveProjectId,
@@ -622,6 +623,7 @@ export function apply(ctx: {
       await ensureDefaultProject(domain)
       await migrateLegacyScopedSettingKeys(domain)
       await migrateRenamedData(domain, ctx.credentials)
+      await migrateLegacyCaseSteps(domain)
       await startScheduler()
       void cleanupStaleWebJobs().catch(() => { /* 启动阶段清理残留作业失败不影响服务可用 */ })
       void runConsistencyAudit('startup').catch(() => { /* 启动一致性自检失败不阻塞初始化 */ })
