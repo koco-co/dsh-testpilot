@@ -5,8 +5,9 @@
 export const STYLE_ID = 'testpilot-style'
 
 export const CSS_TEXT = `
-:root {
-  /* 文本语义色 */
+:root,
+body {
+  /* 文本语义色（声明在 body 上以便继承 DSH 挂在 body / body[data-ds-dark-theme] 的 --dsw-alias-* 变量） */
   --tp-text-primary: var(--dsh-color-text, var(--dsw-alias-label-primary, #161616));
   --tp-text-secondary: var(--dsh-color-text-secondary, var(--dsw-alias-label-secondary, #70696b));
   --tp-text-tertiary: var(--dsw-alias-label-tertiary, #91888b);
@@ -25,6 +26,7 @@ export const CSS_TEXT = `
   --tp-bg-layer-3: var(--dsw-alias-bg-layer-3, #ffffff);
   --tp-toast-bg: var(--dsw-alias-toast-bg, #353638);
   --tp-toast-text: var(--dsw-alias-toast-label, #ffffff);
+  --tp-scrim: rgba(15, 17, 21, 0.30);
 
   /* 边框刻度 */
   --tp-border-1: var(--dsw-alias-border-l1, #e9e9e9);
@@ -81,6 +83,44 @@ export const CSS_TEXT = `
   --tp-space-6: 24px;
   --tp-space-8: 32px;
 }
+body[data-ds-dark-theme] {
+  /* 暗色模式下主按钮/开关圆点保持高对比白色前景，避免继承 DSH 浅色容器用的深色 foreground */
+  --tp-text-inverse: #ffffff;
+  --tp-scrim: rgba(0, 0, 0, 0.62);
+  --tp-focus-ring: 0 0 0 3px color-mix(in srgb, var(--tp-fill-primary) 32%, transparent);
+
+  /* 暗底高可读语义状态色（DSH 暗色未定义 warning/info 时给出亮阶回退） */
+  --tp-success-text: var(--dsw-alias-state-success-primary, #4ade80);
+  --tp-success-fill: color-mix(in srgb, var(--tp-success-text) 16%, var(--tp-bg-layer-2));
+  --tp-success-border: color-mix(in srgb, var(--tp-success-text) 36%, transparent);
+  --tp-warning-text: var(--dsw-alias-state-warning-primary, #fbbf24);
+  --tp-warning-fill: color-mix(in srgb, var(--tp-warning-text) 16%, var(--tp-bg-layer-2));
+  --tp-warning-border: color-mix(in srgb, var(--tp-warning-text) 36%, transparent);
+  --tp-danger-text: var(--dsw-alias-state-error-primary, #f87171);
+  --tp-danger-fill: color-mix(in srgb, var(--tp-danger-text) 16%, var(--tp-bg-layer-2));
+  --tp-danger-border: color-mix(in srgb, var(--tp-danger-text) 36%, transparent);
+  --tp-info-text: var(--dsw-alias-state-info-primary, #60a5fa);
+  --tp-info-fill: color-mix(in srgb, var(--tp-info-text) 16%, var(--tp-bg-layer-2));
+  --tp-info-border: color-mix(in srgb, var(--tp-info-text) 36%, transparent);
+  --tp-purple-text: #c084fc;
+  --tp-purple-fill: color-mix(in srgb, var(--tp-purple-text) 16%, var(--tp-bg-layer-2));
+  --tp-purple-border: color-mix(in srgb, var(--tp-purple-text) 36%, transparent);
+
+  /* 暗色层级阴影加深，保证浮层/下拉/抽屉边界清晰 */
+  --tp-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --tp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.34);
+  --tp-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.46);
+  --tp-shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.64);
+}
+body[data-ds-dark-theme] .tp-tabs,
+body[data-ds-dark-theme] .tp-seg { background: color-mix(in srgb, var(--tp-bg-base) 75%, var(--tp-bg-layer-1)); border: .5px solid var(--tp-border-1); }
+body[data-ds-dark-theme] .tp-tab-active,
+body[data-ds-dark-theme] .tp-seg-item-active { background: var(--tp-bg-layer-3); color: var(--tp-text-primary); box-shadow: inset 0 0 0 .5px var(--tp-border-2), var(--tp-shadow-xs); }
+body[data-ds-dark-theme] .tp-table tbody tr:hover td { background: color-mix(in srgb, var(--tp-text-primary) 5%, transparent); }
+body[data-ds-dark-theme] .tp-table-frame-actions .tp-table tbody tr:hover td:last-child,
+body[data-ds-dark-theme] .tp-content .tp-table tbody tr:hover td[data-tp-actions="1"] { background: color-mix(in srgb, var(--tp-text-primary) 5%, var(--tp-bg-layer-2)); }
+body[data-ds-dark-theme] .tp-btn:disabled { opacity: .64; color: var(--tp-text-secondary); }
+body[data-ds-dark-theme] .tp-filter-bar-count { background: color-mix(in srgb, var(--tp-fill-primary) 18%, transparent); color: var(--tp-link); }
 .tp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .tp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .tp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -156,7 +196,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-table-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 6px; }
 .tp-table-actions .tp-btn { padding: 3px 9px; }
 .tp-badge-failed { border-color: var(--tp-danger-border); background: color-mix(in srgb, var(--tp-danger-text) 12%, transparent); color: var(--tp-danger-text); }
-.tp-drawer-mask { inset: 0; z-index: 1200; display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--tp-text-primary) 28%, transparent); position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; height: 100vh !important; width: 100vw !important; align-items: stretch !important; backdrop-filter: blur(2px); }
+.tp-drawer-mask { inset: 0; z-index: 1200; display: flex; justify-content: flex-end; background: var(--tp-scrim); position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; height: 100vh !important; width: 100vw !important; align-items: stretch !important; backdrop-filter: blur(2px); }
 .tp-drawer-mask-dismissible { cursor: pointer; }
 .tp-drawer { width: 480px; max-width: 100vw; display: flex; flex-direction: column; background: var(--tp-bg-layer-2); border-left: .5px solid var(--tp-border-2); box-shadow: var(--tp-shadow-lg); height: 100% !important; max-height: 100vh !important; overflow: hidden !important; border-radius: 0 !important; cursor: default; animation: tpDrawerIn .18s cubic-bezier(.16,1,.3,1); }
 .tp-drawer-wide { width: 680px; }
@@ -411,14 +451,14 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-table tbody tr:hover td { background: color-mix(in srgb, var(--tp-text-primary) 3%, transparent); }
 .tp-badge, .tp-pill, .tp-sev, .tp-defect-status { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--tp-radius-pill); border: .5px solid transparent; font-size: var(--tp-fs-xs); font-weight: 500; line-height: 1; white-space: nowrap; }
 .tp-tag { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: var(--tp-radius-pill); background: var(--tp-bg-layer-1); border: .5px solid var(--tp-border-1); color: var(--tp-text-secondary); font-size: var(--tp-fs-sm); }
-.tp-modal-mask { position: fixed; inset: 0; z-index: 1300; background: color-mix(in srgb, var(--tp-text-primary) 28%, transparent); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: min(24px, 4vw); }
+.tp-modal-mask { position: fixed; inset: 0; z-index: 1300; background: var(--tp-scrim); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: min(24px, 4vw); }
 .tp-modal { overflow: hidden; background: var(--tp-bg-layer-2); border: .5px solid var(--tp-border-2); padding: 0; gap: 0; animation: tpModalIn .14s cubic-bezier(.16,1,.3,1); display: flex; flex-direction: column; width: min(560px, calc(100vw - 24px), var(--tp-content-w, 560px)); max-height: calc(100vh - 32px); border-radius: var(--tp-radius-lg); box-shadow: var(--tp-shadow-lg); }
 .tp-modal-title { margin: 0; font-size: var(--tp-fs-md); font-weight: 600; line-height: 22px; color: var(--tp-text-primary); }
 .tp-modal-desc { margin: 6px 0 0; font-size: var(--tp-fs-base); color: var(--tp-text-secondary); line-height: 1.6; }
 .tp-modal .tp-field, .tp-modal .tp-form > label, .tp-modal .tp-form .tp-row > label { min-width: 0; }
 .tp-modal input:not([type="checkbox"]):not([type="radio"]), .tp-modal select, .tp-modal textarea { max-width: 100%; box-sizing: border-box; }
 .tp-modal-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: .5px solid var(--tp-border-1); background: var(--tp-bg-layer-2); }
-.tp-apk-drop-mask { position: fixed; inset: 0; z-index: 1800; background: color-mix(in srgb, var(--tp-text-primary) 28%, transparent); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; }
+.tp-apk-drop-mask { position: fixed; inset: 0; z-index: 1800; background: var(--tp-scrim); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; }
 .tp-apk-drop-card { width: min(440px,100%); background: var(--tp-bg-layer-2); border: 2px dashed var(--tp-fill-primary); border-radius: var(--tp-radius-lg); padding: 28px 24px; text-align: center; box-shadow: var(--tp-shadow-sm); display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .tp-apk-drop-card.tp-apk-drop-reject { border-color: var(--tp-danger-text); }
 .tp-apk-drop-title { font-size: var(--tp-fs-md); font-weight: 600; color: var(--tp-text-primary); }
