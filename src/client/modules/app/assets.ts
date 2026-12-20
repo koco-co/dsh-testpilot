@@ -26,6 +26,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    usePageMemory,
     requestPageAction,
     navigateWorkbench,
     startTestModeAiTask,
@@ -64,8 +65,8 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [note, setNote] = useState('')
     const [showForm, setShowForm] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
-    const [query, setQuery] = useState('')
-    const [statusFilter, setStatusFilter] = useState('')
+    const [query, setQuery] = usePageMemory('app-devices:query', '')
+    const [statusFilter, setStatusFilter] = usePageMemory('app-devices:status', '')
     const [detect, setDetect] = useState<DeviceDetectResult | null>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -418,7 +419,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('app-scripts:query', '')
     const items = list.data?.items ?? []
     const caseById = new Map((cases.data?.items ?? []).map((c) => [c.id, c.title]))
     const kw = query.trim().toLowerCase()
@@ -820,7 +821,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('app-flows:query', '')
     const items = list.data?.items ?? []
     const kw = query.trim().toLowerCase()
     const filteredItems = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description ?? ''}`.toLowerCase().includes(kw))
@@ -1042,7 +1043,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('app-suites:query', '')
     const items = suites.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
     const scriptById = new Map(scriptItems.map((s) => [s.id, s.name]))

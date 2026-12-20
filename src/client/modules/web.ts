@@ -30,6 +30,7 @@ export function createWebModule(kit: ClientKit) {
     useLoad,
     useAutoRefresh,
     usePageAction,
+    usePageMemory,
     navigateWorkbench,
     confirmDialog,
     startTestModeAiTask,
@@ -595,8 +596,8 @@ export function createWebModule(kit: ClientKit) {
     const [editor, setEditor] = useState<{ scriptId: string | null; readOnly: boolean } | null>(null)
     usePageAction('web:new-script', () => setEditor({ scriptId: null, readOnly: false }))
     const [execScript, setExecScript] = useState<WebScript | null>(null)
-    const [query, setQuery] = useState('')
-    const [modeFilter, setModeFilter] = useState<'' | 'headless' | 'headed'>('')
+    const [query, setQuery] = usePageMemory('web-scripts:query', '')
+    const [modeFilter, setModeFilter] = usePageMemory<'' | 'headless' | 'headed'>('web-scripts:mode', '')
     const [actionError, setActionError] = useState<string | null>(null)
     /** 后台执行启动后的提示：报告页会轮询同一运行，这里只提示入口。 */
     const [bgNotice, setBgNotice] = useState<string | null>(null)

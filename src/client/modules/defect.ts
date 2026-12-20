@@ -59,6 +59,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     useEffect,
     call,
     useLoad,
+    usePageMemory,
     nowText,
     downloadFile,
     StatCard,
@@ -161,12 +162,12 @@ export function createDefectModule(kit: DefectModuleKit) {
 
   /** 缺陷管理工作台：指标 + 筛选 + 列表 + 详情抽屉 + 合法状态流转（数据来自 /tp/api/defects）。 */
   function DefectPage(): JSX.Element {
-    const [statusFilter, setStatusFilter] = useState('')
-    const [severityFilter, setSeverityFilter] = useState('')
-    const [assigneeFilter, setAssigneeFilter] = useState('')
+    const [statusFilter, setStatusFilter] = usePageMemory('defect:status', '')
+    const [severityFilter, setSeverityFilter] = usePageMemory('defect:severity', '')
+    const [assigneeFilter, setAssigneeFilter] = usePageMemory('defect:assignee', '')
     const [sort, setSort] = useState<SortState | null>(null)
-    const [view, setView] = useState<'list' | 'board'>('list')
-    const [query, setQuery] = useState('')
+    const [view, setView] = usePageMemory<'list' | 'board'>('defect:view', 'list')
+    const [query, setQuery] = usePageMemory('defect:query', '')
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)

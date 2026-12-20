@@ -14,6 +14,7 @@ export function createAutomationSection(kit: ClientKit) {
     call,
     confirmDialog,
     useLoad,
+    usePageMemory,
     nowText,
     Badge,
     Select,
@@ -98,7 +99,7 @@ export function createAutomationSection(kit: ClientKit) {
     const [steps, setSteps] = useState<StepDraft[]>([])
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('api-fixtures:query', '')
     const items = list.data?.items ?? []
     const kw = query.trim().toLowerCase()
     const filtered = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw))
@@ -381,8 +382,8 @@ export function createAutomationSection(kit: ClientKit) {
     const [result, setResult] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
-    const [query, setQuery] = useState('')
-    const [kindFilter, setKindFilter] = useState<'' | 'scenario' | 'web' | 'app'>('')
+    const [query, setQuery] = usePageMemory('api-suites:query', '')
+    const [kindFilter, setKindFilter] = usePageMemory<'' | 'scenario' | 'web' | 'app'>('api-suites:kind', '')
     const items = list.data?.items ?? []
     const scenarioItems = scenarios.data?.items ?? []
     const webScriptItems = webScripts.data?.items ?? []
@@ -720,8 +721,8 @@ export function createAutomationSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
-    const [query, setQuery] = useState('')
-    const [enabledFilter, setEnabledFilter] = useState<'' | 'enabled' | 'disabled'>('')
+    const [query, setQuery] = usePageMemory('api-plans:query', '')
+    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled'>('api-plans:enabled', '')
     const items = list.data?.items ?? []
     const suiteItems = suites.data?.items ?? []
     const envItems = environments.data?.items ?? []

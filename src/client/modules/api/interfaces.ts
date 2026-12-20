@@ -40,6 +40,7 @@ export function createInterfacesSection(kit: ClientKit) {
     call,
     useLoad,
     usePageAction,
+    usePageMemory,
     confirmDialog,
     startTestModeAiTask,
     nowText,
@@ -116,7 +117,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('api-interfaces:query', '')
     const [conditions, setConditions] = useState<QueryCondition[]>([])
     const [sort, setSort] = useState<SortState | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)

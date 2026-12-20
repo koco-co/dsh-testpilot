@@ -22,6 +22,7 @@ export function createWebReportsSection(
     useEffect,
     call,
     useLoad,
+    usePageMemory,
     useAutoRefresh,
     useRunPolling,
     requestPageAction,
@@ -125,8 +126,8 @@ export function createWebReportsSection(
     const [runOverrides, setRunOverrides] = useState<Record<string, RunRecord>>({})
     const [cancelError, setCancelError] = useState<string | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
-    const [statusFilter, setStatusFilter] = useState('')
-    const [scriptFilter, setScriptFilter] = useState('')
+    const [statusFilter, setStatusFilter] = usePageMemory('web-reports:status', '')
+    const [scriptFilter, setScriptFilter] = usePageMemory('web-reports:script', '')
     const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null)
     const [deleteArtifacts, setDeleteArtifacts] = useState(false)
     const [deleteBusy, setDeleteBusy] = useState(false)
@@ -203,7 +204,7 @@ export function createWebReportsSection(
     /** 同时在 1.5s 粒度轮询单条运行，逐步骤结果填充后立即反映到列表和详情。 */
     const activeRunIds = runs.filter((item) => isRunActive(item.status)).map((item) => item.id)
     const [pollNotice, setPollNotice] = useState<string | null>(null)
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('web-reports:query', '')
     const kw = query.trim().toLowerCase()
     const filteredRuns = runs.filter((run) => !kw || `${run.id} ${webRunScriptId(run)} ${webRunScriptName(run, scripts)}`.toLowerCase().includes(kw))
     const pagedRuns = usePaged(filteredRuns)
@@ -425,8 +426,8 @@ export function createWebReportsSection(
     const runs = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=web&limit=200'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [openRunId, setOpenRunId] = useState<string | null>(null)
-    const [rangeDays, setRangeDays] = useState(7)
-    const [envFilter, setEnvFilter] = useState('')
+    const [rangeDays, setRangeDays] = usePageMemory('web-overview:days', 7)
+    const [envFilter, setEnvFilter] = usePageMemory('web-overview:env', '')
     const scriptItems = scripts.data?.items ?? []
     const envItems = envs.data?.items ?? []
     const allRuns = runs.data?.items ?? []

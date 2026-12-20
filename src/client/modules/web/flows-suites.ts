@@ -11,6 +11,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    usePageMemory,
     confirmDialog,
     nowText,
     Select,
@@ -37,7 +38,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [editContent, setEditContent] = useState('')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('web-flows:query', '')
     const items = list.data?.items ?? []
     const kw = query.trim().toLowerCase()
     const filtered = items.filter((f) => !kw || `${f.id} ${f.name} ${f.description}`.toLowerCase().includes(kw))
@@ -233,7 +234,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageMemory('web-suites:query', '')
     const items = list.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
     const scriptById = new Map(scriptItems.map((s) => [s.id, s]))
