@@ -122,11 +122,11 @@ export function createOverviewSection(kit: ClientKit) {
               y1: yAt(tick),
               x2: width - padR,
               y2: yAt(tick),
-              stroke: 'var(--dsw-alias-border-l1,#eef0f3)',
+              stroke: 'var(--tp-border-1)',
               strokeWidth: 1,
               strokeDasharray: tick === 0 ? undefined : '3 4',
             }),
-            h('text', { x: padL - 8, y: yAt(tick) + 3.5, textAnchor: 'end', fontSize: 10.5, fill: 'var(--dsw-alias-label-tertiary,#8a94a6)' }, String(Math.round(tick))),
+            h('text', { x: padL - 8, y: yAt(tick) + 3.5, textAnchor: 'end', fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, String(Math.round(tick))),
           ),
         ),
         h('line', {
@@ -134,23 +134,23 @@ export function createOverviewSection(kit: ClientKit) {
           y1: yAt(Math.max(peak.passed, peak.failed)),
           x2: xAt(peakIndex),
           y2: padT + plotH,
-          stroke: 'var(--dsw-alias-border-l3,#cfcfcf)',
+          stroke: 'var(--tp-border-3)',
           strokeDasharray: '2 3',
           strokeWidth: 1,
         }),
-        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--dsw-alias-state-success-primary,#1f9d63)', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }),
-        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--dsw-alias-state-error-primary,#d64545)', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--tp-success-text)', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--tp-danger-text)', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }),
         days.map((day, index) =>
           h(
             'g',
             { key: day.date },
             h('title', null, `${day.date}：通过 ${day.passed} 次，失败 ${day.failed} 次`),
-            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 2.8, fill: 'var(--dsw-alias-state-success-primary,#1f9d63)' }),
-            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 2.8, fill: 'var(--dsw-alias-state-error-primary,#d64545)' }),
-            h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 10.5, fill: 'var(--dsw-alias-label-tertiary,#8a94a6)' }, day.date.slice(5)),
+            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 2.8, fill: 'var(--tp-success-text)' }),
+            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 2.8, fill: 'var(--tp-danger-text)' }),
+            h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, day.date.slice(5)),
           ),
         ),
-        h('text', { x: padL, y: padT - 2, fontSize: 10.5, fill: 'var(--dsw-alias-label-tertiary,#8a94a6)' }, peakText),
+        h('text', { x: padL, y: padT - 2, fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, peakText),
       ),
     )
   }
@@ -321,7 +321,7 @@ export function createOverviewSection(kit: ClientKit) {
       hiddenPlanAlerts && hiddenPlanAlerts.items.length > 0
         ? h(
             'div',
-            { className: 'tp-panel', 'data-tp-hidden-plan-alerts': 'true', style: { border: '1px solid rgba(217,119,87,0.35)', borderRadius: 14 } },
+            { className: 'tp-panel tp-hidden-alert-panel', 'data-tp-hidden-plan-alerts': 'true' },
             h(
               'div',
               { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 8 } },
@@ -348,7 +348,8 @@ export function createOverviewSection(kit: ClientKit) {
                     key: `${item.planType}:${item.planId}`,
                     'data-tp-hidden-plan': item.planId,
                     'data-tp-hidden-plan-module': item.moduleId,
-                    style: { display: 'flex', flexDirection: 'column', gap: 5, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2,#e5e5e5)', background: 'var(--dsw-alias-bg-layer-1,#fafafa)' },
+                    className: 'tp-surface-box',
+                    style: { display: 'flex', flexDirection: 'column', gap: 5 },
                   },
                   h(
                     'div',
@@ -451,52 +452,27 @@ export function createOverviewSection(kit: ClientKit) {
                   {
                     key: metric.label,
                     type: 'button',
+                    className: 'tp-metric-tile',
                     onClick: () => requestPageAction('testsuite', metric.pageId, metric.action, metric.payload),
-                    style: {
-                      border: '.5px solid var(--dsw-alias-border-l2,#e5e7eb)',
-                      borderRadius: 12,
-                      background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
-                      padding: '10px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                      textAlign: 'left',
-                    },
                   },
-                  h('span', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary,#555)' } }, metric.label),
-                  h('strong', { style: { fontSize: 16, fontWeight: 600, color: metric.count > 0 ? 'var(--dsw-alias-state-business-primary,#d97757)' : 'var(--dsw-alias-label-primary,#161616)' } }, String(metric.count)),
+                  h('span', { className: 'tp-metric-tile-label' }, metric.label),
+                  h('strong', { className: metric.count > 0 ? 'tp-metric-tile-val tp-metric-tile-val-accent' : 'tp-metric-tile-val' }, String(metric.count)),
                 ),
               ),
             ),
             failedRuns.length > 0
               ? h(
                   'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: 6, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
-                  h('div', { style: { fontSize: 12.5, fontWeight: 500, color: 'var(--dsw-alias-label-secondary,#555)' } }, `最近失败运行（${failedRuns.length}）`),
+                  { className: 'tp-divider-top', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                  h('div', { className: 'tp-text-sm tp-text-secondary', style: { fontWeight: 500 } }, `最近失败运行（${failedRuns.length}）`),
                   failedRuns.slice(0, 3).map((run) =>
                     h(
                       'button',
                       {
                         key: run.id,
                         type: 'button',
+                        className: 'tp-run-mini-row',
                         onClick: () => setOpenRunId(run.id),
-                        style: {
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          padding: '6px 10px',
-                          borderRadius: 8,
-                          border: '.5px solid var(--dsw-alias-border-l1,#eceef2)',
-                          background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
-                          fontSize: 12.5,
-                          cursor: 'pointer',
-                          font: 'inherit',
-                          textAlign: 'left',
-                          width: '100%',
-                        },
                       },
                       h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'tp-mono' }, run.id), h('span', { className: 'tp-hint' }, run.kind), h(Badge, { status: run.status })),
                       h('span', { className: 'tp-hint' }, nowText(run.startedAt)),
@@ -505,7 +481,7 @@ export function createOverviewSection(kit: ClientKit) {
                 )
               : h(
                   'div',
-                  { className: 'tp-hint', style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
+                  { className: 'tp-hint tp-divider-top' },
                   trendFailed > 0
                     ? `近 7 天失败 ${trendFailed} 次；最近 3 条运行已无失败。`
                     : isDefectModuleVisible()
@@ -591,10 +567,10 @@ export function createOverviewSection(kit: ClientKit) {
               (() => {
                 const severity = overview.data?.defectSeverity ?? {}
                 const rows = [
-                  { key: 'blocker', label: '阻断', color: '#b42318' },
-                  { key: 'critical', label: '严重', color: '#d64545' },
-                  { key: 'normal', label: '一般', color: '#e08a00' },
-                  { key: 'minor', label: '轻微', color: '#8a94a6' },
+                  { key: 'blocker', label: '阻断', color: 'var(--tp-danger-text)' },
+                  { key: 'critical', label: '严重', color: 'var(--tp-warning-text)' },
+                  { key: 'normal', label: '一般', color: 'var(--tp-info-text)' },
+                  { key: 'minor', label: '轻微', color: 'var(--tp-text-tertiary)' },
                 ]
                 const total = rows.reduce((sum, row) => sum + (severity[row.key] ?? 0), 0)
                 if (total === 0) return h(Empty, { text: '还没有缺陷记录。' })

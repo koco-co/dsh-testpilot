@@ -783,22 +783,21 @@ export function createInterfacesSection(kit: ClientKit) {
                         h(
                           'div',
                           {
+                            className: importFileError ? 'tp-dropzone tp-dropzone-error' : 'tp-dropzone',
                             style: {
-                              border: `1px dashed ${importFileError ? 'var(--dsw-alias-state-error-primary,#dc2626)' : 'var(--dsw-alias-border-l3,#d5d9e0)'}`,
-                              borderRadius: 12,
-                              padding: '14px 16px',
-                              background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               gap: 12,
                               flexWrap: 'wrap',
+                              textAlign: 'left',
+                              padding: '14px 16px',
                             },
                           },
                           h(
                             'div',
                             { style: { minWidth: 0 } },
-                            h('div', { style: { fontSize: 13, fontWeight: 500, color: 'var(--dsw-alias-label-primary,#161616)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
+                            h('div', { style: { fontSize: 13, fontWeight: 500, color: 'var(--tp-text-primary)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
                             h(
                               'div',
                               { className: 'tp-hint' },
@@ -972,9 +971,9 @@ export function createInterfacesSection(kit: ClientKit) {
                         {
                           key: res.id,
                           style: {
-                            border: '.5px solid var(--dsw-alias-border-l2,#dedede)',
+                            border: '.5px solid var(--tp-border-2)',
                             borderRadius: 12,
-                            background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
+                            background: 'var(--tp-bg-layer-1)',
                             overflow: 'hidden',
                           },
                         },
@@ -999,7 +998,7 @@ export function createInterfacesSection(kit: ClientKit) {
                           },
                           h(
                             'span',
-                            { style: { fontWeight: 500, fontSize: 13.5, color: 'var(--dsw-alias-label-primary,#161616)' } },
+                            { style: { fontWeight: 500, fontSize: 13.5, color: 'var(--tp-text-primary)' } },
                             `${isOpen ? '▾ ' : '▸ '}${res.title}`,
                           ),
                           h(Badge, { status: res.status }),
@@ -1007,7 +1006,7 @@ export function createInterfacesSection(kit: ClientKit) {
                         isOpen
                           ? h(
                               'div',
-                              { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
+                              { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
                               h('div', { className: 'tp-hint', style: { fontSize: 12 } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
                               res.error ? h('div', { className: 'tp-field-err', style: { marginTop: 0 } }, res.error) : null,
                               res.steps.length > 0
@@ -1026,8 +1025,8 @@ export function createInterfacesSection(kit: ClientKit) {
                                             gap: 10,
                                             padding: '8px 10px',
                                             borderRadius: 8,
-                                            background: 'var(--dsw-alias-bg-base,#fff)',
-                                            border: '.5px solid var(--dsw-alias-border-l1,#e9e9e9)',
+                                            background: 'var(--tp-bg-base)',
+                                            border: '.5px solid var(--tp-border-1)',
                                             fontSize: 12.5,
                                           },
                                         },

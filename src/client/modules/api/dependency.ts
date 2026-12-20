@@ -81,15 +81,15 @@ export function createDependencySection(kit: ClientKit) {
   }
 
   const DEPENDENCY_METHOD_COLORS: Record<string, { fill: string; text: string }> = {
-    GET: { fill: '#ecfdf5', text: '#047857' },
-    POST: { fill: '#eef4fb', text: '#247bbf' },
-    PUT: { fill: '#fff7e6', text: '#b45309' },
-    PATCH: { fill: '#f5f3ff', text: '#6d28d9' },
-    DELETE: { fill: '#fef2f2', text: '#b91c1c' },
+    GET: { fill: 'var(--tp-success-fill)', text: 'var(--tp-success-text)' },
+    POST: { fill: 'var(--tp-info-fill)', text: 'var(--tp-info-text)' },
+    PUT: { fill: 'var(--tp-warning-fill)', text: 'var(--tp-warning-text)' },
+    PATCH: { fill: 'var(--tp-purple-fill)', text: 'var(--tp-purple-text)' },
+    DELETE: { fill: 'var(--tp-danger-fill)', text: 'var(--tp-danger-text)' },
   }
 
   function dependencyMethodColor(method: string): { fill: string; text: string } {
-    return DEPENDENCY_METHOD_COLORS[method.toUpperCase()] ?? { fill: '#f3f4f6', text: '#6b7280' }
+    return DEPENDENCY_METHOD_COLORS[method.toUpperCase()] ?? { fill: 'var(--tp-bg-layer-1)', text: 'var(--tp-text-secondary)' }
   }
 
   /** SVG 文本没有 text-overflow，按字符数截断避免溢出卡片。 */
@@ -316,12 +316,12 @@ export function createDependencySection(kit: ClientKit) {
           h(
             'marker',
             { id: 'tp-deps-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' },
-            h('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#a5b1c2' }),
+            h('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--tp-border-3)' }),
           ),
           h(
             'marker',
             { id: 'tp-deps-arrow-active', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' },
-            h('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#247bbf' }),
+            h('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--tp-fill-primary)' }),
           ),
         ),
         h(
@@ -330,7 +330,7 @@ export function createDependencySection(kit: ClientKit) {
           layout.modules.map((module) =>
             h(
               'text',
-              { key: `module-${module.name}`, x: module.x, y: module.y, fontSize: 12.5, fontWeight: 600, fill: 'var(--dsw-alias-label-tertiary,#91888b)' },
+              { key: `module-${module.name}`, x: module.x, y: module.y, fontSize: 12.5, fontWeight: 600, fill: 'var(--tp-text-tertiary)' },
               `${clipText(module.name, 16)}（${module.count}）`,
             ),
           ),
@@ -355,7 +355,7 @@ export function createDependencySection(kit: ClientKit) {
                 key: mapping.id,
                 d,
                 fill: 'none',
-                stroke: related ? '#247bbf' : props.selectedId ? '#d3dae4' : '#a5b1c2',
+                stroke: related ? 'var(--tp-fill-primary)' : props.selectedId ? 'var(--tp-border-1)' : 'var(--tp-border-3)',
                 strokeWidth: related ? 2.2 : 1.3,
                 markerEnd: related ? 'url(#tp-deps-arrow-active)' : 'url(#tp-deps-arrow)',
               })
@@ -392,8 +392,8 @@ export function createDependencySection(kit: ClientKit) {
                 width: DEP_NODE_W,
                 height: DEP_NODE_H,
                 rx: 9,
-                fill: 'var(--dsw-alias-bg-base,#fff)',
-                stroke: 'var(--dsw-alias-border-l2,#dedede)',
+                fill: 'var(--tp-bg-layer-2)',
+                stroke: 'var(--tp-border-2)',
                 strokeWidth: 1,
               }),
               h('rect', { x: 10, y: 9, width: 56, height: 17, rx: 4, fill: color.fill }),
@@ -404,11 +404,11 @@ export function createDependencySection(kit: ClientKit) {
               ),
               h(
                 'text',
-                { x: 74, y: 21, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11.5, fill: 'var(--dsw-alias-label-primary,#161616)' },
+                { x: 74, y: 21, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11.5, fill: 'var(--tp-text-primary)' },
                 clipText(node.path, 18),
               ),
-              h('text', { x: 10, y: 41, fontSize: 12, fill: 'var(--dsw-alias-label-secondary,#70696b)' }, clipText(node.name || node.id, 16)),
-              h('text', { x: 10, y: 57, fontSize: 10.5, fill: 'var(--dsw-alias-label-tertiary,#91888b)' }, `${node.inCount} 个输入 · ${node.outCount} 个输出`),
+              h('text', { x: 10, y: 41, fontSize: 12, fill: 'var(--tp-text-secondary)' }, clipText(node.name || node.id, 16)),
+              h('text', { x: 10, y: 57, fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, `${node.inCount} 个输入 · ${node.outCount} 个输出`),
             )
           }),
         ),

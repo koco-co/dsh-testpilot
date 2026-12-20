@@ -221,14 +221,14 @@ export function createOverviewSection(kit: ClientKit) {
                   h(
                     'svg',
                     { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': '回放结果分布' },
-                    h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: '#eef0f3', strokeWidth: 14 }),
+                    h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-border-1)', strokeWidth: 14 }),
                     failed > 0
                       ? h('circle', {
                           cx: 66,
                           cy: 66,
                           r: donutRadius,
                           fill: 'none',
-                          stroke: '#ef4444',
+                          stroke: 'var(--tp-danger-text)',
                           strokeWidth: 14,
                           strokeDasharray: donutCircumference * failRatio + ' ' + donutCircumference,
                           transform: 'rotate(-90 66 66)',
@@ -240,14 +240,14 @@ export function createOverviewSection(kit: ClientKit) {
                           cy: 66,
                           r: donutRadius,
                           fill: 'none',
-                          stroke: '#34a86b',
+                          stroke: 'var(--tp-success-text)',
                           strokeWidth: 14,
                           strokeDasharray: donutCircumference * passRatio + ' ' + donutCircumference,
                           transform: 'rotate(-90 66 66)',
                         })
                       : null,
-                    h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: '#1f2328' }, String(settled.length)),
-                    h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: '#6b7280' }, '已完成回放'),
+                    h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(settled.length)),
+                    h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: 'var(--tp-text-secondary)' }, '已完成回放'),
                   ),
                   h(
                     'div',
@@ -453,7 +453,7 @@ export function createOverviewSection(kit: ClientKit) {
                     h(
                       'svg',
                       { width: 140, height: 140, viewBox: '0 0 120 120', role: 'img', 'aria-label': '接口覆盖率' },
-                      h('circle', { cx: 60, cy: 60, r: donutRadius, fill: 'none', strokeWidth: 14, style: { stroke: 'var(--dsw-alias-border-l1,#e9e9e9)' } }),
+                      h('circle', { cx: 60, cy: 60, r: donutRadius, fill: 'none', strokeWidth: 14, style: { stroke: 'var(--tp-border-1)' } }),
                       h('circle', {
                         cx: 60,
                         cy: 60,
@@ -465,8 +465,8 @@ export function createOverviewSection(kit: ClientKit) {
                         strokeDasharray: `${(rate * donutCircumference).toFixed(2)} ${(donutCircumference * (1 - rate)).toFixed(2)}`,
                         transform: 'rotate(-90 60 60)',
                       }),
-                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 20, fontWeight: 600, style: { fill: 'var(--dsw-alias-label-primary,#161616)' } }, `${(rate * 100).toFixed(1)}%`),
-                      h('text', { x: 60, y: 76, textAnchor: 'middle', fontSize: 11, style: { fill: 'var(--dsw-alias-label-secondary,#70696b)' } }, `${covered.length} / ${total}`),
+                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 20, fontWeight: 600, style: { fill: 'var(--tp-text-primary)' } }, `${(rate * 100).toFixed(1)}%`),
+                      h('text', { x: 60, y: 76, textAnchor: 'middle', fontSize: 11, style: { fill: 'var(--tp-text-secondary)' } }, `${covered.length} / ${total}`),
                     ),
                     h(
                       'div',

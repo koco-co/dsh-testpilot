@@ -856,7 +856,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
           'div',
           { className: 'tp-stack', style: { padding: '12px 16px' } },
           apkError ? h(ErrorBanner, { error: apkError }) : null,
-          apkNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-success-primary, #1b7f46)' } }, apkNotice) : null,
+          apkNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--tp-success-text)' } }, apkNotice) : null,
           h(
             'div',
             { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' } },

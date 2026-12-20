@@ -788,7 +788,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 {
                   key: step.id,
                   className: 'tp-row',
-                  style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1,#fafafa)' },
+                  style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 8, background: 'var(--tp-bg-layer-1)' },
                 },
                 h('span', { className: 'tp-hint', style: { minWidth: 0, wordBreak: 'break-word' } }, `${index + 1}. ${step.label}`),
                 h(
@@ -1078,7 +1078,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                                 justifyContent: 'space-between',
                                 padding: '6px 10px',
                                 marginLeft: indentPx,
-                                border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)',
+                                border: '1px solid var(--tp-border-2)',
                                 borderRadius: 6,
                               },
                             },
@@ -1151,8 +1151,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                   style: {
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-all',
-                    background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
-                    border: '0.5px solid var(--dsw-alias-border-l2,#dedede)',
+                    background: 'var(--tp-bg-layer-1)',
+                    border: '0.5px solid var(--tp-border-2)',
                     borderRadius: 10,
                     padding: 10,
                     maxHeight: 220,

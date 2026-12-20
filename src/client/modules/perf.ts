@@ -73,11 +73,11 @@ export function createPerfModule(kit: ClientKit) {
     const errorsMap = result.errors ?? {}
     const latencyMax = Math.max(1, maxMs)
     const latencyRows = [
-      { key: 'p50', label: 'P50', value: p50, color: 'var(--dsw-alias-state-success-primary,#34a86b)' },
-      { key: 'p90', label: 'P90', value: p90, color: 'var(--dsw-alias-state-business-primary,#247bbf)' },
-      { key: 'p95', label: 'P95', value: p95, color: 'var(--dsw-alias-state-warn-primary,#f59e0b)' },
-      { key: 'p99', label: 'P99', value: p99, color: 'var(--dsw-alias-state-error-primary,#ef4444)' },
-      { key: 'max', label: '最大', value: maxMs, color: 'var(--dsw-alias-label-tertiary,#9ca3af)' },
+      { key: 'p50', label: 'P50', value: p50, color: 'var(--tp-success-text)' },
+      { key: 'p90', label: 'P90', value: p90, color: 'var(--tp-info-text)' },
+      { key: 'p95', label: 'P95', value: p95, color: 'var(--tp-warning-text)' },
+      { key: 'p99', label: 'P99', value: p99, color: 'var(--tp-danger-text)' },
+      { key: 'max', label: '最大', value: maxMs, color: 'var(--tp-text-tertiary)' },
     ]
     const effectiveSla = resolveEffectiveSla((result as PerfResultData & { sla?: PerfSlaConfig }).sla)
     const slaRows = [

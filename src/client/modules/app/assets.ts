@@ -731,7 +731,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                 ),
               ),
             },
-            h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--dsw-alias-bg-layer-1,#fafafa)', border: '0.5px solid var(--dsw-alias-border-l2,#dedede)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
+            h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
           )
         : null,
       runningTarget
@@ -801,7 +801,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-stack' },
                     runResult.artifacts.map((file) =>
-                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--dsw-alias-border-l2,#dedede)' } }),
+                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--tp-border-2)' } }),
                     ),
                   ),
                 )
@@ -1020,7 +1020,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                 ),
               ),
             },
-            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--dsw-alias-bg-layer-1,#fafafa)', border: '0.5px solid var(--dsw-alias-border-l2,#dedede)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.content || '（空流程）')),
+            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.content || '（空流程）')),
           )
         : null,
     )

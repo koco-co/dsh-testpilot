@@ -123,7 +123,7 @@ export function createCommonComponents(deps: {
           { width: 44, height: 44, viewBox: '0 0 44 44', fill: 'none', xmlns: 'http://www.w3.org/2000/svg' },
           h('rect', { x: 9.5, y: 12.5, width: 25, height: 19, rx: 4, stroke: 'currentColor', strokeWidth: 1.4 }),
           h('path', { d: 'M14.5 20h15M14.5 25h9', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
-          h('circle', { cx: 31, cy: 31, r: 7, fill: 'var(--dsw-alias-bg-base, #fff)', stroke: 'currentColor', strokeWidth: 1.4 }),
+          h('circle', { cx: 31, cy: 31, r: 7, fill: 'var(--tp-bg-base)', stroke: 'currentColor', strokeWidth: 1.4 }),
           h('path', { d: 'M31 27.5v3.6l2.6 1.6', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
         ),
       ),

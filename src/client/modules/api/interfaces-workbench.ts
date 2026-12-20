@@ -15,7 +15,7 @@ import {
   type ExtractDraft,
   type RulesErrors,
 } from '../../rules-editor.js'
-import { bodyFieldWarnings, topLevelBodyFields, MENU_ITEM_STYLE } from './interfaces-form.js'
+import { bodyFieldWarnings, topLevelBodyFields } from './interfaces-form.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createInterfacesWorkbenchSection(
@@ -665,17 +665,17 @@ export function createInterfacesWorkbenchSection(
                 'nav',
                 {
                   'aria-label': '面包屑',
-                  style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#70696b)', flexWrap: 'wrap' },
+                  className: 'tp-breadcrumb',
                 },
                 h(
                   'button',
-                  { type: 'button', style: { border: 0, background: 'transparent', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }, onClick: props.onClose },
+                  { type: 'button', className: 'tp-breadcrumb-btn', onClick: props.onClose },
                   '接口管理',
                 ),
                 h('span', { 'aria-hidden': 'true' }, '/'),
                 h('span', null, item.module || '默认'),
                 h('span', { 'aria-hidden': 'true' }, '/'),
-                h('span', { className: 'tp-mono', style: { color: 'var(--dsw-alias-label-primary,#161616)' } }, `${item.method} ${item.path}`),
+                h('span', { className: 'tp-mono tp-breadcrumb-cur' }, `${item.method} ${item.path}`),
               ),
             ),
             h(
@@ -714,21 +714,11 @@ export function createInterfacesWorkbenchSection(
                           'div',
                           {
                             role: 'menu',
-                            style: {
-                              position: 'absolute',
-                              top: 'calc(100% + 4px)',
-                              left: 0,
-                              zIndex: 30,
-                              minWidth: 168,
-                              padding: 4,
-                              borderRadius: 10,
-                              background: 'var(--dsw-alias-bg-overlay,#fff)',
-                              border: '.5px solid var(--dsw-alias-border-l1,#e9e9e9)',
-                              boxShadow: '0 8px 24px rgba(0,0,0,.12)',
-                            },
+                            className: 'tp-action-menu',
+                            style: { left: 0, right: 'auto' },
                           },
-                          h('button', { type: 'button', role: 'menuitem', style: MENU_ITEM_STYLE, onClick: () => { void copyPath() } }, '复制接口路径'),
-                          h('button', { type: 'button', role: 'menuitem', style: { ...MENU_ITEM_STYLE, color: 'var(--dsw-alias-label-danger,#c62828)' }, onClick: () => { void removeInterface() } }, '删除接口'),
+                          h('button', { type: 'button', role: 'menuitem', className: 'tp-row-actions-item', onClick: () => { void copyPath() } }, '复制接口路径'),
+                          h('button', { type: 'button', role: 'menuitem', className: 'tp-row-actions-item tp-row-actions-item-danger', onClick: () => { void removeInterface() } }, '删除接口'),
                         )
                       : null,
                   ),
@@ -1171,7 +1161,7 @@ export function createInterfacesWorkbenchSection(
                           : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
                       ),
                       execResult.error ? h('div', { className: 'tp-error' }, execResult.error) : null,
-                      adoptNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-success-primary, #16a34a)' } }, adoptNotice) : null,
+                      adoptNotice ? h('div', { className: 'tp-hint tp-text-success' }, adoptNotice) : null,
                       h(AssertionsTable, { items: execResult.assertions ?? [] }),
                       h(
                         'div',

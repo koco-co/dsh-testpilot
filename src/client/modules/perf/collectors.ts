@@ -85,15 +85,15 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     const max = all.length > 0 ? Math.max(...all) : 1
     const span = max - min || 1
     const colors = [
-      'var(--dsw-alias-state-business-primary,#d97757)',
-      'var(--dsw-alias-state-success-primary,#22c55e)',
-      'var(--dsw-alias-state-warn-primary,#f59e0b)',
-      'var(--dsw-alias-state-error-primary,#ef4444)',
-      'var(--dsw-alias-label-secondary,#70696b)',
+      'var(--tp-fill-primary)',
+      'var(--tp-success-text)',
+      'var(--tp-warning-text)',
+      'var(--tp-danger-text)',
+      'var(--tp-text-secondary)',
     ]
     return h('div', { className: 'tp-stack', style: { padding: '0 16px 12px' } },
       h('svg', { viewBox: '0 0 ' + width + ' ' + height, width: '100%', height: String(height), role: 'img', 'aria-label': '采集查询结果折线图', style: { display: 'block' } },
-        h('line', { x1: 0, y1: height - 1, x2: width, y2: height - 1, stroke: 'var(--dsw-alias-border-l2,#dedede)', strokeWidth: 1 }),
+        h('line', { x1: 0, y1: height - 1, x2: width, y2: height - 1, stroke: 'var(--tp-border-2)', strokeWidth: 1 }),
         props.series.map((item, index) => {
           const points = item.points.map((point, pointIndex) => {
             const x = item.points.length > 1 ? (pointIndex / (item.points.length - 1)) * width : width

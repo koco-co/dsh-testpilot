@@ -350,11 +350,7 @@ export function createRunsSection(kit: ClientKit) {
                   'div',
                   {
                     key: batch.id,
-                    style: {
-                      border: '1px solid var(--dsw-alias-border-primary, #e5e7eb)',
-                      borderRadius: 6,
-                      padding: '8px 10px',
-                    },
+                    className: 'tp-surface-box',
                   },
                   h(
                     'div',
@@ -483,7 +479,7 @@ export function createRunsSection(kit: ClientKit) {
                           ? h('span', { className: 'tp-pill tp-pill-green', title: '自愈副本 L2 确认生效后的首条正式运行' }, '自愈验证')
                           : null,
                         isRunActive(item.status) && Date.now() - Date.parse(item.heartbeatAt || item.updatedAt || item.startedAt) > 45_000
-                          ? h('span', { className: 'tp-hint', style: { color: '#b45309' } }, '疑似失联')
+                          ? h('span', { className: 'tp-hint tp-text-warn' }, '疑似失联')
                           : null,
                         item.interruptedReason ? h('span', { className: 'tp-hint' }, '已中断') : null,
                         isDefectModuleVisible() && item.defectId ? h('button', { className: 'tp-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null,

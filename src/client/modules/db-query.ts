@@ -887,23 +887,15 @@ export function createDbQueryPage(kit: ClientKit) {
                   role: 'listbox',
                   'aria-label': 'SQL 补全候选',
                   style: {
-                    position: 'fixed',
                     left: `${completion.position.left}px`,
                     top: completion.position.top !== undefined ? `${completion.position.top}px` : undefined,
                     bottom: completion.position.bottom !== undefined ? `${completion.position.bottom}px` : undefined,
                     width: `${completion.position.width}px`,
                     maxHeight: `${completion.position.maxHeight}px`,
-                    overflowY: 'auto',
-                    zIndex: 900,
-                    padding: 4,
-                    borderRadius: 12,
-                    border: '1px solid var(--dsw-alias-border-l3, #d9d9d9)',
-                    background: 'var(--dsw-alias-bg-layer-2, #ffffff)',
-                    boxShadow: 'var(--dsw-alias-elevation-prominent, 0 10px 28px rgba(15, 23, 42, 0.18))',
                   },
                 },
                 completion.loadingTables && completion.matches.length === 0
-                  ? h('div', { style: { padding: '8px 10px', fontSize: 12, opacity: 0.6 } }, '正在加载当前连接的表名…')
+                  ? h('div', { className: 'tp-text-sm tp-text-muted', style: { padding: '8px 10px' } }, '正在加载当前连接的表名…')
                   : null,
                 completion.matches.map((item, index) =>
                   h(
@@ -919,33 +911,19 @@ export function createDbQueryPage(kit: ClientKit) {
                       onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault(),
                       onMouseEnter: () => setCompletion((prev) => (prev && prev.index !== index ? { ...prev, index } : prev)),
                       onClick: () => applyCompletion(item),
-                      style: {
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        width: '100%',
-                        padding: '6px 8px',
-                        border: 'none',
-                        borderRadius: 8,
-                        background: index === completion.index ? 'var(--dsw-alias-interactive-bg-primary-10, rgba(24, 144, 255, 0.12))' : 'transparent',
-                        color: 'inherit',
-                        font: 'inherit',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                      },
+                      className: index === completion.index ? 'tp-sql-completion-item tp-sql-completion-item-active' : 'tp-sql-completion-item',
                     },
                     h(
                       'span',
-                      { style: { fontFamily: 'var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)', fontSize: 12.5, whiteSpace: 'pre' } },
+                      { className: 'tp-mono', style: { whiteSpace: 'pre', color: 'var(--tp-text-primary)' } },
                       item.label,
                     ),
-                    h('span', { style: { flexShrink: 0, fontSize: 11, opacity: 0.62 } }, item.kind === 'table' ? '表' : '关键字'),
+                    h('span', { className: 'tp-text-xs tp-text-muted', style: { flexShrink: 0 } }, item.kind === 'table' ? '表' : '关键字'),
                   ),
                 ),
                 h(
                   'div',
-                  { role: 'presentation', style: { marginTop: 2, padding: '6px 8px 2px', borderTop: '1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.08))', fontSize: 11, opacity: 0.55 } },
+                  { role: 'presentation', className: 'tp-sql-completion-foot' },
                   '↑↓ 选择 · Enter/Tab 采用 · Esc 关闭',
                 ),
               )

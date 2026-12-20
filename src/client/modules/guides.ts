@@ -47,31 +47,20 @@ export function createGuidesSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { style: { padding: '18px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 14 } },
+          { className: 'tp-guide-grid' },
           props.sections.map((section, idx) =>
             h(
               'div',
-              {
-                key: section.heading,
-                style: {
-                  border: '.5px solid var(--dsw-alias-border-l2,#e5e7eb)',
-                  borderRadius: 14,
-                  background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
-                  padding: '16px 18px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                },
-              },
+              { key: section.heading, className: 'tp-guide-card' },
               h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                { className: 'tp-guide-card-head' },
                 h('span', { className: 'tp-qs-step-badge' }, String(idx + 1)),
-                h('h4', { style: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--dsw-alias-label-primary,#161616)' } }, section.heading),
+                h('h4', { className: 'tp-guide-card-title' }, section.heading),
               ),
               h(
                 'ul',
-                { style: { margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary,#555)' } },
+                { className: 'tp-guide-card-list' },
                 section.items.map((item, index) => h('li', { key: index }, item)),
               ),
             ),

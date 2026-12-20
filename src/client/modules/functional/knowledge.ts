@@ -334,7 +334,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 2,
-                        background: active ? 'var(--dsw-alias-interactive-bg-hover, rgba(6,6,6,0.08))' : 'transparent',
+                        background: active ? 'var(--tp-fill-hover)' : 'transparent',
                       },
                     },
                     h('span', { style: { fontSize: 13, fontWeight: active ? 600 : 400 } }, mod.name),

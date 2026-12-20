@@ -139,7 +139,7 @@ export function createSettingsSection(kit: ClientKit) {
       h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-        h('strong', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary,#161616)' } }, '运行产物根目录'),
+        h('strong', { className: 'tp-settings-card-title' }, '运行产物根目录'),
         h(
           'span',
           { className: 'tp-hint', style: { margin: 0 } },
@@ -147,7 +147,7 @@ export function createSettingsSection(kit: ClientKit) {
         ),
       ),
       h('input', {
-        className: 'tp-input',
+        className: error ? 'tp-input tp-input-err' : 'tp-input',
         placeholder: '留空＝工作区 artifacts/；也可填工作区内路径，如 out/artifacts',
         value: draft,
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -155,7 +155,6 @@ export function createSettingsSection(kit: ClientKit) {
           setError('')
           setFlash('')
         },
-        style: error ? { borderColor: 'var(--dsw-alias-state-error-primary,#d93025)' } : undefined,
       }),
       error ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, error) : null,
       h(
@@ -307,23 +306,11 @@ export function createSettingsSection(kit: ClientKit) {
       setHideConfirm(null)
       props.onToggleModule(state.moduleId)
     }
-    const hideOptionStyle = (on: boolean): React.CSSProperties => ({
-      display: 'flex',
-      alignItems: 'flex-start',
-      gap: 10,
-      textAlign: 'left',
-      padding: '10px 12px',
-      borderRadius: 10,
-      border: `1px solid ${on ? 'var(--dsw-alias-brand-primary,#2f7cf6)' : 'var(--dsw-alias-border-l2,#e5e5e5)'}`,
-      background: on ? 'rgba(47,124,246,0.06)' : 'transparent',
-      color: 'inherit',
-      cursor: hideConfirm?.busy ? 'default' : 'pointer',
-    })
     const hideOptionDot = (on: boolean): JSX.Element =>
       h(
         'span',
-        { style: { flex: '0 0 auto', width: 14, height: 14, marginTop: 2, borderRadius: '50%', border: `1.5px solid ${on ? 'var(--dsw-alias-brand-primary,#2f7cf6)' : 'var(--dsw-alias-label-tertiary,#b0b0b0)'}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } },
-        on ? h('span', { style: { width: 7, height: 7, borderRadius: '50%', background: 'var(--dsw-alias-brand-primary,#2f7cf6)' } }) : null,
+        { className: 'tp-option-dot', 'aria-hidden': 'true' },
+        on ? h('span', { className: 'tp-option-dot-inner' }) : null,
       )
     const toggleExpand = (moduleId: string): void => {
       setExpanded((prev) => ({ ...prev, [moduleId]: !prev[moduleId] }))
@@ -349,7 +336,7 @@ export function createSettingsSection(kit: ClientKit) {
         h(
           'div',
           { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          h('span', { style: { fontSize: 15, fontWeight: 600, color: 'var(--dsw-alias-label-primary,#161616)' } }, 'TestPilot'),
+          h('span', { className: 'tp-settings-brand' }, 'TestPilot'),
           versionText ? h('span', { className: 'tp-badge tp-badge-deprecated' }, versionText) : null,
           h('span', { className: 'tp-exp-badge' }, '实验性'),
         ),
@@ -398,7 +385,7 @@ export function createSettingsSection(kit: ClientKit) {
                         height: 14,
                         viewBox: '0 0 16 16',
                         fill: 'none',
-                        style: { flex: '0 0 auto', color: 'var(--dsw-alias-label-secondary,#70696b)', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform .14s ease' },
+                        style: { flex: '0 0 auto', color: 'var(--tp-text-secondary)', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform .14s ease' },
                         'aria-hidden': 'true',
                       },
                       h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
@@ -467,7 +454,7 @@ export function createSettingsSection(kit: ClientKit) {
           h(
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-            h('strong', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary,#161616)' } }, '表格列显示偏好'),
+            h('strong', { className: 'tp-settings-card-title' }, '表格列显示偏好'),
             h('span', { className: 'tp-hint', style: { margin: 0 } }, '列表「显示全部列」的选择按页面与表格分别记住；恢复后，下次进入列表回到默认列显示。'),
           ),
           h(
@@ -494,7 +481,7 @@ export function createSettingsSection(kit: ClientKit) {
           h(
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-            h('strong', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary,#161616)' } }, '数据维护'),
+            h('strong', { className: 'tp-settings-card-title' }, '数据维护'),
             h('span', { className: 'tp-hint', style: { margin: 0 } }, '巡检只清理已删除资产留下的悬空引用（依赖映射、套件引用与执行计划），不校验业务数据正确性。'),
           ),
           h(
@@ -571,7 +558,7 @@ export function createSettingsSection(kit: ClientKit) {
                       hideConfirm.plans.map((plan) =>
                         h(
                           'div',
-                          { key: plan.key, 'data-tp-hide-plan': plan.planId, style: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px', border: '1px solid var(--dsw-alias-border-l2,#e5e5e5)', borderRadius: 8 } },
+                          { key: plan.key, 'data-tp-hide-plan': plan.planId, style: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px', border: '1px solid var(--tp-border-2)', borderRadius: 8 } },
                           h(
                             'div',
                             { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
@@ -595,36 +582,36 @@ export function createSettingsSection(kit: ClientKit) {
                         'button',
                         {
                           type: 'button',
+                          className: hideConfirm.pauseSelected ? 'tp-option-card tp-option-card-active' : 'tp-option-card',
                           'data-tp-hide-option': 'pause',
                           'aria-pressed': hideConfirm.pauseSelected,
                           disabled: hideConfirm.busy,
                           onClick: () => setHideConfirm({ ...hideConfirm, pauseSelected: true, error: '' }),
-                          style: hideOptionStyle(hideConfirm.pauseSelected),
                         },
                         hideOptionDot(hideConfirm.pauseSelected),
                         h(
                           'span',
                           { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
                           h('strong', { style: { fontSize: 13 } }, '暂停这些计划（推荐）'),
-                          h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 12 } }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
+                          h('span', { className: 'tp-hint tp-text-sm', style: { margin: 0 } }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
                         ),
                       ),
                       h(
                         'button',
                         {
                           type: 'button',
+                          className: !hideConfirm.pauseSelected ? 'tp-option-card tp-option-card-active' : 'tp-option-card',
                           'data-tp-hide-option': 'background',
                           'aria-pressed': !hideConfirm.pauseSelected,
                           disabled: hideConfirm.busy,
                           onClick: () => setHideConfirm({ ...hideConfirm, pauseSelected: false, error: '' }),
-                          style: hideOptionStyle(!hideConfirm.pauseSelected),
                         },
                         hideOptionDot(!hideConfirm.pauseSelected),
                         h(
                           'span',
                           { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
                           h('strong', { style: { fontSize: 13 } }, '隐藏后继续在后台运行'),
-                          h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 12 } }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
+                          h('span', { className: 'tp-hint tp-text-sm', style: { margin: 0 } }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
                         ),
                       ),
                     ),

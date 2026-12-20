@@ -680,7 +680,7 @@ export function createWebModule(kit: ClientKit) {
                             ? h(Badge, { status: lastRun.status })
                             : h('span', { className: 'tp-badge tp-badge-deprecated' }, script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行'),
                           lastRun && (lastRun.status === 'failed' || lastRun.status === 'error') && script.createdBy === 'ai'
-                            ? h('span', { className: 'tp-hint', style: { color: 'var(--tp-danger, #c93b2b)' } }, '平台回放失败，需排查后使用')
+                            ? h('span', { className: 'tp-hint tp-text-danger' }, '平台回放失败，需排查后使用')
                             : null,
                           h('span', { className: 'tp-mono' }, script.id),
                         ),

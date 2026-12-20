@@ -465,7 +465,7 @@ export function createPerfDatasetsPlansSection(
                 h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '压测场景'), h('th', null, '执行时间'), h('th', null, '状态'), h('th', null, '最近执行'), h('th', null, '操作'))),
                 h('tbody', null, pagedItems.items.map((plan) => h('tr', { key: plan.id },
                   h('td', { className: 'tp-mono' }, plan.id),
-                  h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint', style: { color: 'var(--dsw-alias-state-error-primary)' } }, plan.lastError) : null)),
+                  h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint', style: { color: 'var(--tp-danger-text)' } }, plan.lastError) : null)),
                   h('td', null, h(EntityRef, { id: plan.scenarioId, name: scenarioName(plan.scenarioId) })),
                   h('td', { className: 'tp-mono' }, plan.cron),
                   h('td', null, plan.enabled ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已启用') : h('span', { className: 'tp-badge tp-badge-draft' }, '已停用')),

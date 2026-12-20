@@ -315,7 +315,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)' } },
+            { style: { display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
             h('strong', { style: { fontSize: 13.5 } }, '连接设置'),
             h(
               'div',
@@ -332,7 +332,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)' } },
+            { style: { display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
             h(
               'div',
               { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
@@ -495,7 +495,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           scope === 'api'
             ? h(
                 'div',
-                { className: 'tp-stack', style: { gap: 10, borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 12 } },
+                { className: 'tp-stack', style: { gap: 10, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 12 } },
                 h('strong', null, '统一鉴权与默认只读数据库连接'),
                 h(
                   'div',
@@ -592,13 +592,12 @@ export function createEnvironmentsSection(kit: ClientKit) {
             : null,
           h(
             'div',
-            { style: { borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 10 } },
+            { className: 'tp-divider-top' },
             h(
               'button',
               {
                 type: 'button',
                 className: 'tp-qs-step-link',
-                style: { color: 'var(--dsw-alias-label-secondary,#555)' },
                 onClick: () => setShowJson((v) => !v),
               },
               `${showJson ? '▾' : '▸'} 查看完整配置 JSON`,
@@ -607,16 +606,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
               ? h(
                   'pre',
                   {
-                    className: 'tp-mono',
-                    style: {
-                      marginTop: 8,
-                      padding: 12,
-                      borderRadius: 10,
-                      background: 'var(--dsw-alias-bg-layer-1,#fafafa)',
-                      border: '.5px solid var(--dsw-alias-border-l2,#e5e7eb)',
-                      overflow: 'auto',
-                      maxHeight: 220,
-                    },
+                    className: 'tp-code',
+                    style: { marginTop: 8 },
                   },
                   JSON.stringify(
                     {
@@ -633,7 +624,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', borderTop: '.5px solid var(--dsw-alias-border-l1,#eceef2)', paddingTop: 12 } },
+            { className: 'tp-row tp-divider-top', style: { justifyContent: 'space-between', alignItems: 'center' } },
             h('span', { className: 'tp-hint' }, dirty ? '有未保存的修改' : '当前配置已同步'),
             h(
               'div',

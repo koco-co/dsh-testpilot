@@ -124,14 +124,14 @@ export function createChartComponents(deps: {
               h(
                 'svg',
                 { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': props.title },
-                h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--dsw-alias-border-l1,#eef0f3)', strokeWidth: 14 }),
+                h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-border-1)', strokeWidth: 14 }),
                 failed > 0
                   ? h('circle', {
                       cx: 66,
                       cy: 66,
                       r: donutRadius,
                       fill: 'none',
-                      stroke: 'var(--dsw-alias-state-error-primary,#ef4444)',
+                      stroke: 'var(--tp-danger-text)',
                       strokeWidth: 14,
                       strokeDasharray: `${donutCircumference * failRatio} ${donutCircumference}`,
                       transform: 'rotate(-90 66 66)',
@@ -143,14 +143,14 @@ export function createChartComponents(deps: {
                       cy: 66,
                       r: donutRadius,
                       fill: 'none',
-                      stroke: 'var(--dsw-alias-state-success-primary,#34a86b)',
+                      stroke: 'var(--tp-success-text)',
                       strokeWidth: 14,
                       strokeDasharray: `${donutCircumference * passRatio} ${donutCircumference}`,
                       transform: 'rotate(-90 66 66)',
                     })
                   : null,
-                h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: 'var(--dsw-alias-label-primary,#1f2328)' }, String(total)),
-                h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: 'var(--dsw-alias-label-secondary,#6b7280)' }, props.unitLabel ?? '已完成回放'),
+                h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(total)),
+                h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: 'var(--tp-text-secondary)' }, props.unitLabel ?? '已完成回放'),
               ),
               h(
                 'div',

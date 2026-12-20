@@ -10,22 +10,6 @@ import { toErrorMessage } from '../../../shared/utils.js'
 /** 手工登记与编辑接口时可选用的 HTTP 方法（与 shared/entities.ts 的 HTTP_METHOD 对齐）。 */
 export const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
 
-/** 「更多」动作菜单项的内联样式：宿主未提供菜单组件，按需在此维护。 */
-export const MENU_ITEM_STYLE: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  width: '100%',
-  padding: '7px 10px',
-  border: 0,
-  borderRadius: 8,
-  background: 'transparent',
-  color: 'var(--dsw-alias-label-primary,#161616)',
-  font: 'inherit',
-  fontSize: 12.5,
-  textAlign: 'left',
-  cursor: 'pointer',
-}
-
 type BodyFieldParam = { name: string; in: string; type?: string; required?: boolean }
 
 /** 顶层请求体字段（嵌套字段以 . 或 [] 标记，暂不做逐层校验）。 */
@@ -453,12 +437,12 @@ export function createInterfacesFormSection(kit: ClientKit) {
         h(ErrorBanner, { error: aiError }),
         h(
           'div',
-          { style: { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary,#70696b)', paddingBottom: 8, borderBottom: '.5px solid var(--dsw-alias-border-l1,#e9e9e9)' } },
+          { style: { fontSize: 12.5, color: 'var(--tp-text-secondary)', paddingBottom: 8, borderBottom: '.5px solid var(--tp-border-1)' } },
           analyzeScope ? '接口分析 → 自动整理测试范围 → 用例生成 → 预执行验证' : '用例生成 → 预执行验证（已跳过接口分析与范围整理）',
         ),
         h(
           'div',
-          { className: 'tp-hint', style: { paddingBottom: 8, borderBottom: '.5px solid var(--dsw-alias-border-l1,#e9e9e9)' } },
+          { className: 'tp-hint', style: { paddingBottom: 8, borderBottom: '.5px solid var(--tp-border-1)' } },
           teamSpec
             ? `团队用例规范：${String(teamSpec.id)}（v${String(teamSpec.version)}）${teamSpec.title ? ` · ${String(teamSpec.title)}` : ''}；本次生成按「团队规范优先、内置兜底」的字段级规则执行，结果将记录规范编号与版本。`
             : '团队用例规范：当前工作区未配置已确认的规范，本次生成按内置规范执行（结果规范来源记为内置规范）。',
@@ -469,7 +453,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-            h('strong', { style: { fontSize: 13.5, color: 'var(--dsw-alias-label-primary,#161616)' } }, 'AI 自动分析测试范围'),
+            h('strong', { style: { fontSize: 13.5, color: 'var(--tp-text-primary)' } }, 'AI 自动分析测试范围'),
             h(
               'button',
               {
