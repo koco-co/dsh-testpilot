@@ -1158,7 +1158,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                     maxHeight: 220,
                     overflow: 'auto',
                     margin: 0,
-                    fontSize: 12,
+                    fontSize: 'var(--tp-fs-sm)',
                   },
                 }, generatedSource),
               ),

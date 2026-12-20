@@ -126,7 +126,7 @@ export function createOverviewSection(kit: ClientKit) {
               strokeWidth: 1,
               strokeDasharray: tick === 0 ? undefined : '3 4',
             }),
-            h('text', { x: padL - 8, y: yAt(tick) + 3.5, textAnchor: 'end', fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, String(Math.round(tick))),
+            h('text', { x: padL - 8, y: yAt(tick) + 3.5, textAnchor: 'end', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, String(Math.round(tick))),
           ),
         ),
         h('line', {
@@ -147,10 +147,10 @@ export function createOverviewSection(kit: ClientKit) {
             h('title', null, `${day.date}：通过 ${day.passed} 次，失败 ${day.failed} 次`),
             h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 2.8, fill: 'var(--tp-success-text)' }),
             h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 2.8, fill: 'var(--tp-danger-text)' }),
-            h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, day.date.slice(5)),
+            h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, day.date.slice(5)),
           ),
         ),
-        h('text', { x: padL, y: padT - 2, fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, peakText),
+        h('text', { x: padL, y: padT - 2, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, peakText),
       ),
     )
   }
@@ -340,7 +340,7 @@ export function createOverviewSection(kit: ClientKit) {
                 { className: 'tp-hint', style: { margin: 0 } },
                 '以下模块已从左侧隐藏，但其中仍有启用中的定时 / 压测计划会在后台触发。请恢复模块查看与管理，或到计划页暂停这些计划；校验失败被自动暂停的计划与最近失败也会保留在这里。',
               ),
-              restoreHiddenError ? h('div', { className: 'tp-error', 'data-tp-restore-error': 'true', style: { fontSize: 12 } }, `恢复模块失败：${restoreHiddenError}`) : null,
+              restoreHiddenError ? h('div', { className: 'tp-error', 'data-tp-restore-error': 'true', style: { fontSize: 'var(--tp-fs-sm)' } }, `恢复模块失败：${restoreHiddenError}`) : null,
               hiddenPlanAlerts.items.map((item) =>
                 h(
                   'div',
@@ -355,7 +355,7 @@ export function createOverviewSection(kit: ClientKit) {
                     'div',
                     { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
                     h('span', { className: 'tp-badge tp-badge-deprecated' }, item.moduleName),
-                    h('strong', { style: { fontSize: 13.5 } }, item.planName),
+                    h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, item.planName),
                     h('span', { className: 'tp-mono tp-hint' }, item.planId),
                     item.missed ? h('span', { className: 'tp-badge tp-badge-failed' }, item.missedCountCapped ? `已错过 ${item.missedCount}+ 次` : `已错过 ${item.missedCount} 次`) : null,
                     item.failed ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近运行失败') : null,
@@ -365,7 +365,7 @@ export function createOverviewSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { style: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
+                    { style: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 'var(--tp-fs-sm)' } },
                     h('span', { className: 'tp-hint' }, `cron ${item.cron}`),
                     item.running
                       ? h('span', { className: 'tp-hint' }, item.nextRunAt ? `下次触发 ${nowText(item.nextRunAt)}` : '下次触发时间未知')
@@ -374,15 +374,15 @@ export function createOverviewSection(kit: ClientKit) {
                     item.suiteName ? h('span', { className: 'tp-hint' }, `套件 ${item.suiteName}`) : null,
                     item.scenarioName ? h('span', { className: 'tp-hint' }, `场景 ${item.scenarioName}`) : null,
                   ),
-                  item.lastError ? h('div', { className: 'tp-error', style: { fontSize: 12, margin: 0, wordBreak: 'break-word' } }, `最近错误：${item.lastError}`) : null,
+                  item.lastError ? h('div', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)', margin: 0, wordBreak: 'break-word' } }, `最近错误：${item.lastError}`) : null,
                   item.missed
                     ? h(
                         'div',
-                        { className: 'tp-hint', style: { margin: 0, fontSize: 12 } },
+                        { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } },
                         `按 cron 推算，自 ${item.missedSince ? nowText(item.missedSince) : '上次运行/启停'} 起有 ${item.missedCount}${item.missedCountCapped ? '+' : ''} 次到达触发时间但未见运行记录（可能被暂停、错过或宿主未启动）。`,
                       )
                     : null,
-                  item.scheduleError ? h('div', { className: 'tp-hint', style: { margin: 0, fontSize: 12 } }, `调度检查：${item.scheduleError}`) : null,
+                  item.scheduleError ? h('div', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, `调度检查：${item.scheduleError}`) : null,
                   h(
                     'div',
                     { style: { display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' } },

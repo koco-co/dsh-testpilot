@@ -246,8 +246,8 @@ export function createOverviewSection(kit: ClientKit) {
                           transform: 'rotate(-90 66 66)',
                         })
                       : null,
-                    h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(settled.length)),
-                    h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: 'var(--tp-text-secondary)' }, '已完成回放'),
+                    h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(settled.length)),
+                    h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' }, '已完成回放'),
                   ),
                   h(
                     'div',
@@ -465,8 +465,8 @@ export function createOverviewSection(kit: ClientKit) {
                         strokeDasharray: `${(rate * donutCircumference).toFixed(2)} ${(donutCircumference * (1 - rate)).toFixed(2)}`,
                         transform: 'rotate(-90 60 60)',
                       }),
-                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 20, fontWeight: 600, style: { fill: 'var(--tp-text-primary)' } }, `${(rate * 100).toFixed(1)}%`),
-                      h('text', { x: 60, y: 76, textAnchor: 'middle', fontSize: 11, style: { fill: 'var(--tp-text-secondary)' } }, `${covered.length} / ${total}`),
+                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, style: { fill: 'var(--tp-text-primary)' } }, `${(rate * 100).toFixed(1)}%`),
+                      h('text', { x: 60, y: 76, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', style: { fill: 'var(--tp-text-secondary)' } }, `${covered.length} / ${total}`),
                     ),
                     h(
                       'div',

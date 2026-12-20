@@ -149,8 +149,8 @@ export function createChartComponents(deps: {
                       transform: 'rotate(-90 66 66)',
                     })
                   : null,
-                h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 22, fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(total)),
-                h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 11, fill: 'var(--tp-text-secondary)' }, props.unitLabel ?? '已完成回放'),
+                h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(total)),
+                h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' }, props.unitLabel ?? '已完成回放'),
               ),
               h(
                 'div',

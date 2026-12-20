@@ -1108,7 +1108,7 @@ export function createScenarioDrawers(kit: ClientKit) {
                               'div',
                               { className: 'tp-row', style: { alignItems: 'center', gap: 8 } },
                               h(MethodPill, { method: 'FIX' }),
-                              h('strong', { style: { fontSize: 13 } }, `${activeFixture.id} ${activeFixture.name}`),
+                              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `${activeFixture.id} ${activeFixture.name}`),
                               h('span', { className: 'tp-hint' }, `前置夹具（${Array.isArray(activeFixture.steps) ? activeFixture.steps.length : 0} 步）`),
                             ),
                             h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditorTab('config') }, '切换夹具'),

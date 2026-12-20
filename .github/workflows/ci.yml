@@ -29,6 +29,9 @@ jobs:
       - name: Check skills / tools / pages consistency
         run: pnpm check:skills
 
+      - name: Check design tokens and duplicate selectors
+        run: pnpm audit:tokens
+
       # 构建内置版本锚点校验：文档中的「当前版本」必须与 package.json 一致。
       - run: pnpm build
 

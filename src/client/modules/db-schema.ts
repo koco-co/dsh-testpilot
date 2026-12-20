@@ -237,7 +237,7 @@ export function createDbSchemaPage(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                h('strong', { style: { fontSize: 13.5 } }, '数据表'),
+                h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '数据表'),
                 h('span', { className: 'tp-hint' }, `${allTableRows.length} 张`),
               ),
               h('input', {
@@ -247,7 +247,7 @@ export function createDbSchemaPage(kit: ClientKit) {
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableSearch(event.target.value),
                 style: { width: '100%' },
               }),
-              h('div', { className: 'tp-hint', style: { fontSize: 12, fontWeight: 500, padding: '2px 4px' } }, `▾ ${schemaGroupName}`),
+              h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)', fontWeight: 500, padding: '2px 4px' } }, `▾ ${schemaGroupName}`),
               tables.loading
                 ? h('div', { className: 'tp-hint', style: { padding: 8 } }, '正在读取表结构…')
                 : tableRows.length === 0

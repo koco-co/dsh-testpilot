@@ -156,7 +156,7 @@ export function createSettingsSection(kit: ClientKit) {
           setFlash('')
         },
       }),
-      error ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, error) : null,
+      error ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, error) : null,
       h(
         'div',
         { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
@@ -175,7 +175,7 @@ export function createSettingsSection(kit: ClientKit) {
           : null,
       ),
       h('span', { className: 'tp-hint', style: { margin: 0 } }, sourceText),
-      flash ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, flash) : null,
+      flash ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, flash) : null,
     )
   }
 
@@ -340,7 +340,7 @@ export function createSettingsSection(kit: ClientKit) {
           versionText ? h('span', { className: 'tp-badge tp-badge-deprecated' }, versionText) : null,
           h('span', { className: 'tp-exp-badge' }, '实验性'),
         ),
-        props.flash ? h('span', { className: 'tp-success', style: { padding: '2px 8px', fontSize: 12 } }, props.flash) : null,
+        props.flash ? h('span', { className: 'tp-success', style: { padding: '2px 8px', fontSize: 'var(--tp-fs-sm)' } }, props.flash) : null,
       ),
       h(WorkspaceRegistrySection),
       h('input', {
@@ -469,7 +469,7 @@ export function createSettingsSection(kit: ClientKit) {
             '恢复表格列默认显示',
           ),
         ),
-        prefMsg ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, prefMsg) : null,
+        prefMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, prefMsg) : null,
       ),
       h(RunsArtifactsCard),
       h(
@@ -500,12 +500,12 @@ export function createSettingsSection(kit: ClientKit) {
                 `最近巡检：${formatDate(consistency.data.last.at, { withTime: true })}（${consistency.data.last.trigger === 'manual' ? '手动触发' : consistency.data.last.trigger === 'scheduled' ? '定时巡检' : '宿主启动'}）｜检查 ${consistency.data.last.checkedSuites} 个套件、${consistency.data.last.checkedPlans} 个计划｜清理映射 ${consistency.data.last.cleanedMappings} 项、修剪引用 ${consistency.data.last.prunedSuiteRefs} 条、停用计划 ${consistency.data.last.disabledPlans} 个`,
               ),
               consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans > 0
-                ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`)
+                ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`)
                 : h('span', { className: 'tp-hint', style: { margin: 0 } }, '未发现失效引用'),
             )
           : h('span', { className: 'tp-hint', style: { margin: 0 } }, consistency.error ? `巡检状态读取失败：${consistency.error}` : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。'),
-        auditMsg ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, auditMsg) : null,
-        auditError ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, `巡检失败：${auditError}`) : null,
+        auditMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, auditMsg) : null,
+        auditError ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, `巡检失败：${auditError}`) : null,
       ),
       h(SecuritySettingsCard, null),
       hideConfirm
@@ -548,7 +548,7 @@ export function createSettingsSection(kit: ClientKit) {
             hideConfirm.loading
               ? h('div', { className: 'tp-hint', 'data-tp-hide-loading': 'true', style: { margin: 0 } }, '正在读取当前工作区启用中的计划，请稍候…')
               : hideConfirm.plans.length === 0
-                ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 13 } }, hideConfirm.error || '读取关联计划失败，模块保持显示。')
+                ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 'var(--tp-fs-base)' } }, hideConfirm.error || '读取关联计划失败，模块保持显示。')
                 : h(
                     'div',
                     { 'data-tp-hide-modal': 'true', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
@@ -562,16 +562,16 @@ export function createSettingsSection(kit: ClientKit) {
                           h(
                             'div',
                             { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-                            h('strong', { style: { fontSize: 13 } }, plan.planName),
+                            h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, plan.planName),
                             h('span', { className: 'tp-badge tp-badge-deprecated' }, plan.planType === 'perfplan' ? '压测计划' : '定时计划'),
                             plan.lastError ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近失败') : null,
                           ),
                           h(
                             'span',
-                            { className: 'tp-hint', style: { margin: 0, fontSize: 12 } },
+                            { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } },
                             `${plan.planId} · cron ${plan.cron}${plan.lastRunAt ? ` · 最近运行 ${formatDate(plan.lastRunAt, { withTime: true })}` : ' · 尚未运行'}`,
                           ),
-                          plan.lastError ? h('span', { className: 'tp-error', style: { fontSize: 12, margin: 0 } }, `最近错误：${plan.lastError}`) : null,
+                          plan.lastError ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)', margin: 0 } }, `最近错误：${plan.lastError}`) : null,
                         ),
                       ),
                     ),
@@ -592,7 +592,7 @@ export function createSettingsSection(kit: ClientKit) {
                         h(
                           'span',
                           { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
-                          h('strong', { style: { fontSize: 13 } }, '暂停这些计划（推荐）'),
+                          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '暂停这些计划（推荐）'),
                           h('span', { className: 'tp-hint tp-text-sm', style: { margin: 0 } }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
                         ),
                       ),
@@ -610,12 +610,12 @@ export function createSettingsSection(kit: ClientKit) {
                         h(
                           'span',
                           { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
-                          h('strong', { style: { fontSize: 13 } }, '隐藏后继续在后台运行'),
+                          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '隐藏后继续在后台运行'),
                           h('span', { className: 'tp-hint tp-text-sm', style: { margin: 0 } }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
                         ),
                       ),
                     ),
-                    hideConfirm.error ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 12 } }, hideConfirm.error) : null,
+                    hideConfirm.error ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 'var(--tp-fs-sm)' } }, hideConfirm.error) : null,
                   ),
           )
         : null,
@@ -742,12 +742,12 @@ export function createSettingsSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack', style: { gap: 12 } },
-      secMsg ? h('span', { className: 'tp-success', style: { fontSize: 12 } }, secMsg) : null,
-      secErr ? h('span', { className: 'tp-error', style: { fontSize: 12 } }, secErr) : null,
+      secMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, secMsg) : null,
+      secErr ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, secErr) : null,
       h(
         'div',
         { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
-        h('div', { style: { fontWeight: 600, fontSize: 13 } }, '全局配置（L3 仅限界面人工维护，AI 与命令行永不可写）'),
+        h('div', { style: { fontWeight: 600, fontSize: 'var(--tp-fs-base)' } }, '全局配置（L3 仅限界面人工维护，AI 与命令行永不可写）'),
         limits
           ? h(
               'div',
@@ -755,7 +755,7 @@ export function createSettingsSection(kit: ClientKit) {
               h(
                 'div',
                 { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-                h('span', { style: { fontSize: 12 } }, 'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）'),
+                h('span', { style: { fontSize: 'var(--tp-fs-sm)' } }, 'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）'),
                 h(
                   'button',
                   {
@@ -791,12 +791,12 @@ export function createSettingsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 } },
-        h('div', { style: { fontWeight: 600, fontSize: 13 } }, '当前工作区配置（L3 仅限界面人工维护，随工作区严格隔离）'),
+        h('div', { style: { fontWeight: 600, fontSize: 'var(--tp-fs-base)' } }, '当前工作区配置（L3 仅限界面人工维护，随工作区严格隔离）'),
         wsSec
           ? h(
               'div',
               { className: 'tp-stack', style: { gap: 10 } },
-              h('div', { style: { fontWeight: 500, fontSize: 12 } }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
+              h('div', { style: { fontWeight: 500, fontSize: 'var(--tp-fs-sm)' } }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
               h(
                 'div',
                 { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
@@ -824,7 +824,7 @@ export function createSettingsSection(kit: ClientKit) {
                 wlKind === 'cidr'
                   ? h(
                       'label',
-                      { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 } },
+                      { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--tp-fs-sm)' } },
                       h('input', {
                         type: 'checkbox',
                         checked: wlSlash16,
@@ -842,14 +842,14 @@ export function createSettingsSection(kit: ClientKit) {
                     wsSec.allowlist.map((entry) =>
                       h(
                         'div',
-                        { key: entry.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 } },
+                        { key: entry.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--tp-fs-sm)' } },
                         h('span', null, `[${ALLOWLIST_KIND_LABEL[entry.kind] ?? entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`),
                         h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeAllowlist(entry.id) }, '移除'),
                       ),
                     ),
                   )
                 : h('span', { className: 'tp-hint', style: { margin: 0 } }, '当前工作区未登记额外白名单，仅放行本机回环地址。'),
-              h('div', { style: { fontWeight: 500, fontSize: 12, marginTop: 4 } }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
+              h('div', { style: { fontWeight: 500, fontSize: 'var(--tp-fs-sm)', marginTop: 4 } }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
               ...(
                 [
                   ['docsAndText', '需求文档与文本资产（默认开启）'],
@@ -861,7 +861,7 @@ export function createSettingsSection(kit: ClientKit) {
                 h(
                   'div',
                   { key, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-                  h('span', { style: { fontSize: 12 } }, label),
+                  h('span', { style: { fontSize: 'var(--tp-fs-sm)' } }, label),
                   h(
                     'button',
                     {
@@ -875,7 +875,7 @@ export function createSettingsSection(kit: ClientKit) {
                   ),
                 ),
               ),
-              h('div', { style: { fontWeight: 500, fontSize: 12, marginTop: 4 } }, '3. 自定义脱敏字段规则'),
+              h('div', { style: { fontWeight: 500, fontSize: 'var(--tp-fs-sm)', marginTop: 4 } }, '3. 自定义脱敏字段规则'),
               h(
                 'div',
                 { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
@@ -898,7 +898,7 @@ export function createSettingsSection(kit: ClientKit) {
               wsSec.customRedactRules.map((rule) =>
                 h(
                   'div',
-                  { key: rule.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 } },
+                  { key: rule.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--tp-fs-sm)' } },
                   h('span', null, `${rule.fieldName}${rule.pattern ? ` / ${rule.pattern}` : ''}`),
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeRedactRule(rule.id) }, '移除'),
                 ),

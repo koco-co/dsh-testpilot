@@ -895,7 +895,7 @@ window.__ModuleLoader__.load({
             ),
           ),
         },
-        h('p', { style: { margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.65, color: 'var(--tp-text-secondary)' } }, req.message),
+        h('p', { style: { margin: '4px 0 0', fontSize: 'var(--tp-fs-base)', lineHeight: 1.65, color: 'var(--tp-text-secondary)' } }, req.message),
       )
     }
 

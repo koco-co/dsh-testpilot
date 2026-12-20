@@ -1283,7 +1283,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
             }, '新建虚拟设备'),
             h('label', {
               className: 'tp-row',
-              style: { gap: 6, fontSize: 12, cursor: 'pointer', userSelect: 'none' },
+              style: { gap: 6, fontSize: 'var(--tp-fs-sm)', cursor: 'pointer', userSelect: 'none' },
               title: '开启后使用 -no-window 启动模拟器，不在桌面弹出独立窗口，直接在「设备管理」与「设备工作台」内嵌显示',
             },
               h('input', {

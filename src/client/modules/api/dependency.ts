@@ -330,7 +330,7 @@ export function createDependencySection(kit: ClientKit) {
           layout.modules.map((module) =>
             h(
               'text',
-              { key: `module-${module.name}`, x: module.x, y: module.y, fontSize: 12.5, fontWeight: 600, fill: 'var(--tp-text-tertiary)' },
+              { key: `module-${module.name}`, x: module.x, y: module.y, fontSize: 'var(--tp-fs-sm)', fontWeight: 600, fill: 'var(--tp-text-tertiary)' },
               `${clipText(module.name, 16)}（${module.count}）`,
             ),
           ),
@@ -399,16 +399,16 @@ export function createDependencySection(kit: ClientKit) {
               h('rect', { x: 10, y: 9, width: 56, height: 17, rx: 4, fill: color.fill }),
               h(
                 'text',
-                { x: 38, y: 21.5, textAnchor: 'middle', fontSize: 10, fontWeight: 700, fill: color.text },
+                { x: 38, y: 21.5, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fontWeight: 700, fill: color.text },
                 node.method,
               ),
               h(
                 'text',
-                { x: 74, y: 21, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11.5, fill: 'var(--tp-text-primary)' },
+                { x: 74, y: 21, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-primary)' },
                 clipText(node.path, 18),
               ),
-              h('text', { x: 10, y: 41, fontSize: 12, fill: 'var(--tp-text-secondary)' }, clipText(node.name || node.id, 16)),
-              h('text', { x: 10, y: 57, fontSize: 10.5, fill: 'var(--tp-text-tertiary)' }, `${node.inCount} 个输入 · ${node.outCount} 个输出`),
+              h('text', { x: 10, y: 41, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' }, clipText(node.name || node.id, 16)),
+              h('text', { x: 10, y: 57, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, `${node.inCount} 个输入 · ${node.outCount} 个输出`),
             )
           }),
         ),

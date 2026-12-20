@@ -685,8 +685,8 @@ export function createInterfacesWorkbenchSection(
                 'div',
                 { className: 'tp-row', style: { alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
                 h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method),
-                h('span', { className: 'tp-mono', style: { fontSize: 14, fontWeight: 600, wordBreak: 'break-all' } }, item.path),
-                h('span', { style: { fontSize: 14, fontWeight: 600 } }, item.name),
+                h('span', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-md)', fontWeight: 600, wordBreak: 'break-all' } }, item.path),
+                h('span', { style: { fontSize: 'var(--tp-fs-md)', fontWeight: 600 } }, item.name),
               ),
               h(
                 'div',
@@ -1176,7 +1176,7 @@ export function createInterfacesWorkbenchSection(
                               'div',
                               { className: 'tp-resp-picks-head' },
                               h('span', null, `响应字段速采（${leaves.length}）`),
-                              h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 11 } }, '一键写入接口断言或变量提取'),
+                              h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '一键写入接口断言或变量提取'),
                             ),
                             h(
                               'div',

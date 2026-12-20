@@ -129,6 +129,7 @@ pnpm test
 | `pnpm build` | 构建 Host、Web Client 与 Runner 产物至 `dist/`，并校验文档版本锚点 |
 | `pnpm check` | 构建并对产物执行 `node --check` 语法检查 |
 | `pnpm check:skills` | 校验 `skills/` 8 个技能、提示词与 CLI 命令/资源别名及页面入口的一致性（拦截已下线工具名） |
+| `pnpm audit:tokens` | 静态校验设计 Token 指纹：同上下文重复选择器、组件区硬编码色值与字号/圆角/阴影阈值 |
 | `pnpm test` | 运行 Host 与 Client 冒烟测试（需先启动 `pnpm target`） |
 | `pnpm test:host` / `pnpm test:smoke` | 分别运行 Host 冒烟测试 / Client SSR 渲染冒烟测试 |
 | `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |

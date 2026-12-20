@@ -304,7 +304,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 : h(
                     'div',
                     { className: 'tp-row', style: { alignItems: 'center', gap: 10 } },
-                    h('h2', { style: { margin: 0, fontSize: 18, fontWeight: 600 } }, draftName),
+                    h('h2', { style: { margin: 0, fontSize: 'var(--tp-fs-lg)', fontWeight: 600 } }, draftName),
                     h(Button, { size: 'sm', onClick: () => setEditingName(true) }, '编辑名称'),
                   ),
               detailErrors.name ? h('div', { className: 'tp-field-err' }, detailErrors.name) : null,
@@ -321,7 +321,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           h(
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
-            h('strong', { style: { fontSize: 13.5 } }, '连接设置'),
+            h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '连接设置'),
             h(
               'div',
               { className: 'tp-field' },
@@ -341,7 +341,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
-              h('strong', { style: { fontSize: 13.5 } }, `环境变量 ${draftVars.length}`),
+              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `环境变量 ${draftVars.length}`),
               h(
                 'div',
                 { className: 'tp-row', style: { alignItems: 'center' } },
@@ -688,7 +688,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono', style: { fontSize: 11 } }, item.id)),
+                      h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, item.id)),
                       h('td', { className: 'tp-mono' }, item.baseUrl),
                       h(
                         'td',

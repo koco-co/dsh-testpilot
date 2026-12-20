@@ -684,14 +684,14 @@ export function createDbQueryPage(kit: ClientKit) {
                   value: tableFilter,
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableFilter(event.target.value),
                   placeholder: '筛选表名…',
-                  style: { height: 30, fontSize: 12 },
+                  style: { height: 30, fontSize: 'var(--tp-fs-sm)' },
                 }),
                 sidebarLoading
                   ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, '正在读取表结构…')
                   : sidebarError
                     ? h(
                         'div',
-                        { className: 'tp-error', role: 'alert', style: { padding: '6px 8px', fontSize: 12, wordBreak: 'break-word' } },
+                        { className: 'tp-error', role: 'alert', style: { padding: '6px 8px', fontSize: 'var(--tp-fs-sm)', wordBreak: 'break-word' } },
                         h('div', null, `数据表读取失败：${sidebarError}`),
                         h(
                           'button',
@@ -734,7 +734,7 @@ export function createDbQueryPage(kit: ClientKit) {
                                 {
                                   type: 'button',
                                   className: 'tp-btn tp-btn-sm',
-                                  style: { padding: '2px 6px', fontSize: 11, flexShrink: 0 },
+                                  style: { padding: '2px 6px', fontSize: 'var(--tp-fs-sm)', flexShrink: 0 },
                                   title: `填入 SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`,
                                   onClick: () => {
                                     setSql(`SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`)
@@ -749,9 +749,9 @@ export function createDbQueryPage(kit: ClientKit) {
                                   'div',
                                   { className: 'tp-sql-tree-cols' },
                                   !cols
-                                    ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 11 } }, '加载列…')
+                                    ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '加载列…')
                                     : cols.length === 0
-                                      ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 11 } }, '无列信息')
+                                      ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '无列信息')
                                       : cols.map((col) =>
                                           h(
                                             'button',
@@ -763,7 +763,7 @@ export function createDbQueryPage(kit: ClientKit) {
                                               onClick: () => insertAtCursor(sqlIdentifierText(col.name, activeConn?.kind)),
                                             },
                                             h('span', { className: 'tp-sql-tree-name' }, col.name),
-                                            col.type ? h('span', { style: { fontSize: 10.5, opacity: 0.6, flexShrink: 0 } }, col.type) : null,
+                                            col.type ? h('span', { style: { fontSize: 'var(--tp-fs-sm)', opacity: 0.6, flexShrink: 0 } }, col.type) : null,
                                           ),
                                         ),
                                 )

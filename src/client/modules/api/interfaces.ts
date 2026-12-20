@@ -798,7 +798,7 @@ export function createInterfacesSection(kit: ClientKit) {
                           h(
                             'div',
                             { style: { minWidth: 0 } },
-                            h('div', { style: { fontSize: 13, fontWeight: 500, color: 'var(--tp-text-primary)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
+                            h('div', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: 500, color: 'var(--tp-text-primary)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
                             h(
                               'div',
                               { className: 'tp-hint' },
@@ -903,7 +903,7 @@ export function createInterfacesSection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-stack', style: { gap: 12 } },
-              h('div', { style: { fontSize: 13.5, fontWeight: 500 } }, `已完成 ${batchProgress.completed} / ${batchProgress.total} 条用例`),
+              h('div', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: 500 } }, `已完成 ${batchProgress.completed} / ${batchProgress.total} 条用例`),
               h(
                 'div',
                 { className: 'tp-progress', style: { height: 8 } },
@@ -999,7 +999,7 @@ export function createInterfacesSection(kit: ClientKit) {
                           },
                           h(
                             'span',
-                            { style: { fontWeight: 500, fontSize: 13.5, color: 'var(--tp-text-primary)' } },
+                            { style: { fontWeight: 500, fontSize: 'var(--tp-fs-base)', color: 'var(--tp-text-primary)' } },
                             `${isOpen ? '▾ ' : '▸ '}${res.title}`,
                           ),
                           h(Badge, { status: res.status }),
@@ -1008,7 +1008,7 @@ export function createInterfacesSection(kit: ClientKit) {
                           ? h(
                               'div',
                               { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
-                              h('div', { className: 'tp-hint', style: { fontSize: 12 } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
+                              h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)' } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
                               res.error ? h('div', { className: 'tp-field-err', style: { marginTop: 0 } }, res.error) : null,
                               res.steps.length > 0
                                 ? h(
@@ -1028,7 +1028,7 @@ export function createInterfacesSection(kit: ClientKit) {
                                             borderRadius: 8,
                                             background: 'var(--tp-bg-base)',
                                             border: '.5px solid var(--tp-border-1)',
-                                            fontSize: 12.5,
+                                            fontSize: 'var(--tp-fs-sm)',
                                           },
                                         },
                                         h(

@@ -337,8 +337,8 @@ export function createKnowledgeSection(kit: ClientKit) {
                         background: active ? 'var(--tp-fill-hover)' : 'transparent',
                       },
                     },
-                    h('span', { style: { fontSize: 13, fontWeight: active ? 600 : 400 } }, mod.name),
-                    h('span', { className: 'tp-hint', style: { fontSize: 11 } }, mod.id + ' · ' + (testpoints.data?.items ?? []).filter((item) => item.moduleId === mod.id).length + ' 个测试点'),
+                    h('span', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: active ? 600 : 400 } }, mod.name),
+                    h('span', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)' } }, mod.id + ' · ' + (testpoints.data?.items ?? []).filter((item) => item.moduleId === mod.id).length + ' 个测试点'),
                   )
                 }),
               ),
@@ -414,7 +414,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                         { className: 'tp-analysis-panel' },
                         h('div', { className: 'tp-analysis-title' }, '代码证据'),
                         h('div', { className: 'tp-analysis-muted' }, '当前版本未接入代码索引，暂以「源码与版本」页的最近提交作为版本线索；接入代码检索后再补充逐条规则的文件/行号证据。'),
-                        latestCommit ? h('div', { className: 'tp-mono', style: { fontSize: 12 } }, latestCommit.hash + ' ' + latestCommit.subject) : null,
+                        latestCommit ? h('div', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, latestCommit.hash + ' ' + latestCommit.subject) : null,
                       ),
                     )
                 : null,

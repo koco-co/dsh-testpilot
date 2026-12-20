@@ -443,7 +443,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
         h(ErrorBanner, { error: aiError }),
         h(
           'div',
-          { style: { fontSize: 12.5, color: 'var(--tp-text-secondary)', paddingBottom: 8, borderBottom: '.5px solid var(--tp-border-1)' } },
+          { style: { fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-secondary)', paddingBottom: 8, borderBottom: '.5px solid var(--tp-border-1)' } },
           analyzeScope ? '接口分析 → 自动整理测试范围 → 用例生成 → 预执行验证' : '用例生成 → 预执行验证（已跳过接口分析与范围整理）',
         ),
         h(
@@ -459,7 +459,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-            h('strong', { style: { fontSize: 13.5, color: 'var(--tp-text-primary)' } }, 'AI 自动分析测试范围'),
+            h('strong', { style: { fontSize: 'var(--tp-fs-base)', color: 'var(--tp-text-primary)' } }, 'AI 自动分析测试范围'),
             h(
               'button',
               {
