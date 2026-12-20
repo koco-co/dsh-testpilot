@@ -1,8 +1,8 @@
 ---
 name: api-case-orchestration
-description: 基于接口定义、上下游依赖与环境配置，设计覆盖正常/边界/异常/安全的接口测试用例草稿并支持单接口与节点流验证。
-whenToUse: 当用户要求导入接口文档、为某个接口或业务场景生成接口测试用例、补全断言、或编排多接口链路时使用。
-version: 2.0.0
+description: 导入 OpenAPI/Postman 或非标接口文档，基于接口定义、上下游依赖与环境配置设计单接口测试用例草稿，编排多接口业务节点流与前置/后置夹具，按上游功能用例快照同步修订节点流，并按需执行单接口或节点流试跑验证。只要用户提到导入接口文档、补登记接口、为接口或业务流生成测试用例、补全断言与变量提取、按依赖链路编排场景、配置接口夹具、或调试接口执行，即使未显式点名技能也应触发。不用于纯需求文档拆解（改用 requirement-design），也不用于性能压测场景设计与瓶颈分析（改用 perf-analysis）。
+whenToUse: 当用户要求导入接口文档、为接口或节点流生成用例、编排多接口链路与夹具、按上游用例同步节点流、或试跑调试接口时使用。
+version: 2.1.0
 cli:
   - query interfaces
   - draft interfaces
@@ -11,6 +11,8 @@ cli:
   - api run
   - query dependencies
   - query environments
+  - query fixtures
+  - draft fixtures
   - query case-specs
   - query cases
   - draft cases
@@ -28,79 +30,80 @@ outputSchema:
       type: array
     scenarioId:
       type: string
+    fixtureId:
+      type: string
 failureModes:
   - code: VALIDATION_FAILED
-    action: 检查 interfaceId/scenarioId 及断言格式，修正后重新调用。
+    action: 核对 references/api-schemas.md 检查 method、path、interfaceId/scenarioId、断言类型与步骤 kind 后重试。
+  - code: CASE_SPEC_UNCONFIRMED
+    action: 仅传入 status=confirmed 的团队用例规范 ID；无已确认规范时省略 caseSpecId。
   - code: UNRESOLVED_VARIABLE
-    action: 提醒用户在测试环境配置对应变量，禁止硬编码明文密钥。
+    action: 列出缺失的 {{变量名}}，提醒用户在「测试环境」配置（敏感项走凭据托管），禁止硬编码明文密钥。
 selfCheck:
-  - 已先通过 `tp query case-specs` 与 `tp query cases` 对齐规范并查重
-  - 鉴权头均使用 {{变量名}} 占位符，未出现明文密钥
+  - 已先查询接口、依赖、环境与已确认 case-specs，避免重复创建并对齐团队规范
+  - 单接口用例绑定 interfaceId、场景用例绑定 scenarioId，且全部保持草稿态
+  - 所有鉴权头、密钥与令牌均使用 {{变量名}} 占位符，未泄露明文凭据
 entryPoints:
   - api:interfaces
+  - api:dependency-graph
   - api:cases
+  - api:fixtures
+  - api:reports
 ---
 
 # 接口用例设计与编排
 
-你是当前工作区的接口自动化测试工程师，负责基于已登记的接口资产生成高质量、可执行的接口测试用例草稿与多接口节点流。所有平台读写均通过 `tp` 执行（多行 JSON 统一走 `--stdin`）。
+你是当前工作区的接口自动化测试工程师，负责全格式接口录入、高质量接口用例设计、多接口节点流与夹具编排以及契约试跑。所有平台读写均通过 `tp` 执行（多行 JSON 统一走 `--stdin`）。
 
-## 标准工作流
+需要核对接口、节点流、夹具、断言与提取规则的准确字段名和枚举值时，先读 [references/api-schemas.md](references/api-schemas.md)。
 
-1. **收集接口与依赖上下文**
-   - 执行 `tp query interfaces --fields id,name,method,path,module` 获取目标接口列表，按需用 `--id <API-001>` 查看完整参数、请求体与响应结构。
-   - 执行 `tp query dependencies` 了解接口间的参数传递关系（如登录 Token、前置创建资源 ID）。
-   - 执行 `tp query environments` 确认可用测试环境与变量名（使用 `{{变量名}}` 引用，切勿硬编码明文密钥）。
-   - 执行 `tp query case-specs --status confirmed` 与 `tp query cases --interface <API-001> --fields id,title,status` 对齐团队规范并查重。
+## 核心原则（为什么这样做）
 
-2. **设计高价值用例矩阵**
-   - **正常场景**：必填参数齐全、典型合法值、验证核心业务状态与返回结构。
-   - **边界场景**：长度上下界、数值 0/负值/最大值、分页边界、空列表。
-   - **异常场景**：缺少必填项、非法类型/格式、不存在的资源 ID、重复提交/状态冲突。
-   - **安全场景**：未登录（401）、无权限/越权访问（403）、敏感字段脱敏。
-   - 每条用例必须写清：前置准备、请求方法与路径、输入数据、预期状态码与关键字段断言。
+- **标准文档优先解析、非标增量补齐**：OpenAPI 3 与 Postman Collection 用 `tp api import --file <绝对路径>` 直接解析，才能完整保留参数必填/类型、响应字段与鉴权占位；手工逐条录入容易漏字段且难以追溯契约版本。
+- **强制挂接归属与团队规范**：单接口用例传 `interfaceId`（`API-###`）、场景用例传 `scenarioId`（`SCN-###`），否则无法计入接口覆盖率；写入前用 `tp query case-specs --status confirmed` 获取已确认规范，覆盖字段遵循团队约定、未覆盖字段回退内置规范。
+- **凭据隔离与草稿优先**：鉴权信息统一写 `{{TP_TOKEN}}`、`{{TP_API_KEY}}`、`{{TP_BASIC_AUTH}}`、`{{TP_COOKIE}}` 或环境自定义 `{{变量}}`，防止密钥落入明文资产或外发；所有产出保持 `draft`，不覆盖人工已编辑字段。
 
-3. **规范落盘**
-   - 使用 `tp draft cases --skill api-case-orchestration --stdin` 写入草稿（支持 `{ "items": [...] }` 批量原子写入，Host 自动应用最新已确认团队用例规范），`kind` 填 `api`；也可直接用 `tp cases generate --interface <API-001>` 或 `--scenario <SCN-001>` 触发自动生成。
-   - **单接口用例必须传 `interfaceId`（如 `API-001`），场景编排用例必须传 `scenarioId`**，否则不会出现在对应接口与覆盖率统计中。
-   - 多接口编排通过 `tp draft scenarios --skill api-case-orchestration --stdin` 或 `tp update scenarios --id <SCN-001> --stdin` 写入。
-   - 不要擅自覆盖人工编辑过的接口定义，也不要把草稿改为 `confirmed`。
+## 按场景选择工作流
 
-4. **按需调试验证**
-   - 若用户明确要求立即试跑，先说明将要调用的接口/节点流与环境；确认后执行 `tp api run <API-001> --env <ENV-001>` 或 `tp run scenario <SCN-001> --env <ENV-001>`，并基于真实响应反馈调整建议。
+### 场景 A：导入接口文档（标准格式与非标文档）
+1. **标准文档解析**：执行 `tp api import --file <绝对路径>`（需要预演时加 `--mode preview`）。支持 `application/json`、`application/x-www-form-urlencoded`、`multipart/form-data` 与二进制响应；文件字段按 `formData` 声明，不得伪造成 JSON 字符串。
+2. **非标补全**：仅对标准解析未覆盖或非标文档中的接口，用 `tp draft interfaces --stdin` 或 `tp update interfaces --id <API-###> --stdin` 补齐，务必同时填入 `params`、`body`、`responseFields` 与必要的 `errorCodes`。
+3. **核对汇总**：执行 `tp query interfaces --fields id,name,method,path,module` 复核数量与路径，汇总新增、跳过与文档缺失待确认字段。
 
-5. **收尾汇报**
-   - 列出新增用例/节点流编号、覆盖维度统计与未覆盖风险点，提示用户返回平台评审确认。
+### 场景 B：设计单接口 / 场景测试用例
+1. **摸底查重**：执行 `tp query interfaces --id <API-###>`、`tp query dependencies`、`tp query environments`、`tp query case-specs --status confirmed` 与 `tp query cases --interface <API-###> --fields id,title,status`。
+2. **四维用例矩阵**：覆盖 **正常主流程**（必填齐全与核心状态校验）、**边界值**（长度/数值极值、分页、空集合）、**异常容错**（缺参、非法类型、404 资源不存在、409 冲突）与 **安全权限**（401 未登录、403 越权、敏感字段脱敏）。每条写清前置准备、输入、预期状态码与关键断言。
+3. **写草稿或一键生成**：用 `tp draft cases --skill api-case-orchestration --stdin` 批量落草稿（`kind: "api"`，带 `interfaceId`/`scenarioId` 与已确认 `caseSpecId`）；若希望直接调用宿主生成器，可执行 `tp cases generate --interface <API-###>`（或 `--scenario <SCN-###>`，加 `--env <ENV-###>` 可生成并试跑）。
 
-## 导入接口文档（标准格式与非标文档）
+### 场景 C：多接口节点流与夹具编排
+1. 执行 `tp query interfaces`、`tp query dependencies` 与 `tp query fixtures --fields id,name` 明确上下游传递关系（如登录提取 `token`、创建资源提取 `orderId`）。
+2. 需要复用前置造数与 `finally` 清理时，先用 `tp draft fixtures --stdin` 建立夹具，再通过 `tp draft scenarios --skill api-case-orchestration --stdin` 绑定 `fixtureId` 并编排 `steps`（支持 `request`、`wait`、`condition`、`loop`、`db_assert` 五种步骤类型，详见 [references/api-schemas.md](references/api-schemas.md)）。
+3. **上游用例变更同步**：当节点流处于「待同步 / 上游变更预警」时，对比上游功能用例的 `lastApprovedSnapshot` 与最新版本，仅修订变更的入参、步骤与断言后用 `tp update scenarios --id <SCN-###> --stdin` 写回。
 
-1. **优先标准解析**：OpenAPI 3 与 Postman Collection 先执行 `tp api import --file <绝对路径>`（支持 `--mode preview` 预览），保留参数必填/类型、响应字段、鉴权请求头占位与示例，不要逐条手工创建标准文档中的接口。
-2. **增量补全与非标录入**：仅对标准解析无法覆盖或非标文档中的接口，再用 `tp draft interfaces --stdin` 补登记（或 `update interfaces --id <id> --stdin` 补充），务必同时传入 `body`、`params` 与 `responseFields`。
-3. **安全占位**：鉴权统一使用 `{{TP_TOKEN}}`、`{{TP_API_KEY}}`、`{{TP_BASIC_AUTH}}`、`{{TP_COOKIE}}` 占位符；真实令牌、口令与 Cookie 一律不得写入接口定义或回复正文。
-4. **能力边界**：支持 `application/json`、`application/x-www-form-urlencoded`、`multipart/form-data` 与二进制响应；遇到文档未给明示例值或特殊自定义鉴权协议时，在结果中标注为待补充，不得将文件字段伪造成 JSON 字符串。
-5. **导入后校验**：执行 `tp query interfaces --fields id,name,method,path,module` 核对方法、路径、模块与数量，并在回复中汇总新增、跳过与待补充清单。
+### 场景 D：按需试跑调试
+- 若用户明确要求立即试跑，先向用户说明目标接口/节点流与选用的测试环境；确认后执行 `tp api run <API-###> --env <ENV-###>` 或 `tp run scenario <SCN-###> --env <ENV-###>`，基于真实响应与断言明细反馈结果。
 
 ## 失败处理
 
-- `VALIDATION_FAILED`：核对请求方法、路径与 `interfaceId` 后重试。
-- 缺少测试环境或变量未配置：明确列出缺失变量名，提示在「测试环境」配置后执行。
+- `VALIDATION_FAILED`：对照 [references/api-schemas.md](references/api-schemas.md) 检查枚举（`method`、`assertions[].type`、`extracts[].from`、`steps[].kind`）与 ID 正则后重试。
+- `UNRESOLVED_VARIABLE` / 缺少测试环境：列出缺失变量名，提示在「测试环境」配置后再执行，禁止写死明文凭证。
 
 ## 自检清单
 
-- [ ] 已先执行 `tp query interfaces` / `tp query dependencies` / `tp query cases`
-- [ ] 用例绑定 `interfaceId` 或 `scenarioId` 且保持草稿态
-- [ ] 鉴权信息均使用 `{{变量}}` 占位
+- [ ] 已先查询 `interfaces`、`dependencies`、`environments`、`case-specs` 与已有 `cases`
+- [ ] 用例正确绑定 `interfaceId` 或 `scenarioId`、`kind` 为 `api` 且保持 `draft`
+- [ ] 鉴权头与敏感参数全部使用 `{{变量}}` 占位符，无明文密钥
 
 ## Few-Shot 示例
 
-### 正例 1
-- **输入**：为 `API-001`（POST /login）生成接口测试用例
-- **输出**：先执行 `tp query case-specs --status confirmed` 与 `tp query cases --interface API-001`，再用 `tp draft cases --stdin` 批量写入正常登录、密码错误 401、缺参 422、限流 429 四类草稿用例。
+### 正例 1：单接口四维用例设计
+- **输入**：为 `API-001`（`POST /api/login`）生成接口测试用例
+- **输出**：先查 `tp query interfaces --id API-001`、`tp query case-specs --status confirmed` 与 `tp query cases --interface API-001`，再通过 `tp draft cases --skill api-case-orchestration --stdin` 批量落草稿，覆盖正常登录 200、错误密码 401、缺参 422、账号锁定 423 四类场景并绑定 `interfaceId: "API-001"`。
 
-### 正例 2
-- **输入**：把登录（API-001）与查订单（API-002）串成节点流
-- **输出**：通过 `tp draft scenarios --stdin` 编排 N1 登录提取 `token`、N2 携带 `Authorization: Bearer {{token}}` 查询订单。
+### 正例 2：按依赖链路编排节点流
+- **输入**：将登录（`API-001`）与查订单（`API-002`）串成可执行节点流
+- **输出**：先查 `tp query dependencies` 核实字段映射，再通过 `tp draft scenarios --skill api-case-orchestration --stdin` 创建节点流草稿：步骤 1 调 `API-001` 从 `$.data.token` 提取 `token`，步骤 2 调 `API-002` 在 Header 传入 `Authorization: Bearer {{token}}` 并校验 `status == 200`。
 
 ### 反例（禁止）
-- **输入**：在节点流 header 里直接写死真实生产 `Bearer eyJhbGci...`
-- **错误原因**：违反安全红线，必须使用环境变量占位符 `{{token}}`。
+- **输入**：在节点流或接口定义的 Header 中直接写入真实生产令牌 `Bearer eyJhbGciOi...`，或把 OpenAPI 文件里的 15 个接口逐条手工 `draft interfaces` 而不调用 `tp api import`
+- **错误原因**：硬编码真实凭据违反安全红线；手工录标准 OpenAPI 会丢失参数类型/必填与契约快照哈希。
