@@ -67,7 +67,7 @@
 ### 测试模式（AI Agent 集成）
 
 - **自动声明预设**：通过 `cordis.patch.yml` 随 bundle 自动注册「测试模式（`test-mode`）」Agent 预设，工具链对齐 DSH 内置标准模式。
-- **7 项专属技能 + 48 个 TestPilot 工具**：内置 `requirement-design`、`case-spec`、`api-case-orchestration`、`web-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage` 技能，页面入口一键携带路径与精简上下文发起新会话。
+- **8 项专属技能 + CLI-first 统一主通道**：内置 `requirement-design`、`case-spec`、`api-case-orchestration`、`web-automation`、`app-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage` 技能，全部通过零配置跨工作区 CLI（`~/.cache/dsh-testpilot/bin/tp`）与宿主交互，彻底释放 Agent 上下文 Token；页面入口一键携带路径与精简上下文发起新会话。
 
 ---
 
@@ -128,7 +128,7 @@ pnpm test
 | `pnpm typecheck` | TypeScript 严格类型检查（含 `noUnusedLocals` / `noUnusedParameters`） |
 | `pnpm build` | 构建 Host、Web Client 与 Runner 产物至 `dist/`，并校验文档版本锚点 |
 | `pnpm check` | 构建并对产物执行 `node --check` 语法检查 |
-| `pnpm check:skills` | 校验 `skills/` 技能与 48 个 TestPilot 工具、59 个页面入口的一致性 |
+| `pnpm check:skills` | 校验 `skills/` 8 个技能、提示词与 CLI 命令/资源别名及页面入口的一致性（拦截已下线工具名） |
 | `pnpm test` | 运行 Host 与 Client 冒烟测试（需先启动 `pnpm target`） |
 | `pnpm test:host` / `pnpm test:smoke` | 分别运行 Host 冒烟测试 / Client SSR 渲染冒烟测试 |
 | `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |
@@ -147,11 +147,12 @@ pnpm test
 ```text
 dsh-testpilot/
 ├── src/
-│   ├── host/            # Host 侧插件代码（存储域、本机 API、执行引擎、48 个 TestPilot 工具）
+│   ├── host/            # Host 侧插件代码（存储域、本机 API、执行引擎、CLI 运行态发现）
+│   ├── cli/             # CLI-first 统一命令行通道（dist/cli/tp.cjs）
 │   ├── client/          # Web Client 前端代码（React 18 工作台、7 大业务模块、UI 控件库）
 │   ├── shared/          # 跨端类型、Zod 校验契约、SLA 与脱敏纯函数
 │   └── runner/          # 独立子进程执行器（Playwright Web / Appium APP / 沙箱脚本）
-├── skills/              # 测试模式内置 7 项专属技能
+├── skills/              # 测试模式内置 8 项专属技能（全量走 CLI-first）
 ├── locale/              # 插件中英文多语言文案
 ├── scripts/             # 构建、技能校验、冒烟测试、UI 巡检与审计宿主脚本
 ├── examples/target/     # 本地演示靶场（电商 API + 极简 Web + 示例 SQLite）

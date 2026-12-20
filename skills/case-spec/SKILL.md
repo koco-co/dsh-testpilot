@@ -2,9 +2,10 @@
 name: case-spec
 description: 解析团队提供的高质量样例用例（Markdown / CSV / TXT / YAML），提炼可执行的用例规范草案，字段含标题、前置条件、步骤、预期、优先级、标签、模块归属、数据构造、清理步骤与禁止模式。
 whenToUse: 当用户上传或引用团队样例用例、要求提炼团队用例规范、评审规范一致性，或需要把规范草稿整理为可确认的团队资产时使用。
-version: 1.0.0
-tools:
-  - list_test_cases
+version: 2.0.0
+cli:
+  - query case-specs
+  - query cases
 outputSchema:
   type: object
   required:
@@ -42,10 +43,11 @@ entryPoints:
 
 ## 标准工作流
 
-1. **通读样例**：逐个文件提取用例结构特征（标题写法、步骤粒度、预期结果表达、优先级与标签口径、数据构造方式、清理要求、常见反模式）。
-2. **字段级提炼**：对 `title`、`precondition`、`steps`、`expected`、`priority`、`tags`、`module`、`dataSetup`、`cleanup`、`forbidden` 十个字段，各给一条可判定规则（避免「尽量」「合理」等模糊词）与一条样例摘录。
-3. **证据与置信度**：每条规则引用文件名与原文摘录；样例覆盖不足时降低 confidence（0–1），并在 notes 说明缺口。
-4. **输出草案**：先给出一个完整的 `json` 代码块（结构如下），再附简短中文汇报：
+1. **查看既有规范与用例风格**：执行 `~/.cache/dsh-testpilot/bin/tp query case-specs` 与 `~/.cache/dsh-testpilot/bin/tp query cases --limit 20 --fields id,title,priority,status` 了解已有规范版本和用例写法。
+2. **通读样例**：逐个文件提取用例结构特征（标题写法、步骤粒度、预期结果表达、优先级与标签口径、数据构造方式、清理要求、常见反模式）。
+3. **字段级提炼**：对 `title`、`precondition`、`steps`、`expected`、`priority`、`tags`、`module`、`dataSetup`、`cleanup`、`forbidden` 十个字段，各给一条可判定规则（避免「尽量」「合理」等模糊词）与一条样例摘录。
+4. **证据与置信度**：每条规则引用文件名与原文摘录；样例覆盖不足时降低 confidence（0–1），并在 notes 说明缺口。
+5. **输出草案**：先给出一个完整的 `json` 代码块（结构如下），再附简短中文汇报：
    ```json
    {
      "title": "团队用例规范",
@@ -58,7 +60,7 @@ entryPoints:
    }
    ```
    若当前为宿主自动解析接口调用（系统提示词明确要求纯 JSON），则严格只输出上述 JSON 对象，不附加代码围栏和解释文字。
-5. **收尾汇报**：在交互对话模式下，于 JSON 代码块之后简要说明样例数量、提炼出的规则条数与低置信度字段，并提示用户到「用例规范」页面确认或补充。
+6. **收尾汇报**：在交互对话模式下，于 JSON 代码块之后简要说明样例数量、提炼出的规则条数与低置信度字段，并提示用户到「用例规范」页面确认或补充。
 
 ## 与页面配合
 
@@ -72,7 +74,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先通过 `node dist/cli/tp.cjs query case-specs` 检查已有规范版本
+- [ ] 已先通过 `~/.cache/dsh-testpilot/bin/tp query case-specs` 检查已有规范版本
 - [ ] 十个核心字段均给出可判定规则或明确标注缺口
 - [ ] 输出符合 JSON 结构且未直接写库
 
@@ -80,7 +82,7 @@ entryPoints:
 
 ### 正例 1
 - **输入**：基于 `sample-cases.md` 提炼团队用例规范
-- **输出**：提取标题动词前缀、步骤编号与预期结果格式，输出完整 JSON 草案并附证据摘录与置信度 `0.85`。
+- **输出**：先执行 `~/.cache/dsh-testpilot/bin/tp query case-specs` 检查现状，提取标题动词前缀、步骤编号与预期结果格式，输出完整 JSON 草案并附证据摘录与置信度 `0.85`。
 
 ### 正例 2
 - **输入**：样例中缺少 `cleanup` 清理步骤示例

@@ -4,30 +4,77 @@ import YAML from 'yaml'
 
 const root = process.cwd()
 const skillsDir = path.join(root, 'skills')
-const toolsFile = fs.readFileSync(path.join(root, 'src/host/tools.ts'), 'utf8')
 const cliFile = fs.readFileSync(path.join(root, 'src/cli/index.ts'), 'utf8')
 const wbConfigFile = fs.readFileSync(path.join(root, 'src/client/workbench-config.ts'), 'utf8')
 
-// 1. 解析 TOOL_NAMES（校验与 buildTools 同步）
-const toolMatch = toolsFile.match(/export const TOOL_NAMES = \[([\s\S]*?)\] as const/)
-if (!toolMatch) {
-  console.error('无法从 src/host/tools.ts 解析 TOOL_NAMES')
+// 1. 解析 CLI 真实命令、二级子命令与资源别名
+const cliResMatch = cliFile.match(/const RESOURCE_PATH:\s*Record<string,\s*string>\s*=\s*\{([\s\S]*?)\}/)
+if (!cliResMatch) {
+  console.error('无法从 src/cli/index.ts 解析 RESOURCE_PATH')
   process.exit(1)
 }
-const validTools = new Set([...toolMatch[1].matchAll(/'([a-z][a-z0-9_]+)'/g)].map((m) => m[1]))
-
-// 1.5 解析 CLI 真实命令与资源名
-const cliResMatch = cliFile.match(/const RESOURCE_PATH:\s*Record<string,\s*string>\s*=\s*\{([\s\S]*?)\}/)
 const validCliResources = new Set(
-  cliResMatch
-    ? [...cliResMatch[1].matchAll(/(?:'([a-z0-9-]+)'|([a-z0-9-]+))\s*:/g)].map((m) => m[1] || m[2])
-    : [],
+  [...cliResMatch[1].matchAll(/(?:'([a-z0-9-]+)'|([a-z0-9-]+))\s*:/g)].map((m) => m[1] || m[2]),
 )
-const validCliCommands = new Set(['query', 'draft', 'update', 'batch-create', 'audit-list', 'help'])
-const TOOL_REF_PATTERN = /`((?:list|create|update|save|run|get|read|set|import|generate|analyze|inspect|delete)_[a-z0-9_]+)(?:\([^`]*\))?`/g
-const CLI_REF_PATTERN = /node dist\/cli\/tp\.cjs\s+([a-z0-9-]+)(?:\s+([a-z0-9-]+))?/g
 
-// 2. 解析页面入口 moduleId:pageId
+const cliSubMatch = cliFile.match(/const CLI_SUBCOMMANDS:\s*Record<string,\s*string\[\]>\s*=\s*\{([\s\S]*?)\}/)
+if (!cliSubMatch) {
+  console.error('无法从 src/cli/index.ts 解析 CLI_SUBCOMMANDS')
+  process.exit(1)
+}
+const validSubcommands = new Map()
+for (const m of cliSubMatch[1].matchAll(/(?:'([a-z0-9-]+)'|([a-z0-9-]+))\s*:\s*\[([^\]]*)\]/g)) {
+  const cmd = m[1] || m[2]
+  const subs = [...m[3].matchAll(/'([a-z0-9-]+)'/g)].map((s) => s[1])
+  validSubcommands.set(cmd, new Set(subs))
+}
+
+const RESOURCE_COMMANDS = new Set(['query', 'draft', 'update', 'status'])
+const CLI_INVOCATION_PATTERN = /~\/\.cache\/dsh-testpilot\/bin\/tp(?:\.cjs)?\s+([a-z0-9-]+)(?:\s+([a-z0-9-]+))?/g
+const STALE_RELATIVE_CLI_PATTERN = /node\s+dist\/cli\/tp\.cjs/g
+
+// 2. 已彻底下线的旧内置工具名黑名单（防止在 Skill / 系统提示词 / 界面联动提示词中回流）
+const RETIRED_TOOL_NAMES = new Set([
+  'list_documents',
+  'read_document',
+  'save_doc_normalized_draft',
+  'list_test_points',
+  'create_test_points',
+  'list_test_cases',
+  'create_test_cases',
+  'set_status',
+  'list_interfaces',
+  'create_interfaces',
+  'update_interface',
+  'import_interfaces',
+  'run_interface',
+  'generate_cases_for_interface',
+  'generate_cases_for_scenario',
+  'list_clarifications',
+  'create_clarifications',
+  'analyze_run',
+  'list_defects',
+  'create_defect',
+  'update_defect_status',
+  'get_source_overview',
+  'list_runs',
+  'get_run',
+  'list_db_connections',
+  'inspect_db_schema',
+  'run_sql',
+  'save_sql_snippet',
+  'run_web_case',
+  'run_scenario',
+  'create_web_case',
+  'create_app_case',
+  'list_business_rules',
+  'list_case_specs',
+  'list_dependencies',
+  'create_scenario',
+])
+const RETIRED_TOOL_REGEX = new RegExp(`\\b(${[...RETIRED_TOOL_NAMES].join('|')})\\b`, 'g')
+
+// 3. 解析页面入口 moduleId:pageId
 const validPageIds = new Set([...wbConfigFile.matchAll(/\{\s*id:\s*'([a-z0-9-]+)'\s*,\s*labelKey:/g)].map((m) => m[1]))
 
 const REQUIRED_FIELDS = [
@@ -35,12 +82,52 @@ const REQUIRED_FIELDS = [
   'description',
   'whenToUse',
   'version',
-  'tools',
+  'cli',
   'outputSchema',
   'failureModes',
   'selfCheck',
   'entryPoints',
 ]
+
+let errors = 0
+const fail = (file, msg) => {
+  console.error(`✗ [${file}] ${msg}`)
+  errors += 1
+}
+
+function validateCliPair(scopeLabel, cmd, second) {
+  if (!validSubcommands.has(cmd)) {
+    fail(scopeLabel, `引用了不支持的 CLI 命令：tp ${cmd}`)
+    return
+  }
+  if (RESOURCE_COMMANDS.has(cmd)) {
+    if (second && !second.startsWith('-') && !validCliResources.has(second)) {
+      fail(scopeLabel, `引用了不支持的 CLI 资源名：tp ${cmd} ${second}`)
+    }
+    return
+  }
+  const allowedSubs = validSubcommands.get(cmd)
+  if (allowedSubs && allowedSubs.size > 0 && second && !second.startsWith('-') && !allowedSubs.has(second)) {
+    fail(scopeLabel, `引用了不支持的 CLI 子命令：tp ${cmd} ${second}`)
+  }
+}
+
+function validateTextCliAndRetiredTools(scopeLabel, text) {
+  if (STALE_RELATIVE_CLI_PATTERN.test(text)) {
+    STALE_RELATIVE_CLI_PATTERN.lastIndex = 0
+    fail(scopeLabel, '存在失效的相对路径调用 `node dist/cli/tp.cjs`，请改用 `~/.cache/dsh-testpilot/bin/tp`')
+  }
+  STALE_RELATIVE_CLI_PATTERN.lastIndex = 0
+
+  const noCodeBlocks = text.replace(/```[\s\S]*?```/g, '')
+  for (const m of noCodeBlocks.matchAll(RETIRED_TOOL_REGEX)) {
+    fail(scopeLabel, `残留了已下线的内置工具名：${m[1]}`)
+  }
+
+  for (const m of text.matchAll(CLI_INVOCATION_PATTERN)) {
+    validateCliPair(scopeLabel, m[1], m[2])
+  }
+}
 
 const entries = fs
   .readdirSync(skillsDir, { withFileTypes: true })
@@ -51,12 +138,6 @@ const entries = fs
 if (entries.length === 0) {
   console.error('skills/ 下未找到任何技能目录')
   process.exit(1)
-}
-
-let errors = 0
-const fail = (file, msg) => {
-  console.error(`✗ [${file}] ${msg}`)
-  errors += 1
 }
 
 for (const dir of entries) {
@@ -86,13 +167,15 @@ for (const dir of entries) {
   if (fm.name !== dir) {
     fail(dir, `front matter.name (${fm.name}) 与目录名 (${dir}) 不一致`)
   }
-  if (!Array.isArray(fm.tools) || fm.tools.length === 0) {
-    fail(dir, 'tools 必须是非空数组')
+  if (fm.tools !== undefined) {
+    fail(dir, 'CLI-first 模式下 front matter 不应再声明已下线的 tools 字段，请改用 cli 字段')
+  }
+  if (!Array.isArray(fm.cli) || fm.cli.length === 0) {
+    fail(dir, 'cli 必须是非空数组')
   } else {
-    for (const tool of fm.tools) {
-      if (!validTools.has(tool)) {
-        fail(dir, `引用了不存在的工具：${tool}`)
-      }
+    for (const entry of fm.cli) {
+      const parts = String(entry).trim().split(/\s+/)
+      validateCliPair(dir, parts[0], parts[1])
     }
   }
   if (!fm.outputSchema || typeof fm.outputSchema !== 'object') {
@@ -123,29 +206,21 @@ for (const dir of entries) {
   if (posMatches.length < 2) fail(dir, `正文至少需要 2 个「### 正例」，当前 ${posMatches.length}`)
   if (negMatches.length < 1) fail(dir, `正文至少需要 1 个「### 反例」，当前 ${negMatches.length}`)
 
-  // 校验正文（剔除围栏代码块）中引用的工具名均在 src/host/tools.ts 中存在
-  const bodyNoCodeBlocks = body.replace(/```[\s\S]*?```/g, '')
-  for (const m of bodyNoCodeBlocks.matchAll(TOOL_REF_PATTERN)) {
-    const toolName = m[1]
-    if (!validTools.has(toolName)) {
-      fail(dir, `正文引用了不存在或已删除的工具：${toolName}`)
-    }
-  }
+  validateTextCliAndRetiredTools(dir, text)
+}
 
-  // 校验全文中引用的 CLI 命令与资源名与 src/cli/index.ts 一致
-  for (const m of text.matchAll(CLI_REF_PATTERN)) {
-    const cliCmd = m[1]
-    const cliRes = m[2]
-    if (!validCliCommands.has(cliCmd)) {
-      fail(dir, `引用了不支持的 CLI 命令：node dist/cli/tp.cjs ${cliCmd}`)
-    } else if ((cliCmd === 'query' || cliCmd === 'draft' || cliCmd === 'update') && cliRes && !validCliResources.has(cliRes)) {
-      fail(dir, `引用了不支持的 CLI 资源名：node dist/cli/tp.cjs ${cliCmd} ${cliRes}`)
-    }
+// 4. 同步校验模板、系统提示词与界面 AI 联动提示词，确保全仓无旧工具名与失效相对路径
+for (const extraRel of ['skills/_TEMPLATE.md', 'src/host/preset-agent.ts', 'src/client/prompts.ts']) {
+  const full = path.join(root, extraRel)
+  if (fs.existsSync(full)) {
+    validateTextCliAndRetiredTools(extraRel, fs.readFileSync(full, 'utf8'))
   }
 }
 
 if (errors > 0) {
-  console.error(`\n技能校验失败，共 ${errors} 处错误。`)
+  console.error(`\n技能与 CLI 契约校验失败，共 ${errors} 处错误。`)
   process.exit(1)
 }
-console.log(`✓ check-skills 通过：${entries.length} 个技能校验全部合格（对照 ${validTools.size} 个 TestPilot 工具与 ${validPageIds.size} 个页面入口）。`)
+console.log(
+  `✓ check-skills 通过：${entries.length} 个技能 + 提示词校验全部合格（CLI-first，对照 ${validSubcommands.size} 组 CLI 命令、${validCliResources.size} 个资源别名与 ${validPageIds.size} 个页面入口）。`,
+)

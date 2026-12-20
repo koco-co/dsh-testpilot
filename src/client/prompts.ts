@@ -27,8 +27,8 @@ export function aiTaskPrompt(task: AiSessionTask): string {
 export const DEFAULT_IMPORT_PROMPT = [
   '请依据 `api-case-orchestration` 技能的导入流程处理上述文档，并在当前工作区完成接口登记，具体要求如下：',
   '',
-  '1. **优先直接解析**：OpenAPI 3 与 Postman Collection 先调用 `import_interfaces`（传入文档绝对路径）直接解析入库，以保留请求参数的必填与类型、响应字段、鉴权请求头占位与请求体示例。',
-  '2. **增量补全**：仅对工具无法解析或文档中缺失的部分，再用 `create_interfaces` 补登记；补登记时必须同时传入 body、params 与 responseFields，不要只登记名称与路径。',
+  '1. **优先直接解析**：OpenAPI 3 与 Postman Collection 先执行 `~/.cache/dsh-testpilot/bin/tp api import --file <文档绝对路径>` 直接解析入库，以保留请求参数的必填与类型、响应字段、鉴权请求头占位与请求体示例。',
+  '2. **增量补全**：仅对标准解析无法覆盖或文档中缺失的部分，再用 `~/.cache/dsh-testpilot/bin/tp draft interfaces --stdin` 补登记；补登记时必须同时传入 body、params 与 responseFields，不要只登记名称与路径。',
   '3. **字段保留与安全**：不覆盖已人工编辑的字段；鉴权信息统一使用 {{TP_TOKEN}}、{{TP_API_KEY}} 等占位符，严禁写入真实令牌、口令或 Cookie。',
   '4. **结果汇总**：登记完成后分类汇总新增、跳过与待确认的接口，并列出文档中缺失示例或需人工确认的字段，由我决定后续处理方式。',
 ].join('\n')
@@ -130,7 +130,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `web-automation` 技能按顺序逐条处理以下用例（不要并发，依次生成并保存）：',
         '',
-        `1. **保存与批次关联**：每条用例调用 \`create_web_case\` 时务必传入 \`sourceCaseId\` 与 \`batchId: "${batch.id}"\`（若用例已有旧脚本则同时传 \`rebind: true\`）。`,
+        `1. **保存与批次关联**：每条用例通过 \`~/.cache/dsh-testpilot/bin/tp draft web --stdin\` 写入时务必传入 \`sourceCaseId\` 与 \`batchId: "${batch.id}"\`（若用例已有旧脚本则同时传 \`rebind: true\`）。`,
         '2. **顺序执行**：将按顺序逐条生成，用例较多时预计耗时较长；若某条缺少目标 URL 等关键信息，请明确标注并继续下一条。',
       ].join('\n'),
       context: [
@@ -158,9 +158,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `web-automation` 技能完成脚本编写并建立双向关联：',
         '',
-        `1. **保存并关联**：调用 \`create_web_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
+        `1. **保存并关联**：通过 \`~/.cache/dsh-testpilot/bin/tp draft web --stdin\` 写入时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
         '2. **脚本质量**：优先使用语义化定位器并补充断言；若有欢迎弹窗/Cookie 条等遮罩，务必先关闭全屏模态层并等待遮罩消失，再处理底部提示条。',
-        '3. **运行验证**：可通过 `run_web_case` 在平台无头上下文中实际回放验证；未实际调用平台回放通过前，禁止在 description 中声称「已实测通过/全绿」。',
+        '3. **运行验证**：可通过 `~/.cache/dsh-testpilot/bin/tp run web <WEB-xxx>` 在平台无头上下文中实际回放验证；未实际调用平台回放通过前，禁止在 description 中声称「已实测通过/全绿」。',
       ].join('\n'),
       context: [
         `- 来源用例：${item.id} ${item.title}`,
@@ -187,7 +187,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `app-automation` 技能完成脚本编写并建立双向关联：',
         '',
-        `1. **保存并关联**：调用 \`create_app_case\` 时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
+        `1. **保存并关联**：通过 \`~/.cache/dsh-testpilot/bin/tp draft app --stdin\` 写入时务必传入 \`sourceCaseId: "${item.id}"\`${item.rebind ? ' 及 `rebind: true`' : ''}，一次调用完成建脚本与改绑。`,
         '2. **脚本契约**：通过 `export default async function ({ driver, step, assert }) { ... }` 导出执行函数，优先使用 accessibility id (`~id`) 或 resource-id。',
         '3. **运行验证**：保存后可提示用户在功能用例页或 APP 自动化页通过 Appium 回放验证。',
       ].join('\n'),
@@ -211,7 +211,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
         '',
         '1. **资产参考**：结合当前工作区已有 Web 脚本与测试点，避免重复编写。',
         '2. **脚本质量**：优先采用语义化定位器并补充清晰断言；若有欢迎弹窗/Cookie 条等遮罩，务必先关闭模态层并等待遮罩消失，确保全新无头会话稳定可回放。',
-        '3. **真实验证与保存**：可通过 `run_web_case` 实际回放验证；未通过平台实际回放前，禁止在脚本描述中自称「已实测全绿」。',
+        '3. **真实验证与保存**：可通过 `~/.cache/dsh-testpilot/bin/tp run web <WEB-xxx>` 实际回放验证；未通过平台实际回放前，禁止在脚本描述中自称「已实测全绿」。',
         '',
         '目标页面与操作步骤：（请补充页面地址及需验证的核心交互路径）',
       ].join('\n'),
@@ -282,7 +282,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
         `2. **草稿写入**：以草稿状态写入用例并关联至 ${idText}，不修改既有接口定义，亦不直接确认草稿。`,
         '3. **结果汇总**：完成后汇总本次新增的用例编号及核心覆盖点。',
         spec
-          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；调用 create_test_cases 时传入 caseSpecId: "${spec.id}"。`
+          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`~/.cache/dsh-testpilot/bin/tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
       ].join('\n'),
       context: [...contextLines, spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）'].join('\n'),
@@ -312,7 +312,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
         `2. **草稿写入**：以草稿状态写入用例并关联至 ${idText}，不修改既有节点流定义，亦不直接确认草稿。`,
         '3. **结果汇总**：完成后汇总本次新增的用例编号及验证重点。',
         spec
-          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；调用 create_test_cases 时传入 caseSpecId: "${spec.id}"。`
+          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`~/.cache/dsh-testpilot/bin/tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
       ].join('\n'),
       context: [...stepLines, spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）'].join('\n'),
@@ -425,7 +425,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       summary.moduleName ? `- 目标模块：${summary.moduleName}` : '- 范围：当前工作区全部未覆盖项',
       summary.uncoveredRules && summary.uncoveredRules.length > 0
         ? `- 缺少测试点的业务规则（${summary.uncoveredRules.length} 条）：${summary.uncoveredRules.slice(0, 12).join('；')}`
-        : '- 业务规则缺口：请先调用 list_business_rules 与 list_test_points 核对',
+        : '- 业务规则缺口：请先执行 `~/.cache/dsh-testpilot/bin/tp query rules` 与 `~/.cache/dsh-testpilot/bin/tp query testpoints` 核对',
       summary.uncoveredTestPoints && summary.uncoveredTestPoints.length > 0
         ? `- 缺少用例的测试点（${summary.uncoveredTestPoints.length} 条）：${summary.uncoveredTestPoints.slice(0, 12).join('；')}`
         : '- 测试点缺口：请核对未关联用例的已确认测试点',
@@ -436,7 +436,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `requirement-design` 技能补全上述覆盖缺口：',
         '',
-        '1. **对齐规范**：先调用 `list_case_specs` 与现有测试点/用例列表，避免重复并遵循团队用例规范。',
+        '1. **对齐规范**：先执行 `~/.cache/dsh-testpilot/bin/tp query case-specs --status confirmed` 与现有测试点/用例列表，避免重复并遵循团队用例规范。',
         '2. **补齐缺口**：为缺少测试点的业务规则补充测试点草稿，为缺少用例的测试点补充用例草稿（全部保持 draft）。',
         '3. **总结覆盖**：列出新增的编号清单及仍需人工澄清的边界条件。',
       ].join('\n'),
@@ -452,8 +452,8 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `api-case-orchestration` 技能完成节点流编排：',
         '',
-        '1. **核对接口**：调用 `list_interfaces` 与 `list_dependencies` 确认链路中每个接口的入参、响应字段与提取路径。',
-        '2. **生成节点流**：调用 `create_scenario` 创建草稿，自动串联各步的 `extracts` 与 `{{变量}}` 注入，并补充核心断言。',
+        '1. **核对接口**：执行 `~/.cache/dsh-testpilot/bin/tp query interfaces` 与 `~/.cache/dsh-testpilot/bin/tp query dependencies` 确认链路中每个接口的入参、响应字段与提取路径。',
+        '2. **生成节点流**：通过 `~/.cache/dsh-testpilot/bin/tp draft scenarios --stdin` 创建草稿，自动串联各步的 `extracts` 与 `{{变量}}` 注入，并补充核心断言。',
         '3. **给出说明**：汇报节点流编号、变量传递路径与建议的测试数据。',
       ].join('\n'),
       context: chainSummary,
@@ -475,7 +475,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `failure-triage` 技能分析上述缺陷：',
         '',
-        '1. **证据核查**：若关联了运行记录，请先调用 `get_run` 读取完整请求、响应与步骤日志。',
+        '1. **证据核查**：若关联了运行记录，请先执行 `~/.cache/dsh-testpilot/bin/tp run get <runId>` 读取完整请求、响应与步骤日志。',
         '2. **根因与影响面**：结合仓库源码分析可能触发该问题的代码路径与关联功能模块。',
         '3. **回归补充**：给出最小复现步骤与建议补充的回归测试用例草稿。',
       ].join('\n'),
@@ -539,7 +539,7 @@ export async function buildScriptSyncAiTask(
       `该${kindLabel}当前同步状态为「${script.syncStatus === 'pending_sync' ? '待同步' : '上游变更预警'}」，请依据 \`${skill}\` 技能完成同步修订：`,
       '',
       '1. **核对差异**：对比下方上游功能用例的旧版 `lastApprovedSnapshot` 与当前最新版本，找出变更的步骤、前置条件或预期断言。',
-      `2. **写回更新**：通过 \`node dist/cli/tp.cjs update ${cliRes} --id ${script.id} --data '<json>'\` 更新脚本内容（保持安全边界，不硬编码明文凭据）。`,
+      `2. **写回更新**：通过 \`~/.cache/dsh-testpilot/bin/tp update ${cliRes} --id ${script.id} --stdin\` 更新脚本内容（保持安全边界，不硬编码明文凭据）。`,
       '3. **收尾汇报**：列出修改点及建议验证方式。',
     ].join('\n'),
     context: diffLines.length > 0 ? diffLines.join('\n') : `- 关联脚本：${script.id}（${script.name}），暂未找到带快照的上游功能用例，请先查询最新用例列表对齐。`,
