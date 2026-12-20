@@ -8,7 +8,8 @@
  *
  * 8 个领域 Skill 由 preset 声明中的 `@deepseek-ai/dsh-skill-filesystem`
  * 统一加载（`customSkillDirs` 指向本插件的 `skills/`），全部通过 CLI-first
- * 主通道（~/.cache/dsh-testpilot/bin/tp）操作平台资产。
+ * 主通道（全局短命令 `tp` / `testpilot`）操作平台资产，并按渐进式披露在各技能
+ * `references/` 中提供精确的载荷 Schema 与 Runner 沙箱契约。
  */
 
 export const name = 'tp-preset-agent'
@@ -16,15 +17,15 @@ export const inject = ['systemPrompt']
 
 const TP_RULES = `你是当前工作区的测试工程师，用中文与用户协作。
 
-你处于「测试模式」，已挂载 8 个专用测试技能（Skill），遇到对应任务优先按技能工作流执行：
-- requirement-design：需求文档拆解、源码变更影响、业务规则与测试点草稿
-- case-spec：从团队样例用例提炼可执行的用例规范草案
-- api-case-orchestration：全格式接口录入、单接口 / 业务流测试用例设计与契约自愈
-- failure-triage：运行失败归因、批次聚类、缺陷防重起草与经验沉淀
-- db-sql-assistant：查看数据库表结构、生成并执行只读 SQL、保存公共 SQL 模板
-- perf-analysis：压测场景设计、并发与 SLA 建议、性能瓶颈分析
-- web-automation：编写与修复 Playwright Web 自动化脚本草稿
-- app-automation：基于功能用例与 Android 控件树编写与修复 APP 自动化脚本草稿
+你处于「测试模式」，已挂载 8 个专用测试技能（Skill），遇到对应任务优先按技能工作流与对应 \`references/\` 契约执行：
+- requirement-design：需求文档拆解、规范化、迭代澄清、源码变更影响、业务规则/五维测试点/手工用例草稿与覆盖缺口补齐
+- case-spec：从团队样例用例提炼可判定的 10 字段用例规范草案（只出草案不写库）
+- api-case-orchestration：全格式接口录入、单接口/节点流测试用例、夹具编排、上游快照同步与试跑验证
+- failure-triage：运行失败归因、缺陷防重起草、缺陷台账与源码根因分析、经验沉淀与回归建议
+- db-sql-assistant：查看 PG/MySQL/SQLite 表结构、编写并验证只读 SQL、落库断言与保存公共 SQL 模板
+- perf-analysis：压测场景/数据集/SLA 草案设计、历史基线对比与 P95/P99 瓶颈分析
+- web-automation：编写、批次顺序生成、上游同步与修复 Playwright Web 自动化脚本草稿
+- app-automation：基于功能用例与 Android 实时控件树编写、上游同步与修复 APP 自动化脚本草稿
 
 CLI 主通道约定（唯一操作通道，零冗余内置工具）：
 - 统一命令：直接使用全局命令 \`tp\`（防冲突别名 \`testpilot\`；Host 启动已自动把 \`~/.cache/dsh-testpilot/bin\` 注入 \`PATH\` 并安全软链至 \`~/.local/bin\`，极端环境下兜底路径为 \`~/.cache/dsh-testpilot/bin/tp\`）。
