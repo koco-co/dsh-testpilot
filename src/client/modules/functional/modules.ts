@@ -299,7 +299,7 @@ export function createModulesSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          { activeCount: activeFilterCount, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -315,7 +315,6 @@ export function createModulesSection(kit: ClientKit) {
             h('option', { value: 'confirmed' }, '已确认'),
             h('option', { value: 'deprecated' }, '已废弃'),
           ),
-          activeFilterCount > 0 ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setQuery(''); setStatusFilter('') } }, '清空筛选') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无功能模块', hint: '先新建功能模块，再拆分业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
@@ -951,7 +950,17 @@ export function createModulesSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          {
+            activeCount: activeFilterCount,
+            onReset: () => {
+              setQuery('')
+              setModuleFilter('')
+              setStatusFilter('')
+              setPendingOnly(false)
+              setGenFilter(null)
+              setContextChip(null)
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -1023,24 +1032,6 @@ export function createModulesSection(kit: ClientKit) {
                   },
                   '×',
                 ),
-              )
-            : null,
-          activeFilterCount > 0
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tp-btn tp-btn-sm',
-                  onClick: () => {
-                    setQuery('')
-                    setModuleFilter('')
-                    setStatusFilter('')
-                    setPendingOnly(false)
-                    setGenFilter(null)
-                    setContextChip(null)
-                  },
-                },
-                '清空筛选',
               )
             : null,
         ),
@@ -1990,7 +1981,19 @@ export function createModulesSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          {
+            activeCount: activeFilterCount,
+            onReset: () => {
+              setQuery('')
+              setModuleFilter('')
+              setTestPointFilter('')
+              setPriorityFilter('')
+              setStatusFilter('')
+              setReviewFilter('')
+              setPendingOnly(false)
+              setContextChip(null)
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -2057,26 +2060,6 @@ export function createModulesSection(kit: ClientKit) {
                   },
                   '×',
                 ),
-              )
-            : null,
-          activeFilterCount > 0
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tp-btn tp-btn-sm',
-                  onClick: () => {
-                    setQuery('')
-                    setModuleFilter('')
-                    setTestPointFilter('')
-                    setPriorityFilter('')
-                    setStatusFilter('')
-                    setReviewFilter('')
-                    setPendingOnly(false)
-                    setContextChip(null)
-                  },
-                },
-                '清空筛选',
               )
             : null,
         ),

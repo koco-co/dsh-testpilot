@@ -534,7 +534,7 @@ export function createPerfModule(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, '压测场景'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个场景`)),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter].filter(Boolean).length },
+          { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -550,7 +550,6 @@ export function createPerfModule(kit: ClientKit) {
             h('option', { value: 'confirmed' }, '已确认'),
             h('option', { value: 'draft' }, '草稿'),
           ),
-          query || statusFilter ? h(Button, { onClick: () => { setQuery(''); setStatusFilter('') } }, '重置') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无压测场景', hint: '定义目标 URL、并发与时长；绑定数据集后可按行轮换参数压测。', action: h(Button, { onClick: openCreate }, '新建场景') })

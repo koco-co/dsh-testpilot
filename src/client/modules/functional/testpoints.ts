@@ -449,7 +449,7 @@ export function createTestpointsSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          { activeCount: activeFilterCount, onReset: clearFilters },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -536,7 +536,6 @@ export function createTestpointsSection(kit: ClientKit) {
                 ),
               )
             : null,
-          activeFilterCount > 0 ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: clearFilters }, '清空筛选') : null,
         ),
         h(
           BatchBar,

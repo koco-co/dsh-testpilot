@@ -580,7 +580,16 @@ export function createQualitySection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          {
+            activeCount: activeFilterCount,
+            onReset: () => {
+              setQuery('')
+              setStatus('')
+              setModuleFilter('')
+              setGenFilter(null)
+              setContextChip(null)
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -645,23 +654,6 @@ export function createQualitySection(kit: ClientKit) {
                   },
                   '×',
                 ),
-              )
-            : null,
-          activeFilterCount > 0
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tp-btn tp-btn-sm',
-                  onClick: () => {
-                    setQuery('')
-                    setStatus('')
-                    setModuleFilter('')
-                    setGenFilter(null)
-                    setContextChip(null)
-                  },
-                },
-                '清空筛选',
               )
             : null,
         ),
@@ -1586,7 +1578,14 @@ export function createQualitySection(kit: ClientKit) {
                 ),
                 h(
                   FilterBar,
-                  { activeCount: [moduleFilter, stateFilter, query.trim()].filter(Boolean).length },
+                  {
+                    activeCount: [moduleFilter, stateFilter, query.trim()].filter(Boolean).length,
+                    onReset: () => {
+                      setModuleFilter('')
+                      setStateFilter('')
+                      setQuery('')
+                    },
+                  },
                   h('input', {
                     className: 'tp-input tp-filter-search',
                     value: query,
@@ -1611,13 +1610,10 @@ export function createQualitySection(kit: ClientKit) {
                         h('option', { value: 'no-design' }, '无测试设计'),
                       )
                     : null,
-                  moduleFilter || stateFilter || query.trim()
-                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setModuleFilter(''); setStateFilter(''); setQuery('') } }, '清空筛选')
-                    : null,
                 ),
                 tab === 'matrix'
                   ? filteredRows.length === 0
-                    ? h(Empty, { text: '没有符合筛选条件的追溯数据。', hint: '先建功能模块与测试点，或在「功能模块」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能模块') })
+                    ? h(Empty, { text: '暂无符合筛选条件的追溯数据', hint: '先新建功能模块与测试点，或在「功能模块」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能模块') })
                     : h(
                         TableFrame,
                         {

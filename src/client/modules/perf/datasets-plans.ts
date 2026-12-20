@@ -151,7 +151,7 @@ export function createPerfDatasetsPlansSection(
         h('div', { className: 'tp-panel-head' }, h('h3', null, '压测数据集'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个数据集`)),
         h(
           FilterBar,
-          { activeCount: query ? 1 : 0 },
+          { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -160,7 +160,6 @@ export function createPerfDatasetsPlansSection(
             placeholder: '搜索数据集名称、编号或说明…',
             'aria-label': '搜索压测数据集',
           }),
-          query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无压测数据集', hint: '录入用户名、密码或关键词等参数，压测时按行轮换请求。', action: h(Button, { onClick: openCreate }, '新建数据集') })
@@ -437,7 +436,7 @@ export function createPerfDatasetsPlansSection(
         h('div', { className: 'tp-panel-head' }, h('h3', null, '压测计划'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个计划`)),
         h(
           FilterBar,
-          { activeCount: [query, enabledFilter].filter(Boolean).length },
+          { activeCount: [query, enabledFilter].filter(Boolean).length, onReset: () => { setQuery(''); setEnabledFilter('') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -453,7 +452,6 @@ export function createPerfDatasetsPlansSection(
             h('option', { value: 'enabled' }, '已启用'),
             h('option', { value: 'disabled' }, '已停用'),
           ),
-          query || enabledFilter ? h(Button, { onClick: () => { setQuery(''); setEnabledFilter('') } }, '重置') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无压测计划', hint: '为常用压测场景配置 cron 定时执行，如每个工作日 9 点运行基线压测。', action: h(Button, { onClick: openCreate }, '新建计划') })

@@ -658,7 +658,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: envQuery ? 1 : 0 },
+          { activeCount: envQuery ? 1 : 0, onReset: () => setEnvQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -667,7 +667,6 @@ export function createEnvironmentsSection(kit: ClientKit) {
             placeholder: '搜索环境名称、编号或 base_url…',
             'aria-label': '搜索测试环境',
           }),
-          envQuery ? h('button', { className: 'tp-btn', onClick: () => setEnvQuery('') }, '重置') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无测试环境', hint: '点击右上角「新建环境」配置请求基础地址 base_url 与变量。' })

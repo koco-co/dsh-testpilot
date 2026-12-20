@@ -274,7 +274,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, '已登记设备'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 台`)),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter].filter(Boolean).length },
+          { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -289,7 +289,6 @@ export function createAppAssetsSection(kit: ClientKit) {
             h('option', { value: '' }, '全部状态'),
             Object.keys(DEVICE_STATUS_LABEL).map((s) => h('option', { key: s, value: s }, DEVICE_STATUS_LABEL[s])),
           ),
-          query || statusFilter ? h(Button, { onClick: () => { setQuery(''); setStatusFilter('') } }, '重置') : null,
         ),
         list.loading
           ? h(Empty, { text: '加载中…' })
@@ -553,7 +552,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, '自动化用例'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个脚本`)),
         h(
           FilterBar,
-          { activeCount: query ? 1 : 0 },
+          { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -562,7 +561,6 @@ export function createAppAssetsSection(kit: ClientKit) {
             placeholder: '搜索脚本编号、名称、说明或来源用例…',
             'aria-label': '搜索 APP 脚本',
           }),
-          query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
         ),
         items.length === 0
           ? h(Empty, {
@@ -912,7 +910,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, '公共流程'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个流程`)),
         h(
           FilterBar,
-          { activeCount: query ? 1 : 0 },
+          { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -921,7 +919,6 @@ export function createAppAssetsSection(kit: ClientKit) {
             placeholder: '搜索公共流程编号、名称或说明…',
             'aria-label': '搜索 APP 公共流程',
           }),
-          query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
         ),
         list.loading
           ? h(Empty, { text: '加载中…' })
@@ -1198,7 +1195,7 @@ export function createAppAssetsSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, '套件'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个套件`)),
         h(
           FilterBar,
-          { activeCount: query ? 1 : 0 },
+          { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -1207,7 +1204,6 @@ export function createAppAssetsSection(kit: ClientKit) {
             placeholder: '搜索套件编号、名称或说明…',
             'aria-label': '搜索 APP 串行套件',
           }),
-          query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
         ),
         suites.loading
           ? h(Empty, { text: '加载中…' })

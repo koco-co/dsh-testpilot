@@ -882,7 +882,14 @@ export function createDocsSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          {
+            activeCount: activeFilterCount,
+            onReset: () => {
+              setSearch('')
+              setStatusFilter('')
+              setSourceFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: search,
@@ -918,21 +925,6 @@ export function createDocsSection(kit: ClientKit) {
             h('option', { value: 'design' }, '设计稿'),
             h('option', { value: 'iteration' }, '仅迭代需求'),
           ),
-          activeFilterCount > 0
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tp-btn tp-btn-sm',
-                  onClick: () => {
-                    setSearch('')
-                    setStatusFilter('')
-                    setSourceFilter('')
-                  },
-                },
-                '清空筛选',
-              )
-            : null,
         ),
         filtered.length > 0
           ? h(

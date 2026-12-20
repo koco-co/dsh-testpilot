@@ -636,7 +636,7 @@ export function createDataSection(kit: ClientKit) {
             ),
             h(
               FilterBar,
-              { activeCount: [auditQuery.trim(), auditActor].filter(Boolean).length },
+              { activeCount: [auditQuery.trim(), auditActor].filter(Boolean).length, onReset: () => { setAuditQuery(''); setAuditActor('') } },
               h('input', {
                 className: 'tp-input tp-filter-search',
                 value: auditQuery,
@@ -651,7 +651,6 @@ export function createDataSection(kit: ClientKit) {
                 h('option', { value: 'human' }, '人工操作'),
                 h('option', { value: 'ai' }, 'AI 工具写入'),
               ),
-              auditQuery.trim() || auditActor ? h(Button, { size: 'sm', onClick: () => { setAuditQuery(''); setAuditActor('') } }, '清空筛选') : null,
             ),
             filteredAudit.length > 0
               ? h(
@@ -906,7 +905,7 @@ export function createDataSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount },
+          { activeCount: activeFilterCount, onReset: () => { setQuery(''); setTagFilter('') } },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -922,7 +921,6 @@ export function createDataSection(kit: ClientKit) {
                 ...allTags.map((tag) => h('option', { key: tag, value: tag }, tag)),
               )
             : null,
-          activeFilterCount > 0 ? h(Button, { size: 'sm', onClick: () => { setQuery(''); setTagFilter('') } }, '清空筛选') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复用。', action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验') })

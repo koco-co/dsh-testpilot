@@ -264,7 +264,7 @@ export function createPerfRecordsOverviewSection(
         ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter].filter(Boolean).length },
+          { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -282,7 +282,6 @@ export function createPerfRecordsOverviewSection(
             h('option', { value: 'error' }, '异常'),
             h('option', { value: 'running' }, '运行中'),
           ),
-          query || statusFilter ? h(Button, { onClick: () => { setQuery(''); setStatusFilter('') } }, '重置') : null,
         ),
         h(
           BatchBar,

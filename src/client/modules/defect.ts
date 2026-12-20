@@ -619,7 +619,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter, severityFilter, assigneeFilter].filter(Boolean).length },
+          { activeCount: [query, statusFilter, severityFilter, assigneeFilter, sort ? 'sort' : ''].filter(Boolean).length, onReset: clearAllFilters },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 200px', maxWidth: 280 },
@@ -662,9 +662,6 @@ export function createDefectModule(kit: DefectModuleKit) {
             'aria-label': '按指派人筛选',
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssigneeFilter(event.target.value),
           }),
-          query || statusFilter || severityFilter || assigneeFilter || sort
-            ? h(Button, { size: 'sm', onClick: clearAllFilters }, '清除筛选')
-            : null,
         ),
         view === 'list'
           ? h(

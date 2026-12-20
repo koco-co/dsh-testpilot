@@ -785,7 +785,7 @@ export function createWebModule(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: [query, modeFilter].filter(Boolean).length },
+          { activeCount: [query, modeFilter].filter(Boolean).length, onReset: () => { setQuery(''); setModeFilter('') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -801,9 +801,6 @@ export function createWebModule(kit: ClientKit) {
             h('option', { value: 'headless' }, 'Headless'),
             h('option', { value: 'headed' }, '有头模式'),
           ),
-          query || modeFilter
-            ? h('button', { type: 'button', className: 'tp-btn', onClick: () => { setQuery(''); setModeFilter('') } }, '重置')
-            : null,
         ),
         list,
         h(Pager, { page: pagedScripts.page, total: filteredScripts.length, onPage: pagedScripts.setPage }),

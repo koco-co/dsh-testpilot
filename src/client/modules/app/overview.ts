@@ -147,7 +147,7 @@ export function createAppOverviewSection(kit: ClientKit) {
         h('div', { className: 'tp-panel-head' }, h('h3', null, `运行记录（${filteredRuns.length}${filteredRuns.length !== runItems.length ? `/${runItems.length}` : ''}）`)),
         h(
           FilterBar,
-          { activeCount: runQuery ? 1 : 0 },
+          { activeCount: runQuery ? 1 : 0, onReset: () => setRunQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -156,7 +156,6 @@ export function createAppOverviewSection(kit: ClientKit) {
             placeholder: '搜索运行编号、脚本或状态…',
             'aria-label': '搜索 APP 运行记录',
           }),
-          runQuery ? h(Button, { onClick: () => setRunQuery('') }, '重置') : null,
         ),
         runItems.length === 0
           ? h(Empty, {

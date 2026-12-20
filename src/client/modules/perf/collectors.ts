@@ -335,7 +335,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
             h('div', { className: 'tp-panel-head' }, h('h3', null, '采集器'), h('span', { className: 'tp-hint' }, `${filteredCollectors.length}${filteredCollectors.length !== collectors.length ? `/${collectors.length}` : ''} 个 · 只允许本机/白名单地址`)),
             h(
               FilterBar,
-              { activeCount: query ? 1 : 0 },
+              { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
               h('input', {
                 className: 'tp-input',
                 style: { flex: '1 1 220px', maxWidth: 320 },
@@ -344,7 +344,6 @@ export function createPerfCollectorsSection(kit: ClientKit) {
                 placeholder: '搜索采集器名称、编号或地址…',
                 'aria-label': '搜索采集器',
               }),
-              query ? h(Button, { onClick: () => setQuery('') }, '重置') : null,
             ),
             filteredCollectors.length === 0
               ? h(Empty, { text: '暂无匹配的采集器', hint: '请调整搜索词。' })

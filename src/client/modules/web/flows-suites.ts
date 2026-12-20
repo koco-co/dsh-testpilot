@@ -135,7 +135,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: query ? 1 : 0 },
+          { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -144,7 +144,6 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
             placeholder: '搜索流程编号、名称或说明…',
             'aria-label': '搜索公共流程',
           }),
-          query ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
         ),
         items.length === 0
           ? h(Empty, { text: '暂无公共流程', hint: '将登录、准备数据等高频步骤沉淀为公共流程，供多个脚本复用。' })
@@ -363,7 +362,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: query ? 1 : 0 },
+        { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
         h('input', {
           className: 'tp-input',
           style: { flex: '1 1 220px', maxWidth: 320 },
@@ -372,7 +371,6 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           placeholder: '搜索套件编号、名称或说明…',
           'aria-label': '搜索 Web 测试套件',
         }),
-        query ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
       ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0

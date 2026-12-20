@@ -185,7 +185,7 @@ export function createDbModule(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: [query, filterConnection].filter(Boolean).length },
+          { activeCount: [query, filterConnection].filter(Boolean).length, onReset: () => { setQuery(''); setFilterConnection('') } },
           h('input', {
             className: 'tp-input',
             placeholder: '搜索名称、描述或 SQL',
@@ -204,13 +204,10 @@ export function createDbModule(kit: ClientKit) {
             h('option', { value: '' }, '全部连接'),
             connectionItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
           ),
-          query || filterConnection
-            ? h(Button, { onClick: () => { setQuery(''); setFilterConnection('') } }, '重置')
-            : null,
         ),
         visible.length === 0
           ? h(Empty, {
-              text: items.length === 0 ? '还没有公共 SQL 模板' : '没有匹配的公共 SQL',
+              text: items.length === 0 ? '暂无公共 SQL 模板' : '暂无匹配的公共 SQL',
               hint:
                 items.length === 0
                   ? '把常用只读查询保存成模板，之后可绑定连接一键复用到 SQL 查询页。'
@@ -544,7 +541,7 @@ export function createDbModule(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: [query, kindFilter !== 'all' ? kindFilter : '', envFilter].filter(Boolean).length },
+          { activeCount: [query, kindFilter !== 'all' ? kindFilter : '', envFilter].filter(Boolean).length, onReset: () => { setQuery(''); setKindFilter('all'); setEnvFilter('') } },
           h('input', {
             className: 'tp-input',
             placeholder: '搜索连接别名、主机或库名',
@@ -578,15 +575,12 @@ export function createDbModule(kit: ClientKit) {
                 envItems.map((env) => h('option', { key: env.id, value: env.id }, env.name)),
               )
             : null,
-          query || kindFilter !== 'all' || envFilter
-            ? h(Button, { onClick: () => { setQuery(''); setKindFilter('all'); setEnvFilter('') } }, '重置')
-            : null,
         ),
         list.loading
           ? h(Empty, { text: '加载中…' })
           : items.length === 0
             ? h(Empty, {
-                text: allItems.length === 0 ? '暂无数据库连接' : '没有匹配的连接',
+                text: allItems.length === 0 ? '暂无数据库连接' : '暂无匹配的数据库连接',
                 hint: allItems.length === 0 ? '点击右上角「新建连接」，按测试环境配置 MySQL / PostgreSQL / SQLite 连接。' : '换个关键词或清除类型筛选试试。',
               })
             : h(

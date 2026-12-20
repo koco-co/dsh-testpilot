@@ -196,7 +196,7 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: query ? 1 : 0 },
+        { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
         h('input', {
           className: 'tp-input',
           style: { flex: '1 1 220px', maxWidth: 320 },
@@ -205,7 +205,6 @@ export function createAutomationSection(kit: ClientKit) {
           placeholder: '搜索夹具编号、名称或说明…',
           'aria-label': '搜索测试夹具',
         }),
-        query ? h('button', { className: 'tp-btn', onClick: () => setQuery('') }, '重置') : null,
       ),
       items.length === 0
         ? h(Empty, { text: '暂无测试夹具', hint: '新建登录鉴权或前置数据准备夹具，供多条接口用例复用。' })
@@ -537,7 +536,7 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: [query, kindFilter].filter(Boolean).length },
+        { activeCount: [query, kindFilter].filter(Boolean).length, onReset: () => { setQuery(''); setKindFilter('') } },
         h('input', {
           className: 'tp-input',
           style: { flex: '1 1 220px', maxWidth: 320 },
@@ -554,7 +553,6 @@ export function createAutomationSection(kit: ClientKit) {
           h('option', { value: 'web' }, 'Web 套件'),
           h('option', { value: 'app' }, 'APP 套件'),
         ),
-        query || kindFilter ? h('button', { className: 'tp-btn', onClick: () => { setQuery(''); setKindFilter('') } }, '重置') : null,
       ),
       result ? h('div', { className: 'tp-success' }, result) : null,
       items.length === 0
@@ -898,7 +896,7 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: [query, enabledFilter].filter(Boolean).length },
+        { activeCount: [query, enabledFilter].filter(Boolean).length, onReset: () => { setQuery(''); setEnabledFilter('') } },
         h('input', {
           className: 'tp-input',
           style: { flex: '1 1 220px', maxWidth: 320 },
@@ -914,7 +912,6 @@ export function createAutomationSection(kit: ClientKit) {
           h('option', { value: 'enabled' }, '已启用'),
           h('option', { value: 'disabled' }, '未启用'),
         ),
-        query || enabledFilter ? h('button', { className: 'tp-btn', onClick: () => { setQuery(''); setEnabledFilter('') } }, '重置') : null,
       ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0

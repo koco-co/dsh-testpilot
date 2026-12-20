@@ -379,9 +379,9 @@ export function createUiPrimitives(deps: {
 
   /**
    * 筛选条：宽内容区直接平铺；xs 档收为「筛选」按钮 + 展开行，节省纵向空间。
-   * 展开状态只影响呈现，筛选控件的状态仍由页面自己持有，避免重复挂载控件。
+   * 传入 onReset 且 activeCount > 0 时自动展示统一已选计数与一键「清空筛选」按钮。
    */
-  function FilterBar(props: { activeCount?: number; children?: React.ReactNode }): JSX.Element {
+  function FilterBar(props: { activeCount?: number; onReset?: () => void; resetLabel?: string; children?: React.ReactNode }): JSX.Element {
     const [open, setOpen] = useState(() => (props.activeCount ?? 0) > 0)
     // 以筛选条自身宽度判断是否收敛：内容区 679px 时控件已换行成两排，低于 640px 收进按钮。
     const [compact, setCompact] = useState(false)
@@ -400,6 +400,7 @@ export function createUiPrimitives(deps: {
       return () => observer.disconnect()
     }, [])
     const count = props.activeCount ?? 0
+    const resetText = props.resetLabel ?? '清空筛选'
     return h(
       'div',
       {
@@ -407,17 +408,40 @@ export function createUiPrimitives(deps: {
         className: `tp-filter-bar tp-filter-bar-collapsible${compact ? ' tp-filter-bar-compact' : ''}${open ? ' tp-filter-bar-open' : ''}`,
       },
       h(
-        'button',
-        {
-          type: 'button',
-          className: 'tp-filter-bar-toggle',
-          'aria-expanded': open,
-          onClick: () => setOpen((value) => !value),
-        },
-        count > 0 ? `筛选（${count}）` : '筛选',
-        h('span', { className: 'tp-filter-bar-caret', 'aria-hidden': 'true' }, open ? '▴' : '▾'),
+        'div',
+        { className: 'tp-filter-bar-head' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-filter-bar-toggle',
+            'aria-expanded': open,
+            onClick: () => setOpen((value) => !value),
+          },
+          count > 0 ? `筛选（${count}）` : '筛选',
+          h('span', { className: 'tp-filter-bar-caret', 'aria-hidden': 'true' }, open ? '▴' : '▾'),
+        ),
+        compact && count > 0 && props.onReset
+          ? h(
+              'button',
+              { type: 'button', className: 'tp-filter-bar-reset', onClick: props.onReset },
+              resetText,
+            )
+          : null,
       ),
-      h('div', { className: 'tp-filter-bar-body' }, props.children),
+      h(
+        'div',
+        { className: 'tp-filter-bar-body' },
+        props.children,
+        count > 0 && props.onReset
+          ? h(
+              'div',
+              { className: 'tp-filter-bar-meta' },
+              h('span', { className: 'tp-filter-bar-count' }, `已选 ${count} 项`),
+              h('button', { type: 'button', className: 'tp-filter-bar-reset', onClick: props.onReset }, resetText),
+            )
+          : null,
+      ),
     )
   }
 

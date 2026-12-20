@@ -649,7 +649,10 @@ export function createScenarioModule(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: [caseQuery, caseSource !== 'all' ? caseSource : '', caseKind !== 'all' ? caseKind : '', caseVerify !== 'all' ? caseVerify : ''].filter(Boolean).length },
+          {
+            activeCount: [caseQuery, caseSource !== 'all' ? caseSource : '', caseKind !== 'all' ? caseKind : '', caseVerify !== 'all' ? caseVerify : ''].filter(Boolean).length,
+            onReset: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all') },
+          },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 240px', maxWidth: 360 },
@@ -682,9 +685,6 @@ export function createScenarioModule(kit: ClientKit) {
             h('option', { value: 'pending' }, '待验证'),
             h('option', { value: 'disabled' }, '已停用'),
           ),
-          caseQuery || caseSource !== 'all' || caseKind !== 'all' || caseVerify !== 'all'
-            ? h('button', { className: 'tp-btn', onClick: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all') } }, '清空筛选')
-            : null,
         ),
         h(
           BatchBar,
@@ -891,7 +891,7 @@ export function createScenarioModule(kit: ClientKit) {
         ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length },
+          { activeCount: [query, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('all') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 220px', maxWidth: 320 },
@@ -911,9 +911,6 @@ export function createScenarioModule(kit: ClientKit) {
             h('option', { value: 'confirmed' }, '已确认'),
             h('option', { value: 'draft' }, '草稿'),
           ),
-          query || statusFilter !== 'all'
-            ? h('button', { className: 'tp-btn', onClick: () => { setQuery(''); setStatusFilter('all') } }, '重置')
-            : null,
         ),
         list.loading && items.length === 0
           ? h(Empty, { text: '加载中…' })

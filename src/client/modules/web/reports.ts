@@ -342,7 +342,7 @@ export function createWebReportsSection(
         ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter, scriptFilter].filter(Boolean).length },
+          { activeCount: [query, statusFilter, scriptFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter(''); setScriptFilter('') } },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 200px', maxWidth: 280 },
@@ -369,9 +369,6 @@ export function createWebReportsSection(
             h('option', { value: '' }, '全部脚本'),
             (scriptsQuery.data?.items ?? []).map((script) => h('option', { key: script.id, value: script.id }, `${script.id} · ${script.name}`)),
           ),
-          query || statusFilter || scriptFilter
-            ? h('button', { type: 'button', className: 'tp-btn', onClick: () => { setQuery(''); setStatusFilter(''); setScriptFilter('') } }, '重置')
-            : null,
         ),
         h(
           BatchBar,
