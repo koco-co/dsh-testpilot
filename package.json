@@ -21,6 +21,9 @@
     "demo:db": "node scripts/make-demo-db.mjs"
   },
   "main": "./dist/host/index.js",
+  "bin": {
+    "testpilot": "./dist/cli/tp.cjs"
+  },
   "engines": {
     "node": ">=22"
   },

@@ -95,4 +95,4 @@ if (stale.length > 0) {
   process.exit(1)
 }
 
-console.log('build ok: dist/host/{index,preset-agent}.js, dist/client/client.js, dist/runner/{web,app,scenario-script}.cjs')
+console.log('build ok: dist/host/{index,preset-agent}.js, dist/client/client.js, dist/runner/{web,app,scenario-script}.cjs, dist/cli/tp.cjs')

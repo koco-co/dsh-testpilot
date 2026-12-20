@@ -158,7 +158,9 @@ export function caseSpecPromptLines(spec: CaseSpec): string[] {
 }
 
 export function resolveActiveProjectId(req: IncomingMessage, url: URL): string {
-  const rawId = String(req.headers['x-tp-workspace'] ?? url.searchParams.get('workspaceId') ?? '').trim()
+  const rawId = String(
+    req.headers['x-tp-workspace'] ?? req.headers['x-tp-project'] ?? url.searchParams.get('workspaceId') ?? '',
+  ).trim()
   const rawName = decodeURIComponent(String(req.headers['x-tp-workspace-name'] ?? '').trim())
   // 历史演示数据（projectId = default）归属到默认/主工作区（dsh-testpilot）；其余工作区按 workspaceId 严格隔离。
   if (!rawId || rawId === DEFAULT_PROJECT_ID || rawName === 'dsh-testpilot') return DEFAULT_PROJECT_ID

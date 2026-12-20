@@ -47,6 +47,7 @@ import {
   type GenerationRecord,
   type AiGeneration,
   type AiGenerationKind,
+  type AiWriteBatch,
   type ImportRecord,
   type Interface,
   type PerfCollector,
@@ -76,7 +77,8 @@ import { applyEnvironmentAuth, executeScenario, type DbAssertOutcome, type DbAss
 import { runDbQuery } from "./db.js"
 import { substituteVars } from "./http-util.js"
 import { TOOL_NAMES, registerTools } from "./tools.js"
-import { artifactsRoot, cleanupStaleWebJobs, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
+import { artifactsRoot, cleanupStaleWebJobs, pluginRoot, prepareArtifactDir, probeWritableDir, resolveArtifact, writeRunLog } from "./web.js"
+import { cleanupCliRuntime, ensureCliShims, publishCliRuntime } from "./core/cli-runtime.js"
 import { createAiService } from "./core/ai-service.js"
 import { createArtifactService } from "./core/artifacts.js"
 import { createConsistencyAuditor } from "./core/consistency.js"
@@ -204,6 +206,53 @@ export function apply(ctx: {
     } catch {
       return null
     }
+  }
+
+  const cliEntryPath = join(pluginRoot(), 'dist', 'cli', 'tp.cjs')
+  ensureCliShims(cliEntryPath)
+  let publishedCliOrigin: string | null = null
+  const syncCliRuntime = (): void => {
+    const baseUrl = origin()
+    if (!baseUrl || baseUrl === publishedCliOrigin) return
+    try {
+      publishCliRuntime({ version: PLUGIN_VERSION, baseUrl, token, cliPath: cliEntryPath })
+      publishedCliOrigin = baseUrl
+    } catch {
+      /* 缓存目录不可写时不阻塞宿主启动 */
+    }
+  }
+  syncCliRuntime()
+
+  /** 按请求头或 CLI 透传的 x-tp-cwd 解析工作区归属。 */
+  const resolveRequestWorkspace = async (
+    req: IncomingMessage,
+    url: URL,
+  ): Promise<{ projectId: string; title: string; source: 'header' | 'cwd' | 'default' }> => {
+    const explicitId = String(
+      req.headers['x-tp-workspace'] ?? req.headers['x-tp-project'] ?? url.searchParams.get('workspaceId') ?? '',
+    ).trim()
+    const explicitName = decodeURIComponent(String(req.headers['x-tp-workspace-name'] ?? '').trim())
+    if (explicitId) {
+      return {
+        projectId: resolveActiveProjectId(req, url),
+        title: explicitName,
+        source: 'header',
+      }
+    }
+    const cwd = String(req.headers['x-tp-cwd'] ?? '').trim()
+    if (cwd && ctx.workspaceRegistry?.resolveByPath) {
+      try {
+        const ws = await ctx.workspaceRegistry.resolveByPath(cwd)
+        if (ws?.id) {
+          const title = typeof ws.title === 'string' ? ws.title : ''
+          const projectId = title === 'dsh-testpilot' ? DEFAULT_PROJECT_ID : String(ws.id)
+          return { projectId, title, source: 'cwd' }
+        }
+      } catch {
+        /* 无法按目录反查时回退默认工作区 */
+      }
+    }
+    return { projectId: DEFAULT_PROJECT_ID, title: '', source: 'default' }
   }
 
   /**
@@ -458,14 +507,29 @@ export function apply(ctx: {
   }
 
   /** 写一条审计日志（只读展示用；写失败不影响主流程）。workspaceId 必须归属当前请求工作区，避免审计串库。 */
-  const writeAudit = async (action: string, target: string, detail = '', workspaceId: string = DEFAULT_PROJECT_ID): Promise<void> => {
+  const writeAudit = async (
+    action: string,
+    target: string,
+    detail = '',
+    workspaceId: string = DEFAULT_PROJECT_ID,
+    meta?: { actor?: 'ai' | 'human'; batchId?: string | null; credentialId?: string | null },
+  ): Promise<void> => {
     if (!domain) return
     try {
       const at = nowIso()
       const id = `AUD-${Date.now()}-${randomBytes(3).toString('hex')}`
       await createScopedDomain(domain, workspaceId)
         .table<AuditLogRecord>('auditlogs')
-        .put(id, { id, at, actor: 'human', batchId: null, credentialId: null, action, target, detail })
+        .put(id, {
+          id,
+          at,
+          actor: meta?.actor ?? 'human',
+          batchId: meta?.batchId ?? null,
+          credentialId: meta?.credentialId ?? null,
+          action,
+          target,
+          detail,
+        })
     } catch {
       // 审计是旁路，失败不阻断业务动作。
     }
@@ -594,6 +658,15 @@ export function apply(ctx: {
       await startScheduler()
       void cleanupStaleWebJobs().catch(() => { /* 启动阶段清理残留作业失败不影响服务可用 */ })
       void runConsistencyAudit('startup').catch(() => { /* 启动一致性自检失败不阻塞初始化 */ })
+      syncCliRuntime()
+      if (!publishedCliOrigin) {
+        void (async () => {
+          for (let attempt = 0; attempt < 20 && !publishedCliOrigin; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 150))
+            syncCliRuntime()
+          }
+        })()
+      }
       consistencyTimer = setInterval(() => {
         void runConsistencyAudit('scheduled').catch(() => { /* 定时一致性自检失败待下周期重试 */ })
       }, 6 * 60 * 60 * 1000)
@@ -992,7 +1065,23 @@ export function apply(ctx: {
         return
       }
     }
-    const activeProjectId = resolveActiveProjectId(req, url)
+    const resolvedWorkspace = await resolveRequestWorkspace(req, url)
+    const activeProjectId = resolvedWorkspace.projectId
+    const requestBatchId = String(req.headers['x-tp-batch-id'] ?? '').trim()
+    const requestSkill = String(req.headers['x-tp-skill'] ?? '').trim()
+    if (method === 'GET' && path === '/tp/api/whoami') {
+      send(res, 200, {
+        ok: true,
+        version: PLUGIN_VERSION,
+        projectId: activeProjectId,
+        workspaceTitle: resolvedWorkspace.title,
+        workspaceSource: resolvedWorkspace.source,
+        actor: isAiOrCliRequest(req) ? 'ai' : 'human',
+        cli: isAiOrCliRequest(req),
+        pid: process.pid,
+      })
+      return
+    }
     const store = createScopedDomain(domain, activeProjectId)
     const tableOf = <T>(tableName: string): KvTable<T> => store.table<T>(tableName)
 
@@ -1020,17 +1109,42 @@ export function apply(ctx: {
     const smoke = store.table<{ id: string; at: string; note: string }>('smoke')
 
     /**
-     * #121 & #169：记录本轮 AI 生成结果（按会话累积，覆盖 10 类资产）。
-     * 只有携带 x-tp-session 的调用（即 TestPilot 工具）才登记，页面手工新建不产生生成摘要。
+     * #121 & #169 & #347：记录本轮 AI/CLI 生成结果（按会话或批次累积，覆盖 10 类资产）。
+     * 携带 x-tp-session 或经 CLI 通道写入时登记；若携带 x-tp-batch-id 则同步挂入对应 AiWriteBatch.targetIds。
      */
     const recordGenerated = async (
       kind: AiGenerationKind,
       ids: string[],
       meta?: { op?: 'create' | 'update'; model?: string; skill?: string; promptVersion?: string },
     ): Promise<void> => {
-      const sessionId = String(req.headers['x-tp-session'] ?? '').trim()
-      if (!sessionId || ids.length === 0) return
+      if (ids.length === 0) return
       const at = nowIso()
+      if (requestBatchId) {
+        try {
+          const batchTable = tableOf<AiWriteBatch>('aiwritebatches')
+          const batch = await batchTable.get(requestBatchId)
+          if (batch && batch.status !== 'reverted') {
+            const nextTargets = Array.from(new Set([...(batch.targetIds ?? []), ...ids]))
+            await batchTable.put(batch.id, {
+              ...batch,
+              targetIds: nextTargets,
+              status: batch.totalCount > 0 && nextTargets.length >= batch.totalCount ? 'completed' : batch.status,
+              updatedAt: at,
+            })
+          }
+        } catch {
+          /* 批次追踪失败不阻断资产写入 */
+        }
+      }
+      const rawSession = String(req.headers['x-tp-session'] ?? '').trim()
+      const sessionId =
+        rawSession ||
+        (isAiOrCliRequest(req)
+          ? requestBatchId
+            ? `batch:${requestBatchId}`
+            : `cli:${meta?.skill || requestSkill || 'general'}:${at.slice(0, 10)}`
+          : '')
+      if (!sessionId) return
       const merge = (current: string[]): string[] => Array.from(new Set([...current, ...ids]))
 
       // 1. 兼容旧 generationrecords（前 3 类资产）
@@ -1439,7 +1553,10 @@ export function apply(ctx: {
         executeScenarioAndRecord,
         runInterfaceAttempt,
         writeAudit: (action: string, target: string, detail = '', workspaceId?: string) =>
-          writeAudit(action, target, detail, workspaceId ?? activeProjectId),
+          writeAudit(action, target, detail, workspaceId ?? activeProjectId, {
+            actor: isAiOrCliRequest(req) ? 'ai' : 'human',
+            batchId: requestBatchId || null,
+          }),
         applyEnvironmentVariables,
         collectUnresolvedPlaceholders,
         validatePerfHeaders,
@@ -1505,6 +1622,7 @@ export function apply(ctx: {
     handler: async (req: IncomingMessage, res: ServerResponse) => {
       try {
         await ready
+        syncCliRuntime()
         await handle(req, res)
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 500
@@ -1521,6 +1639,7 @@ export function apply(ctx: {
     if (consistencyTimer) clearInterval(consistencyTimer)
     consistencyTimer = null
     if (getActiveUiNonce() === uiNonce) setActiveUiNonce(null)
+    cleanupCliRuntime()
     releaseHostLock()
   })
 }
