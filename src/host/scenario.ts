@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import type { Environment, ExtractRule, Interface, RunStep, Scenario, ScenarioStep } from '../shared/entities.js'
+import type { AllowlistRuleInput } from '../shared/target-url.js'
 import { executeWithRetry } from './executor.js'
 import { joinUrl, substitutePathParams, substituteVars } from './http-util.js'
 import { redactText } from '../shared/redact.js'
@@ -213,6 +214,8 @@ export interface ScenarioExecRequest {
   stopAfterStep?: number
   /** 每完成一步即回调（供 SSE 实时推送步骤进度）。 */
   onStep?: (step: RunStep, totalSteps: number) => void
+  /** 工作区出站目标白名单（#151）：透传给每步 HTTP 执行器。 */
+  allowlist?: AllowlistRuleInput[]
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -542,6 +545,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
         assertions: step.assertions.length > 0 ? step.assertions : iface.assertions,
         extracts: mergeExtracts(iface.extracts, step.extracts),
         timeoutMs: spec.timeoutMs,
+        allowlist: spec.allowlist,
       },
       retryPolicy,
       isTeardown ? undefined : effectiveSignal,

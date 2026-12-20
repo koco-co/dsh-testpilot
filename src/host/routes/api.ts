@@ -1245,6 +1245,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
           const prefixCount = effective.steps.length - scenario.steps.length
           const adjustedStopAfter =
             typeof input.data.stopAfterStep === 'number' ? input.data.stopAfterStep + prefixCount : undefined
+          const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
           const outcome = await executeScenario(
             {
               scenario: effective,
@@ -1255,6 +1256,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
               teardownSteps,
               stopAfterStep: adjustedStopAfter,
               runDbAssert: createDbAssertRunner(activeProjectId),
+              allowlist: wsSec.allowlist,
               onStep: (step, totalSteps) => {
                 const safeStep = redactRunSteps([step], envSecrets)[0] ?? step
                 emitRunEvent(runId, { type: 'step', runId, step: safeStep, totalSteps, at: nowIso() })

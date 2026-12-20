@@ -2,11 +2,10 @@
 
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import type { Environment, Interface, PerfBaseline, PerfCollector, PerfDataset, PerfMonitorSnapshot, PerfResult, PerfScenario, Run, Scenario } from '../../shared/entities.js'
-import { assertUrlAllowed } from '../executor.js'
 import { runPerf, type PerfChainStep } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
 import { artifactsRoot, writeRunLog } from '../web.js'
-import { DEFAULT_PROJECT_ID, HttpError, getGlobalSecurityLimits, nowIso } from './http.js'
+import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getGlobalSecurityLimits, getWorkspaceSecurityConfig, nowIso } from './http.js'
 import { emitRunEvent } from './run-events.js'
 import { createScopedDomain, nextEntityId, type Domain, type KvTable } from './storage.js'
 
@@ -89,6 +88,7 @@ export function createPerfService(deps: PerfServiceDeps) {
   ): Promise<{ run: Run; result: PerfResult }> => {
     const domain = deps.getDomain()
     if (!domain) throw new HttpError(503, '测试资产存储尚未就绪')
+    const allowlist = (await getWorkspaceSecurityConfig(domain, workspaceId)).allowlist
     const scoped = createScopedDomain(domain, workspaceId)
     let rows: Array<Record<string, string>> = []
     if (scenario.datasetId) {
@@ -187,6 +187,7 @@ export function createPerfService(deps: PerfServiceDeps) {
           rampUpSec: scenario.rampUpSec ?? 0,
           durationSec: scenario.durationSec,
           rows,
+          allowlist,
           ...(chainSteps ? { chainSteps } : {}),
         },
         combinedSignal,
@@ -246,7 +247,9 @@ export function createPerfService(deps: PerfServiceDeps) {
       for (const collector of collectors.slice(0, 3)) {
         let base: URL
         try {
-          base = assertUrlAllowed(collector.baseUrl)
+          const check = await checkTargetUrlStrict(collector.baseUrl, allowlist)
+          if (!check.ok) throw new Error(check.message)
+          base = new URL(collector.baseUrl)
         } catch (err) {
           lastErr = err instanceof Error ? err.message : '采集器地址不合法'
           continue

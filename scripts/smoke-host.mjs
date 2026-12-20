@@ -10,7 +10,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply, cronNext, ensureCliShims, inject, migrateLegacyScopedSettingKeys, name } from '../dist/host/index.js'
 
@@ -6656,6 +6656,152 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
       JSON.stringify(serverPaths) === JSON.stringify(['GET /api/v3/pet', 'GET /v2/override', 'POST /path-base/override']),
     `[#211] OpenAPI servers 前缀未并入导入路径：${JSON.stringify({ status: serverImport.status, paths: serverPaths })}`,
   )
+}
+
+// #151：出站 allowlist 必须透传到接口直跑、节点流、性能压测与远程数据库四条路径。
+{
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((item) => item && item.family === 'IPv4' && !item.internal)?.address
+  expect(Boolean(lan), '#151 自动回归需要本机非回环 IPv4 地址')
+  const lanCidr = `${lan.split('.').slice(0, 3).join('.')}.0/24`
+  let okHits = 0
+  let redirectHits = 0
+  const allowTargetServer = createServer((req, res) => {
+    if (req.url === '/redirect') {
+      redirectHits += 1
+      res.writeHead(302, { location: `http://${lan}:${allowTargetServer.address().port}/ok` })
+      res.end()
+      return
+    }
+    if (req.url?.includes('/api/v1/query_range')) {
+      redirectHits += 1
+      res.writeHead(302, { location: `http://${lan}:${allowTargetServer.address().port}/ok` })
+      res.end()
+      return
+    }
+    if (req.url === '/ok') okHits += 1
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true }))
+  })
+  await new Promise((resolve) => allowTargetServer.listen(0, '0.0.0.0', resolve))
+  const allowTargetPort = allowTargetServer.address().port
+  const lanUrl = `http://${lan}:${allowTargetPort}/ok`
+  const created = { perf: [], db: [], scenarios: [], interfaces: [], environments: [], allowlist: [], collectors: [] }
+  try {
+    const allowEnv = await api('/tp/api/environments', {
+      method: 'POST',
+      body: JSON.stringify({ scope: 'api', name: '#151回环入口', baseUrl: `http://127.0.0.1:${allowTargetPort}` }),
+    })
+    expect(allowEnv.status === 201, `[#151] 回环测试环境创建失败：${JSON.stringify(allowEnv.body)}`)
+    created.environments.push(allowEnv.body.item.id)
+    const allowIface = await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({ name: '#151跳转接口', method: 'GET', path: '/redirect' }),
+    })
+    expect(allowIface.status === 201, `[#151] 跳转测试接口创建失败：${JSON.stringify(allowIface.body)}`)
+    created.interfaces.push(allowIface.body.item.id)
+    const allowScenario = await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: '#151白名单透传回归',
+        steps: [{ kind: 'request', interfaceId: allowIface.body.item.id, name: '跳转白名单验证' }],
+      }),
+    })
+    const allowScenarioId = allowScenario.body.item.id
+    created.scenarios.push(allowScenarioId)
+    const allowConfirm = await api(`/tp/api/scenarios/${allowScenarioId}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+    expect(allowConfirm.status === 200 && allowConfirm.body.item?.status === 'confirmed', `[#151] 节点流确认失败：${JSON.stringify(allowConfirm.body)}`)
+
+    const blockedScenario = await api(`/tp/api/scenarios/${allowScenarioId}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ environmentId: allowEnv.body.item.id }),
+    })
+    expect(
+      blockedScenario.status === 200 && blockedScenario.body.run?.status !== 'passed' && /白名单/.test(JSON.stringify(blockedScenario.body)),
+      `[#151] 未放行时节点流 302 应被拦截：${JSON.stringify(blockedScenario.body)}`,
+    )
+    const blockedDirect = await api('/tp/api/execute', {
+      method: 'POST',
+      body: JSON.stringify({ method: 'GET', url: lanUrl, timeoutMs: 1000 }),
+    })
+    expect(
+      blockedDirect.status === 200 && blockedDirect.body.result?.ok === false && /白名单/.test(String(blockedDirect.body.result?.error)),
+      `[#151] 未放行时接口直跑应被拦截：${JSON.stringify(blockedDirect.body)}`,
+    )
+    const blockedPerf = await api('/tp/api/perf/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({ name: '#151未放行性能场景', url: lanUrl, vus: 1, durationSec: 1 }),
+    })
+    expect(blockedPerf.status === 422 && blockedPerf.body.code === 'ALLOWLIST_BLOCKED', `[#151] 未放行时性能场景应被拦截：${JSON.stringify(blockedPerf.body)}`)
+    const dbPayload = { name: '#151未放行数据库', kind: 'mysql', host: lan, port: 3306, database: 'audit151', username: 'audit', password: 'audit-not-secret' }
+    const blockedDb = await api('/tp/api/db/connections', { method: 'POST', body: JSON.stringify(dbPayload) })
+    expect(blockedDb.status === 422 && blockedDb.body.code === 'ALLOWLIST_BLOCKED', `[#151] 未放行时数据库连接应被拦截：${JSON.stringify(blockedDb.body)}`)
+    const blockedCollector = await api('/tp/api/perf/collectors', {
+      method: 'POST',
+      body: JSON.stringify({ name: '#151未放行采集器', baseUrl: lanUrl }),
+    })
+    expect(blockedCollector.status === 422 && blockedCollector.body.code === 'ALLOWLIST_BLOCKED', `[#151] 未放行时性能采集器应被拦截：${JSON.stringify(blockedCollector.body)}`)
+
+    const added = await api('/tp/api/security/allowlist', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'cidr', pattern: lanCidr, note: '#151 smoke regression' }),
+    })
+    expect(added.status === 201 && added.body.entry?.pattern === lanCidr, `[#151] 测试 allowlist 创建失败：${JSON.stringify(added.body)}`)
+    created.allowlist.push(added.body.entry.id)
+
+    const passedDirect = await api('/tp/api/execute', {
+      method: 'POST',
+      body: JSON.stringify({ method: 'GET', url: lanUrl, timeoutMs: 3000 }),
+    })
+    expect(passedDirect.status === 200 && passedDirect.body.result?.ok === true && passedDirect.body.run?.status === 'passed', `[#151] 放行后接口直跑应命中：${JSON.stringify(passedDirect.body)}`)
+    const passedScenario = await api(`/tp/api/scenarios/${allowScenarioId}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ environmentId: allowEnv.body.item.id }),
+    })
+    expect(passedScenario.status === 200 && passedScenario.body.run?.status === 'passed', `[#151] 放行后节点流 302 应命中：${JSON.stringify(passedScenario.body)}`)
+    const allowedPerf = await api('/tp/api/perf/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({ name: '#151放行性能场景', url: lanUrl, vus: 1, durationSec: 1 }),
+    })
+    expect(allowedPerf.status === 201, `[#151] 放行后性能场景应可创建：${JSON.stringify(allowedPerf.body)}`)
+    created.perf.push(allowedPerf.body.item.id)
+    const perfRan = await api(`/tp/api/perf/scenarios/${allowedPerf.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+    expect(perfRan.status === 200 && perfRan.body.run?.status === 'passed' && okHits > 0, `[#151] 放行后性能请求应命中：${JSON.stringify({ status: perfRan.status, run: perfRan.body.run?.status, hits: okHits })}`)
+    const allowedDb = await api('/tp/api/db/connections', { method: 'POST', body: JSON.stringify(dbPayload) })
+    expect(allowedDb.status === 201, `[#151] 放行后数据库连接应可保存：${JSON.stringify(allowedDb.body)}`)
+    created.db.push(allowedDb.body.item.id)
+    const allowedCollector = await api('/tp/api/perf/collectors', {
+      method: 'POST',
+      body: JSON.stringify({ name: '#151放行采集器', baseUrl: lanUrl }),
+    })
+    expect(allowedCollector.status === 201, `[#151] 放行后性能采集器应可创建：${JSON.stringify(allowedCollector.body)}`)
+    created.collectors.push(allowedCollector.body.item.id)
+    const redirectingCollector = await api(`/tp/api/perf/collectors/${allowedCollector.body.item.id}/test`, { method: 'POST' })
+    expect(redirectingCollector.status === 424 && /重定向/.test(String(redirectingCollector.body.error)), `[#151] 放行后采集器也不得自动跟随 302：${JSON.stringify(redirectingCollector.body)}`)
+
+    const removed = await api(`/tp/api/security/allowlist/${added.body.entry.id}`, { method: 'DELETE' })
+    expect(removed.status === 200, `[#151] 临时 allowlist 清理失败：${JSON.stringify(removed.body)}`)
+    created.allowlist = []
+    const blockedAgain = await api('/tp/api/execute', {
+      method: 'POST',
+      body: JSON.stringify({ method: 'GET', url: lanUrl, timeoutMs: 1000 }),
+    })
+    expect(blockedAgain.status === 200 && blockedAgain.body.result?.ok === false && /白名单/.test(String(blockedAgain.body.result?.error)), `[#151] 移除 allowlist 后应再次拦截：${JSON.stringify(blockedAgain.body)}`)
+    const blockedCollectorAgain = await api(`/tp/api/perf/collectors/${allowedCollector.body.item.id}/test`, { method: 'POST' })
+    expect(blockedCollectorAgain.status === 422 && blockedCollectorAgain.body.code === 'ALLOWLIST_BLOCKED', `[#151] 移除 allowlist 后采集器应再次被拦截：${JSON.stringify(blockedCollectorAgain.body)}`)
+    expect(redirectHits > 0 && okHits > 0, `[#151] 白名单回归服务未观测到请求：redirect=${redirectHits} ok=${okHits}`)
+  } finally {
+    for (const id of created.collectors) await api(`/tp/api/perf/collectors/${id}`, { method: 'DELETE' })
+    for (const id of created.perf) await api(`/tp/api/perf/scenarios/${id}`, { method: 'DELETE' })
+    for (const id of created.db) await api(`/tp/api/db/connections/${id}`, { method: 'DELETE' })
+    for (const id of created.scenarios) await api(`/tp/api/scenarios/${id}`, { method: 'DELETE' })
+    for (const id of created.interfaces) await api(`/tp/api/interfaces/${id}`, { method: 'DELETE' })
+    for (const id of created.environments) await api(`/tp/api/environments/${id}`, { method: 'DELETE' })
+    for (const id of created.allowlist) await api(`/tp/api/security/allowlist/${id}`, { method: 'DELETE' })
+    await new Promise((resolve) => allowTargetServer.close(resolve))
+  }
+  console.log(`- #151: allowlist 在接口/节点流/性能/数据库四条路径均命中，未放行与移除后拒绝 ok (hits=${okHits})`)
 }
 
 server.close()

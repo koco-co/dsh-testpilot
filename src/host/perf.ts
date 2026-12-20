@@ -5,9 +5,10 @@
  * 在 durationSec 内统计吞吐/延迟/错误率，返回结构化汇总。
  * 不依赖任何外部压测工具；单次最多 20000 个请求，避免误伤本机。
  */
-import { assertUrlAllowed } from './executor.js'
+import { checkTargetUrlStrict } from './core/http.js'
 import { humanizeHostError } from './errors.js'
 import type { PerfResult } from '../shared/entities.js'
+import type { AllowlistRuleInput } from '../shared/target-url.js'
 
 export interface PerfChainStep {
   name: string
@@ -31,6 +32,8 @@ export interface PerfRequest {
   rows?: Array<Record<string, string>>
   /** 有限步接口链路压测（P1-5）：存在时按序执行链路内各 HTTP 步骤与变量提取。 */
   chainSteps?: PerfChainStep[]
+  /** 工作区出站目标白名单（#151）：每个实际请求（含数据行/链路变量展开后的 URL）都做严格校验。 */
+  allowlist?: AllowlistRuleInput[]
 }
 
 /**
@@ -98,19 +101,25 @@ export async function runPerf(
   onProgress?: (partial: Partial<PerfResult>, elapsedMs: number) => void,
 ): Promise<{ perf: PerfResult; canceled?: boolean }> {
   const rows = spec.rows ?? []
+  const allowlist = spec.allowlist ?? []
+  const validateTarget = async (raw: string): Promise<string> => {
+    const check = await checkTargetUrlStrict(raw, allowlist)
+    if (!check.ok) throw new Error(check.message)
+    return new URL(raw).toString()
+  }
   const chainSteps = spec.chainSteps && spec.chainSteps.length > 0 ? spec.chainSteps : null
   // 每个数据行先做 URL 白名单校验，避免某一行拼出非回环地址后才在 worker 里失败。
   const variants: RequestVariant[] = []
   const missing = new Set<string>()
   if (!chainSteps) {
     if (rows.length === 0) {
-      variants.push({ target: assertUrlAllowed(spec.url).toString(), headers: spec.headers, body: spec.body ?? null })
+      variants.push({ target: await validateTarget(spec.url), headers: spec.headers, body: spec.body ?? null })
     } else {
       for (const row of rows) {
         const headers: Record<string, string> = {}
         for (const [key, value] of Object.entries(spec.headers)) headers[applyRow(key, row, missing)] = applyRow(value, row, missing)
         variants.push({
-          target: assertUrlAllowed(applyRow(spec.url, row, missing)).toString(),
+          target: await validateTarget(applyRow(spec.url, row, missing)),
           headers,
           body: spec.body ? applyRow(spec.body, row, missing) : null,
         })
@@ -182,7 +191,7 @@ export async function runPerf(
             break
           }
           try {
-            const stepUrl = assertUrlAllowed(applyRow(step.url, vars)).toString()
+            const stepUrl = await validateTarget(applyRow(step.url, vars))
             const stepHeaders: Record<string, string> = {}
             for (const [k, v] of Object.entries(step.headers)) {
               stepHeaders[applyRow(k, vars)] = applyRow(v, vars)

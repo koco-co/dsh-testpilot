@@ -96,6 +96,7 @@ import {
   HttpError,
   PLUGIN_VERSION,
   getActiveUiNonce,
+  getWorkspaceSecurityConfig,
   isAiOrCliRequest,
   isLoopback,
   migrateLegacyScopedSettingKeys,
@@ -413,6 +414,7 @@ export function apply(ctx: {
   ): Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }> => {
     if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
     const scoped = createScopedDomain(domain, workspaceId)
+    const wsSec = await getWorkspaceSecurityConfig(domain, workspaceId)
     const interfaceTable = scoped.table<Interface>('interfaces')
     const runTable = scoped.table<Run>('runs')
     const envSecrets = env.variables.filter((item) => item.secret).map((item) => item.value)
@@ -426,6 +428,7 @@ export function apply(ctx: {
       environment: env,
       lookupInterface: (key) => Promise.resolve(interfaceTable.get(key)).then((v) => v ?? null),
       runDbAssert: createDbAssertRunner(workspaceId),
+      allowlist: wsSec.allowlist,
       variables: input.variables,
       timeoutMs: input.timeoutMs,
       teardownSteps,
@@ -1241,6 +1244,8 @@ export function apply(ctx: {
         throw new HttpError(422, toErrorMessage(error))
       }
       const startedAt = nowIso()
+      if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
+      const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
       const { outcome } = await executeWithRetry(
         {
           method,
@@ -1252,6 +1257,7 @@ export function apply(ctx: {
           assertions,
           extracts,
           timeoutMs: data.timeoutMs,
+          allowlist: wsSec.allowlist,
         },
         iface?.retry,
       )

@@ -9,7 +9,8 @@
 
 import mysql from 'mysql2/promise'
 import pg from 'pg'
-import { getGlobalSecurityLimits } from './core/http.js'
+import { HttpError, checkTargetUrlStrict, getGlobalSecurityLimits } from './core/http.js'
+import type { AllowlistRuleInput } from '../shared/target-url.js'
 import {
   assertReadOnlySql,
   checkSqliteFile,
@@ -28,6 +29,8 @@ export interface DbConnectConfig {
   username?: string
   password?: string
   database?: string
+  /** 发起实际连接前必须按工作区安全白名单校验 host:port（#151）。 */
+  allowlist?: AllowlistRuleInput[]
 }
 
 export interface DbTableItem {
@@ -95,6 +98,26 @@ function validateRemoteConfig(config: DbConnectConfig): {
     throw new Error('端口号需在 1 ~ 65535 之间')
   }
   return { host, port, user, password: config.password ?? '', database }
+}
+
+/**
+ * #151：数据库出站连接统一走工作区 host/CIDR 白名单（含 DNS 解析的实际 IP 校验）。
+ * SQLite 只读本机文件，不走网络；MySQL/PostgreSQL 必须经此检查。
+ */
+export async function assertDbTargetAllowed(config: DbConnectConfig): Promise<void> {
+  if (config.kind === 'sqlite') return
+  const { host, port } = validateRemoteConfig(config)
+  const authority = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
+  let target: string
+  try {
+    target = new URL(`http://${authority}:${port}/`).toString()
+  } catch {
+    throw new HttpError(422, '数据库主机地址格式不正确')
+  }
+  const check = await checkTargetUrlStrict(target, config.allowlist ?? [])
+  if (!check.ok) {
+    throw new HttpError(422, check.message, check.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+  }
 }
 
 /** 安全替换 SQL 中的 ? 占位符，自动跳过单/双引号字面量与单行/块注释。 */
@@ -179,6 +202,7 @@ function bindSqliteParams(sql: string, params?: unknown[]): string {
 
 async function withMysql<T>(config: DbConnectConfig, fn: (conn: mysql.Connection) => Promise<T>): Promise<T> {
   const remote = validateRemoteConfig(config)
+  await assertDbTargetAllowed(config)
   const conn = await mysql.createConnection({
     host: remote.host,
     port: remote.port,
@@ -197,6 +221,7 @@ async function withMysql<T>(config: DbConnectConfig, fn: (conn: mysql.Connection
 
 async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Promise<T>, timeoutMs = QUERY_TIMEOUT_MS): Promise<T> {
   const remote = validateRemoteConfig(config)
+  await assertDbTargetAllowed(config)
   const client = new pg.Client({
     host: remote.host,
     port: remote.port,

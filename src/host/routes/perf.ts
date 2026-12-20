@@ -16,12 +16,11 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, errorText, getGlobalSecurityLimits, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
 import { consumeOneTimeCredential, verifyPerfPlanBinding } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { humanizeHostError } from "../errors.js"
-import { assertUrlAllowed } from "../executor.js"
 import { artifactsRoot } from "../web.js"
 import { cronNext } from "../core/cron.js"
 import { emitRunEvent } from "../core/run-events.js"
@@ -35,6 +34,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     validatePerfHeaders, validatePerfBody,
     assertPerfEnvironment, runPerfScenarioShared, schedulePerfPlan, clearPerfPlanTimer, perfPlanNextRunAt, resolveArtifactPaths, recordGenerated,
   } = rc.services
+
+  const assertPerfTarget = async (raw: string): Promise<void> => {
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const check = await checkTargetUrlStrict(raw, wsSec.allowlist)
+    if (!check.ok) throw new HttpError(422, check.message, check.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+  }
 
   /* ---------------- 性能测试场景（v1.6）：本机 HTTP 压测 ---------------- */
 
@@ -59,11 +64,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(422, '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排', 'COMPLEX_SCENARIO_BLOCKED')
       }
     }
-    try {
-      assertUrlAllowed(input.data.url)
-    } catch (error) {
-      throw new HttpError(422, error instanceof Error ? error.message : '压测地址不合法')
-    }
+    await assertPerfTarget(input.data.url)
     if (input.data.datasetId) {
       const dataset = (await tableOf<PerfDataset>('perfdatasets').get(input.data.datasetId)) ?? null
       if (!dataset) throw new HttpError(422, `压测数据集不存在：${input.data.datasetId}`)
@@ -129,11 +130,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
           }
         }
         if (input.data.url !== undefined) {
-          try {
-            assertUrlAllowed(input.data.url)
-          } catch (error) {
-            throw new HttpError(422, error instanceof Error ? error.message : '压测地址不合法')
-          }
+          await assertPerfTarget(input.data.url)
         }
         if (input.data.scenarioId) {
           const linked = await tableOf<Scenario>('scenarios').get(input.data.scenarioId)
@@ -534,12 +531,13 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     return rows.sort((a, b) => a.id.localeCompare(b.id))
   }
 
-  const collectorUrl = (raw: string): URL => {
-    try {
-      return assertUrlAllowed(raw)
-    } catch (error) {
-      throw new HttpError(422, `采集器地址不可用：${errorText(error)}`)
+  const collectorUrl = async (raw: string): Promise<URL> => {
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const check = await checkTargetUrlStrict(raw, wsSec.allowlist)
+    if (!check.ok) {
+      throw new HttpError(422, `采集器地址不可用：${check.message}`, check.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
     }
+    return new URL(raw)
   }
 
   interface PromPoint { t: number; v: number }
@@ -583,7 +581,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     rangeSeconds: number,
     stepSeconds: number,
   ): Promise<{ series: PromSeries[]; stats: PromStats; query: { expr: string; start: number; end: number; step: number } }> => {
-    const base = collectorUrl(collector.baseUrl)
+    const base = await collectorUrl(collector.baseUrl)
     const raw = base.toString().replace(/\/+$/, '')
     const url = new URL(/\/api\/v1\/query_range$/.test(raw) ? raw : raw + '/api/v1/query_range')
     const end = Math.floor(Date.now() / 1000)
@@ -596,7 +594,11 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     const timer = setTimeout(() => controller.abort(), 6_000)
     let payload: unknown
     try {
-      const response = await fetch(url, { signal: controller.signal })
+      // #151：采集器查询同样不得自动跟随 3xx 到未校验的目标。
+      const response = await fetch(url, { redirect: 'manual', signal: controller.signal })
+      if (response.status >= 300 && response.status < 400) {
+        throw new HttpError(424, `采集器返回 HTTP ${response.status} 重定向被安全策略拦截`)
+      }
       if (!response.ok) throw new HttpError(424, `采集器返回 HTTP ${response.status}`)
       payload = await response.json()
     } catch (error) {
@@ -637,7 +639,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/perf/collectors') {
     const input = perfCollectorCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-    collectorUrl(input.data.baseUrl)
+    await collectorUrl(input.data.baseUrl)
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'pcoll')
     const at = nowIso()
     const collector: PerfCollector = {
@@ -687,7 +689,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = perfCollectorPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
-        if (input.data.baseUrl) collectorUrl(input.data.baseUrl)
+        if (input.data.baseUrl) await collectorUrl(input.data.baseUrl)
         const updated: PerfCollector = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),

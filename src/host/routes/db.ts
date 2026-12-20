@@ -26,7 +26,7 @@ import { redactRowValues } from '../../shared/redact.js'
 import { collect, credentialRef, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { checkSqliteFile } from "../sqlite.js"
-import { describeDbTable, listDbTables, runDbQuery, testDbConnection, type DbConnectConfig } from "../db.js"
+import { assertDbTargetAllowed, describeDbTable, listDbTables, runDbQuery, testDbConnection, type DbConnectConfig } from "../db.js"
 import { humanizeHostError } from "../errors.js"
 
 export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
@@ -51,6 +51,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
 
     const dbCredentialName = (id: string): string => credentialRef('TESTPILOT_DATABASE', id, 'PASSWORD')
     const toConnectConfig = async (connection: DbConnection, overridePassword?: string): Promise<DbConnectConfig> => {
+      const wsSec = await getWorkspaceSecurityConfig(rc.domain, activeProjectId)
       let password = overridePassword ?? ''
       if (!overridePassword && connection.passwordCredentialKey) {
         if (!ctx.credentials) throw new HttpError(503, '当前宿主未提供凭据服务，无法读取数据库密码')
@@ -82,6 +83,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         username: connection.username,
         password,
         database: connection.database,
+        allowlist: wsSec.allowlist,
       }
     }
 
@@ -126,6 +128,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         }
       }
       try {
+        const wsSec = await getWorkspaceSecurityConfig(rc.domain, activeProjectId)
         const result = await testDbConnection({
           kind,
           path: input.data.path,
@@ -134,9 +137,11 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           username: input.data.username,
           password,
           database: input.data.database,
+          allowlist: wsSec.allowlist,
         })
         send(res, 200, { ok: true, ...result })
       } catch (error) {
+        if (error instanceof HttpError) throw error
         throw new HttpError(422, humanizeHostError(error, { fallback: '数据库连接测试失败' }))
       }
       return true
@@ -161,6 +166,15 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         if (!input.data.host?.trim()) throw new HttpError(422, '请填写数据库主机地址')
         if (!input.data.database?.trim()) throw new HttpError(422, '请填写数据库名')
         if (!input.data.username?.trim()) throw new HttpError(422, '请填写数据库用户名')
+        const wsSec = await getWorkspaceSecurityConfig(rc.domain, activeProjectId)
+        await assertDbTargetAllowed({
+          kind,
+          host: input.data.host.trim(),
+          port: input.data.port,
+          username: input.data.username.trim(),
+          database: input.data.database.trim(),
+          allowlist: wsSec.allowlist,
+        })
       }
       const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'db')
       const at = nowIso()
@@ -216,6 +230,17 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
             if (!ctx.credentials) throw new HttpError(503, '当前宿主未提供凭据服务，无法安全更新数据库密码')
             passwordCredentialKey = dbCredentialName(connection.id)
             await ctx.credentials.set(passwordCredentialKey, input.data.password)
+          }
+          if (nextKind !== 'sqlite') {
+            const wsSec = await getWorkspaceSecurityConfig(rc.domain, activeProjectId)
+            await assertDbTargetAllowed({
+              kind: nextKind,
+              host: input.data.host !== undefined ? input.data.host.trim() : (connection.host ?? ''),
+              port: input.data.port !== undefined ? input.data.port : (connection.port ?? undefined),
+              username: input.data.username !== undefined ? input.data.username.trim() : (connection.username ?? ''),
+              database: input.data.database !== undefined ? input.data.database.trim() : (connection.database ?? ''),
+              allowlist: wsSec.allowlist,
+            })
           }
           const updated: DbConnection = {
             ...connection,
@@ -305,6 +330,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           rows: redactRowValues(result.rows, wsSec.customRedactRules, sensitiveCols),
         })
       } catch (error) {
+        if (error instanceof HttpError) throw error
         throw new HttpError(422, humanizeHostError(error, { fallback: 'SQL 执行失败' }))
       }
       return true
