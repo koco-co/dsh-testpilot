@@ -43,7 +43,7 @@ entryPoints:
 
 ## 标准工作流
 
-1. **查看既有规范与用例风格**：执行 `~/.cache/dsh-testpilot/bin/tp query case-specs` 与 `~/.cache/dsh-testpilot/bin/tp query cases --limit 20 --fields id,title,priority,status` 了解已有规范版本和用例写法。
+1. **查看既有规范与用例风格**：执行 `tp query case-specs` 与 `tp query cases --limit 20 --fields id,title,priority,status` 了解已有规范版本和用例写法。
 2. **通读样例**：逐个文件提取用例结构特征（标题写法、步骤粒度、预期结果表达、优先级与标签口径、数据构造方式、清理要求、常见反模式）。
 3. **字段级提炼**：对 `title`、`precondition`、`steps`、`expected`、`priority`、`tags`、`module`、`dataSetup`、`cleanup`、`forbidden` 十个字段，各给一条可判定规则（避免「尽量」「合理」等模糊词）与一条样例摘录。
 4. **证据与置信度**：每条规则引用文件名与原文摘录；样例覆盖不足时降低 confidence（0–1），并在 notes 说明缺口。
@@ -74,7 +74,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 已先通过 `~/.cache/dsh-testpilot/bin/tp query case-specs` 检查已有规范版本
+- [ ] 已先通过 `tp query case-specs` 检查已有规范版本
 - [ ] 十个核心字段均给出可判定规则或明确标注缺口
 - [ ] 输出符合 JSON 结构且未直接写库
 
@@ -82,7 +82,7 @@ entryPoints:
 
 ### 正例 1
 - **输入**：基于 `sample-cases.md` 提炼团队用例规范
-- **输出**：先执行 `~/.cache/dsh-testpilot/bin/tp query case-specs` 检查现状，提取标题动词前缀、步骤编号与预期结果格式，输出完整 JSON 草案并附证据摘录与置信度 `0.85`。
+- **输出**：先执行 `tp query case-specs` 检查现状，提取标题动词前缀、步骤编号与预期结果格式，输出完整 JSON 草案并附证据摘录与置信度 `0.85`。
 
 ### 正例 2
 - **输入**：样例中缺少 `cleanup` 清理步骤示例

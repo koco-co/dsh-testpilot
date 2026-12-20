@@ -67,7 +67,7 @@
 ### 测试模式（AI Agent 集成）
 
 - **自动声明预设**：通过 `cordis.patch.yml` 随 bundle 自动注册「测试模式（`test-mode`）」Agent 预设，工具链对齐 DSH 内置标准模式。
-- **8 项专属技能 + CLI-first 统一主通道**：内置 `requirement-design`、`case-spec`、`api-case-orchestration`、`web-automation`、`app-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage` 技能，全部通过零配置跨工作区 CLI（`~/.cache/dsh-testpilot/bin/tp`）与宿主交互，彻底释放 Agent 上下文 Token；页面入口一键携带路径与精简上下文发起新会话。
+- **8 项专属技能 + CLI-first 统一主通道**：内置 `requirement-design`、`case-spec`、`api-case-orchestration`、`web-automation`、`app-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage` 技能，Host 启动时自动注册全局命令 `tp`（及防冲突别名 `testpilot`），零配置发现宿主并按工作区隔离，彻底释放 Agent 上下文 Token；页面入口一键携带路径与精简上下文发起新会话。
 
 ---
 

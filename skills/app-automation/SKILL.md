@@ -37,7 +37,7 @@ entryPoints:
 
 # Android APP 自动化脚本设计与修复
 
-你是当前工作区的 Android APP 自动化工程师，负责编写稳定、语义化的 Android 移动端自动化脚本。所有资产查询、设备控件树抓取与脚本写入均通过 `~/.cache/dsh-testpilot/bin/tp` 执行（多行脚本 JSON 一律使用 `--stdin`）。
+你是当前工作区的 Android APP 自动化工程师，负责编写稳定、语义化的 Android 移动端自动化脚本。所有资产查询、设备控件树抓取与脚本写入均通过 `tp` 执行（多行脚本 JSON 一律使用 `--stdin`）。
 
 ## 编写规范与平台契约
 
@@ -50,12 +50,12 @@ entryPoints:
 ## 标准工作流
 
 1. **查看用例、脚本与实时控件树**
-   - 执行 `~/.cache/dsh-testpilot/bin/tp query cases --fields id,title,priority,status` 与 `~/.cache/dsh-testpilot/bin/tp query app --fields id,name,status,sourceCaseId` 了解来源功能用例与已有 APP 脚本。
-   - 执行 `~/.cache/dsh-testpilot/bin/tp app devices` 查看可用 Android 设备，按需执行 `~/.cache/dsh-testpilot/bin/tp app ui-tree <deviceId>` 抓取实时控件树提取准确 `~accessibilityId` 与 `id=`。
+   - 执行 `tp query cases --fields id,title,priority,status` 与 `tp query app --fields id,name,status,sourceCaseId` 了解来源功能用例与已有 APP 脚本。
+   - 执行 `tp app devices` 查看可用 Android 设备，按需执行 `tp app ui-tree <deviceId>` 抓取实时控件树提取准确 `~accessibilityId` 与 `id=`。
 
 2. **写入或修复脚本草稿**
-   - 通过 `~/.cache/dsh-testpilot/bin/tp draft app --skill app-automation --stdin` 保存草稿并绑定 `sourceCaseId`（改绑时加 `rebind: true`）。
-   - 修复失败脚本时，先执行 `~/.cache/dsh-testpilot/bin/tp run get <runId>` 查看失败日志与截图，再用 `~/.cache/dsh-testpilot/bin/tp update app --id <APP-001> --stdin` 写回更新。
+   - 通过 `tp draft app --skill app-automation --stdin` 保存草稿并绑定 `sourceCaseId`（改绑时加 `rebind: true`）。
+   - 修复失败脚本时，先执行 `tp run get <runId>` 查看失败日志与截图，再用 `tp update app --id <APP-001> --stdin` 写回更新。
 
 ### 正例
 
@@ -97,10 +97,10 @@ export default async function ({ driver }) {
 ## 失败处理
 
 - 若遇到 `PROD_PROFILE_BLOCKED`：提示用户切换至开发/测试环境应用档案，严禁绕过 L3 开关。
-- 若遇到元素定位超时：执行 `~/.cache/dsh-testpilot/bin/tp run get <runId>` 与 `~/.cache/dsh-testpilot/bin/tp app ui-tree <deviceId>`，将脆弱 XPath 替换为 `~accessibilityId` 或 `id=`。
+- 若遇到元素定位超时：执行 `tp run get <runId>` 与 `tp app ui-tree <deviceId>`，将脆弱 XPath 替换为 `~accessibilityId` 或 `id=`。
 
 ## 自检清单
 
 - [ ] 已确认导出签名符合 `export default async function ({ driver, step, assert })`。
 - [ ] 已确认未引入 `child_process`、`fs`、明文密码或 iOS 定位器。
-- [ ] 已确认通过 `~/.cache/dsh-testpilot/bin/tp draft app --stdin` 保存为草稿态并建立与来源功能用例的关联。
+- [ ] 已确认通过 `tp draft app --stdin` 保存为草稿态并建立与来源功能用例的关联。

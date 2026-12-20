@@ -21,7 +21,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 │  └─ 注入测试模式 CLI-first 提示词  │ ◄─────── 声明 preset-test-mode (对齐标准模式)
 │                                  │           + 加载 skills/ 下 8 项测试技能
 │ dist/cli/tp.cjs                  │
-│  └─ ~/.cache/dsh-testpilot/bin/tp│
+│  └─ 自动注册全局命令 tp/testpilot│
 └──────────────────────────────────┘
                │
                ▼ (ctx.subprocess)
@@ -36,7 +36,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 
 ### 2.1 Host 侧（`src/host/`）
 - `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/tp/api/*` 本机路由与鉴权、按请求头或 CLI 透传的 `x-tp-cwd` 实现工作区数据隔离（`createScopedDomain`）、发布 `runtime.json` 与跨工作区 CLI 入口、调度 cron 计划，并将各业务域路由分发至 `routes/*`。
-- `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cli-runtime.ts`（`0o600` `runtime.json` 与 `~/.cache/dsh-testpilot/bin/{tp,tp.cjs}` 跨工作区入口发布/清理）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
+- `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cli-runtime.ts`（`0o600` `runtime.json`、`~/.cache/dsh-testpilot/bin/{tp,testpilot,tp.cjs}` 注入宿主 `PATH` 及安全软链至 `~/.local/bin`）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
 - `routes/`：按业务域拆分的 8 组路由模块——`security.ts`、`functional.ts`、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
 - `domain.ts`：`testpilot` 存储域 schema 定义（v27，43 张表，JSON per-record）。
 - `preset-agent.ts`：配合 `cordis.patch.yml` 的 `preset-test-mode` 声明，注入测试模式专属 CLI-first 工作流指导。
@@ -80,7 +80,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 ### 2.4 工作区隔离的请求契约
 - `/tp/api/*` 的每次读写都必须携带 `x-tp-workspace`（可附 URL 编码的 `x-tp-workspace-name`）；host 用 `createScopedDomain` 按该标识过滤与落库，缺失时才回退默认工作区 `PROJ-001`。
 - 页面请求由 `call()` 统一附加当前工作区头。host 内部为套件、计划、压测、场景执行发起 fetch 时，必须显式传入资产自身的 `projectId`（例如 `suite.projectId`、`plan.projectId`），不能依赖请求上下文；运行记录写入时 `projectId` 必须使用资产业务工作区，但 `nextEntityId` 始终使用 `PROJ-001` 的全局计数器分配，不能按工作区从 0 计数（见 ADR-0059）。
-- AI 会话通过本地 CLI（`~/.cache/dsh-testpilot/bin/tp`）调用本机 API：CLI 每次请求自动透传 `x-tp-cwd: process.cwd()`（也可通过 `--workspace` 显式传 `x-tp-workspace`），Host 无显式工作区头时调用 `workspaceRegistry.resolveByPath(cwd)` 自动反查工作区；无法解析时回退默认工作区。同时打通 `x-tp-batch-id`、`x-tp-skill` 与 `x-tp-session` 追踪审计与批次目标。
+- AI 会话通过全局短命令 `tp`（防冲突别名 `testpilot`，Host 启动自动注册）调用本机 API：CLI 每次请求自动透传 `x-tp-cwd: process.cwd()`（也可通过 `--workspace` 显式传 `x-tp-workspace`），Host 无显式工作区头时调用 `workspaceRegistry.resolveByPath(cwd)` 自动反查工作区；无法解析时回退默认工作区。同时打通 `x-tp-batch-id`、`x-tp-skill` 与 `x-tp-session` 追踪审计与批次目标。
 - 该契约由 ADR-0058 固化；实体编号的全局唯一性由 ADR-0059 固化。新增内部 fetch、工具或实体类型时须同步检查，避免数据静默写入默认工作区或产生跨工作区主键冲突。
 
 ## 3. 安全边界

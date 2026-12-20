@@ -22,6 +22,7 @@
   },
   "main": "./dist/host/index.js",
   "bin": {
+    "tp": "./dist/cli/tp.cjs",
     "testpilot": "./dist/cli/tp.cjs"
   },
   "engines": {

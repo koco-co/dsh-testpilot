@@ -1610,3 +1610,4 @@ export function apply(ctx: {
 export { isResolvedIpAllowed } from "../shared/target-url.js"
 export { parseAndroidUiHierarchyXml } from "./android/ui-tree.js"
 export { migrateLegacyScopedSettingKeys } from "./core/http.js"
+export { ensureCliShims } from "./core/cli-runtime.js"

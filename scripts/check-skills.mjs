@@ -30,8 +30,9 @@ for (const m of cliSubMatch[1].matchAll(/(?:'([a-z0-9-]+)'|([a-z0-9-]+))\s*:\s*\
 }
 
 const RESOURCE_COMMANDS = new Set(['query', 'draft', 'update', 'status'])
-const CLI_INVOCATION_PATTERN = /~\/\.cache\/dsh-testpilot\/bin\/tp(?:\.cjs)?\s+([a-z0-9-]+)(?:\s+([a-z0-9-]+))?/g
+const CLI_INVOCATION_PATTERN = /`tp\s+([a-z0-9-]+)(?:\s+([a-z0-9-]+))?(?:[^`]*)`/g
 const STALE_RELATIVE_CLI_PATTERN = /node\s+dist\/cli\/tp\.cjs/g
+const VERBOSE_SHIM_CALL_PATTERN = /~\/\.cache\/dsh-testpilot\/bin\/tp(?:\.cjs)?\s+[a-z0-9-]+/g
 
 // 2. 已彻底下线的旧内置工具名黑名单（防止在 Skill / 系统提示词 / 界面联动提示词中回流）
 const RETIRED_TOOL_NAMES = new Set([
@@ -112,19 +113,25 @@ function validateCliPair(scopeLabel, cmd, second) {
   }
 }
 
-function validateTextCliAndRetiredTools(scopeLabel, text) {
+function validateTextCliAndRetiredTools(scopeLabel, text, opts = {}) {
   if (STALE_RELATIVE_CLI_PATTERN.test(text)) {
     STALE_RELATIVE_CLI_PATTERN.lastIndex = 0
-    fail(scopeLabel, '存在失效的相对路径调用 `node dist/cli/tp.cjs`，请改用 `~/.cache/dsh-testpilot/bin/tp`')
+    fail(scopeLabel, '存在失效的相对路径调用 `node dist/cli/tp.cjs`，请改用短命令 `tp`')
   }
   STALE_RELATIVE_CLI_PATTERN.lastIndex = 0
+
+  if (opts.forbidVerbosePath && VERBOSE_SHIM_CALL_PATTERN.test(text)) {
+    VERBOSE_SHIM_CALL_PATTERN.lastIndex = 0
+    fail(scopeLabel, '存在冗长路径调用 `~/.cache/dsh-testpilot/bin/tp <cmd>`，请统一简写为全局命令 `tp <cmd>`')
+  }
+  VERBOSE_SHIM_CALL_PATTERN.lastIndex = 0
 
   const noCodeBlocks = text.replace(/```[\s\S]*?```/g, '')
   for (const m of noCodeBlocks.matchAll(RETIRED_TOOL_REGEX)) {
     fail(scopeLabel, `残留了已下线的内置工具名：${m[1]}`)
   }
 
-  for (const m of text.matchAll(CLI_INVOCATION_PATTERN)) {
+  for (const m of noCodeBlocks.matchAll(CLI_INVOCATION_PATTERN)) {
     validateCliPair(scopeLabel, m[1], m[2])
   }
 }
@@ -206,14 +213,18 @@ for (const dir of entries) {
   if (posMatches.length < 2) fail(dir, `正文至少需要 2 个「### 正例」，当前 ${posMatches.length}`)
   if (negMatches.length < 1) fail(dir, `正文至少需要 1 个「### 反例」，当前 ${negMatches.length}`)
 
-  validateTextCliAndRetiredTools(dir, text)
+  validateTextCliAndRetiredTools(dir, text, { forbidVerbosePath: true })
 }
 
-// 4. 同步校验模板、系统提示词与界面 AI 联动提示词，确保全仓无旧工具名与失效相对路径
-for (const extraRel of ['skills/_TEMPLATE.md', 'src/host/preset-agent.ts', 'src/client/prompts.ts']) {
+// 4. 同步校验模板、系统提示词与界面 AI 联动提示词，确保全仓无旧工具名、无失效相对路径与冗长路径
+for (const [extraRel, forbidVerbosePath] of [
+  ['skills/_TEMPLATE.md', true],
+  ['src/host/preset-agent.ts', true],
+  ['src/client/prompts.ts', true],
+]) {
   const full = path.join(root, extraRel)
   if (fs.existsSync(full)) {
-    validateTextCliAndRetiredTools(extraRel, fs.readFileSync(full, 'utf8'))
+    validateTextCliAndRetiredTools(extraRel, fs.readFileSync(full, 'utf8'), { forbidVerbosePath })
   }
 }
 

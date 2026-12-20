@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply, cronNext, inject, migrateLegacyScopedSettingKeys, name } from '../dist/host/index.js'
+import { apply, cronNext, ensureCliShims, inject, migrateLegacyScopedSettingKeys, name } from '../dist/host/index.js'
 
 /** 版本号唯一来源：package.json；host health 与测试断言都从这里取值。 */
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
@@ -542,6 +542,42 @@ const doctorOut = await cliJson(['doctor'])
 expect(
   doctorOut.ok === true && doctorOut.runtimeLoaded === true && doctorOut.baseUrl === base && doctorOut.actor === 'ai',
   `跨目录零配置 tp doctor 失败：${JSON.stringify(doctorOut)}`,
+)
+// #351：验证 Host 已将 bin 目录注入 process.env.PATH，可直接调用裸命令 `tp` 与 `testpilot`
+expect((process.env.PATH ?? '').includes(join(cliCacheDir, 'bin')), 'Host 启动未将 CLI bin 注入 process.env.PATH')
+const execFileAsyncGlobal = promisify(execFile)
+const { stdout: bareTpOut } = await execFileAsyncGlobal('tp', ['doctor'], {
+  cwd: tmpdir(),
+  env: { ...process.env, TESTPILOT_CACHE_DIR: cliCacheDir },
+  encoding: 'utf8',
+})
+const bareTpDoctor = JSON.parse(bareTpOut)
+expect(bareTpDoctor.ok === true && bareTpDoctor.baseUrl === base, `直接调用全局裸命令 tp doctor 失败：${JSON.stringify(bareTpDoctor)}`)
+const { stdout: bareAliasOut } = await execFileAsyncGlobal('testpilot', ['doctor'], {
+  cwd: tmpdir(),
+  env: { ...process.env, TESTPILOT_CACHE_DIR: cliCacheDir },
+  encoding: 'utf8',
+})
+const bareAliasDoctor = JSON.parse(bareAliasOut)
+expect(bareAliasDoctor.ok === true && bareAliasDoctor.baseUrl === base, `直接调用别名命令 testpilot doctor 失败：${JSON.stringify(bareAliasDoctor)}`)
+// #351：验证用户级 ~/.local/bin 软链注册与同名文件防覆盖保护
+const tempUserBinClean = join(artifactsDir, 'user-bin-clean')
+const regClean = ensureCliShims(runtimeJson.cliPath, { userBinDir: tempUserBinClean })
+expect(
+  regClean.userLinks.some((l) => l.name === 'tp' && l.status === 'linked') &&
+    regClean.userLinks.some((l) => l.name === 'testpilot' && l.status === 'linked'),
+  `用户目录软链注册失败：${JSON.stringify(regClean)}`,
+)
+const tempUserBinConflict = join(artifactsDir, 'user-bin-conflict')
+mkdirSync(tempUserBinConflict, { recursive: true })
+const customTpFile = join(tempUserBinConflict, 'tp')
+writeFileSync(customTpFile, '#!/bin/sh\necho custom-tp\n', 'utf8')
+const regConflict = ensureCliShims(runtimeJson.cliPath, { userBinDir: tempUserBinConflict })
+expect(
+  regConflict.userLinks.some((l) => l.name === 'tp' && l.status === 'skipped_conflict') &&
+    regConflict.userLinks.some((l) => l.name === 'testpilot' && l.status === 'linked') &&
+    readFileSync(customTpFile, 'utf8').includes('custom-tp'),
+  `防冲突保护失效：${JSON.stringify(regConflict)}`,
 )
 const cliClarResources = await cliJson(['resources'])
 expect(
