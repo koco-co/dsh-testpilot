@@ -592,13 +592,13 @@ export function createDbModule(kit: ClientKit) {
             : h(
                 TableFrame,
                 {
-                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed tp-db-connections',
                   tableId: 'db-connections',
                   columns: [
-                    { label: '连接别名', width: '24%' },
+                    { label: '连接别名', width: '140px' },
                     { label: '类型', width: '12%', compact: true, align: 'center' },
-                    { label: '所属环境', width: '14%', optional: true },
-                    { label: '连接目标', width: '22%', optional: true },
+                    { label: '所属环境', width: '96px', optional: true },
+                    { label: '连接目标', optional: true },
                     { label: '备注', width: '12%', optional: true },
                     { label: '操作', width: '16%', align: 'center' },
                   ],
