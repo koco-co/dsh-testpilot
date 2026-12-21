@@ -1345,8 +1345,69 @@ try {
   await page.waitForTimeout(300)
   console.log('✓ E2E 19: 接口列表窄屏加载不闪空态，错误可重试，空态收紧且唯一 CTA')
 
+  // ── 用例 20：#217 采集器 Modal 与压测场景 Drawer 的 422 错误留在弹窗内 ────
+  allowExpected422 = true
+  try {
+    await clickTopModule('性能测试')
+    await clickSubmenu('服务器数据采集')
+    await page.getByRole('button', { name: '新建采集器', exact: true }).first().click()
+    const collectorDialog = page.locator('.tp-modal[role="dialog"]')
+    await collectorDialog.waitFor({ state: 'visible', timeout: 10000 })
+    await collectorDialog.locator('input').nth(0).fill('E2E_217_采集器422')
+    await collectorDialog.locator('input').nth(1).fill('http://example.com/metrics')
+    const collectorResponsePromise = page.waitForResponse(
+      (res) => res.url().endsWith('/tp/api/perf/collectors') && res.request().method() === 'POST',
+    )
+    await collectorDialog.getByRole('button', { name: '保存', exact: true }).click()
+    const collectorResponse = await collectorResponsePromise
+    assert(collectorResponse.status() === 422, `#217 采集器非白名单地址应由后端返回 422，实际 ${collectorResponse.status()}`)
+    const collectorAlert = collectorDialog.locator('.tp-alert-bar')
+    await collectorAlert.waitFor({ state: 'visible', timeout: 10000 })
+    const collectorAlertText = await collectorAlert.innerText()
+    assert(collectorAlertText.includes('采集器地址不可用：目标地址（example.com）'), `#217 采集器应显示后端地址校验错误：${collectorAlertText}`)
+    assert((await page.locator('.tp-content > .tp-alert-bar').count()) === 0, '#217 采集器表单错误不应同时渲染在页面顶部遮罩后')
+    assert((await page.locator('.tp-alert-bar').count()) === 1 && (await collectorDialog.isVisible()), '#217 采集器保存失败后错误条应只在仍打开的弹窗内')
+    await collectorDialog.getByRole('button', { name: '取消', exact: true }).click()
+    await collectorDialog.waitFor({ state: 'hidden', timeout: 10000 })
+    await page.getByRole('button', { name: '新建采集器', exact: true }).first().click()
+    await collectorDialog.waitFor({ state: 'visible', timeout: 10000 })
+    assert((await collectorDialog.locator('.tp-alert-bar').count()) === 0, '#217 重新打开新建采集器不应残留上一次错误')
+    await collectorDialog.getByRole('button', { name: '取消', exact: true }).click()
+    await collectorDialog.waitFor({ state: 'hidden', timeout: 10000 })
+
+    await clickTopModule('性能测试')
+    await clickSubmenu('压测场景')
+    await page.getByRole('button', { name: '新建场景', exact: true }).first().click()
+    const scenarioFormDrawer = page.locator('.tp-drawer[role="dialog"]')
+    await scenarioFormDrawer.waitFor({ state: 'visible', timeout: 10000 })
+    await scenarioFormDrawer.getByLabel('场景名称').fill('E2E_217_场景422')
+    await scenarioFormDrawer.getByLabel('目标 URL（可用 {{变量}}）').fill('https://example.com')
+    const scenarioResponsePromise = page.waitForResponse(
+      (res) => res.url().endsWith('/tp/api/perf/scenarios') && res.request().method() === 'POST',
+    )
+    await scenarioFormDrawer.getByRole('button', { name: '保存场景', exact: true }).click()
+    const scenarioResponse = await scenarioResponsePromise
+    assert(scenarioResponse.status() === 422, `#217 压测场景非白名单 URL 应由后端返回 422，实际 ${scenarioResponse.status()}`)
+    const scenarioAlert = scenarioFormDrawer.locator('.tp-alert-bar')
+    await scenarioAlert.waitFor({ state: 'visible', timeout: 10000 })
+    const scenarioAlertText = await scenarioAlert.innerText()
+    assert(scenarioAlertText.includes('目标地址（example.com）未在当前工作区安全白名单中'), `#217 压测场景应显示后端地址校验错误：${scenarioAlertText}`)
+    assert((await page.locator('.tp-content > .tp-alert-bar').count()) === 0, '#217 压测场景表单错误不应同时渲染在页面顶部遮罩后')
+    assert((await page.locator('.tp-alert-bar').count()) === 1 && (await scenarioFormDrawer.isVisible()), '#217 压测场景保存失败后错误条应只在仍打开的抽屉内')
+    await scenarioFormDrawer.getByRole('button', { name: '取消', exact: true }).click()
+    await scenarioFormDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+    await page.getByRole('button', { name: '新建场景', exact: true }).first().click()
+    await scenarioFormDrawer.waitFor({ state: 'visible', timeout: 10000 })
+    assert((await scenarioFormDrawer.locator('.tp-alert-bar').count()) === 0, '#217 重新打开新建压测场景不应残留上一次错误')
+    await scenarioFormDrawer.getByRole('button', { name: '取消', exact: true }).click()
+    await scenarioFormDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+    console.log('✓ E2E 20: 采集器 Modal 与压测场景 Drawer 的后端 422 错误显示在弹窗内部，关闭重开不残留')
+  } finally {
+    allowExpected422 = false
+  }
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (19/19, 0 console errors)')
+  console.log('ALL E2E PASSED (20/20, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})

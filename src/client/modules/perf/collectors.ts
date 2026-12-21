@@ -136,6 +136,8 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     const [result, setResult] = useState<PerfQueryResponse | null>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    /** #217：表单提交错误必须显示在弹窗内部，不能继续复用页面顶部的 error。 */
+    const [formError, setFormError] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [panelName, setPanelName] = useState('')
@@ -156,6 +158,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       setFormBaseUrl('http://127.0.0.1:9090')
       setFormDescription('')
       setFieldErrors({})
+      setFormError(null)
       setFormOpen(true)
     }
 
@@ -165,11 +168,13 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       setFormBaseUrl(item.baseUrl)
       setFormDescription(item.description)
       setFieldErrors({})
+      setFormError(null)
       setFormOpen(true)
     }
 
     const saveCollector = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
+      setFormError(null)
       const nextErrors: Record<string, string> = {}
       if (formName.trim() === '') nextErrors.name = '请填写采集器名称'
       if (formBaseUrl.trim() === '') nextErrors.baseUrl = '请填写采集器地址'
@@ -189,7 +194,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         setMessage(editId ? '采集器已更新。' : '采集器已创建。')
         list.reload()
       } catch (cause) {
-        setError(toErrorMessage(cause))
+        setFormError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -468,9 +473,10 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         ? h(Modal, {
             title: editId ? '编辑采集器' : '新建采集器',
             description: '支持 Prometheus 兼容 HTTP 数据源；只允许本机或白名单地址，查询由宿主代理。',
-            onClose: () => setFormOpen(false),
-            footer: [h(Button, { key: 'cancel', onClick: () => setFormOpen(false) }, '取消'), h(Button, { key: 'save', variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-collector-form') as HTMLFormElement | null; form?.requestSubmit() } }, '保存')],
+            onClose: () => { setFormError(null); setFormOpen(false) },
+            footer: [h(Button, { key: 'cancel', onClick: () => { setFormError(null); setFormOpen(false) } }, '取消'), h(Button, { key: 'save', variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-collector-form') as HTMLFormElement | null; form?.requestSubmit() } }, '保存')],
             children: h('form', { id: 'tp-perf-collector-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void saveCollector(event) } },
+              formError ? h(ErrorBanner, { error: formError }) : null,
               h('label', null, '名称',
                 h('input', {
                   className: fieldErrors.name ? 'tp-input tp-input-err' : 'tp-input',

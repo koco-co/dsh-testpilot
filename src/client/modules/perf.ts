@@ -261,6 +261,8 @@ export function createPerfModule(kit: ClientKit) {
     const [environmentId, setEnvironmentId] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    /** #217：场景表单提交错误显示在抽屉内部；页面级 error 留给列表/执行/删除等操作。 */
+    const [formError, setFormError] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [runningId, setRunningId] = useState<string | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
@@ -309,6 +311,7 @@ export function createPerfModule(kit: ClientKit) {
       setBody('')
       setEnvironmentId('')
       setError(null)
+      setFormError(null)
       setFieldErrors({})
       setShowForm(true)
     }
@@ -331,6 +334,7 @@ export function createPerfModule(kit: ClientKit) {
       setBody(scenario.body ?? '')
       setEnvironmentId(scenario.environmentId ?? '')
       setError(null)
+      setFormError(null)
       setFieldErrors({})
       setShowForm(true)
     }
@@ -339,6 +343,7 @@ export function createPerfModule(kit: ClientKit) {
 
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
+      setFormError(null)
       const nextErrors: Record<string, string> = {}
       if (name.trim() === '') nextErrors.name = '请填写场景名称'
       if (url.trim() === '') nextErrors.url = '请填写目标 URL'
@@ -433,10 +438,11 @@ export function createPerfModule(kit: ClientKit) {
         if (editingId) await call('/tp/api/perf/scenarios/' + editingId, { method: 'PATCH', body: payloadText })
         else await call('/tp/api/perf/scenarios', { method: 'POST', body: payloadText })
         showToast.success(editingId ? `已保存压测场景 ${editingId}` : '已新建压测场景')
+        setFormError(null)
         setShowForm(false)
         list.reload()
       } catch (cause) {
-        setError(toErrorMessage(cause))
+        setFormError(toErrorMessage(cause))
       } finally {
         setBusy(false)
       }
@@ -630,7 +636,7 @@ export function createPerfModule(kit: ClientKit) {
                 ? name !== orig.name || url !== orig.url || description !== orig.description || body !== (orig.body ?? '') || method !== orig.method
                 : Boolean(name.trim() || description.trim() || body.trim() || headersRows.length > 0 || url.trim() !== 'http://127.0.0.1:4173/health')
             })(),
-            onClose: () => setShowForm(false),
+            onClose: () => { setFormError(null); setShowForm(false) },
             footer: h(
               'div',
               { className: 'tp-drawer-foot-split' },
@@ -638,12 +644,13 @@ export function createPerfModule(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-drawer-foot-group' },
-                h(Button, { onClick: () => setShowForm(false) }, '取消'),
+                h(Button, { onClick: () => { setFormError(null); setShowForm(false) } }, '取消'),
                 h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : '保存场景'),
               ),
             ),
           },
           h('form', { id: 'tp-perf-form', className: 'tp-form', noValidate: true, onSubmit: submit },
+            formError ? h(ErrorBanner, { error: formError }) : null,
             h('label', null, '场景名称',
               h('input', {
                 value: name,
