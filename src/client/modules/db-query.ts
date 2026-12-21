@@ -825,6 +825,14 @@ export function createDbQueryPage(kit: ClientKit) {
           h(
             Button,
             {
+              disabled: sql.trim() === '' || selectedId === '',
+              onClick: () => { setError(null); setSaveOpen(true) },
+            },
+            '另存为公共 SQL',
+          ),
+          h(
+            Button,
+            {
               onClick: () => {
                 setError(null)
                 void startTestModeAiTask(
@@ -833,14 +841,6 @@ export function createDbQueryPage(kit: ClientKit) {
               },
             },
             'AI 生成查询 SQL',
-          ),
-          h(
-            Button,
-            {
-              disabled: sql.trim() === '' || selectedId === '',
-              onClick: () => { setError(null); setSaveOpen(true) },
-            },
-            '另存为公共 SQL',
           ),
           h(
             'div',
