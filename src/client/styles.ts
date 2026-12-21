@@ -186,6 +186,11 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 
 .tp-placeholder { text-align: center; border: .5px solid var(--tp-border-2); border-radius: var(--tp-radius-lg); background: var(--tp-bg-layer-1); padding: 48px 20px; color: var(--tp-text-tertiary); font-size: var(--tp-fs-base); }
 .tp-filter-bar { display: flex; align-items: center; padding: 12px 16px; background: var(--tp-bg-layer-1); border-bottom: .5px solid var(--tp-border-1); gap: 8px; flex-wrap: wrap; }
+.tp-defect-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: .5px solid var(--tp-border-1); }
+.tp-defect-toolbar > .tp-filter-bar { flex: 1 1 560px; min-width: 0; padding: 0; border-bottom: 0; background: transparent; }
+.tp-defect-toolbar .tp-seg-item { padding: 0 8px; }
+.tp-defect-toolbar .tp-filter-bar .tp-select { flex: 0 0 auto; width: 112px; min-width: 112px; }
+.tp-defect-toolbar-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 
 
 .tp-filter-search { flex: 1 1 220px; min-width: 160px; }

@@ -611,9 +611,13 @@ export function createDefectModule(kit: DefectModuleKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, `全部缺陷（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`),
+        ),
+        h(
+          'div',
+          { className: 'tp-defect-toolbar' },
           h(
-            'div',
-            { className: 'tp-toolbar-actions' },
+            FilterBar,
+            { activeCount: [query, statusFilter, severityFilter, assigneeFilter, sort ? 'sort' : ''].filter(Boolean).length, onReset: clearAllFilters },
             h(Seg, {
               value: view,
               items: [
@@ -622,55 +626,55 @@ export function createDefectModule(kit: DefectModuleKit) {
               ],
               onChange: (next: string) => setView(next === 'board' ? 'board' : 'list'),
             }),
-            h('button', { className: 'tp-btn', onClick: exportLedger, disabled: busy || counts.total === 0 }, busy ? '导出中…' : '导出缺陷（Markdown）'),
+            h('input', {
+              className: 'tp-input',
+              style: { flex: '1 1 160px', maxWidth: 180, minWidth: 130 },
+              value: query,
+              placeholder: '搜索缺陷编号或标题…',
+              'aria-label': '搜索缺陷',
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+            }),
+            h(
+              Select,
+              {
+                className: 'tp-select',
+                value: statusFilter,
+                'aria-label': '状态筛选',
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+              },
+              h('option', { value: '' }, '全部状态'),
+              DEFECT_STATUS_ORDER.map((status) =>
+                h('option', { key: status, value: status }, DEFECT_STATUS_LABEL[status]),
+              ),
+            ),
+            h(
+              Select,
+              {
+                className: 'tp-select',
+                value: severityFilter,
+                'aria-label': '严重级筛选',
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverityFilter(event.target.value),
+              },
+              h('option', { value: '' }, '全部严重级'),
+              Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
+            ),
+            h('input', {
+              className: 'tp-input',
+              style: { width: 128 },
+              value: assigneeFilter,
+              placeholder: '按指派人筛选…',
+              maxLength: 40,
+              list: 'tp-defect-assignees',
+              'aria-label': '按指派人筛选',
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssigneeFilter(event.target.value),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'tp-defect-toolbar-actions' },
+            h('button', { className: 'tp-btn', onClick: exportLedger, disabled: busy || counts.total === 0 }, busy ? '导出中…' : '导出 Markdown'),
             h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setCreating(true) }, '新建缺陷'),
           ),
-        ),
-        h(
-          FilterBar,
-          { activeCount: [query, statusFilter, severityFilter, assigneeFilter, sort ? 'sort' : ''].filter(Boolean).length, onReset: clearAllFilters },
-          h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 200px', maxWidth: 280 },
-            value: query,
-            placeholder: '搜索缺陷编号或标题…',
-            'aria-label': '搜索缺陷',
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-          }),
-          h(
-            Select,
-            {
-              className: 'tp-select',
-              value: statusFilter,
-              'aria-label': '状态筛选',
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
-            },
-            h('option', { value: '' }, '全部状态'),
-            DEFECT_STATUS_ORDER.map((status) =>
-              h('option', { key: status, value: status }, DEFECT_STATUS_LABEL[status]),
-            ),
-          ),
-          h(
-            Select,
-            {
-              className: 'tp-select',
-              value: severityFilter,
-              'aria-label': '严重级筛选',
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverityFilter(event.target.value),
-            },
-            h('option', { value: '' }, '全部严重级'),
-            Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
-          ),
-          h('input', {
-            className: 'tp-input',
-            style: { width: 160 },
-            value: assigneeFilter,
-            placeholder: '按指派人筛选…',
-            maxLength: 40,
-            list: 'tp-defect-assignees',
-            'aria-label': '按指派人筛选',
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssigneeFilter(event.target.value),
-          }),
         ),
         view === 'list'
           ? h(

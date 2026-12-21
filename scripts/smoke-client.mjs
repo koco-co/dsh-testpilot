@@ -950,6 +950,15 @@ for (const expected of [
 }
 assert(!defectHtml.includes('这个页面还没有实现'), 'defect:defects must render the real DefectPage, not the placeholder')
 assert(!defectHtml.includes('undefined'), 'defect:defects leaked undefined values')
+// #76：缺陷列表的视图切换、搜索与三个筛选在同一工具栏，导出/新建在主操作组且顺序稳定。
+assert(defectHtml.includes('tp-defect-toolbar'), 'defect toolbar must use the shared single-row toolbar wrapper')
+const defectToolbarOrder = ['列表视图', '搜索缺陷', '状态筛选', '严重级筛选', '按指派人筛选', '导出 Markdown', '新建缺陷'].map(
+  (text) => defectHtml.indexOf(text),
+)
+assert(
+  defectToolbarOrder.every((index, position) => index > 0 && (position === 0 || index > defectToolbarOrder[position - 1])),
+  'defect toolbar must keep view switch, search, filters, then export/create in order',
+)
 assert(!apiReportsHtml.includes('undefined'), 'api:reports leaked undefined values')
 
 // web:report 同样渲染后台执行/取消提示（运行列表可取消、active 时 2s 轮询）。
