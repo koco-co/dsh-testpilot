@@ -389,9 +389,9 @@ export function createScenarioModule(kit: ClientKit) {
     const scenarioNameMap = new Map(items.map((item) => [item.id, item.name]))
     const caseSourceLabel = (item: Record<string, any>): string =>
       item.scenarioId
-        ? `场景 · ${scenarioNameMap.get(item.scenarioId) ?? item.scenarioId}`
+        ? `场景用例 · ${item.scenarioId} · ${scenarioNameMap.get(item.scenarioId) ?? item.scenarioId}`
         : item.interfaceId
-          ? `接口 · ${apiMap.get(item.interfaceId)?.name ?? item.interfaceId}`
+          ? `接口用例 · ${item.interfaceId} · ${apiMap.get(item.interfaceId)?.name ?? item.interfaceId}`
           : '手工用例'
     const caseVerifyLabel = (item: Record<string, any>): string => {
       if (item.status === 'deprecated') return '已停用'
@@ -757,8 +757,8 @@ export function createScenarioModule(kit: ClientKit) {
                                 h('div', { className: 'tp-hint tp-mono' }, item.id),
                               ),
                             ),
-                            h('td', null, item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例'),
-                            h('td', { className: 'tp-hint tp-nowrap' }, caseSourceLabel(item)),
+                            h('td', { className: 'tp-nowrap' }, item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例'),
+                            h('td', { className: 'tp-hint tp-nowrap' }, h('span', { className: 'tp-ellipsis', style: { display: 'block', maxWidth: 220 }, title: caseSourceLabel(item) }, caseSourceLabel(item))),
                             h('td', { className: 'tp-mono tp-nowrap', 'data-tp-xs-label': '步骤' }, String((item.steps ?? []).length)),
                             h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseVerifyClass(item) }, caseVerifyLabel(item))),
                             h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseStatusClass(item) }, caseStatusLabel(item))),
