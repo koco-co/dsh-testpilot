@@ -44,6 +44,9 @@ export const DEFECT_STATUS_LABEL: Record<DefectStatus, string> = {
   cannot_reproduce: '无法复现',
 }
 
+/** KPI 与状态筛选共用同一份状态清单，状态机新增状态时自动跟随。 */
+const DEFECT_STATUS_ORDER = Object.keys(DEFECT_STATUS_LABEL) as DefectStatus[]
+
 /** 缺陷严重级中文文案：列表、看板与回归清单共用同一映射。 */
 export const DEFECT_SEVERITY_LABEL: Record<string, string> = {
   blocker: '阻断',
@@ -562,12 +565,11 @@ export function createDefectModule(kit: DefectModuleKit) {
       ),
       h(
         'div',
-        { className: 'tp-kpis tp-kpis-5' },
+        { className: 'tp-kpis' },
         h(StatCard, { label: '缺陷总数', value: counts.total }),
-        h(StatCard, { label: '待处理', value: byStatus('open') }),
-        h(StatCard, { label: '处理中', value: byStatus('in_progress') }),
-        h(StatCard, { label: '已解决', value: byStatus('resolved') }),
-        h(StatCard, { label: '已关闭', value: byStatus('closed') }),
+        ...DEFECT_STATUS_ORDER.map((status) =>
+          h(StatCard, { key: status, label: DEFECT_STATUS_LABEL[status], value: byStatus(status) }),
+        ),
       ),
       h(
         'div',
@@ -643,7 +645,7 @@ export function createDefectModule(kit: DefectModuleKit) {
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
             },
             h('option', { value: '' }, '全部状态'),
-            (Object.keys(DEFECT_STATUS_LABEL) as DefectStatus[]).map((status) =>
+            DEFECT_STATUS_ORDER.map((status) =>
               h('option', { key: status, value: status }, DEFECT_STATUS_LABEL[status]),
             ),
           ),

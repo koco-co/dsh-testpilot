@@ -11,6 +11,7 @@ import {
   defectPatch,
   runsConfigPatch,
   type Defect,
+  type DefectStatus,
   type AppProfile,
   type AppScript,
   type Fixture,
@@ -23,6 +24,7 @@ import {
   type AiGenerationKind,
   type AiInvocation,
   type BatchRun,
+  DEFECT_STATUS,
   REGISTERED_WORKSPACES_KEY,
   TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
@@ -1719,7 +1721,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       'desc',
     )
     const paged = paginateItems(filtered, url.searchParams, 50, 200)
-    const byStatus: Record<Defect['status'], number> = { draft: 0, open: 0, in_progress: 0, resolved: 0, closed: 0, rejected: 0, duplicate: 0, cannot_reproduce: 0 }
+    const byStatus = Object.fromEntries(DEFECT_STATUS.options.map((status) => [status, 0])) as Record<DefectStatus, number>
     for (const item of filtered) byStatus[item.status] += 1
     send(res, 200, {
       ok: true,

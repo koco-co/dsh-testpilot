@@ -827,6 +827,26 @@ try {
   await rowA.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
   await rowB.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
 
+  // KPI 必须由完整状态机生成（含草稿与归档终态），各状态卡片之和不得与总数出现缺口。
+  const defectKpis = await page.locator('.tp-kpis .tp-card').evaluateAll((cards) =>
+    Object.fromEntries(
+      cards.map((card) => [
+        card.querySelector('h3')?.textContent?.trim() ?? '',
+        Number(card.querySelector('.tp-num')?.textContent ?? Number.NaN),
+      ]),
+    ),
+  )
+  for (const label of ['缺陷总数', '草稿', '待处理', '处理中', '已解决', '已关闭', '已拒绝', '重复', '无法复现']) {
+    assert(Object.prototype.hasOwnProperty.call(defectKpis, label), `缺陷 KPI 缺少 ${label} 卡片：${JSON.stringify(defectKpis)}`)
+  }
+  const defectStatusSum = Object.entries(defectKpis)
+    .filter(([label]) => label !== '缺陷总数')
+    .reduce((sum, [, value]) => sum + value, 0)
+  assert(
+    Number.isFinite(defectKpis['缺陷总数']) && defectStatusSum === defectKpis['缺陷总数'],
+    `缺陷 KPI 各状态合计 ${defectStatusSum} 应等于缺陷总数 ${defectKpis['缺陷总数']}：${JSON.stringify(defectKpis)}`,
+  )
+
   // 切换至 8 列看板视图，验证全部 8 个状态列渲染且卡片落在对应列
   await page.locator('button', { hasText: '看板视图' }).first().click()
   for (const colLabel of ['待处理', '处理中', '已解决', '已关闭', '草稿', '已拒绝', '重复', '无法复现']) {
