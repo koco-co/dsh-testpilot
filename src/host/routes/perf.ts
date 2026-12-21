@@ -776,25 +776,41 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
     if (!run || run.kind !== 'perf' || !run.perf) throw new HttpError(404, `压测运行记录不存在：${runId}`)
     const scenario = run.perf.scenarioId ? await tableOf<PerfScenario>('perfscenarios').get(run.perf.scenarioId) : undefined
     let baselineRunId = url.searchParams.get('baselineRunId')?.trim() ?? ''
-    if (!baselineRunId && run.perf.scenarioId) {
+    let storedBaselineRunId: string | null = null
+    if (run.perf.scenarioId) {
       const b = (await collect(baselinesTable)).find(
         (item) => item.scenarioId === run.perf!.scenarioId && (item.environmentId ?? null) === (run.environmentId ?? null),
       )
-      if (b) baselineRunId = b.runId
+      if (b) {
+        storedBaselineRunId = b.runId
+        if (!baselineRunId) baselineRunId = b.runId
+      }
     }
     if (!baselineRunId) {
       send(res, 200, { ok: true, hasBaseline: false, message: '尚未设置基线，选择一次运行设为基线后可对比' })
       return true
     }
     const baseRun = await runs.get(baselineRunId)
-    if (!baseRun || !baseRun.perf) throw new HttpError(404, `基线运行记录不存在或已删除：${baselineRunId}`)
+    if (!baseRun || !baseRun.perf) {
+      send(res, 200, {
+        ok: true,
+        hasBaseline: false,
+        baselineMissing: true,
+        storedBaselineRunId,
+        message: `无可用基线：基线运行记录 ${baselineRunId} 不存在或已删除，请选择另一条同场景运行作为基线。`,
+      })
+      return true
+    }
     const { comparePerfMetrics, resolveEffectiveSla } = await import('../../shared/perf-sla.js')
     const eff = resolveEffectiveSla(scenario?.sla)
     const envMismatch = (baseRun.environmentId ?? null) !== (run.environmentId ?? null)
+    const scenarioMismatch = Boolean(baseRun.perf.scenarioId && run.perf.scenarioId && baseRun.perf.scenarioId !== run.perf.scenarioId)
     const diff = comparePerfMetrics(run.perf, baseRun.perf, eff.degradeThresholdPct, envMismatch)
+    diff.scenarioMismatch = scenarioMismatch
     send(res, 200, {
       ok: true,
       hasBaseline: true,
+      storedBaselineRunId,
       current: { id: run.id, startedAt: run.startedAt, environmentId: run.environmentId, perf: run.perf },
       baseline: { id: baseRun.id, startedAt: baseRun.startedAt, environmentId: baseRun.environmentId, perf: baseRun.perf },
       diff,

@@ -931,8 +931,24 @@ try {
   const compareDrawer2 = page.locator('.tp-drawer')
   await compareDrawer2.waitFor({ state: 'visible', timeout: 10000 })
   await compareDrawer2.locator('text=尚未设置基线').first().waitFor({ state: 'visible', timeout: 10000 })
+
+  // #164：没有场景基线时也能任选两条运行对照，并看到 P99 与三张逐秒曲线。
+  assert((await compareDrawer2.locator('.tp-compare-selectors .tp-select-trigger').count()) === 2, '#164 对比抽屉应提供当前运行/基线运行两个选择器')
+  const currentRunLabel = await compareDrawer2.locator('.tp-select-trigger[aria-label="当前运行"]').innerText()
+  const currentRunId = currentRunLabel.match(/RUN-\d+/)?.[0]
+  assert(Boolean(currentRunId), `#164 当前运行选择器未显示 RUN 编号：${currentRunLabel}`)
+  await compareDrawer2.locator('.tp-select-trigger[aria-label="基线运行"]').click()
+  const runOptions = page.locator('.tp-select-menu [role="option"]')
+  const optionTexts = await runOptions.allTextContents()
+  const otherRunIndex = optionTexts.findIndex((text) => /RUN-\d+/.test(text) && !text.includes(currentRunId))
+  assert(otherRunIndex >= 0, `#164 至少应能选择另一条历史运行作为基线：${JSON.stringify(optionTexts)}`)
+  await runOptions.nth(otherRunIndex).click()
+  await compareDrawer2.locator('.tp-compare-chart-panel').first().waitFor({ state: 'visible', timeout: 10000 })
+  assert((await compareDrawer2.locator('.tp-compare-chart-panel').count()) === 3, '#164 对比应展示三张逐秒曲线')
+  assert((await compareDrawer2.locator('.tp-compare-chart-panel polyline').count()) === 6, '#164 三张曲线各应包含基线/当前两条折线')
+  await compareDrawer2.locator('td', { hasText: 'P99 延迟' }).first().waitFor({ state: 'visible', timeout: 5000 })
   await compareDrawer2.locator('button[aria-label="关闭"]').first().click()
-  console.log('✓ E2E 13: 压测记录设为基线、基线对比抽屉与清除基线闭环通过')
+  console.log('✓ E2E 13: 压测记录设为基线、基线对比抽屉、清除基线与任选两次运行逐秒曲线通过')
 
   // E2E 14（#281）：隐藏缺陷管理后，失败归因不渲染入库入口，仍可下载脱敏 Markdown 缺陷草稿。
   defectVisibilityBefore = (await api('/tp/api/settings')).settings.modules.defect === true

@@ -33,6 +33,8 @@ export interface PerfBaselineCompare {
   tpsDelta: number
   degraded: boolean
   envMismatch?: boolean
+  /** 手动选择的两次运行不属于同一场景时仅作指标参考，不应用于自动劣化判定。 */
+  scenarioMismatch?: boolean
 }
 
 export function resolveEffectiveSla(sla?: PerfSlaConfig | null): {

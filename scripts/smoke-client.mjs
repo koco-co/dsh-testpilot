@@ -1328,6 +1328,23 @@ assert(
   '#81 database select must render grouped/searchable options, explain disabled items, and escape clipped modal bodies',
 )
 
+// #164：性能对比支持任选两次运行、标识跨场景对照，并绘制逐秒曲线。
+const perfRecordsOverviewSource = await readFile(new URL('../src/client/modules/perf/records-overview.ts', import.meta.url), 'utf8')
+assert(
+  perfRecordsOverviewSource.includes('makePerfCompareSeriesChart(h: ClientKit[\'h\'])') &&
+    perfRecordsOverviewSource.includes("'aria-label': '当前运行'") &&
+    perfRecordsOverviewSource.includes("'aria-label': '基线运行'") &&
+    perfRecordsOverviewSource.includes('两次运行来自不同场景') &&
+    perfRecordsOverviewSource.includes("title: '逐秒请求量'") &&
+    perfRecordsOverviewSource.includes("title: '逐秒平均延迟'") &&
+    perfRecordsOverviewSource.includes("title: '逐秒失败请求'") &&
+    clientBundleText.includes('tp-compare-charts') &&
+    clientBundleText.includes('tp-compare-selectors') &&
+    clientBundleText.includes('P99 延迟') &&
+    clientBundleText.includes('scenarioMismatch'),
+  '#164 compare drawer must support two selectable runs, warn on cross-scenario comparisons, and render three per-second charts',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

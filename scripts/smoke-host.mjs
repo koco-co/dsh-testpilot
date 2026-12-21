@@ -5024,9 +5024,30 @@ const baseSet = await api(`/tp/api/perf/scenarios/${p164Scn.body.item.id}/baseli
 expect(baseSet.status === 201 && baseSet.body.item.id.startsWith('PBASE-'), `#164 设置基线应返回 201: ${JSON.stringify(baseSet.body)}`)
 const baseCompare = await api(`/tp/api/perf/runs/${p164Run.body.run.id}/compare`)
 expect(baseCompare.status === 200 && baseCompare.body.hasBaseline === true && baseCompare.body.diff.p95DeltaMs === 0, '#164 自对比差值应为 0')
+const p164OtherScn = await api('/tp/api/perf/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({ name: '基线对照场景', method: 'GET', url: 'http://127.0.0.1:4173/health', vus: 1, durationSec: 1 }),
+})
+const p164OtherRun = await api(`/tp/api/perf/scenarios/${p164OtherScn.body.item.id}/run`, { method: 'POST', body: JSON.stringify({}) })
+const baseExplicit = await api(`/tp/api/perf/runs/${p164Run.body.run.id}/compare?baselineRunId=${p164OtherRun.body.run.id}`)
+expect(
+  baseExplicit.status === 200 &&
+    baseExplicit.body.hasBaseline === true &&
+    baseExplicit.body.baseline.id === p164OtherRun.body.run.id &&
+    baseExplicit.body.diff.scenarioMismatch === true,
+  `#164 显式选择跨场景基线应返回 scenarioMismatch: ${JSON.stringify(baseExplicit.body)}`,
+)
+const baseMissing = await api(`/tp/api/perf/runs/${p164Run.body.run.id}/compare?baselineRunId=RUN-999999`)
+expect(
+  baseMissing.status === 200 &&
+    baseMissing.body.hasBaseline === false &&
+    baseMissing.body.baselineMissing === true &&
+    baseMissing.body.message.includes('RUN-999999'),
+  `#164 缺失基线应返回可解释的 baselineMissing: ${JSON.stringify(baseMissing.body)}`,
+)
 const baseDel = await api(`/tp/api/perf/scenarios/${p164Scn.body.item.id}/baseline`, { method: 'DELETE' })
 expect(baseDel.status === 200 && baseDel.body.deleted === 1, '#164 删除基线应返回 200')
-console.log(`- #164: baseline=${baseSet.body.item.id} compare=ok delete=ok`)
+console.log(`- #164: baseline=${baseSet.body.item.id} compare=ok explicit=ok missing=ok delete=ok`)
 
 // #166：OpenAPI 契约来源、三方合并预览、字段应用与回滚
 const oas1 = JSON.stringify({

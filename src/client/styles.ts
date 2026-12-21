@@ -1480,4 +1480,29 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list .tp-defect-title-toggle::after { display: inline-flex; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-direct { display: none !important; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-menu .tp-row-actions-mobile-only { display: flex; }
+
+/* #164 压测记录对比：自选当前/基线运行，并叠加逐秒曲线。 */
+.tp-compare-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.tp-compare-selectors .tp-field { min-width: 0; }
+.tp-compare-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tp-compare-chart-panel { min-width: 0; }
+.tp-compare-chart-panel .tp-panel-head { margin-bottom: 2px; }
+.tp-compare-legend { display: flex; align-items: center; gap: 14px; padding: 2px 16px 0; font-size: var(--tp-fs-sm); color: var(--tp-text-secondary); }
+.tp-compare-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.tp-compare-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.tp-compare-dot-baseline { background: var(--tp-info-text); }
+.tp-compare-dot-current { background: var(--tp-fill-primary); }
+.tp-compare-chart { display: block; width: 100%; height: auto; padding: 6px 10px 4px; overflow: visible; }
+.tp-compare-axis { stroke: var(--tp-border-3); stroke-width: 1; }
+.tp-compare-axis-label { fill: var(--tp-text-secondary); font-size: 12px; }
+.tp-compare-line { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tp-compare-line-baseline { stroke: var(--tp-info-text); stroke-dasharray: 5 4; }
+.tp-compare-line-current { stroke: var(--tp-fill-primary); }
+.tp-compare-point-baseline { fill: var(--tp-info-text); stroke: var(--tp-bg-layer-2); stroke-width: 1; }
+.tp-compare-point-current { fill: var(--tp-fill-primary); stroke: var(--tp-bg-layer-2); stroke-width: 1; }
+.tp-compare-table-wrap { overflow-x: auto; max-width: 100%; }
+.tp-compare-table-wrap .tp-table { min-width: 480px; }
+@media (max-width: 640px) {
+  .tp-compare-selectors, .tp-compare-charts { grid-template-columns: 1fr; }
+}
 `

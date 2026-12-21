@@ -6,6 +6,59 @@ import { toErrorMessage } from "../../../shared/utils.js"
 import { formatLatency, type EnvItem, type PerfDatasetItem, type PerfPlanItem, type PerfResultData, type PerfScenarioItem, type RunRecord } from "./types.js"
 import type { PerfCollectorItem, PerfPanelItem } from "./collectors.js"
 
+type PerfSeriesList = NonNullable<PerfResultData['series']>
+
+/** 两次压测的逐秒曲线叠加：横轴为运行秒数，纵轴按两组数据的最大值归一化。 */
+function makePerfCompareSeriesChart(h: ClientKit['h']) {
+  return function PerfCompareSeriesChart(props: {
+    title: string
+    unit: string
+    baseline: PerfSeriesList
+    current: PerfSeriesList
+    pick: (point: PerfSeriesList[number]) => number
+  }): JSX.Element {
+  const baseline = props.baseline.map((point) => ({ ...point, sec: Math.max(0, point.sec) })).sort((a, b) => a.sec - b.sec)
+  const current = props.current.map((point) => ({ ...point, sec: Math.max(0, point.sec) })).sort((a, b) => a.sec - b.sec)
+  if (baseline.length === 0 && current.length === 0) {
+    return h('div', { className: 'tp-panel' },
+      h('div', { className: 'tp-panel-head' }, h('h3', null, props.title)),
+      h('p', { className: 'tp-hint' }, '两次运行均为旧版本记录，没有逐秒序列可比。'),
+    )
+  }
+  const maxSec = Math.max(1, ...baseline.map((point) => point.sec), ...current.map((point) => point.sec))
+  const maxValue = Math.max(1, ...baseline.map(props.pick), ...current.map(props.pick))
+  const left = 28
+  const right = 590
+  const top = 10
+  const bottom = 132
+  const x = (sec: number): number => left + (Math.max(0, sec) / maxSec) * (right - left)
+  const y = (value: number): number => bottom - (Math.max(0, value) / maxValue) * (bottom - top)
+  const points = (list: PerfSeriesList): string => list.map((point) => `${x(point.sec).toFixed(1)},${y(props.pick(point)).toFixed(1)}`).join(' ')
+  return h('div', { className: 'tp-panel tp-compare-chart-panel' },
+    h('div', { className: 'tp-panel-head' },
+      h('h3', null, props.title),
+      h('span', { className: 'tp-hint' }, `峰值 ${maxValue.toLocaleString()} ${props.unit}`),
+    ),
+    h('div', { className: 'tp-compare-legend' },
+      h('span', null, h('i', { className: 'tp-compare-dot tp-compare-dot-baseline' }), '基线'),
+      h('span', null, h('i', { className: 'tp-compare-dot tp-compare-dot-current' }), '当前'),
+    ),
+    h('svg', { className: 'tp-compare-chart', viewBox: '0 0 620 155', role: 'img', 'aria-label': `${props.title}：基线与当前运行的逐秒曲线` },
+      h('line', { x1: left, y1: bottom, x2: right, y2: bottom, className: 'tp-compare-axis' }),
+      h('line', { x1: left, y1: top, x2: left, y2: bottom, className: 'tp-compare-axis' }),
+      baseline.length > 0 ? h('polyline', { className: 'tp-compare-line tp-compare-line-baseline', points: points(baseline) }) : null,
+      current.length > 0 ? h('polyline', { className: 'tp-compare-line tp-compare-line-current', points: points(current) }) : null,
+      baseline.map((point) => h('circle', { key: `b-${point.sec}`, cx: x(point.sec), cy: y(props.pick(point)), r: 2.7, className: 'tp-compare-point-baseline' },
+        h('title', null, `基线第 ${point.sec} 秒：${props.pick(point)} ${props.unit}`))),
+      current.map((point) => h('circle', { key: `c-${point.sec}`, cx: x(point.sec), cy: y(props.pick(point)), r: 2.7, className: 'tp-compare-point-current' },
+        h('title', null, `当前第 ${point.sec} 秒：${props.pick(point)} ${props.unit}`))),
+      h('text', { x: left, y: 150, className: 'tp-compare-axis-label' }, '0s'),
+      h('text', { x: right, y: 150, textAnchor: 'end', className: 'tp-compare-axis-label' }, `${maxSec}s`),
+    ),
+    )
+  }
+}
+
 export function createPerfRecordsOverviewSection(
   kit: ClientKit,
   shared: {
@@ -48,6 +101,7 @@ export function createPerfRecordsOverviewSection(
     buildPerfAiTask,
   } = kit
   const { PerfRunBadge, PerfResultPanel, PerfSparkline } = shared
+  const PerfCompareSeriesChart = makePerfCompareSeriesChart(h)
 
   function PerfRecordsPage(): JSX.Element {
     const list = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?limit=200'), [])
@@ -136,8 +190,12 @@ export function createPerfRecordsOverviewSection(
     const [deleteError, setDeleteError] = useState<string | null>(null)
     const [deleteMessage, setDeleteMessage] = useState<string | null>(null)
     const [compareRunId, setCompareRunId] = useState<string | null>(null)
+    const [compareBaselineId, setCompareBaselineId] = useState<string | null>(null)
     const [compareData, setCompareData] = useState<any>(null)
     const [compareError, setCompareError] = useState<string | null>(null)
+    const [compareLoading, setCompareLoading] = useState(false)
+    const compareCurrentRun = compareRunId ? runs.find((run) => run.id === compareRunId) ?? null : null
+    const compareCurrentScenarioId = compareCurrentRun?.perf?.scenarioId ?? null
     const [query, setQuery] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const kw = query.trim().toLowerCase()
@@ -173,15 +231,26 @@ export function createPerfRecordsOverviewSection(
         setDeleteError(toErrorMessage(err))
       }
     }
-    const openCompare = async (runId: string): Promise<void> => {
+    const openCompare = async (runId: string, baselineRunId?: string | null): Promise<void> => {
       setCompareRunId(runId)
+      setCompareBaselineId(baselineRunId ?? null)
       setCompareData(null)
       setCompareError(null)
+      setCompareLoading(true)
       try {
-        const res = await call(`/tp/api/perf/runs/${encodeURIComponent(runId)}/compare`)
+        const query = baselineRunId ? `?baselineRunId=${encodeURIComponent(baselineRunId)}` : ''
+        const res = await call(`/tp/api/perf/runs/${encodeURIComponent(runId)}/compare${query}`)
         setCompareData(res)
+        setCompareBaselineId(res?.hasBaseline ? res.baseline?.id ?? null : null)
       } catch (err) {
-        setCompareError(toErrorMessage(err))
+        const message = toErrorMessage(err)
+        if (message.includes('基线运行记录不存在或已删除')) {
+          setCompareData({ hasBaseline: false, baselineMissing: true, message: `无可用基线：${message}` })
+        } else {
+          setCompareError(message)
+        }
+      } finally {
+        setCompareLoading(false)
       }
     }
     useEffect(() => {
@@ -407,47 +476,123 @@ export function createPerfRecordsOverviewSection(
             Drawer,
             {
               title: `基线对比 · ${compareRunId}`,
-              subtitle: '对比当前运行与场景基线的关键延迟、吞吐与错误率变化',
+              subtitle: '选择两次运行，并排查看关键指标与逐秒曲线',
               wide: true,
               backdropDismiss: true,
               onClose: () => setCompareRunId(null),
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-split' },
-                compareData?.hasBaseline && compareData?.current?.perf?.scenarioId
-                  ? h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void clearBaseline(String(compareData.current.perf.scenarioId)) } }, '清除当前基线')
+                compareData?.storedBaselineRunId && compareCurrentScenarioId
+                  ? h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void clearBaseline(compareCurrentScenarioId) } }, '清除当前基线')
                   : h('span', { className: 'tp-hint' }, '基线对比视图'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCompareRunId(null) }, '关闭'),
               ),
             },
-            compareError
-              ? h(ErrorBanner, { error: compareError })
-              : !compareData
-                ? h('div', { className: 'tp-hint' }, '加载对比数据中…')
-                : !compareData.hasBaseline
-                  ? h(Empty, { text: compareData.message || '尚未设置基线', hint: '先在压测记录中选一次运行点击「设为基线」。' })
-                  : h(
-                      'div',
-                      { className: 'tp-stack' },
-                      compareData.diff?.envMismatch ? h('div', { className: 'tp-error' }, '当前运行与基线环境不一致，结论仅供参考。') : null,
-                      h(
-                        DrawerSection,
-                        { title: `基线 ${compareData.baseline.id} vs 当前 ${compareData.current.id}` },
-                        h(
-                          'table',
-                          { className: 'tp-table' },
-                          h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, '基线'), h('th', null, '当前'), h('th', null, '变化'))),
+            h(
+              'div',
+              { className: 'tp-stack' },
+              h(
+                DrawerSection,
+                { title: '选择对比运行' },
+                h(
+                  'div',
+                  { className: 'tp-compare-selectors' },
+                  h(
+                    'label',
+                    { className: 'tp-field' },
+                    h('span', null, '当前运行'),
+                    h(
+                      Select,
+                      {
+                        value: compareRunId,
+                        'aria-label': '当前运行',
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                          const nextRunId = event.target.value
+                          if (!nextRunId) return
+                          void openCompare(nextRunId, compareBaselineId)
+                        },
+                      },
+                      runs.map((run) => h('option', { key: run.id, value: run.id },
+                        `${run.id} · ${run.perf?.scenarioId ?? '无场景'} · P95 ${formatLatency(run.perf?.p95Ms ?? 0)} · ${run.status}${run.id === compareData?.storedBaselineRunId ? '（场景基线）' : ''}`,
+                      )),
+                    ),
+                  ),
+                  h(
+                    'label',
+                    { className: 'tp-field' },
+                    h('span', null, '基线运行'),
+                    h(
+                      Select,
+                      {
+                        value: compareBaselineId ?? '',
+                        'aria-label': '基线运行',
+                        disabled: compareLoading,
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                          const nextBaselineId = event.target.value
+                          if (!nextBaselineId) return
+                          setCompareBaselineId(nextBaselineId)
+                          void openCompare(compareRunId, nextBaselineId)
+                        },
+                      },
+                      h('option', { value: '' }, '请选择基线运行'),
+                      runs.map((run) => h('option', { key: run.id, value: run.id },
+                        `${run.id} · ${run.perf?.scenarioId ?? '无场景'} · P95 ${formatLatency(run.perf?.p95Ms ?? 0)} · ${run.status}${run.id === compareData?.storedBaselineRunId ? '（场景基线）' : ''}`,
+                      )),
+                    ),
+                  ),
+                ),
+                h('p', { className: 'tp-hint', style: { margin: '8px 0 0' } }, '默认使用场景当前基线；也可直接选择任意两次性能记录对照。跨场景或跨环境的结果仅作指标参考。'),
+              ),
+              compareError
+                ? h(ErrorBanner, { error: compareError })
+                : compareLoading || !compareData
+                  ? h('div', { className: 'tp-hint' }, '加载对比数据中…')
+                  : !compareData.hasBaseline
+                    ? h(Empty, {
+                        text: compareData.baselineMissing ? '无可用基线' : (compareData.message || '尚未设置基线'),
+                        hint: compareData.baselineMissing ? compareData.message : '可在上方选择一次运行作为基线，或在压测记录中将该运行设为场景基线。',
+                      })
+                    : h(
+                          React.Fragment,
+                          null,
+                          compareData.diff?.scenarioMismatch ? h('div', { className: 'tp-error' }, '两次运行来自不同场景，仅作指标对照，不用于劣化判定。') : null,
+                          compareData.diff?.envMismatch ? h('div', { className: 'tp-error' }, '当前运行与基线环境不一致，结论仅供参考。') : null,
                           h(
-                            'tbody',
-                            null,
-                            h('tr', null, h('td', null, 'P95 延迟'), h('td', { className: 'tp-mono' }, formatLatency(compareData.baseline.perf.p95Ms)), h('td', { className: 'tp-mono' }, formatLatency(compareData.current.perf.p95Ms)), h('td', { className: 'tp-mono' }, `${compareData.diff.p95DeltaMs > 0 ? '+' : ''}${compareData.diff.p95DeltaMs} ms (${compareData.diff.p95DeltaPct > 0 ? '+' : ''}${compareData.diff.p95DeltaPct}%)`)),
-                            h('tr', null, h('td', null, 'TPS'), h('td', { className: 'tp-mono' }, (compareData.baseline.perf.tps ?? 0).toFixed(1)), h('td', { className: 'tp-mono' }, (compareData.current.perf.tps ?? 0).toFixed(1)), h('td', { className: 'tp-mono' }, `${compareData.diff.tpsDelta > 0 ? '+' : ''}${compareData.diff.tpsDelta}`)),
-                            h('tr', null, h('td', null, '错误率'), h('td', { className: 'tp-mono' }, `${(compareData.baseline.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'tp-mono' }, `${(compareData.current.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'tp-mono' }, `${compareData.diff.errorRateDelta > 0 ? '+' : ''}${(compareData.diff.errorRateDelta * 100).toFixed(2)}%`)),
+                            DrawerSection,
+                            { title: `基线 ${compareData.baseline.id} vs 当前 ${compareData.current.id}` },
+                            h(
+                              'div',
+                              { className: 'tp-compare-table-wrap' },
+                              h(
+                                'table',
+                                { className: 'tp-table' },
+                                h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, '基线'), h('th', null, '当前'), h('th', null, '变化'))),
+                                h(
+                                  'tbody',
+                                  null,
+                                  h('tr', null, h('td', null, 'P95 延迟'), h('td', { className: 'tp-mono' }, formatLatency(compareData.baseline.perf.p95Ms)), h('td', { className: 'tp-mono' }, formatLatency(compareData.current.perf.p95Ms)), h('td', { className: 'tp-mono' }, `${compareData.diff.p95DeltaMs > 0 ? '+' : ''}${compareData.diff.p95DeltaMs} ms (${compareData.diff.p95DeltaPct > 0 ? '+' : ''}${compareData.diff.p95DeltaPct}%)`)),
+                                  h('tr', null, h('td', null, 'P99 延迟'), h('td', { className: 'tp-mono' }, formatLatency(compareData.baseline.perf.p99Ms ?? compareData.baseline.perf.p95Ms)), h('td', { className: 'tp-mono' }, formatLatency(compareData.current.perf.p99Ms ?? compareData.current.perf.p95Ms)), h('td', { className: 'tp-mono' }, `${compareData.diff.p99DeltaMs > 0 ? '+' : ''}${compareData.diff.p99DeltaMs} ms`)),
+                                  h('tr', null, h('td', null, 'TPS'), h('td', { className: 'tp-mono' }, (compareData.baseline.perf.tps ?? 0).toFixed(1)), h('td', { className: 'tp-mono' }, (compareData.current.perf.tps ?? 0).toFixed(1)), h('td', { className: 'tp-mono' }, `${compareData.diff.tpsDelta > 0 ? '+' : ''}${compareData.diff.tpsDelta}`)),
+                                  h('tr', null, h('td', null, '错误率'), h('td', { className: 'tp-mono' }, `${(compareData.baseline.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'tp-mono' }, `${(compareData.current.perf.errorRate * 100).toFixed(2)}%`), h('td', { className: 'tp-mono' }, `${compareData.diff.errorRateDelta > 0 ? '+' : ''}${(compareData.diff.errorRateDelta * 100).toFixed(2)}%`)),
+                                ),
+                              ),
+                            ),
+                          ),
+                          h(
+                            DrawerSection,
+                            { title: '逐秒曲线' },
+                            h(
+                              'div',
+                              { className: 'tp-compare-charts' },
+                              h(PerfCompareSeriesChart, { title: '逐秒请求量', unit: '次', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.total }),
+                              h(PerfCompareSeriesChart, { title: '逐秒平均延迟', unit: 'ms', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.avgMs }),
+                              h(PerfCompareSeriesChart, { title: '逐秒失败请求', unit: '个', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.failed }),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-          )
+          ),
+        )
         : null,
       opened
         ? h(Drawer, {
