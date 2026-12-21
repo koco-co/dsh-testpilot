@@ -629,6 +629,10 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-table td.tp-col-method .tp-mono { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .tp-content .tp-table th, .tp-content .tp-table td { padding: 10px 12px; }
 .tp-table-fixed { table-layout: fixed; width: 100%; }
+.tp-env-table { table-layout: fixed; }
+.tp-env-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tp-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-env-id { flex: 0 0 auto; }
 .tp-content .tp-table .tp-table-actions .tp-btn { padding: 0 8px; }
 .tp-content .tp-table .tp-table-actions { gap: 4px; }
 .tp-planned { display: flex; flex-direction: column; gap: 14px; padding: 24px; }

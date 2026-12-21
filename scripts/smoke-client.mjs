@@ -733,6 +733,9 @@ const apiOverviewHtml = renderInitialView({ moduleId: 'api', pageId: 'overview' 
 for (const expected of ['接口数量', '自动化用例', '执行次数', '执行通过率', '导入接口文档', '配置测试环境', '分析接口依赖', '生成测试用例', '查看结果报告', '全部测试环境', '执行进度', '环境表现', '最近测试活动']) {
   assert(apiOverviewHtml.includes(expected), `api:overview render is missing ${JSON.stringify(expected)}`)
 }
+assert(clientBundleText.includes('.tp-env-table { table-layout: fixed; }'), '#44 environment table should use the bounded fixed column layout')
+assert(clientBundleText.includes('.tp-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }'), '#44 environment name should ellipsize inside its column')
+assert(clientBundleText.includes('className: "tp-env-name", title: stat.name'), '#44 truncated environment name should expose its full value via title tooltip')
 assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined values')
 
 // v1.2 模块资产页：夹具 / 套件 / 计划 / 功能测试目标态页面

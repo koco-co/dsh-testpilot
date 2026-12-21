@@ -315,7 +315,8 @@ export function createOverviewSection(kit: ClientKit) {
             ? h(Empty, { text: '暂无环境执行数据：选择环境执行一次接口调试。' })
             : h(
                 'table',
-                { className: 'tp-table' },
+                { className: 'tp-table tp-env-table' },
+                h('colgroup', null, h('col', { style: { width: '36%' } }), h('col', { style: { width: '20%' } }), h('col', { style: { width: '22%' } }), h('col', { style: { width: '22%' } })),
                 h('thead', null, h('tr', null, h('th', null, '环境'), h('th', null, '运行次数'), h('th', null, '通过率'), h('th', null, '平均耗时'))),
                 h(
                   'tbody',
@@ -327,10 +328,14 @@ export function createOverviewSection(kit: ClientKit) {
                       h(
                         'td',
                         null,
-                        h('span', null, stat.name),
-                        stat.envId && stat.envId !== stat.name && stat.name.indexOf(stat.envId) < 0
-                          ? h('span', { className: 'tp-hint', style: { marginLeft: 6 } }, stat.envId)
-                          : null,
+                        h(
+                          'div',
+                          { className: 'tp-env-name-row' },
+                          h('span', { className: 'tp-env-name', title: stat.name }, stat.name),
+                          stat.envId && stat.envId !== stat.name && stat.name.indexOf(stat.envId) < 0
+                            ? h('span', { className: 'tp-hint tp-env-id' }, stat.envId)
+                            : null,
+                        ),
                       ),
                       h('td', { className: 'tp-mono' }, stat.total),
                       h('td', { className: 'tp-mono' }, stat.passRate),
