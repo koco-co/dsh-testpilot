@@ -152,6 +152,7 @@ const created = {
   tpBId: '',
   caseRefId: '',
   caseCreatedId: '',
+  viewId: '',
   defectIds: [],
   runIds: [],
 }
@@ -965,15 +966,60 @@ try {
   await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) })
   assert((await api('/tp/api/settings')).settings.modules.defect === defectVisibilityBefore, '#281 未恢复缺陷模块显隐设置')
   console.log('✓ E2E 14: 隐藏缺陷管理后失败归因仅导出 Markdown 缺陷草稿且不写入台账通过')
+  await draftDrawer.locator('button[aria-label="关闭"]').first().click()
+  await draftDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+
+  // E2E 15（#247）：保存视图筛选进入空态后，「清除搜索与筛选」必须同时清空视图选择与筛选条件。
+  const viewRes = await api('/tp/api/views', {
+    method: 'POST',
+    body: JSON.stringify({
+      pageKey: 'api-interfaces',
+      name: 'E2E_247_无结果视图',
+      query: { search: 'E2E_247_NO_SUCH_INTERFACE_SEARCH', conditions: [{ field: 'method', op: 'eq', value: 'DELETE' }] },
+      sort: '',
+    }),
+  })
+  created.viewId = viewRes.item.id
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const viewTrigger = page.locator('.tp-query-bar .tp-select-trigger[aria-label="保存视图"]')
+  await viewTrigger.waitFor({ state: 'visible', timeout: 10000 })
+  await viewTrigger.click()
+  await page.getByRole('option', { name: 'E2E_247_无结果视图' }).click()
+  const interfaceSearch = page.locator('.tp-query-bar input[aria-label="搜索关键字"]')
+  await interfaceSearch.waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await interfaceSearch.inputValue()) === 'E2E_247_NO_SUCH_INTERFACE_SEARCH',
+    '#247 选择保存视图后搜索条件未应用',
+  )
+  await page.getByText('暂无匹配的接口', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await page.getByRole('button', { name: '清空筛选', exact: true }).count()) === 1 &&
+      (await page.getByRole('button', { name: '清除搜索与筛选', exact: true }).count()) === 1,
+    '#247 搜索空态应只保留一个「清空筛选」与一个「清除搜索与筛选」入口',
+  )
+  await page.getByRole('button', { name: '清除搜索与筛选', exact: true }).click()
+  await page.locator('tr', { hasText: 'E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  assert((await interfaceSearch.inputValue()) === '', '#247 清除后搜索词应清空')
+  assert(
+    (await viewTrigger.locator('.tp-select-label').innerText()).trim() === '全部视图',
+    '#247 清除后保存视图选择应回到「全部视图」',
+  )
+  assert(
+    (await page.locator('.tp-query-bar button', { hasText: '删视图' }).count()) === 0,
+    '#247 清除后不应仍显示当前视图的「删视图」按钮',
+  )
+  console.log('✓ E2E 15: 空态「清除搜索与筛选」同时清空搜索与保存视图条件')
 
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (14/14, 0 console errors)')
+  console.log('ALL E2E PASSED (15/15, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
   }
   // 清理测试数据（按外键引用反序清理：缺陷 → 用例 → 测试点 → 待澄清 → 功能模块）
   for (const rid of created.runIds) await api(`/tp/api/runs/${rid}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
+  if (created.viewId) await api(`/tp/api/views/${created.viewId}`, { method: 'DELETE' }).catch(() => {})
   for (const did of created.defectIds) await api(`/tp/api/defects/${did}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})

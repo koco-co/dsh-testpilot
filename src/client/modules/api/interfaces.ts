@@ -120,6 +120,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const [query, setQuery] = usePageMemory('api-interfaces:query', '')
     const [conditions, setConditions] = useState<QueryCondition[]>([])
     const [sort, setSort] = useState<SortState | null>(null)
+    const [resetSignal, setResetSignal] = useState(0)
     const [detailId, setDetailId] = useState<string | null>(null)
     usePageAction<{ interfaceId?: string }>('api:open-interface', (payload) => {
       if (payload && payload.interfaceId) setDetailId(payload.interfaceId)
@@ -484,6 +485,7 @@ export function createInterfacesSection(kit: ClientKit) {
       setQuery('')
       setConditions([])
       setSort(null)
+      setResetSignal((value) => value + 1)
     }
     return h(
       'div',
@@ -570,6 +572,7 @@ export function createInterfacesSection(kit: ClientKit) {
           onSortChange: setSort,
           totalCount: sortedInterfaces.length,
           onClearAll: resetFilters,
+          resetSignal,
         }),
         items.length === 0
           ? h(Empty, {
@@ -586,7 +589,7 @@ export function createInterfacesSection(kit: ClientKit) {
             ? h(Empty, {
                 text: '暂无匹配的接口',
                 hint: '请调整搜索词或筛选条件。',
-                action: h(Button, { onClick: () => { resetFilters(); setConditions([]); setSort(null) } }, '清除筛选'),
+                action: h(Button, { onClick: resetFilters }, '清除搜索与筛选'),
               })
             : h(
                 TableFrame,

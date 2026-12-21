@@ -67,6 +67,8 @@ export function createQueryBar(deps: {
     onSortChange: (next: SortState | null) => void
     totalCount: number
     onClearAll: () => void
+    /** 页面在 QueryBar 之外清空全部条件时递增，让内部保存的 activeViewId 同步归零。 */
+    resetSignal?: number
     extra?: React.ReactNode
   }): JSX.Element {
     const [views, setViews] = useState<SavedListView[]>([])
@@ -104,6 +106,10 @@ export function createQueryBar(deps: {
     useEffect(() => {
       writeSessionState(props.pageKey, { search: props.search, conditions: props.conditions, sort: props.sort })
     }, [props.pageKey, props.search, props.conditions, props.sort])
+
+    useEffect(() => {
+      if (props.resetSignal) setActiveViewId('')
+    }, [props.resetSignal])
 
     const applyView = (viewId: string): void => {
       setActiveViewId(viewId)
