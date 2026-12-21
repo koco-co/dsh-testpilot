@@ -6,6 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
 import { createAndroidPhoneComponents } from './phone-frame.js'
 import { buildRecordedAppScriptSource, createRecordedStep, type RecordedAppStep } from './recording.js'
+import { resolveWorkbenchSelection } from './workbench-selection.js'
 import {
   DEVICE_STATE_CLASS,
   DEVICE_STATUS_LABEL,
@@ -139,17 +140,9 @@ export function createAppWorkbenchSection(kit: ClientKit) {
     })
 
     const sessionLabel = (session: AndroidSessionView): string => session.state === 'online' ? '已连接' : session.state === 'orphan' ? '孤儿进程' : session.state === 'offline' ? '已离线' : '等待开机'
-    const selectedDevice = selectedSerial !== null ? null : devices.find((item) => item.id === selectedId) ?? devices.find((item) => item.status === 'online') ?? null
-    const fallbackEmulator =
-      selectedSerial === null && !selectedDevice
-        ? sessionItems.find((item) => item.serial && item.state === 'online') ?? sessionItems.find((item) => Boolean(item.serial)) ?? null
-        : null
-    const selectedEmulator = selectedSerial === null ? fallbackEmulator : sessionItems.find((item) => item.serial === selectedSerial) ?? null
-    const selected = selectedEmulator !== null ? null : selectedDevice
+    const { selectedEmulator, selected, screenSerial } = resolveWorkbenchSelection(devices, sessionItems, selectedId, selectedSerial)
     const selectedStatusLabel = selected ? DEVICE_STATUS_LABEL[selected.status] ?? selected.status : selectedEmulator ? '模拟器 · ' + sessionLabel(selectedEmulator) : '未选择'
     const detected = detect?.devices ?? []
-    // 画面序列号：优先运行中的模拟器，其次已登记且平台为 Android 的设备；iOS 与无序列号设备不提供画面。
-    const screenSerial = selectedEmulator?.serial ?? (selected?.platform === 'android' && selected.serial ? selected.serial : null)
     const screenSourceLabel = screen?.source === 'emulator'
       ? '模拟器'
       : screen?.source === 'physical'

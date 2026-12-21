@@ -1188,6 +1188,54 @@ assert(
   clientBundleText.includes('latestAppSuiteRuns(') && clientBundleText.includes('尚无 APP 运行记录') && clientBundleText.includes('未执行'),
   '#198 APP 串行套件页应接入真实运行状态并保留未执行文案',
 )
+// #256：模拟器启动后直接进入设备工作台，必须自动派生当前模拟器与可操作画面序列号，无需手动重选。
+const workbenchSelectionBundle = await build({
+  entryPoints: [new URL('../src/client/modules/app/workbench-selection.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { resolveWorkbenchSelection } = await import(`data:text/javascript;base64,${Buffer.from(workbenchSelectionBundle.outputFiles[0].text).toString('base64')}`)
+const emulatorBooting = { name: 'Booting_Phone', serial: 'emulator-5556', state: 'booting' }
+const emulatorOnline = { name: 'Small_Phone', serial: 'emulator-5554', state: 'online' }
+const autoSelected = resolveWorkbenchSelection([], [emulatorBooting, emulatorOnline], null, null)
+assert(
+  autoSelected.selectedEmulator?.serial === 'emulator-5554' &&
+    autoSelected.screenSerial === 'emulator-5554' &&
+    autoSelected.selected === null,
+  '#256 启动模拟器后未手选时工作台应自动选中 online 模拟器并派生画面序列号',
+)
+const bootingFallback = resolveWorkbenchSelection([], [emulatorBooting], null, null)
+assert(
+  bootingFallback.selectedEmulator?.serial === 'emulator-5556' && bootingFallback.screenSerial === 'emulator-5556',
+  '#256 模拟器仍在启动且尚无 online 会话时，工作台应展示已启动会话并保留其画面序列号',
+)
+const autoWithoutSession = resolveWorkbenchSelection([], [], null, null)
+assert(
+  autoWithoutSession.selected === null && autoWithoutSession.screenSerial === null,
+  '#256 没有任何设备或模拟器会话时不得伪造选中设备或画面序列号',
+)
+const explicitSerial = resolveWorkbenchSelection([], [emulatorBooting, emulatorOnline], null, 'emulator-5556')
+assert(
+  explicitSerial.selectedEmulator?.serial === 'emulator-5556' && explicitSerial.screenSerial === 'emulator-5556',
+  '#256 手动选中的模拟器序列号应优先于自动派生结果',
+)
+const androidDevice = { id: 'DEV-1', name: 'Pixel', platform: 'android', serial: 'R58M123', status: 'online' }
+const onlineDevice = resolveWorkbenchSelection([androidDevice], [emulatorOnline], null, null)
+assert(
+  onlineDevice.selected?.id === 'DEV-1' &&
+    onlineDevice.selectedEmulator === null &&
+    onlineDevice.screenSerial === 'R58M123',
+  '#256 已登记的 online 设备仍应优先于运行中模拟器',
+)
+const missingExplicitSerial = resolveWorkbenchSelection([], [emulatorOnline], null, 'emulator-9999')
+assert(
+  missingExplicitSerial.selectedEmulator === null &&
+    missingExplicitSerial.selected === null &&
+    missingExplicitSerial.screenSerial === null,
+  '#256 已手选但不存在的模拟器不得回退成首项',
+)
 // #62：列表页大小不再提供 100 条/页；分页表要把过滤后的总行数（含表头）写入 aria-rowcount。
 assert(clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50]'), '#62 page-size options should stop at 50 rows per page')
 assert(!clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50, 100]'), '#62 must not keep the 100-row page size option')
