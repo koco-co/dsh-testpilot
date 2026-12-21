@@ -1,8 +1,7 @@
 /**
  * 源码与版本（v1.8 Wave3）：只读 Git 信息与变更摘要。
  *
- * 说明：DSH 插件运行在工作区目录，读取的是「本插件仓库」的版本信息；
- * 不解析外部被测仓库（v2 计划）。所有命令只读，超时 5s。
+ * 读取当前工作区或用户登记的源码目录；所有命令只读，超时 5s。
  */
 
 import { execFileSync } from 'node:child_process'
@@ -86,6 +85,20 @@ export function readGitDiff(cwd: string, maxChars = 60_000, from?: string): { st
     diff = base
       ? git(cwd, ['diff', '--unified=2', range])
       : git(cwd, ['show', '--format=', '--unified=2', 'HEAD'])
+  } catch {
+    diff = ''
+  }
+  if (diff.length > maxChars) diff = `${diff.slice(0, maxChars)}\n…（diff 已截断）`
+  return { stat, diff, range }
+}
+
+/** 读取指定提交相对其父提交的差异；根提交没有父提交，因此统一用 git show 呈现该提交的完整变更。 */
+export function readGitCommitDiff(cwd: string, commit: string, maxChars = 60_000): { stat: string; diff: string; range: string } {
+  const range = `commit ${commit.slice(0, 8)}`
+  const stat = git(cwd, ['show', '--stat', '--oneline', commit])
+  let diff = ''
+  try {
+    diff = git(cwd, ['show', '--format=', '--unified=2', commit])
   } catch {
     diff = ''
   }

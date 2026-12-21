@@ -3787,6 +3787,65 @@ expect(sourceConfigOk.status === 200 && sourceConfigOk.body.sourceDir === proces
 const sourceConfigReset = await api('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: '' }) })
 expect(sourceConfigReset.status === 200 && sourceConfigReset.body.sourceDir !== '', '清空源码目录后应回退到当前工作区/插件仓库')
 
+// #30：选择历史源码版本时，分析必须读取该提交自己的 diff，而不是仍然分析 HEAD/已保存基线。
+const sourceVersionRepo = join(artifactsDir, 'source-version-repo')
+mkdirSync(sourceVersionRepo, { recursive: true })
+const versionGit = (args) =>
+  execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], {
+    cwd: sourceVersionRepo,
+    encoding: 'utf8',
+    env: { ...process.env, GIT_AUTHOR_NAME: 'TP Smoke', GIT_AUTHOR_EMAIL: 'tp-smoke@example.test', GIT_COMMITTER_NAME: 'TP Smoke', GIT_COMMITTER_EMAIL: 'tp-smoke@example.test' },
+  }).trim()
+versionGit(['init', '-q'])
+versionGit(['checkout', '-q', '-b', 'fixture'])
+writeFileSync(join(sourceVersionRepo, 'version-history.txt'), 'SOURCE_VERSION_30_ALPHA\n')
+versionGit(['add', 'version-history.txt'])
+versionGit(['commit', '-q', '-m', 'fixture: first version'])
+const sourceVersionOne = versionGit(['rev-parse', 'HEAD'])
+writeFileSync(join(sourceVersionRepo, 'version-history.txt'), 'SOURCE_VERSION_30_BETA\n')
+versionGit(['add', 'version-history.txt'])
+versionGit(['commit', '-q', '-m', 'fixture: second version'])
+const sourceVersionTwo = versionGit(['rev-parse', 'HEAD'])
+const sourceVersionConfig = await api('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: sourceVersionRepo }) })
+expect(sourceVersionConfig.status === 200 && sourceVersionConfig.body.sourceDir === sourceVersionRepo, `#30 源码版本测试仓库登记失败：${JSON.stringify(sourceVersionConfig.body)}`)
+const sourceVersionOverview = await api('/tp/api/source/overview')
+expect(
+  sourceVersionOverview.body.available === true &&
+    sourceVersionOverview.body.commits.length === 2 &&
+    String(sourceVersionOverview.body.commits[0].hash).startsWith(sourceVersionTwo.slice(0, 7)) &&
+    String(sourceVersionOverview.body.commits[1].hash).startsWith(sourceVersionOne.slice(0, 7)),
+  `#30 源码概览未返回可选择的历史提交：${JSON.stringify(sourceVersionOverview.body.commits)}`,
+)
+const sourceAnalyzeOld = await api('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ commit: sourceVersionOne, hint: '冒烟：分析所选旧版本' }) })
+const sourceAnalyzePromptText = (call) => String(call?.messages?.[0]?.content?.[0]?.text ?? '')
+const sourceAnalyzeOldPrompt = sourceAnalyzePromptText(llmCalls[llmCalls.length - 1])
+expect(
+  sourceAnalyzeOld.status === 200 &&
+    sourceAnalyzeOld.body.commit === sourceVersionOne &&
+    sourceAnalyzeOld.body.range === `commit ${sourceVersionOne.slice(0, 8)}` &&
+    sourceAnalyzeOldPrompt.includes(`SOURCE_VERSION_30_ALPHA`) &&
+    !sourceAnalyzeOldPrompt.includes('SOURCE_VERSION_30_BETA') &&
+    sourceAnalyzeOldPrompt.includes(sourceVersionOne.slice(0, 8)),
+  `#30 选择旧提交分析时 diff 不是该版本：status=${sourceAnalyzeOld.status} body=${JSON.stringify(sourceAnalyzeOld.body).slice(0, 300)}`,
+)
+const sourceAnalyzeNew = await api('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ commit: sourceVersionTwo.slice(0, 7) }) })
+const sourceAnalyzeNewPrompt = sourceAnalyzePromptText(llmCalls[llmCalls.length - 1])
+expect(
+  sourceAnalyzeNew.status === 200 &&
+    sourceAnalyzeNew.body.commit === sourceVersionTwo &&
+    sourceAnalyzeNewPrompt.includes('SOURCE_VERSION_30_BETA') &&
+    sourceAnalyzeNewPrompt.includes(sourceVersionTwo.slice(0, 8)) &&
+    !sourceAnalyzeNewPrompt.includes('commit ' + sourceVersionOne.slice(0, 8)),
+  `#30 选择新提交分析时 diff 未切换到所选版本：status=${sourceAnalyzeNew.status} body=${JSON.stringify(sourceAnalyzeNew.body).slice(0, 300)}`,
+)
+const sourceAnalyzeBadVersion = await api('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ commit: 'deadbeef00000000000000000000000000000000' }) })
+expect(
+  sourceAnalyzeBadVersion.status === 422 && sourceAnalyzeBadVersion.body.code === 'INVALID_COMMIT',
+  `#30 不存在的源码版本应 422 INVALID_COMMIT：${sourceAnalyzeBadVersion.status} ${JSON.stringify(sourceAnalyzeBadVersion.body)}`,
+)
+await api('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: '' }) })
+console.log(`- #30: 业务分析可选择源码版本，旧/新提交分别只送入各自 diff ok (${sourceVersionOne.slice(0, 7)} / ${sourceVersionTwo.slice(0, 7)})`)
+
 const expCreate = await api('/tp/api/experiences', { method: 'POST', body: JSON.stringify({ title: '登录用例设计经验', content: '先覆盖正常路径，再补边界与异常。', tags: ['登录', '用例设计'] }) })
 expect(expCreate.status === 201 && expCreate.body.item.id === 'EXP-001', '经验沉淀创建失败')
 const expList = await api('/tp/api/experiences')

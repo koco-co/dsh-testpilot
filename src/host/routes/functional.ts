@@ -74,7 +74,7 @@ import type { RouteContext } from "../core/route-context.js"
 import { stringify as toYaml } from "yaml"
 import { extractDocxText, isDocxFileName } from "../docx.js"
 import { extractPdfText, isPdfFileName, PdfError } from "../pdf.js"
-import { readGitDiff, readGitOverview, readHeadRef, resolveCommitRef } from "../source.js"
+import { readGitCommitDiff, readGitDiff, readGitOverview, readHeadRef, resolveCommitRef } from "../source.js"
 import { redactHeaders, redactText, redactUnknown } from "../redact.js"
 import { DEFAULT_WORKSPACE_MODULES, applyCaseSpecFieldPatch, coveredCaseSpecFields, getWorkspaceSettings, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../core/storage.js"
 import { toErrorMessage } from '../../shared/utils.js'
@@ -298,9 +298,17 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     const config = await readSourceConfig()
     const sourceDir = await resolveSourceDir(activeProjectId)
+    let commit: string | undefined
+    if (input.data.commit) {
+      try {
+        commit = resolveCommitRef(sourceDir, input.data.commit)
+      } catch {
+        throw new HttpError(422, `指定的源码版本不存在或不是有效 commit：${input.data.commit}`, 'INVALID_COMMIT')
+      }
+    }
     let diff: { stat: string; diff: string; range: string }
     try {
-      diff = readGitDiff(sourceDir, 60_000, config.sourceBaseline || undefined)
+      diff = commit ? readGitCommitDiff(sourceDir, commit, 60_000) : readGitDiff(sourceDir, 60_000, config.sourceBaseline || undefined)
     } catch {
       throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
     }
@@ -328,7 +336,7 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       schema: sourceAnalysisSchema,
       label: '变更分析',
     })
-    send(res, 200, { ok: true, ...data, model: `${selection.provider}/${selection.model}`, sourceDir, range: diff.range })
+    send(res, 200, { ok: true, ...data, model: `${selection.provider}/${selection.model}`, sourceDir, range: diff.range, ...(commit ? { commit } : {}) })
     return true
   }
 

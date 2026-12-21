@@ -373,6 +373,12 @@ for (const expected of [
   assert(clientBundleText.includes(expected), `workbench bundle is missing ${JSON.stringify(expected)}`)
 }
 
+// #30：业务分析必须展示可选择的源码版本，并将所选版本范围说明清楚，不能再声称总是分析当前分支最近一次提交。
+for (const expected of ['源码版本', '相对其父提交的 diff', '分析范围：', '请分析源码版本 ', '所选源码版本：']) {
+  assert(clientBundleText.includes(expected), `#30 source version selection UI is missing ${JSON.stringify(expected)}`)
+}
+assert(!clientBundleText.includes('会基于当前分支最近一次提交的 diff'), '#30 business analysis still claims to analyze the branch latest commit')
+
 // 「测试用例」页（api:cases 节点流）不是默认激活子页，SSR 到不了；
 // 改为断言构建产物确实带节点流页面关键文案（esbuild 会把非 ASCII 转成 \\uXXXX）。
 for (const expected of ['新建节点流', '用例库（', '全部验证状态', '场景用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '暂无节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {

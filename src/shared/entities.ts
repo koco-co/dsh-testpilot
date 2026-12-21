@@ -1542,6 +1542,7 @@ export const sourceAnalysisSchema = z.object({
 })
 export const sourceAnalyzeRequest = z.object({
   hint: z.string().max(500).optional(),
+  commit: z.string().trim().min(1).max(120).optional(),
 })
 
 /** 环境变量批量导入（可含密钥，走 credentials）。 */

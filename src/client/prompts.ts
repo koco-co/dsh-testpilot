@@ -363,25 +363,34 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     }
   }
 
-  /** 构造源码变更分析的上下文：仓库、分支与最近提交摘要。 */
-  async function buildSourceAiTask(): Promise<AiSessionTask> {
+  /** 构造源码变更分析的上下文：仓库、分支、明确选择的提交与差异范围。 */
+  async function buildSourceAiTask(commitHash?: string): Promise<AiSessionTask> {
     const data = await call('/tp/api/source/overview')
     const commits = Array.isArray(data?.commits) ? (data.commits as Array<Record<string, any>>) : []
     const changedFiles = Array.isArray(data?.status) ? (data.status as string[]).length : 0
+    const selectedCommit = commitHash ? (commits.find((item) => String(item.hash ?? '') === commitHash) ?? null) : null
+    const selectedLabel = commitHash ? commitHash.slice(0, 8) : ''
+    const scope = commitHash
+      ? `提交 ${selectedLabel} 相对其父提交的完整变更（只分析该提交，不要混入其他提交或未提交文件）`
+      : data?.baseline
+        ? `已保存基线 ${String(data.baseline).slice(0, 8)}..HEAD 的区间变更`
+        : '最近一次提交'
     const contextLines = [
       `- 仓库 / 分支：${String(data?.repo ?? '—')} / ${String(data?.branch ?? '—')}`,
+      commitHash ? `- 所选源码版本：${selectedLabel}${selectedCommit ? ' ' + String(selectedCommit.date ?? '') + ' ' + String(selectedCommit.subject ?? '') : ''}` : '',
+      `- 分析范围：${scope}`,
       `- 工作区未提交变更：${changedFiles} 个文件`,
       commits.length > 0
         ? `- 最近提交：\n${commits.slice(0, 6).map((c) => `  - ${String(c.hash ?? '').slice(0, 8)} ${String(c.subject ?? '')}`).join('\n')}`
         : '',
     ].filter(Boolean)
     return {
-      title: '请分析当前代码变更的测试影响范围：',
+      title: commitHash ? `请分析源码版本 ${selectedLabel} 的测试影响范围：` : '请分析当前代码变更的测试影响范围：',
       skill: 'requirement-design',
       instruction: [
         '请依据 `requirement-design` 技能的变更影响分析流程开展评估，具体要求如下：',
         '',
-        '1. **影响评估**：结合仓库提交与变更差异，识别受影响的功能模块及重点回归范围。',
+        '1. **影响评估**：严格以 ' + (commitHash ? `所选源码版本 ${selectedLabel}` : '上下文指定的分析范围') + ' 为准，先读取该版本相对其父提交的实际 diff，再识别受影响的功能模块及重点回归范围。',
         '2. **草稿补充**：将需补充的业务规则或测试点保存为草稿，不修改源码，亦不直接确认草稿。',
         '3. **风险汇总**：整理本次变更的潜在风险点与回归测试建议。',
       ].join('\n'),

@@ -87,6 +87,8 @@ export function createKnowledgeSection(kit: ClientKit) {
     risks: string[]
     testSuggestions: string[]
     model: string
+    range?: string
+    commit?: string
   }
 
   /** 知识库：把需求文档、功能模块、业务规则、测试点与经验沉淀汇总为只读视图。 */
@@ -211,6 +213,7 @@ export function createKnowledgeSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [analysis, setAnalysis] = useState<SourceAnalyzeResult | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const [selectedVersion, setSelectedVersion] = useState('')
     // AI 会话联动：把当前源码版本上下文带到「测试模式」会话里，由 Agent 边分析边写草稿。
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
@@ -224,11 +227,19 @@ export function createKnowledgeSection(kit: ClientKit) {
     const openClarifications = (clarifications.data?.items ?? []).filter((item) => item.moduleId === activeId && item.status === 'open')
     const sourceReady = Boolean(source.data && source.data.available !== false)
     const latestCommit = sourceReady ? ((source.data?.commits ?? [])[0] ?? null) : null
+    const commits = sourceReady ? (source.data?.commits ?? []) : []
+    const selectedCommit = commits.find((commit) => commit.hash === selectedVersion) ?? commits[0] ?? null
     const analyze = async (): Promise<void> => {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: selected ? '重点分析功能模块：' + selected.name : undefined }) })
+        const data = await call('/tp/api/source/analyze', {
+          method: 'POST',
+          body: JSON.stringify({
+            hint: selected ? '重点分析功能模块：' + selected.name : undefined,
+            commit: selectedCommit ? selectedCommit.hash : undefined,
+          }),
+        })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -241,7 +252,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       setAiError(null)
       setAiSessionId(null)
       try {
-        const task = await buildSourceAiTask()
+        const task = await buildSourceAiTask(selectedCommit ? selectedCommit.hash : undefined)
         task.instruction = selected ? task.instruction + '\n本次重点关注功能模块：' + selected.name + '（' + selected.id + '）。' : task.instruction
         const sessionId = await startTestModeAiTask(task)
         setAiSessionId(sessionId)
@@ -274,17 +285,33 @@ export function createKnowledgeSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
-            h('span', { className: 'tp-hint' }, latestCommit ? source.data?.branch + ' · ' + latestCommit.hash + ' ' + latestCommit.subject : source.loading ? '读取中…' : !sourceReady ? '源码不可用（非 Git 仓库或未登记源码目录）' : '暂无可分析的提交'),
+            h('span', { className: 'tp-hint' }, source.data?.branch ?? (source.loading ? '读取中…' : '源码不可用')),
+            h(
+              Select,
+              {
+                value: selectedCommit ? selectedCommit.hash : '',
+                'aria-label': '源码版本',
+                title: selectedCommit ? `${selectedCommit.hash} ${selectedCommit.date} ${selectedCommit.subject}` : '暂无可分析的提交',
+                disabled: !selectedCommit,
+                className: 'tp-select',
+                style: { minWidth: 240, flex: '1 1 300px' },
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                  setSelectedVersion(event.target.value)
+                  setAnalysis(null)
+                },
+              },
+              ...commits.map((commit) => h('option', { key: commit.hash, value: commit.hash }, `${commit.hash} · ${commit.date} · ${commit.subject}`)),
+            ),
             h('button', {
               className: 'tp-btn tp-btn-primary',
-              disabled: busy || !latestCommit,
-              title: !latestCommit ? '当前工作区源码不可用或暂无提交，请先在「源码与版本」登记 Git 仓库' : undefined,
+              disabled: busy || !selectedCommit,
+              title: !selectedCommit ? '当前工作区源码不可用或暂无提交，请先在「源码与版本」登记 Git 仓库' : undefined,
               onClick: () => { void analyze() },
             }, busy ? '分析中…' : 'AI 分析此版本'),
             h('button', {
               className: 'tp-btn',
-              disabled: aiBusy || !latestCommit,
-              title: !latestCommit ? '当前工作区源码不可用或暂无提交，请先在「源码与版本」登记 Git 仓库' : undefined,
+              disabled: aiBusy || !selectedCommit,
+              title: !selectedCommit ? '当前工作区源码不可用或暂无提交，请先在「源码与版本」登记 Git 仓库' : undefined,
               onClick: () => { void launchAiSession() },
             }, aiBusy ? '正在新开会话…' : '在会话中分析此版本'),
           ),
@@ -298,9 +325,9 @@ export function createKnowledgeSection(kit: ClientKit) {
               h('p', { className: 'tp-analysis-summary' }, analysis.summary),
               h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
               h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
-              h('div', { className: 'tp-analysis-foot' }, '分析模型：' + analysis.model + ' · 只读分析，不写数据'),
+              h('div', { className: 'tp-analysis-foot' }, '分析模型：' + analysis.model + (analysis.range ? ' · 分析范围：' + analysis.range : '') + ' · 只读分析，不写数据'),
             )
-          : h('div', { className: 'tp-analysis-muted' }, latestCommit ? '点击「AI 分析此版本」，会基于当前分支最近一次提交的 diff 给出变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先在「源码与版本」登记 Git 仓库后再执行变更影响分析。'),
+          : h('div', { className: 'tp-analysis-muted' }, selectedCommit ? '点击「AI 分析此版本」，会基于所选源码版本（' + selectedCommit.hash + '）相对其父提交的 diff 给出变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先在「源码与版本」登记 Git 仓库后再执行变更影响分析。'),
       ),
       h(
         'div',
@@ -452,6 +479,7 @@ export function createKnowledgeSection(kit: ClientKit) {
   /** 变更影响：3 标签收口（变更影响分析 / 回归清单与批次 / 仓库与基线配置）。 */
   function ChangeImpactPage(): JSX.Element {
     const [activeTab, setActiveTab] = useState<'impact' | 'regression' | 'config'>('impact')
+    const [selectedVersion, setSelectedVersion] = useState('')
     const source = useLoad<SourceOverviewItem>(() => call('/tp/api/source/overview'), [])
     const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts?limit=200').catch(() => ({ items: [] })), [])
@@ -565,7 +593,7 @@ export function createKnowledgeSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined }) })
+        const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined, commit: selectedCommit?.hash }) })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -575,6 +603,7 @@ export function createKnowledgeSection(kit: ClientKit) {
     }
     const sourceReady = Boolean(source.data && source.data.available !== false)
     const commits = sourceReady ? (source.data?.commits ?? []) : []
+    const selectedCommit = commits.find((commit) => commit.hash === selectedVersion) ?? commits[0] ?? null
     const moduleItems = modules.data?.items ?? []
     const analysisText = analysis ? [analysis.summary].concat(analysis.risks, analysis.testSuggestions, hint.trim() ? [hint.trim()] : []).join(' ') : ''
     const affected = analysis ? moduleItems.filter((mod) => analysisText.indexOf(mod.name) >= 0 || analysisText.indexOf(mod.id) >= 0) : []
@@ -625,11 +654,31 @@ export function createKnowledgeSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-panel-head' },
                 h('h3', null, 'AI 变更影响分析'),
-                h('span', { className: 'tp-hint' }, sourceReady && source.data?.baseline ? `基线 ${source.data.baseline.slice(0, 8)}..HEAD` : '默认分析最近一次提交'),
+                h('span', { className: 'tp-hint' }, selectedCommit ? `已选 ${selectedCommit.hash.slice(0, 8)} · 基于所选提交相对其父提交的 diff` : '暂无可分析的源码版本'),
               ),
               h(
                 'div',
                 { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', padding: '0 16px 12px', gap: 10 } },
+                h(
+                  'div',
+                  { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, flex: '1 1 100%', minWidth: 0, width: '100%' } },
+                  h(
+                    Field,
+                    { label: '源码版本' },
+                    h(Select, {
+                      'aria-label': '源码版本',
+                      className: 'tp-select',
+                      value: selectedCommit?.hash ?? '',
+                      disabled: commits.length === 0,
+                      title: '选择用于分析变更影响的提交',
+                      style: { minWidth: 0, width: '100%', flex: '1 1 200px' },
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                        setSelectedVersion(event.target.value)
+                        setAnalysis(null)
+                      },
+                    }, ...commits.map((commit) => h('option', { key: commit.hash, value: commit.hash }, `${commit.hash} · ${commit.date} · ${commit.subject}`))),
+                  ),
+                ),
                 h(
                   'div',
                   { style: { flex: '1 1 280px', maxWidth: 420, minWidth: 0 } },
@@ -640,8 +689,8 @@ export function createKnowledgeSection(kit: ClientKit) {
                   {
                     type: 'button',
                     className: 'tp-btn tp-btn-primary',
-                    disabled: busy || !sourceReady,
-                    title: !sourceReady ? '请先到「仓库与基线」登记 Git 仓库目录' : undefined,
+                    disabled: busy || !selectedCommit,
+                    title: !sourceReady ? '请先到「仓库与基线」登记 Git 仓库目录' : !selectedCommit ? '当前仓库暂无可分析的提交' : undefined,
                     onClick: () => { void analyze() },
                   },
                   busy ? '分析中…' : '分析变更影响',
@@ -657,9 +706,9 @@ export function createKnowledgeSection(kit: ClientKit) {
                     h('p', { className: 'tp-analysis-summary' }, analysis.summary),
                     h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
                     h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
-                    h('div', { className: 'tp-analysis-foot' }, `分析模型：${analysis.model} · 结果只读，不回写用例`),
+                    h('div', { className: 'tp-analysis-foot' }, `分析模型：${analysis.model}${analysis.range ? ` · 分析范围：${analysis.range}` : ''} · 结果只读，不回写用例`),
                   )
-                : h('div', { className: 'tp-analysis-muted' }, sourceReady ? '点击「分析变更影响」查看变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先切换到「仓库与基线」登记 Git 目录。'),
+                : h('div', { className: 'tp-analysis-muted' }, sourceReady ? '选择源码版本后点击「分析变更影响」，查看该提交相对其父提交的变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先切换到「仓库与基线」登记 Git 目录。'),
             ),
             h(
               'div',
