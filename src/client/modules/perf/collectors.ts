@@ -332,7 +332,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         ? h(Empty, {
             text: '暂无服务器数据采集器',
             hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
-            action: h(Button, { variant: 'primary', onClick: openCreate }, '新建采集器'),
+            action: h(Button, { variant: 'default', onClick: openCreate }, '新建采集器'),
           })
         : h(
             'div',

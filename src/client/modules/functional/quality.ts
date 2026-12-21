@@ -716,7 +716,7 @@ export function createQualitySection(kit: ClientKit) {
           ),
         ),
         filtered.length === 0
-          ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。', hint: items.length === 0 ? '需求中有歧义或缺失信息时在这里登记，处理完成前相关用例保持草稿。' : undefined, action: items.length === 0 ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => setCreateOpen(true) }, '新建待澄清') : undefined })
+          ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。', hint: items.length === 0 ? '需求中有歧义或缺失信息时在这里登记，处理完成前相关用例保持草稿。' : undefined, action: items.length === 0 ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(true) }, '新建待澄清') : undefined })
           : h(
               'table',
               { className: 'tp-table' },

@@ -1227,7 +1227,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             ? h(Empty, {
                 text: '暂无 APP 串行套件',
                 hint: '将多个 APP 自动化用例编排为串行执行批次。',
-                action: h(Button, { variant: 'primary', onClick: openCreate }, '新建套件'),
+                action: h(Button, { variant: 'default', onClick: openCreate }, '新建套件'),
               })
             : filteredItems.length === 0
               ? h(Empty, { text: '暂无匹配的 APP 串行套件', hint: '请调整搜索词或筛选条件。' })

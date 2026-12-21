@@ -505,7 +505,7 @@ export function createInterfacesSection(kit: ClientKit) {
         h('div', { className: 'tp-panel' }, h(Empty, {
           text: '接口列表加载失败',
           hint: '请检查网络或宿主状态后重试。',
-          action: h(Button, { variant: 'primary', onClick: list.reload }, '重试'),
+          action: h(Button, { variant: 'default', onClick: list.reload }, '重试'),
         })),
       )
     }
@@ -600,7 +600,7 @@ export function createInterfacesSection(kit: ClientKit) {
           ? h(Empty, {
               text: '暂无接口',
               hint: '支持粘贴或上传 OpenAPI 3 / Postman Collection 导入，或手工新建接口。',
-              action: h(Button, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建接口'),
+              action: h(Button, { variant: 'default', onClick: () => setCreateOpen(true) }, '新建接口'),
             })
           : filtered.length === 0
             ? h(Empty, {

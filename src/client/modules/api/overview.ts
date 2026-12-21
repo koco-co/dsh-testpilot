@@ -357,7 +357,7 @@ export function createOverviewSection(kit: ClientKit) {
           ? h(Empty, {
               text: '暂无测试活动。',
               hint: '到「接口管理」选择一个接口调试，或到「测试用例」执行节点流。',
-              action: h(NavButton, { moduleId: 'api', pageId: 'interfaces', variant: 'primary', size: 'sm' }, '去接口管理'),
+              action: h(NavButton, { moduleId: 'api', pageId: 'interfaces', variant: 'default', size: 'sm' }, '去接口管理'),
             })
           : h(
               'table',

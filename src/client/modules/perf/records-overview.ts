@@ -618,7 +618,7 @@ export function createPerfRecordsOverviewSection(
           ? h(Empty, {
               text: '暂无服务器数据采集器',
               hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
-              action: h(Button, { variant: 'primary', onClick: () => requestPageAction('perf', 'collectors', 'perf:new-collector') }, '新建采集器'),
+              action: h(Button, { variant: 'default', onClick: () => requestPageAction('perf', 'collectors', 'perf:new-collector') }, '新建采集器'),
             })
           : h('div', { className: 'tp-stack', style: { padding: '12px 16px' } },
               (collectors.data?.items ?? []).slice(0, 3).map((collector) => h('div', { key: collector.id, className: 'tp-card tp-stack' },

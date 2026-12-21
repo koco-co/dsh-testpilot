@@ -813,7 +813,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       ? h(Empty, {
           text: '当前设备没有可用的画面序列号',
           hint: '请选择运行中的模拟器或已登记且平台为 Android 的在线设备；iOS 设备暂不支持 adb 投屏。',
-          action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
+          action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'default' }, '去环境与模拟'),
         })
       : !screenReady && !useScrcpyStream && screen === null
         ? h('div', { className: 'tp-stack' },
@@ -965,7 +965,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           ? h(Empty, {
               text: '暂无可用设备',
               hint: '先在「环境与模拟」启动一台 Android 模拟器，或在「设备管理」检测 adb 并登记设备。',
-              action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'primary' }, '去环境与模拟'),
+              action: h(NavButton, { moduleId: 'app', pageId: 'env-simulator', variant: 'default' }, '去环境与模拟'),
             })
           : h(
               'div',

@@ -539,7 +539,7 @@ export function createOverviewSection(kit: ClientKit) {
               action: h(
                 'div',
                 { className: 'tp-row' },
-                h(NavButton, { moduleId: 'testsuite', pageId: 'docs', variant: 'primary', size: 'sm' }, '去项目文档'),
+                h(NavButton, { moduleId: 'testsuite', pageId: 'docs', variant: 'default', size: 'sm' }, '去项目文档'),
                 h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '新建功能模块'),
               ),
             }),

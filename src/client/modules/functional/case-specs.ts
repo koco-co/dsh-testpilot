@@ -747,7 +747,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     action: h(
                       'div',
                       { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
-                      h(Button, { variant: 'primary', onClick: () => inputRef.current?.click() }, '上传样例用例'),
+                      h(Button, { variant: 'default', onClick: () => inputRef.current?.click() }, '上传样例用例'),
                       h(Button, { onClick: () => openManualDraft(null, false) }, '手工新建规范'),
                       h(Button, { onClick: () => setUsingBuiltin(true) }, '先使用内置规范'),
                     ),

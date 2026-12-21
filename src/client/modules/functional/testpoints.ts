@@ -694,7 +694,7 @@ export function createTestpointsSection(kit: ClientKit) {
                 ? h(
                     'div',
                     { className: 'tp-row-actions' },
-                    h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建测试点'),
+                    h('button', { type: 'button', className: 'tp-btn', onClick: () => { setError(null); setCreateOpen(true) } }, '新建测试点'),
                     h(NavButton, { moduleId: 'testsuite', pageId: 'docs' }, '去项目文档'),
                   )
                 : undefined,

@@ -2122,7 +2122,7 @@ window.__ModuleLoader__.load({
                       action: h(
                         Button,
                         {
-                          variant: 'primary',
+                          variant: 'default',
                           onClick: () => {
                             setInvalidHashError(null)
                             if (typeof window !== 'undefined') window.history.replaceState(null, '', '#/testsuite/overview')

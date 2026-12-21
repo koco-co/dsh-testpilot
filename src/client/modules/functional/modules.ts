@@ -324,7 +324,7 @@ export function createModulesSection(kit: ClientKit) {
           ),
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无功能模块', hint: '先新建功能模块，再拆分业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
+          ? h(Empty, { text: '暂无功能模块', hint: '先新建功能模块，再拆分业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的功能模块', hint: '请调整搜索词或状态筛选。' })
             : h(
@@ -1071,7 +1071,7 @@ export function createModulesSection(kit: ClientKit) {
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无业务规则', hint: '关联功能模块后补充规则说明与边界条件。', action: h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : ''); setError(null); setCreateOpen(true) } }, '新建业务规则') })
+          ? h(Empty, { text: '暂无业务规则', hint: '关联功能模块后补充规则说明与边界条件。', action: h('button', { type: 'button', className: 'tp-btn', onClick: () => { setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : ''); setError(null); setCreateOpen(true) } }, '新建业务规则') })
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的业务规则', hint: '请调整搜索词或筛选条件。' })
             : h(

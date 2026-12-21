@@ -53,7 +53,7 @@ export function createAutomationSection(kit: ClientKit) {
           h('h3', null, `业务流程（${items.length}）`, h(InfoTip, { text: '由「测试用例 → 节点流」自动汇总，编辑请前往节点流页面。' })),
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无业务流程', hint: '在「测试用例」页新建节点流并保存后，将自动汇总展示。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'primary' }, '新建节点流') })
+          ? h(Empty, { text: '暂无业务流程', hint: '在「测试用例」页新建节点流并保存后，将自动汇总展示。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'default' }, '新建节点流') })
           : h(
               TableFrame,
               {

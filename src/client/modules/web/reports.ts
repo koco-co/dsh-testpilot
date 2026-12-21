@@ -546,7 +546,7 @@ export function createWebReportsSection(
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '最近测试活动'), pickedEnv ? h('span', { className: 'tp-hint' }, '环境：' + pickedEnv.name) : null),
         recent.length === 0
-          ? h(Empty, { text: '暂无 Web 执行记录', hint: '新建并执行 Playwright 脚本后，将在此展示回放记录与截图证据。', action: h(Button, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
+          ? h(Empty, { text: '暂无 Web 执行记录', hint: '新建并执行 Playwright 脚本后，将在此展示回放记录与截图证据。', action: h(Button, { size: 'sm', variant: 'default', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
           : h(
               'table',
               { className: 'tp-table' },

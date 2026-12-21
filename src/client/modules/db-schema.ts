@@ -215,7 +215,7 @@ export function createDbSchemaPage(kit: ClientKit) {
         ? h(Empty, {
             text: '暂无数据库连接',
             hint: '请先在「数据库连接」新建 MySQL / PostgreSQL / SQLite 连接。',
-            action: h(Button, { variant: 'primary', onClick: () => navigateWorkbench('db', 'connections') }, '去配置连接'),
+            action: h(Button, { variant: 'default', onClick: () => navigateWorkbench('db', 'connections') }, '去配置连接'),
           })
         : tables.error
           ? h(Empty, {
@@ -224,7 +224,7 @@ export function createDbSchemaPage(kit: ClientKit) {
               action: h(
                 'div',
                 { className: 'tp-row', style: { gap: 8 } },
-                h(Button, { variant: 'primary', onClick: () => { tables.reload(); detail.reload() } }, '重试'),
+                h(Button, { variant: 'default', onClick: () => { tables.reload(); detail.reload() } }, '重试'),
                 h(Button, { onClick: () => navigateWorkbench('db', 'connections') }, '检查连接'),
               ),
             })

@@ -219,7 +219,7 @@ export function createDbModule(kit: ClientKit) {
                   : '换一个关键词或筛选条件。',
               action:
                 items.length === 0
-                  ? h(Button, { variant: 'primary', onClick: openCreate }, '新建公共 SQL')
+                  ? h(Button, { variant: 'default', onClick: openCreate }, '新建公共 SQL')
                   : h(Button, { onClick: () => { setQuery(''); setFilterConnection('') } }, '清空筛选'),
             })
           : h(

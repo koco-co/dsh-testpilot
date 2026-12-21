@@ -1169,7 +1169,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 ? h(Empty, {
                     text: '未安装 Android 运行环境',
                     hint: '先安装 cmdline-tools、platform-tools 与 emulator，完成后即可下载系统镜像。',
-                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '安装运行环境'),
+                    action: h(Button, { size: 'sm', variant: 'default', onClick: openInstall }, '安装运行环境'),
                   })
                 : visibleImages.length === 0
                   ? h(Empty, {
@@ -1305,7 +1305,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 ? h(Empty, {
                     text: '未安装 Android 运行环境',
                     hint: '新建虚拟设备需要 avdmanager 与 emulator，请先安装运行环境。',
-                    action: h(Button, { size: 'sm', variant: 'primary', onClick: openInstall }, '安装运行环境'),
+                    action: h(Button, { size: 'sm', variant: 'default', onClick: openInstall }, '安装运行环境'),
                   })
                 : installedImageItems.length === 0
                   ? h(Empty, {
@@ -1313,7 +1313,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       hint: '虚拟设备需基于已安装的系统镜像创建，请先在「Android 系统镜像」下载安装。',
                       action: h(Button, {
                         size: 'sm',
-                        variant: 'primary',
+                        variant: 'default',
                         onClick: () => document.getElementById('tp-android-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
                       }, '去下载系统镜像'),
                     })
@@ -1434,7 +1434,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
             ? h(Empty, {
                 text: '暂无测试环境',
                 hint: '测试环境由接口自动化模块统一维护，配置 Base URL 与变量后即可供 APP 用例复用。',
-                action: h(NavButton, { moduleId: 'api', pageId: 'environments', variant: 'primary' }, '去环境管理'),
+                action: h(NavButton, { moduleId: 'api', pageId: 'environments', variant: 'default' }, '去环境管理'),
               })
             : h(
                 'table',
@@ -1468,7 +1468,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
             ? h(Empty, {
                 text: '暂无可用设备或运行中的模拟器',
                 hint: '可在设备管理检测 adb 或手动登记设备，也可在虚拟设备列表中启动模拟器。',
-                action: h(NavButton, { moduleId: 'app', pageId: 'devices', variant: 'primary' }, '去设备管理'),
+                action: h(NavButton, { moduleId: 'app', pageId: 'devices', variant: 'default' }, '去设备管理'),
               })
             : h(
                 'table',
