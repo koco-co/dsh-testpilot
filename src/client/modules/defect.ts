@@ -174,6 +174,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [query, setQuery] = usePageMemory('defect:query', '')
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [expandedTitleId, setExpandedTitleId] = useState<string | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [creating, setCreating] = useState(false)
     const [title, setTitle] = useState('')
@@ -788,7 +789,7 @@ export function createDefectModule(kit: DefectModuleKit) {
                   TableFrame,
                   {
                     tableId: 'defect-list',
-                    className: 'tp-table tp-table-fixed tp-table-cols-fixed',
+                    className: 'tp-table tp-table-fixed tp-table-cols-fixed tp-defect-list',
                     sort,
                     onSortChange: setSort,
                     columns: [
@@ -832,7 +833,22 @@ export function createDefectModule(kit: DefectModuleKit) {
                           }),
                         ),
                         h('td', { className: 'tp-mono tp-defect-id' }, item.id),
-                        h('td', { className: 'tp-col-title' }, h('div', { className: 'tp-clamp-2', title: item.title }, item.title)),
+                        h(
+                          'td',
+                          { className: 'tp-col-title tp-defect-title-cell' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-defect-title-toggle',
+                              'aria-expanded': expandedTitleId === item.id,
+                              'aria-label': `${expandedTitleId === item.id ? '收起' : '展开'}完整标题：${item.title}`,
+                              title: item.title,
+                              onClick: () => setExpandedTitleId((previous) => (previous === item.id ? null : item.id)),
+                            },
+                            h('span', { className: 'tp-clamp-2 tp-defect-title-text' }, item.title),
+                          ),
+                        ),
                         h('td', null, h(DefectSeverityBadge, { severity: item.severity })),
                         h('td', null, h(DefectStatusBadge, { status: item.status })),
                         h('td', null, item.assignee || '未指派'),
@@ -860,6 +876,10 @@ export function createDefectModule(kit: DefectModuleKit) {
                                 disabled: busy,
                                 onClick: () => { void removeDefect(item) },
                               },
+                            ],
+                            mobileOverflow: [
+                              { key: 'view', label: '查看', onClick: () => setSelectedId(item.id) },
+                              { key: 'edit', label: '编辑', onClick: () => openEdit(item) },
                             ],
                           }),
                         ),

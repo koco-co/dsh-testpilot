@@ -834,6 +834,46 @@ assert(
   ),
   'mobile card actions must keep 44px touch targets',
 )
+const mobileDefectTitle = '.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list'
+assert(
+  clientBundleText.includes(
+    `${mobileDefectTitle} tbody > tr > td.tp-defect-title-cell { flex: 1 1 calc(100% - 32px); white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }`,
+  ),
+  'mobile defect list must give the title a full-width first row',
+)
+assert(
+  clientBundleText.includes(
+    `${mobileDefectTitle} .tp-defect-title-toggle .tp-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }`,
+  ),
+  'mobile defect titles must keep the two-line clamp while collapsed',
+)
+assert(
+  clientBundleText.includes(
+    `${mobileDefectTitle} .tp-defect-title-toggle[aria-expanded="true"] .tp-clamp-2 { display: block; -webkit-line-clamp: unset; overflow: visible; }`,
+  ),
+  'mobile defect titles must be expandable without the clamp',
+)
+assert(
+  clientBundleText.includes(
+    `${mobileDefectTitle} tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-direct { display: none !important; }`,
+  ),
+  'mobile defect rows must not repeat direct actions outside More',
+)
+assert(
+  clientBundleText.includes(
+    `${mobileDefectTitle} tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-menu .tp-row-actions-mobile-only { display: flex; }`,
+  ),
+  'mobile defect More must contain the overflowed View/Edit actions',
+)
+const defectTitleToggleStart = clientBundleText.indexOf('className: "tp-defect-title-toggle"')
+const defectTitleToggleBundle =
+  defectTitleToggleStart >= 0 ? clientBundleText.slice(defectTitleToggleStart, defectTitleToggleStart + 470) : ''
+assert(
+  defectTitleToggleBundle.includes('"aria-expanded": expandedTitleId === item.id') &&
+    defectTitleToggleBundle.includes('? "收起" : "展开"}完整标题：${item.title}') &&
+    defectTitleToggleBundle.includes('onClick: () => setExpandedTitleId'),
+  'defect title toggle must expose its expanded state and click handler to assistive technology',
+)
 
 // 「缺陷管理 → 缺陷列表」（defect:defects）SSR：指标、筛选、列表区、空态必须直接可见。
 const defectHtml = renderInitialView({ moduleId: 'defect', pageId: 'defects', settings: { modules: { defect: true }, submenus: {} } })

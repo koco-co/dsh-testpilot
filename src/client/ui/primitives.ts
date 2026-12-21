@@ -72,7 +72,12 @@ export function createUiPrimitives(deps: {
   }
 
   /** 行操作按钮组：direct 直接展示，overflow 收入「更多」菜单；菜单支持点击外部与 Esc 关闭。 */
-  function RowActions(props: { direct?: Array<RowAction | null | undefined>; overflow?: Array<RowAction | null | undefined> }): JSX.Element {
+  function RowActions(props: {
+    direct?: Array<RowAction | null | undefined>
+    overflow?: Array<RowAction | null | undefined>
+    /** 仅在窄屏卡片中追加到「更多」菜单的动作（桌面仍保留 direct 快捷入口）。 */
+    mobileOverflow?: Array<RowAction | null | undefined>
+  }): JSX.Element {
     const [open, setOpen] = React.useState(false)
     const [placement, setPlacement] = React.useState<'down' | 'up'>('down')
     const rootRef = React.useRef<HTMLDivElement | null>(null)
@@ -122,13 +127,49 @@ export function createUiPrimitives(deps: {
     }, [open])
     const direct = (props.direct ?? []).filter((action): action is RowAction => Boolean(action))
     const overflow = (props.overflow ?? []).filter((action): action is RowAction => Boolean(action))
+    const mobileOverflow = (props.mobileOverflow ?? []).filter((action): action is RowAction => Boolean(action))
+    const hasMenu = overflow.length > 0 || mobileOverflow.length > 0
+    const renderMenuItem = (action: RowAction, key: string, mobileOnly: boolean): JSX.Element =>
+      h(
+        'button',
+        {
+          key,
+          type: 'button',
+          role: 'menuitem',
+          className: [
+            'tp-row-actions-item',
+            action.danger ? 'tp-row-actions-item-danger' : '',
+            mobileOnly ? 'tp-row-actions-mobile-only' : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          disabled: action.disabled,
+          title: action.title,
+          onClick: () => {
+            setOpen(false)
+            action.onClick()
+          },
+        },
+        action.label,
+      )
     return h(
       'div',
       { className: 'tp-row-actions', ref: rootRef },
       direct.map((action, index) =>
-        h('button', { key: `direct-${index}`, type: 'button', className: action.danger ? 'tp-btn tp-btn-sm tp-btn-danger' : 'tp-btn tp-btn-sm', disabled: action.disabled, title: action.title, onClick: action.onClick }, action.label),
+        h(
+          'button',
+          {
+            key: `direct-${index}`,
+            type: 'button',
+            className: `${action.danger ? 'tp-btn tp-btn-sm tp-btn-danger' : 'tp-btn tp-btn-sm'} tp-row-actions-direct`,
+            disabled: action.disabled,
+            title: action.title,
+            onClick: action.onClick,
+          },
+          action.label,
+        ),
       ),
-      overflow.length > 0
+      hasMenu
         ? h(
             'div',
             { className: 'tp-row-actions-more', ref: moreRef },
@@ -148,24 +189,8 @@ export function createUiPrimitives(deps: {
               ? h(
                   'div',
                   { role: 'menu', className: placement === 'up' ? 'tp-row-actions-menu tp-row-actions-menu-up' : 'tp-row-actions-menu' },
-                  overflow.map((action, index) =>
-                    h(
-                      'button',
-                      {
-                        key: `more-${index}`,
-                        type: 'button',
-                        role: 'menuitem',
-                        className: action.danger ? 'tp-row-actions-item tp-row-actions-item-danger' : 'tp-row-actions-item',
-                        disabled: action.disabled,
-                        title: action.title,
-                        onClick: () => {
-                          setOpen(false)
-                          action.onClick()
-                        },
-                      },
-                      action.label,
-                    ),
-                  ),
+                  mobileOverflow.map((action, index) => renderMenuItem(action, `mobile-more-${index}`, true)),
+                  overflow.map((action, index) => renderMenuItem(action, `more-${index}`, false)),
                 )
               : null,
           )

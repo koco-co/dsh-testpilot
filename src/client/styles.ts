@@ -1433,4 +1433,20 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-settings-brand { font-size: var(--tp-fs-md); font-weight: 600; color: var(--tp-text-primary); }
 .tp-settings-card-title { font-size: var(--tp-fs-base); font-weight: 600; color: var(--tp-text-primary); }
 .tp-dirty-pill { display: inline-flex; align-items: center; margin-left: 8px; height: 18px; padding: 0 7px; border-radius: var(--tp-radius-pill); background: var(--tp-warning-fill); border: .5px solid var(--tp-warning-border); color: var(--tp-warning-text); font-size: var(--tp-fs-sm); font-weight: 500; vertical-align: middle; }
+
+/* #244 缺陷列表窄屏：标题独占主行并可点击展开，桌面快捷动作在窄屏收进「更多」。 */
+.tp-defect-title-toggle { display: flex; align-items: flex-start; gap: 4px; width: 100%; padding: 0; border: 0; border-radius: var(--tp-radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tp-defect-title-toggle:hover { color: var(--tp-fill-primary); }
+.tp-defect-title-toggle:focus-visible { outline: 2px solid var(--tp-fill-primary); outline-offset: 2px; }
+.tp-defect-title-toggle .tp-clamp-2 { min-width: 0; }
+.tp-defect-title-toggle::after { content: '⌄'; display: none; flex: 0 0 auto; margin-left: auto; color: var(--tp-text-tertiary); font-size: var(--tp-fs-sm); line-height: 1.45; transition: transform .15s ease; }
+.tp-defect-title-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
+.tp-row-actions-mobile-only { display: none; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td.tp-defect-title-cell { flex: 1 1 calc(100% - 32px); white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list .tp-defect-title-toggle { white-space: normal; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list .tp-defect-title-toggle .tp-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list .tp-defect-title-toggle[aria-expanded="true"] .tp-clamp-2 { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list .tp-defect-title-toggle::after { display: inline-flex; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-direct { display: none !important; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-menu .tp-row-actions-mobile-only { display: flex; }
 `

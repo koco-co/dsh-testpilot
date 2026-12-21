@@ -1051,8 +1051,128 @@ try {
   await coverageDrawer.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 16: 功能用例详情显示团队规范覆盖字段、内置兜底与未覆盖字段数量')
 
+  // E2E 17（#244）：缺陷列表窄屏标题单独占首行，可点击展开完整标题；直接动作收进「更多」。
+  const mobileDefectTitle =
+    'E2E_244_缺陷列表窄屏标题非常非常长用于验证两行截断与点击展开信息层级是否可读且不会挤压操作列：' +
+    '导购促销规则、订单支付链路、售后工单流转与库存锁定场景的回归检查标题'
+  const mobileDefectRes = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: mobileDefectTitle,
+      severity: 'normal',
+      status: 'open',
+      description: 'E2E 244 移动端标题可展开与操作收拢验证',
+    }),
+  })
+  const mobileDefectId = mobileDefectRes?.item?.id || ''
+  assert(Boolean(mobileDefectId), `创建 #244 E2E 缺陷失败：${JSON.stringify(mobileDefectRes).slice(0, 200)}`)
+  created.defectIds.push(mobileDefectId)
+
+  // E2E 14 曾临时隐藏缺陷模块，API 恢复后页面顶栏仍缓存旧设置；先刷新再进入缺陷管理。
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await openTestPilot()
+  await clickTopModule('缺陷管理')
+  await clickSubmenu('缺陷列表')
+  const mobileDefectSearch = page.locator('input[placeholder*="搜索缺陷编号或标题"]').first()
+  await mobileDefectSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await mobileDefectSearch.fill('E2E_244_')
+  const mobileDefectRow = page.locator('tr', { hasText: 'E2E_244_' }).first()
+  await mobileDefectRow.waitFor({ state: 'visible', timeout: 10000 })
+
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.waitForTimeout(700)
+  const mobileDefectTitleButton = mobileDefectRow.locator('.tp-defect-title-toggle')
+  await mobileDefectTitleButton.waitFor({ state: 'visible', timeout: 10000 })
+  const collapsedDefectTitle = await mobileDefectRow.evaluate((tr) => {
+    const button = tr.querySelector('.tp-defect-title-toggle')
+    const span = tr.querySelector('.tp-defect-title-text')
+    const textNode = span.firstChild
+    const range = document.createRange()
+    const spanRect = span.getBoundingClientRect()
+    let visibleChars = 0
+    for (let n = 1; n <= textNode.textContent.length; n += 1) {
+      range.setStart(textNode, 0)
+      range.setEnd(textNode, n)
+      if (range.getBoundingClientRect().bottom <= spanRect.bottom + 1) visibleChars = n
+      else break
+    }
+    const actionCell = tr.querySelector('td[data-tp-cell="actions"]')
+    const visibleActions = [...actionCell.querySelectorAll('.tp-row-actions button')]
+      .filter((el) => el.getBoundingClientRect().width > 0)
+      .map((el) => el.textContent.trim())
+    return {
+      rowWidth: Math.round(tr.getBoundingClientRect().width),
+      titleWidth: Math.round(spanRect.width),
+      visibleChars,
+      textLength: span.textContent.length,
+      scrollHeight: span.scrollHeight,
+      clientHeight: span.clientHeight,
+      expanded: button.getAttribute('aria-expanded'),
+      label: button.getAttribute('aria-label') || '',
+      visibleActions,
+    }
+  })
+  assert(
+    collapsedDefectTitle.rowWidth <= 350 && collapsedDefectTitle.titleWidth >= collapsedDefectTitle.rowWidth - 60,
+    `#244 手机宽度下标题应独占首行并接近整行宽：${JSON.stringify(collapsedDefectTitle)}`,
+  )
+  assert(
+    collapsedDefectTitle.visibleChars >= 12 &&
+      collapsedDefectTitle.visibleChars < collapsedDefectTitle.textLength &&
+      collapsedDefectTitle.scrollHeight > collapsedDefectTitle.clientHeight,
+    `#244 长标题应收起为两行，同时至少保留 12 个可读字符：${JSON.stringify(collapsedDefectTitle)}`,
+  )
+  assert(
+    collapsedDefectTitle.expanded === 'false' && collapsedDefectTitle.label.startsWith('展开完整标题：'),
+    `#244 收起态应向辅助技术说明标题可展开：${JSON.stringify(collapsedDefectTitle)}`,
+  )
+  assert(
+    collapsedDefectTitle.visibleActions.length === 1 && collapsedDefectTitle.visibleActions[0].includes('更多'),
+    `#244 窄屏行内只应保留「更多」按钮：${JSON.stringify(collapsedDefectTitle.visibleActions)}`,
+  )
+
+  await mobileDefectRow.locator('.tp-row-actions-more-btn').click()
+  const mobileMoreView = page.getByRole('menuitem', { name: '查看', exact: true }).last()
+  const mobileMoreEdit = page.getByRole('menuitem', { name: '编辑', exact: true }).last()
+  await mobileMoreView.waitFor({ state: 'visible', timeout: 5000 })
+  await mobileMoreEdit.waitFor({ state: 'visible', timeout: 5000 })
+  await mobileMoreView.click()
+  const mobileDefectDrawer = page.locator('.tp-drawer')
+  await mobileDefectDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await mobileDefectDrawer.innerText()).includes(mobileDefectTitle), '#244 从窄屏「更多」进入详情应展示完整长标题')
+  await mobileDefectDrawer.locator('button[aria-label="关闭"]').first().click()
+  await mobileDefectDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+
+  await mobileDefectTitleButton.click()
+  await page.waitForTimeout(150)
+  const expandedDefectTitle = await mobileDefectRow.evaluate((tr) => {
+    const button = tr.querySelector('.tp-defect-title-toggle')
+    const span = tr.querySelector('.tp-defect-title-text')
+    return {
+      expanded: button.getAttribute('aria-expanded'),
+      label: button.getAttribute('aria-label') || '',
+      scrollHeight: span.scrollHeight,
+      clientHeight: span.clientHeight,
+      clamp: getComputedStyle(span).webkitLineClamp,
+      text: span.textContent,
+    }
+  })
+  assert(
+    expandedDefectTitle.expanded === 'true' &&
+      expandedDefectTitle.label.startsWith('收起完整标题：') &&
+      expandedDefectTitle.clientHeight === expandedDefectTitle.scrollHeight &&
+      expandedDefectTitle.text === mobileDefectTitle,
+    `#244 点击标题应展开完整文字并更新 aria 状态：${JSON.stringify(expandedDefectTitle)}`,
+  )
+  await mobileDefectTitleButton.click()
+  await page.waitForTimeout(100)
+  assert((await mobileDefectTitleButton.getAttribute('aria-expanded')) === 'false', '#244 再次点击标题应恢复收起态')
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await page.waitForTimeout(300)
+  console.log('✓ E2E 17: 缺陷列表窄屏标题可展开、最终可读且操作收拢进「更多」')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (16/16, 0 console errors)')
+  console.log('ALL E2E PASSED (17/17, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
