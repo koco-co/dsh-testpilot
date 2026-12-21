@@ -17,15 +17,16 @@ interface SelectOptionItem {
   value: string
   label: string
   disabled?: boolean
+  group?: string
 }
 
 function extractSelectOptions(React: typeof import('react'), children: React.ReactNode): SelectOptionItem[] {
   const list: SelectOptionItem[] = []
-  const walk = (node: React.ReactNode): void => {
+  const walk = (node: React.ReactNode, group?: string): void => {
     React.Children.forEach(node, (child) => {
       if (child === null || child === undefined || typeof child === 'boolean') return
       if (Array.isArray(child)) {
-        walk(child)
+        walk(child, group)
         return
       }
       if (React.isValidElement(child)) {
@@ -33,9 +34,12 @@ function extractSelectOptions(React: typeof import('react'), children: React.Rea
           const p = child.props as { value?: string | number; disabled?: boolean; children?: React.ReactNode }
           const rawLabel = Array.isArray(p.children) ? p.children.join('') : String(p.children ?? '')
           const val = p.value !== undefined ? String(p.value) : rawLabel
-          list.push({ value: val, label: rawLabel, disabled: Boolean(p.disabled) })
+          list.push({ value: val, label: rawLabel, disabled: Boolean(p.disabled), ...(group ? { group } : {}) })
+        } else if (child.type === 'optgroup') {
+          const p = child.props as { label?: React.ReactNode; children?: React.ReactNode }
+          walk(p.children, String(p.label ?? '') || group)
         } else if ((child.props as { children?: React.ReactNode })?.children !== undefined) {
-          walk((child.props as { children?: React.ReactNode }).children)
+          walk((child.props as { children?: React.ReactNode }).children, group)
         }
       }
     })
@@ -229,6 +233,7 @@ export function createUiPrimitives(deps: {
     const options = extractSelectOptions(React, props.children)
     const [open, setOpen] = useState(false)
     const [openUp, setOpenUp] = useState(false)
+    const [menuPosition, setMenuPosition] = useState<React.CSSProperties | undefined>(undefined)
     const [query, setQuery] = useState('')
     const [focusIdx, setFocusIdx] = useState(-1)
     const wrapRef = React.useRef<HTMLDivElement | null>(null)
@@ -244,6 +249,45 @@ export function createUiPrimitives(deps: {
     const keyword = query.trim().toLowerCase()
     const visibleOptions =
       showSearch && keyword ? options.filter((opt) => (opt.label + ' ' + opt.value).toLowerCase().includes(keyword)) : options
+    const optionNodes: React.ReactNode[] = []
+    visibleOptions.forEach((opt, idx) => {
+      const previousGroup = idx > 0 ? visibleOptions[idx - 1]?.group : undefined
+      if (opt.group && opt.group !== previousGroup) {
+        optionNodes.push(
+          h(
+            'div',
+            { key: `group-${opt.group}-${idx}`, className: 'tp-select-group', role: 'presentation' },
+            opt.group,
+          ),
+        )
+      }
+      const isSelected = opt.value === currentValue
+      const isFocused = idx === focusIdx
+      optionNodes.push(
+        h(
+          'button',
+          {
+            key: `${opt.value}-${idx}`,
+            type: 'button',
+            role: 'option',
+            'aria-selected': isSelected,
+            disabled: opt.disabled,
+            title: opt.disabled ? opt.label : undefined,
+            className: `tp-select-option${isSelected ? ' tp-select-option-active' : ''}${isFocused ? ' tp-select-option-focused' : ''}`,
+            onMouseEnter: () => setFocusIdx(idx),
+            onClick: () => pick(opt),
+          },
+          h('span', { className: 'tp-ellipsis' }, opt.label),
+          isSelected
+            ? h(
+                'svg',
+                { className: 'tp-select-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+              )
+            : null,
+        ),
+      )
+    })
 
     const pick = (opt: SelectOptionItem): void => {
       if (opt.disabled) return
@@ -254,6 +298,28 @@ export function createUiPrimitives(deps: {
           currentTarget: { value: opt.value },
         } as unknown as React.ChangeEvent<HTMLSelectElement>)
       }
+    }
+
+    const updateMenuPosition = (): void => {
+      if (!wrapRef.current || typeof window === 'undefined') return
+      const rect = wrapRef.current.getBoundingClientRect()
+      const spaceBelow = window.innerHeight - rect.bottom
+      const spaceAbove = rect.top
+      const nextOpenUp = spaceBelow < 240 && spaceAbove > spaceBelow
+      const maxWidth = Math.min(window.innerWidth - 16, Math.max(340, rect.width))
+      // 弹窗/抽屉的 body 常有 overflow:auto；把菜单改为 fixed 定位，避免被裁剪。
+      // 页面或弹层滚动时重新贴合触发器；菜单自身滚动不触发重排。
+      setMenuPosition({
+        position: 'fixed',
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - maxWidth - 8)),
+        minWidth: rect.width,
+        maxWidth,
+        maxHeight: Math.min(280, Math.max(80, (nextOpenUp ? rect.top : spaceBelow) - 12)),
+        ...(nextOpenUp
+          ? { top: 'auto', bottom: window.innerHeight - rect.top + 6 }
+          : { top: rect.bottom + 6, bottom: 'auto' }),
+      })
+      setOpenUp(nextOpenUp)
     }
 
     useEffect(() => {
@@ -281,11 +347,19 @@ export function createUiPrimitives(deps: {
           pick(visibleOptions[focusIdx])
         }
       }
+      const onScrollOrResize = (event: Event): void => {
+        if (event.type === 'scroll' && menuRef.current?.contains(event.target as Node)) return
+        updateMenuPosition()
+      }
       document.addEventListener('mousedown', onDocClick)
       document.addEventListener('keydown', onKey)
+      window.addEventListener('scroll', onScrollOrResize, true)
+      window.addEventListener('resize', onScrollOrResize)
       return () => {
         document.removeEventListener('mousedown', onDocClick)
         document.removeEventListener('keydown', onKey)
+        window.removeEventListener('scroll', onScrollOrResize, true)
+        window.removeEventListener('resize', onScrollOrResize)
       }
     }, [open, focusIdx, visibleOptions])
 
@@ -305,10 +379,7 @@ export function createUiPrimitives(deps: {
     const toggle = (): void => {
       if (props.disabled) return
       if (!open && wrapRef.current && typeof window !== 'undefined') {
-        const rect = wrapRef.current.getBoundingClientRect()
-        const spaceBelow = window.innerHeight - rect.bottom
-        const spaceAbove = rect.top
-        setOpenUp(spaceBelow < 240 && spaceAbove > spaceBelow)
+        updateMenuPosition()
       }
       if (!open) {
         setQuery('')
@@ -341,9 +412,9 @@ export function createUiPrimitives(deps: {
         ),
       ),
       open
-        ? h(
-            'div',
-            { ref: menuRef, className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`, role: 'listbox' },
+          ? h(
+              'div',
+              { ref: menuRef, className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`, role: 'listbox', style: menuPosition },
             showSearch
               ? h(
                   'div',
@@ -363,31 +434,7 @@ export function createUiPrimitives(deps: {
               : null,
             visibleOptions.length === 0
               ? h('div', { className: 'tp-select-empty' }, '暂无匹配选项')
-              : visibleOptions.map((opt, idx) => {
-              const isSelected = opt.value === currentValue
-              const isFocused = idx === focusIdx
-              return h(
-                'button',
-                {
-                  key: `${opt.value}-${idx}`,
-                  type: 'button',
-                  role: 'option',
-                  'aria-selected': isSelected,
-                  disabled: opt.disabled,
-                  className: `tp-select-option${isSelected ? ' tp-select-option-active' : ''}${isFocused ? ' tp-select-option-focused' : ''}`,
-                  onMouseEnter: () => setFocusIdx(idx),
-                  onClick: () => pick(opt),
-                },
-                h('span', { className: 'tp-ellipsis' }, opt.label),
-                isSelected
-                  ? h(
-                      'svg',
-                      { className: 'tp-select-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                      h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-                    )
-                  : null,
-              )
-            }),
+              : optionNodes,
           )
         : null,
     )

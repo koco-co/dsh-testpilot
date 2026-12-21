@@ -14,6 +14,7 @@ export interface DbConnectionItem {
   name: string
   kind?: 'sqlite' | 'mysql' | 'postgresql'
   environmentId?: string | null
+  envTag?: 'dev' | 'test' | 'staging' | 'prod'
   path: string
   host?: string
   port?: number | null

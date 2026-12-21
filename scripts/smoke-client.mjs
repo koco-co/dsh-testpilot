@@ -1236,6 +1236,46 @@ assert(
   '#80 Escape inside the header menu must close the menu before the parent drawer',
 )
 
+// #81：预执行环境的数据库下拉必须按引擎分组、禁用 AI 不可读连接并保留原因，且可搜索。
+const databaseOptionsBundle = await build({
+  entryPoints: [new URL('../src/client/modules/api/database-options.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { dbConnectionUnavailableReason, groupDbConnectionOptions } = await import(
+  `data:text/javascript;base64,${Buffer.from(databaseOptionsBundle.outputFiles[0].text).toString('base64')}`
+)
+const groupedDbOptions = groupDbConnectionOptions([
+  { id: 'DB-1', name: '生产报表', kind: 'postgresql', envTag: 'prod', path: '', host: 'db.prod', port: 5432, username: 'reader', database: 'report' },
+  { id: 'DB-2', name: '缺路径 SQLite', kind: 'sqlite', envTag: 'dev', path: '', host: '', port: null, username: '', database: '' },
+  { id: 'DB-3', name: '缺主机 MySQL', kind: 'mysql', envTag: 'test', path: '', host: '', port: 3306, username: 'qa', database: 'demo' },
+  { id: 'DB-4', name: '本地样本', kind: 'sqlite', envTag: 'dev', path: '/tmp/demo.sqlite', host: '', port: null, username: '', database: '' },
+])
+assert(
+  groupedDbOptions.map((group) => group.label).join(',') === 'PostgreSQL,MySQL,SQLite' &&
+    groupedDbOptions.find((group) => group.kind === 'postgresql')?.items[0]?.disabled === true &&
+    groupedDbOptions.find((group) => group.kind === 'postgresql')?.items[0]?.reason?.includes('生产标签连接禁止 AI 读取') &&
+    groupedDbOptions.find((group) => group.kind === 'mysql')?.items[0]?.reason?.includes('缺少主机地址') &&
+    groupedDbOptions.find((group) => group.kind === 'sqlite')?.items[0]?.disabled === true &&
+    groupedDbOptions.find((group) => group.kind === 'sqlite')?.items[1]?.disabled === false &&
+    dbConnectionUnavailableReason({ id: 'DB-5', name: '缺用户', kind: 'postgresql', envTag: 'dev', path: '', host: 'localhost', port: 5432, username: '', database: 'db' })?.includes('缺少用户名'),
+  '#81 database options must group by engine and expose disabled reasons for prod/incomplete/sqlite-without-path connections',
+)
+const interfacesFormSource = await readFile(new URL('../src/client/modules/api/interfaces-form.ts', import.meta.url), 'utf8')
+assert(
+  interfacesFormSource.includes('groupDbConnectionOptions(dbItems)') &&
+    interfacesFormSource.includes("'aria-label': '项目数据库', searchable: true") &&
+    interfacesFormSource.includes("h(\n                'optgroup',") &&
+    interfacesFormSource.includes('title: item.reason') &&
+    clientBundleText.includes('tp-select-group') &&
+    uiPrimitivesSource.includes('position: \'fixed\'') &&
+    uiPrimitivesSource.includes('menuPosition') &&
+    uiPrimitivesSource.includes("window.addEventListener('scroll', onScrollOrResize, true)"),
+  '#81 database select must render grouped/searchable options, explain disabled items, and escape clipped modal bodies',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

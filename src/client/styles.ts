@@ -546,6 +546,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-select-search { position: sticky; top: 0; z-index: 1; padding: 2px 2px 6px; background: inherit; }
 .tp-select-search-input { width: 100%; height: 32px; box-sizing: border-box; font-size: var(--tp-fs-base); }
 .tp-select-empty { padding: 10px 8px; font-size: var(--tp-fs-sm); color: var(--tp-text-tertiary); text-align: center; }
+.tp-select-group { padding: 7px 10px 3px; font-size: var(--tp-fs-sm); font-weight: 500; color: var(--tp-text-secondary); letter-spacing: .02em; }
 .tp-select-option { width: 100%; border: 0; border-radius: var(--tp-radius-md); padding: 7px 10px; background: transparent; color: var(--tp-text-primary); font: inherit; font-size: var(--tp-fs-base); line-height: 1.4; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; cursor: pointer; transition: background .1s ease; }
 .tp-select-option:hover:not(:disabled) { background: var(--tp-fill-hover); }
 .tp-select-option-active { background: color-mix(in srgb, var(--tp-fill-primary) 10%, transparent); font-weight: 500; }

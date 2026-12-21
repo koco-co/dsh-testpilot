@@ -1514,8 +1514,89 @@ try {
   await issue80CaseDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 22: 用例详情底部只保留删除/编辑，评审工作流在头部菜单且 Esc 不误关父抽屉')
 
+  // ── 用例 23：#81 生成用例弹窗数据库下拉按引擎分组、禁选原因可读、可搜索且不被弹窗裁切 ────
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const dbCaseRow = page.locator('.tp-content table tbody tr').filter({ hasText: 'E2E_用户详情' }).first()
+  await dbCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  await dbCaseRow.getByRole('button', { name: '生成用例', exact: true }).click()
+  let dbCaseDialog = page.locator('.tp-modal[role="dialog"]:visible').last()
+  await dbCaseDialog.waitFor({ state: 'visible', timeout: 10000 })
+  const initialDbTrigger = dbCaseDialog.locator('.tp-select-trigger[aria-label="项目数据库"]')
+  await initialDbTrigger.click()
+  const initialDbMenu = dbCaseDialog.locator('.tp-select-menu')
+  await initialDbMenu.waitFor({ state: 'visible', timeout: 10000 })
+  assert(await initialDbMenu.getByLabel('搜索选项').isVisible(), '#81 项目数据库下拉必须支持搜索过滤')
+  await initialDbMenu.getByLabel('搜索选项').fill('DB-032')
+  assert((await initialDbMenu.getByRole('option').count()) === 1, '#81 搜索应能按数据库编号定位真实连接')
+  await page.keyboard.press('Escape')
+  await initialDbMenu.waitFor({ state: 'hidden', timeout: 10000 })
+  await dbCaseDialog.getByRole('button', { name: '暂不生成', exact: true }).click()
+  await dbCaseDialog.waitFor({ state: 'hidden', timeout: 10000 })
+
+  const issue81Connections = [
+    { id: 'DB-901', name: '生产只读报表库', kind: 'postgresql', envTag: 'prod', path: '', host: 'prod-db.example', port: 5432, username: 'reader', database: 'report' },
+    { id: 'DB-902', name: '缺少路径的 SQLite', kind: 'sqlite', path: '', host: '', port: null, username: '', database: '' },
+    { id: 'DB-903', name: '本地 MySQL 样本库', kind: 'mysql', path: '', host: '127.0.0.1', port: 3306, username: 'qa', database: 'demo' },
+    { id: 'DB-904', name: '本地 SQLite 样本库', kind: 'sqlite', path: '/tmp/demo.sqlite' },
+  ]
+  await page.route('**/tp/api/db/connections', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: issue81Connections }) })
+  })
+  await dbCaseRow.getByRole('button', { name: '生成用例', exact: true }).click()
+  dbCaseDialog = page.locator('.tp-modal[role="dialog"]:visible').last()
+  await dbCaseDialog.waitFor({ state: 'visible', timeout: 10000 })
+  const dbTrigger = dbCaseDialog.locator('.tp-select-trigger[aria-label="项目数据库"]')
+  await page.waitForTimeout(600)
+  await dbTrigger.click()
+  const dbMenu = dbCaseDialog.locator('.tp-select-menu')
+  await dbMenu.waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    JSON.stringify(await dbMenu.locator('.tp-select-group').allTextContents()) === JSON.stringify(['PostgreSQL', 'MySQL', 'SQLite']),
+    '#81 数据库下拉必须按 PostgreSQL / MySQL / SQLite 分组',
+  )
+  const prodOption = dbMenu.getByRole('option', { name: /DB-901/ })
+  const invalidSqliteOption = dbMenu.getByRole('option', { name: /DB-902/ })
+  assert(await prodOption.isDisabled(), '#81 生产标签连接必须禁选')
+  assert((await prodOption.getAttribute('title'))?.includes('生产标签连接禁止 AI 读取'), '#81 生产连接禁用时必须显示真实原因')
+  assert(await invalidSqliteOption.isDisabled(), '#81 缺少路径的 SQLite 必须禁选')
+  assert((await invalidSqliteOption.getAttribute('title'))?.includes('缺少 SQLite 文件路径'), '#81 不完整连接禁用时必须显示真实原因')
+  const menuBox = await dbMenu.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, viewport: innerHeight, scrollable: el.scrollHeight > el.clientHeight }
+  })
+  assert(menuBox.left >= 0 && menuBox.right <= 1600 && menuBox.top >= 0 && menuBox.bottom <= menuBox.viewport + 1, `#81 数据库菜单不能被弹窗裁切：${JSON.stringify(menuBox)}`)
+  if (menuBox.scrollable) await dbMenu.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  const sqliteValidOption = dbMenu.getByRole('option', { name: /DB-904/ })
+  assert(await sqliteValidOption.isVisible(), '#81 菜单内部滚动后应能看到末尾的有效 SQLite 连接')
+  assert(
+    await sqliteValidOption.evaluate((node) => {
+      const rect = node.getBoundingClientRect()
+      return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.closest('[role="option"]') === node
+    }),
+    '#81 菜单选项不能被弹窗底部/遮罩盖住',
+  )
+  await dbMenu.getByLabel('搜索选项').fill('mysql')
+  assert(
+    JSON.stringify(await dbMenu.locator('.tp-select-group').allTextContents()) === JSON.stringify(['MySQL']) &&
+      (await dbMenu.getByRole('option').count()) === 1,
+    '#81 搜索过滤应保留匹配选项所属分组',
+  )
+  await dbMenu.getByLabel('搜索选项').fill('没有这个连接')
+  assert((await dbMenu.locator('.tp-select-empty').innerText()) === '暂无匹配选项', '#81 无匹配项时应有明确提示')
+  await dbMenu.getByLabel('搜索选项').fill('mysql')
+  await dbMenu.getByRole('option', { name: /DB-903/ }).click()
+  assert((await dbTrigger.innerText()).includes('DB-903 · 本地 MySQL 样本库'), '#81 选择后应回显完整数据库标识')
+  await dbMenu.waitFor({ state: 'hidden', timeout: 10000 })
+  await page.unroute('**/tp/api/db/connections')
+  await dbCaseDialog.getByRole('button', { name: '暂不生成', exact: true }).click()
+  await dbCaseDialog.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 23: 生成用例数据库下拉分组、禁选原因、真实弹层可见与搜索过滤通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (22/22, 0 console errors)')
+  console.log('ALL E2E PASSED (23/23, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})

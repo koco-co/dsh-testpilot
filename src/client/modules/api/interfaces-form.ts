@@ -6,6 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import type { DbConnectionItem } from '../db.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { groupDbConnectionOptions } from './database-options.js'
 
 /** 手工登记与编辑接口时可选用的 HTTP 方法（与 shared/entities.ts 的 HTTP_METHOD 对齐）。 */
 export const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
@@ -384,6 +385,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     const specs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/case-specs?status=confirmed'), [])
     const envItems = envs.data?.items ?? []
     const dbItems = dbs.data?.items ?? []
+    const dbOptionGroups = groupDbConnectionOptions(dbItems)
     const teamSpec = (specs.data?.items ?? [])[0] ?? null
 
     const launchAiSession = async (): Promise<void> => {
@@ -498,9 +500,17 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h('label', null, '项目数据库（可选）'),
           h(
             Select,
-            { value: dbId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDbId(event.target.value), 'aria-label': '项目数据库' },
+            { value: dbId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDbId(event.target.value), 'aria-label': '项目数据库', searchable: true },
             h('option', { value: '' }, '仅接口测试'),
-            dbItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}（${item.kind ?? 'sqlite'}）`)),
+            dbOptionGroups.map((group) =>
+              h(
+                'optgroup',
+                { key: group.kind, label: group.label },
+                group.items.map((item) =>
+                  h('option', { key: item.value, value: item.value, disabled: item.disabled, title: item.reason }, item.label),
+                ),
+              ),
+            ),
           ),
         ),
         h(
