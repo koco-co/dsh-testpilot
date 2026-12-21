@@ -152,7 +152,6 @@ export function createDataSection(kit: ClientKit) {
     const aiBatches = useLoad<{ items: AiWriteBatchItem[] }>(() => call('/tp/api/ai-batches').catch(() => ({ items: [] })), [])
 
     const [activeTab, setActiveTab] = useState<'backup' | 'batches' | 'audit'>('backup')
-    const [tablesExpanded, setTablesExpanded] = useState(false)
     const [hideEmptyTables, setHideEmptyTables] = useState(true)
     const [message, setMessage] = useState<string | null>(null)
     const [localError, setLocalError] = useState<string | null>(null)
@@ -184,6 +183,7 @@ export function createDataSection(kit: ClientKit) {
     const names = Object.keys(tables).sort()
     const total = names.reduce((sum, name) => sum + Object.keys(tables[name] ?? {}).length, 0)
     const visibleTableNames = hideEmptyTables ? names.filter((n) => Object.keys(tables[n] ?? {}).length > 0) : names
+    const pagedTableNames = usePaged(visibleTableNames)
 
     const restorePreview = (() => {
       if (!restoreText.trim()) return null
@@ -383,41 +383,39 @@ export function createDataSection(kit: ClientKit) {
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
-                h('button', { type: 'button', className: 'tp-btn', onClick: () => setTablesExpanded((v) => !v) }, tablesExpanded ? '收起数据表清单' : `展开数据表清单（${visibleTableNames.length} 张非空表）`),
               ),
               h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）自动脱敏。'),
-              tablesExpanded
-                ? h(
-                    'div',
-                    { className: 'tp-stack', style: { padding: '0 16px 14px' } },
-                    h(
-                      'label',
-                      { className: 'tp-check-inline' },
-                      h('input', { type: 'checkbox', checked: hideEmptyTables, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHideEmptyTables(e.target.checked) }),
-                      h('span', null, '隐藏 0 条记录空表'),
-                    ),
-                    visibleTableNames.length === 0
-                      ? h(Empty, { text: '当前无非空数据表。' })
-                      : h(
-                          'table',
-                          { className: 'tp-table' },
-                          h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '内部键'), h('th', { style: { width: 96 } }, '记录数'))),
+              h(
+                'div',
+                { className: 'tp-stack', style: { padding: '0 16px 14px' } },
+                h(
+                  'label',
+                  { className: 'tp-check-inline' },
+                  h('input', { type: 'checkbox', checked: hideEmptyTables, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHideEmptyTables(e.target.checked) }),
+                  h('span', null, '隐藏 0 条记录空表'),
+                ),
+                visibleTableNames.length === 0
+                  ? h(Empty, { text: '当前无非空数据表。' })
+                  : h(
+                      'table',
+                      { className: 'tp-table' },
+                      h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '内部键'), h('th', { style: { width: 96 } }, '记录数'))),
+                      h(
+                        'tbody',
+                        null,
+                        pagedTableNames.items.map((name) =>
                           h(
-                            'tbody',
-                            null,
-                            visibleTableNames.map((name) =>
-                              h(
-                                'tr',
-                                { key: name },
-                                h('td', null, TABLE_DISPLAY_NAMES[name.toLowerCase()] ?? name),
-                                h('td', { className: 'tp-mono tp-hint' }, name),
-                                h('td', { className: 'tp-mono' }, String(Object.keys(tables[name] ?? {}).length)),
-                              ),
-                            ),
+                            'tr',
+                            { key: name },
+                            h('td', null, TABLE_DISPLAY_NAMES[name.toLowerCase()] ?? name),
+                            h('td', { className: 'tp-mono tp-hint' }, name),
+                            h('td', { className: 'tp-mono' }, String(Object.keys(tables[name] ?? {}).length)),
                           ),
                         ),
-                  )
-                : null,
+                      ),
+                    ),
+                h(Pager, { page: pagedTableNames.page, total: visibleTableNames.length, onPage: pagedTableNames.setPage }),
+              ),
             ),
             h(
               'div',

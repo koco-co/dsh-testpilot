@@ -45,7 +45,6 @@ export function createOverviewSection(kit: ClientKit) {
     const [progressRunId, setProgressRunId] = useState<string | null>(null)
     const [rangeDays, setRangeDays] = useState(7)
     const [envFilter, setEnvFilter] = useState('')
-    const [showAllEnvs, setShowAllEnvs] = useState(false)
     const counts = overview.data?.counts
     // 接口自动化概览只统计接口调试与节点流运行，Web / APP 运行归各自模块，避免跨模块串数据。
     const items = (runs.data?.items ?? []).filter((run) => run.kind !== 'app' && run.kind !== 'web')
@@ -91,6 +90,7 @@ export function createOverviewSection(kit: ClientKit) {
         avgMs: bucket.total > 0 ? Math.round(bucket.ms / bucket.total) : 0,
       }))
       .sort((a, b) => b.total - a.total)
+    const pagedEnvStats = usePaged(envStats)
     useAutoRefresh(items.some((item) => isRunActive(item.status)), runs.reload, 3000)
     const refreshAll = (): void => {
       overview.reload()
@@ -306,9 +306,6 @@ export function createOverviewSection(kit: ClientKit) {
               'div',
               { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
               h('span', { className: 'tp-hint' }, '按最近运行统计，仅包含已结束的接口调试/节点流运行'),
-              envStats.length > 6
-                ? h(Button, { size: 'sm', onClick: () => setShowAllEnvs((v) => !v) }, showAllEnvs ? '收起' : `查看全部 (${envStats.length})`)
-                : null,
             ),
           ),
           envStats.length === 0
@@ -321,7 +318,7 @@ export function createOverviewSection(kit: ClientKit) {
                 h(
                   'tbody',
                   null,
-                  (showAllEnvs ? envStats : envStats.slice(0, 6)).map((stat) =>
+                  pagedEnvStats.items.map((stat) =>
                     h(
                       'tr',
                       { key: stat.envId },
@@ -344,6 +341,7 @@ export function createOverviewSection(kit: ClientKit) {
                   ),
                 ),
               ),
+          h(Pager, { page: pagedEnvStats.page, total: envStats.length, onPage: pagedEnvStats.setPage }),
         ),
       ),
       h(

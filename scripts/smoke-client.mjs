@@ -748,6 +748,13 @@ for (const expected of ['接口数量', '自动化用例', '执行次数', '执�
 assert(clientBundleText.includes('.tp-env-table { table-layout: fixed; }'), '#44 environment table should use the bounded fixed column layout')
 assert(clientBundleText.includes('.tp-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }'), '#44 environment name should ellipsize inside its column')
 assert(clientBundleText.includes('className: "tp-env-name", title: stat.name'), '#44 truncated environment name should expose its full value via title tooltip')
+// #231：接口概览环境表与项目数据表都走统一分页器，不再只展示前 6 行或整表展开。
+assert(!apiOverviewHtml.includes('查看全部'), '#231 API overview should not use the old show-all control for environment rows')
+assert(clientBundleText.includes('pagedEnvStats.items.map'), '#231 API overview should render the paged environment slice')
+assert(clientBundleText.includes('h(Pager, { page: pagedEnvStats.page, total: envStats.length, onPage: pagedEnvStats.setPage })'), '#231 API overview should render the shared Pager for environment rows')
+assert(clientBundleText.includes('pagedTableNames.items.map'), '#231 project data should render the paged table slice')
+assert(clientBundleText.includes('h(Pager, { page: pagedTableNames.page, total: visibleTableNames.length, onPage: pagedTableNames.setPage })'), '#231 project data should render the shared Pager for tables')
+assert(!clientBundleText.includes('展开数据表清单'), '#231 project data should no longer hide its table list behind an expand control')
 const apiInterfacesBundle = clientBundleText.slice(clientBundleText.indexOf('tableId: "api-interfaces"'), clientBundleText.indexOf('tableId: "api-interfaces"') + 1200)
 assert(apiInterfacesBundle.includes('className: "tp-table tp-table-fixed tp-table-cols-fixed"'), '#46 interface table should use explicit fixed column widths')
 assert(apiInterfacesBundle.includes('{ label: "操作", width: "30%", align: "center" }'), '#46 interface actions column should reserve room for direct actions')
