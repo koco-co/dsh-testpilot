@@ -681,7 +681,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                 ),
                 h(
                   'div',
-                  { style: { flex: '1 1 280px', maxWidth: 420, minWidth: 0 } },
+                  { style: { flex: '1 1 280px', minWidth: 0 } },
                   h(Field, { label: '补充说明（可选）' }, h('input', { className: 'tp-input', value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value) })),
                 ),
                 h(
