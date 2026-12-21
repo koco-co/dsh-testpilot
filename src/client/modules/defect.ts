@@ -806,10 +806,10 @@ export function createDefectModule(kit: DefectModuleKit) {
                         }),
                       },
                       { label: '编号', width: '9%', compact: true, sortable: true, sortKey: 'id' },
-                      { label: '标题', width: '25%', sortable: true, sortKey: 'title' },
+                      { label: '标题', sortable: true, sortKey: 'title' },
                       { label: '严重级', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'severity' },
                       { label: '状态', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
-                      { label: '指派', width: '10%', optional: true, sortable: true, sortKey: 'assignee' },
+                      { label: '指派', width: '72px', optional: true, sortable: true, sortKey: 'assignee' },
                       { label: '关联运行', width: '11%', optional: true, compact: true, align: 'center' },
                       { label: '更新时间', width: '14%', optional: true, compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
                       { label: '操作', width: '12%', align: 'center' },
@@ -851,7 +851,9 @@ export function createDefectModule(kit: DefectModuleKit) {
                         ),
                         h('td', null, h(DefectSeverityBadge, { severity: item.severity })),
                         h('td', null, h(DefectStatusBadge, { status: item.status })),
-                        h('td', null, item.assignee || '未指派'),
+                        h('td', null, item.assignee
+                          ? h('span', { className: 'tp-ellipsis', title: item.assignee, style: { display: 'block' } }, item.assignee)
+                          : h('span', { className: 'tp-hint tp-nowrap' }, '未指派')),
                         h('td', { className: 'tp-mono' }, item.runId ? h('button', { className: 'tp-link', onClick: () => setOpenRunId(item.runId as string), title: '查看运行 ' + item.runId }, item.runId) : '—'),
                         h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
                         h(
