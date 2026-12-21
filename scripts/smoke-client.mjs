@@ -12,6 +12,7 @@
  */
 
 import { readFile } from 'node:fs/promises'
+import { build } from 'esbuild'
 import { renderToStaticMarkup } from 'react-dom/server'
 import React from 'react'
 
@@ -935,6 +936,21 @@ assert(!mainHtml.includes('AI 副驾'), 'removed topbar AI copilot button should
 for (const expected of ['tp-error-card', 'unhandledrejection', '/tp/api/client-errors', '当前页面渲染遇到异常']) {
   assert(clientBundleText.includes(expected), `error-boundary feature missing ${JSON.stringify(expected)}`)
 }
+
+// #78：统一百分比格式（5/9 → 55.6%，1/1 → 100.0%，0/0 → —）直接验证共享源码。
+const utilsBundle = await build({
+  entryPoints: [new URL('../src/shared/utils.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { formatPercent } = await import(`data:text/javascript;base64,${Buffer.from(utilsBundle.outputFiles[0].text).toString('base64')}`)
+assert(formatPercent(5 / 9) === '55.6%', `formatPercent(5/9) should be 55.6%, got ${formatPercent(5 / 9)}`)
+assert(formatPercent(1 / 1) === '100.0%', `formatPercent(1/1) should be 100.0%, got ${formatPercent(1 / 1)}`)
+assert(formatPercent(0 / 0) === '—', `formatPercent(0/0) should be —, got ${formatPercent(0 / 0)}`)
+assert(formatPercent(0) === '0.0%', `formatPercent(0) should be 0.0%, got ${formatPercent(0)}`)
+assert(formatPercent(5 / 9, 2) === '55.56%', `formatPercent(5/9, 2) should be 55.56%`)
 
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)

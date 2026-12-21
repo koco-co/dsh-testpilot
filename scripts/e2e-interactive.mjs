@@ -1001,6 +1001,9 @@ try {
   await page.getByRole('button', { name: '清除搜索与筛选', exact: true }).click()
   await page.locator('tr', { hasText: 'E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
   assert((await interfaceSearch.inputValue()) === '', '#247 清除后搜索词应清空')
+  await page
+    .locator('.tp-query-bar .tp-select-trigger[aria-label="保存视图"] .tp-select-label', { hasText: '全部视图' })
+    .waitFor({ state: 'visible', timeout: 10000 })
   assert(
     (await viewTrigger.locator('.tp-select-label').innerText()).trim() === '全部视图',
     '#247 清除后保存视图选择应回到「全部视图」',

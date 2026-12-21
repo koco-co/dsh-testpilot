@@ -15,7 +15,7 @@ import {
 } from './types.js'
 import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
 import { formatClarificationAnswerSummary, parseClarificationContent } from '../../../shared/clarification.js'
-import { toErrorMessage } from '../../../shared/utils.js'
+import { formatPercent, toErrorMessage } from '../../../shared/utils.js'
 
 export function createQualitySection(kit: ClientKit) {
   const {
@@ -1280,7 +1280,7 @@ export function createQualitySection(kit: ClientKit) {
       modules: Array<{ moduleId: string; name: string; rules: number; testPoints: number; coveredTestPoints: number; cases: number; confirmedCases: number }>
     }>(() => call('/tp/api/coverage/requirements'), [])
     const summary = data.data?.summary
-    const percent = (current: number, total: number): string => (total > 0 ? `${Math.round((current / total) * 100)}%` : '—')
+    const percent = (current: number, total: number): string => formatPercent(total > 0 ? current / total : null)
     return h(
       'div',
       { className: 'tp-stack' },
@@ -1523,7 +1523,7 @@ export function createQualitySection(kit: ClientKit) {
     const linkedTotal = rows.reduce((sum, row) => sum + row.linkedPoints, 0)
     const modulesWithoutDesign = rows.filter((row) => row.key && row.points === 0).length
     const casesWithPoint = caseList.filter((item) => Boolean(item.testPointId)).length
-    const caseCoverage = caseList.length > 0 ? `${Math.round((casesWithPoint / caseList.length) * 100)}%` : '—'
+    const caseCoverage = formatPercent(caseList.length > 0 ? casesWithPoint / caseList.length : null)
     const filteredCases = caseList.filter((item) => {
       const moduleId = moduleIdOfCase(item)
       if (moduleFilter && moduleId !== moduleFilter) return false
@@ -1534,7 +1534,7 @@ export function createQualitySection(kit: ClientKit) {
       return text.includes(query.trim().toLowerCase())
     })
     const pagedTraceCases = usePaged(filteredCases)
-    const percent = (current: number, total: number): number => (total > 0 ? Math.round((current / total) * 100) : 0)
+    const barWidth = (current: number, total: number): number => (total > 0 ? Math.min(100, (current / total) * 100) : 0)
     const stateClass: Record<TraceMatrixRow['stateKey'], string> = {
       complete: 'tp-badge tp-badge-confirmed',
       partial: 'tp-badge tp-badge-running',
@@ -1648,7 +1648,7 @@ export function createQualitySection(kit: ClientKit) {
                               h('td', { className: 'tp-mono' }, String(row.rules)),
                               h('td', { className: 'tp-mono' }, String(row.points)),
                               h('td', { className: 'tp-mono' }, String(row.cases)),
-                              h('td', null, h('div', { className: 'tp-trace-bar' }, h('div', { className: 'tp-trace-bar-track' }, h('div', { className: 'tp-trace-bar-fill', style: { width: `${percent(row.linkedPoints, row.points)}%` } })), h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`))),
+                              h('td', null, h('div', { className: 'tp-trace-bar' }, h('div', { className: 'tp-trace-bar-track' }, h('div', { className: 'tp-trace-bar-fill', style: { width: `${barWidth(row.linkedPoints, row.points)}%` } })), h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`))),
                               h('td', null, h('span', { className: stateClass[row.stateKey] }, row.stateLabel)),
                               h(
                                 'td',

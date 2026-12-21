@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { ApiItem, EnvItem, CaseItem, RunItem, TrendDay, OverviewData } from './types.js'
+import { formatPercent } from '../../../shared/utils.js'
 
 export function createOverviewSection(kit: ClientKit) {
   const {
@@ -60,7 +61,7 @@ export function createOverviewSection(kit: ClientKit) {
     const settled = scopedSettled.filter(inRange)
     const passed = settled.filter((item) => item.status === 'passed').length
     const failed = settled.length - passed
-    const passRate = settled.length > 0 ? ((passed / settled.length) * 100).toFixed(1) + '%' : '—'
+    const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const trendTotal = days.reduce((sum, day) => sum + day.passed + day.failed, 0)
     const trendMax = Math.max(1, ...days.map((day) => day.passed + day.failed))
     const passRatio = settled.length > 0 ? passed / settled.length : 0
@@ -86,7 +87,7 @@ export function createOverviewSection(kit: ClientKit) {
         envId,
         name: envName.get(envId) ?? envId,
         total: bucket.total,
-        passRate: bucket.total > 0 ? ((bucket.passed / bucket.total) * 100).toFixed(1) + '%' : '—',
+        passRate: formatPercent(bucket.total > 0 ? bucket.passed / bucket.total : null),
         avgMs: bucket.total > 0 ? Math.round(bucket.ms / bucket.total) : 0,
       }))
       .sort((a, b) => b.total - a.total)
@@ -254,7 +255,7 @@ export function createOverviewSection(kit: ClientKit) {
                     { className: 'tp-donut-legend' },
                     h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), '通过 ' + passed),
                     h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), '失败 ' + failed),
-                    h('div', { className: 'tp-hint' }, '通过率 ' + (passRatio * 100).toFixed(1) + '%'),
+                    h('div', { className: 'tp-hint' }, '通过率 ' + formatPercent(settled.length > 0 ? passRatio : null)),
                   ),
                 ),
         ),
@@ -422,7 +423,7 @@ export function createOverviewSection(kit: ClientKit) {
         { className: 'tp-grid' },
         h(StatCard, { label: '接口总数', value: total }),
         h(StatCard, { label: '已执行接口', value: covered.length }),
-        h(StatCard, { label: '接口覆盖率', value: total > 0 ? `${(rate * 100).toFixed(1)}%` : '—' }),
+        h(StatCard, { label: '接口覆盖率', value: formatPercent(total > 0 ? rate : null) }),
         h(StatCard, { label: '待补接口', value: total - covered.length }),
       ),
       h(QuickLinks, {
@@ -465,7 +466,7 @@ export function createOverviewSection(kit: ClientKit) {
                         strokeDasharray: `${(rate * donutCircumference).toFixed(2)} ${(donutCircumference * (1 - rate)).toFixed(2)}`,
                         transform: 'rotate(-90 60 60)',
                       }),
-                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, style: { fill: 'var(--tp-text-primary)' } }, `${(rate * 100).toFixed(1)}%`),
+                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, style: { fill: 'var(--tp-text-primary)' } }, formatPercent(total > 0 ? rate : null)),
                       h('text', { x: 60, y: 76, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', style: { fill: 'var(--tp-text-secondary)' } }, `${covered.length} / ${total}`),
                     ),
                     h(
@@ -498,7 +499,7 @@ export function createOverviewSection(kit: ClientKit) {
                       h('td', null, row.module),
                       h('td', { className: 'tp-mono' }, row.total),
                       h('td', { className: 'tp-mono' }, row.covered),
-                      h('td', { className: 'tp-mono' }, `${(row.rate * 100).toFixed(1)}%`),
+                      h('td', { className: 'tp-mono' }, formatPercent(row.rate)),
                       h('td', { className: 'tp-mono' }, row.cases),
                     ),
                   ),

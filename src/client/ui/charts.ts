@@ -1,5 +1,6 @@
 /** 跨模块统计与趋势图表组件（StatCard / RunTrendPanel / ResultDonutPanel）。 */
 import type React from 'react'
+import { formatPercent } from '../../shared/utils.js'
 
 export interface TrendDay {
   key: string
@@ -157,7 +158,7 @@ export function createChartComponents(deps: {
                 { className: 'tp-donut-legend' },
                 h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${passed}`),
                 h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${failed}`),
-                h('div', { className: 'tp-hint' }, `通过率 ${(passRatio * 100).toFixed(1)}%`),
+                h('div', { className: 'tp-hint' }, `通过率 ${formatPercent(total > 0 ? passRatio : null)}`),
               ),
             ),
     )

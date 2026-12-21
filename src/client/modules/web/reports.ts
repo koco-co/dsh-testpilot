@@ -2,7 +2,7 @@
 import type React from "react"
 import type { ClientKit } from "../../kit.js"
 import { isDefectModuleVisible } from "../../workbench-config.js"
-import { toErrorMessage } from "../../../shared/utils.js"
+import { formatPercent, toErrorMessage } from "../../../shared/utils.js"
 import { webRunScriptId, webRunScriptName, type EnvItem, type RunRecord, type WebRun, type WebRunStep, type WebScript } from "./types.js"
 
 export function createWebReportsSection(
@@ -218,7 +218,7 @@ export function createWebReportsSection(
     const settled = runs.filter((item) => item.status === 'passed' || item.status === 'failed' || item.status === 'error')
     const passed = settled.filter((item) => item.status === 'passed').length
     const failed = settled.filter((item) => item.status === 'failed' || item.status === 'error').length
-    const passRate = settled.length > 0 ? `${((passed / settled.length) * 100).toFixed(1)}%` : '—'
+    const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const lastRun = runs[0] ?? null
     /** 存在排队中/执行中的 Web 运行，每 2s 自动刷新列表；全部结束后停止。 */
     useAutoRefresh(runs.some((item) => isRunActive(item.status)), runsQuery.reload, 2000)
@@ -457,7 +457,7 @@ export function createWebReportsSection(
     const settled = envScoped.filter(inRange)
     const passed = settled.filter((run) => run.status === 'passed').length
     const failed = settled.length - passed
-    const passRate = settled.length > 0 ? ((passed / settled.length) * 100).toFixed(1) + '%' : '—'
+    const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const pickedEnv = envFilter ? envItems.find((env) => env.id === envFilter) : null
     const recent = (envFilter ? allRuns.filter((run) => run.environmentId === envFilter) : allRuns).slice(0, 8)
     useAutoRefresh(allRuns.some((run) => isRunActive(run.status)), () => runs.reload(), 3000)
@@ -580,7 +580,7 @@ export function createWebReportsSection(
     const executedIds = new Set((runs.data?.items ?? []).map((run) => webRunScriptId(run)).filter(Boolean))
     const covered = scriptItems.filter((script) => executedIds.has(script.id) || script.lastRunId !== null)
     const uncovered = scriptItems.filter((script) => !covered.includes(script))
-    const rate = scriptItems.length > 0 ? `${Math.round((covered.length / scriptItems.length) * 1000) / 10}%` : '—'
+    const rate = formatPercent(scriptItems.length > 0 ? covered.length / scriptItems.length : null)
     // 最近一次执行：用于统计步骤与断言维度的覆盖（页面元素级覆盖率仍在评估中）。
     const latestByScript = new Map<string, WebRun>()
     for (const run of runs.data?.items ?? []) {
@@ -603,7 +603,7 @@ export function createWebReportsSection(
     })
     const stepTotal = rows.reduce((count, item) => count + item.stepTotal, 0)
     const stepPassed = rows.reduce((count, item) => count + item.stepPassed, 0)
-    const stepRate = stepTotal > 0 ? `${Math.round((stepPassed / stepTotal) * 1000) / 10}%` : '—'
+    const stepRate = formatPercent(stepTotal > 0 ? stepPassed / stepTotal : null)
     return h(
       'div',
       { className: 'tp-stack' },

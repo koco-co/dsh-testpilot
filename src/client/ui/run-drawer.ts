@@ -6,7 +6,7 @@ import type { ClientKit } from '../kit.js'
 import type { RunAssertion, RunRecord } from '../modules/run-types.js'
 import { isDefectModuleVisible, isRunActive } from '../workbench-config.js'
 import { stripStepNumber } from '../step-text.js'
-import { toErrorMessage } from '../../shared/utils.js'
+import { formatPercent, toErrorMessage } from '../../shared/utils.js'
 
 import type { DefectStatus } from '../../shared/entities.js'
 
@@ -509,7 +509,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                     'dl',
                     { className: 'tp-kv' },
                     h(Kv, { label: '请求数' }, String(run.perf.total)),
-                    h(Kv, { label: '成功率' }, `${run.perf.total > 0 ? (((run.perf.total - run.perf.failed) / run.perf.total) * 100).toFixed(1) : '0.0'}%`),
+                    h(Kv, { label: '成功率' }, formatPercent(run.perf.total > 0 ? (run.perf.total - run.perf.failed) / run.perf.total : null)),
                     h(Kv, { label: '平均耗时' }, `${run.perf.avgMs}ms`),
                     h(Kv, { label: 'P95' }, `${run.perf.p95Ms}ms`),
                     h(Kv, { label: 'RPS' }, String(run.perf.rps)),

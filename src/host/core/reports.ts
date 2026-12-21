@@ -1,6 +1,7 @@
 /** 运行报告生成（Markdown / JSON / HTML / PDF）与失败缺陷派生。 */
 
 import type { Defect, Interface, Run } from '../../shared/entities.js'
+import { formatPercent } from '../../shared/utils.js'
 import { nowIso } from './http.js'
 
 /** 失败三因归类展示名（运行报告/页面共用）。 */
@@ -352,14 +353,14 @@ export function buildRunsReport(
 <html lang="zh-CN"><head><meta charset="utf-8"><title>运行汇总报告</title>
 <style>body{font:13px/1.7 -apple-system,"PingFang SC",sans-serif;color:#1f2328;max-width:960px;margin:32px auto;padding:0 20px}h1{font-size:20px}h2{font-size:15px;margin-top:24px;border-bottom:1px solid #e5e7eb;padding-bottom:6px}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left}th{background:#f8fafc}</style></head>
 <body><h1>运行汇总报告（近 ${days} 天）</h1>
-<p>生成时间：${escapeHtmlText(reportTime(generatedAt))} · 运行总数：${inWindow.length} · 通过率：${passRate === null ? '—' : `${passRate}%`}</p>
+<p>生成时间：${escapeHtmlText(reportTime(generatedAt))} · 运行总数：${inWindow.length} · 通过率：${passRate === null ? '—' : formatPercent(passRate / 100)}</p>
 <h2>状态分布</h2><table><tr><th>状态</th><th>数量</th></tr>${statusRows}</table>
 <h2>每日趋势</h2><table><tr><th>日期</th><th>总数</th><th>通过</th><th>失败</th><th>错误</th><th>已取消</th></tr>${dailyRows}</table>
 <h2>失败与取消明细（前 10 条）</h2><table><tr><th>运行</th><th>类型</th><th>状态</th><th>地址</th><th>开始时间</th><th>缺陷</th></tr>${failureRows || '<tr><td colspan="6">没有失败运行</td></tr>'}</table>
 </body></html>`
     return { format: 'html', filename: `runs-summary-${generatedAt.slice(0, 10)}.html`, contentType: 'text/html; charset=utf-8', content }
   }
-  const lines: string[] = [`# 运行汇总报告（近 ${days} 天）`, '', `- 生成时间：${reportTime(generatedAt)}`, `- 运行总数：${inWindow.length}`, `- 已结束：${finished}`, `- 通过率：${passRate === null ? '—' : `${passRate}%`}`, '']
+  const lines: string[] = [`# 运行汇总报告（近 ${days} 天）`, '', `- 生成时间：${reportTime(generatedAt)}`, `- 运行总数：${inWindow.length}`, `- 已结束：${finished}`, `- 通过率：${passRate === null ? '—' : formatPercent(passRate / 100)}`, '']
   lines.push('## 状态分布', '', '| 状态 | 数量 |', '| --- | --- |')
   for (const [status, count] of Object.entries(byStatus)) lines.push(`| ${reportStatusLabel(status)} | ${count} |`)
   lines.push('', '## 类型分布', '', '| 类型 | 数量 |', '| --- | --- |')

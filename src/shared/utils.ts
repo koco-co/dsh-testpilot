@@ -19,3 +19,12 @@ export function formatBytes(bytes: number | null | undefined, options?: { fallba
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${Math.round(bytes)} B`
 }
+
+/**
+ * 将通过比例格式化为全站统一的百分比文案。
+ * 无效输入（包括 0/0 产生的 NaN）统一显示占位符，避免各页面自行取整造成精度差异。
+ */
+export function formatPercent(value: number | null | undefined, digits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  return `${(value * 100).toFixed(digits)}%`
+}
