@@ -33,6 +33,7 @@ export function redactRunSteps(steps: RunStep[], secrets: string[] = []): RunSte
   return steps.map((step) => ({
     ...step,
     error: redactText(step.error, secrets),
+    ...(step.errorDetail ? { errorDetail: redactText(step.errorDetail, secrets) } : {}),
     assertions: redactAssertions(step.assertions, secrets),
     extracted: redactExtracted(step.extracted, secrets),
     ...(step.request
@@ -84,6 +85,7 @@ export function sanitizeRun(run: Run, secrets: string[] = []): Run {
     extracted: redactExtracted(run.extracted ?? {}, secrets),
     steps: redactRunSteps(run.steps ?? [], secrets),
     error: redactText(run.error, secrets),
+    ...(run.errorDetail ? { errorDetail: redactText(run.errorDetail, secrets) } : {}),
     ...(perf ? { perf } : {}),
   }
 }

@@ -51,6 +51,7 @@ export interface RunRecord {
   startedAt: string
   durationMs: number | null
   error: string | null
+  errorDetail?: string | null
   request: { method: string; url: string }
   meta: { createdAt: string; updatedAt: string }
   perf?: PerfResultData | null

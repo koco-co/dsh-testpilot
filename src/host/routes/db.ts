@@ -27,7 +27,7 @@ import { collect, credentialRef, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { checkSqliteFile } from "../sqlite.js"
 import { assertDbTargetAllowed, describeDbTable, listDbTables, runDbQuery, testDbConnection, type DbConnectConfig } from "../db.js"
-import { humanizeHostError } from "../errors.js"
+import { describeHostError } from "../errors.js"
 
 export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, activeProjectId, store, ctx, tableOf } = rc
@@ -142,7 +142,8 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         send(res, 200, { ok: true, ...result })
       } catch (error) {
         if (error instanceof HttpError) throw error
-        throw new HttpError(422, humanizeHostError(error, { fallback: '数据库连接测试失败' }))
+        const described = describeHostError(error, { fallback: '数据库连接测试失败' })
+        throw new HttpError(422, described.message, undefined, described.detail ?? undefined)
       }
       return true
     }
@@ -297,7 +298,8 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         }
       } catch (error) {
         if (error instanceof HttpError) throw error
-        throw new HttpError(422, humanizeHostError(error, { fallback: '数据库读取失败' }))
+        const described = describeHostError(error, { fallback: '数据库读取失败' })
+        throw new HttpError(422, described.message, undefined, described.detail ?? undefined)
       }
       throw new HttpError(404, '未知的数据库测试路由')
     }
@@ -331,7 +333,8 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         })
       } catch (error) {
         if (error instanceof HttpError) throw error
-        throw new HttpError(422, humanizeHostError(error, { fallback: 'SQL 执行失败' }))
+        const described = describeHostError(error, { fallback: 'SQL 执行失败' })
+        throw new HttpError(422, described.message, undefined, described.detail ?? undefined)
       }
       return true
     }

@@ -84,7 +84,7 @@ export function createWebReportsSection(
         headerExtra: run ? h(Badge, { status: run.status }) : null,
         onClose: props.onClose,
       },
-      h(ErrorBanner, { error: detail.error }),
+      h(ErrorBanner, { error: detail.error, detail: detail.errorDetail }),
       !run
         ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到运行记录。' })
         : h(
@@ -103,7 +103,7 @@ export function createWebReportsSection(
                 h(Kv, { label: '开始时间' }, nowText(run.startedAt)),
                 h(Kv, { label: '结束时间' }, nowText(run.finishedAt ?? undefined)),
               ),
-              run.error ? h('div', { className: 'tp-error' }, run.error) : null,
+              run.error ? h(ErrorBanner, { error: run.error, detail: run.errorDetail }) : null,
             ),
             webAudit
               ? h(
@@ -244,7 +244,7 @@ export function createWebReportsSection(
     const table = runsQuery.loading
       ? h('div', { className: 'tp-empty' }, '加载中…')
       : runsQuery.error
-        ? h(ErrorBanner, { error: runsQuery.error })
+        ? h(ErrorBanner, { error: runsQuery.error, detail: runsQuery.errorDetail })
         : runs.length === 0
           ? h(Empty, { text: '暂无 Web 运行记录', hint: '先在「自动化用例」页执行 Playwright 脚本。' })
           : filteredRuns.length === 0
@@ -479,7 +479,10 @@ export function createWebReportsSection(
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: scripts.error ?? runs.error ?? envs.error }),
+      h(ErrorBanner, {
+        error: scripts.error ?? runs.error ?? envs.error,
+        detail: scripts.error ? scripts.errorDetail : runs.error ? runs.errorDetail : envs.errorDetail,
+      }),
       h(PageHead, {
         title: '快速开始',
         subtitle: '快速编写或生成 Web 自动化脚本，并在下方查看近期回放趋势与通过率。',
@@ -608,7 +611,7 @@ export function createWebReportsSection(
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: scripts.error ?? runs.error }),
+      h(ErrorBanner, { error: scripts.error ?? runs.error, detail: scripts.error ? scripts.errorDetail : runs.errorDetail }),
       h(
         'div',
         { className: 'tp-kpis' },

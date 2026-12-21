@@ -155,7 +155,8 @@ export function createInterfacesSection(kit: ClientKit) {
       startedAt: string
       ms: number
       error?: string | null
-      steps: Array<{ name: string; method?: string; kind?: string; statusCode?: number | null; status: string; ms: number; error?: string | null }>
+      errorDetail?: string | null
+      steps: Array<{ name: string; method?: string; kind?: string; statusCode?: number | null; status: string; ms: number; error?: string | null; errorDetail?: string | null }>
     }
     const [batchProgress, setBatchProgress] = useState<{
       api: ApiItem
@@ -202,6 +203,7 @@ export function createInterfacesSection(kit: ClientKit) {
             startedAt: run.startedAt,
             ms: Number(run.response?.ms ?? Date.now() - started),
             error: run.error ?? null,
+            errorDetail: run.errorDetail ?? null,
             steps: [
               {
                 name: item.name,
@@ -211,6 +213,7 @@ export function createInterfacesSection(kit: ClientKit) {
                 status: run.status,
                 ms: Number(run.response?.ms ?? 0),
                 error: run.error ?? null,
+                errorDetail: run.errorDetail ?? null,
               },
             ],
           })
@@ -236,6 +239,7 @@ export function createInterfacesSection(kit: ClientKit) {
                     status: String(s.status ?? run.status),
                     ms: Number(s.ms ?? 0),
                     error: s.error ? String(s.error) : null,
+                    errorDetail: s.errorDetail ? String(s.errorDetail) : null,
                   }))
                 : []
               results.push({
@@ -246,6 +250,7 @@ export function createInterfacesSection(kit: ClientKit) {
                 startedAt: run.startedAt,
                 ms: Number(run.ms ?? Date.now() - started),
                 error: run.error ?? null,
+                errorDetail: run.errorDetail ?? null,
                 steps: runSteps,
               })
             } catch (err) {
@@ -501,7 +506,7 @@ export function createInterfacesSection(kit: ClientKit) {
       return h(
         'div',
         { className: 'tp-stack' },
-        h(ErrorBanner, { error: list.error }),
+        h(ErrorBanner, { error: list.error, detail: list.errorDetail }),
         h('div', { className: 'tp-panel' }, h(Empty, {
           text: '接口列表加载失败',
           hint: '请检查网络或宿主状态后重试。',
@@ -512,7 +517,7 @@ export function createInterfacesSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: list.error ?? error }),
+      h(ErrorBanner, { error: list.error ?? error, detail: list.error ? list.errorDetail : null }),
       importSummary
         ? h(summary.SummaryCard, {
             title: importSummary.imported > 0 ? '导入完成' : importSummary.enriched > 0 ? '导入完成（以补全为主）' : '导入完成，没有新增接口',
@@ -1029,7 +1034,7 @@ export function createInterfacesSection(kit: ClientKit) {
                               'div',
                               { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
                               h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)' } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
-                              res.error ? h('div', { className: 'tp-field-err', style: { marginTop: 0 } }, res.error) : null,
+                              res.error ? h(ErrorBanner, { error: res.error, detail: res.errorDetail }) : null,
                               res.steps.length > 0
                                 ? h(
                                     'div',

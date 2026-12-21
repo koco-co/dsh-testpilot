@@ -257,6 +257,8 @@ export class HttpError extends Error {
     readonly status: number,
     message: string,
     readonly code?: string,
+    /** 与中文主文案对应的原始错误，交给前端「详情」折叠区（#133）。 */
+    readonly detail?: string,
   ) {
     super(message)
   }

@@ -19,6 +19,7 @@ export interface LoadState<T> {
   data: T | null
   loading: boolean
   error: string | null
+  errorDetail: string | null
   reload: () => void
 }
 

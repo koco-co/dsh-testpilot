@@ -899,6 +899,26 @@ expect(failed.body.result.assertions[0].ok === false, '断言结果应为不通�
 const blocked = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ method: 'GET', url: 'http://example.com/' }) })
 expect(blocked.body.result.ok === false && blocked.body.result.error.includes('白名单'), `非回环地址应被拒绝：${JSON.stringify(blocked.body)}`)
 
+// #133：面向用户的错误为中文主文案，底层英文原文单独保留为 detail，供 UI 折叠展示。
+const invalidDebugUrl = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ method: 'GET', url: 'not-a-url' }) })
+expect(
+  invalidDebugUrl.status === 422 &&
+    invalidDebugUrl.body.error === '请求地址格式不正确，请检查协议（http/https）与主机名' &&
+    invalidDebugUrl.body.detail === 'Invalid URL',
+  `#133 非法 URL 应返回中文 422 + 原始 detail：${JSON.stringify(invalidDebugUrl.body)}`,
+)
+const networkDebug = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ method: 'GET', url: 'http://127.0.0.1:1/unreachable', timeoutMs: 1000 }) })
+expect(
+  networkDebug.status === 200 &&
+    networkDebug.body.run.status === 'error' &&
+    networkDebug.body.run.error.includes('无法连接到目标服务') &&
+    !networkDebug.body.run.error.includes('fetch failed') &&
+    typeof networkDebug.body.run.errorDetail === 'string' &&
+    networkDebug.body.run.errorDetail.length > 0 &&
+    networkDebug.body.result.errorDetail === networkDebug.body.run.errorDetail,
+  `#133 网络失败应保留中文主文案与原始 errorDetail：${JSON.stringify(networkDebug.body)}`,
+)
+
 const runsList = await api('/tp/api/runs')
 expect(runsList.status === 200 && runsList.body.items.length >= 3, `运行记录应 >=3：${runsList.status}`)
 

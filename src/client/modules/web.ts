@@ -187,7 +187,19 @@ export function createWebModule(kit: ClientKit) {
             h('td', null, step.name),
             h('td', null, h(Badge, { status: step.status })),
             h('td', null, h('span', { className: 'tp-mono' }, formatMs(step.ms))),
-            h('td', { className: 'tp-break' }, step.error ?? '—'),
+            h(
+              'td',
+              { className: 'tp-break' },
+              step.error ?? '—',
+              step.errorDetail
+                ? h(
+                    'details',
+                    { className: 'tp-error-detail' },
+                    h('summary', null, '查看详情'),
+                    h('pre', { className: 'tp-error-detail-text' }, step.errorDetail),
+                  )
+                : null,
+            ),
           ),
         ),
       ),

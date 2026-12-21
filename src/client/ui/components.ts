@@ -529,7 +529,15 @@ export function createCommonComponents(deps: {
     )
   }
 
-  function ErrorBanner({ error, action }: { error: string | null; action?: { label: string; moduleId: string; pageId: string } | null }): JSX.Element | null {
+  function ErrorBanner({
+    error,
+    action,
+    detail,
+  }: {
+    error: string | null
+    action?: { label: string; moduleId: string; pageId: string } | null
+    detail?: string | null
+  }): JSX.Element | null {
     if (!error) return null
     const jump = action ?? resolveErrorAction(error)
     return h(
@@ -547,6 +555,14 @@ export function createCommonComponents(deps: {
         ),
         h('span', { className: 'tp-alert-text' }, error),
       ),
+      detail
+        ? h(
+            'details',
+            { className: 'tp-error-detail' },
+            h('summary', null, '查看详情'),
+            h('pre', { className: 'tp-error-detail-text' }, detail),
+          )
+        : null,
       jump
         ? h(
             'button',

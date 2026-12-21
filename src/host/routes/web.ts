@@ -14,7 +14,7 @@ import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
-import { humanizeHostError } from "../errors.js"
+import { describeHostError } from "../errors.js"
 import { artifactsRoot, probeWritableDir, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
@@ -22,6 +22,17 @@ import { consumeOneTimeCredential } from "../core/credentials.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../core/run-lifecycle.js"
 import { toErrorMessage } from '../../shared/utils.js'
+
+/** Web 主文案与底层驱动详情分离；原始 Playwright/运行进程错误仍可供排查（#133）。 */
+function webOutcomeError(
+  error: unknown,
+  secrets: string[],
+  fallback = 'Web 脚本执行失败，请检查脚本与目标页面状态',
+): { error: string | null; errorDetail: string | null } {
+  if (!error) return { error: null, errorDetail: null }
+  const described = describeHostError(error, { fallback })
+  return { error: redactText(described.message, secrets), errorDetail: redactText(described.detail, secrets) }
+}
 
 export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, activeProjectId, domain, store, ctx, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS, tableOf } = rc
@@ -320,24 +331,30 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
           })
           const finishedAt = nowIso()
           const status = controller.signal.aborted ? 'canceled' : outcome.status
+          const described = webOutcomeError(controller.signal.aborted ? null : outcome.error, webSecrets)
           const finalRun: Run = {
             ...stub,
-            steps: outcome.steps.map((step, index) => ({
-              index,
-              nodeId: `N${index + 1}`,
-              name: step.name,
-              kind: 'web' as const,
-              status: step.status,
-              statusCode: null,
-              ms: step.ms,
-              assertions: [],
-              extracted: {},
-              error: redactText(step.error, webSecrets),
-            })),
+            steps: outcome.steps.map((step, index) => {
+              const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
+              return {
+                index,
+                nodeId: `N${index + 1}`,
+                name: step.name,
+                kind: 'web' as const,
+                status: step.status,
+                statusCode: null,
+                ms: step.ms,
+                assertions: [],
+                extracted: {},
+                error: stepError.error,
+                errorDetail: stepError.errorDetail,
+              }
+            }),
             artifacts: outcome.artifacts,
             webAudit: makeWebAudit(script, outcome.networkAccessed === true),
             status,
-            error: controller.signal.aborted ? '执行已取消' : redactText(outcome.error, webSecrets),
+            error: controller.signal.aborted ? '执行已取消' : described.error,
+            errorDetail: described.errorDetail,
             startedAt,
             finishedAt,
             updatedAt: finishedAt,
@@ -349,12 +366,13 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
           const finishedAt = nowIso()
-          const errMsg = controller.signal.aborted ? '执行已取消' : redactText(humanizeHostError(error, { fallback: 'Web 脚本执行异常' }), webSecrets)
+          const described = webOutcomeError(controller.signal.aborted ? null : error, webSecrets, 'Web 脚本执行异常')
           const failedRun: Run = {
             ...stub,
             webAudit: makeWebAudit(script, false),
             status: controller.signal.aborted ? 'canceled' : 'error',
-            error: errMsg,
+            error: controller.signal.aborted ? '执行已取消' : described.error,
+            errorDetail: described.errorDetail,
             heartbeatAt: finishedAt,
             workerId: RUN_WORKER_ID,
             startedAt,
@@ -398,6 +416,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     })
     const finishedAt = nowIso()
     const webAudit = makeWebAudit(script, outcome.networkAccessed === true)
+    const described = webOutcomeError(outcome.error, webSecrets)
     const run: Run = {
       id: runId,
       projectId: activeProjectId,
@@ -411,24 +430,29 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       response: null,
       assertions: [],
       extracted: {},
-      steps: outcome.steps.map((step, index) => ({
-        index,
-        nodeId: `N${index + 1}`,
-        name: step.name,
-        kind: 'web' as const,
-        status: step.status,
-        statusCode: null,
-        ms: step.ms,
-        assertions: [],
-        extracted: {},
-        error: redactText(step.error, webSecrets),
-      })),
+      steps: outcome.steps.map((step, index) => {
+        const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
+        return {
+          index,
+          nodeId: `N${index + 1}`,
+          name: step.name,
+          kind: 'web' as const,
+          status: step.status,
+          statusCode: null,
+          ms: step.ms,
+          assertions: [],
+          extracted: {},
+          error: stepError.error,
+          errorDetail: stepError.errorDetail,
+        }
+      }),
       artifacts: outcome.artifacts,
       webAudit,
       defectId: null,
       analysis: null,
       status: outcome.status,
-      error: redactText(outcome.error, webSecrets),
+      error: described.error,
+      errorDetail: described.errorDetail,
       startedAt,
       finishedAt,
       createdAt: startedAt,

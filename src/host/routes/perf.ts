@@ -20,7 +20,7 @@ import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict
 import { consumeOneTimeCredential, verifyPerfPlanBinding } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
-import { humanizeHostError } from "../errors.js"
+import { describeHostError } from "../errors.js"
 import { artifactsRoot } from "../web.js"
 import { cronNext } from "../core/cron.js"
 import { emitRunEvent } from "../core/run-events.js"
@@ -603,7 +603,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       payload = await response.json()
     } catch (error) {
       if (error instanceof HttpError) throw error
-      throw new HttpError(424, `采集器查询失败：${humanizeHostError(error, { target: url.host, fallback: '无法连接采集器，请确认服务已启动' })}`)
+      const described = describeHostError(error, { target: url.host, fallback: '无法连接采集器，请确认服务已启动' })
+      throw new HttpError(424, `采集器查询失败：${described.message}`, undefined, described.detail ?? undefined)
     } finally {
       clearTimeout(timer)
     }

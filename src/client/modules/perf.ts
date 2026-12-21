@@ -4,7 +4,7 @@
 import type React from "react"
 import type { ClientKit } from "../kit.js"
 import { resolveEffectiveSla, type PerfSlaConfig } from "../../shared/perf-sla.js"
-import { toErrorMessage } from "../../shared/utils.js"
+import { toErrorDetail, toErrorMessage } from "../../shared/utils.js"
 import {
   PERF_HEADER_NAME_RE,
   PERF_PLACEHOLDER_RE,
@@ -263,6 +263,7 @@ export function createPerfModule(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
     /** #217：场景表单提交错误显示在抽屉内部；页面级 error 留给列表/执行/删除等操作。 */
     const [formError, setFormError] = useState<string | null>(null)
+    const [formErrorDetail, setFormErrorDetail] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [runningId, setRunningId] = useState<string | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
@@ -312,6 +313,7 @@ export function createPerfModule(kit: ClientKit) {
       setEnvironmentId('')
       setError(null)
       setFormError(null)
+      setFormErrorDetail(null)
       setFieldErrors({})
       setShowForm(true)
     }
@@ -335,6 +337,7 @@ export function createPerfModule(kit: ClientKit) {
       setEnvironmentId(scenario.environmentId ?? '')
       setError(null)
       setFormError(null)
+      setFormErrorDetail(null)
       setFieldErrors({})
       setShowForm(true)
     }
@@ -344,6 +347,7 @@ export function createPerfModule(kit: ClientKit) {
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       setFormError(null)
+      setFormErrorDetail(null)
       const nextErrors: Record<string, string> = {}
       if (name.trim() === '') nextErrors.name = '请填写场景名称'
       if (url.trim() === '') nextErrors.url = '请填写目标 URL'
@@ -443,6 +447,7 @@ export function createPerfModule(kit: ClientKit) {
         list.reload()
       } catch (cause) {
         setFormError(toErrorMessage(cause))
+        setFormErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -650,7 +655,7 @@ export function createPerfModule(kit: ClientKit) {
             ),
           },
           h('form', { id: 'tp-perf-form', className: 'tp-form', noValidate: true, onSubmit: submit },
-            formError ? h(ErrorBanner, { error: formError }) : null,
+            formError ? h(ErrorBanner, { error: formError, detail: formErrorDetail }) : null,
             h('label', null, '场景名称',
               h('input', {
                 value: name,

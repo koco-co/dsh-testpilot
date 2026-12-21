@@ -857,6 +857,9 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-alert-main { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1 1 240px; }
 .tp-alert-ico { flex: 0 0 auto; }
 .tp-alert-text { word-break: break-word; }
+.tp-error-detail { flex: 1 1 100%; min-width: 0; font-size: var(--tp-fs-sm); }
+.tp-error-detail > summary { width: fit-content; cursor: pointer; font-weight: 500; }
+.tp-error-detail-text { margin: 6px 0 0; padding: 8px 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; word-break: break-word; border-radius: var(--tp-radius-md); background: color-mix(in srgb, var(--tp-danger-text) 5%, var(--tp-bg-base)); color: var(--tp-text-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--tp-fs-sm); line-height: 1.5; }
 .tp-alert-jump { flex: 0 0 auto; height: 30px; padding: 0 12px; border-radius: var(--tp-radius-md); cursor: pointer; font: inherit; font-size: var(--tp-fs-base); font-weight: 500; border: 1px solid color-mix(in srgb, var(--tp-danger-text) 34%, transparent); background: var(--tp-bg-base); color: var(--tp-danger-text); transition: background .12s ease, border-color .12s ease; }
 .tp-alert-jump:hover { background: color-mix(in srgb, var(--tp-danger-text) 9%, var(--tp-bg-base)); }
 .tp-input-err { border-color: var(--tp-danger-text) !important; background: color-mix(in srgb, var(--tp-danger-text) 3%, var(--tp-bg-layer-1)) !important; }

@@ -69,7 +69,7 @@ import {
   type AppScript,
 } from "../shared/entities.js"
 import { domainSpec } from "./domain.js"
-import { humanizeHostError } from "./errors.js"
+import { describeHostError } from "./errors.js"
 import { executeApi, executeWithRetry } from "./executor.js"
 import { joinUrl, substitutePathParams } from "./http-util.js"
 import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from "./redact.js"
@@ -458,6 +458,7 @@ export function apply(ctx: {
       analysis: null,
       status: outcome.status,
       error: redactText(outcome.error, envSecrets),
+      errorDetail: redactText(outcome.errorDetail, envSecrets),
       startedAt,
       finishedAt,
       createdAt: startedAt,
@@ -477,6 +478,7 @@ export function apply(ctx: {
         steps: run.steps,
         extracted: run.extracted,
         error: run.error,
+        errorDetail: run.errorDetail ?? null,
       },
     }
   }
@@ -1304,6 +1306,7 @@ export function apply(ctx: {
         analysis: null,
         status: runStatus,
         error: redactText(outcome.error, secrets),
+        errorDetail: redactText(outcome.errorDetail, secrets),
         startedAt,
         finishedAt,
         createdAt: startedAt,
@@ -1323,6 +1326,7 @@ export function apply(ctx: {
         assertions: run.assertions,
         extracted: run.extracted,
         error: run.error,
+        errorDetail: run.errorDetail ?? null,
       }
       return { run, outcome: safeOutcome }
     }
@@ -1597,9 +1601,13 @@ export function apply(ctx: {
         await handle(req, res)
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 500
+        const described = error instanceof HttpError
+          ? { message: error.message, detail: error.detail ?? null }
+          : describeHostError(error, { fallback: '服务内部异常，请稍后重试' })
         send(res, status, {
           ok: false,
-          error: error instanceof HttpError ? error.message : humanizeHostError(error, { fallback: '服务内部异常，请稍后重试' }),
+          error: described.message,
+          ...(described.detail ? { detail: described.detail } : {}),
           ...(error instanceof HttpError && error.code ? { code: error.code } : {}),
         })
       }

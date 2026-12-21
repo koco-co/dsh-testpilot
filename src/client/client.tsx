@@ -37,7 +37,7 @@ import { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
-import { toErrorMessage, formatDate } from '../shared/utils.js'
+import { toErrorDetail, toErrorMessage, formatDate } from '../shared/utils.js'
 import type { ImportedWorkspace, PendingRestoreNotice } from './kit.js'
 
 interface ModuleLoader {
@@ -394,13 +394,18 @@ window.__ModuleLoader__.load({
         },
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`)
+      if (!res.ok) {
+        const error = new Error(data?.error ?? `HTTP ${res.status}`) as Error & { detail?: string }
+        if (typeof data?.detail === 'string' && data.detail.trim()) error.detail = data.detail.trim()
+        throw error
+      }
       return data
     }
 
     interface AsyncState<T> {
       data: T | null
       error: string | null
+      errorDetail: string | null
       loading: boolean
       reload: () => void
     }
@@ -409,6 +414,7 @@ window.__ModuleLoader__.load({
     function useLoad<T>(loader: () => Promise<T>, deps: unknown[]): AsyncState<T> {
       const [data, setData] = useState<T | null>(null)
       const [error, setError] = useState<string | null>(null)
+      const [errorDetail, setErrorDetail] = useState<string | null>(null)
       const [loading, setLoading] = useState(true)
       const [tick, setTick] = useState(0)
       const reload = useCallback(() => setTick((v) => v + 1), [])
@@ -416,6 +422,7 @@ window.__ModuleLoader__.load({
         let alive = true
         setLoading(true)
         setError(null)
+        setErrorDetail(null)
         // 接口长时间无响应时转为错误态，避免页面永久停在「加载中…」；用户可点刷新重试
         let timer: ReturnType<typeof setTimeout> | undefined
         const timeout = new Promise<never>((_, reject) => {
@@ -426,7 +433,10 @@ window.__ModuleLoader__.load({
             if (alive) setData(value as T)
           })
           .catch((err: unknown) => {
-            if (alive) setError(toErrorMessage(err))
+            if (alive) {
+              setError(toErrorMessage(err))
+              setErrorDetail(toErrorDetail(err))
+            }
           })
           .finally(() => {
             if (timer) clearTimeout(timer)
@@ -438,7 +448,7 @@ window.__ModuleLoader__.load({
         }
         // 仅按调用方显式传入的 deps 与 tick 触发重新拉取，避免 loader 闭包引用变化导致循环请求
       }, [tick, ...deps])
-      return { data, error, loading, reload }
+      return { data, error, errorDetail, loading, reload }
     }
 
     const nowText = (iso: string | undefined): string => formatDate(iso, { withTime: true })

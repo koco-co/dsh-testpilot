@@ -593,6 +593,8 @@ export const runStepSchema = z.object({
   attempts: z.array(runStepAttemptSchema).max(10).optional(),
   scriptLogs: z.array(z.string().max(500)).max(200).optional(),
   error: z.string().nullable().default(null),
+  /** 中文主文案对应的原始底层错误，供运行详情折叠查看（#133；旧记录可缺省）。 */
+  errorDetail: z.string().max(4000).nullable().optional(),
 })
 
 export const webScriptSchema = z.object({
@@ -1100,6 +1102,8 @@ export const runSchema = z.object({
   triageNote: z.string().max(1000).optional(),
   status: RUN_STATUS,
   error: z.string().nullable(),
+  /** 中文主文案对应的原始底层错误，供运行详情折叠查看（#133；旧记录可缺省）。 */
+  errorDetail: z.string().max(4000).nullable().optional(),
   heartbeatAt: z.string().nullable().optional(),
   workerId: z.string().max(120).nullable().optional(),
   interruptedReason: z.string().max(300).nullable().optional(),

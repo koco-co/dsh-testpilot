@@ -773,17 +773,21 @@ for (const selector of [
 }
 assert(clientBundleText.includes('接口列表加载失败'), '#185 interface page should expose a dedicated error state')
 assert(clientBundleText.includes('请检查网络或宿主状态后重试。'), '#185 interface load error should give a retry hint')
+// #133：原始错误与中文主文案分层，批量结果和抽屉/页面错误均可展开详情。
+assert(clientBundleText.includes('className: "tp-error-detail"'), '#133 error detail disclosure should be rendered by ErrorBanner')
+assert(clientBundleText.includes('tp-error-detail-text'), '#133 error detail should expose raw text')
+assert(clientBundleText.includes('if (typeof data?.detail === "string"'), '#133 client call should carry server detail onto Error')
 // #217：采集器 Modal 与压测场景 Drawer 的提交错误必须由各自表单内的 ErrorBanner 展示。
 const collectorFormStart = clientBundleText.indexOf('id: "tp-perf-collector-form"')
 assert(collectorFormStart >= 0, '#217 collector form is missing')
 assert(
-  clientBundleText.slice(collectorFormStart, collectorFormStart + 220).includes('formError ? h(ErrorBanner, { error: formError }) : null'),
+  clientBundleText.slice(collectorFormStart, collectorFormStart + 260).includes('formError ? h(ErrorBanner, { error: formError, detail: formErrorDetail }) : null'),
   '#217 collector modal should render its submission error inside the form',
 )
 const perfFormStart = clientBundleText.indexOf('id: "tp-perf-form"')
 assert(perfFormStart >= 0, '#217 perf scenario form is missing')
 assert(
-  clientBundleText.slice(perfFormStart, perfFormStart + 220).includes('formError ? h(ErrorBanner, { error: formError }) : null'),
+  clientBundleText.slice(perfFormStart, perfFormStart + 260).includes('formError ? h(ErrorBanner, { error: formError, detail: formErrorDetail }) : null'),
   '#217 perf scenario drawer should render its submission error inside the form',
 )
 assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined values')

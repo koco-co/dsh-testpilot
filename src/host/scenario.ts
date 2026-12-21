@@ -95,6 +95,8 @@ export interface ScenarioOutcome {
   steps: RunStep[]
   status: 'passed' | 'failed' | 'error' | 'canceled'
   error: string | null
+  /** 主文案为中文兜底时保留的原始底层错误，供运行详情折叠查看（#133）。 */
+  errorDetail: string | null
   /** 执行后的完整变量表（环境变量 + 步骤提取），便于排障。 */
   extracted: Record<string, string>
   ms: number
@@ -617,6 +619,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       attempts: attempts.length > 1 ? attempts : undefined,
       scriptLogs: scriptLogs.length > 0 ? scriptLogs : undefined,
       error: stepErr,
+      ...(outcome.errorDetail ? { errorDetail: outcome.errorDetail } : {}),
     }
     steps.push(recordedStep)
     spec.onStep?.(recordedStep, mainLimit + (spec.teardownSteps?.length ?? 0))
@@ -753,5 +756,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
     error = '节点流没有可执行步骤'
   }
 
-  return { steps, status, error, extracted: variables, ms: totalMs }
+  // 顶层 error 是面向用户的中文步骤摘要；原始详情从失败的步骤记录中取出，避免重复保存。
+  const errorDetail = steps.find((step) => step.errorDetail)?.errorDetail ?? null
+  return { steps, status, error, errorDetail, extracted: variables, ms: totalMs }
 }

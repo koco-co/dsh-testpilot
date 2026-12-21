@@ -1,7 +1,7 @@
 /** 性能测试：服务器数据采集器（Prometheus 兼容 HTTP 数据源）。 */
 import type React from "react"
 import type { ClientKit } from "../../kit.js"
-import { toErrorMessage } from "../../../shared/utils.js"
+import { toErrorDetail, toErrorMessage } from "../../../shared/utils.js"
 
 export interface PerfPanelItem {
   id: string
@@ -136,8 +136,10 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     const [result, setResult] = useState<PerfQueryResponse | null>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [errorDetail, setErrorDetail] = useState<string | null>(null)
     /** #217：表单提交错误必须显示在弹窗内部，不能继续复用页面顶部的 error。 */
     const [formError, setFormError] = useState<string | null>(null)
+    const [formErrorDetail, setFormErrorDetail] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [panelName, setPanelName] = useState('')
@@ -159,6 +161,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       setFormDescription('')
       setFieldErrors({})
       setFormError(null)
+      setFormErrorDetail(null)
       setFormOpen(true)
     }
 
@@ -169,6 +172,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       setFormDescription(item.description)
       setFieldErrors({})
       setFormError(null)
+      setFormErrorDetail(null)
       setFormOpen(true)
     }
 
@@ -185,6 +189,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       setFieldErrors({})
       setBusy(true)
       setError(null)
+      setErrorDetail(null)
       setMessage(null)
       try {
         const body = JSON.stringify({ name: formName, baseUrl: formBaseUrl, description: formDescription })
@@ -195,6 +200,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         list.reload()
       } catch (cause) {
         setFormError(toErrorMessage(cause))
+        setFormErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -204,6 +210,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       if (!(await confirmDialog('删除采集器「' + item.name + '」？已保存的面板会一并删除。', { title: '删除数据采集器' }))) return
       setBusy(true)
       setError(null)
+      setErrorDetail(null)
       try {
         await call('/tp/api/perf/collectors/' + item.id, { method: 'DELETE' })
         setResult(null)
@@ -211,6 +218,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         list.reload()
       } catch (cause) {
         setError(toErrorMessage(cause))
+        setErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -225,6 +233,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       clearFieldError('expr')
       setBusy(true)
       setError(null)
+      setErrorDetail(null)
       setMessage(null)
       try {
         const data = await call('/tp/api/perf/collectors/' + target.id + '/query', {
@@ -236,6 +245,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       } catch (cause) {
         setResult(null)
         setError(toErrorMessage(cause))
+        setErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -244,12 +254,14 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     const testCollector = async (target: PerfCollectorItem): Promise<void> => {
       setBusy(true)
       setError(null)
+      setErrorDetail(null)
       setMessage(null)
       try {
         const data = await call('/tp/api/perf/collectors/' + target.id + '/test', { method: 'POST' }) as { latencyMs: number; samples: number; series: number }
         setMessage('连接成功：' + data.series + ' 条序列 / ' + data.samples + ' 个采样点，耗时 ' + data.latencyMs + 'ms。')
       } catch (cause) {
         setError(toErrorMessage(cause))
+        setErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -275,6 +287,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       }
       setBusy(true)
       setError(null)
+      setErrorDetail(null)
       try {
         await call('/tp/api/perf/collectors/' + selected.id, {
           method: 'PATCH',
@@ -285,6 +298,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         list.reload()
       } catch (cause) {
         setError(toErrorMessage(cause))
+        setErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -294,6 +308,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       if (!selected) return
       setBusy(true)
       setError(null)
+      setErrorDetail(null)
       try {
         await call('/tp/api/perf/collectors/' + selected.id, {
           method: 'PATCH',
@@ -303,6 +318,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
         list.reload()
       } catch (cause) {
         setError(toErrorMessage(cause))
+        setErrorDetail(toErrorDetail(cause))
       } finally {
         setBusy(false)
       }
@@ -311,7 +327,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: error ?? list.error }),
+      h(ErrorBanner, { error: error ?? list.error, detail: error ? errorDetail : list.errorDetail }),
       h(PageHead, {
         title: '服务器数据采集',
         subtitle: 'Prometheus 兼容 HTTP 数据源：配置采集器、运行 PromQL、保存面板，用于压测期间观察服务器指标。',
@@ -476,7 +492,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
             onClose: () => { setFormError(null); setFormOpen(false) },
             footer: [h(Button, { key: 'cancel', onClick: () => { setFormError(null); setFormOpen(false) } }, '取消'), h(Button, { key: 'save', variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-collector-form') as HTMLFormElement | null; form?.requestSubmit() } }, '保存')],
             children: h('form', { id: 'tp-perf-collector-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void saveCollector(event) } },
-              formError ? h(ErrorBanner, { error: formError }) : null,
+              formError ? h(ErrorBanner, { error: formError, detail: formErrorDetail }) : null,
               h('label', null, '名称',
                 h('input', {
                   className: fieldErrors.name ? 'tp-input tp-input-err' : 'tp-input',

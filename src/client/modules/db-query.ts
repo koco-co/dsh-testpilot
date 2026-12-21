@@ -12,7 +12,7 @@ import {
   type SqlQueryResult,
   type SqlSnippetListData,
 } from './db-shared.js'
-import { toErrorMessage } from '../../shared/utils.js'
+import { toErrorDetail, toErrorMessage } from '../../shared/utils.js'
 
 export function createDbQueryPage(kit: ClientKit) {
   const {
@@ -137,6 +137,7 @@ export function createDbQueryPage(kit: ClientKit) {
     const [sqlError, setSqlError] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [errorDetail, setErrorDetail] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     const [result, setResult] = useState<SqlQueryResult | null>(null)
     const [saveOpen, setSaveOpen] = useState(false)
@@ -540,6 +541,7 @@ export function createDbQueryPage(kit: ClientKit) {
       setSqlError('')
       setParamError('')
       setError(null)
+      setErrorDetail(null)
       setNotice(overrides?.notice ?? null)
       if (!runSql) {
         setSqlError('请输入要执行的只读 SQL 语句')
@@ -564,6 +566,7 @@ export function createDbQueryPage(kit: ClientKit) {
         setResult(data as SqlQueryResult)
       } catch (err) {
         setError(toErrorMessage(err))
+        setErrorDetail(toErrorDetail(err))
       } finally {
         setBusy(false)
       }
@@ -580,6 +583,7 @@ export function createDbQueryPage(kit: ClientKit) {
       setParamsText(sqlParamNames(snippet.sql).length > 0 ? '{}' : '[]')
       setResult(null)
       setError(null)
+      setErrorDetail(null)
       setNotice(`已载入 ${snippet.id} · ${snippet.name}`)
     }
 
@@ -587,6 +591,7 @@ export function createDbQueryPage(kit: ClientKit) {
       if (!saveName.trim()) return
       setSaving(true)
       setError(null)
+      setErrorDetail(null)
       try {
         await call('/tp/api/sqlsnippets', {
           method: 'POST',
@@ -604,6 +609,7 @@ export function createDbQueryPage(kit: ClientKit) {
         snippets.reload()
       } catch (err) {
         setError(toErrorMessage(err))
+        setErrorDetail(toErrorDetail(err))
       } finally {
         setSaving(false)
       }
@@ -619,6 +625,7 @@ export function createDbQueryPage(kit: ClientKit) {
       if (nextConnectionId) setConnectionId(nextConnectionId)
       setParamsText(sqlParamNames(nextSql).length > 0 ? '{}' : '[]')
       setError(null)
+      setErrorDetail(null)
       setResult(null)
       if (payload?.autoRun && sqlParamNames(nextSql).length === 0) {
         setNotice('已从公共 SQL 载入，正在执行…')
@@ -645,7 +652,10 @@ export function createDbQueryPage(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: connections.error ?? snippets.error ?? error }),
+      h(ErrorBanner, {
+        error: connections.error ?? snippets.error ?? error,
+        detail: connections.error ? connections.errorDetail : snippets.error ? snippets.errorDetail : errorDetail,
+      }),
       notice ? h('div', { className: 'tp-success' }, notice) : null,
       h(
         'div',

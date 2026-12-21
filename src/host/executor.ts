@@ -11,7 +11,7 @@ import { basename, extname } from 'node:path'
 import type { Assertion, ExtractRule, FormField, RetryPolicy, RunStepAttempt } from '../shared/entities.js'
 import { checkTargetUrl, type AllowlistRuleInput } from '../shared/target-url.js'
 import { checkTargetUrlStrict } from './core/http.js'
-import { humanizeHostError } from './errors.js'
+import { describeHostError } from './errors.js'
 import { toErrorMessage } from '../shared/utils.js'
 
 export interface ExecRequest {
@@ -48,6 +48,8 @@ export interface ExecOutcome {
   assertions: AssertionOutcome[]
   extracted: Record<string, string>
   error: string | null
+  /** 主文案为中文兜底时保留的原始底层错误，供运行详情折叠查看（#133）。 */
+  errorDetail: string | null
   /** 二进制响应（图片/视频/PDF 等）：字节内容供宿主保存为运行产物，文本断言只见占位说明。 */
   binary: { contentType: string; bytes: number; data: Uint8Array } | null
 }
@@ -385,6 +387,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       throw new Error(strictInit.message)
     }
   } catch (error) {
+    const described = describeHostError(error, { fallback: '请求地址不合法' })
     return {
       ok: false,
       status: null,
@@ -394,7 +397,8 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       bodyPreview: '',
       assertions: [],
       extracted: {},
-      error: humanizeHostError(error, { fallback: '请求地址不合法' }),
+      error: described.message,
+      errorDetail: described.detail,
       binary: null,
     }
   }
@@ -406,6 +410,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
   let responseContentType = ''
   let bodyText = ''
   let error: string | null = null
+  let errorDetail: string | null = null
   let binary: ExecOutcome['binary'] = null
   let requestHeaders: Record<string, string> = { ...(spec.headers ?? {}) }
   let requestBody: BodyInit | undefined
@@ -442,6 +447,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       assertions: [],
       extracted: {},
       error: toErrorMessage(prepareError),
+      errorDetail: null,
       binary: null,
     }
   }
@@ -528,8 +534,12 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
     }
   } catch (err) {
     const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err)
-    if (signal?.aborted) error = '执行已取消'
-    else if (message.includes('aborted') || message.includes('TimeoutError')) error = `请求超时（${timeoutMs}ms）`
+    if (signal?.aborted) {
+      error = '执行已取消'
+    } else if (message.includes('aborted') || message.includes('TimeoutError')) {
+      error = `请求超时（${timeoutMs}ms）`
+      errorDetail = message
+    }
     else {
       let hostHint: string | undefined
       try {
@@ -537,7 +547,9 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
       } catch {
         hostHint = undefined
       }
-      error = humanizeHostError(err, { target: hostHint, fallback: '请求执行失败，请检查目标服务地址与网络状态' })
+      const described = describeHostError(err, { target: hostHint, fallback: '请求执行失败，请检查目标服务地址与网络状态' })
+      error = described.message
+      errorDetail = described.detail
     }
   }
   const ms = performance.now() - started
@@ -566,6 +578,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
     assertions,
     extracted,
     error,
+    errorDetail,
     binary,
   }
 }

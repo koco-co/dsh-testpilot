@@ -9,6 +9,7 @@ export interface RunRecord {
   finishedAt?: string | null
   durationMs?: number | null
   error?: string | null
+  errorDetail?: string | null
   environmentId?: string | null
   request: { method: string; url: string }
   meta?: { createdAt: string; updatedAt: string }
@@ -62,6 +63,7 @@ export interface WebRunStep {
   status: string
   ms: number
   error: string | null
+  errorDetail?: string | null
   assertions?: Array<{ status?: string; passed?: boolean }>
 }
 
@@ -71,6 +73,7 @@ export interface WebExecuteResult {
   status: string
   steps: Array<{ name: string; status: string; ms: number; error: string | null }>
   error: string | null
+  errorDetail?: string | null
   artifacts: string[]
   durationMs: number
   browser: string

@@ -5,8 +5,17 @@
 
 const CJK_RE = /[\u4e00-\u9fff]/
 
+export interface HostErrorDescription {
+  /** 面向用户的中文主文案。 */
+  message: string
+  /** 原始底层错误，仅在主文案发生转换且有排查价值时保留。 */
+  detail: string | null
+}
+
 function extractRawMessage(error: unknown): string {
   if (error instanceof Error) {
+    const detail = (error as Error & { detail?: unknown }).detail
+    if (typeof detail === 'string' && detail.trim()) return detail.trim()
     const cause = (error as { cause?: unknown }).cause
     const causeMsg = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
     const code = (error as { code?: unknown }).code ?? (cause && typeof cause === 'object' ? (cause as { code?: unknown }).code : undefined)
@@ -104,4 +113,14 @@ export function humanizeHostError(
   if (CJK_RE.test(directMessage)) return directMessage
 
   return options?.fallback ?? '操作执行失败，请检查配置与目标服务状态后重试'
+}
+
+/** 同时返回中文主文案与用于「详情」折叠区的原始底层信息（#133）。 */
+export function describeHostError(
+  error: unknown,
+  options?: { target?: string; fallback?: string },
+): HostErrorDescription {
+  const message = humanizeHostError(error, options)
+  const raw = extractRawMessage(error)
+  return { message, detail: raw && raw !== message ? raw : null }
 }

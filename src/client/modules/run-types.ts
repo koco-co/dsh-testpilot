@@ -44,6 +44,8 @@ export interface RunStepResult {
   extracted?: Record<string, string>
   attempts?: Array<{ attempt: number; status: string; statusCode: number | null; ms: number; error: string | null; at: string }>
   error: string | null
+  /** 中文主文案对应的原始底层错误，供查看详情折叠显示（旧记录可缺省）。 */
+  errorDetail?: string | null
 }
 
 /** 一次运行记录：单接口调试、节点流、Web 用例与性能压测共用。 */
@@ -65,6 +67,8 @@ export interface RunRecord {
   assertions: RunAssertion[]
   extracted: Record<string, string>
   error: string | null
+  /** 中文主文案对应的原始底层错误，供查看详情折叠显示（旧记录可缺省）。 */
+  errorDetail?: string | null
   /** 一键创建缺陷后回填的缺陷编号。 */
   defectId: string | null
   /** 人工触发的 AI 失败归因结果。 */

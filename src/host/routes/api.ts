@@ -35,7 +35,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { buildDependencyGraph } from "../dependency.js"
-import { humanizeHostError } from "../errors.js"
+import { describeHostError } from "../errors.js"
 import { parseNewmanReport } from "../newman.js"
 import { parseOpenApi } from "../openapi.js"
 import { isPostmanCollection, parsePostmanCollection } from "../postman.js"
@@ -1170,7 +1170,13 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
               defectId: null,
               analysis: null,
               status: 'error',
-              error: redactText(humanizeHostError(err, { fallback: '数据驱动单行执行异常' }), envSecrets),
+              ...(() => {
+                const described = describeHostError(err, { fallback: '数据驱动单行执行异常' })
+                return {
+                  error: redactText(described.message, envSecrets),
+                  errorDetail: redactText(described.detail, envSecrets),
+                }
+              })(),
               startedAt: errAt,
               finishedAt: errAt,
               createdAt: errAt,
@@ -1269,6 +1275,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             ...stub,
             status: outcome.status,
             error: redactText(outcome.error, envSecrets),
+            errorDetail: redactText(outcome.errorDetail, envSecrets),
             extracted: redactExtracted(outcome.extracted, envSecrets),
             steps: redactRunSteps(outcome.steps, envSecrets),
             heartbeatAt: finishedAt,
@@ -1283,12 +1290,14 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
           const finishedAt = nowIso()
+          const described = controller.signal.aborted
+            ? { message: '执行已取消', detail: null }
+            : describeHostError(error, { fallback: '节点流执行异常' })
           const failedRun: Run = {
             ...stub,
             status: controller.signal.aborted ? 'canceled' : 'error',
-            error: controller.signal.aborted
-              ? '执行已取消'
-              : redactText(humanizeHostError(error, { fallback: '节点流执行异常' }), envSecrets),
+            error: redactText(described.message, envSecrets),
+            errorDetail: redactText(described.detail, envSecrets),
             heartbeatAt: finishedAt,
             workerId: RUN_WORKER_ID,
             startedAt,
@@ -1359,7 +1368,13 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/execute') {
     const input = executeRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) {
+      const issue = input.error.issues[0]
+      if (issue?.path.join('.') === 'url') {
+        throw new HttpError(422, '请求地址格式不正确，请检查协议（http/https）与主机名', undefined, 'Invalid URL')
+      }
+      throw new HttpError(422, issue?.message ?? '参数不合法')
+    }
     const data = input.data
 
     const iface = data.interfaceId ? ((await interfaces.get(data.interfaceId)) ?? null) : null
@@ -1495,6 +1510,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
             assertions: rowRun.assertions,
             extracted: rowRun.extracted,
             error: redactText(rowRun.error, envSecrets),
+            ...(rowRun.errorDetail ? { errorDetail: redactText(rowRun.errorDetail, envSecrets) } : {}),
           }
           steps.push(step)
           const stepAt = nowIso()
@@ -1532,12 +1548,14 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
       } catch (error) {
         const finishedAt = nowIso()
+        const described = controller.signal.aborted
+          ? { message: '执行已取消', detail: null }
+          : describeHostError(error, { fallback: '数据驱动执行异常' })
         const failedRun: Run = {
           ...stub,
           status: controller.signal.aborted ? 'canceled' : 'error',
-          error: controller.signal.aborted
-            ? '执行已取消'
-            : redactText(humanizeHostError(error, { fallback: '数据驱动执行异常' }), envSecrets),
+          error: redactText(described.message, envSecrets),
+          errorDetail: redactText(described.detail, envSecrets),
           steps,
           heartbeatAt: finishedAt,
           workerId: RUN_WORKER_ID,

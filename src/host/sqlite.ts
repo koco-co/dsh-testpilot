@@ -9,7 +9,7 @@ import { existsSync, openSync, readSync, closeSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { humanizeHostError } from './errors.js'
+import { describeHostError } from './errors.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -150,7 +150,10 @@ export async function runSqlite(filePath: string, sql: string, limit = 100): Pro
     if (err.code === 'ENOENT') throw new Error('未找到 sqlite3 命令：请确认本机已安装 SQLite CLI（macOS 自带）')
     if (err.killed) throw new Error(`查询超时（${QUERY_TIMEOUT_MS}ms）`)
     const message = String(err.stderr ?? '').trim() || String(err.message ?? '')
-    throw new Error(humanizeHostError(message.replace(/^Error:\s*/i, ''), { fallback: 'SQL 执行失败，请检查语句与数据库状态' }))
+    const described = describeHostError(message.replace(/^Error:\s*/i, ''), { fallback: 'SQL 执行失败，请检查语句与数据库状态' })
+    const wrapped = new Error(described.message) as Error & { detail?: string }
+    if (described.detail) wrapped.detail = described.detail
+    throw wrapped
   }
   const text = stdout.trim()
   let rows: Array<Record<string, unknown>> = []

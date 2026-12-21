@@ -5,6 +5,19 @@ export function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** 提取宿主随错误响应返回的原始详情；只用于前端「详情」折叠区，不参与失败判定。 */
+export function toErrorDetail(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null
+  const direct = (error as { detail?: unknown }).detail
+  if (typeof direct === 'string' && direct.trim()) return direct.trim()
+  const cause = (error as { cause?: unknown }).cause
+  if (cause && typeof cause === 'object') {
+    const nested = (cause as { detail?: unknown }).detail
+    if (typeof nested === 'string' && nested.trim()) return nested.trim()
+  }
+  return null
+}
+
 /** 将未知值安全收窄为普通键值对对象（数组与原始值回退为空对象）。 */
 export function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}

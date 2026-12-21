@@ -375,7 +375,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         headerExtra: run ? h(Badge, { status: run.status }) : null,
         onClose: props.onClose,
       },
-      h(ErrorBanner, { error: detail.error }),
+      h(ErrorBanner, { error: detail.error, detail: detail.errorDetail }),
       !run
         ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到运行记录。' })
         : h(
@@ -441,6 +441,14 @@ export function createRunDrawerSection(kit: ClientKit) {
                             'td',
                             { style: { maxWidth: 280, whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' } },
                             step.error ?? '—',
+                            step.errorDetail
+                              ? h(
+                                  'details',
+                                  { className: 'tp-error-detail' },
+                                  h('summary', null, '查看详情'),
+                                  h('pre', { className: 'tp-error-detail-text' }, step.errorDetail),
+                                )
+                              : null,
                             step.attempts && step.attempts.length > 1
                               ? h(
                                   'div',
@@ -528,7 +536,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                   )
                 : h('div', { className: 'tp-hint' }, '本次运行没有提取变量。'),
             ),
-            run.error ? h(DrawerSection, { title: '错误信息' }, h('div', { className: 'tp-error' }, run.error)) : null,
+            run.error ? h(DrawerSection, { title: '错误信息' }, h(ErrorBanner, { error: run.error, detail: run.errorDetail })) : null,
             h(AnalysisSection, { run, onChange: applyRun }),
             h(DefectSection, { run, onChange: applyRun }),
             h(ReportExportSection, { run }),

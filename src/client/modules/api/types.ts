@@ -83,10 +83,11 @@ export interface RunRecord {
   finishedAt?: string | null
   durationMs?: number | null
   ms?: number | null
-  steps?: Array<{ name?: string; title?: string; method?: string; kind?: string; status?: string; statusCode?: number | null; error?: string | null; ms?: number; durationMs?: number }>
+  steps?: Array<{ name?: string; title?: string; method?: string; kind?: string; status?: string; statusCode?: number | null; error?: string | null; errorDetail?: string | null; ms?: number; durationMs?: number }>
   interfaceId?: string | null
   environmentId?: string | null
   error?: string | null
+  errorDetail?: string | null
   request: { method: string; url: string }
   response?: { status: number; ms?: number; body?: string; bodyPreview?: string; durationMs?: number } | null
   extracted?: Record<string, string>
