@@ -193,6 +193,8 @@ pnpm audit:narrow   # 9 档响应式辅助回归，不阻断
 
 `pnpm audit:narrow` 遍历 9 档视口（1440/1280/1024/960/900/860/820/768/700）× 全部模块页面，作为响应式补充检查。两者共用 `scripts/narrow-audit.mjs`，可选参数：`--presets`、`--base`、`--token`、`--host-log`、`--widths`、`--height`、`--shots`、`--json`。
 
+`pnpm audit:ui` 末尾还会执行 `scripts/contrast-audit.mjs`（可单独运行 `pnpm audit:contrast`）：逐页测量 7 个模块 50 页的可见禁用控件及可用主按钮，另打开「另存为公共 SQL」弹窗验证禁用保存态；文字对比度低于 WCAG AA 4.5:1 即失败。
+
 ### 在 CI 中执行（待启用）
 
 `.github/workflows/narrow-audit.yml` 已接入窄屏巡检，但**当前仓库尚未登记 self-hosted runner（见 #85），默认处于待启用状态**：任务在 job 级由仓库变量 `QA_NARROW_AUDIT` 门控，未设置变量时 `schedule` / `push` 触发的巡检会被合法跳过（skipped），不会产生排队失败记录；管理员登记 runner 并设置变量后自动恢复，无需再改工作流。工作流会 `pnpm build`、启动 `dsh qa-audit --port 7801`、按视口跑完全部页面并上传报告与截图（保留 7 天）。

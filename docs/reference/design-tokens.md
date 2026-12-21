@@ -37,3 +37,4 @@
 
 - `pnpm audit:tokens`（CI 同步骤）静态校验：**同上下文**重复选择器数为 `0`（跨 `@media` / `@container` 的条件覆写按响应式上下文分别计数，输出为允许项）、组件区硬编码 hex 为 `0`，并打印阈值：字号 ≤ 6 档、圆角 ≤ 4 个值、阴影 ≤ 3 个值、文字 ≥ `12px`。当前 Token 定义：5 档字号 / 4 档圆角 / 3 档阴影 / 最小 `12px`。
 - 审计宿主上的全站动态实测（2026-12-21，#180）：50 个页面全部通过；每页唯一 font-size 最大 5 档、border-radius 最大 4 个值、box-shadow 最大 3 个值，`<12px` 正文/按钮文字为 0。静态阈值由 CI 每次构建打印，动态结果随 `pnpm audit:ui` / `pnpm audit:narrow` 的宿主审计复核。
+- 对比度令牌（#225）：主色 `--tp-fill-primary` 仍保留 DSH 品牌色用于装饰/进度/状态浅底；**承载白色文字的填充**改用 `--tp-action-fill: #b4532a`（普通）与 `--tp-action-fill-hover: #963f24`（hover/active），普通态白字 4.99:1、hover 6.92:1。禁用文字统一 `--tp-text-secondary` 且不叠加 opacity，浅底上 5.35:1；`pnpm audit:contrast` 实测全站禁用控件、弹窗禁用保存和可用主按钮。
