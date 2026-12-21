@@ -2132,7 +2132,7 @@ export function createModulesSection(kit: ClientKit) {
             : h(
                 TableFrame,
                 {
-                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed tp-functional-cases',
                   tableId: 'functional-cases',
                   columns: [
                     {
@@ -2147,14 +2147,14 @@ export function createModulesSection(kit: ClientKit) {
                       compact: true,
                       align: 'center',
                     },
-                    { label: '用例编号', width: '9%', compact: true },
-                    { label: '用例标题', width: '27%' },
-                    { label: '功能模块', width: '12%' },
-                    { label: '优先级', width: '6%', compact: true, align: 'center' },
-                    { label: '状态', width: '9%', compact: true, align: 'center' },
-                    { label: '评审结论', width: '9%', optional: true, compact: true, align: 'center' },
-                    { label: '自动化', width: '8%', optional: true, compact: true, align: 'center' },
-                    { label: '步骤', width: '5%', optional: true, compact: true, align: 'right' },
+                    { label: '用例编号', width: '8%', compact: true },
+                    { label: '用例标题', width: '40%' },
+                    { label: '功能模块', width: '10%' },
+                    { label: '优先级', width: '5%', compact: true, align: 'center' },
+                    { label: '状态', width: '7%', compact: true, align: 'center' },
+                    { label: '评审结论', width: '6%', optional: true, compact: true, align: 'center' },
+                    { label: '自动化', width: '5%', optional: true, compact: true, align: 'center' },
+                    { label: '步骤', width: '4%', optional: true, compact: true, align: 'right' },
                     { label: '操作', width: '11%', align: 'center' },
                   ],
                 },
