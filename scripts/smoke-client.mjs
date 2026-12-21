@@ -649,6 +649,12 @@ for (const expected of [
 }
 assert(!webReportHtml.includes('这个页面还没有实现'), 'web:report must render a real page, not the placeholder')
 assert(!webReportHtml.includes('undefined'), 'web:report leaked undefined values')
+// #63：可聚焦的 i 提示必须通过 aria-describedby 实际关联唯一的 tooltip 节点。
+const describedTips = [...webReportHtml.matchAll(/aria-describedby="([^"]+)"/g)].map((match) => match[1])
+assert(describedTips.length > 0, 'InfoTip must expose aria-describedby')
+for (const id of describedTips) {
+  assert(webReportHtml.includes(`id="${id}"`), `InfoTip aria-describedby target is missing: ${id}`)
+}
 
 // Web 模块概览/环境/覆盖率/推迟页（v1.2.2）。
 const webOverviewHtml = renderView('overview')

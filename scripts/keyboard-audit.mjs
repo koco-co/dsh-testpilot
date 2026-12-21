@@ -265,6 +265,39 @@ try {
   assert(editClosed.inertCount === baseline, '编辑抽屉关闭后背景 inert 未恢复')
   console.log('✓ 模态：打开→初始聚焦→Tab/Shift+Tab 循环→Esc 回“删除缺陷”→Esc 回“编辑”，嵌套 inert 分层恢复')
 
+  // 3) InfoTip（#63）：可聚焦，aria-describedby 指向实际 tooltip，Esc 后气泡关闭且不关闭所在页面。
+  const tip = page.locator('.tp-content .tp-info-tip').first()
+  await tip.waitFor({ state: 'visible', timeout: 5000 })
+  const tipBefore = await tip.evaluate((el) => {
+    const describedBy = el.getAttribute('aria-describedby') || ''
+    const pop = describedBy ? document.getElementById(describedBy) : null
+    return {
+      tabIndex: el.tabIndex,
+      describedBy,
+      popText: pop?.textContent?.trim() || '',
+      popRole: pop?.getAttribute('role') || '',
+      opacity: pop ? getComputedStyle(pop).opacity : '',
+    }
+  })
+  assert(tipBefore.tabIndex === 0, 'InfoTip 应可通过 Tab 聚焦')
+  assert(tipBefore.describedBy && tipBefore.popRole === 'tooltip' && tipBefore.popText, 'InfoTip aria-describedby 未指向真实 tooltip')
+  assert(tipBefore.opacity === '0', 'InfoTip 未聚焦时不应显示气泡')
+  await tip.focus()
+  await sleep(200)
+  const tipFocused = await tip.evaluate((el) => {
+    const pop = document.getElementById(el.getAttribute('aria-describedby') || '')
+    return { focused: document.activeElement === el, opacity: pop ? getComputedStyle(pop).opacity : '' }
+  })
+  assert(tipFocused.focused && tipFocused.opacity === '1', `InfoTip 聚焦后未显示气泡：${JSON.stringify(tipFocused)}`)
+  await page.keyboard.press('Escape')
+  await sleep(200)
+  const tipClosed = await tip.evaluate((el) => {
+    const pop = document.getElementById(el.getAttribute('aria-describedby') || '')
+    return { focused: document.activeElement === el, opacity: pop ? getComputedStyle(pop).opacity : '' }
+  })
+  assert(!tipClosed.focused && tipClosed.opacity === '0', `Escape 未关闭 InfoTip：${JSON.stringify(tipClosed)}`)
+  console.log('✓ InfoTip：Tab 可聚焦、aria-describedby 关联 tooltip、聚焦显示、Esc 关闭')
+
   assert(pageErrors.length === 0, `浏览器页面异常：${pageErrors.join(' | ')}`)
   assert(consoleErrors.length === 0, `浏览器控制台错误：${consoleErrors.join(' | ')}`)
   console.log('✓ 键盘焦点回归通过（#181）')

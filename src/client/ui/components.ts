@@ -288,6 +288,7 @@ export function createCommonComponents(deps: {
 
   /** DSH 风格信息提示气泡（简洁文案 + i 图标，悬停展示详细说明）。 */
   function InfoTip(props: { text: string; label?: string }): JSX.Element {
+    const tipId = React.useId()
     const placePop = (event: React.FocusEvent<HTMLSpanElement> | React.MouseEvent<HTMLSpanElement>): void => {
       const host = event.currentTarget
       const pop = host.lastElementChild as HTMLElement | null
@@ -307,10 +308,15 @@ export function createCommonComponents(deps: {
         className: 'tp-info-tip',
         tabIndex: 0,
         'aria-label': props.label ?? '详细说明',
+        'aria-describedby': tipId,
         onMouseEnter: placePop,
         onFocus: placePop,
         onKeyDown: (event: React.KeyboardEvent<HTMLSpanElement>) => {
-          if (event.key === 'Escape') event.currentTarget.blur()
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            event.currentTarget.blur()
+          }
         },
       },
       h(
@@ -324,7 +330,7 @@ export function createCommonComponents(deps: {
           h('circle', { cx: 8, cy: 5.1, r: 0.85, fill: 'currentColor' }),
         ),
       ),
-      h('span', { className: 'tp-info-tip-pop', role: 'tooltip' }, props.text),
+      h('span', { id: tipId, className: 'tp-info-tip-pop', role: 'tooltip' }, props.text),
     )
   }
 
