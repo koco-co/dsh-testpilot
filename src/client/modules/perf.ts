@@ -568,14 +568,14 @@ export function createPerfModule(kit: ClientKit) {
                 TableFrame,
                 {
                   tableId: 'perf-scenarios',
-                  className: 'tp-table',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                   columns: [
-                    { label: '场景名称', width: '31%', narrow: 'primary' },
+                    { label: '场景名称', narrow: 'primary' },
                     { label: '数据集', width: '20%', narrow: 'secondary' },
-                    { label: '执行引擎', width: '10%', compact: true, align: 'center', narrow: 'hidden' },
+                    { label: '执行引擎', width: '96px', align: 'center', narrow: 'hidden' },
                     { label: '负载', width: '12%', compact: true, align: 'center', narrow: 'secondary' },
                     { label: '来源', width: '9%', compact: true, align: 'center', narrow: 'hidden' },
-                    { label: '操作', width: '18%', align: 'center' },
+                    { label: '操作', width: '20%', align: 'center' },
                   ],
                 },
                 h('tbody', null, pagedItems.items.map((scenario) => h('tr', { key: scenario.id },
@@ -597,7 +597,7 @@ export function createPerfModule(kit: ClientKit) {
                     ),
                   ),
                   h('td', null, datasetOf(scenario.datasetId) ? h('span', null, datasetOf(scenario.datasetId)?.name + '（' + (datasetOf(scenario.datasetId)?.rows.length ?? 0) + ' 行）') : h('span', { className: 'tp-hint' }, '未绑定')),
-                  h('td', null, '内置 HTTP'),
+                  h('td', null, h('span', { className: 'tp-ellipsis', title: '内置 HTTP', style: { display: 'block' } }, '内置 HTTP')),
                   h(
                     'td',
                     null,
