@@ -602,7 +602,7 @@ export function createDataSection(kit: ClientKit) {
                           h(Badge, { status: b.status === 'reverted' ? 'deprecated' : b.status === 'partial_reverted' ? 'draft' : 'confirmed' }),
                           b.skippedItems && b.skippedItems.length > 0 ? h('div', { className: 'tp-hint' }, `已跳过 ${b.skippedItems.length} 条`) : null,
                         ),
-                        h('td', { className: 'tp-hint' }, nowText(b.createdAt)),
+                        h('td', { className: 'tp-hint' }, formatDate(b.createdAt, { withTime: true, withSeconds: true })),
                         h(
                           'td',
                           null,
@@ -665,7 +665,7 @@ export function createDataSection(kit: ClientKit) {
                       h(
                         'tr',
                         { key: item.id },
-                        h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.at)),
+                        h('td', { className: 'tp-hint tp-nowrap' }, formatDate(item.at, { withTime: true, withSeconds: true })),
                         h('td', null, h('span', { className: item.actor === 'ai' ? 'tp-pill tp-pill-amber' : 'tp-pill tp-pill-gray' }, item.actor === 'ai' ? 'AI' : '人工')),
                         h('td', { className: 'tp-mono' }, item.action),
                         h('td', { className: 'tp-mono' }, item.target),

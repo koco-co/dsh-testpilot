@@ -37,7 +37,7 @@ import { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
-import { toErrorMessage } from '../shared/utils.js'
+import { toErrorMessage, formatDate } from '../shared/utils.js'
 import type { ImportedWorkspace, PendingRestoreNotice } from './kit.js'
 
 interface ModuleLoader {
@@ -441,19 +441,6 @@ window.__ModuleLoader__.load({
       return { data, error, loading, reload }
     }
 
-    const pad2 = (value: number): string => String(value).padStart(2, '0')
-    /**
-     * 全站统一日期格式：日期 `YYYY/MM/DD`，日期时间 `YYYY/MM/DD HH:mm`（补零、不含秒）。
-     * 兼容后端返回的 `YYYY-MM-DD` 纯日期与 ISO 时间串；非法值原样返回。
-     */
-    const formatDate = (value: string | undefined, options?: { withTime?: boolean }): string => {
-      if (!value) return '-'
-      const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
-      const date = new Date(dateOnly ? `${value}T00:00:00` : value)
-      if (Number.isNaN(date.getTime())) return value
-      const text = `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`
-      return options?.withTime && !dateOnly ? `${text} ${pad2(date.getHours())}:${pad2(date.getMinutes())}` : text
-    }
     const nowText = (iso: string | undefined): string => formatDate(iso, { withTime: true })
 
     /* ---------- 宿主冲突告警（/tp/api/health 顶层 hostConflict） ---------- */

@@ -102,7 +102,7 @@ export interface ClientKit
   confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
   nowText: (iso: string | undefined) => string
-  formatDate: (value: string | undefined, options?: { withTime?: boolean }) => string
+  formatDate: (value: string | undefined, options?: { withTime?: boolean; withSeconds?: boolean }) => string
   formatMs: (ms: number | null | undefined) => string
   Badge: (props: { status: string }) => JSX.Element
   TableFrame: ReturnType<typeof createTableFrame>

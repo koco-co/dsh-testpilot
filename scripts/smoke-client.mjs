@@ -1031,12 +1031,19 @@ const utilsBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const { formatPercent } = await import(`data:text/javascript;base64,${Buffer.from(utilsBundle.outputFiles[0].text).toString('base64')}`)
+const { formatPercent, formatDate } = await import(`data:text/javascript;base64,${Buffer.from(utilsBundle.outputFiles[0].text).toString('base64')}`)
 assert(formatPercent(5 / 9) === '55.6%', `formatPercent(5/9) should be 55.6%, got ${formatPercent(5 / 9)}`)
 assert(formatPercent(1 / 1) === '100.0%', `formatPercent(1/1) should be 100.0%, got ${formatPercent(1 / 1)}`)
 assert(formatPercent(0 / 0) === '—', `formatPercent(0/0) should be —, got ${formatPercent(0 / 0)}`)
 assert(formatPercent(0) === '0.0%', `formatPercent(0) should be 0.0%, got ${formatPercent(0)}`)
 assert(formatPercent(5 / 9, 2) === '55.56%', `formatPercent(5/9, 2) should be 55.56%`)
+const dateForFormat = new Date(2026, 11, 4, 15, 21, 32).toISOString()
+assert(formatDate(dateForFormat) === '2026/12/04', `#61 date should be YYYY/MM/DD, got ${formatDate(dateForFormat)}`)
+assert(formatDate(dateForFormat, { withTime: true }) === '2026/12/04 15:21', '#61 default date-time should omit seconds')
+assert(formatDate(dateForFormat, { withTime: true, withSeconds: true }) === '2026/12/04 15:21:32', '#61 audit/log date-time should include zero-padded seconds')
+assert(formatDate('2026-12-04', { withTime: true, withSeconds: true }) === '2026/12/04', '#61 date-only values must not gain a fake time')
+assert(formatDate('not-a-date', { withTime: true }) === 'not-a-date', '#61 invalid date values must be returned unchanged')
+assert(clientBundleText.includes('withSeconds: true'), '#61 audit and AI-write log timestamps should request seconds')
 
 // #112：字段级覆盖文案的单源纯函数（无团队规范、空覆盖、部分覆盖、全量覆盖及重复键去重）。
 const coverageBundle = await build({

@@ -28,3 +28,20 @@ export function formatPercent(value: number | null | undefined, digits = 1): str
   if (value === null || value === undefined || !Number.isFinite(value)) return '—'
   return `${(value * 100).toFixed(digits)}%`
 }
+
+/**
+ * 全站统一日期格式：日期 `YYYY/MM/DD`，日期时间 `YYYY/MM/DD HH:mm`（补零、默认不含秒）。
+ * 审计日志等需要精确到秒的场景显式传 `withSeconds: true`。兼容后端返回的 `YYYY-MM-DD`
+ * 纯日期与 ISO 时间串；纯日期即使要求时间也不补时间，非法值原样返回。
+ */
+export function formatDate(value: string | undefined, options?: { withTime?: boolean; withSeconds?: boolean }): string {
+  if (!value) return '-'
+  const pad2 = (part: number): string => String(part).padStart(2, '0')
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
+  const date = new Date(dateOnly ? `${value}T00:00:00` : value)
+  if (Number.isNaN(date.getTime())) return value
+  const text = `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`
+  if (!options?.withTime || dateOnly) return text
+  const seconds = options.withSeconds ? `:${pad2(date.getSeconds())}` : ''
+  return `${text} ${pad2(date.getHours())}:${pad2(date.getMinutes())}${seconds}`
+}
