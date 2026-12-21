@@ -17,7 +17,7 @@
     "test:e2e": "node scripts/e2e-interactive.mjs",
     "check:skills": "node scripts/check-skills.mjs",
     "audit:tokens": "node scripts/design-token-audit.mjs",
-    "audit:ui": "node scripts/narrow-audit.mjs --presets desktop,mobile && node scripts/keyboard-audit.mjs && node scripts/error-boundary-audit.mjs && node scripts/contrast-audit.mjs && node scripts/empty-cta-audit.mjs",
+    "audit:ui": "node scripts/narrow-audit.mjs --presets desktop,mobile,mobile402 --shots /tmp/tp-audit/ui && node scripts/keyboard-audit.mjs && node scripts/error-boundary-audit.mjs && node scripts/contrast-audit.mjs && node scripts/empty-cta-audit.mjs",
     "audit:error-boundary": "node scripts/error-boundary-audit.mjs",
     "audit:contrast": "node scripts/contrast-audit.mjs",
     "audit:empty": "node scripts/empty-cta-audit.mjs",

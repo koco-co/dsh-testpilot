@@ -332,7 +332,7 @@ export function createGenerationBanner(kit: ClientKit) {
           },
           activeFilter?.mode === 'pending' ? '显示全部' : pendingOfKind === 0 ? '没有待确认' : '查看待确认',
         ),
-        h('button', { key: 'confirm', type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: confirm, disabled: busy || pendingOfKind === 0 }, busy ? '确认中…' : `批量确认 ${pendingOfKind} 条`),
+        h('button', { key: 'confirm', type: 'button', className: 'tp-btn tp-btn-sm', onClick: confirm, disabled: busy || pendingOfKind === 0 }, busy ? '确认中…' : `批量确认 ${pendingOfKind} 条`),
         h('button', { key: 'delete', type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void remove() }, disabled: busy }, '删除记录'),
         h('button', { key: 'hide', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setHidden(true) }, '收起'),
       ],

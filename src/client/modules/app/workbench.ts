@@ -947,7 +947,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         actions: h(
           'div',
           { className: 'tp-table-actions' },
-          h(Button, { variant: 'primary', onClick: () => { list.reload(); sessions.reload() } }, '刷新设备'),
+          h(Button, { onClick: () => { list.reload(); sessions.reload() } }, '刷新设备'),
           h(Button, { onClick: () => { void runDetect() }, disabled: busy }, busy ? '检测中…' : '检测 adb 环境'),
           h(NavButton, { moduleId: 'app', pageId: 'devices' }, '← 返回设备管理'),
         ),

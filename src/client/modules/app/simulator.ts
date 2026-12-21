@@ -1054,7 +1054,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
               Button,
               {
                 size: 'sm',
-                variant: appiumInfo?.serverRunning ? 'default' : 'primary',
                 disabled: appiumBusy || !appiumInfo?.installed || appiumInfo?.installJob.status === 'installing',
                 onClick: () => { void toggleAppiumServer() },
               },
@@ -1086,7 +1085,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
             'div',
             { className: 'tp-row', style: { flexWrap: 'wrap' } },
             h(Button, { size: 'sm', onClick: () => toolchain.reload() }, '刷新'),
-            h(Button, { size: 'sm', variant: 'primary', disabled: ready || installing || (info !== null && !javaReady), title: ready ? 'Android 运行环境已就绪' : info !== null && !javaReady ? '需要先配置 JDK 17 及以上版本，请点「安装指引」' : '下载并安装 cmdline-tools、platform-tools 与 emulator', onClick: openInstall }, installing ? '安装中…' : '安装运行环境'),
+            h(Button, { size: 'sm', disabled: ready || installing || (info !== null && !javaReady), title: ready ? 'Android 运行环境已就绪' : info !== null && !javaReady ? '需要先配置 JDK 17 及以上版本，请点「安装指引」' : '下载并安装 cmdline-tools、platform-tools 与 emulator', onClick: openInstall }, installing ? '安装中…' : '安装运行环境'),
             h(Button, { size: 'sm', onClick: () => setGuideOpen(true) }, '安装指引'),
           ),
           info !== null && !javaReady
@@ -1229,7 +1228,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                             h(Button, { size: 'sm', onClick: () => setImageDetail(image) }, '详情'),
                                             h(Button, { size: 'sm', variant: 'danger', disabled: imageBusy === image.id || usedBy > 0, title: usedBy > 0 ? '该镜像正被虚拟设备使用，请先删除或改配这些设备：' + image.usedByAvds.join('、') : '删除该镜像并释放磁盘空间', onClick: () => { void removeImage(image) } }, '删除'),
                                           )
-                                        : h(Button, { size: 'sm', variant: 'primary', onClick: () => openImageInstall(image) }, '下载'),
+                                        : h(Button, { size: 'sm', onClick: () => openImageInstall(image) }, '下载'),
                                   ),
                                 ),
                               )
@@ -1276,7 +1275,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
             h(Button, { size: 'sm', onClick: reloadAvdSources }, '刷新'),
             h(Button, {
               size: 'sm',
-              variant: 'primary',
               disabled: avdCatalog === null || !avdCatalog.sdkReady || installedImageItems.length === 0,
               title: avdCatalog !== null && !avdCatalog.sdkReady ? '请先安装 Android 运行环境' : installedImageItems.length === 0 ? '请先下载并安装系统镜像' : '新建虚拟设备',
               onClick: openAvdCreate,

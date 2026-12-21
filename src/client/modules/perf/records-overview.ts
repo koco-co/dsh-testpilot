@@ -540,6 +540,7 @@ export function createPerfRecordsOverviewSection(
       }),
       aiSessionId ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并预填好压测上下文，确认或补充后即可发送分析。') : null,
       h(QuickStartGrid, {
+        primaryFirst: false,
         cards: [
           { title: '配置压测环境与数据', tag: '准备阶段', desc: '复用测试环境地址并准备参数化数据集，支持绑定 Prometheus 监控采集。', cta: '去配置环境 →', onClick: () => navigateWorkbench('perf', 'environments') },
           { title: '编排压测场景', tag: 'HTTP 压测', desc: '设置目标接口、并发用户数与持续时长，或进入测试模式生成压测方案。', cta: '新建压测场景 →', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario') },

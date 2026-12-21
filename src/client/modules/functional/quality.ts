@@ -668,7 +668,7 @@ export function createQualitySection(kit: ClientKit) {
             'button',
             {
               type: 'button',
-              className: 'tp-btn tp-btn-sm tp-btn-primary',
+              className: 'tp-btn tp-btn-sm',
               disabled: busy,
               onClick: () => void runBulkPatch({ status: 'resolved' }, `已批量标记 ${selectedIds.length} 条为已澄清`),
             },

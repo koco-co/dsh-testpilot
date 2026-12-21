@@ -506,6 +506,7 @@ export function createWebReportsSection(
         ],
       }),
       h(QuickStartGrid, {
+        primaryFirst: false,
         cards: [
           { title: '配置 Web 环境', tag: '环境管理', desc: '维护测试站点地址与登录态变量，供所有脚本复用；浏览器启动参数由宿主默认提供，无头模式按脚本配置。', cta: '去配置环境 →', onClick: () => navigateWorkbench('web', 'env') },
           { title: '编写或生成脚本', tag: '测试模式', desc: '编写 Playwright 页面脚本，或在测试模式按自然语言生成脚本草稿。', cta: '新建脚本 →', onClick: () => requestPageAction('web', 'cases', 'web:new-script') },

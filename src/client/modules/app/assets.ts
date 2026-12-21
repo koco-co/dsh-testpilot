@@ -265,7 +265,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
                       h(Button, { size: 'sm', onClick: () => adopt(device) }, '登记为资产'),
                       device.state === 'device'
-                        ? h(Button, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: device.serial }) }, '在工作台使用')
+                        ? h(Button, { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: device.serial }) }, '在工作台使用')
                         : null,
                     ),
                   ),
@@ -321,7 +321,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                       h(Select, { className: 'tp-select', value: item.status, 'aria-label': '设置 ' + item.id + ' 状态', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => patchStatus(item.id, event.target.value) },
                         Object.keys(DEVICE_STATUS_LABEL).map((s) => h('option', { key: s, value: s }, DEVICE_STATUS_LABEL[s])),
                       ),
-                      h(Button, { size: 'sm', variant: 'primary', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: item.id }) }, '在工作台使用'),
+                      h(Button, { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: item.id }) }, '在工作台使用'),
                     ),
                     h('div', { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
                       h('span', { className: 'tp-hint' }, '更新 ' + nowText(item.meta.updatedAt)),
@@ -355,7 +355,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                 h('div', { className: 'tp-kv' }, h('span', null, '类型'), h('span', null, 'Android 模拟器（无窗口）')),
                 h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, session.serial ?? '—')),
                 h('div', { className: 'tp-row', style: { gap: 8, marginTop: 4 } },
-                  h(Button, { size: 'sm', variant: 'primary', disabled: !session.serial, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
+                  h(Button, { size: 'sm', disabled: !session.serial, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
                 ),
               ),
             ))),

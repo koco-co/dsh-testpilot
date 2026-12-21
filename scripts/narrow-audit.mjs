@@ -3,14 +3,14 @@
  *
  * 门槛：任一所测页面在任一视口出现「可见元素超出内容区右缘」「内容区自身横向滚动」
  * 「文档级横向滚动」「表格未被 .tp-table-scroll 包裹」「1280px 宽顶栏导航文字丢失」
- * 「按钮文字逐字竖排」「极窄屏顶栏选择器截断/重叠」或「窄屏卡片行高超过 120px /
+ * 「每屏可见实心主按钮超过 1 个」「按钮文字逐字竖排」「极窄屏顶栏选择器截断/重叠」或「窄屏卡片行高超过 120px /
  * 前 20 行总高超过 2600px」即判失败（退出码 1）。
  *
  * 用法：
- *   pnpm audit:ui                          # 两套验收窗口：桌面 1600×944（DSH 收起）/ 移动 350×874（子菜单收起）
+ *   pnpm audit:ui                          # 三套验收窗口：桌面 1600×944（DSH 收起）/ 移动 402×874 / 移动 350×874（子菜单收起）
  *   pnpm audit:narrow                      # 自动从 /tmp/tp-audit/host-7801.log 读取 token
  *   node scripts/narrow-audit.mjs --token <token> --base http://127.0.0.1:7801
- *   node scripts/narrow-audit.mjs --presets desktop,mobile --shots /tmp/tp-audit/ui
+ *   node scripts/narrow-audit.mjs --presets desktop,mobile,mobile402 --shots /tmp/tp-audit/ui
  *   node scripts/narrow-audit.mjs --widths 1440,1280,1024,900,768 --shots /tmp/tp-audit/narrow/fail
  *   node scripts/narrow-audit.mjs --json /tmp/tp-audit/narrow/report.json --host-log /tmp/tp-audit/host-7801.log
  *
@@ -47,11 +47,12 @@ const PRESETS = getArg('presets', '')
 const PRESET_SPECS = {
   // 桌面：DSH 侧边栏收起为图标轨道，插件子菜单保持展开；内容区约 1315px。
   desktop: { width: 1600, height: 944, subnav: 'expanded', label: '桌面 1600×944' },
+  mobile402: { width: 402, height: 874, subnav: 'collapsed', label: '移动 402×874' },
   // 移动：DSH 轨道 + 插件子菜单均收起；按内容区 350px 等价宽度执行（402 窗口减约 52px 轨道）。
   mobile: { width: 350, height: 874, subnav: 'collapsed', label: '移动 402×874 / 内容区 350px' },
 }
 for (const name of PRESETS) {
-  if (!PRESET_SPECS[name]) fail(`未知的验收窗口预设：${name}（可选 desktop,mobile）`)
+  if (!PRESET_SPECS[name]) fail(`未知的验收窗口预设：${name}（可选 desktop,mobile,mobile402）`)
 }
 
 function resolveToken() {
@@ -363,6 +364,19 @@ function overflows() {
     }
   }
 
+  // #183：每个视图只允许一个实心主按钮（页面级 CTA）；批量操作、行内动作使用次级按钮。
+  const primaryButtons = Array.from(content.querySelectorAll('button.tp-btn-primary'))
+    .filter((btn) => {
+      const cs = getComputedStyle(btn)
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number.parseFloat(cs.opacity) === 0) return false
+      const r = btn.getBoundingClientRect()
+      return r.width > 1 && r.height > 1
+    })
+    .map((btn) => ({
+      text: (btn.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32),
+      disabled: Boolean(btn.disabled),
+    }))
+
   return {
     contentWidth: Math.round(cr.width),
     tier: content.dataset.tpW || null,
@@ -380,6 +394,8 @@ function overflows() {
     topnavMissingLabels,
     verticalButtons: verticalButtons.slice(0, 8),
     mobilePickerIssues,
+    primaryButtonCount: primaryButtons.length,
+    primaryButtons: primaryButtons.slice(0, 8),
   }
 }
 
@@ -397,7 +413,9 @@ async function subnavState() {
   return page.evaluate(() => {
     // 新导航结构：展开态有完整子菜单（.tp-subnav），收起态由图标栏（.tp-subnav-rail）承接。
     if (document.querySelector('.tp-subnav:not(.tp-subnav-rail)')) return 'expanded'
-    return document.querySelector('.tp-subnav-rail') ? 'collapsed' : 'expanded'
+    if (document.querySelector('.tp-subnav-rail')) return 'collapsed'
+    // 极窄窗口会把插件子菜单折成顶部下拉，此时两种侧栏都不存在，按已收起处理。
+    return window.innerWidth <= 520 ? 'collapsed' : 'expanded'
   })
 }
 
@@ -443,7 +461,8 @@ function isBad(result) {
     (result.topnavMissingLabels || []).length > 0 ||
     (result.verticalButtons || []).length > 0 ||
     (result.mobilePickerIssues || []).length > 0 ||
-    (result.listCardViolations || []).length > 0
+    (result.listCardViolations || []).length > 0 ||
+    (result.primaryButtonCount || 0) > 1
   )
 }
 
@@ -459,8 +478,8 @@ const records = []
 let currentModule = -1
 
 /**
- * 两套验收窗口逐页巡检：先常规页面导航，再分别量桌面（DSH 收起 + 子菜单展开）
- * 与移动（子菜单收起 + 350px 内容区等价宽度）。每页都出图，便于人工复核。
+ * 三套验收窗口逐页巡检：先常规页面导航，再分别量桌面（DSH 收起 + 子菜单展开）
+ * 与移动（子菜单收起 + 402px / 350px 内容区等价宽度）。每页都出图，便于人工复核。
  */
 async function runPresets() {
   const specs = PRESETS.map((name) => ({ name, ...PRESET_SPECS[name] }))
@@ -683,6 +702,7 @@ for (const f of failures.slice(0, 20)) {
   for (const btn of f.verticalButtons || []) console.log(`      按钮逐字竖排：${btn.selector} (${btn.text}) ${btn.width}×${btn.height}px`)
   for (const issue of f.mobilePickerIssues || []) console.log(`      窄屏选择器断言失败：${issue}`)
   for (const issue of f.listCardViolations || []) console.log(`      列表卡片密度断言失败：${issue}`)
+  if ((f.primaryButtons || []).length > 1) console.log(`      主按钮超过 1 个：${f.primaryButtons.map((button) => `${button.text}${button.disabled ? '（禁用）' : ''}`).join(' / ')}`)
 }
 const cardRecords = records.flatMap((record) => record.listCards || [])
 if (cardRecords.length) {
@@ -696,4 +716,4 @@ if (badConsole.length) {
 
 await browser.close()
 if (failures.length || badConsole.length) process.exit(1)
-console.log('✓ 窄屏巡检通过：未发现横向溢出、未包裹表格、导航文字丢失、按钮竖排、窄屏选择器截断或卡片密度超限')
+console.log('✓ 窄屏巡检通过：未发现横向溢出、未包裹表格、导航文字丢失、多主按钮、按钮竖排、窄屏选择器截断或卡片密度超限')

@@ -56,6 +56,6 @@ pnpm test
 ./scripts/audit-host.command [自定义端口]
 
 # 4. UI 巡检（涉及样式/布局时，在宿主启动后执行）
-pnpm audit:ui      # 桌面 1600×944 & 移动 402×874(内容区 350px)，出现横向溢出即失败
+pnpm audit:ui      # 桌面 1600×944 & 移动 402×874 & 移动 350×874，横向溢出或多主按钮即失败
 pnpm audit:narrow  # 9 档窄屏辅助回归（按需）
 ```

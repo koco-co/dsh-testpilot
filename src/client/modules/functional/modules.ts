@@ -1050,7 +1050,7 @@ export function createModulesSection(kit: ClientKit) {
         h(
           BatchBar,
           { selectedCount: selectedIds.length, onClear: () => setSelectedIds([]) },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: busy, onClick: () => void runBulkPatch({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条业务规则`) }, '批量确认'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkPatch({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条业务规则`) }, '批量确认'),
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkPatch({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 条业务规则`) }, '批量废弃'),
           h(
             Select,
@@ -2104,7 +2104,7 @@ export function createModulesSection(kit: ClientKit) {
         h(
           BatchBar,
           { selectedCount: selectedIds.length, onClear: () => setPicked({}) },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: busy, onClick: () => void runBulkApprove() }, 'L2 批量通过'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkApprove() }, 'L2 批量通过'),
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkStatusOrModule({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条用例`) }, '批量确认'),
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { setBatchMode('picked'); setBatchModalOpen(true) } }, '批量生成 Web'),
           h(

@@ -419,7 +419,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
                 h('input', { className: 'tp-input', placeholder: '输入面板名称…', value: panelName, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPanelName(event.target.value), style: { maxWidth: 320 } }),
               ),
               h('div', { className: 'tp-row', style: { gap: 8 } },
-                h(Button, { variant: 'primary', onClick: () => { if (selected) void runQuery(selected) }, disabled: busy }, busy ? '查询中…' : '运行查询'),
+                h(Button, { onClick: () => { if (selected) void runQuery(selected) }, disabled: busy }, busy ? '查询中…' : '运行查询'),
                 h(Button, { onClick: () => { void savePanel() }, disabled: busy || !result }, '保存为面板'),
               ),
             ),

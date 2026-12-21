@@ -163,6 +163,7 @@ export function createGuidesSection(kit: ClientKit) {
         ],
       }),
       h(QuickStartGrid, {
+        primaryFirst: false,
         cards: [
           { title: '新建数据库连接', tag: '多引擎支持', desc: '按测试环境配置 MySQL / PostgreSQL / SQLite 连接并测试连通性。', cta: '去配置连接 →', onClick: () => navigateWorkbench('db', 'connections') },
           { title: '浏览表结构与数据', tag: '数据库客户端', desc: '查看全部数据表、字段定义与实时表数据，支持按字段筛选与分页。', cta: '打开表结构 →', onClick: () => navigateWorkbench('db', 'schema') },

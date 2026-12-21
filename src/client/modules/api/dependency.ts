@@ -699,7 +699,7 @@ export function createDependencySection(kit: ClientKit) {
         ),
         h(
           'button',
-          { type: 'button', className: 'tp-btn tp-btn-primary', onClick: retry, disabled: graph.loading },
+          { type: 'button', className: 'tp-btn', onClick: retry, disabled: graph.loading },
           '刷新关系',
         ),
       ),

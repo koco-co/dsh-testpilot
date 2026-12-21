@@ -412,7 +412,7 @@ export function createCommonComponents(deps: {
   }
 
   /** 通用快速开始大方框步骤引导（单一大方框包裹全部步骤，带序号、说明、操作入口与箭头指引）。 */
-  function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string; defaultCollapsed?: boolean }): JSX.Element {
+  function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string; defaultCollapsed?: boolean; primaryFirst?: boolean }): JSX.Element {
     const [collapsed, setCollapsed] = useState(Boolean(props.defaultCollapsed))
     const touchedRef = React.useRef(false)
     React.useEffect(() => {
@@ -473,7 +473,7 @@ export function createCommonComponents(deps: {
                       'div',
                       { className: 'tp-qs-step-actions' },
                       idx === 0
-                        ? h(Button, { size: 'sm', variant: 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
+                        ? h(Button, { size: 'sm', variant: props.primaryFirst === false ? 'default' : 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
                         : h('button', { type: 'button', className: 'tp-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
                       card.extraAction
                         ? h('button', { type: 'button', className: 'tp-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)

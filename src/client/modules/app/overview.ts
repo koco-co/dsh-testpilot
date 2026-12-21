@@ -378,6 +378,7 @@ export function createAppOverviewSection(kit: ClientKit) {
         ],
       }),
       h(QuickStartGrid, {
+        primaryFirst: false,
         subtitle: '首次使用，从「准备环境与模拟器」开始；每一步均展示当前工作区的实时配置状态。',
         cards: [
           {

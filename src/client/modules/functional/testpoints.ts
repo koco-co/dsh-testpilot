@@ -544,7 +544,7 @@ export function createTestpointsSection(kit: ClientKit) {
         h(
           BatchBar,
           { selectedCount: selectedIds.length, onClear: () => setSelectedIds([]) },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: busy, onClick: () => void runBulkPatch({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 个测试点`) }, '批量确认'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkPatch({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 个测试点`) }, '批量确认'),
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkPatch({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 个测试点`) }, '批量废弃'),
           h(
             Select,
