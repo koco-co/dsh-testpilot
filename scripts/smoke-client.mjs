@@ -746,6 +746,20 @@ const apiInterfacesBundle = clientBundleText.slice(clientBundleText.indexOf('tab
 assert(apiInterfacesBundle.includes('className: "tp-table tp-table-fixed tp-table-cols-fixed"'), '#46 interface table should use explicit fixed column widths')
 assert(apiInterfacesBundle.includes('{ label: "操作", width: "30%", align: "center" }'), '#46 interface actions column should reserve room for direct actions')
 assert(clientBundleText.includes('{ key: "run", label: runningId === item.id ? "运行中…" : "运行全部用例", disabled: runningId === item.id'), '#46 run-all must stay a direct row action instead of moving into the more menu')
+// #185：窄屏列表的两行卡片由显式角色 + 断行规则控制；接口页首次加载/失败不能先闪错误空态。
+const apiInterfacesLoadingHtml = renderInitialView({ moduleId: 'api', pageId: 'interfaces' })
+assert(apiInterfacesLoadingHtml.includes('正在加载接口列表…'), '#185 interface page should show a dedicated skeleton before its first load')
+assert(!apiInterfacesLoadingHtml.includes('暂无接口'), '#185 interface loading state must not flash the empty state')
+for (const selector of [
+  'td[data-tp-narrow="primary"] { order: -2; flex: 1 1 120px !important;',
+  'tbody > tr::after',
+  'td[data-tp-xs-label]::before',
+  'tp-row-actions-more-mobile-only',
+]) {
+  assert(clientBundleText.includes(selector), `#185 narrow card layout support is missing ${JSON.stringify(selector)}`)
+}
+assert(clientBundleText.includes('接口列表加载失败'), '#185 interface page should expose a dedicated error state')
+assert(clientBundleText.includes('请检查网络或宿主状态后重试。'), '#185 interface load error should give a retry hint')
 assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined values')
 
 // v1.2 模块资产页：夹具 / 套件 / 计划 / 功能测试目标态页面
@@ -837,9 +851,15 @@ assert(
 const mobileDefectTitle = '.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list'
 assert(
   clientBundleText.includes(
-    `${mobileDefectTitle} tbody > tr > td.tp-defect-title-cell { flex: 1 1 calc(100% - 32px); white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }`,
+    `${mobileDefectTitle} tbody > tr > td.tp-defect-title-cell { flex: 1 1 calc(100% - 32px) !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }`,
   ),
   'mobile defect list must give the title a full-width first row',
+)
+assert(
+  clientBundleText.includes(
+    `${mobileDefectTitle} tbody > tr::after { display: none; }`,
+  ),
+  'mobile defect list must keep its #244 title + status + actions layout without the generic row break',
 )
 assert(
   clientBundleText.includes(

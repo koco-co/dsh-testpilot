@@ -127,7 +127,19 @@ export function createUiPrimitives(deps: {
     }, [open])
     const direct = (props.direct ?? []).filter((action): action is RowAction => Boolean(action))
     const overflow = (props.overflow ?? []).filter((action): action is RowAction => Boolean(action))
-    const mobileOverflow = (props.mobileOverflow ?? []).filter((action): action is RowAction => Boolean(action))
+    const explicitMobileOverflow = (props.mobileOverflow ?? []).filter((action): action is RowAction => Boolean(action))
+    // 窄屏卡片里直出按钮会把标题和正文挤成多行；所有桌面快捷动作自动补进移动菜单，
+    // 同时保留调用方显式声明的顺序与动作（缺陷列表已显式传入，不再重复）。
+    const mobileOverflow = [
+      ...explicitMobileOverflow,
+      ...direct.filter(
+        (action) =>
+          !explicitMobileOverflow.includes(action) &&
+          !overflow.includes(action) &&
+          !explicitMobileOverflow.some((existing) => existing.key !== undefined && existing.key === action.key) &&
+          !overflow.some((existing) => existing.key !== undefined && existing.key === action.key),
+      ),
+    ]
     const hasMenu = overflow.length > 0 || mobileOverflow.length > 0
     const renderMenuItem = (action: RowAction, key: string, mobileOnly: boolean): JSX.Element =>
       h(
@@ -172,7 +184,7 @@ export function createUiPrimitives(deps: {
       hasMenu
         ? h(
             'div',
-            { className: 'tp-row-actions-more', ref: moreRef },
+            { className: overflow.length === 0 ? 'tp-row-actions-more tp-row-actions-more-mobile-only' : 'tp-row-actions-more', ref: moreRef },
             h(
               'button',
               {

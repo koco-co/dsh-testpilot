@@ -29,8 +29,8 @@ export interface TableColumn {
   optional?: boolean
   /** 语义列（状态、优先级等）按内容收缩为单行；不传时按表头关键词自动判断。 */
   compact?: boolean
-  /** 窄屏卡片优先级：primary 主标题 / secondary 副字段 / hidden 折叠。 */
-  narrow?: 'primary' | 'secondary' | 'hidden'
+  /** 窄屏卡片优先级：primary 主标题 / secondary 副字段 / badge 状态徽标 / hidden 折叠。 */
+  narrow?: 'primary' | 'secondary' | 'badge' | 'hidden'
   /** 是否可排序及服务端排序字段键。 */
   sortable?: boolean
   sortKey?: string
@@ -239,9 +239,16 @@ export function createTableFrame(
                   element.getAttribute('data-tp-optional') === '1' ||
                   TABLE_OPTIONAL_HEADERS.some((k) => label.includes(k))
                 const isCompact = element.getAttribute('data-tp-col-compact') === '1'
+                // 兼容未使用 columns 的历史表格：表头可显式声明 data-tp-narrow。
+                const headRole = head?.getAttribute('data-tp-narrow')
+                const declaredRole =
+                  colDef?.narrow ?? (headRole === 'primary' || headRole === 'secondary' || headRole === 'badge' || headRole === 'hidden' ? headRole : undefined)
                 let role: string
-                if (colDef?.narrow) {
-                  role = colDef.narrow
+                if (declaredRole) {
+                  role = declaredRole
+                  if (role === 'primary') primaryIdx = index
+                  else if (role === 'badge') badgeCount += 1
+                  else if (role === 'secondary') secondaryCount += 1
                 } else if (isOpt) {
                   role = 'hidden'
                 } else if (isCompact && badgeCount < 2) {

@@ -564,11 +564,11 @@ export function createPerfModule(kit: ClientKit) {
                   tableId: 'perf-scenarios',
                   className: 'tp-table',
                   columns: [
-                    { label: '场景名称', width: '31%' },
-                    { label: '数据集', width: '20%' },
-                    { label: '执行引擎', width: '10%', compact: true, align: 'center' },
-                    { label: '负载', width: '12%', compact: true, align: 'center' },
-                    { label: '来源', width: '9%', compact: true, align: 'center' },
+                    { label: '场景名称', width: '31%', narrow: 'primary' },
+                    { label: '数据集', width: '20%', narrow: 'secondary' },
+                    { label: '执行引擎', width: '10%', compact: true, align: 'center', narrow: 'hidden' },
+                    { label: '负载', width: '12%', compact: true, align: 'center', narrow: 'secondary' },
+                    { label: '来源', width: '9%', compact: true, align: 'center', narrow: 'hidden' },
                     { label: '操作', width: '18%', align: 'center' },
                   ],
                 },
@@ -578,11 +578,11 @@ export function createPerfModule(kit: ClientKit) {
                     null,
                     h(
                       'div',
-                      { style: { minWidth: 0 } },
+                      { className: 'tp-row-title-wrap' },
                       h(
                         'div',
-                        { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, minWidth: 0 } },
-                        h('span', { style: { overflowWrap: 'anywhere', minWidth: 0 } }, scenario.name),
+                        { style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 6, minWidth: 0 } },
+                        h('span', { className: 'tp-row-title-text', title: scenario.name }, scenario.name),
                         scenario.status === 'draft'
                           ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
                           : h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认'),

@@ -167,6 +167,7 @@ const expectedConflictConsoleErrors = []
 // 其它任何时间、任何其它文案的 console error 仍全部计入零报错断言。
 let allowExpected422 = false
 let allowExpected409 = false
+let allowExpectedInterface500 = false
 let collector424Count = 0
 const sseRequests = []
 /** 原缺陷模块显隐状态；仅 #281 的隐藏态回归会临时修改，并在 finally 中恢复。 */
@@ -191,6 +192,9 @@ page.on('console', (msg) => {
   }
   if (allowExpected409 && text.includes('the server responded with a status of 409')) {
     expectedConflictConsoleErrors.push(text)
+    return
+  }
+  if (allowExpectedInterface500 && text.includes('the server responded with a status of 500')) {
     return
   }
   // 本地工作区若预先配置了 Prometheus 采集器且本机未启动 Prometheus，性能概览迷你曲线会返回 424，属外部依赖未启动而非页面 bug
@@ -1242,8 +1246,107 @@ try {
   assert((await page.locator('.tp-drawer').count()) === 0, '#42 「在测试用例页查看」接口详情入口只应筛选，不应自动打开首条用例')
   console.log('✓ E2E 18: 节点流与接口详情带上下文跳转 API 用例库，筛选可清除、行查看可定位详情')
 
+  // ── 用例 19：#185 接口列表的加载 / 错误重试 / 空态（真实 350px 内容区） ─────
+  let interfaceMode = 'normal'
+  let releaseInterface = () => {}
+  let interfaceGate = new Promise((resolve) => { releaseInterface = resolve })
+  const interfaceRoutePattern = '**/tp/api/interfaces**'
+  await page.route(interfaceRoutePattern, async (route) => {
+    const request = route.request()
+    if (request.method() !== 'GET' || new URL(request.url()).pathname !== '/tp/api/interfaces') {
+      await route.continue()
+      return
+    }
+    if (interfaceMode === 'loading') await interfaceGate
+    if (interfaceMode === 'error') {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: '模拟网络异常' }) })
+      return
+    }
+    if (interfaceMode === 'empty') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) })
+      return
+    }
+    await route.continue()
+  })
+
+  interfaceMode = 'loading'
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const interfaceLoading = page.locator('.tp-content .tp-skeleton-wrap').first()
+  await interfaceLoading.waitFor({ state: 'visible', timeout: 10000 })
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.waitForTimeout(500)
+  assert((await interfaceLoading.innerText()).includes('正在加载接口列表…'), '#185 首次加载应显示接口列表专用骨架')
+  assert((await page.locator('.tp-content .tp-empty').count()) === 0, '#185 首次加载不应先闪现「暂无接口」空态')
+  interfaceMode = 'normal'
+  releaseInterface()
+  await interfaceLoading.waitFor({ state: 'hidden', timeout: 10000 })
+  await page.locator('tr', { hasText: 'E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await page.waitForTimeout(300)
+  await clickTopModule('功能测试')
+  await clickSubmenu('功能模块')
+  await page.waitForTimeout(300)
+  interfaceMode = 'error'
+  allowExpectedInterface500 = true
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const interfaceError = page.locator('.tp-content .tp-empty').filter({ hasText: '接口列表加载失败' }).first()
+  await interfaceError.waitFor({ state: 'visible', timeout: 10000 })
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.waitForTimeout(500)
+  assert(await page.locator('.tp-content .tp-alert-bar').first().isVisible(), '#185 接口加载失败应显示可见告警')
+  assert((await interfaceError.innerText()).includes('请检查网络或宿主状态后重试。'), '#185 接口加载失败应给出重试说明')
+  const interfaceRetry = page.getByRole('button', { name: '重试', exact: true })
+  assert((await page.locator('.tp-content .tp-empty button').count()) === 1 && (await interfaceRetry.count()) === 1, '#185 接口错误态仅保留一个「重试」操作')
+  allowExpectedInterface500 = false
+
+  interfaceGate = new Promise((resolve) => { releaseInterface = resolve })
+  interfaceMode = 'loading'
+  await interfaceRetry.click()
+  await interfaceLoading.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await page.locator('.tp-content .tp-empty').count()) === 0, '#185 重试请求期间应回到加载骨架而非错误空态')
+  interfaceMode = 'normal'
+  releaseInterface()
+  await interfaceLoading.waitFor({ state: 'hidden', timeout: 10000 })
+  await page.locator('tr', { hasText: 'E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  assert((await page.locator('.tp-content .tp-alert-bar').count()) === 0, '#185 重试成功后错误告警应清除')
+
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await page.waitForTimeout(300)
+  await clickTopModule('功能测试')
+  await clickSubmenu('功能模块')
+  await page.waitForTimeout(300)
+  interfaceMode = 'empty'
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const interfaceEmpty = page.locator('.tp-content .tp-empty').filter({ hasText: '暂无接口' }).first()
+  await interfaceEmpty.waitFor({ state: 'visible', timeout: 10000 })
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.waitForTimeout(500)
+  const interfaceEmptyMetrics = await page.evaluate(() => {
+    const content = document.querySelector('.tp-content')
+    const empty = [...document.querySelectorAll('.tp-content .tp-empty')].find((el) => el.offsetParent !== null)
+    return {
+      contentWidth: Math.round(content?.getBoundingClientRect().width || 0),
+      emptyHeight: +((empty?.getBoundingClientRect().height || 0).toFixed(1)),
+      emptyButtons: [...(empty?.querySelectorAll('button') || [])].filter((el) => el.offsetParent !== null).map((el) => el.textContent.trim()),
+      alerts: document.querySelectorAll('.tp-content .tp-alert-bar').length,
+      skeletons: document.querySelectorAll('.tp-content .tp-skeleton-wrap').length,
+    }
+  })
+  assert(interfaceEmptyMetrics.contentWidth <= 402, `#185 状态样张应处于窄屏阈值（350/402px）：${JSON.stringify(interfaceEmptyMetrics)}`)
+  assert(interfaceEmptyMetrics.emptyHeight > 0 && interfaceEmptyMetrics.emptyHeight <= 240, `#185 窄屏空态应收紧到 240px 内：${JSON.stringify(interfaceEmptyMetrics)}`)
+  assert(JSON.stringify(interfaceEmptyMetrics.emptyButtons) === JSON.stringify(['新建接口']), `#185 窄屏空态应只保留一个新建 CTA：${JSON.stringify(interfaceEmptyMetrics)}`)
+  assert(interfaceEmptyMetrics.alerts === 0 && interfaceEmptyMetrics.skeletons === 0, `#185 空态不应叠加告警或骨架：${JSON.stringify(interfaceEmptyMetrics)}`)
+  await page.unroute(interfaceRoutePattern)
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await page.waitForTimeout(300)
+  console.log('✓ E2E 19: 接口列表窄屏加载不闪空态，错误可重试，空态收紧且唯一 CTA')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (18/18, 0 console errors)')
+  console.log('ALL E2E PASSED (19/19, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})

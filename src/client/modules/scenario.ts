@@ -401,6 +401,10 @@ export function createScenarioModule(kit: ClientKit) {
     }
     const caseStatusLabel = (item: Record<string, any>): string =>
       item.status === 'confirmed' ? '启用' : item.status === 'deprecated' ? '已停用' : '草稿'
+    const caseVerifyClass = (item: Record<string, any>): string =>
+      item.status === 'deprecated' ? 'tp-badge-deprecated' : item.review === 'passed' ? 'tp-badge-confirmed' : item.review === 'rejected' ? 'tp-badge-failed' : 'tp-badge-draft'
+    const caseStatusClass = (item: Record<string, any>): string =>
+      item.status === 'confirmed' ? 'tp-badge-confirmed' : item.status === 'deprecated' ? 'tp-badge-deprecated' : 'tp-badge-draft'
     const caseSelectedSet = new Set(caseSelected)
     const visibleCaseIds = filteredCases.map((item) => String(item.id))
     const allVisibleCaseSelected = visibleCaseIds.length > 0 && visibleCaseIds.every((id) => caseSelectedSet.has(id))
@@ -727,7 +731,14 @@ export function createScenarioModule(kit: ClientKit) {
                           'tr',
                           null,
                           h('th', { style: { width: 36 } }, h('input', { type: 'checkbox', checked: allVisibleCaseSelected, onChange: toggleAllVisibleCases, 'aria-label': '全选当前筛选用例' })),
-                          ['用例名称', '用例类型', '来源', '步骤数', '验证状态', '启用状态', '更新时间', '操作'].map((label) => h('th', { key: label }, label)),
+                          h('th', { 'data-tp-narrow': 'primary' }, '用例名称'),
+                          h('th', { 'data-tp-narrow': 'secondary' }, '用例类型'),
+                          h('th', { 'data-tp-narrow': 'hidden' }, '来源'),
+                          h('th', { 'data-tp-narrow': 'secondary' }, '步骤数'),
+                          h('th', { 'data-tp-narrow': 'badge' }, '验证状态'),
+                          h('th', { 'data-tp-narrow': 'badge' }, '启用状态'),
+                          h('th', { 'data-tp-narrow': 'hidden' }, '更新时间'),
+                          h('th', null, '操作'),
                         ),
                       ),
                       h(
@@ -741,14 +752,16 @@ export function createScenarioModule(kit: ClientKit) {
                             h(
                               'td',
                               { className: 'tp-col-title' },
-                              h('div', { style: { fontWeight: 500 } }, item.title),
-                              h('div', { className: 'tp-hint tp-mono' }, item.id),
+                              h('div', { className: 'tp-row-title-wrap' },
+                                h('div', { className: 'tp-row-title-text', style: { fontWeight: 500 }, title: item.title }, item.title),
+                                h('div', { className: 'tp-hint tp-mono' }, item.id),
+                              ),
                             ),
                             h('td', null, item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例'),
                             h('td', { className: 'tp-hint tp-nowrap' }, caseSourceLabel(item)),
-                            h('td', { className: 'tp-mono tp-nowrap' }, String((item.steps ?? []).length)),
-                            h('td', { className: 'tp-nowrap' }, caseVerifyLabel(item)),
-                            h('td', { className: 'tp-nowrap' }, caseStatusLabel(item)),
+                            h('td', { className: 'tp-mono tp-nowrap', 'data-tp-xs-label': '步骤' }, String((item.steps ?? []).length)),
+                            h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseVerifyClass(item) }, caseVerifyLabel(item))),
+                            h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseStatusClass(item) }, caseStatusLabel(item))),
                             h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
                             h(
                               'td',
@@ -936,7 +949,14 @@ export function createScenarioModule(kit: ClientKit) {
                   h(
                     'thead',
                     null,
-                    h('tr', null, h('th', null, '编号'), h('th', null, '节点流与链路预览'), h('th', null, '步骤'), h('th', null, '最近执行'), h('th', null, '状态'), h('th', null, '操作')),
+                    h('tr', null,
+                      h('th', { 'data-tp-narrow': 'secondary' }, '编号'),
+                      h('th', { 'data-tp-narrow': 'primary' }, '节点流与链路预览'),
+                      h('th', { 'data-tp-narrow': 'secondary' }, '步骤'),
+                      h('th', { 'data-tp-narrow': 'hidden' }, '最近执行'),
+                      h('th', { 'data-tp-narrow': 'badge' }, '状态'),
+                      h('th', null, '操作'),
+                    ),
                   ),
                   h(
                     'tbody',
@@ -971,28 +991,30 @@ export function createScenarioModule(kit: ClientKit) {
                         h(
                           'td',
                           null,
-                          h('div', { style: { fontWeight: 500 } }, scenario.name),
-                          scenario.description ? h('div', { className: 'tp-hint' }, scenario.description) : null,
-                          chainNodes.length > 0
-                            ? h(
-                                'div',
-                                { className: 'tp-flow-chain' },
-                                chainNodes.map((node, idx) =>
-                                  h(
-                                    React.Fragment,
-                                    { key: idx },
-                                    idx > 0 ? h('span', { className: 'tp-flow-arrow' }, '→') : null,
+                          h('div', { className: 'tp-row-title-wrap' },
+                            h('div', { className: 'tp-row-title-text', style: { fontWeight: 500 }, title: scenario.name }, scenario.name),
+                            scenario.description ? h('div', { className: 'tp-hint' }, scenario.description) : null,
+                            chainNodes.length > 0
+                              ? h(
+                                  'div',
+                                  { className: 'tp-flow-chain' },
+                                  chainNodes.map((node, idx) =>
                                     h(
-                                      'span',
-                                      { className: 'tp-flow-chip', title: `${node.method} ${node.label}` },
-                                      h(MethodPill, { method: node.method }),
-                                      h('span', { className: 'tp-flow-chip-text' }, node.label),
+                                      React.Fragment,
+                                      { key: idx },
+                                      idx > 0 ? h('span', { className: 'tp-flow-arrow' }, '→') : null,
+                                      h(
+                                        'span',
+                                        { className: 'tp-flow-chip', title: `${node.method} ${node.label}` },
+                                        h(MethodPill, { method: node.method }),
+                                        h('span', { className: 'tp-flow-chip-text' }, node.label),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                overflow > 0 ? h('span', { className: 'tp-hint' }, `+${overflow} 步`) : null,
-                              )
-                            : null,
+                                  overflow > 0 ? h('span', { className: 'tp-hint' }, `+${overflow} 步`) : null,
+                                )
+                              : null,
+                          ),
                         ),
                         h('td', { className: 'tp-hint' }, `${scenario.steps.length} 步`),
                         h(

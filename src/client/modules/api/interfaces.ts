@@ -52,6 +52,7 @@ export function createInterfacesSection(kit: ClientKit) {
     ErrorBanner,
     Drawer,
     Empty,
+    Skeleton,
     StatCard,
     TableFrame,
     Pager,
@@ -487,6 +488,27 @@ export function createInterfacesSection(kit: ClientKit) {
       setSort(null)
       setResetSignal((value) => value + 1)
     }
+    // 首次加载与初始失败占位：不要把网络等待误报为空列表，也不要让失败页继续展示一份「暂无接口」。
+    // 已加载过数据后的刷新保留现有表格，避免筛选/执行后的刷新造成整块内容跳动。
+    if (list.loading && list.data === null) {
+      return h(
+        'div',
+        { className: 'tp-stack' },
+        h('div', { className: 'tp-panel' }, h(Skeleton, { rows: 4, label: '正在加载接口列表…' })),
+      )
+    }
+    if (list.error && list.data === null) {
+      return h(
+        'div',
+        { className: 'tp-stack' },
+        h(ErrorBanner, { error: list.error }),
+        h('div', { className: 'tp-panel' }, h(Empty, {
+          text: '接口列表加载失败',
+          hint: '请检查网络或宿主状态后重试。',
+          action: h(Button, { variant: 'primary', onClick: list.reload }, '重试'),
+        })),
+      )
+    }
     return h(
       'div',
       { className: 'tp-stack' },
@@ -578,12 +600,7 @@ export function createInterfacesSection(kit: ClientKit) {
           ? h(Empty, {
               text: '暂无接口',
               hint: '支持粘贴或上传 OpenAPI 3 / Postman Collection 导入，或手工新建接口。',
-              action: h(
-                'div',
-                { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
-                h(Button, { onClick: () => setCreateOpen(true) }, '新建接口'),
-                h(Button, { onClick: () => setShowImport(true) }, '导入接口'),
-              ),
+              action: h(Button, { variant: 'primary', onClick: () => setCreateOpen(true) }, '新建接口'),
             })
           : filtered.length === 0
             ? h(Empty, {
@@ -599,11 +616,11 @@ export function createInterfacesSection(kit: ClientKit) {
                   sort,
                   onSortChange: setSort,
                   columns: [
-                    { label: '接口名称', width: '20%', sortable: true, sortKey: 'name' },
-                    { label: '方法 · 路径', width: '20%', sortable: true, sortKey: 'path' },
-                    { label: '模块', width: '10%', sortable: true, sortKey: 'module' },
-                    { label: '用例数', width: '7%', compact: true, align: 'center' },
-                    { label: '更新时间', width: '13%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt' },
+                    { label: '接口名称', width: '20%', sortable: true, sortKey: 'name', narrow: 'primary' },
+                    { label: '方法 · 路径', width: '20%', sortable: true, sortKey: 'path', narrow: 'secondary' },
+                    { label: '模块', width: '10%', sortable: true, sortKey: 'module', narrow: 'secondary' },
+                    { label: '用例数', width: '7%', compact: true, align: 'center', narrow: 'hidden' },
+                    { label: '更新时间', width: '13%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt', narrow: 'hidden' },
                     { label: '操作', width: '30%', align: 'center' },
                   ],
                 },
@@ -623,8 +640,8 @@ export function createInterfacesSection(kit: ClientKit) {
                         h(
                           'div',
                           { className: 'tp-api-meta' },
-                          h('span', { className: 'tp-hint' }, `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`),
-                          lastRun ? h('span', { className: 'tp-hint' }, '最近 ', h(Badge, { status: lastRun.status })) : null,
+                          h('span', { className: 'tp-hint tp-api-source' }, `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`),
+                          lastRun ? h('span', { className: 'tp-hint tp-api-last-run' }, '最近 ', h(Badge, { status: lastRun.status })) : null,
                         ),
                       ),
                       h(

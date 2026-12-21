@@ -3,7 +3,8 @@
  *
  * 门槛：任一所测页面在任一视口出现「可见元素超出内容区右缘」「内容区自身横向滚动」
  * 「文档级横向滚动」「表格未被 .tp-table-scroll 包裹」「1280px 宽顶栏导航文字丢失」
- * 「按钮文字逐字竖排」或「极窄屏顶栏选择器截断/重叠」即判失败（退出码 1）。
+ * 「按钮文字逐字竖排」「极窄屏顶栏选择器截断/重叠」或「窄屏卡片行高超过 120px /
+ * 前 20 行总高超过 2600px」即判失败（退出码 1）。
  *
  * 用法：
  *   pnpm audit:ui                          # 两套验收窗口：桌面 1600×944（DSH 收起）/ 移动 350×874（子菜单收起）
@@ -234,6 +235,70 @@ function overflows() {
   }
   const tables = Array.from(content.querySelectorAll('table'))
   const unwrapped = tables.filter((t) => !t.closest('.tp-table-scroll')).length
+  // #185：xs 档把宽表降级为紧凑卡片后，列表密度也需要硬性阈值，不能只靠截图感觉。
+  // 只统计确实渲染为卡片的可见数据行（空态/加载行没有 data-tp-narrow 单元格）。
+  const listCards = []
+  const listCardViolations = []
+  // 仅 xs 档真正应用卡片排版；md 档部分表格也会带 data-tp-cards 以放宽行内换行，
+  // 但仍是普通表格，不能套用卡片的 120px / 前 20 行阈值。
+  const cardFrames = content.dataset.tpW === 'xs'
+    ? Array.from(content.querySelectorAll('.tp-table-frame[data-tp-cards="1"]'))
+    : []
+  cardFrames.forEach((frame, frameIndex) => {
+    const frameStyle = getComputedStyle(frame)
+    const frameRect = frame.getBoundingClientRect()
+    if (frameStyle.display === 'none' || frameStyle.visibility === 'hidden' || frameRect.width < 1 || frameRect.height < 1) return
+    const rows = Array.from(frame.querySelectorAll('table.tp-table tbody > tr')).filter((row) => {
+      const style = getComputedStyle(row)
+      const rect = row.getBoundingClientRect()
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.height >= 1 && Boolean(row.querySelector('td[data-tp-narrow]'))
+    })
+    if (!rows.length) return
+    const rowRects = rows.map((row) => row.getBoundingClientRect())
+    const maxRowHeight = Math.max(...rowRects.map((rect) => rect.height))
+    const worstIndex = rowRects.findIndex((rect) => rect.height === maxRowHeight)
+    const worstRow = rows[worstIndex]
+    const worstCells = Array.from(worstRow.children)
+      .filter((cell) => getComputedStyle(cell).display !== 'none')
+      .map((cell) => {
+        const rect = cell.getBoundingClientRect()
+        const style = getComputedStyle(cell)
+        return {
+          kind: cell.getAttribute('data-tp-narrow') || cell.getAttribute('data-tp-cell') || '',
+          text: (cell.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          top: Math.round(rect.top - rowRects[worstIndex].top),
+          order: style.order,
+          flex: style.flex,
+        }
+      })
+    const first20Rect = rows.length >= 20
+      ? (() => {
+          const first = rowRects.slice(0, 20)
+          return Math.max(...first.map((rect) => rect.bottom)) - Math.min(...first.map((rect) => rect.top))
+        })()
+      : null
+    listCards.push({
+      frameIndex,
+      rowCount: rows.length,
+      maxRowHeight: Math.round(maxRowHeight),
+      first20Height: first20Rect === null ? null : Math.round(first20Rect),
+      worstRow: {
+        text: (worstRow.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+        height: Math.round(rowRects[worstIndex].height),
+        cells: worstCells,
+      },
+    })
+    const tall = rows.filter((_, index) => rowRects[index].height > 120.5)
+    if (tall.length) {
+      const worst = Math.max(...tall.map((row) => row.getBoundingClientRect().height))
+      listCardViolations.push(`表格 ${frameIndex + 1} 有 ${tall.length} 行超过 120px（最高 ${Math.round(worst)}px）`)
+    }
+    if (first20Rect !== null && first20Rect > 2600.5) {
+      listCardViolations.push(`表格 ${frameIndex + 1} 前 20 行总高 ${Math.round(first20Rect)}px 超过 2600px`)
+    }
+  })
 
   // #129：桌面宽度（>=1280）下顶部模块导航不得丢失文字标签（退化为仅图标）。
   const topnavMissingLabels = []
@@ -310,6 +375,8 @@ function overflows() {
     issues: issues.slice(0, 8),
     tables: tables.length,
     unwrappedTables: unwrapped,
+    listCards: listCards.slice(0, 20),
+    listCardViolations: listCardViolations.slice(0, 8),
     topnavMissingLabels,
     verticalButtons: verticalButtons.slice(0, 8),
     mobilePickerIssues,
@@ -375,7 +442,8 @@ function isBad(result) {
     (result.issues || []).length > 0 ||
     (result.topnavMissingLabels || []).length > 0 ||
     (result.verticalButtons || []).length > 0 ||
-    (result.mobilePickerIssues || []).length > 0
+    (result.mobilePickerIssues || []).length > 0 ||
+    (result.listCardViolations || []).length > 0
   )
 }
 
@@ -587,7 +655,16 @@ if (PRESETS.length) {
 
 if (JSON_OUT) {
   fs.mkdirSync(path.dirname(JSON_OUT), { recursive: true })
-  fs.writeFileSync(JSON_OUT, JSON.stringify({ generatedAt: new Date().toISOString(), records, failures, consoleErrors }, null, 2))
+  const cardRecords = records.flatMap((record) => record.listCards || [])
+  const denseCardRecords = cardRecords.filter((card) => card.rowCount >= 20)
+  const listCardSummary = {
+    measuredTables: cardRecords.length,
+    rows: cardRecords.reduce((sum, card) => sum + card.rowCount, 0),
+    measuredDenseTables: denseCardRecords.length,
+    maxRowHeight: cardRecords.length ? Math.max(...cardRecords.map((card) => card.maxRowHeight)) : null,
+    maxFirst20Height: denseCardRecords.length ? Math.max(...denseCardRecords.map((card) => card.first20Height || 0)) : null,
+  }
+  fs.writeFileSync(JSON_OUT, JSON.stringify({ generatedAt: new Date().toISOString(), records, failures, consoleErrors, listCardSummary }, null, 2))
 }
 
 const ENV_NOISE = /favicon|ResizeObserver loop|Failed to load resource|net::ERR_|ERR_INCOMPLETE_CHUNKED_ENCODING/i
@@ -605,6 +682,11 @@ for (const f of failures.slice(0, 20)) {
   if ((f.topnavMissingLabels || []).length) console.log(`      1280 宽顶栏文字丢失：${f.topnavMissingLabels.join('、')}`)
   for (const btn of f.verticalButtons || []) console.log(`      按钮逐字竖排：${btn.selector} (${btn.text}) ${btn.width}×${btn.height}px`)
   for (const issue of f.mobilePickerIssues || []) console.log(`      窄屏选择器断言失败：${issue}`)
+  for (const issue of f.listCardViolations || []) console.log(`      列表卡片密度断言失败：${issue}`)
+}
+const cardRecords = records.flatMap((record) => record.listCards || [])
+if (cardRecords.length) {
+  console.log(`列表卡片密度：${cardRecords.length} 张卡片表 / ${cardRecords.reduce((sum, card) => sum + card.rowCount, 0)} 行；最高行 ${Math.max(...cardRecords.map((card) => card.maxRowHeight))}px（上限 120px）；前 20 行最高 ${Math.max(...cardRecords.filter((card) => card.first20Height !== null).map((card) => card.first20Height))}px（上限 2600px）`)
 }
 if (resourceNoise) console.log(`\n环境噪声（资源加载失败，不计入失败）：${resourceNoise} 条`)
 if (badConsole.length) {
@@ -614,4 +696,4 @@ if (badConsole.length) {
 
 await browser.close()
 if (failures.length || badConsole.length) process.exit(1)
-console.log('✓ 窄屏巡检通过：未发现横向溢出、未包裹表格、导航文字丢失、按钮竖排或窄屏选择器截断')
+console.log('✓ 窄屏巡检通过：未发现横向溢出、未包裹表格、导航文字丢失、按钮竖排、窄屏选择器截断或卡片密度超限')
