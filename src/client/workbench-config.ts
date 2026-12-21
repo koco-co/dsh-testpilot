@@ -12,6 +12,8 @@ export const STATUS_LABEL: Record<string, string> = {
   queued: '排队中',
   running: '执行中',
   canceled: '已取消',
+  interrupted: '已中断',
+  partial: '部分完成',
   open: '待澄清',
   resolved: '已澄清',
 }
@@ -23,6 +25,8 @@ export const RUN_STATUS_CLASS: Record<string, string> = {
   failed: 'tp-badge-failed',
   error: 'tp-badge-failed',
   canceled: 'tp-badge-canceled',
+  interrupted: 'tp-badge-canceled',
+  partial: 'tp-badge-running',
   open: 'tp-badge-queued',
   resolved: 'tp-badge-confirmed',
 }

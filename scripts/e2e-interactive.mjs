@@ -1406,8 +1406,64 @@ try {
     allowExpected422 = false
   }
 
+  // ── 用例 21：#198 APP 串行套件展示最近真实运行状态，批量回归入口不再指向已下线子页 ────
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await clickTopModule('APP 自动化')
+  await clickSubmenu('快速开始')
+  const regressionCard = page.locator('.tp-qs-step-item').filter({ hasText: '批量回归与报告覆盖' }).first()
+  await regressionCard.waitFor({ state: 'visible', timeout: 10000 })
+  const statusCta = regressionCard.getByRole('button', { name: '查看套件', exact: true })
+  assert((await statusCta.count()) === 1, '#198 批量回归卡片应提供可达的「查看套件」入口')
+  await statusCta.click()
+  await page.locator('.tp-major-heading').filter({ hasText: '串行套件' }).waitFor({ state: 'visible', timeout: 10000 })
+
+  const appSuites = await api('/tp/api/suites?kind=app')
+  const statusSuite = appSuites.items.find((item) => item.id === 'SUITE-012')
+  assert(statusSuite, '#198 需要真实 APP 串行套件 SUITE-012 作为回归样张')
+  const appRuns = await api('/tp/api/runs?kind=app&limit=100')
+  const appBatches = await api('/tp/api/batch-runs')
+  const latestBatch = appBatches.items
+    .filter((batch) => batch.kind === 'suite' && batch.scope === 'app' && batch.suiteId === statusSuite.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const latestRun = appRuns.items
+    .filter((run) => run.request?.url === 'app://APP-008')
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  const expectedLatest = latestBatch ?? latestRun
+  const expectedStatus = expectedLatest?.status
+  const statusLabels = {
+    queued: '排队中',
+    running: '执行中',
+    passed: '通过',
+    failed: '失败',
+    error: '失败',
+    canceled: '已取消',
+    interrupted: '已中断',
+    partial: '部分完成',
+  }
+  assert(expectedLatest && expectedStatus === 'passed', `#198 样张套件应有真实通过记录：${JSON.stringify(expectedLatest)}`)
+
+  const suiteRow = page.locator('.tp-content table tbody tr').filter({ hasText: 'SUITE-012' }).first()
+  await suiteRow.waitFor({ state: 'visible', timeout: 10000 })
+  const suiteHeaders = await page.locator('.tp-content table thead th').allInnerTexts()
+  const statusColumn = suiteHeaders.indexOf('状态')
+  assert(statusColumn >= 0, `#198 串行套件列表缺少「状态」列：${JSON.stringify(suiteHeaders)}`)
+  const suiteStatusCell = suiteRow.locator('td').nth(statusColumn)
+  assert((await suiteStatusCell.innerText()).trim() === statusLabels[expectedStatus], `#198 套件状态应来自真实运行结果并显示中文：${await suiteStatusCell.innerText()}`)
+  assert((await suiteStatusCell.getAttribute('title'))?.includes(expectedLatest.id), '#198 套件状态需在 title 中可追溯到真实批次或 RUN 编号')
+  const pageText = await page.locator('.tp-content').innerText()
+  assert(!pageText.includes('只保存编排') && !pageText.includes('接入 Appium 后开放'), '#198 串行套件页不应再展示已过期的执行能力占位文案')
+
+  await suiteRow.getByRole('button', { name: '查看', exact: true }).click()
+  const suiteDetailDrawer = page.locator('.tp-drawer[role="dialog"]')
+  await suiteDetailDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await suiteDetailDrawer.innerText()).includes(`最近运行：${statusLabels[expectedStatus]}`), '#198 套件详情应同步展示最近真实状态')
+  assert((await suiteDetailDrawer.getByRole('button', { name: '查看回归批次', exact: true }).count()) === 0, '#198 不应保留指向已下线回归子页的死链接')
+  await suiteDetailDrawer.getByRole('button', { name: '关闭', exact: true }).last().click()
+  await suiteDetailDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 21: APP 串行套件从真实批次/历史 RUN 显示最近状态，且批量回归入口可达')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (20/20, 0 console errors)')
+  console.log('ALL E2E PASSED (21/21, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})

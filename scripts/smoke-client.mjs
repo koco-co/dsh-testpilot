@@ -1088,6 +1088,40 @@ assert(
   'API cases library is missing #42 scenario/interface context filtering and clear affordance',
 )
 
+// #198：APP 串行套件必须回传真实运行结果；旧工作区只有 app://脚本 运行记录时也要能回退。
+const suiteStatusBundle = await build({
+  entryPoints: [new URL('../src/client/modules/app/suite-run-status.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { latestAppSuiteRuns } = await import(`data:text/javascript;base64,${Buffer.from(suiteStatusBundle.outputFiles[0].text).toString('base64')}`)
+const statusSuites = [
+  { id: 'SUITE-012', appScriptIds: ['APP-008'] },
+  { id: 'SUITE-NEVER', appScriptIds: ['APP-999'] },
+]
+const statusRuns = [
+  { id: 'RUN-OLD', status: 'failed', startedAt: '2026-12-20T01:00:00.000Z', request: { url: 'app://APP-008' } },
+  { id: 'RUN-LATEST', status: 'passed', startedAt: '2026-12-21T01:00:00.000Z', request: { url: 'app://APP-008' } },
+  { id: 'RUN-OTHER-SCRIPT', status: 'failed', startedAt: '2026-12-21T02:00:00.000Z', request: { url: 'app://APP-0080' } },
+  { id: 'RUN-OTHER-KIND', status: 'failed', startedAt: '2026-12-21T03:00:00.000Z', request: { url: 'https://example.com/APP-008' } },
+]
+const legacyStatus = latestAppSuiteRuns(statusSuites, statusRuns, [])
+assert(legacyStatus.get('SUITE-012')?.id === 'RUN-LATEST' && legacyStatus.get('SUITE-012')?.status === 'passed', '#198 历史套件运行应按成员脚本精确回退取最新 RUN')
+assert(legacyStatus.get('SUITE-012')?.source === 'run', '#198 回退结果应标记为 run 来源')
+assert(!legacyStatus.has('SUITE-NEVER'), '#198 没有真实运行记录的套件不应伪造状态')
+const parentBatch = { id: 'BRUN-LATEST', kind: 'suite', scope: 'app', suiteId: 'SUITE-012', status: 'failed', createdAt: '2026-12-21T04:00:00.000Z' }
+const batchStatus = latestAppSuiteRuns(statusSuites, statusRuns, [parentBatch, { ...parentBatch, id: 'BRUN-WEB', kind: 'regression' }])
+assert(batchStatus.get('SUITE-012')?.id === 'BRUN-LATEST' && batchStatus.get('SUITE-012')?.status === 'failed', '#198 有 APP 父批次时应优先采用批次真实状态')
+assert(batchStatus.get('SUITE-012')?.source === 'batch', '#198 父批次结果应标记为 batch 来源')
+const wrongScope = latestAppSuiteRuns(statusSuites, statusRuns, [{ ...parentBatch, id: 'BRUN-WEB', scope: 'web' }])
+assert(wrongScope.get('SUITE-012')?.id === 'RUN-LATEST', '#198 非 APP 批次不能污染 APP 套件状态')
+assert(
+  clientBundleText.includes('latestAppSuiteRuns(') && clientBundleText.includes('尚无 APP 运行记录') && clientBundleText.includes('未执行'),
+  '#198 APP 串行套件页应接入真实运行状态并保留未执行文案',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

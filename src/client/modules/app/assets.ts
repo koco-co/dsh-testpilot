@@ -19,6 +19,7 @@ import {
   type SuiteItem,
 } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { latestAppSuiteRuns, type AppSuiteBatchLike, type AppSuiteRunLike } from './suite-run-status.js'
 
 export function createAppAssetsSection(kit: ClientKit) {
   const {
@@ -26,6 +27,8 @@ export function createAppAssetsSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
+    useAutoRefresh,
+    isRunActive,
     usePageMemory,
     requestPageAction,
     navigateWorkbench,
@@ -36,11 +39,11 @@ export function createAppAssetsSection(kit: ClientKit) {
     getCachedToken,
     activeWorkspaceId,
     Button,
+    Badge,
     RowActions,
     TableFrame,
     Select,
     Modal,
-    NavButton,
     PageHead,
     ErrorBanner,
     Drawer,
@@ -51,6 +54,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     FilterBar,
     Pager,
     usePaged,
+    runStatusLabel,
   } = kit
 
   const { AndroidDeviceLivePreview } = createAndroidPhoneComponents(kit)
@@ -1023,11 +1027,13 @@ export function createAppAssetsSection(kit: ClientKit) {
     )
   }
 
-  /** APP 串行套件（v1.14）：编排多个 APP 脚本资产；执行依赖 Appium（v2 禁用并说明）。 */
+  /** APP 串行套件（v1.14）：编排多个 APP 脚本资产，并展示最近一次真实运行状态。 */
   function AppSuitesPage(): JSX.Element {
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
     const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
     const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
+    const runs = useLoad<{ items: AppSuiteRunLike[] }>(() => call('/tp/api/runs?kind=app&limit=100'), [])
+    const batchRuns = useLoad<{ items: AppSuiteBatchLike[] }>(() => call('/tp/api/batch-runs'), [])
     const [formOpen, setFormOpen] = useState(false)
     const [editing, setEditing] = useState<string | null>(null)
     const [viewing, setViewing] = useState<SuiteItem | null>(null)
@@ -1046,11 +1052,17 @@ export function createAppAssetsSection(kit: ClientKit) {
     const items = suites.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
     const scriptById = new Map(scriptItems.map((s) => [s.id, s.name]))
+    const latestBySuite = latestAppSuiteRuns(items, runs.data?.items ?? [], batchRuns.data?.items ?? [])
     const kw = query.trim().toLowerCase()
     const filteredItems = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description ?? ''}`.toLowerCase().includes(kw))
     const pagedItems = usePaged(filteredItems)
     const referenced = new Set<string>()
     for (const suite of items) for (const scriptId of suite.appScriptIds) referenced.add(scriptId)
+    useAutoRefresh(
+      (runs.data?.items ?? []).some((run) => isRunActive(run.status)) || (batchRuns.data?.items ?? []).some((batch) => isRunActive(batch.status)),
+      () => { runs.reload(); batchRuns.reload() },
+      3000,
+    )
 
     const reset = (): void => {
       setEditing(null)
@@ -1088,6 +1100,8 @@ export function createAppAssetsSection(kit: ClientKit) {
         })) as NonNullable<typeof suiteResults>
         setRunningSuite(null)
         setSuiteResults(res)
+        runs.reload()
+        batchRuns.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -1110,6 +1124,8 @@ export function createAppAssetsSection(kit: ClientKit) {
           ...suiteResults,
           results: suiteResults.results.map((r) => (r.scriptId === scriptId ? { scriptId, runId: res.run.id, status: res.run.status, error: res.run.error } : r)),
         })
+        runs.reload()
+        batchRuns.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -1171,14 +1187,14 @@ export function createAppAssetsSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: suites.error ?? error }),
+      h(ErrorBanner, { error: suites.error ?? runs.error ?? batchRuns.error ?? error }),
       h(PageHead, {
         title: '串行套件',
         subtitle: '按顺序编排多个 APP 脚本并支持通过 Appium 顺序执行。',
         actions: h(
           'div',
           { className: 'tp-table-actions' },
-          h(Button, { onClick: () => suites.reload() }, '刷新'),
+          h(Button, { onClick: () => { suites.reload(); runs.reload(); batchRuns.reload() } }, '刷新'),
           h(Button, { variant: 'primary', onClick: openCreate }, '新建套件'),
         ),
       }),
@@ -1218,12 +1234,13 @@ export function createAppAssetsSection(kit: ClientKit) {
               : h(
                   'table',
                   { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '脚本'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '脚本'), h('th', null, '状态'), h('th', null, '更新时间'), h('th', null, '操作'))),
                   h(
                     'tbody',
                     null,
-                    pagedItems.items.map((item) =>
-                      h(
+                    pagedItems.items.map((item) => {
+                      const latest = latestBySuite.get(item.id)
+                      return h(
                         'tr',
                         { key: item.id },
                         h('td', { className: 'tp-mono' }, item.id),
@@ -1243,6 +1260,11 @@ export function createAppAssetsSection(kit: ClientKit) {
                                 item.appScriptIds.length > 3 ? h('span', { className: 'tp-hint' }, `等 ${item.appScriptIds.length} 个`) : null,
                               ),
                         ),
+                        h(
+                          'td',
+                          { title: latest ? `${latest.id} · ${nowText(latest.at)}` : '尚无 APP 运行记录' },
+                          latest ? h(Badge, { status: latest.status }) : h('span', { className: 'tp-hint' }, '未执行'),
+                        ),
                         h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
                         h(
                           'td',
@@ -1258,8 +1280,8 @@ export function createAppAssetsSection(kit: ClientKit) {
                             ],
                           }),
                         ),
-                      ),
-                    ),
+                      )
+                    }),
                   ),
                 ),
         h(Pager, { page: pagedItems.page, total: filteredItems.length, onPage: pagedItems.setPage }),
@@ -1269,7 +1291,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             Modal,
             {
               title: editing ? `编辑 ${editing}` : '新建 APP 串行套件',
-              description: '选择要串行执行的脚本，当前用于编排与管理套件；自动执行将在接入 Appium 后开放。',
+              description: '选择要串行执行的脚本；保存后可执行整套并查看最近一次运行状态。',
               onClose: () => setFormOpen(false),
               footer: h(
                 'div',
@@ -1315,19 +1337,14 @@ export function createAppAssetsSection(kit: ClientKit) {
             Drawer,
             {
               title: `${viewing.id} · ${viewing.name}`,
-              subtitle: `${viewing.appScriptIds.length} 个脚本 · 自动执行需接入 Appium`,
+              subtitle: `${viewing.appScriptIds.length} 个脚本 · ${latestBySuite.get(viewing.id) ? `最近运行：${runStatusLabel(latestBySuite.get(viewing.id)!.status)}` : '尚无运行记录'}`,
               backdropDismiss: true,
               onClose: () => setViewing(null),
               footer: h(
                 'div',
-                { className: 'tp-drawer-foot-split' },
-                h(NavButton, { moduleId: 'app', pageId: 'regressions' }, '查看回归批次'),
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
-                  h(Button, { onClick: () => setViewing(null) }, '关闭'),
-                  h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑'),
-                ),
+                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                h(Button, { onClick: () => setViewing(null) }, '关闭'),
+                h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑'),
               ),
             },
             h(DrawerSection, { title: '脚本顺序' },
@@ -1338,7 +1355,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     return h('div', { key: scriptId, className: 'tp-kv' }, h('span', null, `${index + 1}. ${scriptId}`), h('span', { className: 'tp-hint' }, script ? script.name : '脚本已删除'))
                   })),
             ),
-            h('p', { className: 'tp-hint' }, '真机串行执行需要 Appium 与在线设备，当前版本只保存编排；执行入口在执行能力接入后开放。'),
+            h('p', { className: 'tp-hint' }, '执行套件需先启动 Appium 并准备在线设备；可从列表的「执行（实验性）」发起，结果会回写最近状态与逐脚本明细。'),
           )
         : null,
       runningSuite
