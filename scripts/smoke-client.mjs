@@ -1045,6 +1045,44 @@ assert(formatDate('2026-12-04', { withTime: true, withSeconds: true }) === '2026
 assert(formatDate('not-a-date', { withTime: true }) === 'not-a-date', '#61 invalid date values must be returned unchanged')
 assert(clientBundleText.includes('withSeconds: true'), '#61 audit and AI-write log timestamps should request seconds')
 
+// #86：表格列显示偏好按 tableId/表头签名隔离，旧键随 reset 清理，且不误删无关键。
+const columnPrefBundle = await build({
+  entryPoints: [new URL('../src/client/table.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { COLUMN_PREF_PREFIX, columnPreferenceKey, readColumnPref, writeColumnPref, resetColumnPrefs } =
+  await import(`data:text/javascript;base64,${Buffer.from(columnPrefBundle.outputFiles[0].text).toString('base64')}`)
+const columnPrefStore = new Map([
+  ['dsh-testpilot:table-cols-all:v1:legacy-header', '1'],
+  ['unrelated-setting', 'keep-me'],
+])
+globalThis.window.localStorage = {
+  get length() { return columnPrefStore.size },
+  key(index) { return [...columnPrefStore.keys()][index] ?? null },
+  getItem(key) { return columnPrefStore.has(key) ? columnPrefStore.get(key) : null },
+  setItem(key, value) { columnPrefStore.set(key, String(value)) },
+  removeItem(key) { columnPrefStore.delete(key) },
+}
+const sameHeaders = ['编号', '名称', '状态']
+const tablePrefA = columnPreferenceKey('cases:main', sameHeaders)
+const tablePrefB = columnPreferenceKey('cases:secondary', sameHeaders)
+assert(tablePrefA === 'id:cases:main' && tablePrefB === 'id:cases:secondary', '#86 tableId should isolate same-header tables')
+assert(tablePrefA !== tablePrefB, '#86 same-page tables must not share a preference key')
+const signaturePrefA = columnPreferenceKey(undefined, sameHeaders)
+const signaturePrefB = columnPreferenceKey(undefined, [...sameHeaders, '备注'])
+assert(signaturePrefA.startsWith('sig:') && signaturePrefA !== signaturePrefB, '#86 changed headers should expire old signature preference')
+assert(COLUMN_PREF_PREFIX === 'dsh-testpilot:table-cols-all:v2:', '#86 preference prefix must carry its version')
+writeColumnPref(tablePrefA, true)
+writeColumnPref(tablePrefB, false)
+assert(readColumnPref(tablePrefA) === true && readColumnPref(tablePrefB) === false, '#86 preference round-trip should preserve per-table state')
+assert(readColumnPref('missing') === null, '#86 absent preference should use defaults')
+assert(resetColumnPrefs() === 3, '#86 reset should clear both v2 entries and the legacy preference')
+assert(readColumnPref(tablePrefA) === null && readColumnPref(tablePrefB) === null, '#86 reset should restore default visibility for every table')
+assert(columnPrefStore.get('unrelated-setting') === 'keep-me', '#86 reset must not remove unrelated localStorage keys')
+
 // #112：字段级覆盖文案的单源纯函数（无团队规范、空覆盖、部分覆盖、全量覆盖及重复键去重）。
 const coverageBundle = await build({
   entryPoints: [new URL('../src/shared/case-spec-fields.ts', import.meta.url).pathname],

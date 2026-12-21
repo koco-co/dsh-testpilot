@@ -71,7 +71,7 @@ function columnsSignature(headers: string[]): string {
   return Math.abs(hash).toString(36)
 }
 
-function readColumnPref(key: string): boolean | null {
+export function readColumnPref(key: string): boolean | null {
   if (!key) return null
   try {
     const raw = window.localStorage.getItem(COLUMN_PREF_PREFIX + key)
@@ -96,7 +96,7 @@ export function resetColumnPrefs(): number {
   }
 }
 
-function writeColumnPref(key: string, value: boolean): void {
+export function writeColumnPref(key: string, value: boolean): void {
   if (!key) return
   try {
     window.localStorage.setItem(COLUMN_PREF_PREFIX + key, value ? '1' : '0')
@@ -107,6 +107,11 @@ function writeColumnPref(key: string, value: boolean): void {
 
 export const normalizeColumnName = (text: string): string =>
   text.replace(/\s+/g, '').replace(/[＊*]$/, '')
+
+/** 表格列显示偏好的隔离键：tableId 优先；未提供 tableId 时退回表头签名。 */
+export function columnPreferenceKey(tableId: string | undefined, headers: string[]): string {
+  return tableId ? `id:${tableId}` : `sig:${columnsSignature(headers.map(normalizeColumnName))}`
+}
 
 function columnsKeyOf(columns: TableColumn[] | undefined): string {
   if (!columns) return ''
@@ -308,9 +313,7 @@ export function createTableFrame(
           if (head && head.getAttribute('data-tp-optional') !== '1') head.setAttribute('data-tp-optional', 'auto')
           for (const row of bodyRows) (row.children[index] as HTMLElement | undefined)?.setAttribute('data-tp-optional', 'auto')
         }
-        prefKeyRef.current = props.tableId
-          ? `id:${props.tableId}`
-          : `sig:${columnsSignature(heads.map((th) => normalizeColumnName(th.textContent || '')))}`
+        prefKeyRef.current = columnPreferenceKey(props.tableId, heads.map((th) => th.textContent || ''))
         if (!prefTouchedRef.current) {
           const stored = readColumnPref(prefKeyRef.current)
           if (stored !== null) setShowAll(stored)
