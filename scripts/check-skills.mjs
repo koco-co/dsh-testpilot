@@ -183,6 +183,61 @@ if (entries.length === 0) {
   process.exit(1)
 }
 
+// 4.5 校验 8 技能跨技能触发边界自检矩阵：每个技能一行一列，非对角格必须给出明确归属/移交条件
+const boundaryMatrixFile = 'docs/reference/skill-trigger-boundaries.md'
+const boundaryMatrixPath = path.join(root, boundaryMatrixFile)
+if (!fs.existsSync(boundaryMatrixPath)) {
+  fail(boundaryMatrixFile, '缺少 8 技能跨技能触发边界自检矩阵')
+} else {
+  const matrixText = fs.readFileSync(boundaryMatrixPath, 'utf8')
+  const tableRows = matrixText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('|') && line.endsWith('|'))
+    .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()))
+  const cleanCell = (cell) => cell.replace(/`/g, '').trim()
+  const headerIndex = tableRows.findIndex((row) => cleanCell(row[0]) === '当前命中 \\ 相邻技能')
+  if (headerIndex < 0) {
+    fail(boundaryMatrixFile, '找不到「当前命中 \\ 相邻技能」矩阵表头')
+  } else {
+    const header = tableRows[headerIndex].slice(1).map(cleanCell)
+    if (header.length !== entries.length || header.some((name, i) => name !== entries[i])) {
+      fail(boundaryMatrixFile, `矩阵表头应恰好按序包含 ${entries.length} 个技能，当前为：${header.join(', ')}`)
+    }
+    const matrixRows = tableRows
+      .slice(headerIndex + 1)
+      .filter((row) => !row.slice(1).every((cell) => /^:?-+:?$/.test(cell)))
+      .filter((row) => row.some(Boolean))
+    const seenRows = new Set()
+    for (const row of matrixRows) {
+      const rowName = cleanCell(row[0])
+      if (!entries.includes(rowName)) {
+        fail(boundaryMatrixFile, `矩阵出现未知技能行：${rowName}`)
+        continue
+      }
+      if (seenRows.has(rowName)) fail(boundaryMatrixFile, `矩阵技能行重复：${rowName}`)
+      seenRows.add(rowName)
+      if (row.length !== entries.length + 1) {
+        fail(boundaryMatrixFile, `技能 ${rowName} 行应有 ${entries.length} 个相邻边界格，当前 ${row.length - 1}`)
+        continue
+      }
+      const selfIndex = entries.indexOf(rowName)
+      row.slice(1).forEach((rawCell, i) => {
+        const cell = cleanCell(rawCell)
+        if (i === selfIndex) {
+          if (!cell.startsWith('—')) fail(boundaryMatrixFile, `技能 ${rowName} 对角格应标记「— 本技能」`)
+        } else {
+          if (cell.length < 4 || cell === '—') fail(boundaryMatrixFile, `技能 ${rowName} → ${entries[i]} 边界为空，需写明归属或移交条件`)
+        }
+      })
+    }
+    for (const name of entries) {
+      if (!seenRows.has(name)) fail(boundaryMatrixFile, `矩阵缺少技能行：${name}`)
+    }
+    if (!matrixText.includes('## 触发前自检')) fail(boundaryMatrixFile, '矩阵缺少「## 触发前自检」使用说明')
+  }
+}
+
 for (const dir of entries) {
   const skillRoot = path.join(skillsDir, dir)
   const file = path.join(skillRoot, 'SKILL.md')
@@ -319,5 +374,5 @@ if (errors > 0) {
   process.exit(1)
 }
 console.log(
-  `✓ check-skills 通过：${entries.length} 个技能 + ${checkedRefs} 份 references + 提示词/靶场技能校验全部合格（CLI-first，对照 ${validSubcommands.size} 组 CLI 命令、${validCliResources.size} 个资源别名与 ${validEntryPoints.size} 个完整页面入口）。`,
+  `✓ check-skills 通过：${entries.length} 个技能 + ${checkedRefs} 份 references + ${entries.length}×${entries.length} 跨技能触发边界自检矩阵 + 提示词/靶场技能校验全部合格（CLI-first，对照 ${validSubcommands.size} 组 CLI 命令、${validCliResources.size} 个资源别名与 ${validEntryPoints.size} 个完整页面入口）。`,
 )
