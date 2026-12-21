@@ -4783,7 +4783,95 @@ expect(
     replayBatch.body.items?.[0]?.id === firstBatch.body.items?.[0]?.id,
   `幂等重放异常：${JSON.stringify({ first: firstBatch.body, replay: replayBatch.body })}`,
 )
-console.log('- #172: 批量原子0残留=ok dryRun=ok 幂等重放=ok 结构化错误码=ok')
+expect(
+  (await api('/tp/api/testpoints')).body.total === tpBeforeBatch + 2,
+  '幂等重放不得重复写入测试点',
+)
+
+const dryInvalidBatch = await api('/tp/api/testpoints/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: [{ title: 'DryRun合法测试点' }, { title: '' }], dryRun: true }),
+})
+expect(
+  dryInvalidBatch.status === 200 &&
+    dryInvalidBatch.body.ok === false &&
+    dryInvalidBatch.body.dryRun === true &&
+    dryInvalidBatch.body.results?.[0]?.ok === true &&
+    dryInvalidBatch.body.results?.[1]?.ok === false &&
+    dryInvalidBatch.body.results?.[1]?.errors?.length === 1,
+  `dryRun 应逐条返回校验结果：${JSON.stringify(dryInvalidBatch.body)}`,
+)
+expect((await api('/tp/api/testpoints')).body.total === tpBeforeBatch + 2, 'dryRun 有非法项时也不得写入')
+
+const batchListCount = async (path) => {
+  const listed = await api(path)
+  if (Array.isArray(listed.body.items)) return listed.body.items.length
+  if (typeof listed.body.total === 'number') return listed.body.total
+  return listed.body.counts?.total
+}
+for (const [endpoint, listPath] of [
+  ['testpoints', '/tp/api/testpoints'],
+  ['cases', '/tp/api/cases'],
+  ['business-rules', '/tp/api/business-rules'],
+  ['clarifications', '/tp/api/clarifications'],
+]) {
+  const beforeEmpty = await batchListCount(listPath)
+  const emptyRes = await api(`/tp/api/${endpoint}/batch`, {
+    method: 'POST',
+    body: JSON.stringify({ items: [] }),
+  })
+  expect(
+    emptyRes.status === 422 &&
+      emptyRes.body.code === 'VALIDATION_FAILED' &&
+      emptyRes.body.recoverable === true &&
+      typeof emptyRes.body.hint === 'string' &&
+      emptyRes.body.hint.length > 0,
+    `#172 空数组应返回结构化 VALIDATION_FAILED：${endpoint} ${JSON.stringify(emptyRes.body)}`,
+  )
+  expect((await batchListCount(listPath)) === beforeEmpty, `#172 空数组不得写入：${endpoint}`)
+}
+
+const tpCountBeforeTooMany = await batchListCount('/tp/api/testpoints')
+const tooManyTestPoints = await api('/tp/api/testpoints/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: Array.from({ length: 51 }, (_, i) => ({ title: `超限测试点-${i + 1}` })) }),
+})
+expect(
+  tooManyTestPoints.status === 422 &&
+    tooManyTestPoints.body.code === 'BATCH_LIMIT_EXCEEDED' &&
+    tooManyTestPoints.body.recoverable === true &&
+    tooManyTestPoints.body.hint.includes('50'),
+  `#172 超过上限应结构化拒绝：${JSON.stringify(tooManyTestPoints.body)}`,
+)
+expect((await batchListCount('/tp/api/testpoints')) === tpCountBeforeTooMany, '#172 超上限批量不得写入测试点')
+const tooManyClarifications = await api('/tp/api/clarifications/batch', {
+  method: 'POST',
+  body: JSON.stringify({ items: Array.from({ length: 21 }, (_, i) => ({ title: `超限待澄清-${i + 1}` })) }),
+})
+expect(
+  tooManyClarifications.status === 422 &&
+    tooManyClarifications.body.code === 'BATCH_LIMIT_EXCEEDED' &&
+    tooManyClarifications.body.hint.includes('20'),
+  `#172 待澄清上限 20 应结构化拒绝：${JSON.stringify(tooManyClarifications.body)}`,
+)
+
+const clarBeforeBadRef = await batchListCount('/tp/api/clarifications')
+const badRefRes = await api('/tp/api/clarifications/batch', {
+  method: 'POST',
+  body: JSON.stringify({
+    items: [{ title: '引用合法的前条' }, { title: '引用不存在的模块', moduleId: 'MOD-999' }],
+  }),
+})
+expect(
+  badRefRes.status === 422 &&
+    badRefRes.body.code === 'VALIDATION_FAILED' &&
+    badRefRes.body.failed?.[0]?.index === 1 &&
+    badRefRes.body.failed?.[0]?.code === 'REFERENCE_NOT_FOUND' &&
+    badRefRes.body.failed?.[0]?.message.includes('MOD-999'),
+  `#172 非法引用应返回 REFERENCE_NOT_FOUND 并整批拒绝：${JSON.stringify(badRefRes.body)}`,
+)
+expect((await batchListCount('/tp/api/clarifications')) === clarBeforeBadRef, '#172 非法引用不得写入任何待澄清')
+console.log('- #172: 批量原子0残留=ok 幂等重放(含不重复写)=ok dryRun逐条=ok 空数组4接口=ok 超上限=ok 非法引用=ok 结构化错误码=ok')
 
 // #169：AI 生成统一审阅闭环（支持 10 类资产、采纳/废弃/撤销）
 const aiGenCaseRes = await fetch(`${base}/tp/api/cases`, {
