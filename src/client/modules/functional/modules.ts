@@ -16,6 +16,7 @@ import {
   type TpItem,
 } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { caseSpecCoverageLabel } from '../../../shared/case-spec-fields.js'
 
 export function createModulesSection(kit: ClientKit) {
   const {
@@ -2449,6 +2450,8 @@ export function createModulesSection(kit: ClientKit) {
                 h('dd', null, h(EntityRef, { id: detail.testPointId, name: detail.testPointId ? tpMap.get(detail.testPointId)?.title : null, fallback: '未关联' })),
                 h('dt', null, '规范来源'),
                 h('dd', null, detail.caseSpecId ? `${detail.caseSpecId}（v${Number(detail.caseSpecVersion) || 0}）` : '内置规范'),
+                h('dt', null, '团队覆盖'),
+                h('dd', null, caseSpecCoverageLabel(detail)),
                 detail.tags && detail.tags.length > 0
                   ? h(
                       React.Fragment,

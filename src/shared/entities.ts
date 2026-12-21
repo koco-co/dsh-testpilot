@@ -8,6 +8,9 @@
  */
 
 import { z } from 'zod'
+import { CASE_SPEC_FIELD_KEYS } from './case-spec-fields.js'
+
+export { CASE_SPEC_FIELD_KEYS, CASE_SPEC_FIELD_LABELS } from './case-spec-fields.js'
 
 // 全局启用 Zod v4 中文校验文案，避免缺参/类型错误/枚举不匹配等场景向用户裸露英文原始错误。
 z.config(z.locales.zhCN())
@@ -190,9 +193,6 @@ export const testPointSchema = z.object({
 })
 
 export const CASE_REVIEW = z.enum(['pending', 'passed', 'rejected'])
-
-/** 规范覆盖的 10 个核心字段（标题、前置条件、操作步骤、预期结果、优先级、标签、模块归属、数据构造、清理步骤、禁止模式）。 */
-export const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
 
 export const testCaseSchema = z.object({
   id: z.string().regex(/^CASE-\d{3,}$/),
@@ -1688,22 +1688,6 @@ export const runsConfigPatch = z.object({
 /* ---------------- 团队用例规范资产（#100）：草稿经人工确认后保存为新版本，旧版本保留 ---------------- */
 
 export const CASE_SPEC_STATUS = z.enum(['draft', 'confirmed'])
-
-// 规范字段键 CASE_SPEC_FIELD_KEYS 定义在文件前部（testCaseSchema 需要引用它做枚举校验），此处不再重复声明。
-
-/** 用例规范字段的中文名（宿主提示词、前端表单与 AI 提示词共用）。 */
-export const CASE_SPEC_FIELD_LABELS: Record<(typeof CASE_SPEC_FIELD_KEYS)[number], string> = {
-  title: '标题',
-  precondition: '前置条件',
-  steps: '操作步骤',
-  expected: '预期结果',
-  priority: '优先级',
-  tags: '标签',
-  module: '模块归属',
-  dataSetup: '数据构造',
-  cleanup: '清理步骤',
-  forbidden: '禁止模式',
-}
 
 const caseSpecField = z.object({
   /** 该字段是否必填。 */

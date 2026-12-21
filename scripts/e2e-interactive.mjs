@@ -152,6 +152,7 @@ const created = {
   tpBId: '',
   caseRefId: '',
   caseCreatedId: '',
+  coverageCaseId: '',
   viewId: '',
   defectIds: [],
   runIds: [],
@@ -779,6 +780,10 @@ try {
   assert(detailText.includes('返回幂等成功，不重复扣减库存或入账'), `详情应回显第 2 步预期结果，实际：${detailText}`)
   assert(detailText.includes('E2E_支付回调幂等测试点'), `详情应回显关联测试点名称，实际：${detailText}`)
   assert(detailText.includes('规范来源') && detailText.includes('内置规范'), `未绑定团队规范的历史用例详情应显示规范来源为内置规范，实际：${detailText}`)
+  assert(
+    detailText.includes('团队覆盖') && detailText.includes('全部按内置规范'),
+    `未绑定团队规范的历史用例详情应显示全部按内置规范，实际：${detailText}`,
+  )
   await caseDetailDrawer.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 11: 测试用例结构化新建 Drawer（模块联动测试点 + 双列步骤/标签/数据）保存与详情回显通过')
 
@@ -1014,8 +1019,40 @@ try {
   )
   console.log('✓ E2E 15: 空态「清除搜索与筛选」同时清空搜索与保存视图条件')
 
+  // E2E 16（#112）：功能用例详情展示团队规范字段级覆盖来源，未覆盖字段明确回退内置规范。
+  const coverageCaseTitle = 'E2E_112_团队覆盖字段'
+  const coverageCaseRes = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: coverageCaseTitle,
+      steps: ['打开订单详情页'],
+      caseSpecId: 'CSPEC-001',
+      caseSpecVersion: 1,
+      caseSpecCoveredFields: ['title', 'expected', 'cleanup'],
+    }),
+  })
+  created.coverageCaseId = coverageCaseRes.item.id
+  await clickTopModule('功能测试')
+  await clickSubmenu('测试用例')
+  const coverageSearch = page.locator('input[aria-label="搜索测试用例"]')
+  await coverageSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await coverageSearch.fill(coverageCaseTitle)
+  const coverageRow = page.locator('tr', { hasText: coverageCaseTitle }).first()
+  await coverageRow.waitFor({ state: 'visible', timeout: 10000 })
+  await coverageRow.locator('button', { hasText: '查看' }).first().click()
+  const coverageDrawer = page.locator('.tp-drawer')
+  await coverageDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const coverageText = await coverageDrawer.innerText()
+  assert(coverageText.includes('规范来源') && coverageText.includes('CSPEC-001（v1）'), `详情应显示团队规范来源，实际：${coverageText}`)
+  assert(
+    coverageText.includes('团队覆盖') && coverageText.includes('标题、预期结果、清理步骤（其余 7 项按内置规范）'),
+    `详情应准确显示团队覆盖字段与内置兜底数量，实际：${coverageText}`,
+  )
+  await coverageDrawer.locator('button[aria-label="关闭"]').first().click()
+  console.log('✓ E2E 16: 功能用例详情显示团队规范覆盖字段、内置兜底与未覆盖字段数量')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (15/15, 0 console errors)')
+  console.log('ALL E2E PASSED (16/16, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
@@ -1026,6 +1063,7 @@ try {
   for (const did of created.defectIds) await api(`/tp/api/defects/${did}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.coverageCaseId) await api(`/tp/api/cases/${created.coverageCaseId}`, { method: 'DELETE' }).catch(() => {})
   if (created.caseRefId) await api(`/tp/api/cases/${created.caseRefId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpAId) await api(`/tp/api/testpoints/${created.tpAId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpBId) await api(`/tp/api/testpoints/${created.tpBId}`, { method: 'DELETE' }).catch(() => {})

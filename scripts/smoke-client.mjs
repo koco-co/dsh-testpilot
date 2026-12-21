@@ -965,6 +965,35 @@ assert(formatPercent(0 / 0) === '—', `formatPercent(0/0) should be —, got ${
 assert(formatPercent(0) === '0.0%', `formatPercent(0) should be 0.0%, got ${formatPercent(0)}`)
 assert(formatPercent(5 / 9, 2) === '55.56%', `formatPercent(5/9, 2) should be 55.56%`)
 
+// #112：字段级覆盖文案的单源纯函数（无团队规范、空覆盖、部分覆盖、全量覆盖及重复键去重）。
+const coverageBundle = await build({
+  entryPoints: [new URL('../src/shared/case-spec-fields.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { caseSpecCoverageLabel } = await import(`data:text/javascript;base64,${Buffer.from(coverageBundle.outputFiles[0].text).toString('base64')}`)
+assert(caseSpecCoverageLabel({ caseSpecCoveredFields: ['title'] }) === '全部按内置规范', '无团队规范时应按全部内置规范显示')
+assert(caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: [] }) === '全部按内置规范', '团队规范空覆盖数组应按全部内置规范显示')
+assert(
+  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['cleanup', 'title', 'expected'] }) === '标题、预期结果、清理步骤（其余 7 项按内置规范）',
+  '部分覆盖时应按规范字段顺序显示中文名与剩余内置字段数量',
+)
+assert(
+  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['title', 'title'] }) === '标题（其余 9 项按内置规范）',
+  '覆盖字段重复键不应多算已覆盖字段数量',
+)
+assert(
+  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] }) ===
+    '标题、前置条件、操作步骤、预期结果、优先级、标签、模块归属、数据构造、清理步骤、禁止模式',
+  '全量覆盖时不应附加内置兜底提示',
+)
+assert(
+  clientBundleText.includes('团队覆盖') && clientBundleText.includes('全部按内置规范'),
+  'functional case drawer is missing #112 team coverage labels',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

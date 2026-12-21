@@ -14,6 +14,7 @@ import {
   type ExtractDraft,
 } from '../rules-editor.js'
 import { toErrorMessage } from '../../shared/utils.js'
+import { caseSpecCoverageLabel } from '../../shared/case-spec-fields.js'
 
 type RunAssertion = any
 type RunRecord = any
@@ -372,27 +373,6 @@ export function createScenarioModule(kit: ClientKit) {
         : item.interfaceId
           ? `接口 · ${apiMap.get(item.interfaceId)?.name ?? item.interfaceId}`
           : '手工用例'
-    const CASE_SPEC_FIELD_LABELS_LOCAL: Record<string, string> = {
-      title: '标题',
-      precondition: '前置条件',
-      steps: '操作步骤',
-      expected: '预期结果',
-      priority: '优先级',
-      tags: '标签',
-      module: '模块归属',
-      dataSetup: '数据构造',
-      cleanup: '清理步骤',
-      forbidden: '禁止模式',
-    }
-    // #112：展示团队规范实际覆盖的字段，未覆盖字段回退内置规范。
-    const caseSpecCoverageLabel = (item: Record<string, any>): string => {
-      if (!item.caseSpecId) return '全部按内置规范'
-      const covered: string[] = Array.isArray(item.caseSpecCoveredFields) ? item.caseSpecCoveredFields.filter((key: unknown) => typeof key === 'string') : []
-      const names = covered.map((key: string) => CASE_SPEC_FIELD_LABELS_LOCAL[key]).filter(Boolean)
-      if (names.length === 0) return '全部按内置规范'
-      const rest = Object.keys(CASE_SPEC_FIELD_LABELS_LOCAL).length - names.length
-      return rest > 0 ? `${names.join('、')}（其余 ${rest} 项按内置规范）` : names.join('、')
-    }
     const caseVerifyLabel = (item: Record<string, any>): string => {
       if (item.status === 'deprecated') return '已停用'
       if (item.review === 'passed') return '已验证'
