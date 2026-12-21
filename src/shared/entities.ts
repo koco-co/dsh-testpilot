@@ -1443,6 +1443,10 @@ export const scenarioStepInput = z.object({
   assertions: z.array(assertionSchema).max(20).optional(),
   extracts: z.array(extractRuleSchema).max(20).optional(),
   retry: retryPolicySchema.optional(),
+  /** 步骤级前后置 JS 脚本（#163）：仅 request 步骤持久化。 */
+  preScript: z.string().max(20_000).optional(),
+  postScript: z.string().max(20_000).optional(),
+  postScriptAlways: z.boolean().optional(),
 })
 
 export const scenarioCreate = z.object({

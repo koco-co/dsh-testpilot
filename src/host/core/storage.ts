@@ -625,6 +625,9 @@ export async function normalizeScenarioSteps(
       assertions: input.assertions ?? [],
       extracts: input.extracts ?? [],
       ...(input.kind === 'request' && input.retry ? { retry: input.retry } : {}),
+      ...(input.kind === 'request' && input.preScript !== undefined ? { preScript: input.preScript } : {}),
+      ...(input.kind === 'request' && input.postScript !== undefined ? { postScript: input.postScript } : {}),
+      ...(input.kind === 'request' && input.postScriptAlways ? { postScriptAlways: true } : {}),
     })
   }
   return steps

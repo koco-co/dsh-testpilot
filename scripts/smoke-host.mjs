@@ -4851,6 +4851,133 @@ const testHugeScript = await api('/tp/api/scenarios/test-script', {
 expect(testHugeScript.status === 422, '#163 超过 20KB 应返回 422')
 console.log(`- #163: hmac=ok requireBlocked=ok oversize=422`)
 
+// #163 AC5：节点流真实执行后的 Markdown / HTML / JSON 报告都应包含脚本执行日志摘要（报告只展示前 12 条）。
+const scriptReportEnv = await api('/tp/api/environments', {
+  method: 'POST',
+  body: JSON.stringify({ name: '脚本日志摘要环境', baseUrl: 'http://127.0.0.1:4173' }),
+})
+const scriptReportOk = await api('/tp/api/interfaces', {
+  method: 'POST',
+  body: JSON.stringify({ name: '脚本日志摘要成功目标', method: 'GET', path: '/health' }),
+})
+const scriptReportFail = await api('/tp/api/interfaces', {
+  method: 'POST',
+  body: JSON.stringify({ name: '脚本日志摘要失败目标', method: 'GET', path: '/script-log-summary-not-found' }),
+})
+expect(scriptReportEnv.status === 201 && scriptReportOk.status === 201 && scriptReportFail.status === 201, '#163 报告日志测试夹具创建失败')
+const scriptReportScenario = await api('/tp/api/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '脚本日志摘要报告',
+    steps: [
+      {
+        name: '签名请求',
+        kind: 'request',
+        interfaceId: scriptReportOk.body.item.id,
+        preScript: "console.log('pre-log', '准备签名'); variables.set('signed', 'yes')",
+        postScript: "console.log('post-log', '响应', response.status)",
+      },
+      {
+        name: '失败后清理',
+        kind: 'request',
+        interfaceId: scriptReportFail.body.item.id,
+        postScriptAlways: true,
+        preScript: "console.log('pre-failure', '准备清理')",
+        postScript: "console.log('cleanup-log', '开始清理'); throw new Error('cleanup boom')",
+      },
+    ],
+  }),
+})
+expect(
+  scriptReportScenario.status === 200 &&
+    scriptReportScenario.body.item.steps[0].preScript?.includes('pre-log') &&
+    scriptReportScenario.body.item.steps[1].postScriptAlways === true,
+  `#163 脚本日志报告场景创建或脚本字段落盘失败：${JSON.stringify(scriptReportScenario.body)}`,
+)
+await api(`/tp/api/scenarios/${scriptReportScenario.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+const scriptReportRun = await api(`/tp/api/scenarios/${scriptReportScenario.body.item.id}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: scriptReportEnv.body.item.id }),
+})
+const scriptReportSteps = scriptReportRun.body.run?.steps ?? []
+expect(
+  scriptReportRun.status === 200 &&
+    scriptReportRun.body.run.status === 'failed' &&
+    scriptReportSteps.length === 2 &&
+    scriptReportSteps[0].status === 'passed' &&
+    scriptReportSteps[0].scriptLogs?.length === 2 &&
+    scriptReportSteps[0].scriptLogs.includes('[pre] pre-log 准备签名') &&
+    scriptReportSteps[0].scriptLogs.includes('[post] post-log 响应 200') &&
+    scriptReportSteps[1].status === 'failed' &&
+    scriptReportSteps[1].statusCode === 404 &&
+    scriptReportSteps[1].scriptLogs?.length === 3 &&
+    scriptReportSteps[1].scriptLogs.includes('[pre] pre-failure 准备清理') &&
+    scriptReportSteps[1].scriptLogs.includes('[post] cleanup-log 开始清理') &&
+    scriptReportSteps[1].scriptLogs.includes('[post-error] Error: cleanup boom'),
+  `#163 脚本日志未按阶段落盘：${JSON.stringify({ status: scriptReportRun.status, run: scriptReportRun.body.run })}`,
+)
+const scriptReportMd = await api(`/tp/api/runs/${scriptReportRun.body.run.id}/report?format=md`)
+const scriptReportMdText = String(scriptReportMd.body.content ?? '')
+expect(
+  scriptReportMd.status === 200 &&
+    scriptReportMdText.includes('## 脚本执行日志摘要') &&
+    scriptReportMdText.includes('### N1 签名请求') &&
+    scriptReportMdText.includes('共 2 条（前置 1 / 后置 1 / 后置错误 0）') &&
+    scriptReportMdText.includes('[pre] pre-log 准备签名') &&
+    scriptReportMdText.includes('[post] post-log 响应 200') &&
+    scriptReportMdText.includes('### N2 失败后清理') &&
+    scriptReportMdText.includes('共 3 条（前置 1 / 后置 1 / 后置错误 1）') &&
+    scriptReportMdText.includes('[post-error] Error: cleanup boom') &&
+    scriptReportMdText.indexOf('## 脚本执行日志摘要') > scriptReportMdText.indexOf('## 执行步骤'),
+  '#163 Markdown 报告缺少脚本执行日志摘要',
+)
+const scriptReportHtml = await api(`/tp/api/runs/${scriptReportRun.body.run.id}/report?format=html`)
+const scriptReportHtmlText = String(scriptReportHtml.body.content ?? '')
+expect(
+  scriptReportHtml.status === 200 &&
+    scriptReportHtmlText.includes('<h2>脚本执行日志摘要</h2>') &&
+    scriptReportHtmlText.includes('<h3>N1 签名请求</h3>') &&
+    scriptReportHtmlText.includes('[pre] pre-log 准备签名') &&
+    scriptReportHtmlText.includes('[post-error] Error: cleanup boom') &&
+    scriptReportHtmlText.indexOf('<h2>脚本执行日志摘要</h2>') > scriptReportHtmlText.indexOf('<h2>执行步骤</h2>'),
+  '#163 HTML 报告缺少脚本执行日志摘要',
+)
+const scriptReportJson = await api(`/tp/api/runs/${scriptReportRun.body.run.id}/report?format=json`)
+let scriptReportParsed = null
+try {
+  scriptReportParsed = JSON.parse(String(scriptReportJson.body.content ?? ''))
+} catch {
+  scriptReportParsed = null
+}
+expect(
+  scriptReportJson.status === 200 &&
+    scriptReportParsed?.scriptLogSummary?.length === 2 &&
+    scriptReportParsed.scriptLogSummary[0].total === 2 &&
+    scriptReportParsed.scriptLogSummary[0].pre === 1 &&
+    scriptReportParsed.scriptLogSummary[0].post === 1 &&
+    scriptReportParsed.scriptLogSummary[1].postError === 1 &&
+    scriptReportParsed.scriptLogSummary[1].lines.includes('[post-error] Error: cleanup boom') &&
+    scriptReportParsed.run.steps[1].scriptLogs.length === 3,
+  '#163 JSON 报告缺少结构化脚本执行日志摘要',
+)
+const scriptReportEditedSteps = scriptReportScenario.body.item.steps.map((step, index) => {
+  if (index !== 0) return step
+  const { preScript: _pre, postScript: _post, ...withoutScripts } = step
+  return withoutScripts
+})
+const scriptReportEdited = await api(`/tp/api/scenarios/${scriptReportScenario.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ steps: scriptReportEditedSteps }),
+})
+expect(
+  scriptReportEdited.status === 200 &&
+    !Object.hasOwn(scriptReportEdited.body.item.steps[0], 'preScript') &&
+    !Object.hasOwn(scriptReportEdited.body.item.steps[0], 'postScript') &&
+    scriptReportEdited.body.item.steps[1].postScriptAlways === true,
+  `#163 更新流程未正确保存/清空脚本字段：${JSON.stringify(scriptReportEdited.body)}`,
+)
+console.log(`- #163 report: run=${scriptReportRun.body.run.id} steps=${scriptReportSteps.length} md/html/json=ok post-error=ok`)
+
 // #164：性能基线设置、对比与移除
 const p164Scn = await api('/tp/api/perf/scenarios', {
   method: 'POST',

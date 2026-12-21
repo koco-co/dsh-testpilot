@@ -147,6 +147,61 @@ function reportAssertions(run: Run): Array<{ where: string; type: string; ok: bo
   return run.assertions.map((item) => ({ where: '调试请求', ...item }))
 }
 
+const SCRIPT_LOG_PREVIEW_LIMIT = 12
+
+export interface ScriptLogSummaryItem {
+  step: number
+  name: string
+  total: number
+  pre: number
+  post: number
+  postError: number
+  other: number
+  omitted: number
+  lines: string[]
+}
+
+/** 节点流运行报告中的脚本日志摘要：按阶段计数，仅保留有限行，避免一次导出展开全部 200 行日志。 */
+export function summarizeRunScriptLogs(run: Run): ScriptLogSummaryItem[] {
+  if (run.kind !== 'scenario') return []
+  return run.steps.flatMap((step) => {
+    const logs = step.scriptLogs ?? []
+    if (logs.length === 0) return []
+    let pre = 0
+    let post = 0
+    let postError = 0
+    for (const line of logs) {
+      if (line.startsWith('[pre] ')) pre += 1
+      else if (line.startsWith('[post] ')) post += 1
+      else if (line.startsWith('[post-error] ')) postError += 1
+    }
+    return [
+      {
+        step: step.index + 1,
+        name: step.name,
+        total: logs.length,
+        pre,
+        post,
+        postError,
+        other: logs.length - pre - post - postError,
+        omitted: Math.max(0, logs.length - SCRIPT_LOG_PREVIEW_LIMIT),
+        lines: logs.slice(0, SCRIPT_LOG_PREVIEW_LIMIT),
+      },
+    ]
+  })
+}
+
+function scriptLogCountText(item: ScriptLogSummaryItem): string {
+  const phases = [`前置 ${item.pre}`, `后置 ${item.post}`, `后置错误 ${item.postError}`]
+  if (item.other > 0) phases.push(`其他 ${item.other}`)
+  return `共 ${item.total} 条（${phases.join(' / ')}${item.omitted > 0 ? `；报告展示前 ${item.lines.length} 条，省略 ${item.omitted} 条` : ''}）`
+}
+
+function markdownCodeFence(lines: string[]): string {
+  const longest = lines.reduce((max, line) => Math.max(max, ...(line.match(/`+/g) ?? ['']).map((run) => run.length)), 0)
+  return '`'.repeat(Math.max(3, longest + 1))
+}
+
 /** 把单文件 HTML 报告渲染成 PDF（系统 Chrome，无头）。 */
 export async function renderReportPdf(html: string): Promise<Buffer> {
   const { chromium } = (await import('playwright-core')) as {
@@ -201,6 +256,7 @@ export function buildRunReport(
 ): { format: string; filename: string; contentType: string; content: string } {
   const generatedAt = nowIso()
   const assertions = reportAssertions(run)
+  const scriptLogSummary = summarizeRunScriptLogs(run)
   const webScriptId = run.kind === 'web' ? run.request.url.replace(/^web:\/\//, '') : ''
   const meta = [
     ['运行状态', reportStatusLabel(run.status)],
@@ -226,6 +282,7 @@ export function buildRunReport(
         generatedAt,
         run,
         defect,
+        ...(scriptLogSummary.length > 0 ? { scriptLogSummary } : {}),
         ...(webScriptId ? { web: { scriptId: webScript?.id ?? webScriptId, scriptName: webScript?.name ?? null, environmentId: run.environmentId } } : {}),
       },
       null,
@@ -248,6 +305,15 @@ export function buildRunReport(
           `<tr><td>N${step.index + 1}</td><td>${escapeHtmlText(step.name)}</td><td>${escapeHtmlText(step.kind)}</td><td>${escapeHtmlText(reportStatusLabel(step.status))}</td><td>${step.statusCode ?? '—'}</td><td>${step.ms ?? '—'}ms</td><td>${escapeHtmlText(step.error ?? '')}</td></tr>`,
       )
       .join('')
+    const scriptLogHtml =
+      scriptLogSummary.length > 0
+        ? `<h2>脚本执行日志摘要</h2>${scriptLogSummary
+            .map(
+              (item) =>
+                `<h3>N${item.step} ${escapeHtmlText(item.name)}</h3><p class="muted">${escapeHtmlText(scriptLogCountText(item))}</p><pre>${escapeHtmlText([...item.lines, ...(item.omitted > 0 ? [`… 省略 ${item.omitted} 条`] : [])].join('\n'))}</pre>`,
+            )
+            .join('')}`
+        : ''
     const analysis = run.analysis
       ? `<h2>AI 失败归因</h2><p>归类：${escapeHtmlText(ANALYSIS_CAUSE_LABEL[run.analysis.cause ?? 'product'] ?? '产品缺陷')}</p><p>${escapeHtmlText(run.analysis.summary)}</p><h3>根因</h3><p>${escapeHtmlText(run.analysis.rootCause)}</p><h3>证据</h3><ul>${run.analysis.evidence.map((item) => `<li>${escapeHtmlText(item)}</li>`).join('')}</ul><h3>建议</h3><ul>${run.analysis.suggestions.map((item) => `<li>${escapeHtmlText(item)}</li>`).join('')}</ul><p class="muted">由 ${escapeHtmlText(run.analysis.model)} 生成，仅基于执行证据</p>`
       : ''
@@ -261,12 +327,13 @@ export function buildRunReport(
 <h2>响应</h2><table>${row('状态码', String(run.response?.status ?? '—'))}${row('耗时', `${run.response?.ms ?? 0}ms`)}${row('响应体', run.response?.bodyPreview ?? '（无响应）')}</table>`
     const content = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtmlText(run.id)} 运行报告</title>
-<style>body{font:13px/1.7 -apple-system,"PingFang SC",sans-serif;color:#1f2328;max-width:960px;margin:32px auto;padding:0 20px}h1{font-size:20px}h2{font-size:15px;margin-top:24px;border-bottom:1px solid #e5e7eb;padding-bottom:6px}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f8fafc}.muted{color:#9ca3af;font-size:12px}</style></head>
+<style>body{font:13px/1.7 -apple-system,"PingFang SC",sans-serif;color:#1f2328;max-width:960px;margin:32px auto;padding:0 20px}h1{font-size:20px}h2{font-size:15px;margin-top:24px;border-bottom:1px solid #e5e7eb;padding-bottom:6px}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f8fafc}.muted{color:#9ca3af;font-size:12px}pre{white-space:pre-wrap;word-break:break-word;background:#f8fafc;padding:8px;border-radius:4px}</style></head>
 <body><h1>运行报告 ${escapeHtmlText(run.id)}</h1>
 <table>${meta.map(([label, value]) => row(label, value)).join('')}</table>
 ${requestBlock}
 ${assertions.length > 0 ? `<h2>断言（${assertions.filter((item) => item.ok).length}/${assertions.length} 通过）</h2><table><tr><th>#</th><th>结果</th><th>位置</th><th>类型</th><th>期望</th><th>实际</th><th>说明</th></tr>${assertionRows}</table>` : ''}
 ${stepRows ? `<h2>执行步骤</h2><table><tr><th>#</th><th>步骤</th><th>类型</th><th>状态</th><th>状态码</th><th>耗时</th><th>错误</th></tr>${stepRows}</table>` : ''}
+${scriptLogHtml}
 ${analysis}${defectHtml}
 ${isWebRun ? '' : `<h2>提取变量</h2><pre>${escapeHtmlText(JSON.stringify(run.extracted ?? {}, null, 2))}</pre>`}
 ${run.artifacts.length > 0 ? `<h2>证据</h2><ul>${run.artifacts.map((item) => `<li>${escapeHtmlText(item)}</li>`).join('')}</ul>` : ''}
@@ -294,6 +361,14 @@ ${run.error ? `<h2>错误</h2><p>${escapeHtmlText(run.error)}</p>` : ''}
     run.steps.forEach((step) => {
       lines.push(`| N${step.index + 1} | ${step.name} | ${step.kind} | ${reportStatusLabel(step.status)} | ${step.statusCode ?? '—'} | ${step.ms ?? '—'}ms | ${step.error ?? ''} |`)
     })
+  }
+  if (scriptLogSummary.length > 0) {
+    lines.push('', '## 脚本执行日志摘要', '')
+    for (const item of scriptLogSummary) {
+      const preview = [...item.lines, ...(item.omitted > 0 ? [`… 省略 ${item.omitted} 条`] : [])]
+      const fence = markdownCodeFence(preview)
+      lines.push(`### N${item.step} ${item.name}`, '', `- ${scriptLogCountText(item)}`, '', `${fence}text`, ...preview, fence, '')
+    }
   }
   if (run.analysis) {
     lines.push('', '## AI 失败归因', '', `- 归类：${ANALYSIS_CAUSE_LABEL[run.analysis.cause ?? 'product'] ?? '产品缺陷'}`, `- 摘要：${run.analysis.summary}`, `- 根因：${run.analysis.rootCause}`, '- 证据：', ...run.analysis.evidence.map((item) => `  - ${item}`), '- 建议：', ...run.analysis.suggestions.map((item) => `  - ${item}`), `- 模型：${run.analysis.model}`)
