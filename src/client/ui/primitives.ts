@@ -705,6 +705,16 @@ export function createUiPrimitives(deps: {
         })
     }
     useDialogDismiss(requestClose, dialogRef)
+    // #178：测试通过 sessionStorage 注入详情抽屉渲染异常，验证模块级错误边界能够接管而不是白屏。
+    if (typeof window !== 'undefined') {
+      let crashTarget: string | null = null
+      try {
+        crashTarget = window.sessionStorage?.getItem('tp-crash') ?? null
+      } catch {
+        crashTarget = null
+      }
+      if (crashTarget === 'drawer') throw new Error('Simulated detail drawer crash')
+    }
     const canBackdropDismiss = Boolean(props.backdropDismiss && !props.dirty)
     return h(
       'div',
