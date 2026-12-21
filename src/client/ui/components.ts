@@ -134,7 +134,7 @@ export function createCommonComponents(deps: {
   }
 
   /** 全局每页条数（localStorage 记忆，所有分页共享）。 */
-  const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
+  const PAGE_SIZE_OPTIONS = [10, 20, 50]
   const PAGE_SIZE_KEY = 'testpilot.pageSize'
   const pageSizeListeners = new Set<() => void>()
   let globalPageSize = 20
@@ -200,6 +200,28 @@ export function createCommonComponents(deps: {
     const pageSize = props.pageSize ?? globalSize
     const pageCount = Math.max(1, Math.ceil(props.total / pageSize))
     const [jumpInput, setJumpInput] = React.useState('')
+    const pagerRef = React.useRef<HTMLDivElement | null>(null)
+    React.useEffect(() => {
+      const pager = pagerRef.current
+      if (!pager || props.total <= PAGE_SIZE_OPTIONS[0]!) return undefined
+      // Pager 紧跟在其表格之后渲染。按文档顺序寻找最近的可见表，把过滤后的完整行数
+      // （含表头，ARIA 规范要求）暴露给读屏，而不是只报当前页的 DOM 行数。
+      let table: HTMLTableElement | undefined
+      for (const candidate of Array.from(document.querySelectorAll<HTMLTableElement>('table.tp-table'))) {
+        if (candidate.offsetParent === null) continue
+        if (candidate.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING) table = candidate
+      }
+      if (!table) return undefined
+      const headerRows = table.tHead?.rows.length ?? 0
+      const rowCount = String(props.total + headerRows)
+      table.setAttribute('data-tp-rowcount', 'pager')
+      table.setAttribute('aria-rowcount', rowCount)
+      return () => {
+        if (!table?.isConnected || table.getAttribute('data-tp-rowcount') !== 'pager') return
+        table.removeAttribute('data-tp-rowcount')
+        table.setAttribute('aria-rowcount', String((table.tHead?.rows.length ?? 0) + table.querySelectorAll('tbody tr').length))
+      }
+    }, [props.page, props.total, pageSize])
     // 总数不超过最小档位时无需分页
     if (props.total <= PAGE_SIZE_OPTIONS[0]!) return null
     const page = Math.min(Math.max(1, props.page), pageCount)
@@ -214,7 +236,7 @@ export function createCommonComponents(deps: {
     }
     return h(
       'div',
-      { className: 'tp-pager' },
+      { className: 'tp-pager', ref: pagerRef },
       h('span', { className: 'tp-pager-total' }, `共 ${props.total} 条`),
       h(
         'div',

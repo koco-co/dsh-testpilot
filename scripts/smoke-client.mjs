@@ -1188,6 +1188,15 @@ assert(
   clientBundleText.includes('latestAppSuiteRuns(') && clientBundleText.includes('尚无 APP 运行记录') && clientBundleText.includes('未执行'),
   '#198 APP 串行套件页应接入真实运行状态并保留未执行文案',
 )
+// #62：列表页大小不再提供 100 条/页；分页表要把过滤后的总行数（含表头）写入 aria-rowcount。
+assert(clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50]'), '#62 page-size options should stop at 50 rows per page')
+assert(!clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50, 100]'), '#62 must not keep the 100-row page size option')
+assert(
+  clientBundleText.includes('table.setAttribute("data-tp-rowcount", "pager")') &&
+  clientBundleText.includes('table.getAttribute("data-tp-rowcount") !== "pager"') &&
+  clientBundleText.includes('table.setAttribute("aria-rowcount", rowCount)'),
+  '#62 pager-owned tables should expose filtered total rows as aria-rowcount without being overwritten by the live DOM-row counter',
+)
 
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)

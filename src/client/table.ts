@@ -175,6 +175,10 @@ export function createTableFrame(
         if (!table) return
         const heads = Array.from(table.querySelectorAll('thead th')) as HTMLElement[]
         const bodyRows = Array.from(table.querySelectorAll('tbody tr')) as HTMLElement[]
+        // 无分页器管理的表随数据刷新实时更新；有 Pager 时由它用过滤后总数覆盖为含表头的完整行数。
+        if (table.getAttribute('data-tp-rowcount') !== 'pager') {
+          table.setAttribute('aria-rowcount', String(bodyRows.length + (table.tHead?.rows.length ?? 0)))
+        }
         // 结构标记与宽度无关：末列操作列吸附、语义列按内容收缩。
         const lastHead = heads[heads.length - 1]
         setActionsColumn(Boolean(lastHead && /操作/.test(normalizeColumnName(headTextOf(lastHead)))))
