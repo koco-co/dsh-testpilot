@@ -550,8 +550,8 @@ export function createUiPrimitives(deps: {
       const onKey = (event: KeyboardEvent): void => {
         if (dialogStack[dialogStack.length - 1] !== id) return
         if (event.key === 'Escape') {
-          // 下拉选择器弹层优先消费 Esc（其自身监听会收起弹层）。
-          if (document.querySelector('.tp-select-menu')) return
+          // 下拉选择器 / 操作菜单弹层优先消费 Esc（其自身监听会收起弹层）。
+          if (document.querySelector('.tp-select-menu, .tp-action-menu')) return
           event.stopPropagation()
           closeRef.current()
           return

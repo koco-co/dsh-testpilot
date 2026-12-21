@@ -32,6 +32,7 @@ export function createModulesSection(kit: ClientKit) {
     nowText,
     Badge,
     Button,
+    ActionMenu,
     Select,
     Seg,
     Modal,
@@ -2379,36 +2380,35 @@ export function createModulesSection(kit: ClientKit) {
               wide: true,
               backdropDismiss: true,
               onClose: () => setDetailId(null),
-              footer: h(
-                'div',
-                { className: 'tp-drawer-foot-split' },
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => openEdit(detail) }, '编辑'),
+              headerExtra: h(ActionMenu, {
+                label: '评审操作',
+                size: 'sm',
+                disabled: busy,
+                items: [
                   detail.review === 'passed' || detail.reviewStage === 'pending_review'
-                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void withdrawReview(detail) } }, '撤回评审')
+                    ? { key: 'withdraw', label: '撤回评审', disabled: busy, onClick: () => { void withdrawReview(detail) } }
                     : null,
-                  detail.status !== 'deprecated'
-                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patch(detail.id, { status: 'deprecated' }, `已废弃 ${detail.id}`) } }, '标记废弃')
-                    : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patch(detail.id, { status: 'draft' }, `已恢复 ${detail.id} 为草稿`) } }, '恢复草稿'),
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
-                ),
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
                   detail.pendingUpdate
-                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void confirmNoUpdateCase(detail) } }, '确认无需修订')
+                    ? { key: 'no-update', label: '确认无需修订', disabled: busy, onClick: () => { void confirmNoUpdateCase(detail) } }
                     : null,
                   detail.review === 'rejected'
-                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void startCaseRevisionAi(detail) } }, '交 AI 修订')
+                    ? { key: 'ai-revision', label: '交 AI 修订', disabled: busy, onClick: () => { void startCaseRevisionAi(detail) } }
                     : null,
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void submitPreReview(detail) } }, 'AI 预评审'),
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { setRejectTarget(detail); setRejectReason(detail.rejectReason ?? '') } }, '打回修订'),
+                  { key: 'pre-review', label: 'AI 预评审', disabled: busy, onClick: () => { void submitPreReview(detail) } },
+                  { key: 'reject', label: '打回修订', disabled: busy, onClick: () => { setRejectTarget(detail); setRejectReason(detail.rejectReason ?? '') } },
                   detail.review !== 'passed'
-                    ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void patch(detail.id, { review: 'passed', status: 'confirmed' }, `${detail.id} 已评审通过`) } }, '评审通过')
+                    ? { key: 'pass', label: '评审通过', disabled: busy, onClick: () => { void patch(detail.id, { review: 'passed', status: 'confirmed' }, `${detail.id} 已评审通过`) } }
                     : null,
-                ),
+                  detail.status !== 'deprecated'
+                    ? { key: 'deprecate', label: '标记废弃', disabled: busy, onClick: () => { void patch(detail.id, { status: 'deprecated' }, `已废弃 ${detail.id}`) } }
+                    : { key: 'restore', label: '恢复草稿', disabled: busy, onClick: () => { void patch(detail.id, { status: 'draft' }, `已恢复 ${detail.id} 为草稿`) } },
+                ],
+              }),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
               ),
             },
             h(ErrorBanner, { error }),

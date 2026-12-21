@@ -1462,8 +1462,60 @@ try {
   await suiteDetailDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 21: APP 串行套件从真实批次/历史 RUN 显示最近状态，且批量回归入口可达')
 
+  // ── 用例 22：#80 用例详情底部仅保留删除/编辑，评审工作流归入头部操作菜单 ────
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await clickTopModule('功能测试')
+  await page.waitForTimeout(400)
+  await page.locator('.tp-subnav button:visible').filter({ hasText: '测试用例' }).first().click()
+  const reviewedCaseRow = page.locator('.tp-content table tbody tr').filter({ hasText: '评审通过' }).first()
+  await reviewedCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  await reviewedCaseRow.getByRole('button', { name: '查看', exact: true }).click()
+  const issue80CaseDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
+  await issue80CaseDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const caseFoot = issue80CaseDrawer.locator('.tp-drawer-foot')
+  await caseFoot.getByRole('button', { name: '编辑', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  const caseFootButtons = await caseFoot.locator('button').evaluateAll((nodes) =>
+    nodes.map((node) => ({ text: node.textContent.trim(), cls: node.className })),
+  )
+  assert(
+    JSON.stringify(caseFootButtons.map((item) => item.text)) === JSON.stringify(['删除', '编辑']),
+    `#80 用例详情底部不应再有其它操作：${JSON.stringify(caseFootButtons)}`,
+  )
+  assert(caseFootButtons[0].cls.includes('tp-btn-danger') && !caseFootButtons[0].cls.includes('tp-btn-primary'), '#80 删除应为 danger 描边按钮')
+  assert(caseFootButtons[1].cls.includes('tp-btn-primary') && !caseFootButtons[1].cls.includes('tp-btn-danger'), '#80 编辑应为唯一 primary')
+  assert((await caseFoot.getByRole('button', { name: '关闭', exact: true }).count()) === 0, '#80 关闭入口不应出现在抽屉底部')
+  assert((await issue80CaseDrawer.locator('.tp-dialog-close').count()) === 1, '#80 详情抽屉应只有右上角一个关闭入口')
+  const reviewMenuTrigger = issue80CaseDrawer.getByRole('button', { name: /评审操作/ })
+  assert((await reviewMenuTrigger.count()) === 1, '#80 评审工作流应从头部「评审操作」菜单进入')
+  await reviewMenuTrigger.click()
+  const reviewMenu = issue80CaseDrawer.locator('.tp-action-menu')
+  await reviewMenu.waitFor({ state: 'visible', timeout: 10000 })
+  const reviewMenuItems = (await reviewMenu.getByRole('menuitem').allTextContents()).map((item) => item.trim())
+  for (const label of ['AI 预评审', '打回修订']) {
+    assert(reviewMenuItems.includes(label), `#80 评审工作流动作应保留在头部菜单中（缺 ${label}）：${JSON.stringify(reviewMenuItems)}`)
+  }
+  await page.keyboard.press('Escape')
+  await reviewMenu.waitFor({ state: 'hidden', timeout: 10000 })
+  assert(await issue80CaseDrawer.isVisible(), '#80 Esc 收起菜单时不应把父详情抽屉一起关闭')
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.waitForTimeout(500)
+  const mobileCaseFooter = await caseFoot.locator('button').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect()
+      return { text: node.textContent.trim(), width: rect.width, height: rect.height }
+    }),
+  )
+  assert(JSON.stringify(mobileCaseFooter.map((item) => item.text)) === JSON.stringify(['删除', '编辑']), '#80 移动端详情底部仍应只有删除/编辑')
+  assert(mobileCaseFooter.every((item) => item.width >= 44 && item.height >= 28), `#80 移动端底部按钮应保留足够触控面积：${JSON.stringify(mobileCaseFooter)}`)
+  assert((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) === 0, '#80 详情底部按钮在窄屏不应造成横向溢出')
+  assert((await issue80CaseDrawer.locator('.tp-dialog-close').count()) === 1, '#80 移动端详情仍只保留唯一右上关闭')
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await issue80CaseDrawer.locator('.tp-dialog-close').click()
+  await issue80CaseDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 22: 用例详情底部只保留删除/编辑，评审工作流在头部菜单且 Esc 不误关父抽屉')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (21/21, 0 console errors)')
+  console.log('ALL E2E PASSED (22/22, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})

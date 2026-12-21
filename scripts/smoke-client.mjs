@@ -1209,6 +1209,33 @@ assert(
   '#234 asset export must ask for confirmation and explain sensitive-field masking and replay impact before downloading',
 )
 
+// #80：功能用例详情底部只保留删除/编辑；评审工作流收进头部操作菜单，Esc 先关菜单而不关父抽屉。
+const functionalModulesSource = await readFile(new URL('../src/client/modules/functional/modules.ts', import.meta.url), 'utf8')
+const uiPrimitivesSource = await readFile(new URL('../src/client/ui/primitives.ts', import.meta.url), 'utf8')
+assert(
+  functionalModulesSource.includes('ActionMenu,') &&
+    functionalModulesSource.includes('headerExtra: h(ActionMenu, {') &&
+    functionalModulesSource.includes("label: '评审操作'") &&
+    functionalModulesSource.includes("label: '撤回评审'") &&
+    functionalModulesSource.includes("label: '打回修订'") &&
+    functionalModulesSource.includes("label: '评审通过'") &&
+    functionalModulesSource.includes("label: '标记废弃'"),
+  '#80 drawer review workflow should live in the header ActionMenu',
+)
+assert(
+  functionalModulesSource.includes(
+      "className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'",
+    ) &&
+    functionalModulesSource.includes(
+      "className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'",
+    ),
+  '#80 drawer footer should keep only danger-outline delete and primary edit',
+)
+assert(
+  uiPrimitivesSource.includes("document.querySelector('.tp-select-menu, .tp-action-menu')"),
+  '#80 Escape inside the header menu must close the menu before the parent drawer',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
