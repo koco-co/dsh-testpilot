@@ -736,6 +736,10 @@ for (const expected of ['接口数量', '自动化用例', '执行次数', '执�
 assert(clientBundleText.includes('.tp-env-table { table-layout: fixed; }'), '#44 environment table should use the bounded fixed column layout')
 assert(clientBundleText.includes('.tp-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }'), '#44 environment name should ellipsize inside its column')
 assert(clientBundleText.includes('className: "tp-env-name", title: stat.name'), '#44 truncated environment name should expose its full value via title tooltip')
+const apiInterfacesBundle = clientBundleText.slice(clientBundleText.indexOf('tableId: "api-interfaces"'), clientBundleText.indexOf('tableId: "api-interfaces"') + 1200)
+assert(apiInterfacesBundle.includes('className: "tp-table tp-table-fixed tp-table-cols-fixed"'), '#46 interface table should use explicit fixed column widths')
+assert(apiInterfacesBundle.includes('{ label: "操作", width: "30%", align: "center" }'), '#46 interface actions column should reserve room for direct actions')
+assert(clientBundleText.includes('{ key: "run", label: runningId === item.id ? "运行中…" : "运行全部用例", disabled: runningId === item.id'), '#46 run-all must stay a direct row action instead of moving into the more menu')
 assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined values')
 
 // v1.2 模块资产页：夹具 / 套件 / 计划 / 功能测试目标态页面

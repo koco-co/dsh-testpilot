@@ -595,16 +595,16 @@ export function createInterfacesSection(kit: ClientKit) {
                 TableFrame,
                 {
                   tableId: 'api-interfaces',
-                  className: 'tp-table',
+                  className: 'tp-table tp-table-fixed tp-table-cols-fixed',
                   sort,
                   onSortChange: setSort,
                   columns: [
-                    { label: '接口名称', width: '24%', sortable: true, sortKey: 'name' },
-                    { label: '方法 · 路径', width: '24%', sortable: true, sortKey: 'path' },
-                    { label: '模块', width: '12%', sortable: true, sortKey: 'module' },
-                    { label: '用例数', width: '8%', compact: true, align: 'center' },
-                    { label: '更新时间', width: '16%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt' },
-                    { label: '操作', width: '16%', align: 'center' },
+                    { label: '接口名称', width: '20%', sortable: true, sortKey: 'name' },
+                    { label: '方法 · 路径', width: '20%', sortable: true, sortKey: 'path' },
+                    { label: '模块', width: '10%', sortable: true, sortKey: 'module' },
+                    { label: '用例数', width: '7%', compact: true, align: 'center' },
+                    { label: '更新时间', width: '13%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt' },
+                    { label: '操作', width: '30%', align: 'center' },
                   ],
                 },
                 h(
@@ -642,9 +642,9 @@ export function createInterfacesSection(kit: ClientKit) {
                           direct: [
                             { key: 'detail', label: '详情', onClick: () => setDetailId(item.id) },
                             { key: 'generate', label: '生成用例', onClick: () => setGenerateId(item.id) },
+                            { key: 'run', label: runningId === item.id ? '运行中…' : '运行全部用例', disabled: runningId === item.id, onClick: () => { void runAll(item) } },
                           ],
                           overflow: [
-                            { key: 'run', label: runningId === item.id ? '运行中…' : '运行全部用例', disabled: runningId === item.id, onClick: () => { void runAll(item) } },
                             { key: 'delete', label: '删除', danger: true, onClick: () => { void removeInterfaceRow(item) } },
                           ],
                         }),
