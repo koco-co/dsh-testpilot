@@ -227,11 +227,13 @@ const REPORT_STATUS_LABEL: Record<string, string> = {
   canceled: '已取消',
 }
 const REPORT_KIND_LABEL: Record<string, string> = {
+  debug: '接口调试',
+  interface: '接口自动化',
   api: '接口调试',
   scenario: '节点流',
-  web: 'Web 脚本',
+  web: 'Web',
   perf: '压测',
-  app: 'APP 自动化',
+  app: 'APP',
 }
 function reportStatusLabel(status: string): string {
   return REPORT_STATUS_LABEL[status] ?? status

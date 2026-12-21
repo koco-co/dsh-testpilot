@@ -4538,15 +4538,21 @@ expect(
 )
 console.log('- #154: 取消幂等=ok 悬挂运行对账回收=ok')
 
-// #157：列表分页协议契约（验证超过 50 条记录时 total/hasMore/offset/limit 完整遍历无重复无遗漏）
+// #157：列表分页协议契约（120 条记录跨多页，总量/末页/筛选后的 total 必须与结果和汇总报告一致）
 const pageTestIds = []
-for (let i = 1; i <= 65; i++) {
+const pageTestSeeds = []
+const pageTestBase = Date.now()
+for (let i = 1; i <= 120; i++) {
   const id = `RUN-${String(1000 + i)}`
   pageTestIds.push(id)
+  const status = i % 10 === 0 ? 'failed' : i % 10 === 4 ? 'error' : i % 10 === 8 ? 'canceled' : 'passed'
+  const kind = i % 4 === 0 ? 'web' : i % 5 === 0 ? 'scenario' : 'debug'
+  const startedAt = new Date(pageTestBase - i * 1000).toISOString()
+  pageTestSeeds.push({ id, status, kind, startedAt })
   await domain.table('runs').put(id, {
     id,
     projectId: 'PROJ-001',
-    kind: 'debug',
+    kind,
     interfaceId: null,
     environmentId: null,
     request: { method: 'GET', url: `http://127.0.0.1:4173/p/${i}`, headers: {}, body: null },
@@ -4557,12 +4563,12 @@ for (let i = 1; i <= 65; i++) {
     artifacts: [],
     defectId: null,
     analysis: null,
-    status: 'passed',
+    status,
     error: null,
-    startedAt: new Date(Date.now() - i * 1000).toISOString(),
-    finishedAt: new Date(Date.now() - i * 1000).toISOString(),
-    createdAt: new Date(Date.now() - i * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - i * 1000).toISOString(),
+    startedAt,
+    finishedAt: startedAt,
+    createdAt: startedAt,
+    updatedAt: startedAt,
     createdBy: 'human',
   })
 }
@@ -4573,7 +4579,7 @@ while (true) {
   const pageRes = await api(`/tp/api/runs?limit=20&offset=${pagedOffset}`)
   expect(pageRes.status === 200 && typeof pageRes.body.total === 'number', `分页返回异常：${JSON.stringify(pageRes.body)}`)
   if (pagedOffset === 0) expectedTotal = pageRes.body.total
-  expect(pageRes.body.total === expectedTotal && expectedTotal >= 65, `total 应 >= 65，实际 ${pageRes.body.total}`)
+  expect(pageRes.body.total === expectedTotal && expectedTotal >= 120, `total 应 >= 120，实际 ${pageRes.body.total}`)
   for (const row of pageRes.body.items) {
     expect(!seenRunIds.has(row.id), `分页出现重复记录：${row.id}`)
     seenRunIds.add(row.id)
@@ -4582,7 +4588,52 @@ while (true) {
   pagedOffset += pageRes.body.items.length
 }
 expect(seenRunIds.size === expectedTotal, `分页遍历总数应等于 total (${expectedTotal})，实际 ${seenRunIds.size}`)
-console.log(`- #157: 服务端分页遍历=${seenRunIds.size}/${expectedTotal} hasMore/offset=ok`)
+for (const status of ['queued', 'running', 'passed', 'failed', 'error', 'canceled', 'interrupted']) {
+  const filtered = await api(`/tp/api/runs?q=${encodeURIComponent('/p/')}&status=${status}&limit=100`)
+  const expected = pageTestSeeds.filter((row) => row.status === status).length
+  expect(
+    filtered.status === 200 &&
+      filtered.body.total === expected &&
+      filtered.body.items.length === expected &&
+      filtered.body.items.every((row) => row.status === status),
+    `#157 状态筛选 ${status} 应返回及其结果一致：expected=${expected} actual=${filtered.body.total}`,
+  )
+}
+for (const kind of ['debug', 'interface', 'scenario', 'web', 'app', 'perf']) {
+  const filtered = await api(`/tp/api/runs?q=${encodeURIComponent('/p/')}&kind=${kind}&limit=100`)
+  const expected = pageTestSeeds.filter((row) => row.kind === kind).length
+  expect(
+    filtered.status === 200 &&
+      filtered.body.total === expected &&
+      filtered.body.items.length === expected &&
+      filtered.body.items.every((row) => row.kind === kind),
+    `#157 类型筛选 ${kind} 应返回及其结果一致：expected=${expected} actual=${filtered.body.total}`,
+  )
+}
+const pageFrom = new Date(pageTestBase - 31_000).toISOString()
+const pageTo = new Date(pageTestBase - 5_000).toISOString()
+const expectedWindow = pageTestSeeds.filter((row) => row.startedAt >= pageFrom && row.startedAt <= pageTo).map((row) => row.id)
+const windowPage = await api(`/tp/api/runs?q=${encodeURIComponent('/p/')}&from=${encodeURIComponent(pageFrom)}&to=${encodeURIComponent(pageTo)}&limit=20`)
+const windowIds = windowPage.body.items.map((row) => row.id)
+expect(
+  windowPage.status === 200 &&
+    windowPage.body.total === expectedWindow.length &&
+    windowPage.body.items.every((row) => row.startedAt >= pageFrom && row.startedAt <= pageTo),
+  `#157 时间范围筛选 total 应与结果一致：expected=${expectedWindow.length} actual=${windowPage.body.total}`,
+)
+expect(
+  windowPage.body.hasMore === true && windowPage.body.items.length === 20,
+  `#157 时间范围筛选后仍必须走分页：${JSON.stringify({ total: windowPage.body.total, shown: windowPage.body.items.length, hasMore: windowPage.body.hasMore })}`,
+)
+const summaryCheck = await api('/tp/api/reports/summary?days=90&format=json')
+const summaryCheckData = JSON.parse(String(summaryCheck.body.content))
+expect(
+  summaryCheck.status === 200 &&
+    summaryCheckData.stats.total === expectedTotal &&
+    Object.entries(pageTestSeeds.reduce((acc, row) => ({ ...acc, [row.status]: (acc[row.status] ?? 0) + 1 }), {})).every(([status, count]) => summaryCheckData.stats.byStatus[status] >= count),
+  `#157 筛选 total 与汇总报告总数不一致：api=${expectedTotal} report=${summaryCheckData.stats.total}`,
+)
+console.log(`- #157: 服务端分页遍历=${seenRunIds.size}/${expectedTotal} hasMore/offset=ok；状态/类型/时间筛选与 total、汇总报告一致；120条跨越${Math.ceil(expectedTotal / 20)}页`)
 
 // #156：失败重试、指数退避与场景级超时
 let flakyHits = 0

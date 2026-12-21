@@ -8,11 +8,17 @@ export interface QueryFieldDef {
   key: string
   label: string
   options?: Array<{ value: string; label: string }>
+  /** 自定义输入的 HTML 类型；时间范围字段使用 datetime-local。 */
+  inputType?: 'text' | 'datetime-local'
+  /** 字段可用的操作符；未配置时沿用「等于 / 包含」的通用规则。 */
+  operators?: Array<{ value: QueryOp; label: string }>
 }
+
+export type QueryOp = 'eq' | 'contains' | 'gte' | 'lte'
 
 export interface QueryCondition {
   field: string
-  op: 'eq' | 'contains'
+  op: QueryOp
   value: string
 }
 
@@ -75,7 +81,7 @@ export function createQueryBar(deps: {
     const [activeViewId, setActiveViewId] = useState('')
     const [addOpen, setAddOpen] = useState(false)
     const [draftField, setDraftField] = useState(props.fields[0]?.key ?? '')
-    const [draftOp, setDraftOp] = useState<'eq' | 'contains'>('eq')
+    const [draftOp, setDraftOp] = useState<QueryOp>('eq')
     const [draftVal, setDraftVal] = useState('')
     const [saveOpen, setSaveOpen] = useState(false)
     const [viewName, setViewName] = useState('')
@@ -172,6 +178,10 @@ export function createQueryBar(deps: {
     }
 
     const currentFieldDef = props.fields.find((f) => f.key === draftField) ?? props.fields[0]
+    const currentOps = currentFieldDef?.operators ?? [
+      { value: 'eq' as const, label: '等于' },
+      { value: 'contains' as const, label: '包含' },
+    ]
     const hasActiveFilters = Boolean(props.search.trim()) || props.conditions.length > 0 || Boolean(props.sort)
 
     return h(
@@ -219,7 +229,12 @@ export function createQueryBar(deps: {
                 className: 'tp-select',
                 value: currentFieldDef.key,
                 'aria-label': '筛选字段',
-                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setDraftField(e.target.value); setDraftVal('') },
+                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                  const nextField = props.fields.find((f) => f.key === e.target.value)
+                  setDraftField(e.target.value)
+                  setDraftOp(nextField?.operators?.[0]?.value ?? 'eq')
+                  setDraftVal('')
+                },
               },
               props.fields.map((f) => h('option', { key: f.key, value: f.key }, f.label)),
             ),
@@ -229,10 +244,9 @@ export function createQueryBar(deps: {
                 className: 'tp-select',
                 value: draftOp,
                 'aria-label': '筛选操作符',
-                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDraftOp(e.target.value === 'contains' ? 'contains' : 'eq'),
+                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDraftOp(e.target.value as QueryOp),
               },
-              h('option', { value: 'eq' }, '等于'),
-              h('option', { value: 'contains' }, '包含'),
+              currentOps.map((op) => h('option', { key: op.value, value: op.value }, op.label)),
             ),
             currentFieldDef.options && draftOp === 'eq'
               ? h(
@@ -248,6 +262,7 @@ export function createQueryBar(deps: {
                 )
               : h('input', {
                   className: 'tp-input',
+                  type: currentFieldDef.inputType ?? 'text',
                   value: draftVal,
                   placeholder: '输入条件值…',
                   'aria-label': '筛选值',
@@ -277,10 +292,12 @@ export function createQueryBar(deps: {
             props.conditions.map((cond, idx) => {
               const fDef = props.fields.find((f) => f.key === cond.field)
               const optLabel = fDef?.options?.find((o) => o.value === cond.value)?.label ?? cond.value
+              const opLabel = fDef?.operators?.find((op) => op.value === cond.op)?.label ??
+                (cond.op === 'eq' ? '=' : cond.op === 'contains' ? '包含' : cond.op === 'gte' ? '≥' : '≤')
               return h(
                 'span',
                 { key: `${cond.field}:${idx}`, className: 'tp-query-chip' },
-                `${fDef?.label ?? cond.field} ${cond.op === 'eq' ? '=' : '包含'} ${optLabel}`,
+                `${fDef?.label ?? cond.field} ${opLabel} ${optLabel}`,
                 h(
                   'button',
                   {
@@ -340,6 +357,10 @@ export function matchesQueryConditions<T extends Record<string, any>>(item: T, c
     const text = raw === null || raw === undefined ? '' : String(raw)
     if (cond.op === 'eq') {
       if (text !== cond.value) return false
+    } else if (cond.op === 'gte') {
+      if (text < cond.value) return false
+    } else if (cond.op === 'lte') {
+      if (text > cond.value) return false
     } else if (!text.toLowerCase().includes(cond.value.toLowerCase())) {
       return false
     }

@@ -48,7 +48,7 @@ export function isRunActive(status: string | undefined | null): boolean {
 /** 测试报告状态筛选下拉：空串代表全部状态，其余标签复用统一映射。 */
 export const RUN_STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: '', label: '全部状态' },
-  ...(['queued', 'running', 'passed', 'failed', 'error', 'canceled'] as const).map((status) => ({
+  ...(['queued', 'running', 'passed', 'failed', 'error', 'canceled', 'interrupted'] as const).map((status) => ({
     value: status,
     label: runStatusLabel(status),
   })),

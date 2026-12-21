@@ -5,7 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import type { SortState } from '../table.js'
 import { type QueryCondition } from '../ui/query-bar.js'
-import { RUN_STATUS_FILTERS, isDefectModuleVisible, runStatusLabel } from '../workbench-config.js'
+import { RUN_STATUS_FILTERS, isDefectModuleVisible } from '../workbench-config.js'
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
@@ -27,12 +27,22 @@ export function createRunsSection(kit: ClientKit) {
     const qParam = searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''
     const statusFromCond = conditions.find((c) => c.field === 'status' && c.op === 'eq')?.value ?? statusFilter
     const kindFromCond = conditions.find((c) => c.field === 'kind' && c.op === 'eq')?.value ?? ''
+    const fromCond = conditions.find((c) => c.field === 'startedAt' && c.op === 'gte')
+    const toCond = conditions.find((c) => c.field === 'startedAt' && c.op === 'lte')
+    /** datetime-local 的值没有时区；转成 UTC ISO 后再交给 host，才能与 startedAt 的真实时刻比较。 */
+    const timeParam = (value: string | undefined): string => {
+      if (!value) return ''
+      const ms = Date.parse(value)
+      return Number.isFinite(ms) ? new Date(ms).toISOString() : ''
+    }
+    const fromParam = timeParam(fromCond?.value)
+    const toParam = timeParam(toCond?.value)
     const list = useLoad<{ items: RunItem[]; total?: number; hasMore?: boolean }>(
       () =>
         call(
-          `/tp/api/runs?limit=${pageSize}&offset=${offset}${statusFromCond ? `&status=${encodeURIComponent(statusFromCond)}` : ''}${kindFromCond ? `&kind=${encodeURIComponent(kindFromCond)}` : ''}${qParam}${sortParam}`,
+          `/tp/api/runs?limit=${pageSize}&offset=${offset}${statusFromCond ? `&status=${encodeURIComponent(statusFromCond)}` : ''}${kindFromCond ? `&kind=${encodeURIComponent(kindFromCond)}` : ''}${qParam}${sortParam}${fromParam ? `&from=${encodeURIComponent(fromParam)}` : ''}${toParam ? `&to=${encodeURIComponent(toParam)}` : ''}`,
         ),
-      [statusFromCond, kindFromCond, qParam, sortParam, page],
+      [statusFromCond, kindFromCond, qParam, sortParam, fromParam, toParam, page],
     )
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
@@ -51,6 +61,14 @@ export function createRunsSection(kit: ClientKit) {
     const [triageMessage, setTriageMessage] = useState<string | null>(null)
     const [triageError, setTriageError] = useState<string | null>(null)
     const batchItems = batchRuns.data?.items ?? []
+    const hasRunFilters = Boolean(statusFilter || searchQuery.trim() || conditions.length > 0)
+    const clearRunFilters = (): void => {
+      setSearchQuery('')
+      setStatusFilter('')
+      setConditions([])
+      setSort(null)
+      setPage(1)
+    }
     const batchKindLabel = (kind: string): string =>
       kind === 'regression' ? '变更回归' : kind === 'retest' ? '批量复测' : '套件运行'
     const overrideTriage = async (runId: string, conclusion: string): Promise<void> => {
@@ -410,14 +428,34 @@ export function createRunsSection(kit: ClientKit) {
           searchPlaceholder: '搜索运行编号或请求 URL…',
           fields: [
             { key: 'status', label: '结果', options: RUN_STATUS_FILTERS.filter((o) => o.value).map((o) => ({ value: o.value, label: o.label })) },
-            { key: 'kind', label: '类型', options: [{ value: 'single', label: '单接口' }, { value: 'scenario', label: '节点流' }, { value: 'web', label: 'Web' }, { value: 'app', label: 'APP' }] },
+            {
+              key: 'kind',
+              label: '类型',
+              options: [
+                { value: 'debug', label: '接口调试' },
+                { value: 'interface', label: '接口自动化' },
+                { value: 'scenario', label: '节点流' },
+                { value: 'web', label: 'Web' },
+                { value: 'app', label: 'APP' },
+                { value: 'perf', label: '压测' },
+              ],
+            },
+            {
+              key: 'startedAt',
+              label: '开始时间',
+              inputType: 'datetime-local',
+              operators: [
+                { value: 'gte', label: '不早于' },
+                { value: 'lte', label: '不晚于' },
+              ],
+            },
           ],
           conditions,
           onConditionsChange: (next: QueryCondition[]) => { setConditions(next); setPage(1) },
           sort,
           onSortChange: (next: SortState | null) => { setSort(next); setPage(1) },
           totalCount: list.data?.total ?? items.length,
-          onClearAll: () => { setSearchQuery(''); setStatusFilter(''); setConditions([]); setSort(null); setPage(1) },
+          onClearAll: clearRunFilters,
         }),
         items.length > 0
           ? h(
@@ -521,7 +559,11 @@ export function createRunsSection(kit: ClientKit) {
               ),
               h(Pager, { page, total: totalRuns, pageSize, onPage: setPage }),
             )
-          : h(Empty, { text: statusFilter ? `没有状态为「${runStatusLabel(statusFilter)}」的运行记录。` : '暂无运行记录：选择接口与环境执行一次。' }),
+          : h(Empty, {
+              text: hasRunFilters ? '没有符合筛选条件的运行记录。' : '暂无运行记录：选择接口与环境执行一次。',
+              hint: hasRunFilters ? '请调整筛选条件，或清空筛选后重试。' : undefined,
+              action: hasRunFilters ? h('button', { type: 'button', className: 'tp-btn', onClick: clearRunFilters }, '清空筛选') : undefined,
+            }),
       ),
       deleteTargetIds
         ? h(

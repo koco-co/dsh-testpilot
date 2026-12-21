@@ -1345,6 +1345,33 @@ assert(
   '#164 compare drawer must support two selectable runs, warn on cross-scenario comparisons, and render three per-second charts',
 )
 
+// #157：运行中心支持真实类型（含 debug/interface）与本地时间范围筛选，空结果可一键清空。
+const runsSectionSource = await readFile(new URL('../src/client/modules/runs.ts', import.meta.url), 'utf8')
+const queryBarSource = await readFile(new URL('../src/client/ui/query-bar.ts', import.meta.url), 'utf8')
+assert(
+  runsSectionSource.includes("value: 'debug', label: '接口调试'") &&
+    runsSectionSource.includes("value: 'interface', label: '接口自动化'") &&
+    runsSectionSource.includes("value: 'perf', label: '压测'") &&
+    !runsSectionSource.includes("value: 'single'") &&
+    runsSectionSource.includes("key: 'startedAt'") &&
+    runsSectionSource.includes("inputType: 'datetime-local'") &&
+    runsSectionSource.includes("c.field === 'startedAt' && c.op === 'gte'") &&
+    runsSectionSource.includes("c.field === 'startedAt' && c.op === 'lte'") &&
+    runsSectionSource.includes('toISOString()') &&
+    runsSectionSource.includes('没有符合筛选条件的运行记录。') &&
+    runsSectionSource.includes('onClick: clearRunFilters') &&
+    queryBarSource.includes("'gte' | 'lte'") &&
+    queryBarSource.includes('operators?:'),
+  '#157 Run Center must accept real run kinds, filter by an inclusive local datetime range, and offer a clear-filter empty state',
+)
+assert(
+  clientBundleText.includes('开始时间') &&
+    clientBundleText.includes('不早于') &&
+    clientBundleText.includes('不晚于') &&
+    clientBundleText.includes('没有符合筛选条件的运行记录。'),
+  '#157 built client must include the time-range labels and no-match copy',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
