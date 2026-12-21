@@ -199,6 +199,11 @@ export function createDataSection(kit: ClientKit) {
     })()
 
     async function exportAssets(): Promise<void> {
+      const confirmed = await confirmDialog(
+        '将导出当前工作区的项目、文档、接口、功能用例、节点流、环境变量与自动化脚本等资产。接口请求头/请求体、节点流请求与环境变量中的敏感字段（Authorization/Cookie/token/password 等）会替换为「***」，原值不会写入文件。掩码不是运行时变量，导出文件不能直接用于带鉴权的导入或回放；请在目标工作区重新登记凭据后再执行。',
+        { title: '确认导出脱敏资产', confirmLabel: '确认导出', cancelLabel: '取消', danger: false },
+      )
+      if (!confirmed) return
       setBusy(true)
       setLocalError(null)
       try {
@@ -384,7 +389,7 @@ export function createDataSection(kit: ClientKit) {
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
               ),
-              h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '导出文件已对运行记录、接口请求头/体及环境变量中的凭据（Authorization/Cookie/token/password）自动脱敏。'),
+              h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。'),
               h(
                 'div',
                 { className: 'tp-stack', style: { padding: '0 16px 14px' } },

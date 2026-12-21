@@ -3752,6 +3752,19 @@ expect(assetsYaml.status === 200 && assetsYaml.body.content.includes('projects:'
 expect(assetsYaml.body.filename.endsWith('.yaml'), '资产 YAML 文件名错误')
 const assetsJson = await api('/tp/api/assets/export?format=json')
 expect(assetsJson.status === 200 && JSON.parse(assetsJson.body.content).projects.length >= 1, '资产 JSON 导出失败')
+const exportedAssets = JSON.parse(assetsJson.body.content)
+const exportedCredentialAreas = JSON.stringify({
+  interfaces: exportedAssets.interfaces.map((item) => ({ headers: item.headers, body: item.body })),
+  environments: exportedAssets.environments.map((item) => item.variables),
+  scenarios: exportedAssets.scenarios.map((item) => item.steps),
+})
+expect(
+  !exportedCredentialAreas.includes('super-secret-token') &&
+    !exportedCredentialAreas.includes('demo123') &&
+    !exportedCredentialAreas.includes('sekret-123'),
+  '资产导出不得包含接口/节点流请求与环境变量中的原始凭据',
+)
+expect(exportedCredentialAreas.includes('***'), '资产导出的凭据应替换为 *** 占位符')
 console.log(`- v1.7: 资产导出=YAML/JSON ok`)
 
 /* v1.8 Wave3：源码与版本、经验沉淀、覆盖率口径、审计、环境变量导入/轮换、缺陷指派 */

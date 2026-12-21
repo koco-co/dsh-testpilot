@@ -1198,6 +1198,17 @@ assert(
   '#62 pager-owned tables should expose filtered total rows as aria-rowcount without being overwritten by the live DOM-row counter',
 )
 
+// #234：导出资产前必须确认，并明确 *** 掩码的敏感数据范围及不可直接回放的限制。
+const dataSectionSource = await readFile(new URL('../src/client/modules/functional/data.ts', import.meta.url), 'utf8')
+assert(
+  dataSectionSource.includes('const confirmed = await confirmDialog(') &&
+    dataSectionSource.includes('Authorization/Cookie/token/password') &&
+    dataSectionSource.includes('不能直接用于带鉴权的导入或回放') &&
+    dataSectionSource.indexOf('await confirmDialog(') < dataSectionSource.indexOf("call('/tp/api/assets/export?format=yaml')") &&
+    dataSectionSource.includes('if (!confirmed) return'),
+  '#234 asset export must ask for confirmation and explain sensitive-field masking and replay impact before downloading',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
