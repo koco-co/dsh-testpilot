@@ -11,14 +11,14 @@
 - **Host 侧（`src/host/index.ts` → `dist/host/index.js`）**：
   - 打开 `testpilot` 存储域（`storageDomain` v27，43 张表，JSON per-record），按工作区隔离全部业务资产表。
   - 暴露仅监听 `127.0.0.1`、带本机令牌校验（`x-tp-token`）的 `/tp/api/*` 接口，覆盖资产 CRUD、文件落盘上传（`/tp/api/uploads`）、OpenAPI / Postman 导入、接口与节点流执行、Web Playwright 子进程回放、内置 HTTP 压测与 Prometheus 采集代理、多引擎只读数据库查询、报告导出与备份恢复。
-  - 提供 48 个 TestPilot 工具供测试模式 Agent 读写测试资产（仅写草稿，需人工确认生效）。
+  - 提供 CLI-first 统一主通道（0 个 Host 内置工具）：Host 启动时自动将 `~/.cache/dsh-testpilot/bin` 注入 `PATH`，并安全软链全局短命令 `tp` / `testpilot`；测试模式 Agent 经 `tp` 读写测试资产（仅写草稿，需人工确认生效）。
 - **Web Client 侧（`src/client/client.tsx` → `dist/client/client.js`）**：
   - 原生 React 18 工作台面板与「系统设置 → TestPilot」树状菜单显隐配置。
   - 统一的 DSH 视觉组件规范：自定义确认弹窗、右侧全高抽屉（禁止点击遮罩误关）、输入框行内红框校验、单大方框步骤化快速开始、语义化独立子菜单图标。
   - 深度联动测试模式新会话：导入接口文档、生成接口/节点流用例、失败排查、SQL 编写、压测规划、需求整理等入口均携带精简上下文与明确技能指令进入测试模式对话。
 - **测试模式预设（`cordis.patch.yml` + `src/host/preset-agent.ts`）**：
-  - 随 bundle 声明 `test-mode`（「测试模式」）预设，安装即自动出现在「设置 → Agent 预设 → 自定义」，工具链对齐内置标准模式，并自动加载 `skills/` 下 7 项测试模式专属技能：
-    `requirement-design`（含需求文档规范化与迭代需求梳理协议）、`case-spec`（团队用例规范提炼）、`api-case-orchestration`、`web-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage`。
+  - 随 bundle 声明 `test-mode`（「测试模式」）预设，安装即自动出现在「设置 → Agent 预设 → 自定义」，采用 CLI-first 统一主通道，并自动加载 `skills/` 下 8 个测试模式专属技能：
+    `requirement-design`（含需求文档规范化与迭代需求梳理协议）、`case-spec`（团队用例规范提炼）、`api-case-orchestration`、`web-automation`、`app-automation`、`db-sql-assistant`、`perf-analysis`、`failure-triage`。
   - `src/host/preset-agent.ts` 注入的工作流提示词同时约定工作区文件落地规范：结构化测试资产仍通过 TestPilot 工具写入 `testpilot` 存储域；仅在需要持久化原始证据、报告、笔记、测试数据或辅助脚本时，按 `spec/`（只读输入）、`fixtures/`（测试数据）、`artifacts/`（证据与报告）、`notes/`（计划与发现）、`scripts/`（辅助脚本）落盘；目录按需创建、不覆盖已有文件、敏感信息脱敏，工作区已有 `AGENTS.md` 约定时以其为准。
 
 ## 快速使用

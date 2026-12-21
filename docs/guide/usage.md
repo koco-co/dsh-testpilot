@@ -131,7 +131,7 @@
 
 ## 4. AI 测试模式
 
-插件包内置 `test-mode` 测试模式，与 DSH 标准工具链对齐，并附带 7 个测试专属技能与 48 个 TestPilot 宿主工具。页面上的「AI …」按钮会把规范的中文任务提示词预填到测试模式新会话，例如：
+插件包内置 `test-mode` 测试模式，采用 CLI-first 统一主通道（0 个 Host 内置工具，Host 启动后自动提供全局短命令 `tp` / `testpilot`），并附带 8 个测试专属技能。页面上的「AI …」按钮会把规范的中文任务提示词预填到测试模式新会话，例如：
 
 - 接口管理「生成用例」：根据接口定义生成断言与用例草稿；
 - 性能场景「AI 生成场景」：根据描述生成压测场景草稿；
@@ -172,4 +172,3 @@ Client 改动需要重新执行 `pnpm build` 并刷新页面；Host 改动需要
 - 架构与验收基线：[architecture/overview.md](../architecture/overview.md)、[architecture/narrow-screen.md](../architecture/narrow-screen.md)、[architecture/layout-guidelines.md](../architecture/layout-guidelines.md)
 - 产品路线与暂缓项：[product/roadmap.md](../product/roadmap.md)
 - 仓库开发规范：[AGENTS.md](../../AGENTS.md)
-
