@@ -3,6 +3,18 @@
  */
 import type { ScenarioStepRecord } from '../scenario.js'
 
+/** 接口自动化跨页上下文筛选：从节点流/接口详情跳到测试用例库并定位关联用例。 */
+export const API_ACTIONS = {
+  filterCases: 'api:ctx-cases',
+} as const
+
+export interface ApiCaseFilterPayload {
+  scenarioId?: string
+  interfaceId?: string
+  openId?: string
+  label?: string
+}
+
 export interface ApiAssertion {
   type: string
   path?: string

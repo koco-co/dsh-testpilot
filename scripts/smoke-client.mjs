@@ -1034,6 +1034,27 @@ assert(
   'functional case drawer is missing #112 team coverage labels',
 )
 
+// #42：节点流 / 接口详情跨页进入 API 用例库时必须携带上下文，不能跳去功能测试用例页。
+const interfaceWorkbenchSource = await readFile(new URL('../src/client/modules/api/interfaces-workbench.ts', import.meta.url), 'utf8')
+assert(
+  !interfaceWorkbenchSource.includes("navigateWorkbench('testsuite', 'cases')"),
+  'API interface detail must no longer navigate to the functional cases page',
+)
+assert(
+  interfaceWorkbenchSource.includes("requestPageAction('api', 'cases', API_ACTIONS.filterCases"),
+  'API interface detail must request the API cases page with a context payload',
+)
+assert(
+  clientBundleText.includes('filterCases: "api:ctx-cases"') &&
+    clientBundleText.includes('label: "查看关联用例"') &&
+    clientBundleText.includes('label: `节点流：${scenario.name}`') &&
+    clientBundleText.includes('label: `接口：${item.name}`') &&
+    clientBundleText.includes('清除用例来源上下文') &&
+    clientBundleText.includes('caseContext?.scenarioId') &&
+    clientBundleText.includes('caseContext?.interfaceId'),
+  'API cases library is missing #42 scenario/interface context filtering and clear affordance',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

@@ -6,6 +6,7 @@ import type { ClientKit } from '../kit.js'
 import { isRunActive } from '../workbench-config.js'
 import { buildScriptSyncAiTask } from '../prompts.js'
 import { createScenarioDrawers } from './scenario-drawers.js'
+import { API_ACTIONS, type ApiCaseFilterPayload } from './api/types.js'
 import {
   assertionDraftsOf,
   extractDraftsOf,
@@ -240,6 +241,8 @@ export function createScenarioModule(kit: ClientKit) {
     usePaged,
     downloadFile,
     navigateWorkbench,
+    requestPageAction,
+    usePageAction,
   } = kit
 
   const { MethodPill, ScenarioResultView, ScenarioHistory, ScenarioExecuteDrawer, ScenarioResultDrawer, ScenarioEditor } = createScenarioDrawers(kit)
@@ -274,6 +277,7 @@ export function createScenarioModule(kit: ClientKit) {
     const [caseKind, setCaseKind] = useState<'all' | 'api' | 'web' | 'manual'>('all')
     const [caseVerify, setCaseVerify] = useState<'all' | 'verified' | 'pending' | 'disabled'>('all')
     const [caseDetailId, setCaseDetailId] = useState<string | null>(null)
+    const [caseContext, setCaseContext] = useState<{ scenarioId?: string; interfaceId?: string; label: string } | null>(null)
     const [caseBusy, setCaseBusy] = useState(false)
     const [caseError, setCaseError] = useState<string | null>(null)
     const [caseSelected, setCaseSelected] = useState<string[]>([])
@@ -284,6 +288,20 @@ export function createScenarioModule(kit: ClientKit) {
     } | null>(null)
     const [undoBusy, setUndoBusy] = useState(false)
     const undoTimerRef = React.useRef<number | null>(null)
+
+    usePageAction<ApiCaseFilterPayload>(API_ACTIONS.filterCases, (payload) => {
+      if (!payload) return
+      const label =
+        payload.label ??
+        (payload.scenarioId ? `节点流：${payload.scenarioId}` : payload.interfaceId ? `接口：${payload.interfaceId}` : '')
+      setCaseQuery('')
+      setCaseKind('all')
+      setCaseVerify('all')
+      setCaseSelected([])
+      setCaseSource(payload.scenarioId ? 'scenario' : payload.interfaceId ? 'interface' : 'all')
+      setCaseContext(payload.scenarioId || payload.interfaceId ? { scenarioId: payload.scenarioId, interfaceId: payload.interfaceId, label } : null)
+      setCaseDetailId(payload.openId ?? null)
+    })
 
     const items = list.data?.items ?? []
     const apiMap = new Map<string, ApiItem>((interfaces.data?.items ?? []).map((item) => [item.id, item]))
@@ -352,6 +370,8 @@ export function createScenarioModule(kit: ClientKit) {
     const caseItems = cases.data?.items ?? []
     const caseKeyword = caseQuery.trim().toLowerCase()
     const filteredCases = caseItems.filter((item) => {
+      if (caseContext?.scenarioId && item.scenarioId !== caseContext.scenarioId) return false
+      if (caseContext?.interfaceId && item.interfaceId !== caseContext.interfaceId) return false
       if (caseSource === 'scenario' && !item.scenarioId) return false
       if (caseSource === 'interface' && !item.interfaceId) return false
       if (caseSource === 'manual' && (item.scenarioId || item.interfaceId)) return false
@@ -622,9 +642,29 @@ export function createScenarioModule(kit: ClientKit) {
         h(
           FilterBar,
           {
-            activeCount: [caseQuery, caseSource !== 'all' ? caseSource : '', caseKind !== 'all' ? caseKind : '', caseVerify !== 'all' ? caseVerify : ''].filter(Boolean).length,
-            onReset: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all') },
+            activeCount: [caseQuery, caseSource !== 'all' ? caseSource : '', caseKind !== 'all' ? caseKind : '', caseVerify !== 'all' ? caseVerify : '', caseContext ? 'context' : ''].filter(Boolean).length,
+            onReset: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all'); setCaseContext(null) },
           },
+          caseContext
+            ? h(
+                'span',
+                { className: 'tp-filter-chip', title: caseContext.label },
+                caseContext.label,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-filter-chip-close',
+                    'aria-label': '清除用例来源上下文',
+                    onClick: () => {
+                      setCaseContext(null)
+                      setCaseSource('all')
+                    },
+                  },
+                  '×',
+                ),
+              )
+            : null,
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 240px', maxWidth: 360 },
@@ -997,6 +1037,14 @@ export function createScenarioModule(kit: ClientKit) {
                               { label: '执行', onClick: () => setExecuteTarget(scenario) },
                             ],
                             overflow: [
+                              {
+                                label: '查看关联用例',
+                                onClick: () =>
+                                  requestPageAction('api', 'cases', API_ACTIONS.filterCases, {
+                                    scenarioId: scenario.id,
+                                    label: `节点流：${scenario.name}`,
+                                  }),
+                              },
                               (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'pending_sync' ||
                               (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'upstream_warning'
                                 ? {

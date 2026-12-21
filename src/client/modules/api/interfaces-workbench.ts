@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
+import { API_ACTIONS } from './types.js'
 import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import { SOURCE_LABEL } from '../../workbench-config.js'
 import {
@@ -33,7 +34,7 @@ export function createInterfacesWorkbenchSection(
     call,
     useLoad,
     confirmDialog,
-    navigateWorkbench,
+    requestPageAction,
     nowText,
     methodClass,
     Badge,
@@ -1253,7 +1254,10 @@ export function createInterfacesWorkbenchSection(
                         size: 'sm',
                         onClick: () => {
                           props.onClose()
-                          navigateWorkbench('testsuite', 'cases')
+                          requestPageAction('api', 'cases', API_ACTIONS.filterCases, {
+                            interfaceId: props.apiId,
+                            label: `接口：${item.name}`,
+                          })
                         },
                       },
                       '在测试用例页查看',
@@ -1294,7 +1298,11 @@ export function createInterfacesWorkbenchSection(
                                   className: 'tp-btn tp-btn-sm',
                                   onClick: () => {
                                     props.onClose()
-                                    navigateWorkbench('testsuite', 'cases')
+                                    requestPageAction('api', 'cases', API_ACTIONS.filterCases, {
+                                      interfaceId: props.apiId,
+                                      openId: entry.id,
+                                      label: `接口：${item.name}`,
+                                    })
                                   },
                                 },
                                 '查看',

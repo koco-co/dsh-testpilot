@@ -153,6 +153,8 @@ const created = {
   caseRefId: '',
   caseCreatedId: '',
   coverageCaseId: '',
+  case42ScenarioId: '',
+  case42InterfaceId: '',
   viewId: '',
   defectIds: [],
   runIds: [],
@@ -303,6 +305,28 @@ try {
     method: 'PATCH',
     body: JSON.stringify({ status: 'confirmed' }),
   })
+  const case42Scenario = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_42_场景流专属用例',
+      kind: 'api',
+      priority: 'P2',
+      steps: ['检查节点流关联用例上下文'],
+      scenarioId: created.scenarioId,
+    }),
+  })
+  created.case42ScenarioId = case42Scenario.item.id
+  const case42Interface = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_42_接口流专属用例',
+      kind: 'api',
+      priority: 'P2',
+      steps: ['检查接口详情关联用例上下文'],
+      interfaceId: created.ifaceId,
+    }),
+  })
+  created.case42InterfaceId = case42Interface.item.id
 
   const webRes = await api('/tp/api/webscripts', {
     method: 'POST',
@@ -409,7 +433,8 @@ try {
   // ── 用例 3：异步节点流 SSE 实时步骤渲染 ──────────────────────────────
   await clickTopModule('接口自动化')
   await clickSubmenu('测试用例')
-  const scRow = page.locator('tr', { hasText: 'E2E_SSE_SCENARIO' }).first()
+  // API「测试用例」页同时有节点流和用例两张表，关联用例也可能在文本中带节点流名；用编排按钮锁定节点流行。
+  const scRow = page.locator('tr', { hasText: 'E2E_SSE_SCENARIO' }).filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) }).first()
   await scRow.waitFor({ state: 'visible', timeout: 10000 })
   await scRow.locator('button', { hasText: '执行' }).first().click()
 
@@ -1171,8 +1196,54 @@ try {
   await page.waitForTimeout(300)
   console.log('✓ E2E 17: 缺陷列表窄屏标题可展开、最终可读且操作收拢进「更多」')
 
+  // ── 用例 18：#42 节点流/接口详情带上下文进入 API 用例库 ─────────────────
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试用例')
+  const scenarioCaseRow = page.locator('tr', { hasText: 'E2E_SSE_SCENARIO' }).filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) }).first()
+  await scenarioCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  await scenarioCaseRow.locator('.tp-row-actions-more-btn').click()
+  await page.getByRole('menuitem', { name: '查看关联用例', exact: true }).click()
+  const scenarioContextChip = page.locator('.tp-filter-chip', { hasText: '节点流：E2E_SSE_SCENARIO' }).first()
+  await scenarioContextChip.waitFor({ state: 'visible', timeout: 10000 })
+  assert(await page.getByText('E2E_42_场景流专属用例', { exact: true }).isVisible(), '#42 节点流上下文应展示其关联用例')
+  assert((await page.getByText('E2E_42_接口流专属用例', { exact: true }).count()) === 0, '#42 节点流上下文不应混入其它接口的用例')
+  await scenarioContextChip.locator('.tp-filter-chip-close').click()
+  await page.getByText('E2E_42_接口流专属用例', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const interfaceCaseRow = page.locator('tr', { hasText: 'E2E_用户详情' }).first()
+  await interfaceCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  await interfaceCaseRow.locator('button', { hasText: '详情' }).click()
+  let contextDrawer = page.locator('.tp-drawer').last()
+  await contextDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await contextDrawer.locator('[role="tab"]', { hasText: '用例' }).click()
+  const linkedCaseRow = contextDrawer.locator('tr', { hasText: 'E2E_42_接口流专属用例' }).first()
+  await linkedCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  await linkedCaseRow.getByRole('button', { name: '查看', exact: true }).click()
+  await page.locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  contextDrawer = page.locator('.tp-drawer').last()
+  await contextDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await contextDrawer.innerText()).includes('E2E_42_接口流专属用例'), '#42 从接口详情关联用例行应打开对应用例详情')
+  assert((await page.getByText('E2E_42_场景流专属用例', { exact: true }).count()) === 0, '#42 接口上下文不应混入节点流用例')
+  await contextDrawer.locator('button[aria-label="关闭"]').first().click()
+  await contextDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  await interfaceCaseRow.waitFor({ state: 'visible', timeout: 10000 })
+  await interfaceCaseRow.locator('button', { hasText: '详情' }).click()
+  contextDrawer = page.locator('.tp-drawer').last()
+  await contextDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await contextDrawer.locator('[role="tab"]', { hasText: '用例' }).click()
+  await contextDrawer.getByRole('button', { name: '在测试用例页查看', exact: true }).click()
+  await page.locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  assert(await page.getByText('E2E_42_接口流专属用例', { exact: true }).isVisible(), '#42 接口详情入口应展示其关联用例')
+  assert((await page.locator('.tp-drawer').count()) === 0, '#42 「在测试用例页查看」接口详情入口只应筛选，不应自动打开首条用例')
+  console.log('✓ E2E 18: 节点流与接口详情带上下文跳转 API 用例库，筛选可清除、行查看可定位详情')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (17/17, 0 console errors)')
+  console.log('ALL E2E PASSED (18/18, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
@@ -1184,6 +1255,8 @@ try {
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
   if (created.coverageCaseId) await api(`/tp/api/cases/${created.coverageCaseId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.case42ScenarioId) await api(`/tp/api/cases/${created.case42ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.case42InterfaceId) await api(`/tp/api/cases/${created.case42InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.caseRefId) await api(`/tp/api/cases/${created.caseRefId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpAId) await api(`/tp/api/testpoints/${created.tpAId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpBId) await api(`/tp/api/testpoints/${created.tpBId}`, { method: 'DELETE' }).catch(() => {})
