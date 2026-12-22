@@ -696,6 +696,9 @@ export function createInterfacesWorkbenchSection(
                 h('span', { className: 'tp-hint', style: { margin: 0 } }, `来源：${item.source ? SOURCE_LABEL[item.source] ?? item.source : '—'}`),
                 h('span', { className: 'tp-hint', style: { margin: 0 } }, `更新时间：${nowText(item.updatedAt)}`),
                 h(Badge, { status: item.status }),
+                item.docSource?.reviewRequired
+                  ? h('span', { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-detail-review-required' }, '契约已变更 · 待复核')
+                  : null,
               ),
               h(
                 'div',

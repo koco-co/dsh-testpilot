@@ -1423,6 +1423,15 @@ assert(
   '#288 perf report and comparison should render per-second percentile curves',
 )
 
+assert(
+  clientBundleText.includes('contract-jump-cases') &&
+    clientBundleText.includes('contract-jump-scenarios') &&
+    clientBundleText.includes('contract-preview-jump-scenario') &&
+    clientBundleText.includes('interface-detail-review-required') &&
+    clientBundleText.includes('待复核'),
+  '#166 contract change should provide affected asset jump entries and visible review-required badge in interface detail',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

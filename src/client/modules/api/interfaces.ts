@@ -41,6 +41,7 @@ export function createInterfacesSection(kit: ClientKit) {
     useLoad,
     usePageAction,
     usePageMemory,
+    navigateWorkbench,
     confirmDialog,
     startTestModeAiTask,
     nowText,
@@ -287,6 +288,10 @@ export function createInterfacesSection(kit: ClientKit) {
     const [uploadPath, setUploadPath] = useState('')
     const [uploadSize, setUploadSize] = useState<number | null>(null)
     const [contractPreview, setContractPreview] = useState<any>(null)
+    const [lastAffected, setLastAffected] = useState<{
+      cases: Array<{ id: string; title?: string; interfaceId?: string }>
+      scenarios: Array<{ id: string; name?: string }>
+    } | null>(null)
     const [selectedDiffFields, setSelectedDiffFields] = useState<Record<string, boolean>>({})
     const [uploading, setUploading] = useState(false)
 
@@ -455,6 +460,13 @@ export function createInterfacesSection(kit: ClientKit) {
             createdBy: 'human',
           },
         )
+        const nextAffectedCases = Array.isArray(data.affectedCases) ? data.affectedCases : []
+        const nextAffectedScenarios = Array.isArray(data.affectedScenarios) ? data.affectedScenarios : []
+        setLastAffected(
+          nextAffectedCases.length > 0 || nextAffectedScenarios.length > 0
+            ? { cases: nextAffectedCases, scenarios: nextAffectedScenarios }
+            : null,
+        )
         setMessage(null)
         setContent('')
         setFileName('')
@@ -536,15 +548,59 @@ export function createInterfacesSection(kit: ClientKit) {
               { label: '已存在', value: importSummary.skippedExisting },
               { label: '文档内跳过', value: importSummary.skipped },
             ],
-            notes:
-              importSummary.imported === 0 && importSummary.skippedExisting > 0 && importSummary.enriched === 0
+            notes: [
+              ...(importSummary.imported === 0 && importSummary.skippedExisting > 0 && importSummary.enriched === 0
                 ? ['本次文档里的接口均已登记，且没有可补全的字段；如需覆盖人工维护的内容，请在详情抽屉里手工修改。']
-                : [],
+                : []),
+              ...(lastAffected
+                ? [
+                    `契约变更影响 ${lastAffected.cases.length} 条用例、${lastAffected.scenarios.length} 个节点流，对应接口已标记「待复核」。`,
+                  ]
+                : []),
+            ],
             actions: [
+              ...(lastAffected && lastAffected.cases.length > 0
+                ? [
+                    h(
+                      'button',
+                      {
+                        key: 'affected-cases',
+                        className: 'tp-btn tp-btn-sm',
+                        'data-testid': 'contract-jump-cases',
+                        onClick: () => navigateWorkbench('testsuite', 'cases'),
+                      },
+                      `查看受影响用例（${lastAffected.cases.length}）`,
+                    ),
+                  ]
+                : []),
+              ...(lastAffected && lastAffected.scenarios.length > 0
+                ? [
+                    h(
+                      'button',
+                      {
+                        key: 'affected-scenarios',
+                        className: 'tp-btn tp-btn-sm',
+                        'data-testid': 'contract-jump-scenarios',
+                        onClick: () => {
+                          const firstId = lastAffected.scenarios[0]?.id
+                          if (firstId && typeof window !== 'undefined') {
+                            window.location.hash = `#/api/cases?id=${encodeURIComponent(firstId)}`
+                          } else {
+                            navigateWorkbench('api', 'cases')
+                          }
+                        },
+                      },
+                      `查看受影响节点流（${lastAffected.scenarios.length}）`,
+                    ),
+                  ]
+                : []),
               h('button', { key: 'history', className: 'tp-btn tp-btn-sm', onClick: () => { void openImportHistory() } }, '查看导入历史'),
               h('button', { key: 'skip', className: 'tp-btn tp-btn-sm', onClick: () => { resetFilters(); list.reload() } }, '刷新列表'),
             ],
-            onClose: () => setImportSummary(null),
+            onClose: () => {
+              setImportSummary(null)
+              setLastAffected(null)
+            },
           })
         : null,
       rowError ? h('div', { className: 'tp-error', role: 'alert' }, rowError) : null,
@@ -653,6 +709,7 @@ export function createInterfacesSection(kit: ClientKit) {
                           'div',
                           { className: 'tp-api-meta' },
                           h('span', { className: 'tp-hint tp-api-source' }, `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`),
+                          item.docSource?.reviewRequired ? h('span', { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-review-badge' }, '待复核') : null,
                           lastRun ? h('span', { className: 'tp-hint tp-api-last-run' }, '最近 ', h(Badge, { status: lastRun.status })) : null,
                         ),
                       ),
@@ -758,7 +815,52 @@ export function createInterfacesSection(kit: ClientKit) {
                       { className: 'tp-drawer-section' },
                       h('h4', null, contractPreview.unchanged ? '契约差异预览（无差异）' : `契约差异预览：新增 ${contractPreview.added?.length ?? 0} · 变更 ${contractPreview.updated?.length ?? 0} · 移除 ${contractPreview.removed?.length ?? 0}`),
                       contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
-                        ? h('div', { className: 'tp-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`)
+                        ? h(
+                            'div',
+                            { className: 'tp-stack', style: { gap: 6, marginTop: 6 } },
+                            h('div', { className: 'tp-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`),
+                            h(
+                              'div',
+                              { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                              contractPreview.affectedCases?.length
+                                ? h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'tp-btn tp-btn-sm',
+                                      'data-testid': 'contract-preview-jump-cases',
+                                      onClick: () => {
+                                        setShowImport(false)
+                                        navigateWorkbench('testsuite', 'cases')
+                                      },
+                                    },
+                                    `查看受影响用例（${contractPreview.affectedCases.length}）→`,
+                                  )
+                                : null,
+                              contractPreview.affectedScenarios?.length
+                                ? (contractPreview.affectedScenarios as Array<{ id: string; name?: string }>).slice(0, 5).map((sc) =>
+                                    h(
+                                      'button',
+                                      {
+                                        key: sc.id,
+                                        type: 'button',
+                                        className: 'tp-btn tp-btn-sm',
+                                        'data-testid': 'contract-preview-jump-scenario',
+                                        onClick: () => {
+                                          setShowImport(false)
+                                          if (typeof window !== 'undefined') {
+                                            window.location.hash = `#/api/cases?id=${encodeURIComponent(sc.id)}`
+                                          } else {
+                                            navigateWorkbench('api', 'cases')
+                                          }
+                                        },
+                                      },
+                                      `跳转节点流 ${sc.id}${sc.name ? `（${sc.name}）` : ''} →`,
+                                    ),
+                                  )
+                                : null,
+                            ),
+                          )
                         : null,
                       (contractPreview.updated ?? []).map((u: any) =>
                         h(
