@@ -3534,6 +3534,82 @@ const screenshotMissingSerial = await api('/tp/api/android/screenshot', { method
 expect(screenshotMissingSerial.status === 422, '#43 截图接口缺少 serial 应 422，实际 ' + screenshotMissingSerial.status)
 console.log('- #43: 画面缺参/非法序列号=422 未知设备空态=200 输入缺参/非法动作=422 截图未知设备=409 缺参=422')
 
+// #150：scrcpy 高帧率投屏流状态探测、参数校验与无依赖/离线降级单测
+const streamStatus = await api('/tp/api/android/stream/status')
+expect(
+  streamStatus.status === 200 &&
+    streamStatus.body.ok === true &&
+    typeof streamStatus.body.available === 'boolean' &&
+    streamStatus.body.scrcpy &&
+    typeof streamStatus.body.scrcpy.available === 'boolean' &&
+    (streamStatus.body.reason === null || typeof streamStatus.body.reason === 'string'),
+  `#150 投屏流能力探测返回异常：${streamStatus.status} ${JSON.stringify(streamStatus.body).slice(0, 300)}`,
+)
+const streamMissingSerial = await api('/tp/api/android/stream')
+expect(streamMissingSerial.status === 422, `#150 投屏流缺 serial 应 422，实际 ${streamMissingSerial.status}`)
+const streamBadSerial = await api('/tp/api/android/stream?serial=' + encodeURIComponent('bad/serial!'))
+expect(streamBadSerial.status === 422, `#150 投屏流非法 serial 应 422，实际 ${streamBadSerial.status}`)
+const streamOffline = await api('/tp/api/android/stream?serial=emulator-99999')
+expect(
+  (streamOffline.status === 409 || streamOffline.status === 503) &&
+    streamOffline.body.ok === false &&
+    typeof streamOffline.body.error === 'string' &&
+    streamOffline.body.error.length > 0,
+  `#150 投屏流离线/缺依赖应返回 409/503 与中文原因，实际 ${streamOffline.status} ${JSON.stringify(streamOffline.body).slice(0, 300)}`,
+)
+{
+  const { build } = await import('esbuild')
+  const streamBundle = await build({
+    entryPoints: [new URL('../src/host/android/stream.ts', import.meta.url).pathname],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+  })
+  const { createAndroidStreamService } = await import(
+    `data:text/javascript;base64,${Buffer.from(streamBundle.outputFiles[0].text).toString('base64')}`
+  )
+  const fallbackSvc = createAndroidStreamService({
+    probe: async () => ({
+      sdk: { adb: '/usr/bin/adb', root: '/tmp/sdk' },
+      scrcpy: { available: false, path: null },
+    }),
+  })
+  const fallbackCap = await fallbackSvc.capability()
+  expect(
+    fallbackCap.available === false &&
+      typeof fallbackCap.reason === 'string' &&
+      fallbackCap.reason.includes('adb 轮询'),
+    `#150 缺 scrcpy 时 capability 应降级提示 adb 轮询：${JSON.stringify(fallbackCap)}`,
+  )
+  let mockStatus = 0
+  let mockBody = ''
+  const mockRes = {
+    set statusCode(v) { mockStatus = v },
+    get statusCode() { return mockStatus },
+    setHeader() {},
+    end(chunk) { mockBody = String(chunk ?? '') },
+  }
+  await fallbackSvc.stream('emulator-5554', { on() {} }, mockRes)
+  const parsedFallback = JSON.parse(mockBody || '{}')
+  expect(
+    mockStatus === 503 && parsedFallback.ok === false && String(parsedFallback.error ?? '').includes('adb 轮询'),
+    `#150 缺 scrcpy 时 stream 应返回 503 降级原因：${mockStatus} ${mockBody}`,
+  )
+  const noAdbSvc = createAndroidStreamService({
+    probe: async () => ({
+      sdk: { adb: null, root: null },
+      scrcpy: { available: false, path: null },
+    }),
+  })
+  const noAdbCap = await noAdbSvc.capability()
+  expect(
+    noAdbCap.available === false && String(noAdbCap.reason ?? '').includes('adb'),
+    `#150 缺 adb 时 capability 应提示缺少 adb：${JSON.stringify(noAdbCap)}`,
+  )
+}
+console.log(`- #150: stream/status=200(available=${streamStatus.body.available}) 缺参/非法=422 离线/降级=${streamOffline.status} 缺scrcpy/adb单测=503/降级ok`)
+
 // v1.14：APP 公共流程 + 串行套件（kind=app 资产编排，执行依赖 Appium 返回 422）
 const aflowCreated = await api('/tp/api/appflows', {
   method: 'POST',

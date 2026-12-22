@@ -1432,6 +1432,14 @@ assert(
   '#166 contract change should provide affected asset jump entries and visible review-required badge in interface detail',
 )
 
+assert(
+  clientBundleText.includes('/tp/api/android/stream/status') &&
+    clientBundleText.includes('/tp/api/android/stream?serial=') &&
+    clientBundleText.includes('VideoDecoder') &&
+    clientBundleText.includes('adb 轮询'),
+  '#150 APP workbench should integrate scrcpy stream status, VideoDecoder playback, and adb polling fallback',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
