@@ -6820,13 +6820,25 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
       method: 'POST',
       body: JSON.stringify({}),
     })
+    const perfSeries = perfExec.body.run?.perf?.series ?? []
     expect(
       perfExec.status === 200 &&
         perfExec.body.run?.perf?.linkedScenarioId === 'SCN-001' &&
         (perfExec.body.run?.perf?.monitorSnapshot?.source === 'host' || perfExec.body.run?.perf?.monitorSnapshot?.source === 'hybrid') &&
         typeof perfExec.body.run?.perf?.monitorSnapshot?.capturedAt === 'string' &&
-        typeof perfExec.body.run?.perf?.monitorSnapshot?.rssMb === 'number',
-      `P1-5 压测运行未固化监控快照或链路标识：${JSON.stringify(perfExec.body.run?.perf)}`,
+        typeof perfExec.body.run?.perf?.monitorSnapshot?.rssMb === 'number' &&
+        perfSeries.length > 0 &&
+        perfSeries.every(
+          (pt) =>
+            typeof pt.p50Ms === 'number' &&
+            typeof pt.p90Ms === 'number' &&
+            typeof pt.p95Ms === 'number' &&
+            typeof pt.p99Ms === 'number' &&
+            pt.p50Ms <= pt.p90Ms &&
+            pt.p90Ms <= pt.p95Ms &&
+            pt.p95Ms <= pt.p99Ms,
+        ),
+      `P1-5 压测运行未固化监控快照、链路标识或逐秒分位序列：${JSON.stringify(perfExec.body.run?.perf)}`,
     )
 
     // 2b. 有限步接口链路真实多步执行（step1 提取 token -> step2 携带校验）+ Mock Prometheus hybrid 快照

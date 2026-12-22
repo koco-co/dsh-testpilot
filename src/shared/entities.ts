@@ -866,6 +866,10 @@ export const perfSeriesPointSchema = z.object({
   success: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
   avgMs: z.number().nonnegative(),
+  p50Ms: z.number().nonnegative().optional(),
+  p90Ms: z.number().nonnegative().optional(),
+  p95Ms: z.number().nonnegative().optional(),
+  p99Ms: z.number().nonnegative().optional(),
 })
 export const perfMonitorSnapshotSchema = z.object({
   capturedAt: z.string(),

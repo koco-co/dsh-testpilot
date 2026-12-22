@@ -75,6 +75,7 @@ interface SecondBucket {
   success: number
   failed: number
   sumMs: number
+  latencies: number[]
 }
 
 function extractJsonPath(data: unknown, expr: string): unknown {
@@ -144,9 +145,10 @@ export async function runPerf(
   const buckets = new Map<number, SecondBucket>()
   const recordSample = (ms: number, ok: boolean): void => {
     const sec = Math.min(599, Math.floor((performance.now() - clockStart) / 1_000))
-    const bucket = buckets.get(sec) ?? { total: 0, success: 0, failed: 0, sumMs: 0 }
+    const bucket = buckets.get(sec) ?? { total: 0, success: 0, failed: 0, sumMs: 0, latencies: [] }
     bucket.total += 1
     bucket.sumMs += ms
+    bucket.latencies.push(ms)
     if (ok) bucket.success += 1
     else bucket.failed += 1
     buckets.set(sec, bucket)
@@ -304,13 +306,20 @@ export async function runPerf(
   const buildSeries = (): PerfResult['series'] =>
     [...buckets.entries()]
       .sort((a, b) => a[0] - b[0])
-      .map(([sec, bucket]) => ({
-        sec,
-        total: bucket.total,
-        success: bucket.success,
-        failed: bucket.failed,
-        avgMs: round(bucket.total > 0 ? bucket.sumMs / bucket.total : 0),
-      }))
+      .map(([sec, bucket]) => {
+        const sortedBucket = [...bucket.latencies].sort((a, b) => a - b)
+        return {
+          sec,
+          total: bucket.total,
+          success: bucket.success,
+          failed: bucket.failed,
+          avgMs: round(bucket.total > 0 ? bucket.sumMs / bucket.total : 0),
+          p50Ms: round(percentile(sortedBucket, 0.5)),
+          p90Ms: round(percentile(sortedBucket, 0.9)),
+          p95Ms: round(percentile(sortedBucket, 0.95)),
+          p99Ms: round(percentile(sortedBucket, 0.99)),
+        }
+      })
 
   const progressTimer = onProgress
     ? setInterval(() => {
@@ -351,15 +360,7 @@ export async function runPerf(
   const sorted = [...latencies].sort((a, b) => a - b)
   const total = success + failed
   const avgMs = sorted.length ? sorted.reduce((sum, item) => sum + item, 0) / sorted.length : 0
-  const series = [...buckets.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([sec, bucket]) => ({
-      sec,
-      total: bucket.total,
-      success: bucket.success,
-      failed: bucket.failed,
-      avgMs: round(bucket.total > 0 ? bucket.sumMs / bucket.total : 0),
-    }))
+  const series = buildSeries()
 
   return {
     perf: {

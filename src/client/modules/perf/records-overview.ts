@@ -586,6 +586,7 @@ export function createPerfRecordsOverviewSection(
                               'div',
                               { className: 'tp-compare-charts' },
                               h(PerfCompareSeriesChart, { title: '逐秒请求量', unit: '次', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.total }),
+                              h(PerfCompareSeriesChart, { title: '逐秒 P95 延迟', unit: 'ms', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.p95Ms ?? point.avgMs }),
                               h(PerfCompareSeriesChart, { title: '逐秒平均延迟', unit: 'ms', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.avgMs }),
                               h(PerfCompareSeriesChart, { title: '逐秒失败请求', unit: '个', baseline: compareData.baseline.perf.series ?? [], current: compareData.current.perf.series ?? [], pick: (point) => point.failed }),
                             ),

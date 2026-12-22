@@ -1416,6 +1416,13 @@ assert(
   '#175 workbench should sync history and wire all four asset detail drawers to hash entities',
 )
 
+assert(
+  clientBundleText.includes('逐秒分位曲线（P50 / P95 / P99）') &&
+    clientBundleText.includes('perf-percentile-series') &&
+    clientBundleText.includes('逐秒 P95 延迟'),
+  '#288 perf report and comparison should render per-second percentile curves',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

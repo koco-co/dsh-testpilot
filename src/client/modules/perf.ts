@@ -154,7 +154,7 @@ export function createPerfModule(kit: ClientKit) {
                 const stackPx = point.total > 0 ? Math.max(3, Math.round((point.total / seriesMax) * 110)) : 0
                 const passPx = point.total > 0 ? Math.round((point.success / point.total) * stackPx) : 0
                 const failPx = Math.max(0, stackPx - passPx)
-                return h('div', { key: point.sec, className: 'tp-bar-col', title: '第 ' + point.sec + ' 秒：请求 ' + point.total + '，成功 ' + point.success + '，失败 ' + point.failed + '，平均 ' + point.avgMs + ' ms' },
+                return h('div', { key: point.sec, className: 'tp-bar-col', title: '第 ' + point.sec + ' 秒：请求 ' + point.total + '，成功 ' + point.success + '，失败 ' + point.failed + '，平均 ' + point.avgMs + ' ms' + (point.p95Ms != null ? '，P95 ' + point.p95Ms + ' ms' : '') + (point.p99Ms != null ? '，P99 ' + point.p99Ms + ' ms' : '') },
                   h('div', { className: 'tp-bar-total' }, point.total > 0 ? String(point.total) : ''),
                   h('div', { className: 'tp-bar-track' },
                     point.total > 0 ? h('div', { className: 'tp-bar-stack', style: { height: stackPx } },
@@ -168,6 +168,62 @@ export function createPerfModule(kit: ClientKit) {
             ),
           )
         : h('p', { className: 'tp-hint' }, '该运行记录来自旧版本，没有逐秒序列；重新执行一次压测即可生成吞吐图。'),
+      series.some((p) => p.p50Ms != null || p.p95Ms != null || p.p99Ms != null)
+        ? (() => {
+            const w = 560
+            const ht = 150
+            const padL = 36
+            const padR = 12
+            const padT = 12
+            const padB = 22
+            const plotW = w - padL - padR
+            const plotH = ht - padT - padB
+            const maxLat = Math.max(
+              1,
+              ...series.map((p) => Math.max(p.p99Ms ?? 0, p.p95Ms ?? 0, p.p50Ms ?? 0, p.avgMs ?? 0)),
+            )
+            const xAt = (idx: number): number =>
+              series.length <= 1 ? padL + plotW / 2 : padL + (idx / (series.length - 1)) * plotW
+            const yAt = (val: number): number => padT + plotH - (Math.max(0, val) / maxLat) * plotH
+            const toPoints = (pick: (p: (typeof series)[number]) => number): string =>
+              series.map((p, idx) => `${xAt(idx).toFixed(1)},${yAt(pick(p)).toFixed(1)}`).join(' ')
+            const p50Pts = toPoints((p) => p.p50Ms ?? p.avgMs)
+            const p95Pts = toPoints((p) => p.p95Ms ?? p.avgMs)
+            const p99Pts = toPoints((p) => p.p99Ms ?? p.p95Ms ?? p.avgMs)
+            return h(
+              'div',
+              { className: 'tp-panel', 'data-testid': 'perf-percentile-series' },
+              h(
+                'div',
+                { className: 'tp-panel-head' },
+                h('h3', null, '逐秒分位曲线（P50 / P95 / P99）'),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  `峰值 ${formatLatency(maxLat)} · 蓝 P50 / 橙 P95 / 红 P99`,
+                ),
+              ),
+              h(
+                'svg',
+                {
+                  viewBox: `0 0 ${w} ${ht}`,
+                  style: { width: '100%', height: 'auto', display: 'block', maxHeight: 170 },
+                  role: 'img',
+                  'aria-label': '逐秒分位延迟曲线图',
+                },
+                h('line', { x1: padL, y1: padT, x2: padL, y2: padT + plotH, stroke: 'var(--tp-border)', strokeWidth: 1 }),
+                h('line', { x1: padL, y1: padT + plotH, x2: w - padR, y2: padT + plotH, stroke: 'var(--tp-border)', strokeWidth: 1 }),
+                h('text', { x: 4, y: padT + 10, fontSize: 10, fill: 'var(--tp-muted)' }, `${Math.round(maxLat)}ms`),
+                h('text', { x: 4, y: padT + plotH, fontSize: 10, fill: 'var(--tp-muted)' }, '0ms'),
+                h('text', { x: padL, y: ht - 5, fontSize: 10, fill: 'var(--tp-muted)' }, `${series[0]?.sec ?? 0}s`),
+                h('text', { x: w - padR - 22, y: ht - 5, fontSize: 10, fill: 'var(--tp-muted)' }, `${series[series.length - 1]?.sec ?? 0}s`),
+                h('polyline', { fill: 'none', stroke: 'var(--tp-info)', strokeWidth: 1.8, points: p50Pts }),
+                h('polyline', { fill: 'none', stroke: 'var(--tp-warn)', strokeWidth: 2, points: p95Pts }),
+                h('polyline', { fill: 'none', stroke: 'var(--tp-bad)', strokeWidth: 2, points: p99Pts }),
+              ),
+            )
+          })()
+        : null,
       result.monitorSnapshot
         ? h(
             'div',

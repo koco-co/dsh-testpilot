@@ -34,7 +34,7 @@ export interface PerfResultData {
   rps: number
   errorRate: number
   errors: Record<string, number>
-  series?: Array<{ sec: number; total: number; success: number; failed: number; avgMs: number }>
+  series?: Array<{ sec: number; total: number; success: number; failed: number; avgMs: number; p50Ms?: number; p90Ms?: number; p95Ms?: number; p99Ms?: number }>
   monitorSnapshot?: PerfMonitorSnapshotData | null
   datasetRows?: number
   /** 本次请求实际注入的请求头名称（#113）：只展示名称，值不回传。 */
