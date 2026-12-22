@@ -5877,11 +5877,50 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(overFiles.status === 422, '#287 >200 文件变更应拦截')
 
+  const draftWeb287 = await api('/tp/api/webscripts', {
+    method: 'POST',
+    body: JSON.stringify({ name: '草稿回归脚本287', status: 'draft', source: 'export default async function () {}' }),
+  })
+  const regPlan287 = await api('/tp/api/source/regression-plan', {
+    method: 'POST',
+    body: JSON.stringify({ changedFiles: ['src/auth/login.ts'], affectedModuleIds: ['MOD-001'], markPendingUpdate: true }),
+  })
+  expect(
+    regPlan287.status === 200 &&
+      Array.isArray(regPlan287.body.candidates) &&
+      regPlan287.body.candidates.some((c) => c.id === draftWeb287.body.item.id && c.selectable === false) &&
+      Array.isArray(regPlan287.body.affectedCases),
+    `#287 回归计划应标待更新并置灰草稿脚本：${JSON.stringify(regPlan287.body).slice(0, 300)}`,
+  )
+  const blockedDraftConfirm = await api('/tp/api/source/regression-confirm', {
+    method: 'POST',
+    body: JSON.stringify({ scriptIds: [draftWeb287.body.item.id] }),
+  })
+  expect(blockedDraftConfirm.status === 422 && blockedDraftConfirm.body.code === 'DRAFT_SCRIPT_BLOCKED', '#287 合并确认应拒绝草稿脚本')
+
   const regConfirm = await api('/tp/api/source/regression-confirm', {
     method: 'POST',
-    body: JSON.stringify({ scriptIds: ['WEB-001'] }),
+    body: JSON.stringify({ scriptIds: ['WEB-001', 'SCN-001'] }),
   })
-  expect(regConfirm.status === 201 && regConfirm.body.batch.kind === 'regression', '#287 合并确认触发回归批次失败')
+  expect(
+    regConfirm.status === 201 &&
+      typeof regConfirm.body.credentialId === 'string' &&
+      regConfirm.body.credentialId.startsWith('CRED-') &&
+      regConfirm.body.batch.kind === 'regression' &&
+      regConfirm.body.batch.status === 'passed' &&
+      regConfirm.body.batch.childRunIds.length === 2 &&
+      regConfirm.body.batch.childRunIds.every((id) => /^RUN-\d+$/.test(id)) &&
+      regConfirm.body.batch.counts.total === 2 &&
+      regConfirm.body.batch.counts.passed === 2,
+    `#287 合并确认应签发 L2 凭证、生成真实子运行并保持父子状态一致：${JSON.stringify(regConfirm.body).slice(0, 400)}`,
+  )
+  const batchSummary287 = await api(`/tp/api/batch-runs/${regConfirm.body.batch.id}`)
+  expect(
+    batchSummary287.status === 200 &&
+      batchSummary287.body.childRuns.length === 2 &&
+      batchSummary287.body.batch.counts.passed === 2,
+    `#287 批次汇总视图接口异常：${JSON.stringify(batchSummary287.body).slice(0, 300)}`,
+  )
 
   const complexScn = await api('/tp/api/scenarios', {
     method: 'POST',

@@ -503,9 +503,29 @@ export function createKnowledgeSection(kit: ClientKit) {
     const [configMsg, setConfigMsg] = useState('')
     const [regPlanBusy, setRegPlanBusy] = useState(false)
     const [regConfirmBusy, setRegConfirmBusy] = useState(false)
-    const [regPlan, setRegPlan] = useState<{ confirmedWebIds: string[]; skippedDraftWebIds: string[] } | null>(null)
+    const [regPlan, setRegPlan] = useState<{
+      affectedCases?: Array<{ id: string; title: string; moduleId: string | null; pendingUpdate: boolean }>
+      candidates?: Array<{ id: string; name: string; domain: 'api' | 'web' | 'app'; status: 'confirmed' | 'draft'; selectable: boolean }>
+      confirmedIds?: string[]
+      skippedDraftIds?: string[]
+      confirmedWebIds: string[]
+      skippedDraftWebIds: string[]
+    } | null>(null)
     const [selectedScripts, setSelectedScripts] = useState<string[]>([])
     const [regNotice, setRegNotice] = useState<string | null>(null)
+    const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
+    const [batchDetail, setBatchDetail] = useState<{
+      batch: {
+        id: string
+        status: string
+        credentialId?: string
+        counts: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
+      }
+      childRuns: Array<{ id: string; kind: string; status: string; target: string; error: string | null; startedAt: string }>
+    } | null>(null)
+    const [batchDetailLoading, setBatchDetailLoading] = useState(false)
+    const [batchTriageBusy, setBatchTriageBusy] = useState(false)
+    const [batchTriageSummary, setBatchTriageSummary] = useState<string | null>(null)
 
     usePageAction<FunctionalFilterPayload>(FUNCTIONAL_ACTIONS.openChangeImpact, (payload) => {
       if (payload?.tab === 'regression' || payload?.tab === 'config' || payload?.tab === 'impact') {
@@ -523,23 +543,80 @@ export function createKnowledgeSection(kit: ClientKit) {
       setError(null)
       setRegNotice(null)
       try {
+        const changedFiles = (source.data?.status ?? []).map((line) => line.replace(/^[A-Z? ]+\s+/, '').trim()).filter(Boolean)
         const res = (await call('/tp/api/source/regression-plan', {
           method: 'POST',
-          body: JSON.stringify({ changedFilesCount: source.data?.status?.length ?? 0 }),
-        })) as { confirmedWebIds: string[]; skippedDraftWebIds: string[] }
+          body: JSON.stringify({
+            changedFilesCount: changedFiles.length,
+            changedFiles,
+            affectedModuleIds: affected.map((m) => m.id),
+            markPendingUpdate: true,
+          }),
+        })) as NonNullable<typeof regPlan>
         setRegPlan(res)
-        setSelectedScripts(res.confirmedWebIds ?? [])
-        setRegNotice(`已生成回归范围：${(res.confirmedWebIds ?? []).length} 个已确认脚本纳入候选，已跳过 ${(res.skippedDraftWebIds ?? []).length} 个草稿脚本。`)
+        const nextConfirmed = res.confirmedIds ?? res.confirmedWebIds ?? []
+        const nextDrafts = res.skippedDraftIds ?? res.skippedDraftWebIds ?? []
+        setSelectedScripts(nextConfirmed)
+        setRegNotice(
+          `已生成回归范围：${(res.affectedCases ?? []).length} 条受影响用例已标「待更新」，${nextConfirmed.length} 个已确认跨端脚本纳入候选，${nextDrafts.length} 个草稿脚本已置灰不可勾选。`,
+        )
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
         setRegPlanBusy(false)
       }
     }
+    const openBatchSummary = async (batchId: string): Promise<void> => {
+      setSelectedBatchId(batchId)
+      setBatchDetailLoading(true)
+      setBatchTriageSummary(null)
+      setError(null)
+      try {
+        const res = await call(`/tp/api/batch-runs/${encodeURIComponent(batchId)}`)
+        setBatchDetail(res)
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBatchDetailLoading(false)
+      }
+    }
+    const triggerBatchAiTriage = async (batchId: string): Promise<void> => {
+      setBatchTriageBusy(true)
+      setBatchTriageSummary(null)
+      setError(null)
+      try {
+        const res = await call('/tp/api/runs/batch-triage', {
+          method: 'POST',
+          body: JSON.stringify({ batchRunId: batchId }),
+        })
+        if ((res.totalFailed ?? 0) === 0) {
+          setBatchTriageSummary(`批次 ${batchId} 暂无失败子运行，无需归因。`)
+        } else {
+          setBatchTriageSummary(
+            `批次 ${batchId} 共 ${res.totalFailed} 条失败，聚类为 ${res.clusterCount} 组根因：${(res.clusters ?? []).map((c: any) => `${c.clusterId}(${c.label}×${c.count})`).join('；')}`,
+          )
+        }
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBatchTriageBusy(false)
+      }
+    }
+    const jumpToDomainReport = (kind: string, runId: string): void => {
+      if (kind === 'web') {
+        navigateWorkbench('web', 'reports')
+      } else if (kind === 'app') {
+        navigateWorkbench('app', 'reports')
+      } else if (typeof window !== 'undefined') {
+        window.location.hash = `#/api/reports?id=${encodeURIComponent(runId)}`
+      } else {
+        navigateWorkbench('api', 'reports')
+      }
+    }
     const confirmRegressionBatch = async (): Promise<void> => {
       const ok = await confirmDialog(
-        `确认执行合并 L2 回归确认？将创建变更回归父批次（共 ${selectedScripts.length} 个已确认脚本）并写入审计日志。`,
-        { title: '合并 L2 确认：变更精准回归', confirmLabel: '确认并创建回归批次' },
+        `确认执行合并 L2 回归确认？将签发一次性 L2 硬凭证并触发跨端回归父批次（共 ${selectedScripts.length} 个已确认脚本），全流程写入审计日志。`,
+        { title: '合并 L2 确认：变更精准回归', confirmLabel: '签发 L2 凭证并触发回归' },
       )
       if (!ok) return
       setRegConfirmBusy(true)
@@ -548,9 +625,11 @@ export function createKnowledgeSection(kit: ClientKit) {
         const res = (await call('/tp/api/source/regression-confirm', {
           method: 'POST',
           body: JSON.stringify({ scriptIds: selectedScripts }),
-        })) as { batch?: { id: string } }
-        setRegNotice(`已通过合并 L2 确认创建回归批次 ${res.batch?.id ?? ''}，可前往「测试报告」查看父子批次汇总。`)
+        })) as { credentialId?: string; batch?: { id: string } }
+        const bid = res.batch?.id ?? ''
+        setRegNotice(`已签发 L2 凭证 ${res.credentialId ?? ''} 并完成跨端回归批次 ${bid}，下方「批次汇总视图」可直接查看各端状态并跳转本域报告。`)
         batchRuns.reload()
+        if (bid) void openBatchSummary(bid)
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -790,39 +869,78 @@ export function createKnowledgeSection(kit: ClientKit) {
               regPlan
                 ? h(
                     'div',
-                    { className: 'tp-stack', style: { padding: '0 16px 12px' } },
+                    { className: 'tp-stack', style: { padding: '0 16px 12px', gap: 10 } },
                     h(
                       'div',
                       { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-                      h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${regPlan.confirmedWebIds.length}`),
-                      h('span', { className: 'tp-pill tp-pill-amber' }, `已跳过草稿 ${regPlan.skippedDraftWebIds.length}`),
+                      h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${(regPlan.confirmedIds ?? regPlan.confirmedWebIds).length}`),
+                      h('span', { className: 'tp-pill tp-pill-amber' }, `草稿置灰 ${(regPlan.skippedDraftIds ?? regPlan.skippedDraftWebIds).length}`),
+                      (regPlan.affectedCases?.length ?? 0) > 0
+                        ? h('span', { className: 'tp-pill tp-pill-amber' }, `受影响用例已标待更新 ${regPlan.affectedCases?.length ?? 0}`)
+                        : null,
                     ),
-                    regPlan.confirmedWebIds.length > 0
+                    (regPlan.affectedCases?.length ?? 0) > 0
+                      ? h(
+                          'div',
+                          { className: 'tp-surface-box' },
+                          h(
+                            'div',
+                            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            h('strong', null, `受影响功能用例（已自动标「待更新」）`),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tp-btn tp-btn-sm',
+                                onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { pendingOnly: true, label: '变更受影响待更新用例' }),
+                              },
+                              '前往处理待更新用例 →',
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'tp-hint', style: { marginTop: 4 } },
+                            (regPlan.affectedCases ?? []).slice(0, 8).map((c) => `${c.id} ${c.title}`).join('；'),
+                          ),
+                        )
+                      : null,
+                    (regPlan.candidates ?? []).length > 0
                       ? h(
                           'div',
                           { className: 'tp-row', style: { gap: 10, flexWrap: 'wrap' } },
-                          ...regPlan.confirmedWebIds.map((sid) =>
-                            h(
+                          ...(regPlan.candidates ?? []).map((cand) => {
+                            const domainLabel = cand.domain === 'api' ? '接口' : cand.domain === 'app' ? 'APP' : 'Web'
+                            return h(
                               'label',
-                              { key: sid, className: 'tp-check-inline' },
+                              {
+                                key: cand.id,
+                                className: 'tp-check-inline',
+                                style: cand.selectable ? undefined : { opacity: 0.55, cursor: 'not-allowed' },
+                                title: cand.selectable ? undefined : '草稿脚本不可勾选，请先在对应模块确认生效',
+                              },
                               h('input', {
                                 type: 'checkbox',
-                                checked: selectedScripts.includes(sid),
-                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                  setSelectedScripts((prev) => (e.target.checked ? Array.from(new Set([...prev, sid])) : prev.filter((id) => id !== sid))),
+                                disabled: !cand.selectable,
+                                checked: cand.selectable && selectedScripts.includes(cand.id),
+                                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                                  if (!cand.selectable) return
+                                  setSelectedScripts((prev) => (e.target.checked ? Array.from(new Set([...prev, cand.id])) : prev.filter((id) => id !== cand.id)))
+                                },
                               }),
-                              h(EntityRef, { id: sid, name: webScriptMap.get(sid) ?? null }),
-                            ),
-                          ),
+                              h('span', { className: 'tp-pill tp-pill-gray' }, domainLabel),
+                              h(EntityRef, { id: cand.id, name: cand.name || webScriptMap.get(cand.id) || null }),
+                              !cand.selectable ? h('span', { className: 'tp-pill tp-pill-amber' }, '草稿不可勾选') : null,
+                            )
+                          }),
                         )
-                      : h('div', { className: 'tp-hint' }, '当前工作区暂无已确认的自动化脚本可纳入精准回归。'),
+                      : h('div', { className: 'tp-hint' }, '当前工作区暂无可纳入精准回归的自动化脚本。'),
                   )
-                : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '点击「生成回归计划」按变更上限筛选已确认脚本，草稿脚本自动跳过。'),
+                : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。'),
               regressionBatches.length > 0
                 ? h(
                     'table',
                     { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '脚本数'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                    h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '通过/总数'), h('th', null, '创建时间'), h('th', null, '操作'))),
                     h(
                       'tbody',
                       null,
@@ -835,10 +953,94 @@ export function createKnowledgeSection(kit: ClientKit) {
                           h('td', null, h(Badge, { status: b.status })),
                           h('td', { className: 'tp-mono' }, `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`),
                           h('td', { className: 'tp-mono' }, nowText(b.createdAt)),
-                          h('td', null, h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') }, '查看汇总')),
+                          h(
+                            'td',
+                            null,
+                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void openBatchSummary(b.id) } }, selectedBatchId === b.id ? '刷新汇总' : '页内批次汇总'),
+                          ),
                         ),
                       ),
                     ),
+                  )
+                : null,
+              selectedBatchId
+                ? h(
+                    'div',
+                    { className: 'tp-surface-box', 'data-testid': 'regression-batch-summary', style: { margin: '12px 16px 16px' } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+                      h('strong', null, `批次汇总视图 · ${selectedBatchId}`),
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 6 } },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            'data-testid': 'regression-batch-ai-triage',
+                            disabled: batchTriageBusy,
+                            onClick: () => { void triggerBatchAiTriage(selectedBatchId) },
+                          },
+                          batchTriageBusy ? '归因中…' : '批次级 AI 归因',
+                        ),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedBatchId(null) }, '收起'),
+                      ),
+                    ),
+                    batchTriageSummary ? h('div', { className: 'tp-callout tp-callout-info', style: { marginTop: 8 } }, h('span', null, batchTriageSummary)) : null,
+                    batchDetailLoading
+                      ? h('div', { className: 'tp-hint', style: { marginTop: 8 } }, '正在加载批次子运行汇总…')
+                      : batchDetail
+                        ? h(
+                            'div',
+                            { className: 'tp-stack', style: { gap: 8, marginTop: 8 } },
+                            h(
+                              'div',
+                              { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                              h('span', { className: 'tp-pill tp-pill-gray' }, `总数 ${batchDetail.batch.counts.total}`),
+                              h('span', { className: 'tp-pill tp-pill-green' }, `通过 ${batchDetail.batch.counts.passed}`),
+                              h('span', { className: 'tp-pill tp-pill-red' }, `失败 ${batchDetail.batch.counts.failed}`),
+                              h('span', { className: 'tp-pill tp-pill-amber' }, `取消 ${batchDetail.batch.counts.canceled} / 中断 ${batchDetail.batch.counts.interrupted}`),
+                              batchDetail.batch.credentialId ? h('span', { className: 'tp-hint tp-mono' }, `L2 凭证 ${batchDetail.batch.credentialId}`) : null,
+                            ),
+                            batchDetail.childRuns.length === 0
+                              ? h('div', { className: 'tp-hint' }, '该批次暂无子运行记录。')
+                              : h(
+                                  'table',
+                                  { className: 'tp-table' },
+                                  h('thead', null, h('tr', null, h('th', null, '子运行'), h('th', null, '端域'), h('th', null, '目标'), h('th', null, '状态'), h('th', null, '操作'))),
+                                  h(
+                                    'tbody',
+                                    null,
+                                    batchDetail.childRuns.map((cr) =>
+                                      h(
+                                        'tr',
+                                        { key: cr.id },
+                                        h('td', { className: 'tp-mono' }, cr.id),
+                                        h('td', null, cr.kind === 'web' ? 'Web 自动化' : cr.kind === 'app' ? 'APP 自动化' : '接口自动化'),
+                                        h('td', { className: 'tp-mono' }, cr.target),
+                                        h('td', null, h(Badge, { status: cr.status })),
+                                        h(
+                                          'td',
+                                          null,
+                                          h(
+                                            'button',
+                                            {
+                                              type: 'button',
+                                              className: 'tp-btn tp-btn-sm',
+                                              'data-testid': 'regression-jump-domain-report',
+                                              onClick: () => jumpToDomainReport(cr.kind, cr.id),
+                                            },
+                                            '直达本域报告 →',
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          )
+                        : null,
                   )
                 : null,
             ),

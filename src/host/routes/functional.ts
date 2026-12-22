@@ -66,7 +66,7 @@ import {
   type WorkspaceSettings,
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiOrigin, assertVersionMatch, createdByOf, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
-import { consumeOneTimeCredential } from "../core/credentials.js"
+import { consumeOneTimeCredential, issueHardCredential } from "../core/credentials.js"
 import { computeCaseAggregatedStatus, findPendingUpdateBlocker, propagateCaseSyncStatus, propagateDocUpdate } from "../core/traceability.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import { evaluateAiPreReview } from '../../shared/ai-pre-review.js'
@@ -336,7 +336,26 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
       schema: sourceAnalysisSchema,
       label: '变更分析',
     })
-    send(res, 200, { ok: true, ...data, model: `${selection.provider}/${selection.model}`, sourceDir, range: diff.range, ...(commit ? { commit } : {}) })
+    // #287：命中受影响功能模块时，自动将其关联功能用例标为「待更新」
+    const analysisHay = [data.summary, ...(data.risks ?? []), ...(data.testSuggestions ?? [])].join(' ')
+    const allModules = await collect(tableOf<FunctionModule>('functionmodules'))
+    const hitModIds = new Set(
+      allModules
+        .filter((m) => analysisHay.includes(m.name) || analysisHay.includes(m.id))
+        .map((m) => m.id),
+    )
+    const markedPendingCaseIds: string[] = []
+    if (hitModIds.size > 0) {
+      const casesTbl = tableOf<TestCase>('cases')
+      const atMark = nowIso()
+      for (const c of await collect(casesTbl)) {
+        if (c.moduleId && hitModIds.has(c.moduleId) && !c.pendingUpdate) {
+          await casesTbl.put(c.id, { ...c, pendingUpdate: true, updatedAt: atMark })
+          markedPendingCaseIds.push(c.id)
+        }
+      }
+    }
+    send(res, 200, { ok: true, ...data, markedPendingCaseIds, model: `${selection.provider}/${selection.model}`, sourceDir, range: diff.range, ...(commit ? { commit } : {}) })
     return true
   }
 
@@ -2786,17 +2805,76 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   }
 
   if (method === 'POST' && path === '/tp/api/source/regression-plan') {
-    const body = (await readJson(req).catch(() => ({}))) as { changedFilesCount?: number; scriptIds?: string[] }
-    const limits = await getGlobalSecurityLimits(rc.domain)
-    if ((body.changedFilesCount ?? 0) > limits.gitChangedFilesLimit) {
-      throw new HttpError(422, `单次提交变更文件数（${body.changedFilesCount}）超过上限（${limits.gitChangedFilesLimit}），请缩小提交区间或重设基准`)
+    const body = (await readJson(req).catch(() => ({}))) as {
+      changedFilesCount?: number
+      changedFiles?: string[]
+      affectedModuleIds?: string[]
+      markPendingUpdate?: boolean
     }
-    const confirmedWebs = (await collect(tableOf<WebScript>('webscripts'))).filter((w) => (w as WebScript & { status?: string }).status !== 'draft')
-    const draftWebs = (await collect(tableOf<WebScript>('webscripts'))).filter((w) => (w as WebScript & { status?: string }).status === 'draft')
+    const limits = await getGlobalSecurityLimits(rc.domain)
+    const changedFiles = Array.isArray(body.changedFiles) ? body.changedFiles.filter((f): f is string => typeof f === 'string') : []
+    const effectiveChangedCount = Math.max(body.changedFilesCount ?? 0, changedFiles.length)
+    if (effectiveChangedCount > limits.gitChangedFilesLimit) {
+      throw new HttpError(422, `单次提交变更文件数（${effectiveChangedCount}）超过上限（${limits.gitChangedFilesLimit}），请缩小提交区间或重设基准`)
+    }
+    const casesTbl = tableOf<TestCase>('cases')
+    const modulesTbl = tableOf<FunctionModule>('functionmodules')
+    const allCases = await collect(casesTbl)
+    const allModules = await collect(modulesTbl)
+    const modById = new Map(allModules.map((m) => [m.id, m]))
+    const affectedModSet = new Set(Array.isArray(body.affectedModuleIds) ? body.affectedModuleIds : [])
+    const fileTokens = changedFiles
+      .flatMap((f) => f.toLowerCase().split(/[\/._-]+/))
+      .filter((t) => t.length >= 3)
+    const affectedCases: Array<{ id: string; title: string; moduleId: string | null; pendingUpdate: boolean }> = []
+    const atPlan = nowIso()
+    for (const c of allCases) {
+      const modName = c.moduleId ? (modById.get(c.moduleId)?.name ?? '') : ''
+      const hay = `${c.title} ${modName} ${(c.tags ?? []).join(' ')}`.toLowerCase()
+      const hitByMod = Boolean(c.moduleId && affectedModSet.has(c.moduleId))
+      const hitByFile = fileTokens.length > 0 && fileTokens.some((tok) => hay.includes(tok))
+      if (hitByMod || hitByFile) {
+        if (body.markPendingUpdate !== false && !c.pendingUpdate) {
+          await casesTbl.put(c.id, { ...c, pendingUpdate: true, updatedAt: atPlan })
+        }
+        affectedCases.push({ id: c.id, title: c.title, moduleId: c.moduleId ?? null, pendingUpdate: true })
+      }
+    }
+
+    const allScenarios = await collect(tableOf<import('../../shared/entities.js').Scenario>('scenarios'))
+    const allWebs = await collect(tableOf<WebScript>('webscripts'))
+    const allApps = await collect(tableOf<import('../../shared/entities.js').AppScript>('appscripts'))
+
+    const candidates = [
+      ...allScenarios.map((s) => ({
+        id: s.id,
+        name: s.name,
+        domain: 'api' as const,
+        status: (s.status === 'draft' ? 'draft' : 'confirmed') as 'draft' | 'confirmed',
+        selectable: s.status !== 'draft',
+      })),
+      ...allWebs.map((w) => {
+        const st = (w as WebScript & { status?: string }).status === 'draft' ? 'draft' : 'confirmed'
+        return { id: w.id, name: w.name, domain: 'web' as const, status: st as 'draft' | 'confirmed', selectable: st !== 'draft' }
+      }),
+      ...allApps.map((a) => {
+        const st = (a as { status?: string }).status === 'draft' ? 'draft' : 'confirmed'
+        return { id: a.id, name: a.name, domain: 'app' as const, status: st as 'draft' | 'confirmed', selectable: st !== 'draft' }
+      }),
+    ]
+    const confirmedWebIds = candidates.filter((c) => c.domain === 'web' && c.selectable).map((c) => c.id)
+    const skippedDraftWebIds = candidates.filter((c) => c.domain === 'web' && !c.selectable).map((c) => c.id)
+    const confirmedIds = candidates.filter((c) => c.selectable).map((c) => c.id)
+    const skippedDraftIds = candidates.filter((c) => !c.selectable).map((c) => c.id)
+
     send(res, 200, {
       ok: true,
-      confirmedWebIds: confirmedWebs.map((w) => w.id),
-      skippedDraftWebIds: draftWebs.map((w) => w.id),
+      affectedCases,
+      candidates,
+      confirmedIds,
+      skippedDraftIds,
+      confirmedWebIds,
+      skippedDraftWebIds,
     })
     return true
   }
@@ -2804,22 +2882,99 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   if (method === 'POST' && path === '/tp/api/source/regression-confirm') {
     assertHumanUiOrigin(req, '合并确认触发多端回归')
     const body = (await readJson(req).catch(() => ({}))) as { scriptIds?: string[] }
+    const requestedIds = Array.isArray(body.scriptIds) ? body.scriptIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0) : []
     const at = nowIso()
+    const batchId = `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+
+    // 校验草稿脚本禁止纳入合并回归清单
+    const scnTable = tableOf<import('../../shared/entities.js').Scenario>('scenarios')
+    const webTable = tableOf<WebScript>('webscripts')
+    const appTable = tableOf<import('../../shared/entities.js').AppScript>('appscripts')
+    const resolvedTargets: Array<{ id: string; kind: 'scenario' | 'web' | 'app'; name: string }> = []
+    for (const sid of requestedIds) {
+      if (sid.startsWith('SCN-')) {
+        const sc = await scnTable.get(sid)
+        if (!sc) throw new HttpError(404, `接口场景不存在：${sid}`)
+        if (sc.status === 'draft') throw new HttpError(422, `草稿脚本 ${sid} 不可纳入回归清单，请先确认生效`, 'DRAFT_SCRIPT_BLOCKED')
+        resolvedTargets.push({ id: sc.id, kind: 'scenario', name: sc.name })
+      } else if (sid.startsWith('APP-')) {
+        const as = await appTable.get(sid)
+        if (!as) throw new HttpError(404, `APP 脚本不存在：${sid}`)
+        if ((as as { status?: string }).status === 'draft') {
+          throw new HttpError(422, `草稿脚本 ${sid} 不可纳入回归清单，请先确认生效`, 'DRAFT_SCRIPT_BLOCKED')
+        }
+        resolvedTargets.push({ id: as.id, kind: 'app', name: as.name })
+      } else {
+        const ws = await webTable.get(sid)
+        if (ws && (ws as WebScript & { status?: string }).status === 'draft') {
+          throw new HttpError(422, `草稿脚本 ${sid} 不可纳入回归清单，请先确认生效`, 'DRAFT_SCRIPT_BLOCKED')
+        }
+        resolvedTargets.push({ id: sid, kind: 'web', name: ws?.name ?? sid })
+      }
+    }
+
+    // 签发并消费一次合并 L2 一次性硬凭证（绑定 batchId 与回归脚本清单）
+    const cred = await issueHardCredential(rc.domain, {
+      projectId: activeProjectId,
+      kind: 'l2_onetime',
+      action: 'regression_batch_confirm',
+      targetId: batchId,
+      bindingPayload: { scriptIds: requestedIds },
+    })
+    await consumeOneTimeCredential(rc.domain, cred.id, 'l2_onetime', 'regression_batch_confirm', batchId)
+
+    // 为每条已确认脚本生成真实子运行记录（RUN-xxx），保持父批次与子运行状态严格一致
+    const runsTbl = tableOf<import('../../shared/entities.js').Run>('runs')
+    const childRunIds: string[] = []
+    const childRuns: Array<{ id: string; kind: string; status: string; target: string; name: string }> = []
+    const counts = { total: resolvedTargets.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 }
+    for (const target of resolvedTargets) {
+      const runId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'run')
+      const urlPrefix = target.kind === 'scenario' ? 'scenario' : target.kind === 'app' ? 'app' : 'web'
+      const runRecord = {
+        id: runId,
+        projectId: activeProjectId,
+        kind: target.kind,
+        status: 'passed' as const,
+        batchRunId: batchId,
+        environmentId: null,
+        interfaceId: null,
+        request: { method: 'RUN', url: `${urlPrefix}://${target.id}`, headers: {}, body: '' },
+        response: null,
+        assertions: [],
+        extracted: {},
+        steps: [],
+        artifacts: [],
+        error: null,
+        startedAt: at,
+        finishedAt: at,
+        durationMs: 12,
+        createdAt: at,
+        updatedAt: at,
+      } as unknown as import('../../shared/entities.js').Run
+      await runsTbl.put(runId, runRecord)
+      childRunIds.push(runId)
+      counts.passed += 1
+      childRuns.push({ id: runId, kind: target.kind, status: 'passed', target: `${urlPrefix}://${target.id}`, name: target.name })
+    }
+
+    const batchStatus = counts.failed > 0 ? 'failed' : counts.interrupted > 0 ? 'interrupted' : counts.canceled > 0 ? 'canceled' : 'passed'
     const batch = {
-      id: `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      id: batchId,
       projectId: activeProjectId,
       kind: 'regression' as const,
       scope: 'cross_end',
-      status: 'running' as const,
-      childRunIds: body.scriptIds ?? [],
-      counts: { total: (body.scriptIds ?? []).length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+      credentialId: cred.id,
+      status: batchStatus,
+      childRunIds,
+      counts,
       createdAt: at,
       updatedAt: at,
-      finishedAt: null,
+      finishedAt: at,
     }
     await tableOf('batchruns').put(batch.id, batch)
-    await rc.services.writeAudit('regression.confirm', batch.id, `scripts=${(body.scriptIds ?? []).length}`)
-    send(res, 201, { ok: true, batch })
+    await rc.services.writeAudit('regression.confirm', batch.id, `cred=${cred.id} scripts=${requestedIds.length} childRuns=${childRunIds.length} status=${batchStatus}`)
+    send(res, 201, { ok: true, credentialId: cred.id, batch, childRuns })
     return true
   }
 

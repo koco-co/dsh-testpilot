@@ -1482,6 +1482,15 @@ assert(
   '#286 runs page should provide batch failure triage clustering and anti-dup defect drafting',
 )
 
+assert(
+  clientBundleText.includes('regression-batch-summary') &&
+    clientBundleText.includes('regression-batch-ai-triage') &&
+    clientBundleText.includes('regression-jump-domain-report') &&
+    clientBundleText.includes('草稿不可勾选') &&
+    clientBundleText.includes('直达本域报告'),
+  '#287 change regression tab should disable draft checkboxes and render in-page batch summary view with AI triage and domain report jumps',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

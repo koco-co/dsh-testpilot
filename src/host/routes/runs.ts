@@ -292,6 +292,42 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  if (method === 'GET' && /^\/tp\/api\/batch-runs\/[^/]+$/.test(path)) {
+    const batchId = decodeURIComponent(path.slice('/tp/api/batch-runs/'.length))
+    const batch = await tableOf<BatchRun>('batchruns').get(batchId)
+    if (!batch) throw new HttpError(404, `批次运行不存在：${batchId}`)
+    const childRuns: Array<{
+      id: string
+      kind: string
+      status: string
+      target: string
+      error: string | null
+      startedAt: string
+      durationMs: number | null
+    }> = []
+    const counts = { total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }
+    for (const rid of batch.childRunIds ?? []) {
+      const r = await runs.get(rid)
+      if (!r) continue
+      counts.total += 1
+      if (r.status === 'passed') counts.passed += 1
+      else if (r.status === 'failed') counts.failed += 1
+      else if (r.status === 'canceled') counts.canceled += 1
+      else if (r.status === 'interrupted') counts.interrupted += 1
+      childRuns.push({
+        id: r.id,
+        kind: r.kind,
+        status: r.status,
+        target: r.request?.url ?? r.interfaceId ?? r.app?.scriptId ?? r.id,
+        error: r.error ?? null,
+        startedAt: r.startedAt,
+        durationMs: (r as { durationMs?: number; ms?: number }).durationMs ?? (r as { ms?: number }).ms ?? null,
+      })
+    }
+    send(res, 200, { ok: true, batch: { ...batch, counts: counts.total > 0 ? counts : batch.counts }, childRuns })
+    return true
+  }
+
   if (method === 'POST' && path === '/tp/api/batch-runs') {
     const body = (await readJson(req)) as { kind?: BatchRun['kind']; scope?: string; childRunIds?: string[] }
     const at = nowIso()
