@@ -334,7 +334,8 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------------- Android APK 安装与卸载（#147） ---------------- */
 
   if (method === 'POST' && path === '/tp/api/android/apps/install') {
-    const body = (await readJson(req)) as Record<string, unknown>
+    // 拖拽上传支持最大 160 MB APK（Base64 编码约 214 MB），需放宽默认 1 MB 请求体上限
+    const body = (await readJson(req, 230 * 1024 * 1024)) as Record<string, unknown>
     if (!body || typeof body !== 'object') throw new HttpError(422, '请求体必须是 JSON 对象')
     const serial = typeof body.serial === 'string' ? body.serial.trim() : ''
     const apkPath = typeof body.apkPath === 'string' ? body.apkPath.trim() : ''
