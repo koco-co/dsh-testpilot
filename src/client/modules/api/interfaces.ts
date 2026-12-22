@@ -122,7 +122,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const [conditions, setConditions] = useState<QueryCondition[]>([])
     const [sort, setSort] = useState<SortState | null>(null)
     const [resetSignal, setResetSignal] = useState(0)
-    const [detailId, setDetailId] = useState<string | null>(null)
+    const [detailId, setDetailId] = kit.useHashEntity('api', 'interfaces')
     usePageAction<{ interfaceId?: string }>('api:open-interface', (payload) => {
       if (payload && payload.interfaceId) setDetailId(payload.interfaceId)
     })
@@ -518,6 +518,13 @@ export function createInterfacesSection(kit: ClientKit) {
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error, detail: list.error ? list.errorDetail : null }),
+      detailId && list.data !== null && !items.some((item) => item.id === detailId)
+        ? h(
+            'div',
+            { className: 'tp-alert-bar', role: 'alert' },
+            `接口 ${detailId} 不存在或已被删除，当前链接已失效，请返回接口列表重新选择。`,
+          )
+        : null,
       importSummary
         ? h(summary.SummaryCard, {
             title: importSummary.imported > 0 ? '导入完成' : importSummary.enriched > 0 ? '导入完成（以补全为主）' : '导入完成，没有新增接口',
@@ -883,7 +890,7 @@ export function createInterfacesSection(kit: ClientKit) {
             )
           : null,
       ),
-      detailId
+      detailId && (list.data === null || items.some((item) => item.id === detailId))
         ? h(InterfaceDrawer, {
             apiId: detailId,
             refreshKey: detailVersion,

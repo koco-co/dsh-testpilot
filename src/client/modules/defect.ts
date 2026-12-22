@@ -173,7 +173,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [view, setView] = usePageMemory<'list' | 'board'>('defect:view', 'list')
     const [query, setQuery] = usePageMemory('defect:query', '')
     const [selectedIds, setSelectedIds] = useState<string[]>([])
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [selectedId, setSelectedId] = kit.useHashEntity('defect', 'defects')
     const [expandedTitleId, setExpandedTitleId] = useState<string | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [creating, setCreating] = useState(false)
@@ -559,6 +559,13 @@ export function createDefectModule(kit: DefectModuleKit) {
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
+      selectedId && list.data !== null && !selected
+        ? h(
+            'div',
+            { className: 'tp-alert-bar', role: 'alert' },
+            `缺陷 ${selectedId} 不存在或已被删除，当前链接已失效，请返回缺陷列表重新选择。`,
+          )
+        : null,
       h(
         'datalist',
         { id: 'tp-defect-assignees' },

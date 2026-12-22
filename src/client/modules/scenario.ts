@@ -262,7 +262,8 @@ export function createScenarioModule(kit: ClientKit) {
     const teamSpec = (teamSpecs.data?.items ?? [])[0] ?? null
     const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null)
     const [executeTarget, setExecuteTarget] = useState<ScenarioRecord | null>(null)
-    const [resultTarget, setResultTarget] = useState<ScenarioRecord | null>(null)
+    const [resultId, setResultId] = kit.useHashEntity('api', 'cases')
+    const resultTarget = resultId ? (list.data?.items ?? []).find((item) => item.id === resultId) ?? null : null
     const [generateTargetId, setGenerateTargetId] = useState<string>('')
     const [generateOpen, setGenerateOpen] = useState(false)
     const [query, setQuery] = useState('')
@@ -601,6 +602,13 @@ export function createScenarioModule(kit: ClientKit) {
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? runs.error ?? cases.error ?? envs.error ?? interfaces.error ?? caseError ?? error ?? null }),
+      resultId && list.data !== null && !resultTarget
+        ? h(
+            'div',
+            { className: 'tp-alert-bar', role: 'alert' },
+            `节点流 ${resultId} 不存在或已被删除，当前链接已失效，请返回列表重新选择。`,
+          )
+        : null,
       h(
         'div',
         { className: 'tp-panel' },
@@ -1080,7 +1088,7 @@ export function createScenarioModule(kit: ClientKit) {
                                     },
                                   }
                                 : null,
-                              latest ? { label: '查看结果', onClick: () => setResultTarget(scenario) } : null,
+                              latest ? { label: '查看结果', onClick: () => setResultId(scenario.id) } : null,
                               scenario.status === 'draft'
                                 ? { label: '确认', onClick: () => { void confirmScenario(scenario) } }
                                 : null,
@@ -1115,7 +1123,7 @@ export function createScenarioModule(kit: ClientKit) {
             loading: runs.loading,
             error: runs.error,
             envName,
-            onClose: () => setResultTarget(null),
+            onClose: () => setResultId(null),
           })
         : null,
     )

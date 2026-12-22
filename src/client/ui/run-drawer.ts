@@ -377,7 +377,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       },
       h(ErrorBanner, { error: detail.error, detail: detail.errorDetail }),
       !run
-        ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到运行记录。' })
+        ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到运行记录，记录可能已删除或当前工作区无权访问。' })
         : h(
             React.Fragment,
             null,

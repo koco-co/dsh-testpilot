@@ -215,11 +215,15 @@ try {
   assert(await page.evaluate(() => window.sessionStorage.getItem('tp-crash')) === null, '抽屉重试后应清除注入标记')
   assert(await page.evaluate(() => window.__tpErrorBoundaryProbe) === 'alive-in-same-document', '抽屉重试不应整页刷新')
   await page.locator('table.tp-table tbody tr').first().waitFor({ state: 'visible', timeout: 8000 })
-  // 重试后正常打开同一个真实抽屉，随后用 Esc 关闭，确认页面组件本身未损坏。
-  await page.locator('table.tp-table tbody tr').first().getByRole('button', { name: '查看', exact: true }).click()
-  await page.locator('.tp-drawer[role="dialog"]').first().waitFor({ state: 'visible', timeout: 8000 })
+  // #175：抽屉实体已进入 hash；重试重新挂载后会按 URL 自动恢复同一个真实抽屉。
+  // 若无恢复（例如兼容旧状态路径），再点击真实行按钮。两种方式都必须能打开，随后用 Esc 关闭。
+  const reopenedDrawer = page.locator('.tp-drawer[role="dialog"]').first()
+  if (!(await reopenedDrawer.isVisible().catch(() => false))) {
+    await page.locator('table.tp-table tbody tr').first().getByRole('button', { name: '查看', exact: true }).click()
+  }
+  await reopenedDrawer.waitFor({ state: 'visible', timeout: 8000 })
   await page.keyboard.press('Escape')
-  await page.locator('.tp-drawer[role="dialog"]').first().waitFor({ state: 'hidden', timeout: 5000 })
+  await reopenedDrawer.waitFor({ state: 'hidden', timeout: 5000 })
   console.log(`  ✓ drawer/详情抽屉: ${drawerInfo.code}，降级、重试后正常打开真实抽屉通过`)
 
   assert(pageErrors.length === 0, `未预期页面异常: ${pageErrors.join(' | ')}`)

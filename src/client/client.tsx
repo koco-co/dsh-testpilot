@@ -25,7 +25,8 @@ import { createFunctionalModule } from './modules/functional.js'
 import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunsSection } from './modules/runs.js'
 import type { RunRecord } from './modules/run-types.js'
-import { parseHashRoute, buildHashRoute } from './ui/hash-route.js'
+import { parseHashRoute, buildHashRoute, createHashEntityHook } from './ui/hash-route.js'
+import { copyText } from './ui/clipboard.js'
 import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
 import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
@@ -55,6 +56,7 @@ window.__ModuleLoader__.load({
   factory(req) {
     const React = req('react') as typeof import('react')
     const { useEffect, useState, useCallback } = React
+    const useHashEntity = createHashEntityHook(React)
     const useIsomorphicLayoutEffect =
       typeof window !== 'undefined' &&
       typeof window.addEventListener === 'function' &&
@@ -1012,6 +1014,7 @@ window.__ModuleLoader__.load({
       useRunPolling,
       usePageAction,
       usePageMemory,
+      useHashEntity,
       requestPageAction,
       navigateWorkbench,
       activateImportedWorkspace,
@@ -1390,6 +1393,7 @@ window.__ModuleLoader__.load({
               label: cur.moduleId === moduleId ? cur.label : `${cur.moduleLabel} · ${cur.label}`,
             })
           }
+          setInvalidHashError(null)
           setActiveModuleId(moduleId)
           setActivePageByModule((prev) => ({ ...prev, [moduleId]: pageId }))
         }
@@ -1430,6 +1434,9 @@ window.__ModuleLoader__.load({
       const [crashCleared, setCrashCleared] = useState<Record<string, boolean>>({})
       const [invalidHashError, setInvalidHashError] = useState<string | null>(null)
       const hashSyncLockRef = React.useRef(false)
+      const lastRouteKeyRef = React.useRef<string | null>(null)
+      const hashSyncEnabledRef = React.useRef(false)
+      const hashWasInvalidRef = React.useRef(false)
 
       useEffect(() => {
         if (typeof window === 'undefined') return undefined
@@ -1526,13 +1533,36 @@ window.__ModuleLoader__.load({
           return
         }
         if (currentPage.id !== storedPageId) setActivePageByModule((prev) => ({ ...prev, [module.id]: currentPage.id }))
-        if (typeof window !== 'undefined' && !hashSyncLockRef.current && window.location.hash) {
-          const nextHash = buildHashRoute(module.id, currentPage.id)
-          if (window.location.hash !== nextHash && !window.location.hash.startsWith(`${nextHash}?`)) {
-            window.history.replaceState(null, '', nextHash)
-          }
+        const routeKey = `${module.id}/${currentPage.id}`
+        const previousRouteKey = lastRouteKeyRef.current
+        const routeChanged = previousRouteKey !== null && previousRouteKey !== routeKey
+        lastRouteKeyRef.current = routeKey
+        if (hashSyncLockRef.current) return
+        if (invalidHashError) {
+          hashWasInvalidRef.current = true
+          return
         }
-      }, [module.id, currentPage, storedPageId])
+        const recoveredFromInvalid = hashWasInvalidRef.current
+        hashWasInvalidRef.current = false
+        const rawHash = window.location.hash
+        if (!rawHash || rawHash === '#') {
+          // 无 hash 进入时完全保留默认行为；用户第一次导航后开始写入地址栏。
+          if (routeChanged) {
+            hashSyncEnabledRef.current = true
+            window.history.pushState(null, '', buildHashRoute(module.id, currentPage.id))
+          }
+          return
+        }
+        const parsed = parseHashRoute(rawHash)
+        if (parsed && parsed.moduleId === module.id && parsed.pageId === currentPage.id) {
+          hashSyncEnabledRef.current = true
+          return
+        }
+        if (routeChanged || hashSyncEnabledRef.current || recoveredFromInvalid) {
+          hashSyncEnabledRef.current = true
+          window.history.pushState(null, '', buildHashRoute(module.id, currentPage.id))
+        }
+      }, [module.id, currentPage, storedPageId, invalidHashError])
 
       const saveSettings = async (patch: { modules?: Record<string, boolean>; submenus?: Record<string, boolean> }): Promise<void> => {
         const previous = settings
@@ -1784,6 +1814,7 @@ window.__ModuleLoader__.load({
       )
       const selectPageManually = (pageId: string): void => {
         setReturnCrumb(null)
+        setInvalidHashError(null)
         setActivePageByModule((prev) => ({ ...prev, [module.id]: pageId }))
       }
       const goPage = (pageId: string): void => {
@@ -1885,6 +1916,7 @@ window.__ModuleLoader__.load({
                           title: t(item.labelKey),
                           onClick: () => {
                             setReturnCrumb(null)
+                            setInvalidHashError(null)
                             setActiveModuleId(item.id)
                           },
                         },
@@ -1898,6 +1930,39 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'tp-workbench-top-right' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-help-link tp-copy-link',
+                title: '复制当前页面直达链接',
+                'aria-label': '复制当前页面直达链接',
+                'data-testid': 'copy-page-link',
+                onClick: () => {
+                  if (typeof window === 'undefined' || !currentPage) return
+                  const parsed = parseHashRoute(window.location.hash)
+                  const hash =
+                    parsed && parsed.moduleId === module.id && parsed.pageId === currentPage.id
+                      ? buildHashRoute(module.id, currentPage.id, parsed.entityId)
+                      : buildHashRoute(module.id, currentPage.id)
+                  const url = `${window.location.origin}${window.location.pathname}${hash}`
+                  void copyText(url).then((ok) => {
+                    if (ok) showToast.success('已复制当前页面链接')
+                    else showToast.error('复制链接失败，请检查浏览器剪贴板权限')
+                  })
+                },
+              },
+              h(
+                'svg',
+                { width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
+                h('path', {
+                  d: 'M8.2 11.8l3.6-3.6M7.2 8.8l-1.4 1.4a3 3 0 104.2 4.2l1.4-1.4M12.8 11.2l1.4-1.4a3 3 0 10-4.2-4.2l-1.4 1.4',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.5,
+                  strokeLinecap: 'round',
+                }),
+              ),
+            ),
             h(
               'a',
               {
@@ -2226,6 +2291,7 @@ window.__ModuleLoader__.load({
                         'aria-checked': item.id === module.id,
                         className: `tp-mobile-nav-option${item.id === module.id ? ' tp-mobile-nav-option-active' : ''}`,
                         onClick: () => {
+                          setInvalidHashError(null)
                           setActiveModuleId(item.id)
                           setMobileNavOpen(null)
                         },

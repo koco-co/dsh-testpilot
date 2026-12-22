@@ -1372,6 +1372,50 @@ assert(
   '#157 built client must include the time-range labels and no-match copy',
 )
 
+// #175：hash 路由只承载 module/page/id 白名单，详情切换要写入且能还原实体 id。
+const hashRouteBundle = await build({
+  entryPoints: [new URL('../src/client/ui/hash-route.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { parseHashRoute, buildHashRoute, createHashEntityHook } = await import(
+  `data:text/javascript;base64,${Buffer.from(hashRouteBundle.outputFiles[0].text).toString('base64')}`
+)
+const parsedHash = parseHashRoute('#/api/interfaces?id=API-012&token=secret&status=draft')
+assert(
+  buildHashRoute('api', 'interfaces') === '#/api/interfaces' &&
+    buildHashRoute('api', 'interfaces', 'API-012') === '#/api/interfaces?id=API-012' &&
+    buildHashRoute('api', 'interfaces', 'API 012') === '#/api/interfaces?id=API%20012',
+  '#175 buildHashRoute should emit stable page/entity hashes with whitelist encoding',
+)
+assert(
+  parsedHash?.moduleId === 'api' &&
+    parsedHash?.pageId === 'interfaces' &&
+    parsedHash?.entityId === 'API-012' &&
+    Object.keys(parsedHash ?? {}).join(',') === 'moduleId,pageId,entityId' &&
+    parseHashRoute('#/api/interfaces?id=API%20012')?.entityId === 'API 012' &&
+    parseHashRoute('#/api/interfaces')?.entityId === undefined &&
+    parseHashRoute('#not-a-route') === null,
+  '#175 parseHashRoute should accept safe module/page/id fields only and reject malformed hashes',
+)
+const clientSource = await readFile(new URL('../src/client/client.tsx', import.meta.url), 'utf8')
+assert(
+  typeof createHashEntityHook === 'function' &&
+    clientBundleText.includes('createHashEntityHook(React)') &&
+    clientBundleText.includes('drawer-copy-page-link') &&
+    clientBundleText.includes('history.pushState') &&
+    clientBundleText.includes('history.replaceState') &&
+    !clientBundleText.includes('history.back') &&
+    clientSource.includes('createHashEntityHook(React)') &&
+    (await readFile(new URL('../src/client/modules/runs.ts', import.meta.url), 'utf8')).includes("useHashEntity('api', 'reports')") &&
+    (await readFile(new URL('../src/client/modules/api/interfaces.ts', import.meta.url), 'utf8')).includes("kit.useHashEntity('api', 'interfaces')") &&
+    (await readFile(new URL('../src/client/modules/scenario.ts', import.meta.url), 'utf8')).includes("kit.useHashEntity('api', 'cases')") &&
+    (await readFile(new URL('../src/client/modules/defect.ts', import.meta.url), 'utf8')).includes("kit.useHashEntity('defect', 'defects')"),
+  '#175 workbench should sync history and wire all four asset detail drawers to hash entities',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

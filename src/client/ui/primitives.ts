@@ -3,6 +3,8 @@
  * Button / RowActions / Select / Seg / FilterBar / Modal / Drawer / DrawerSection / Kv。
  */
 import type React from 'react'
+import { copyText } from './clipboard.js'
+import { parseHashRoute } from './hash-route.js'
 
 export interface RowAction {
   key?: string
@@ -730,6 +732,7 @@ export function createUiPrimitives(deps: {
     children?: React.ReactNode
   }): JSX.Element {
     const dialogRef = React.useRef<HTMLElement | null>(null)
+    const [linkCopied, setLinkCopied] = React.useState(false)
     const confirmingRef = React.useRef(false)
     const dirtyRef = React.useRef(Boolean(props.dirty))
     dirtyRef.current = Boolean(props.dirty)
@@ -793,7 +796,32 @@ export function createUiPrimitives(deps: {
             h('h3', { className: 'tp-drawer-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
             props.subtitle ? h('div', { className: 'tp-hint' }, props.subtitle) : null,
           ),
-          h('div', { className: 'tp-drawer-actions' }, props.headerExtra ?? null, h(DialogClose, { onClick: requestClose })),
+          h(
+            'div',
+            { className: 'tp-drawer-actions' },
+            props.headerExtra ?? null,
+            typeof window !== 'undefined' && parseHashRoute(window.location.hash)?.entityId
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm',
+                    'data-testid': 'drawer-copy-page-link',
+                    title: '复制当前详情直达链接',
+                    onClick: () => {
+                      const url = `${window.location.origin}${window.location.pathname}${window.location.hash}`
+                      void copyText(url).then((ok) => {
+                        if (!ok) return
+                        setLinkCopied(true)
+                        window.setTimeout(() => setLinkCopied(false), 1800)
+                      })
+                    },
+                  },
+                  linkCopied ? '已复制' : '复制链接',
+                )
+              : null,
+            h(DialogClose, { onClick: requestClose }),
+          ),
         ),
         h('div', { className: 'tp-drawer-body' }, props.children),
         props.footer ? h('div', { className: 'tp-drawer-foot' }, props.footer) : null,

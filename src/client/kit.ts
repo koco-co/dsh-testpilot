@@ -11,6 +11,7 @@ import type { createUiPrimitives } from './ui/primitives.js'
 import type { createCommonComponents, jsonText, methodClass, shortRepoPath } from './ui/components.js'
 import type { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import type { createWorkspaceSwitcher } from './ui/workspace-switcher.js'
+import type { createHashEntityHook } from './ui/hash-route.js'
 import type { createToastSystem } from './ui/toast.js'
 import type { RunRecord } from './modules/run-types.js'
 import type { DefectStatus } from '../shared/entities.js'
@@ -91,6 +92,7 @@ export interface ClientKit
   useRunPolling: <T extends Record<string, any> = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions) => void
   usePageAction: <T = unknown>(action: string, handler: (payload?: T) => void) => void
   usePageMemory: <T>(key: string, initialValue: T) => [T, React.Dispatch<React.SetStateAction<T>>]
+  useHashEntity: ReturnType<typeof createHashEntityHook>
   requestPageAction: (moduleId: string, pageId: string, action: string, payload?: unknown) => void
   navigateWorkbench: (moduleId: string, pageId: string) => void
   /** 「导入到新建空白工作区」前端闭环：并入快照 → 登记 workspace-registry → 切换 active 并通知订阅者。 */

@@ -585,6 +585,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-workspace-select .tp-select-wrap { min-width: 156px; max-width: 220px; }
 .tp-workspace-select .tp-select-trigger { height: 32px; border-radius: var(--tp-radius-md); font-size: var(--tp-fs-base); }
 .tp-help-link { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--tp-radius-md); color: var(--tp-text-secondary); text-decoration: none; flex: none; transition: background .12s ease, color .12s ease; }
+.tp-copy-link { appearance: none; border: 0; background: transparent; padding: 0; cursor: pointer; }
 .tp-help-link:hover { background: var(--tp-fill-hover); color: var(--tp-text-primary); }
 .tp-help-link:focus-visible { outline: none; box-shadow: var(--tp-focus-ring); }
 .tp-workbench-top-compact .tp-help-link { width: 44px; height: 44px; border-radius: var(--tp-radius-lg); }

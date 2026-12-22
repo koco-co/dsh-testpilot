@@ -11,7 +11,7 @@ import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar } = kit
+  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 
@@ -92,7 +92,7 @@ export function createRunsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [result, setResult] = useState<{ run: RunItem; result: any } | null>(null)
     const [error, setError] = useState<string | null>(null)
-    const [detailRunId, setDetailRunId] = useState<string | null>(null)
+    const [detailRunId, setDetailRunId] = useHashEntity('api', 'reports')
     /** 取消后的即时终态：不等下一次拉取就先把该行更新为已取消。 */
     const [runOverrides, setRunOverrides] = useState<Record<string, RunItem>>({})
     const [cancelError, setCancelError] = useState<string | null>(null)
