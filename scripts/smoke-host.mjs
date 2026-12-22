@@ -5810,6 +5810,10 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
 
   const applyHeal = await api(`/tp/api/runs/${h2.body.verifyRun.id}/self-heal/apply`, { method: 'POST' })
   expect(applyHeal.status === 200 && applyHeal.body.item.selfHealVerified === true && applyHeal.body.item.isTrialRun === false, '#285 自愈生效转为正式运行失败')
+  const rollbackHeal = await api(`/tp/api/runs/${h2.body.verifyRun.id}/self-heal/rollback`, { method: 'POST' })
+  expect(rollbackHeal.status === 200 && rollbackHeal.body.item.selfHealRolledBack === true, `#285 自愈一键回退旧版失败：${JSON.stringify(rollbackHeal.body)}`)
+  const rollbackAgain = await api(`/tp/api/runs/${h2.body.verifyRun.id}/self-heal/rollback`, { method: 'POST' })
+  expect(rollbackAgain.status === 409, `#285 重复回退应 409，实际 ${rollbackAgain.status}`)
 
   const dev285 = await api('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name: 'Pixel285', serial: 'emu-285' }) })
   const uiTree = await api(`/tp/api/app/devices/${dev285.body.item.id}/ui-tree`)

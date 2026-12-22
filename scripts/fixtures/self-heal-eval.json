@@ -1,0 +1,481 @@
+{
+  "version": "1.0.0",
+  "description": "#285 定位器与契约自愈标准评测集（36 组：Web 12 / APP 12 / API 12，含 30 组可自愈漂移与 6 组不可自愈真实故障）",
+  "minimumSuccessRate": 0.6,
+  "samples": [
+    {
+      "id": "SH-WEB-01",
+      "input": {
+        "kind": "web",
+        "errorText": "locator.click: Timeout 30000ms exceeded waiting for #login-btn-old",
+        "brokenTarget": "#login-btn-old",
+        "intent": { "testId": "login-submit", "role": "button", "text": "登录" },
+        "domCandidates": [
+          { "selector": "[data-testid='cancel-btn']", "testId": "cancel-btn", "role": "button", "text": "取消", "visible": true },
+          { "selector": "[data-testid='login-submit']", "testId": "login-submit", "role": "button", "text": "立即登录", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "[data-testid='login-submit']" }
+    },
+    {
+      "id": "SH-WEB-02",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for .search-box-legacy",
+        "brokenTarget": ".search-box-legacy",
+        "intent": { "ariaLabel": "搜索订单编号", "tag": "input" },
+        "domCandidates": [
+          { "selector": "input[aria-label='搜索订单编号']", "ariaLabel": "搜索订单编号", "tag": "input", "visible": true },
+          { "selector": "input[aria-label='搜索商品']", "ariaLabel": "搜索商品", "tag": "input", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "input[aria-label='搜索订单编号']" }
+    },
+    {
+      "id": "SH-WEB-03",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for button.add-cart-v1",
+        "brokenTarget": "button.add-cart-v1",
+        "intent": { "role": "button", "text": "加入购物车" },
+        "domCandidates": [
+          { "selector": "button.buy-now", "role": "button", "text": "立即购买", "visible": true },
+          { "selector": "button.add-to-basket", "role": "button", "text": "加入购物车", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "button.add-to-basket" }
+    },
+    {
+      "id": "SH-WEB-04",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for #email-input-old",
+        "brokenTarget": "#email-input-old",
+        "intent": { "placeholder": "请输入邮箱地址", "tag": "input" },
+        "domCandidates": [
+          { "selector": "input[name='email']", "placeholder": "请输入邮箱地址", "tag": "input", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "input[name='email']" }
+    },
+    {
+      "id": "SH-WEB-05",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for .nav-settings-old",
+        "brokenTarget": ".nav-settings-old",
+        "intent": { "text": "系统设置", "tag": "a" },
+        "domCandidates": [
+          { "selector": "a[href='#/settings']", "text": "系统设置", "tag": "a", "visible": true },
+          { "selector": "button.settings-hidden", "text": "系统设置", "tag": "button", "visible": false }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "a[href='#/settings']" }
+    },
+    {
+      "id": "SH-WEB-06",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for #checkout-confirm",
+        "brokenTarget": "#checkout-confirm",
+        "intent": { "testId": "checkout-confirm-btn" },
+        "domCandidates": [
+          { "selector": "[data-testid='checkout-confirm-btn-v2']", "testId": "checkout-confirm-btn-v2", "role": "button", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "[data-testid='checkout-confirm-btn-v2']" }
+    },
+    {
+      "id": "SH-WEB-07",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for .close-dialog-icon",
+        "brokenTarget": ".close-dialog-icon",
+        "intent": { "ariaLabel": "关闭弹窗" },
+        "domCandidates": [
+          { "selector": "button[aria-label='关闭弹窗']", "ariaLabel": "关闭弹窗", "role": "button", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "button[aria-label='关闭弹窗']" }
+    },
+    {
+      "id": "SH-WEB-08",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for .tab-profile-1",
+        "brokenTarget": ".tab-profile-1",
+        "intent": { "role": "tab", "text": "个人资料" },
+        "domCandidates": [
+          { "selector": "[role='tab'][data-key='profile']", "role": "tab", "text": "个人资料", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "[role='tab'][data-key='profile']" }
+    },
+    {
+      "id": "SH-WEB-09",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for #coupon-field",
+        "brokenTarget": "#coupon-field",
+        "intent": { "placeholder": "输入优惠码" },
+        "domCandidates": [
+          { "selector": "input.promo-code", "placeholder": "输入优惠码", "tag": "input", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "input.promo-code" }
+    },
+    {
+      "id": "SH-WEB-10",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for .export-csv-old",
+        "brokenTarget": ".export-csv-old",
+        "intent": { "testId": "export-report" },
+        "domCandidates": [
+          { "selector": "[data-testid='export-report']", "testId": "export-report", "role": "button", "text": "导出", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "[data-testid='export-report']" }
+    },
+    {
+      "id": "SH-WEB-11",
+      "input": {
+        "kind": "web",
+        "errorText": "HTTP 500 Internal Server Error on /api/checkout",
+        "brokenTarget": "#pay-now",
+        "intent": { "role": "button", "text": "立即支付" },
+        "domCandidates": [
+          { "selector": "#pay-now-v2", "role": "button", "text": "立即支付", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": false }
+    },
+    {
+      "id": "SH-WEB-12",
+      "input": {
+        "kind": "web",
+        "errorText": "waiting for #deleted-feature-btn",
+        "brokenTarget": "#deleted-feature-btn",
+        "intent": { "role": "button", "text": "旧版积分兑换" },
+        "domCandidates": [
+          { "selector": "button.home", "role": "button", "text": "返回首页", "visible": true }
+        ]
+      },
+      "expected": { "shouldHeal": false }
+    },
+    {
+      "id": "SH-APP-01",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/btn_login_old",
+        "brokenTarget": "id=com.demo:id/btn_login_old",
+        "intent": { "contentDesc": "登录按钮", "text": "登录", "className": "android.widget.Button" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/btn_login_v2", "contentDesc": "登录按钮", "text": "登录", "className": "android.widget.Button", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "~登录按钮" }
+    },
+    {
+      "id": "SH-APP-02",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/tv_cart_old",
+        "brokenTarget": "id=com.demo:id/tv_cart_old",
+        "intent": { "text": "购物车", "className": "android.widget.TextView" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/nav_cart", "text": "购物车", "className": "android.widget.TextView", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "id=com.demo:id/nav_cart" }
+    },
+    {
+      "id": "SH-APP-03",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/btn_submit",
+        "brokenTarget": "id=com.demo:id/btn_submit",
+        "intent": { "resourceId": "com.demo:id/btn_submit", "className": "android.widget.Button" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/btn_submit_order", "text": "提交", "className": "android.widget.Button", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "id=com.demo:id/btn_submit_order" }
+    },
+    {
+      "id": "SH-APP-04",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/iv_back",
+        "brokenTarget": "id=com.demo:id/iv_back",
+        "intent": { "contentDesc": "返回上一页" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/toolbar_back", "contentDesc": "返回上一页", "className": "android.widget.ImageButton", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "~返回上一页" }
+    },
+    {
+      "id": "SH-APP-05",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/tab_mine_old",
+        "brokenTarget": "id=com.demo:id/tab_mine_old",
+        "intent": { "text": "我的" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/bottom_tab_mine", "text": "我的", "className": "android.widget.TextView", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "id=com.demo:id/bottom_tab_mine" }
+    },
+    {
+      "id": "SH-APP-06",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/et_phone",
+        "brokenTarget": "id=com.demo:id/et_phone",
+        "intent": { "resourceId": "com.demo:id/et_phone", "className": "android.widget.EditText" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/et_phone_number", "className": "android.widget.EditText", "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "id=com.demo:id/et_phone_number" }
+    },
+    {
+      "id": "SH-APP-07",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/btn_pay_old",
+        "brokenTarget": "id=com.demo:id/btn_pay_old",
+        "intent": { "text": "去结算", "className": "android.widget.Button" },
+        "uiTreeCandidates": [
+          { "text": "去结算", "className": "android.widget.Button", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "android=new UiSelector().text(\"去结算\")" }
+    },
+    {
+      "id": "SH-APP-08",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/btn_search_old",
+        "brokenTarget": "id=com.demo:id/btn_search_old",
+        "intent": { "contentDesc": "搜索商品" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/action_search", "contentDesc": "搜索商品", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "~搜索商品" }
+    },
+    {
+      "id": "SH-APP-09",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/btn_add_addr",
+        "brokenTarget": "id=com.demo:id/btn_add_addr",
+        "intent": { "text": "新增收货地址", "className": "android.widget.Button" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/address_add_btn", "text": "新增收货地址", "className": "android.widget.Button", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "id=com.demo:id/address_add_btn" }
+    },
+    {
+      "id": "SH-APP-10",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/switch_notify",
+        "brokenTarget": "id=com.demo:id/switch_notify",
+        "intent": { "resourceId": "com.demo:id/switch_notify", "className": "android.widget.Switch" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/switch_notify_push", "className": "android.widget.Switch", "clickable": true, "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "id=com.demo:id/switch_notify_push" }
+    },
+    {
+      "id": "SH-APP-11",
+      "input": {
+        "kind": "app",
+        "errorText": "HTTP 502 Bad Gateway while loading order list",
+        "brokenTarget": "id=com.demo:id/list_orders",
+        "intent": { "resourceId": "com.demo:id/list_orders" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/list_orders_v2", "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": false }
+    },
+    {
+      "id": "SH-APP-12",
+      "input": {
+        "kind": "app",
+        "errorText": "NoSuchElementError: id=com.demo:id/legacy_vip_banner",
+        "brokenTarget": "id=com.demo:id/legacy_vip_banner",
+        "intent": { "text": "VIP 专区" },
+        "uiTreeCandidates": [
+          { "resourceId": "com.demo:id/home_title", "text": "首页", "enabled": true }
+        ]
+      },
+      "expected": { "shouldHeal": false }
+    },
+    {
+      "id": "SH-API-01",
+      "input": {
+        "kind": "api",
+        "errorText": "HTTP 404 Not Found: /api/v1/orders",
+        "brokenTarget": "/api/v1/orders",
+        "apiContext": {
+          "statusCode": 404,
+          "availablePaths": ["/api/v2/orders", "/api/v2/users"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "/api/v2/orders" }
+    },
+    {
+      "id": "SH-API-02",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.userName not found",
+        "brokenTarget": "$.userName",
+        "apiContext": {
+          "statusCode": 200,
+          "responseKeys": ["id", "user_name", "email"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.user_name" }
+    },
+    {
+      "id": "SH-API-03",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.items not found",
+        "brokenTarget": "$.items",
+        "apiContext": {
+          "statusCode": 200,
+          "wrappedPrefix": "data",
+          "responseKeys": ["code", "data.items", "data.total"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.data.items" }
+    },
+    {
+      "id": "SH-API-04",
+      "input": {
+        "kind": "api",
+        "errorText": "HTTP 404 Not Found: /api/v1/products/search",
+        "brokenTarget": "/api/v1/products/search",
+        "apiContext": {
+          "statusCode": 404,
+          "availablePaths": ["/api/v2/products/search", "/api/v2/cart"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "/api/v2/products/search" }
+    },
+    {
+      "id": "SH-API-05",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.order_status not found",
+        "brokenTarget": "$.order_status",
+        "apiContext": {
+          "statusCode": 200,
+          "responseKeys": ["id", "orderStatus", "amount"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.orderStatus" }
+    },
+    {
+      "id": "SH-API-06",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.accessToken not found",
+        "brokenTarget": "$.accessToken",
+        "apiContext": {
+          "statusCode": 200,
+          "responseKeys": ["access_token", "expires_in"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.access_token" }
+    },
+    {
+      "id": "SH-API-07",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.totalCount not found",
+        "brokenTarget": "$.totalCount",
+        "apiContext": {
+          "statusCode": 200,
+          "wrappedPrefix": "result",
+          "responseKeys": ["result.totalCount", "result.list"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.result.totalCount" }
+    },
+    {
+      "id": "SH-API-08",
+      "input": {
+        "kind": "api",
+        "errorText": "HTTP 404 Not Found: /v1/auth/refresh",
+        "brokenTarget": "/v1/auth/refresh",
+        "apiContext": {
+          "statusCode": 404,
+          "availablePaths": ["/v2/auth/refresh"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "/v2/auth/refresh" }
+    },
+    {
+      "id": "SH-API-09",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.createdAt not found",
+        "brokenTarget": "$.createdAt",
+        "apiContext": {
+          "statusCode": 200,
+          "responseKeys": ["id", "created_at"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.created_at" }
+    },
+    {
+      "id": "SH-API-10",
+      "input": {
+        "kind": "api",
+        "errorText": "jsonpath $.data.shippingFee not found",
+        "brokenTarget": "$.data.shippingFee",
+        "apiContext": {
+          "statusCode": 200,
+          "responseKeys": ["data.shipping_fee", "data.subtotal"]
+        }
+      },
+      "expected": { "shouldHeal": true, "patchedTarget": "$.data.shipping_fee" }
+    },
+    {
+      "id": "SH-API-11",
+      "input": {
+        "kind": "api",
+        "errorText": "HTTP 500 Internal Server Error on /api/v2/orders",
+        "brokenTarget": "/api/v2/orders",
+        "apiContext": {
+          "statusCode": 500,
+          "availablePaths": ["/api/v3/orders"]
+        }
+      },
+      "expected": { "shouldHeal": false }
+    },
+    {
+      "id": "SH-API-12",
+      "input": {
+        "kind": "api",
+        "errorText": "business_mismatch: 期望值 100 实际值 85",
+        "brokenTarget": "$.totalAmount",
+        "apiContext": {
+          "statusCode": 200,
+          "responseKeys": ["total_amount"]
+        }
+      },
+      "expected": { "shouldHeal": false }
+    }
+  ]
+}

@@ -998,6 +998,7 @@ window.__ModuleLoader__.load({
       ErrorBanner,
       startTestModeAiTask,
       buildFailureTriageAiTask,
+      confirmDialog,
       downloadFile,
     })
 

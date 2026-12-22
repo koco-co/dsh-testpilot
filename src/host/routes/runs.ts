@@ -348,8 +348,21 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (nextAttempt > limits.selfHealMaxRetries) {
       throw new HttpError(422, `已达到单次故障自愈上限（${limits.selfHealMaxRetries} 次），已丢弃失败副本，请转人工排查`, 'SELF_HEAL_LIMIT_REACHED')
     }
+    const body = (await readJson(req).catch(() => ({}))) as {
+      patchedSource?: string
+      healInput?: import('../../shared/self-heal-engine.js').SelfHealInput
+    }
+    let healResult: import('../../shared/self-heal-engine.js').SelfHealResult | null = null
+    if (body?.healInput && typeof body.healInput === 'object') {
+      const { healFailureCandidate } = await import('../../shared/self-heal-engine.js')
+      healResult = healFailureCandidate(body.healInput)
+    }
     const at = nowIso()
     const verifyRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+    const patchedSource =
+      typeof body?.patchedSource === 'string' && body.patchedSource.trim().length > 0
+        ? body.patchedSource
+        : healResult?.patchedSource
     const verifyRun = {
       ...run,
       id: verifyRunId,
@@ -358,6 +371,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       isTrialRun: true,
       selfHealCopyOf: id,
       selfHealAttempt: nextAttempt,
+      ...(patchedSource ? { selfHealPatchedSource: patchedSource } : {}),
+      ...(healResult ? { selfHealDiagnosis: healResult } : {}),
       startedAt: at,
       finishedAt: at,
       createdAt: at,
@@ -365,7 +380,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     } as Run
     await runs.put(verifyRunId, verifyRun)
     await runs.put(id, { ...run, selfHealAttempts: nextAttempt, updatedAt: at } as Run)
-    send(res, 201, { ok: true, attempt: nextAttempt, maxRetries: limits.selfHealMaxRetries, verifyRun })
+    send(res, 201, { ok: true, attempt: nextAttempt, maxRetries: limits.selfHealMaxRetries, verifyRun, ...(healResult ? { healResult } : {}) })
     return true
   }
 
@@ -374,16 +389,103 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const verifyRunId = decodeURIComponent(path.slice('/tp/api/runs/'.length, -'/self-heal/apply'.length))
     const verifyRun = await runs.get(verifyRunId)
     if (!verifyRun) throw new HttpError(404, `自愈验证运行不存在：${verifyRunId}`)
+    const at = nowIso()
+    const vExt = verifyRun as Run & { selfHealPatchedSource?: string }
+    let prevSnapshot: { assetKind: 'web' | 'app' | 'scenario'; assetId: string; previousVersion: number; previousSource?: string; previousUpdatedAt: string } | null = null
+    const webIdMatch = /^web:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')
+    const appId = verifyRun.app?.scriptId ?? (/^app:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')?.[1] ?? null)
+    if (webIdMatch?.[1]) {
+      const wsTable = tableOf<import('../../shared/entities.js').WebScript>('webscripts')
+      const ws = await wsTable.get(webIdMatch[1])
+      if (ws) {
+        prevSnapshot = {
+          assetKind: 'web',
+          assetId: ws.id,
+          previousVersion: ws.version ?? 1,
+          previousSource: ws.source,
+          previousUpdatedAt: ws.updatedAt,
+        }
+        if (vExt.selfHealPatchedSource) {
+          await wsTable.put(ws.id, { ...ws, source: vExt.selfHealPatchedSource, updatedAt: at, version: nextVersion(ws) })
+        }
+      }
+    } else if (appId) {
+      const asTable = tableOf<import('../../shared/entities.js').AppScript>('appscripts')
+      const as = await asTable.get(appId)
+      if (as) {
+        prevSnapshot = {
+          assetKind: 'app',
+          assetId: as.id,
+          previousVersion: (as as { version?: number }).version ?? 1,
+          previousSource: as.source,
+          previousUpdatedAt: as.meta?.updatedAt ?? at,
+        }
+        if (vExt.selfHealPatchedSource) {
+          await asTable.put(as.id, { ...as, source: vExt.selfHealPatchedSource, meta: { ...as.meta, updatedAt: at } })
+        }
+      }
+    }
     const formalRun = {
       ...verifyRun,
       isTrialRun: false,
       selfHealVerified: true,
-      updatedAt: nowIso(),
+      selfHealRolledBack: false,
+      ...(prevSnapshot ? { selfHealPrevSnapshot: prevSnapshot } : {}),
+      updatedAt: at,
     } as Run
     await runs.put(verifyRunId, formalRun)
-    await writeAudit('run.self_heal.apply', verifyRunId, 'L2 确认自愈新版本生效，转为首条自愈验证正式运行')
+    await writeAudit('run.self_heal.apply', verifyRunId, `L2 确认自愈新版本生效，转为首条自愈验证正式运行${prevSnapshot ? `（已留存 ${prevSnapshot.assetId} 旧版快照 v${prevSnapshot.previousVersion}）` : ''}`)
     const recomputedCases = await recomputeCasesForRun(tableOf, formalRun)
     send(res, 200, { ok: true, item: formalRun, recomputedCases })
+    return true
+  }
+
+  if (method === 'POST' && /^\/tp\/api\/runs\/[^/]+\/self-heal\/rollback$/.test(path)) {
+    assertHumanUiOrigin(req, '自愈版本一键回退旧版')
+    const runId = decodeURIComponent(path.slice('/tp/api/runs/'.length, -'/self-heal/rollback'.length))
+    const run = await runs.get(runId)
+    if (!run) throw new HttpError(404, `运行记录不存在：${runId}`)
+    const ext = run as Run & {
+      selfHealVerified?: boolean
+      selfHealRolledBack?: boolean
+      selfHealPrevSnapshot?: { assetKind: 'web' | 'app' | 'scenario'; assetId: string; previousVersion: number; previousSource?: string; previousUpdatedAt: string } | null
+    }
+    if (!ext.selfHealVerified) {
+      throw new HttpError(422, '仅「自愈验证」生效的运行记录支持一键回退旧版')
+    }
+    if (ext.selfHealRolledBack) {
+      throw new HttpError(409, `运行 ${runId} 的自愈版本已回退，请勿重复操作`)
+    }
+    const at = nowIso()
+    let restoredAssetId: string | null = null
+    const snap = ext.selfHealPrevSnapshot
+    if (snap && snap.previousSource !== undefined) {
+      if (snap.assetKind === 'web') {
+        const wsTable = tableOf<import('../../shared/entities.js').WebScript>('webscripts')
+        const ws = await wsTable.get(snap.assetId)
+        if (ws) {
+          await wsTable.put(ws.id, { ...ws, source: snap.previousSource, updatedAt: at, version: nextVersion(ws) })
+          restoredAssetId = ws.id
+        }
+      } else if (snap.assetKind === 'app') {
+        const asTable = tableOf<import('../../shared/entities.js').AppScript>('appscripts')
+        const as = await asTable.get(snap.assetId)
+        if (as) {
+          await asTable.put(as.id, { ...as, source: snap.previousSource, meta: { ...as.meta, updatedAt: at } })
+          restoredAssetId = as.id
+        }
+      }
+    }
+    const updatedRun = {
+      ...run,
+      selfHealRolledBack: true,
+      selfHealRolledBackAt: at,
+      updatedAt: at,
+    } as Run
+    await runs.put(runId, updatedRun)
+    await writeAudit('run.self_heal.rollback', runId, `一键回退自愈旧版${restoredAssetId ? `（已恢复 ${restoredAssetId}）` : ''}`)
+    const recomputedCases = await recomputeCasesForRun(tableOf, updatedRun)
+    send(res, 200, { ok: true, item: updatedRun, restoredAssetId, recomputedCases })
     return true
   }
 

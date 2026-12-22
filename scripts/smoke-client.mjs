@@ -1467,6 +1467,13 @@ assert(
   '#284 should provide contract change AI repair draft entry and db-sql-assistant L1 field-mapping draft workflow',
 )
 
+assert(
+  clientBundleText.includes('self-heal-rollback-btn') &&
+    clientBundleText.includes('一键回退旧版') &&
+    clientBundleText.includes('/self-heal/rollback'),
+  '#285 run detail panel should expose one-click self-heal rollback button',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

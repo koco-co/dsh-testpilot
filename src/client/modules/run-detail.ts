@@ -11,6 +11,7 @@ interface RunDetailKit {
   ErrorBanner: any
   startTestModeAiTask: (task: any) => Promise<string>
   buildFailureTriageAiTask: (run: RunRecord) => any
+  confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
 }
 
@@ -121,7 +122,28 @@ export function createRunDetailSection(kit: RunDetailKit) {
         const data = await call(`/tp/api/runs/${encodeURIComponent(activeVerifyRunId)}/self-heal/apply`, { method: 'POST' })
         setPendingVerifyRunId(null)
         const recomputed = Array.isArray(data.recomputedCases) ? data.recomputedCases.length : 0
-        setHealNotice(`已 L2 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}。`)
+        setHealNotice(`已 L2 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}；如需撤销可随时点击「一键回退旧版」。`)
+        if (data.item) props.onChange(data.item as RunRecord)
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setHealBusy(false)
+      }
+    }
+
+    const rollbackSelfHeal = async (): Promise<void> => {
+      const ok = await kit.confirmDialog('确认一键回退到自愈生效前的旧版本快照？回退操作将记录到审计日志。', {
+        title: '自愈版本一键回退旧版',
+        confirmLabel: '确认回退旧版',
+        danger: true,
+      })
+      if (!ok) return
+      setHealBusy(true)
+      setError(null)
+      setHealNotice(null)
+      try {
+        const data = await call(`/tp/api/runs/${encodeURIComponent(run.id)}/self-heal/rollback`, { method: 'POST' })
+        setHealNotice(`已一键回退自愈旧版${data.restoredAssetId ? `（已恢复 ${data.restoredAssetId}）` : ''}。`)
         if (data.item) props.onChange(data.item as RunRecord)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -167,6 +189,21 @@ export function createRunDetailSection(kit: RunDetailKit) {
               healBusy ? '确认生效中…' : 'L2 确认生效（转自愈验证）',
             )
           : null,
+        run.selfHealVerified && !run.selfHealRolledBack
+          ? h(
+              'button',
+              {
+                className: 'tp-btn tp-btn-danger',
+                'data-testid': 'self-heal-rollback-btn',
+                disabled: healBusy,
+                onClick: () => { void rollbackSelfHeal() },
+                title: '恢复自愈生效前保留的历史版本快照',
+              },
+              healBusy ? '回退中…' : '一键回退旧版',
+            )
+          : run.selfHealRolledBack
+            ? h('span', { className: 'tp-pill tp-pill-gray', 'data-testid': 'self-heal-rolled-back-badge' }, '已回退旧版')
+            : null,
         h(
           'button',
           {

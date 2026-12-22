@@ -56,6 +56,9 @@ export interface RunRecord {
   heartbeatAt?: string | null
   workerId?: string | null
   interruptedReason?: string | null
+  selfHealVerified?: boolean
+  selfHealRolledBack?: boolean
+  selfHealRolledBackAt?: string | null
   startedAt: string
   updatedAt?: string
   finishedAt?: string | null
