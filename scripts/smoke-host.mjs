@@ -3639,6 +3639,36 @@ expect(
 }
 console.log(`- #150: stream/status=200(available=${streamStatus.body.available}) 缺参/非法=422 离线/降级=${streamOffline.status} 缺scrcpy/adb单测=503/降级ok`)
 
+// #147：APK 拖拽上传超 1 MB 载荷回归（突破默认 1 MB readJson 上限，直达业务校验而非 413）
+{
+  const over1MbBase64 = Buffer.alloc(1_200_000, 0x41).toString('base64')
+  const nonApkLarge = await api('/tp/api/android/apps/install', {
+    method: 'POST',
+    body: JSON.stringify({ serial: 'emulator-5554', fileName: 'oversize-147.txt', base64: over1MbBase64 }),
+  })
+  expect(
+    nonApkLarge.status === 422 && String(nonApkLarge.body?.error ?? '').includes('.apk'),
+    `#147 超 1 MB 非 .apk 上传应由业务层返回 422 而非 413，实际 ${nonApkLarge.status} ${JSON.stringify(nonApkLarge.body).slice(0, 200)}`,
+  )
+  const apkLargeOffline = await api('/tp/api/android/apps/install', {
+    method: 'POST',
+    body: JSON.stringify({ serial: 'emulator-59999', fileName: 'large-147.apk', base64: over1MbBase64 }),
+  })
+  expect(
+    apkLargeOffline.status !== 413 && (apkLargeOffline.status === 409 || apkLargeOffline.status === 503),
+    `#147 超 1 MB .apk 上传不应被 1 MB 上限 413 拦截，应返回 409/503，实际 ${apkLargeOffline.status} ${JSON.stringify(apkLargeOffline.body).slice(0, 200)}`,
+  )
+  const nonHttpsUrl = await api('/tp/api/android/apps/install', {
+    method: 'POST',
+    body: JSON.stringify({ serial: 'emulator-5554', url: 'http://127.0.0.1:9999/demo.apk' }),
+  })
+  expect(
+    nonHttpsUrl.status === 422 && String(nonHttpsUrl.body?.error ?? '').includes('https://'),
+    `#147 非 https:// APK 下载地址应返回 422，实际 ${nonHttpsUrl.status} ${JSON.stringify(nonHttpsUrl.body).slice(0, 200)}`,
+  )
+  console.log(`- #147: >1MB Base64 上传穿透默认上限(nonApk=422, offline=${apkLargeOffline.status}) 非HTTPS=422 ok`)
+}
+
 // v1.14：APP 公共流程 + 串行套件（kind=app 资产编排，执行依赖 Appium 返回 422）
 const aflowCreated = await api('/tp/api/appflows', {
   method: 'POST',

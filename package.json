@@ -16,6 +16,7 @@
     "test:smoke": "node scripts/smoke-client.mjs",
     "target": "node examples/target/server.mjs",
     "test:web": "node scripts/smoke-web.mjs",
+    "test:app:emulator": "node scripts/smoke-app-emulator.mjs",
     "test:e2e": "node scripts/e2e-interactive.mjs",
     "check:skills": "node scripts/check-skills.mjs",
     "audit:tokens": "node scripts/design-token-audit.mjs",
