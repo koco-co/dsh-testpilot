@@ -1328,6 +1328,8 @@ export const dbFieldMappingSchema = z.object({
   businessName: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).default(''),
   sensitive: z.boolean().default(false),
+  status: z.enum(['draft', 'confirmed']).optional(),
+  createdBy: z.enum(['human', 'ai']).optional(),
   updatedAt: z.string().default(''),
 })
 

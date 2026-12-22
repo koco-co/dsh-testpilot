@@ -3,6 +3,7 @@
 import {
   dbConnectionCreate,
   dbConnectionPatch,
+  dbFieldMappingSchema,
   dbQueryRequest,
   sqlSnippetCreate,
   sqlSnippetPatch,
@@ -270,6 +271,54 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           }
           await tableOf<DbConnection>('dbconnections').delete?.(connection.id)
           send(res, 200, { ok: true })
+          return true
+        }
+        if (method === 'POST' && segments[0] === 'field-mappings' && segments[1] === 'draft' && segments.length === 2) {
+          // #284：L1 AI 字段业务含义映射草稿写入（不覆盖已人工确认映射，尊重生产库 L3 保护）
+          if (connection.envTag === 'prod') {
+            throw new HttpError(403, '生产标签数据库连接受 L3 保护，禁止 AI 写入字段映射草稿')
+          }
+          const raw = (await readJson(req)) as { mappings?: unknown }
+          const listInput = Array.isArray(raw?.mappings) ? raw.mappings : Array.isArray(raw) ? raw : null
+          if (!listInput || listInput.length === 0) {
+            throw new HttpError(422, '请提供至少一条字段映射草稿（mappings 数组）')
+          }
+          const parsedDrafts: DbConnection['fieldMappings'] = []
+          for (const entry of listInput.slice(0, 200)) {
+            const p = dbFieldMappingSchema.safeParse(entry)
+            if (!p.success) throw new HttpError(422, p.error.issues[0]?.message ?? '字段映射草稿格式不合法')
+            parsedDrafts.push({
+              ...p.data,
+              status: 'draft',
+              createdBy: 'ai',
+              updatedAt: nowIso(),
+            })
+          }
+          const existing = connection.fieldMappings ?? []
+          const byKey = new Map(existing.map((m) => [`${m.table}.${m.column}`, m]))
+          let added = 0
+          let updatedDrafts = 0
+          let skippedConfirmed = 0
+          for (const draft of parsedDrafts) {
+            const key = `${draft.table}.${draft.column}`
+            const cur = byKey.get(key)
+            if (cur && cur.status !== 'draft' && cur.createdBy !== 'ai') {
+              skippedConfirmed += 1
+              continue
+            }
+            if (cur) updatedDrafts += 1
+            else added += 1
+            byKey.set(key, draft)
+          }
+          const nextMappings = Array.from(byKey.values()).slice(0, 500)
+          const updated: DbConnection = {
+            ...connection,
+            fieldMappings: nextMappings,
+            meta: { ...connection.meta, updatedAt: nowIso(), version: nextVersion({ version: (connection.meta as { version?: number }).version ?? 1 }) } as DbConnection['meta'],
+          }
+          await tableOf<DbConnection>('dbconnections').put(connection.id, updated)
+          await rc.services.writeAudit('db.field_mappings.draft', connection.id, `added=${added} updated=${updatedDrafts} skippedConfirmed=${skippedConfirmed}`)
+          send(res, 200, { ok: true, added, updatedDrafts, skippedConfirmed, item: normalizeConnectionView(updated) })
           return true
         }
         if (method === 'GET' && segments[0] === 'tables' && segments.length === 1) {

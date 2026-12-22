@@ -420,6 +420,36 @@ export function createInterfacesSection(kit: ClientKit) {
       }
     }
 
+    const launchContractRepairAi = async (
+      scenarios: Array<{ id: string; name?: string }>,
+      casesList: Array<{ id: string; title?: string; interfaceId?: string }>,
+      changedInterfaces?: Array<{ interfaceId: string; key?: string; changes?: Array<{ field: string }> }>,
+    ): Promise<void> => {
+      const scLines = scenarios.slice(0, 10).map((s) => `${s.id}${s.name ? `（${s.name}）` : ''}`).join('、')
+      const caseLines = casesList.slice(0, 10).map((c) => `${c.id}${c.title ? `（${c.title}）` : ''}`).join('、')
+      const diffLines = (changedInterfaces ?? [])
+        .slice(0, 10)
+        .map((u) => `${u.interfaceId}${u.key ? ` ${u.key}` : ''}（变更字段：${(u.changes ?? []).map((c) => c.field).join(', ')}）`)
+        .join('；')
+      await startTestModeAiTask({
+        title: '依据契约变更一键修复受影响接口编排与用例草稿',
+        skill: 'api-case-orchestration',
+        context: [
+          diffLines ? `- 变更接口：${diffLines}` : '',
+          scLines ? `- 受影响节点流（${scenarios.length} 个）：${scLines}` : '',
+          caseLines ? `- 受影响用例（${casesList.length} 条）：${caseLines}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        instruction: [
+          '请依据 `api-case-orchestration` 技能处理本次 OpenAPI 契约变更影响：',
+          '1. 执行 `tp query interfaces` 与 `tp query scenarios` 核对变更后的最新请求参数、请求体与响应字段定义；',
+          '2. 针对受影响的节点流与接口用例，通过 `tp update scenarios --id <SCN-###> --stdin` 或 `tp draft scenarios --stdin` 生成修复后的草稿（保留人工断言意图，仅同步契约变更字段）；',
+          '3. 汇报本次修复的节点流/用例编号与字段变更说明，提示用户复核后生效。',
+        ].join('\n'),
+      })
+    }
+
     const doImport = async (event?: React.FormEvent, useSelected = false): Promise<void> => {
       event?.preventDefault()
       if (!uploadPath.trim() && !content.trim()) {
@@ -591,6 +621,22 @@ export function createInterfacesSection(kit: ClientKit) {
                         },
                       },
                       `查看受影响节点流（${lastAffected.scenarios.length}）`,
+                    ),
+                  ]
+                : []),
+              ...(lastAffected && (lastAffected.scenarios.length > 0 || lastAffected.cases.length > 0)
+                ? [
+                    h(
+                      'button',
+                      {
+                        key: 'affected-ai-heal',
+                        className: 'tp-btn tp-btn-sm',
+                        'data-testid': 'contract-ai-heal-draft',
+                        onClick: () => {
+                          void launchContractRepairAi(lastAffected.scenarios, lastAffected.cases)
+                        },
+                      },
+                      '一键交 AI 修复草稿',
                     ),
                   ]
                 : []),
@@ -857,6 +903,25 @@ export function createInterfacesSection(kit: ClientKit) {
                                       },
                                       `跳转节点流 ${sc.id}${sc.name ? `（${sc.name}）` : ''} →`,
                                     ),
+                                  )
+                                : null,
+                              contractPreview.affectedScenarios?.length || contractPreview.affectedCases?.length
+                                ? h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'tp-btn tp-btn-sm',
+                                      'data-testid': 'contract-preview-ai-heal',
+                                      onClick: () => {
+                                        setShowImport(false)
+                                        void launchContractRepairAi(
+                                          contractPreview.affectedScenarios ?? [],
+                                          contractPreview.affectedCases ?? [],
+                                          contractPreview.updated ?? [],
+                                        )
+                                      },
+                                    },
+                                    '一键交 AI 修复草稿',
                                   )
                                 : null,
                             ),

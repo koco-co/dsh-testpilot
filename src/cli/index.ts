@@ -121,7 +121,7 @@ const CLI_SUBCOMMANDS: Record<string, string[]> = {
   api: ['import', 'run'],
   cases: ['generate'],
   run: ['get', 'analyze', 'scenario', 'web', 'app'],
-  db: ['connections', 'schema', 'sql', 'snippet-save'],
+  db: ['connections', 'schema', 'sql', 'snippet-save', 'field-mappings'],
   defect: ['status', 'dedup'],
   app: ['devices', 'ui-tree'],
   batch: ['create', 'list'],
@@ -288,6 +288,7 @@ function printHelp(topic?: string): void {
       '  tp db schema <connId> [--table <name>]          查看数据库表清单或指定表字段结构',
       '  tp db sql <connId> (--sql <text>|--file|--stdin) [--params <json>] [--limit <n>] 执行只读 SQL',
       '  tp db snippet-save (--data|--file|--stdin)      保存公共 SQL 模板',
+      '  tp db field-mappings <connId> (--data|--stdin)  保存表字段业务含义映射草稿（L1）',
       '  tp defect status <defectId> --to <status> [--assignee <name>] [--note <text>] 流转缺陷状态',
       '  tp defect dedup (--data|--file|--stdin)         缺陷查重预检',
       '  tp app devices [--detect]                       列出或实时探测 Android 设备',
@@ -322,6 +323,7 @@ function printHelp(topic?: string): void {
       '  tp db schema <connId> [--table <name>]',
       '  tp db sql <connId> (--sql <text> | --file <path> | --stdin) [--params <json>] [--limit <n>]',
       '  tp db snippet-save (--data <json> | --file <path> | --stdin)',
+      '  tp db field-mappings <connId> (--data <json> | --file <path> | --stdin)',
     ],
   }
   const lines = (topic && sections[topic]) || sections.general
@@ -764,10 +766,16 @@ async function main(): Promise<void> {
       printJson(await request('POST', '/tp/api/sqlsnippets', readJsonInput(flags)), flags)
       return
     }
+    if (sub === 'field-mappings') {
+      const connId = args[2] ?? flags.id ?? flags.connection
+      if (!connId) failJson({ code: 'MISSING_ID', error: '用法：tp db field-mappings <connId> (--data <json> | --file <path> | --stdin)' })
+      printJson(await request('POST', `/tp/api/db/connections/${encodeURIComponent(connId)}/field-mappings/draft`, readJsonInput(flags)), flags)
+      return
+    }
     failJson({
       code: 'UNKNOWN_SUBCOMMAND',
       error: `未知 db 子命令：${sub ?? ''}`,
-      hint: '支持：connections, schema, sql, snippet-save',
+      hint: '支持：connections, schema, sql, snippet-save, field-mappings',
     })
   }
 

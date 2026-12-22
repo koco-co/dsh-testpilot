@@ -22,6 +22,7 @@ export function createDbSchemaPage(kit: ClientKit) {
     usePageAction,
     navigateWorkbench,
     confirmDialog,
+    startTestModeAiTask,
     nowText,
     Button,
     Select,
@@ -146,6 +147,8 @@ export function createDbSchemaPage(kit: ClientKit) {
           column: mappingColumn,
           businessName: name,
           description: mappingDesc.trim(),
+          status: 'confirmed',
+          createdBy: 'human',
           updatedAt: new Date().toISOString(),
         }
         const next = [...allMappings.filter((m) => !isOriginal(m) && !(m.table === targetTable && m.column === mappingColumn)), entry]
@@ -170,6 +173,42 @@ export function createDbSchemaPage(kit: ClientKit) {
       }
     }
 
+    const confirmMappingDraft = async (mapping: DbFieldMapping): Promise<void> => {
+      setPageError(null)
+      try {
+        const next = allMappings.map((m) =>
+          m.table === mapping.table && m.column === mapping.column
+            ? { ...m, status: 'confirmed' as const, updatedAt: new Date().toISOString() }
+            : m,
+        )
+        await call(`/tp/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
+        connections.reload()
+      } catch (err) {
+        setPageError(toErrorMessage(err))
+      }
+    }
+    const launchAiMappingDraft = async (): Promise<void> => {
+      if (!activeConn || !selectedTableFull) return
+      const colSummary = cols
+        .slice(0, 40)
+        .map((c) => `${c.name}(${c.type || 'unknown'}${c.comment ? `, 注释: ${c.comment}` : ''})`)
+        .join('、')
+      await startTestModeAiTask({
+        title: `为数据表 ${selectedTableFull} 生成字段业务含义映射草稿`,
+        skill: 'db-sql-assistant',
+        context: [
+          `数据库连接：${activeConn.id}（${activeConn.name}，${activeConn.kind ?? 'sqlite'}）`,
+          `目标数据表：${selectedTableFull}`,
+          `字段列表（共 ${cols.length} 列）：${colSummary || '请先执行 tp db schema 获取'}`,
+        ].join('\n'),
+        instruction: [
+          '请依据 `db-sql-assistant` 技能为该表生成字段业务含义映射草稿（L1 写入）：',
+          `1. 结合字段名、类型与注释推理每个字段的中文业务名称、简明说明及是否敏感字段（sensitive）；`,
+          `2. 调用 \`tp db field-mappings ${activeConn.id} --stdin\` 写入 L1 草稿（不会覆盖已人工确认的映射）；`,
+          '3. 汇报本次生成的草稿条数与标记为敏感的字段，提示用户在「表结构与映射」页确认生效。',
+        ].join('\n'),
+      })
+    }
     const selectTable = (name: string): void => {
       setTableName(name)
       setFilterColumn('')
@@ -332,9 +371,14 @@ export function createDbSchemaPage(kit: ClientKit) {
                       { className: 'tp-stack', style: { padding: '12px 16px 16px' } },
                       h(
                         'div',
-                        { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between' } },
+                        { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
                         h('span', { className: 'tp-hint' }, `共 ${tableMappings.length} 条 · 连接内合计 ${allMappings.length} 条；字段映射用于把数据库字段与业务字段名、用例断言字段对齐。`),
-                        h(Button, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新建字段映射'),
+                        h(
+                          'div',
+                          { className: 'tp-row', style: { gap: 6 } },
+                          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: cols.length === 0 || !activeConn, 'data-testid': 'db-ai-field-mappings', onClick: () => { void launchAiMappingDraft() } }, 'AI 生成字段映射草稿'),
+                          h(Button, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新建字段映射'),
+                        ),
                       ),
                       cols.length === 0
                         ? h(Empty, { text: '请先选择左侧数据表' })
@@ -358,14 +402,22 @@ export function createDbSchemaPage(kit: ClientKit) {
                                   'tr',
                                   { key: `${mapping.table}.${mapping.column}` },
                                   h('td', { className: 'tp-mono' }, mapping.column),
-                                  h('td', null, h('strong', null, mapping.businessName)),
+                                  h('td', null,
+                                    h('div', { className: 'tp-row', style: { alignItems: 'center', gap: 6 } },
+                                      h('strong', null, mapping.businessName),
+                                      mapping.status === 'draft' ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI 草稿') : null,
+                                    ),
+                                  ),
                                   h('td', null, mapping.description || '—'),
                                   h('td', { className: 'tp-nowrap tp-hint' }, mapping.updatedAt ? nowText(mapping.updatedAt) : '—'),
                                   h(
                                     'td',
                                     { className: 'tp-table-actions' },
                                     h(RowActions, {
-                                      direct: [{ label: '编辑', onClick: () => openMappingEdit(mapping) }],
+                                      direct: [
+                                        ...(mapping.status === 'draft' ? [{ label: '确认', onClick: () => { void confirmMappingDraft(mapping) } }] : []),
+                                        { label: '编辑', onClick: () => openMappingEdit(mapping) },
+                                      ],
                                       overflow: [{ label: '删除', danger: true, onClick: () => { void removeMapping(mapping) } }],
                                     }),
                                   ),

@@ -1457,6 +1457,16 @@ assert(
   '#189 functional cases list should provide web/app/unlinked automation filter and gate APP generation on Appium capability',
 )
 
+assert(
+  clientBundleText.includes('contract-ai-heal-draft') &&
+    clientBundleText.includes('contract-preview-ai-heal') &&
+    clientBundleText.includes('一键交 AI 修复草稿') &&
+    clientBundleText.includes('db-ai-field-mappings') &&
+    clientBundleText.includes('AI 生成字段映射草稿') &&
+    clientBundleText.includes('tp db field-mappings'),
+  '#284 should provide contract change AI repair draft entry and db-sql-assistant L1 field-mapping draft workflow',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

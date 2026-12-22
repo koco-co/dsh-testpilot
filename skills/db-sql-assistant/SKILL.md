@@ -8,6 +8,7 @@ cli:
   - db schema
   - db sql
   - db snippet-save
+  - db field-mappings
   - query sql
 outputSchema:
   type: object
@@ -56,8 +57,9 @@ entryPoints:
 3. **编写并真实验证 SQL**：
    - 结合目标库方言编写清晰、带合理 `LIMIT` 的只读 SQL；涉及过滤条件时说明可参数化占位符含义。
    - 通过 `tp db sql <connId> --limit 50 --stdin` 真实验证语法与返回数据；若报错则按错误信息与表结构修正后复测。
-4. **按需沉淀公共 SQL 模板**：
-   - 先执行 `tp query sql --fields id,name,connectionId` 避免重名；若该 SQL 适合作为节点流 `db_assert` 步骤或高频回归核对模板，向用户确认后通过 `tp db snippet-save --stdin` 保存（字段见 [references/sql-contract.md](references/sql-contract.md)）。
+4. **按需沉淀公共 SQL 模板与字段业务含义映射草稿**：
+   - 公共 SQL 模板：先执行 `tp query sql --fields id,name,connectionId` 避免重名；若该 SQL 适合作为节点流 `db_assert` 步骤或高频回归核对模板，向用户确认后通过 `tp db snippet-save --stdin` 保存（字段见 [references/sql-contract.md](references/sql-contract.md)）。
+   - 字段业务含义映射草稿（L1）：当用户要求梳理表字段业务含义或补全敏感字段标注时，先执行 `tp db schema <connId> --table <tableName>` 读取真实列信息，再通过 `tp db field-mappings <connId> --stdin` 传入 `{"mappings":[{"table":"...","column":"...","businessName":"...","description":"...","sensitive":false}]}` 保存 L1 草稿（不会覆盖已人工确认的映射），并提示用户在「表结构与映射」页确认生效。
 5. **清晰汇报**：给出最终验证通过的 SQL、返回数据摘要与断言用法建议（如期望行数或关键字段校验）。
 
 ## 失败处理

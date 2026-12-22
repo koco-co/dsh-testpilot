@@ -3073,6 +3073,35 @@ const dbMissing = await api('/tp/api/db/connections', {
 expect(dbMissing.status === 422, `不存在的文件应 422，实际 ${dbMissing.status}`)
 console.log(`- v1.4: 数据库表=${dbTables.body.tables.length} 查询行=${dbQuery.body.rows.length} 写操作拒绝=yes`)
 
+// #284：db-sql-assistant 字段业务含义映射 AI 草稿（L1 写入，不覆盖人工确认映射）
+const humanMapPatch = await api('/tp/api/db/connections/DB-001', {
+  method: 'PATCH',
+  body: JSON.stringify({
+    fieldMappings: [
+      { table: 'users', column: 'id', businessName: '人工确认主键', description: '人工维护', status: 'confirmed', createdBy: 'human' },
+    ],
+  }),
+})
+expect(humanMapPatch.status === 200, `#284 人工字段映射写入失败：${humanMapPatch.status}`)
+const aiMapDraft = await api('/tp/api/db/connections/DB-001/field-mappings/draft', {
+  method: 'POST',
+  body: JSON.stringify({
+    mappings: [
+      { table: 'users', column: 'id', businessName: 'AI 尝试覆盖主键', description: '应被跳过' },
+      { table: 'users', column: 'role', businessName: '用户角色', description: '区分管理员与普通成员', sensitive: false },
+    ],
+  }),
+})
+expect(
+  aiMapDraft.status === 200 &&
+    aiMapDraft.body.added === 1 &&
+    aiMapDraft.body.skippedConfirmed === 1 &&
+    aiMapDraft.body.item.fieldMappings.some((m) => m.column === 'id' && m.businessName === '人工确认主键') &&
+    aiMapDraft.body.item.fieldMappings.some((m) => m.column === 'role' && m.status === 'draft' && m.createdBy === 'ai'),
+  `#284 L1 字段映射草稿写入异常：${aiMapDraft.status} ${JSON.stringify(aiMapDraft.body)}`,
+)
+console.log('- #284: 字段映射 L1 AI 草稿写入=ok 人工确认保护=ok')
+
 // v1.12：公共 SQL 模板（只读查询复用 + 参数占位）
 const snippetCreated = await api('/tp/api/sqlsnippets', {
   method: 'POST',

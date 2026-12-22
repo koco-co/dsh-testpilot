@@ -6,6 +6,9 @@ export interface DbFieldMapping {
   column: string
   businessName: string
   description: string
+  sensitive?: boolean
+  status?: 'draft' | 'confirmed'
+  createdBy?: 'human' | 'ai'
   updatedAt: string
 }
 
