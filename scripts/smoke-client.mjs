@@ -1474,6 +1474,14 @@ assert(
   '#285 run detail panel should expose one-click self-heal rollback button',
 )
 
+assert(
+  clientBundleText.includes('runs-batch-triage-btn') &&
+    clientBundleText.includes('批量聚类归因') &&
+    clientBundleText.includes('/tp/api/runs/batch-triage') &&
+    clientBundleText.includes('起草防重缺陷'),
+  '#286 runs page should provide batch failure triage clustering and anti-dup defect drafting',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

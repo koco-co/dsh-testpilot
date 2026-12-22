@@ -60,6 +60,22 @@ export function createRunsSection(kit: ClientKit) {
     const [expandedBatches, setExpandedBatches] = useState<Record<string, boolean>>({})
     const [triageMessage, setTriageMessage] = useState<string | null>(null)
     const [triageError, setTriageError] = useState<string | null>(null)
+    const [batchTriageBusy, setBatchTriageBusy] = useState(false)
+    const [batchTriageData, setBatchTriageData] = useState<{
+      totalFailed: number
+      clusterCount: number
+      clusters: Array<{
+        clusterId: string
+        label: string
+        signature: string
+        runIds: string[]
+        count: number
+        sampleError: string
+        suggestedDefectDraft: { title: string; severity: string; description: string; similarSignature: string; runIds: string[] }
+        dedup: { recommendation: string; matchedOpen?: Array<{ id: string; title: string }>; matchedRecentClosed?: Array<{ id: string }>; matchedRejectedOrCannotRepro?: Array<{ id: string }> }
+      }>
+    } | null>(null)
+    const [draftingClusterId, setDraftingClusterId] = useState<string | null>(null)
     const batchItems = batchRuns.data?.items ?? []
     const hasRunFilters = Boolean(statusFilter || searchQuery.trim() || conditions.length > 0)
     const clearRunFilters = (): void => {
@@ -197,6 +213,46 @@ export function createRunsSection(kit: ClientKit) {
         setSelectedIds((prev) => Array.from(new Set([...prev, ...pageDeletableIds])))
       }
     }
+    const runBatchTriage = async (runIds?: string[], batchRunId?: string): Promise<void> => {
+      setBatchTriageBusy(true)
+      setTriageError(null)
+      try {
+        const res = await call('/tp/api/runs/batch-triage', {
+          method: 'POST',
+          body: JSON.stringify(batchRunId ? { batchRunId } : runIds && runIds.length > 0 ? { runIds } : {}),
+        })
+        setBatchTriageData(res)
+      } catch (err) {
+        setTriageError(toErrorMessage(err))
+      } finally {
+        setBatchTriageBusy(false)
+      }
+    }
+
+    const createClusterDefectDraft = async (cluster: NonNullable<typeof batchTriageData>['clusters'][number]): Promise<void> => {
+      setDraftingClusterId(cluster.clusterId)
+      setTriageError(null)
+      try {
+        const res = await call('/tp/api/defects', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: cluster.suggestedDefectDraft.title,
+            severity: cluster.suggestedDefectDraft.severity,
+            description: cluster.suggestedDefectDraft.description,
+            similarSignature: cluster.suggestedDefectDraft.similarSignature,
+            runId: cluster.runIds[0] ?? null,
+          }),
+        })
+        setTriageMessage(`已按聚类 ${cluster.clusterId} 起草防重缺陷 ${res.item?.id ?? ''}`)
+      } catch (err) {
+        setTriageError(toErrorMessage(err))
+      } finally {
+        setDraftingClusterId(null)
+      }
+    }
+
+    const failedIdsOnPage = items.filter((item) => item.status === 'failed').map((item) => item.id)
+
     const openDeleteConfirm = (ids: string[]): void => {
       if (ids.length === 0) return
       setDeleteError(null)
@@ -329,6 +385,19 @@ export function createRunsSection(kit: ClientKit) {
                 )
               : null,
             h('button', { className: 'tp-btn', onClick: () => list.reload() }, '刷新'),
+            failedIdsOnPage.length > 0
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    'data-testid': 'runs-batch-triage-btn',
+                    disabled: batchTriageBusy,
+                    onClick: () => { void runBatchTriage(failedIdsOnPage) },
+                  },
+                  batchTriageBusy ? '聚类分析中…' : `批量聚类归因（${failedIdsOnPage.length}）`,
+                )
+              : null,
             h(
               Select,
               {
@@ -596,6 +665,58 @@ export function createRunsSection(kit: ClientKit) {
               }),
               h('span', null, '同步删除磁盘上的运行产物目录（默认仅删除记录，保留本地截图、trace 与运行日志）'),
             ),
+          )
+        : null,
+      batchTriageData
+        ? h(
+            Modal,
+            {
+              title: `批量失败归因聚类（${batchTriageData.totalFailed} 条失败 → ${batchTriageData.clusterCount} 组根因）`,
+              wide: true,
+              onClose: () => setBatchTriageData(null),
+              footer: h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchTriageData(null) }, '关闭'),
+            },
+            batchTriageData.clusters.length === 0
+              ? h(Empty, { text: '暂无可聚类的失败运行' })
+              : h(
+                  'div',
+                  { className: 'tp-stack', style: { gap: 10 } },
+                  batchTriageData.clusters.map((cluster) => {
+                    const rec = cluster.dedup?.recommendation
+                    const recText =
+                      rec === 'merge_existing'
+                        ? `命中未关闭缺陷 ${(cluster.dedup.matchedOpen ?? []).map((d) => d.id).join('、')}（建议合并追加证据）`
+                        : rec === 'reopen_closed'
+                          ? `命中近期已关闭缺陷 ${(cluster.dedup.matchedRecentClosed ?? []).map((d) => d.id).join('、')}（建议重新打开）`
+                          : rec === 'warn_previously_rejected'
+                            ? `命中历史已拒绝/无法复现缺陷 ${(cluster.dedup.matchedRejectedOrCannotRepro ?? []).map((d) => d.id).join('、')}（请审慎核对）`
+                            : '防重预检通过，可起草新缺陷'
+                    return h(
+                      'div',
+                      { key: cluster.clusterId, className: 'tp-surface-box' },
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                        h('strong', null, `${cluster.clusterId} · ${cluster.label}（${cluster.count} 条）`),
+                        isDefectModuleVisible()
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tp-btn tp-btn-sm',
+                                disabled: draftingClusterId === cluster.clusterId,
+                                onClick: () => { void createClusterDefectDraft(cluster) },
+                              },
+                              draftingClusterId === cluster.clusterId ? '起草中…' : '起草防重缺陷',
+                            )
+                          : null,
+                      ),
+                      h('div', { className: 'tp-hint tp-mono', style: { marginTop: 4 } }, `运行：${cluster.runIds.join('、')}`),
+                      h('div', { className: 'tp-hint', style: { marginTop: 4 } }, `代表性错误：${cluster.sampleError}`),
+                      h('div', { className: 'tp-hint', style: { marginTop: 4 } }, `防重预检：${recText}`),
+                    )
+                  }),
+                ),
           )
         : null,
       detailRunId ? h(RunDrawer, { runId: detailRunId, onClose: () => setDetailRunId(null), onRunChange: () => list.reload() }) : null,

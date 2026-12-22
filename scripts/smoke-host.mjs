@@ -5830,6 +5830,17 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   })
   expect(dedup.status === 200 && dedup.body.recommendation === 'merge_existing', `#286 相似防重应命中未关闭缺陷：${JSON.stringify(dedup.body)}`)
 
+  const batchTriage = await api('/tp/api/runs/batch-triage', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+  expect(
+    batchTriage.status === 200 &&
+      typeof batchTriage.body.totalFailed === 'number' &&
+      Array.isArray(batchTriage.body.clusters),
+    `#286 套件批量归因聚类接口异常：${batchTriage.status} ${JSON.stringify(batchTriage.body)}`,
+  )
+
   // 关联一个真实必然失败的节点流，验证复测真实重跑失败后自动重开缺陷
   const failScn286 = await api('/tp/api/scenarios', {
     method: 'POST',

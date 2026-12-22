@@ -1,0 +1,1737 @@
+{
+  "version": "1.0.0",
+  "referenceTime": "2026-12-20T00:00:00Z",
+  "description": "#286 批量归因聚类（32组）与全状态相似缺陷防重（40组）标准评测集",
+  "clusterSamples": [
+    {
+      "id": "CLU-API5XX-01",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/orders/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-011"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/orders/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-099"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9980"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-02",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/payments/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-111"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/payments/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-199"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9981"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-03",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/inventory/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-211"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/inventory/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-299"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9982"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-04",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/checkout/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-311"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/checkout/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-399"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9983"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-05",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/cart/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-411"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/cart/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-499"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9984"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-06",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/refunds/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-511"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/refunds/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-599"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9985"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-07",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/invoices/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-611"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/invoices/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-699"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9986"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-API5XX-08",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/coupons/1001",
+          "statusCode": 500,
+          "error": "HTTP 500 Internal Server Error trace_id=abc-711"
+        },
+        {
+          "id": "R2",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/coupons/2099",
+          "statusCode": 502,
+          "error": "HTTP 502 Bad Gateway trace_id=xyz-799"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/auth/login",
+          "statusCode": 401,
+          "error": "HTTP 401 Unauthorized req_id=9987"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-01",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-001",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-100"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-001",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-200"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-001",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-02",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-002",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-101"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-002",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-201"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-002",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-03",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-003",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-102"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-003",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-202"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-003",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-04",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-004",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-103"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-004",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-203"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-004",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-05",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-005",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-104"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-005",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-204"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-005",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-06",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-006",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-105"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-006",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-205"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-006",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-07",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-007",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-106"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-007",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-206"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-007",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-WEB-08",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "web",
+          "url": "web://WEB-008",
+          "error": "locator.click: Timeout 30000ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-107"
+        },
+        {
+          "id": "R2",
+          "kind": "web",
+          "url": "web://WEB-008",
+          "error": "locator.click: Timeout 30050ms exceeded. <div class=\"cdk-overlay-backdrop\"> intercepts pointer events RUN-207"
+        },
+        {
+          "id": "R3",
+          "kind": "web",
+          "url": "web://WEB-008",
+          "error": "assert failed: 期望总额 99 实际 88"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-01",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-001",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_0 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-001",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_0 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-001",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-02",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-002",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_1 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-002",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_1 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-002",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-03",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-003",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_2 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-003",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_2 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-003",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-04",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-004",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_3 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-004",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_3 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-004",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-05",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-005",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_4 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-005",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_4 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-005",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-06",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-006",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_5 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-006",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_5 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-006",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-07",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-007",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_6 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-007",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_6 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-007",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-APP-08",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "app",
+          "url": "app://APP-008",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_7 at 2026-12-20T10:00:01Z"
+        },
+        {
+          "id": "R2",
+          "kind": "app",
+          "url": "app://APP-008",
+          "error": "NoSuchElementError: id=com.demo:id/btn_pay_7 at 2026-12-20T10:05:44Z"
+        },
+        {
+          "id": "R3",
+          "kind": "app",
+          "url": "app://APP-008",
+          "error": "ECONNREFUSED 127.0.0.1:4723"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-01",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-001",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-001",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=770"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-02",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-002",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-002",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=771"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-03",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-003",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-003",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=772"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-04",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-004",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-004",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=773"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-05",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-005",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-005",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=774"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-06",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-006",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-006",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=775"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-07",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-007",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-007",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=776"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    },
+    {
+      "id": "CLU-PERF-08",
+      "failures": [
+        {
+          "id": "R1",
+          "kind": "perf",
+          "target": "PERF-008",
+          "error": "SLA 未达标：P95 2800ms 超过阈值 2000ms"
+        },
+        {
+          "id": "R2",
+          "kind": "perf",
+          "target": "PERF-008",
+          "error": "SLA 未达标：P99 5600ms 超过阈值 5000ms"
+        },
+        {
+          "id": "R3",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found"
+        },
+        {
+          "id": "R4",
+          "kind": "interface",
+          "url": "http://127.0.0.1:8080/api/v1/health",
+          "statusCode": 404,
+          "error": "HTTP 404 Not Found req_id=777"
+        }
+      ],
+      "expectedGroups": [
+        [
+          "R1",
+          "R2"
+        ],
+        [
+          "R3",
+          "R4"
+        ]
+      ]
+    }
+  ],
+  "dedupSamples": [
+    {
+      "id": "DD-OPEN-01",
+      "candidate": {
+        "title": "结算接口提交空购物车返回 500 异常"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-100",
+          "title": "结算接口提交空购物车返回 500 服务端异常",
+          "status": "open",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-02",
+      "candidate": {
+        "title": "登录页欢迎弹窗遮罩拦截 Cookie 按钮点击超时"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-101",
+          "title": "登录页欢迎弹窗遮罩拦截 Cookie 按钮导致点击超时",
+          "status": "in_progress",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-03",
+      "candidate": {
+        "title": "订单详情接口未携带鉴权头仍返回 200"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-102",
+          "title": "订单详情接口未携带鉴权头返回 200 泄露数据",
+          "status": "resolved",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-04",
+      "candidate": {
+        "title": "商品搜索输入特殊字符触发 SQL 报错"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-103",
+          "title": "[RUN-102] 商品搜索输入特殊字符触发 SQL 报错",
+          "status": "draft",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-05",
+      "candidate": {
+        "title": "APP 支付按钮点击后闪退无响应",
+        "similarSignature": "app:pay:crash"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-104",
+          "title": "APP 支付按钮点击后闪退无响应问题",
+          "status": "open",
+          "updatedAt": "2026-12-18T10:00:00Z",
+          "similarSignature": "app:pay:crash"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-06",
+      "candidate": {
+        "title": "压测场景高并发下 P99 延迟突破 5000ms"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-105",
+          "title": "压测场景高并发下 P99 延迟超 5000ms SLA 熔断",
+          "status": "open",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-07",
+      "candidate": {
+        "title": "导出缺陷台账 CSV 中文列头乱码"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-106",
+          "title": "导出缺陷台账 CSV 文件中文列头乱码",
+          "status": "in_progress",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-08",
+      "candidate": {
+        "title": "Web 自动化回放结束后未清理临时浏览器进程"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-107",
+          "title": "Web 自动化回放结束后残留临时浏览器进程",
+          "status": "open",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-09",
+      "candidate": {
+        "title": "接口环境切换后变量替换仍引用旧环境 Token"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-108",
+          "title": "接口环境切换后变量仍引用旧环境 Token",
+          "status": "resolved",
+          "updatedAt": "2026-12-18T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-OPEN-10",
+      "candidate": {
+        "title": "数据库只读查询执行 WITH CTE 语句被误拦截",
+        "similarSignature": "db:cte:blocked"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-109",
+          "title": "数据库只读查询 WITH CTE 语句被误拦",
+          "status": "open",
+          "updatedAt": "2026-12-18T10:00:00Z",
+          "similarSignature": "db:cte:blocked"
+        }
+      ],
+      "expectedRecommendation": "merge_existing"
+    },
+    {
+      "id": "DD-CLOSED-01",
+      "candidate": {
+        "title": "用户注册重复邮箱未返回 409 冲突码"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-200",
+          "title": "用户注册重复邮箱未返回 409 冲突状态码",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-02",
+      "candidate": {
+        "title": "购物车修改数量为负数后合计金额变为负值"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-201",
+          "title": "购物车修改商品数量为负数合计金额为负值",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-03",
+      "candidate": {
+        "title": "OpenAPI YAML 导入包含中文路径时解析失败"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-202",
+          "title": "OpenAPI YAML 导入中文路径解析失败",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-04",
+      "candidate": {
+        "title": "节点流循环步骤超过上限未触发拦截提示"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-203",
+          "title": "节点流循环步骤超上限未触发拦截提示",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-05",
+      "candidate": {
+        "title": "APP 设备工作台旋转屏幕后触控坐标偏移"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-204",
+          "title": "APP 设备工作台旋转屏幕后触控坐标发生偏移",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-06",
+      "candidate": {
+        "title": "压测报告导出 Markdown 缺少 P99 分位指标"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-205",
+          "title": "压测报告导出 Markdown 缺少 P99 分位字段",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-07",
+      "candidate": {
+        "title": "缺陷列表按状态筛选已解决时计数不准确"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-206",
+          "title": "缺陷列表按已解决状态筛选计数不准确",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-08",
+      "candidate": {
+        "title": "运行中心选择近 7 天时间范围筛选结果为空"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-207",
+          "title": "运行中心选择近 7 天时间范围筛选为空",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-09",
+      "candidate": {
+        "title": "功能用例打回修订后未自动重置为草稿状态"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-208",
+          "title": "功能用例打回修订未自动重置为草稿状态",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-CLOSED-10",
+      "candidate": {
+        "title": "公共 SQL 模板删除时未校验节点流引用关系"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-209",
+          "title": "公共 SQL 模板删除未校验节点流引用保护",
+          "status": "closed",
+          "updatedAt": "2026-12-05T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "reopen_closed"
+    },
+    {
+      "id": "DD-REJ-01",
+      "candidate": {
+        "title": "弱网环境下图片加载慢超过 3 秒"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-300",
+          "title": "弱网环境下首页图片加载超过 3 秒",
+          "status": "rejected",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-02",
+      "candidate": {
+        "title": "偶发一次 DNS 解析抖动导致接口超时"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-301",
+          "title": "偶发 DNS 解析抖动导致接口请求超时",
+          "status": "cannot_reproduce",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-03",
+      "candidate": {
+        "title": "第三方支付沙箱网关维护期间返回 503"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-302",
+          "title": "第三方支付沙箱网关维护返回 503 不可用",
+          "status": "rejected",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-04",
+      "candidate": {
+        "title": "旧版 IE11 浏览器样式错位不兼容"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-303",
+          "title": "IE11 浏览器页面样式错位不兼容",
+          "status": "rejected",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-05",
+      "candidate": {
+        "title": "模拟器首次冷启动超过 45 秒超时"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-304",
+          "title": "Android 模拟器首次冷启动超 45 秒超时",
+          "status": "cannot_reproduce",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-06",
+      "candidate": {
+        "title": "本地代理开启时压测请求被拦截"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-305",
+          "title": "本机代理开启导致压测请求被安全拦截",
+          "status": "rejected",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-07",
+      "candidate": {
+        "title": "未登录访客直接访问后台管理页跳回登录"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-306",
+          "title": "未登录访客访问后台管理页重定向登录页",
+          "status": "rejected",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-08",
+      "candidate": {
+        "title": "极端高并发 5000 并发下本机端口耗尽"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-307",
+          "title": "单机 5000 并发下本地临时端口耗尽",
+          "status": "cannot_reproduce",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-09",
+      "candidate": {
+        "title": "手动断网后投屏画面冻结停止刷新"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-308",
+          "title": "设备手动断网后投屏画面冻结不刷新",
+          "status": "rejected",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-REJ-10",
+      "candidate": {
+        "title": "空数据集导入时提示无有效数据行"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-309",
+          "title": "导入空数据集文件提示无有效数据行",
+          "status": "cannot_reproduce",
+          "updatedAt": "2026-09-01T10:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "warn_previously_rejected"
+    },
+    {
+      "id": "DD-NEW-01",
+      "candidate": {
+        "title": "优惠券过期后仍可叠加使用"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-401",
+          "title": "登录验证码短信发送延迟",
+          "status": "open",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-02",
+      "candidate": {
+        "title": "订单取消后库存未回滚",
+        "webScriptId": "WEB-001"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-402",
+          "title": "商品详情页主图缩放模糊",
+          "status": "open",
+          "webScriptId": "WEB-001",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-03",
+      "candidate": {
+        "title": "导出 PDF 报告页眉缺失工作区名称"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-403",
+          "title": "数据库连接密码明文回显风险",
+          "status": "open",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-04",
+      "candidate": {
+        "title": "历史已关闭超过90天的老登录超时问题"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-404",
+          "title": "历史已关闭超过90天的老登录超时问题",
+          "status": "closed",
+          "updatedAt": "2026-08-01T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-05",
+      "candidate": {
+        "title": "APP 扫码界面黑屏无相机预览",
+        "appScriptId": "APP-002"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-405",
+          "title": "APP 个人中心头像裁剪失败",
+          "status": "open",
+          "appScriptId": "APP-002",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-06",
+      "candidate": {
+        "title": "压测阶梯加压并发曲线抖动"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-406",
+          "title": "接口依赖图谱节点拖拽卡顿",
+          "status": "in_progress",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-07",
+      "candidate": {
+        "title": "SQL 查询结果时间戳时区偏差 8 小时"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-407",
+          "title": "公共流程删除后关联用例未提示",
+          "status": "resolved",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-08",
+      "candidate": {
+        "title": "暗色主题下输入框聚焦边框对比度不足"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-408",
+          "title": "移动端窄屏顶栏切换工作区溢出",
+          "status": "open",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-09",
+      "candidate": {
+        "title": "批量审批超过 50 条用例未弹二次确认"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-409",
+          "title": "缺陷指派下拉列表缺少搜索框",
+          "status": "open",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    },
+    {
+      "id": "DD-NEW-10",
+      "candidate": {
+        "title": "Webhook 签名校验对大写请求头不兼容"
+      },
+      "existingDefects": [
+        {
+          "id": "BUG-410",
+          "title": "备份恢复新工作区后定时计划未暂停",
+          "status": "open",
+          "updatedAt": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "expectedRecommendation": "create_new"
+    }
+  ]
+}

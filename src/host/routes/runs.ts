@@ -1837,53 +1837,72 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  if (method === 'POST' && path === '/tp/api/runs/batch-triage') {
+    const body = (await readJson(req).catch(() => ({}))) as { runIds?: string[]; batchRunId?: string }
+    const { clusterFailedRuns, checkDefectDedup } = await import('../../shared/defect-triage.js')
+    let targetRuns: Run[] = []
+    if (Array.isArray(body.runIds) && body.runIds.length > 0) {
+      for (const rid of body.runIds.slice(0, 200)) {
+        const r = await runs.get(rid)
+        if (r && r.status === 'failed') targetRuns.push(r)
+      }
+    } else if (typeof body.batchRunId === 'string' && body.batchRunId.trim()) {
+      const batch = await tableOf<{ id: string; childRunIds?: string[] }>('batchruns').get(body.batchRunId.trim())
+      if (!batch) throw new HttpError(404, `批次运行不存在：${body.batchRunId}`)
+      for (const rid of (batch.childRunIds ?? []).slice(0, 200)) {
+        const r = await runs.get(rid)
+        if (r && r.status === 'failed') targetRuns.push(r)
+      }
+    } else {
+      targetRuns = (await collect(runs))
+        .filter((r) => r.status === 'failed')
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+        .slice(0, 100)
+    }
+    const clusters = clusterFailedRuns(
+      targetRuns.map((r) => {
+        const failedStep = (r.steps ?? []).find((s) => s.status === 'failed')
+        const failedAssert = failedStep?.assertions?.find((a) => !a.ok)
+        return {
+          id: r.id,
+          kind: r.kind,
+          url: r.request?.url,
+          target: r.perf?.scenarioId ?? r.interfaceId ?? r.app?.scriptId ?? r.request?.url,
+          statusCode: r.response?.status ?? failedStep?.statusCode ?? null,
+          error: r.error ?? failedStep?.error ?? null,
+          failedStep: failedStep?.name ?? null,
+          assertionMessage: failedAssert?.message ?? null,
+        }
+      }),
+    )
+    const limits = await getGlobalSecurityLimits(domain)
+    const allDefects = await collect(defects)
+    const enrichedClusters = clusters.map((c) => ({
+      ...c,
+      dedup: checkDefectDedup(
+        { title: c.suggestedDefectDraft.title, similarSignature: c.signature },
+        allDefects,
+        limits.defectDedupWindowDays,
+      ),
+    }))
+    send(res, 200, {
+      ok: true,
+      totalFailed: targetRuns.length,
+      clusterCount: enrichedClusters.length,
+      clusters: enrichedClusters,
+    })
+    return true
+  }
+
   if (method === 'POST' && path === '/tp/api/defects/dedup-check') {
     const body = (await readJson(req)) as { title?: string; similarSignature?: string; webScriptId?: string; appScriptId?: string }
     const limits = await getGlobalSecurityLimits(domain)
-    const windowCutoff = new Date(Date.now() - limits.defectDedupWindowDays * 24 * 60 * 60 * 1000).toISOString()
-    const titleNorm = (body.title ?? '').trim().toLowerCase()
-    const sigNorm = (body.similarSignature ?? '').trim().toLowerCase()
     const all = await collect(defects)
-    const isTitleSimilar = (a: string, b: string): boolean => {
-      if (!a || !b) return false
-      if (a === b) return true
-      const shorter = a.length <= b.length ? a : b
-      const longer = a.length <= b.length ? b : a
-      // 实时防重：较短标题至少 6 字符且被包含于较长标题（覆盖率 ≥ 50%），避免短词或同脚本不同问题误命中
-      return shorter.length >= 6 && shorter.length / longer.length >= 0.5 && longer.includes(shorter)
-    }
-    const isMatch = (d: Defect): boolean => {
-      const dSig = (d.similarSignature ?? '').trim().toLowerCase()
-      const dTitle = d.title.trim().toLowerCase()
-      if (sigNorm && dSig === sigNorm) return true
-      if (isTitleSimilar(titleNorm, dTitle)) return true
-      if (body.webScriptId && d.webScriptId === body.webScriptId) {
-        if (sigNorm && dSig && dSig === sigNorm) return true
-        if (titleNorm && dTitle && (dTitle.includes(titleNorm) || titleNorm.includes(dTitle))) return true
-      }
-      if (body.appScriptId && d.appScriptId === body.appScriptId) {
-        if (sigNorm && dSig && dSig === sigNorm) return true
-        if (titleNorm && dTitle && (dTitle.includes(titleNorm) || titleNorm.includes(dTitle))) return true
-      }
-      return false
-    }
-    const matchedOpen = all.filter((d) => ['draft', 'open', 'in_progress', 'resolved'].includes(d.status) && isMatch(d))
-    const matchedRecentClosed = all.filter((d) => d.status === 'closed' && d.updatedAt >= windowCutoff && isMatch(d))
-    const matchedRejectedOrCannotRepro = all.filter((d) => (d.status === 'rejected' || d.status === 'cannot_reproduce') && isMatch(d))
+    const { checkDefectDedup } = await import('../../shared/defect-triage.js')
+    const result = checkDefectDedup(body, all, limits.defectDedupWindowDays)
     send(res, 200, {
       ok: true,
-      windowDays: limits.defectDedupWindowDays,
-      matchedOpen,
-      matchedRecentClosed,
-      matchedRejectedOrCannotRepro,
-      recommendation:
-        matchedOpen.length > 0
-          ? 'merge_existing'
-          : matchedRecentClosed.length > 0
-            ? 'reopen_closed'
-            : matchedRejectedOrCannotRepro.length > 0
-              ? 'warn_previously_rejected'
-              : 'create_new',
+      ...result,
     })
     return true
   }
