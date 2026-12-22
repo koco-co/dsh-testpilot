@@ -137,8 +137,41 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------- M3：Web 自动化脚本与执行 ---------- */
 
+  const UNVERIFIED_CLAIM_RE =
+    /(?:[（(]\s*)?(?:已(?:在本地)?(?:实测|验证)(?:连续[^，,。；;）)\n]{0,16})?(?:回放)?(?:全绿|通过)|(?:在)?本地回放(?:连续[^，,。；;）)\n]{0,12})?(?:全绿|通过)|实测(?:连续[^，,。；;）)\n]{0,16})?(?:回放)?(?:全绿|通过))(?:\s*[）)])?/g
+
+  const sanitizeUnverifiedWebDescription = (description: string, hasPassedRun: boolean): string => {
+    if (hasPassedRun || !description) return description
+    const cleaned = description
+      .replace(UNVERIFIED_CLAIM_RE, '')
+      .replace(/[；;，,、\s]{2,}/g, '，')
+      .replace(/^[；;，,。、\s]+|[；;，,、\s]+$/g, '')
+    return cleaned
+  }
+
+  const passedWebScriptIds = async (): Promise<Set<string>> => {
+    const passed = new Set<string>()
+    for await (const [, run] of runs.entries()) {
+      if (run.kind !== 'web' || run.status !== 'passed') continue
+      const m = /^web:\/\/([^/?#]+)/.exec(run.request?.url ?? '')
+      if (m?.[1]) passed.add(m[1])
+    }
+    return passed
+  }
+
+  const hasPassedPlatformRun = async (scriptId: string): Promise<boolean> => {
+    const passed = await passedWebScriptIds()
+    return passed.has(scriptId)
+  }
+
   if (method === 'GET' && path === '/tp/api/webscripts') {
-    const all = (await collect(webscripts)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const passedIds = await passedWebScriptIds()
+    const all = (await collect(webscripts))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((item) => ({
+        ...item,
+        description: sanitizeUnverifiedWebDescription(item.description, passedIds.has(item.id)),
+      }))
     send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     return true
   }
@@ -162,7 +195,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       id,
       projectId: activeProjectId,
       name: input.data.name,
-      description: input.data.description ?? '',
+      description: sanitizeUnverifiedWebDescription(input.data.description ?? '', false),
       source: input.data.source,
       headless: input.data.headless ?? true,
       lastRunId: null,
@@ -188,7 +221,8 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     const id = decodeURIComponent(webMatch[1])
     const item = await webscripts.get(id)
     if (!item) throw new HttpError(404, `Web 脚本不存在：${id}`)
-    send(res, 200, { ok: true, item })
+    const verified = await hasPassedPlatformRun(id)
+    send(res, 200, { ok: true, item: { ...item, description: sanitizeUnverifiedWebDescription(item.description, verified) } })
     return true
   }
 
@@ -200,7 +234,12 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
     assertVersionMatch(existing, input.data.expectedVersion)
     const { expectedVersion: _ev, ...patch } = input.data
-    const item: WebScript = { ...existing, ...patch, updatedAt: nowIso(), version: nextVersion(existing) }
+    const verified = await hasPassedPlatformRun(id)
+    const nextDescription =
+      patch.description !== undefined
+        ? sanitizeUnverifiedWebDescription(patch.description, verified)
+        : sanitizeUnverifiedWebDescription(existing.description, verified)
+    const item: WebScript = { ...existing, ...patch, description: nextDescription, updatedAt: nowIso(), version: nextVersion(existing) }
     await webscripts.put(id, item)
     await recordGenerated('webscript', [id], { op: 'update' })
     send(res, 200, { ok: true, item })

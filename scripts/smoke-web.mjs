@@ -208,10 +208,97 @@ try {
   expect(pdfBytes.length > 1000 && pdfBytes.subarray(0, 5).toString() === '%PDF-', 'PDF 文件头无效')
   console.log(`- pdf: ${passedRun.id} bytes=${pdfBytes.length}`)
 
+  /* ---------- #239：未回放描述防伪 + 欢迎弹窗遮罩幂等清理连续 2 次回放全绿 ---------- */
+  const overlayServer = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(`<!doctype html><html><head><meta charset="utf-8"><title>Overlay Trap</title><style>
+      .cdk-overlay-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 900; }
+      .welcome-modal { position: fixed; top: 80px; left: 80px; z-index: 1000; background: #fff; padding: 16px; }
+      .cookie-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 500; background: #eee; padding: 10px; }
+    </style></head><body>
+      <div id="backdrop" class="cdk-overlay-backdrop"></div>
+      <div id="welcome" class="welcome-modal" role="dialog"><button id="close-welcome">Close Welcome Banner</button></div>
+      <div id="cookie" class="cookie-bar"><button id="dismiss-cookie">dismiss cookie message</button></div>
+      <main><button id="add-cart">Add to Basket</button><div id="cart-count">0</div></main>
+      <script>
+        document.getElementById('close-welcome').onclick = () => {
+          document.getElementById('welcome').remove();
+          document.getElementById('backdrop').remove();
+        };
+        document.getElementById('dismiss-cookie').onclick = () => {
+          document.getElementById('cookie').remove();
+        };
+        document.getElementById('add-cart').onclick = () => {
+          document.getElementById('cart-count').textContent = '1';
+        };
+      </script>
+    </body></html>`)
+  })
+  await new Promise((resolve) => overlayServer.listen(0, '127.0.0.1', resolve))
+  const overlayBase = `http://127.0.0.1:${overlayServer.address().port}`
+  try {
+    const overlayScript = await api('/tp/api/webscripts', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'WEB-019 同场景欢迎弹窗遮罩回归',
+        description: '购物车主链路（已在本地实测连续两轮回放全绿）',
+        headless: true,
+        source: `export default async function ({ page, baseUrl, step, assert }) {
+  await step('打开页面并幂等关闭欢迎弹窗与 Cookie 栏', async () => {
+    await page.goto(baseUrl)
+    const closeWelcome = page.getByRole('button', { name: 'Close Welcome Banner' })
+    if (await closeWelcome.isVisible().catch(() => false)) {
+      await closeWelcome.click()
+    }
+    await page.locator('.cdk-overlay-backdrop').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
+    const cookieBtn = page.getByRole('button', { name: 'dismiss cookie message' })
+    if (await cookieBtn.isVisible().catch(() => false)) {
+      await cookieBtn.click()
+    }
+  })
+  await step('加购并校验数量', async () => {
+    await page.getByRole('button', { name: 'Add to Basket' }).click()
+    const count = await page.locator('#cart-count').textContent()
+    assert(count === '1', '期望购物车数量为 1，实际 ' + count)
+  })
+}
+`,
+      }),
+    })
+    expect(overlayScript.status === 201, `#239 创建回归脚本失败：${JSON.stringify(overlayScript.body)}`)
+    expect(
+      !overlayScript.body.item.description.includes('实测') && !overlayScript.body.item.description.includes('全绿'),
+      `#239 未回放脚本不应保留「已实测全绿」声明：${overlayScript.body.item.description}`,
+    )
+    const run1 = await api(`/tp/api/webscripts/${overlayScript.body.item.id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ baseUrl: overlayBase }),
+    })
+    const run2 = await api(`/tp/api/webscripts/${overlayScript.body.item.id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ baseUrl: overlayBase }),
+    })
+    expect(
+      run1.status === 200 && run1.body.run.status === 'passed' && run2.status === 200 && run2.body.run.status === 'passed',
+      `#239 欢迎弹窗遮罩脚本应连续 2 次回放全绿：run1=${run1.body?.run?.status} run2=${run2.body?.run?.status}`,
+    )
+    const patchedVerified = await api(`/tp/api/webscripts/${overlayScript.body.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ description: '购物车主链路（已回放通过）' }),
+    })
+    expect(
+      patchedVerified.status === 200 && patchedVerified.body.item.description.includes('已回放通过'),
+      `#239 平台真实回放通过后应允许保留「已回放通过」说明：${JSON.stringify(patchedVerified.body)}`,
+    )
+    console.log(`- #239: 未回放描述防伪=ok 欢迎弹窗遮罩连续2次回放=${run1.body.run.id}/${run2.body.run.id}(passed)`)
+  } finally {
+    await new Promise((resolve) => overlayServer.close(resolve))
+  }
+
   /* ---------- 历史查询 ---------- */
   const runs = await api('/tp/api/runs?limit=10')
   const webRuns = runs.body.items.filter((item) => item.kind === 'web')
-  expect(webRuns.length === 2, `运行记录应有 2 条 web：${webRuns.length}`)
+  expect(webRuns.length === 4, `运行记录应有 4 条 web：${webRuns.length}`)
   const audit = await api('/tp/api/audit-logs?q=web.execute')
   expect(
     audit.body.items.some(
