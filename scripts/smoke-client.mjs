@@ -1449,6 +1449,14 @@ assert(
   '#230 functional case form should expose app/mobile kind selector and perf quick-start AI analysis should include timeout fallback',
 )
 
+assert(
+  clientBundleText.includes('tp-case-automation-filter') &&
+    clientBundleText.includes('测试用例(web)') &&
+    clientBundleText.includes('测试用例(app)') &&
+    clientBundleText.includes('/tp/api/app/appium/status'),
+  '#189 functional cases list should provide web/app/unlinked automation filter and gate APP generation on Appium capability',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

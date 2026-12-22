@@ -1340,7 +1340,13 @@ export function createModulesSection(kit: ClientKit) {
     const [priorityFilter, setPriorityFilter] = usePageMemory('cases:priority', '')
     const [statusFilter, setStatusFilter] = usePageMemory('cases:status', '')
     const [reviewFilter, setReviewFilter] = usePageMemory('cases:review', '')
+    const [automationFilter, setAutomationFilter] = usePageMemory('cases:automation', '')
     const [pendingOnly, setPendingOnly] = usePageMemory('cases:pending', false)
+    const appiumStatusQuery = useLoad<{ status?: { installed?: boolean; serverRunning?: boolean } }>(
+      () => call('/tp/api/app/appium/status').catch(() => ({ status: { installed: false, serverRunning: false } })),
+      [],
+    )
+    const appExecCapable = Boolean(appiumStatusQuery.data?.status?.installed || appiumStatusQuery.data?.status?.serverRunning)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     useEffect(() => {
@@ -1458,6 +1464,9 @@ export function createModulesSection(kit: ClientKit) {
       if (priorityFilter && item.priority !== priorityFilter) return false
       if (statusFilter && item.status !== statusFilter) return false
       if (reviewFilter && item.review !== reviewFilter) return false
+      if (automationFilter === 'web' && !(item.webScriptId || (item.linkedWebScripts?.length ?? 0) > 0 || item.kind === 'web')) return false
+      if (automationFilter === 'app' && !(item.appScriptId || (item.linkedAppScripts?.length ?? 0) > 0 || item.kind === 'app')) return false
+      if (automationFilter === 'unlinked' && Boolean(item.webScriptId || item.appScriptId || (item.linkedWebScripts?.length ?? 0) > 0 || (item.linkedAppScripts?.length ?? 0) > 0)) return false
       if (pendingOnly && !item.pendingUpdate) return false
       if (keyword) {
         const modName = item.moduleId ? moduleMap.get(item.moduleId) ?? '' : ''
@@ -1483,7 +1492,7 @@ export function createModulesSection(kit: ClientKit) {
       return true
     })
     const pagedCases = usePaged(filtered)
-    const activeFilterCount = [query.trim(), moduleFilter, testPointFilter, priorityFilter, statusFilter, reviewFilter, pendingOnly ? 'p' : ''].filter(Boolean).length
+    const activeFilterCount = [query.trim(), moduleFilter, testPointFilter, priorityFilter, statusFilter, reviewFilter, automationFilter, pendingOnly ? 'p' : ''].filter(Boolean).length
 
     const selectedIds = Object.keys(picked).filter((id) => picked[id])
     const pageIds = pagedCases.items.map((c) => c.id)
@@ -2034,6 +2043,7 @@ export function createModulesSection(kit: ClientKit) {
               setPriorityFilter('')
               setStatusFilter('')
               setReviewFilter('')
+              setAutomationFilter('')
               setPendingOnly(false)
               setContextChip(null)
             },
@@ -2077,6 +2087,20 @@ export function createModulesSection(kit: ClientKit) {
             { className: 'tp-select', value: reviewFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setReviewFilter(event.target.value), 'aria-label': '按评审结论筛选' },
             h('option', { value: '' }, '全部评审结论'),
             ...['pending', 'passed', 'rejected'].map((value) => h('option', { key: value, value }, REVIEW_LABEL[value] ?? value)),
+          ),
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              id: 'tp-case-automation-filter',
+              value: automationFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setAutomationFilter(event.target.value),
+              'aria-label': '按自动化关联筛选',
+            },
+            h('option', { value: '' }, '全部'),
+            h('option', { value: 'web' }, '测试用例(web)'),
+            h('option', { value: 'app' }, '测试用例(app)'),
+            h('option', { value: 'unlinked' }, '未关联'),
           ),
           h(
             'label',
@@ -2289,12 +2313,14 @@ export function createModulesSection(kit: ClientKit) {
                               title: item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 Web 自动化脚本',
                               onClick: () => { void generateWebForCase(item) },
                             },
-                            {
-                              label: item.appScriptId ? '重新生成 APP' : '生成 APP',
-                              disabled: item.status !== 'confirmed',
-                              title: item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 APP 自动化脚本',
-                              onClick: () => { void generateAppForCase(item) },
-                            },
+                            appExecCapable || Boolean(item.appScriptId)
+                              ? {
+                                  label: item.appScriptId ? '重新生成 APP' : '生成 APP',
+                                  disabled: item.status !== 'confirmed',
+                                  title: item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 APP 自动化脚本',
+                                  onClick: () => { void generateAppForCase(item) },
+                                }
+                              : null,
                             item.status !== 'deprecated'
                               ? { label: '标记废弃', disabled: busy, onClick: () => { void patch(item.id, { status: 'deprecated' }, `已废弃用例 ${item.id}`) } }
                               : { label: '恢复草稿', disabled: busy, onClick: () => { void patch(item.id, { status: 'draft' }, `已恢复用例 ${item.id} 为草稿`) } },
@@ -2567,15 +2593,19 @@ export function createModulesSection(kit: ClientKit) {
                       'div',
                       { className: 'tp-row' },
                       h(Button, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, '查看 APP 脚本'),
-                      h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '重新生成 APP'),
+                      appExecCapable
+                        ? h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '重新生成 APP')
+                        : null,
                     ),
                   )
-                : h(
-                    'div',
-                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginTop: 6 } },
-                    h('span', { className: 'tp-hint' }, '尚未关联 APP 自动化脚本。'),
-                    h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '生成 APP'),
-                  ),
+                : appExecCapable
+                  ? h(
+                      'div',
+                      { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginTop: 6 } },
+                      h('span', { className: 'tp-hint' }, '尚未关联 APP 自动化脚本。'),
+                      h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void generateAppForCase(detail) } }, '生成 APP'),
+                    )
+                  : null,
             ),
             h(
               DrawerSection,
