@@ -760,12 +760,12 @@ try {
 
   await caseDrawer.locator('input[placeholder*="错误密码登录"]').fill('E2E_结构化支付幂等用例')
   // 选择「功能模块」为 E2E_支付模块
-  const modSelectBtn = caseDrawer.locator('.tp-select-trigger').nth(0)
+  const modSelectBtn = caseDrawer.locator('.tp-field', { hasText: '功能模块' }).locator('.tp-select-trigger').first()
   await modSelectBtn.click()
   await page.locator('.tp-select-option', { hasText: 'E2E_支付模块' }).first().click()
 
   // 选择「关联测试点」：应只过滤出 E2E_支付模块 下的 E2E_支付回调幂等测试点
-  const tpSelectBtn = caseDrawer.locator('.tp-select-trigger').nth(2)
+  const tpSelectBtn = caseDrawer.locator('.tp-field', { hasText: '关联测试点' }).locator('.tp-select-trigger').first()
   await tpSelectBtn.click()
   await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().waitFor({ state: 'visible', timeout: 5000 })
   await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().click()
@@ -944,8 +944,8 @@ try {
   assert(otherRunIndex >= 0, `#164 至少应能选择另一条历史运行作为基线：${JSON.stringify(optionTexts)}`)
   await runOptions.nth(otherRunIndex).click()
   await compareDrawer2.locator('.tp-compare-chart-panel').first().waitFor({ state: 'visible', timeout: 10000 })
-  assert((await compareDrawer2.locator('.tp-compare-chart-panel').count()) === 3, '#164 对比应展示三张逐秒曲线')
-  assert((await compareDrawer2.locator('.tp-compare-chart-panel polyline').count()) === 6, '#164 三张曲线各应包含基线/当前两条折线')
+  assert((await compareDrawer2.locator('.tp-compare-chart-panel').count()) === 4, '#164/#288 对比应展示四张逐秒曲线（请求量/P95/平均延迟/失败）')
+  assert((await compareDrawer2.locator('.tp-compare-chart-panel polyline').count()) === 8, '#164/#288 四张曲线各应包含基线/当前两条折线')
   await compareDrawer2.locator('td', { hasText: 'P99 延迟' }).first().waitFor({ state: 'visible', timeout: 5000 })
   await compareDrawer2.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 13: 压测记录设为基线、基线对比抽屉、清除基线与任选两次运行逐秒曲线通过')
@@ -1258,7 +1258,7 @@ try {
   await contextDrawer.locator('[role="tab"]', { hasText: '用例' }).click()
   await contextDrawer.getByRole('button', { name: '在测试用例页查看', exact: true }).click()
   await page.locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
-  assert(await page.getByText('E2E_42_接口流专属用例', { exact: true }).isVisible(), '#42 接口详情入口应展示其关联用例')
+  await page.getByText('E2E_42_接口流专属用例', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
   assert((await page.locator('.tp-drawer').count()) === 0, '#42 「在测试用例页查看」接口详情入口只应筛选，不应自动打开首条用例')
   console.log('✓ E2E 18: 节点流与接口详情带上下文跳转 API 用例库，筛选可清除、行查看可定位详情')
 
