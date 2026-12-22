@@ -1440,6 +1440,15 @@ assert(
   '#150 APP workbench should integrate scrcpy stream status, VideoDecoder playback, and adb polling fallback',
 )
 
+assert(
+  clientBundleText.includes('tp-case-create-kind') &&
+    clientBundleText.includes('tp-case-edit-kind') &&
+    clientBundleText.includes('APP / 移动端') &&
+    clientBundleText.includes('超时与缺数据兜底') &&
+    clientBundleText.includes('启动 AI 瓶颈分析超时'),
+  '#230 functional case form should expose app/mobile kind selector and perf quick-start AI analysis should include timeout fallback',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

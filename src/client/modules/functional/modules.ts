@@ -1352,6 +1352,7 @@ export function createModulesSection(kit: ClientKit) {
     // 新建抽屉（结构化字段）
     const [formOpen, setFormOpen] = useState(false)
     const [title, setTitle] = useState('')
+    const [caseKind, setCaseKind] = useState<'manual' | 'api' | 'web' | 'app'>('manual')
     const [moduleId, setModuleId] = useState('')
     const [priority, setPriority] = useState('P2')
     const [testPointId, setTestPointId] = useState('')
@@ -1366,6 +1367,7 @@ export function createModulesSection(kit: ClientKit) {
     const [editVersion, setEditVersion] = useState<number | undefined>(undefined)
     const [editWasPassed, setEditWasPassed] = useState(false)
     const [editTitle, setEditTitle] = useState('')
+    const [editKind, setEditKind] = useState<'manual' | 'api' | 'web' | 'app'>('manual')
     const [editPriority, setEditPriority] = useState('P2')
     const [editModuleId, setEditModuleId] = useState('')
     const [editTestPointId, setEditTestPointId] = useState('')
@@ -1706,6 +1708,7 @@ export function createModulesSection(kit: ClientKit) {
           method: 'POST',
           body: JSON.stringify({
             title: title.trim(),
+            kind: caseKind,
             moduleId: moduleId || null,
             priority,
             testPointId: testPointId || null,
@@ -1718,6 +1721,7 @@ export function createModulesSection(kit: ClientKit) {
         })
         setFormOpen(false)
         setTitle('')
+        setCaseKind('manual')
         setPreconditions('')
         setTestData('')
         setTags([])
@@ -1804,6 +1808,7 @@ export function createModulesSection(kit: ClientKit) {
       setEditVersion(typeof item.version === 'number' ? item.version : undefined)
       setEditWasPassed(item.review === 'passed')
       setEditTitle(item.title)
+      setEditKind((item.kind as 'manual' | 'api' | 'web' | 'app') ?? 'manual')
       setEditPriority(item.priority)
       setEditModuleId(item.moduleId ?? '')
       setEditTestPointId(item.testPointId ?? '')
@@ -1830,6 +1835,7 @@ export function createModulesSection(kit: ClientKit) {
           method: 'PATCH',
           body: JSON.stringify({
             title: editTitle.trim(),
+            kind: editKind,
             priority: editPriority,
             preconditions: editPreconditions.trim(),
             testData: editTestData.trim(),
@@ -2348,6 +2354,24 @@ export function createModulesSection(kit: ClientKit) {
                 ),
                 h(
                   Field,
+                  { label: '用例类型' },
+                  h(
+                    Select,
+                    {
+                      className: 'tp-select',
+                      value: caseKind,
+                      'aria-label': '新建用例类型',
+                      id: 'tp-case-create-kind',
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setCaseKind(e.target.value as 'manual' | 'api' | 'web' | 'app'),
+                    },
+                    h('option', { value: 'manual' }, '功能 / 手工'),
+                    h('option', { value: 'web' }, 'Web 端'),
+                    h('option', { value: 'app' }, 'APP / 移动端'),
+                    h('option', { value: 'api' }, '接口'),
+                  ),
+                ),
+                h(
+                  Field,
                   { label: '优先级' },
                   h(Select, { className: 'tp-select', value: priority, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setPriority(e.target.value) }, ...PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value))),
                 ),
@@ -2807,6 +2831,24 @@ export function createModulesSection(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-row' },
+                h(
+                  Field,
+                  { label: '用例类型' },
+                  h(
+                    Select,
+                    {
+                      className: 'tp-select',
+                      value: editKind,
+                      'aria-label': '编辑用例类型',
+                      id: 'tp-case-edit-kind',
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditKind(e.target.value as 'manual' | 'api' | 'web' | 'app'),
+                    },
+                    h('option', { value: 'manual' }, '功能 / 手工'),
+                    h('option', { value: 'web' }, 'Web 端'),
+                    h('option', { value: 'app' }, 'APP / 移动端'),
+                    h('option', { value: 'api' }, '接口'),
+                  ),
+                ),
                 h(
                   Field,
                   { label: '优先级' },

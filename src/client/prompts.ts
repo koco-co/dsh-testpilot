@@ -435,9 +435,14 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
     }
   }
 
-  /** 构造性能分析的上下文：压测场景与最近压测结果摘要。 */
+  /** 构造性能分析的上下文：压测场景与最近压测结果摘要（含 10s 超时兜底，避免慢响应阻塞会话启动）。 */
   async function buildPerfAiTask(): Promise<AiSessionTask> {
-    const [scenarioData, runData] = await Promise.all([call('/tp/api/perf/scenarios'), call('/tp/api/runs?limit=100')])
+    const withTimeout = <T,>(p: Promise<T>, fallback: T, ms = 10_000): Promise<T> =>
+      Promise.race([p.catch(() => fallback), new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))])
+    const [scenarioData, runData] = await Promise.all([
+      withTimeout(call('/tp/api/perf/scenarios'), { items: [] }),
+      withTimeout(call('/tp/api/runs?limit=100'), { items: [] }),
+    ])
     const scenarios = (scenarioData?.items ?? []) as Array<Record<string, any>>
     const perfRuns = ((runData?.items ?? []) as Array<Record<string, any>>).filter((run) => run.kind === 'perf').slice(0, 6)
     const contextLines = [
@@ -460,9 +465,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       instruction: [
         '请依据 `perf-analysis` 技能的结果分析流程输出报告，具体要求如下：',
         '',
-        '1. **瓶颈诊断**：结合现有压测场景与历史数据，评估当前性能表现并定位潜在瓶颈。',
+        '1. **瓶颈诊断**：优先复用上方已附带的压测摘要；如需补充详情，最多调用 1–3 次 CLI（`tp run get <runId>` / `tp query perf-collectors`），禁止反复轮询或空转。',
         '2. **阈值与梯度**：给出建议的 SLA 阈值（P95、P99、错误率）以及下一轮压测的负载梯度方案。',
-        '3. **风险提示**：明确列出需进一步确认的风险与未知项，严禁编造未采集的监控指标。',
+        '3. **超时与缺数据兜底**：若暂无压测记录或监控采集器不可达，立即在单轮内基于已有信息输出阶段性结论与待验证假设，严禁编造未采集的监控指标。',
       ].join('\n'),
       context: contextLines.join('\n'),
     }

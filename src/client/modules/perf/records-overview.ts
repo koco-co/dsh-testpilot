@@ -660,12 +660,20 @@ export function createPerfRecordsOverviewSection(
     const launchAi = async (): Promise<void> => {
       setAiBusy(true)
       setAiError(null)
+      let timer: ReturnType<typeof setTimeout> | null = null
       try {
-        const task = await buildPerfAiTask()
-        setAiSessionId(await startTestModeAiTask(task))
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('启动 AI 瓶颈分析超时（15 秒），请检查测试模式会话服务后重试。')), 15_000)
+        })
+        const sessionId = await Promise.race([
+          buildPerfAiTask().then((task) => startTestModeAiTask(task)),
+          timeoutPromise,
+        ])
+        setAiSessionId(sessionId)
       } catch (cause) {
         setAiError(toErrorMessage(cause))
       } finally {
+        if (timer) clearTimeout(timer)
         setAiBusy(false)
       }
     }
