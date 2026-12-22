@@ -55,7 +55,8 @@ pnpm test
 # 3. 启动审计宿主（默认释放 7801 端口，输出带 Token 的访问地址；日志在 /tmp/tp-audit/host-7801.log）
 ./scripts/audit-host.command [自定义端口]
 
-# 4. UI 巡检（涉及样式/布局时，在宿主启动后执行）
-pnpm audit:ui      # 桌面 1600×944 & 移动 402×874 & 移动 350×874，横向溢出或多主按钮即失败
+# 4. UI 巡检与端到端交互回归（在宿主启动后执行）
+pnpm audit:ui      # 涉及样式/布局改动时必跑：桌面 1600×944 & 移动 402×874 & 移动 350×874，横向溢出或多主按钮即失败
+pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 23 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
 pnpm audit:narrow  # 9 档窄屏辅助回归（按需）
 ```

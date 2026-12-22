@@ -1369,8 +1369,8 @@ try {
     await page.getByRole('button', { name: '新建采集器', exact: true }).first().click()
     const collectorDialog = page.locator('.tp-modal[role="dialog"]')
     await collectorDialog.waitFor({ state: 'visible', timeout: 10000 })
-    await collectorDialog.locator('input').nth(0).fill('E2E_217_采集器422')
-    await collectorDialog.locator('input').nth(1).fill('http://example.com/metrics')
+    await collectorDialog.locator('label', { hasText: '名称' }).locator('input').fill('E2E_217_采集器422')
+    await collectorDialog.locator('label', { hasText: '地址' }).locator('input').fill('http://example.com/metrics')
     const collectorResponsePromise = page.waitForResponse(
       (res) => res.url().endsWith('/tp/api/perf/collectors') && res.request().method() === 'POST',
     )
