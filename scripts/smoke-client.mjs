@@ -1545,6 +1545,36 @@ assert(filtered.length === 1 && filtered[0].key === 'api_token', '#366 filterVar
 const applied = envAcMod.applyVarSuggestion('Bearer {{api_}}', hit, 'api_token')
 assert(applied.value === 'Bearer {{api_token}}' && applied.cursor === 20, '#366 applyVarSuggestion should not duplicate closing braces')
 
+// #369：提取变量候选池与引用变量解析预览单测
+const acWithExtracts = envAcMod.collectEnvVarSuggestions(
+  {
+    id: 'ENV-1',
+    name: '测试环境',
+    variables: [{ key: 'env_tok', value: 'abc', secret: false }],
+  },
+  '',
+  {
+    extracted: { runtime_id: '999' },
+    extractRules: [{ name: 'rule_code', expr: '$.code', from: 'jsonpath' }],
+  },
+)
+assert(
+  acWithExtracts.find((x) => x.key === 'runtime_id')?.source === '本次提取' &&
+    acWithExtracts.find((x) => x.key === 'rule_code')?.source === '提取规则',
+  '#369 collectEnvVarSuggestions should include extracted values and extract rules',
+)
+const previewResolved = envAcMod.resolveReferencedVars('{{env_tok}} {{runtime_id}} {{missing_var}}', acWithExtracts)
+assert(
+  previewResolved.length === 3 &&
+    previewResolved[0].resolved === true &&
+    previewResolved[0].preview === 'abc' &&
+    previewResolved[1].resolved === true &&
+    previewResolved[1].preview === '999' &&
+    previewResolved[2].resolved === false &&
+    previewResolved[2].preview === '未定义',
+  '#369 resolveReferencedVars should resolve defined vars and flag missing vars',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

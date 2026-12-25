@@ -62,7 +62,7 @@ export function createInterfacesWorkbenchSection(
   } = kit
 
   const rulesEditor = createRulesEditor(kit)
-  const { VarAutocompleteField } = createVarAutocomplete(kit)
+  const { VarAutocompleteField, VarPreviewStrip } = createVarAutocomplete(kit)
 
   function parseFlatJsonObject(text: string): Array<{ key: string; value: string }> | null {
     const trimmed = text.trim()
@@ -95,15 +95,43 @@ export function createInterfacesWorkbenchSection(
     const parsedRows = parseFlatJsonObject(props.value)
     const [mode, setMode] = useState<'kv' | 'json'>(() => (parsedRows !== null ? 'kv' : 'json'))
     const effectiveMode = parsedRows === null ? 'json' : mode
-    const rows = parsedRows ?? []
+    const [draftRows, setDraftRows] = useState<Array<{ key: string; value: string }>>(() => parsedRows ?? [])
+    const lastCommittedRef = React.useRef<string>(props.value)
+    const pendingFocusIdxRef = React.useRef<number | null>(null)
+    const keyInputRefs = React.useRef<Array<HTMLInputElement | null>>([])
+
+    useEffect(() => {
+      if (props.value === lastCommittedRef.current) return
+      lastCommittedRef.current = props.value
+      const nextParsed = parseFlatJsonObject(props.value)
+      if (nextParsed !== null) setDraftRows(nextParsed)
+    }, [props.value])
+
+    useEffect(() => {
+      const targetIdx = pendingFocusIdxRef.current
+      if (targetIdx === null) return
+      pendingFocusIdxRef.current = null
+      keyInputRefs.current[targetIdx]?.focus()
+    }, [draftRows.length])
+
+    const rows = draftRows
 
     const commitRows = (nextRows: Array<{ key: string; value: string }>): void => {
+      setDraftRows(nextRows)
       const obj: Record<string, string> = {}
       for (const r of nextRows) {
         const k = r.key.trim()
         if (k) obj[k] = r.value
       }
-      props.onChange(JSON.stringify(obj, null, 2))
+      const serialized = JSON.stringify(obj, null, 2)
+      lastCommittedRef.current = serialized
+      props.onChange(serialized)
+    }
+
+    const addEmptyRow = (): void => {
+      const nextRows = [...rows, { key: '', value: '' }]
+      pendingFocusIdxRef.current = nextRows.length - 1
+      setDraftRows(nextRows)
     }
 
     return h(
@@ -123,7 +151,10 @@ export function createInterfacesWorkbenchSection(
               'aria-selected': effectiveMode === 'kv',
               disabled: parsedRows === null,
               className: `tp-seg-item tp-kv-seg-btn${effectiveMode === 'kv' ? ' tp-seg-item-active' : ''}`,
-              onClick: () => setMode('kv'),
+              onClick: () => {
+                if (parsedRows !== null) setDraftRows(parsedRows)
+                setMode('kv')
+              },
             },
             'KV 表格',
           ),
@@ -145,7 +176,7 @@ export function createInterfacesWorkbenchSection(
               {
                 type: 'button',
                 className: 'tp-btn tp-btn-sm',
-                onClick: () => commitRows([...rows, { key: '', value: '' }]),
+                onClick: addEmptyRow,
               },
               '+ 添加项',
             )
@@ -162,6 +193,7 @@ export function createInterfacesWorkbenchSection(
                     'div',
                     { key: idx, className: 'tp-kv-editor-row' },
                     h('input', {
+                      ref: (node: HTMLInputElement | null) => { keyInputRefs.current[idx] = node },
                       className: 'tp-input tp-mono',
                       value: row.key,
                       placeholder: props.keyPlaceholder ?? 'Key',
@@ -793,12 +825,20 @@ export function createInterfacesWorkbenchSection(
       : null
     const selectedEnv = (envs.data?.items ?? []).find((env) => env.id === environmentId)
     const envVarSuggestions = React.useMemo(
-      () => collectEnvVarSuggestions(selectedEnv, variablesText),
-      [selectedEnv, variablesText],
+      () =>
+        collectEnvVarSuggestions(selectedEnv, variablesText, {
+          extracted: execResult?.extracted,
+          extractRules: item?.extracts,
+        }),
+      [selectedEnv, variablesText, execResult?.extracted, item?.extracts],
     )
     const envOnlySuggestions = React.useMemo(
-      () => collectEnvVarSuggestions(selectedEnv, ''),
-      [selectedEnv],
+      () =>
+        collectEnvVarSuggestions(selectedEnv, '', {
+          extracted: execResult?.extracted,
+          extractRules: item?.extracts,
+        }),
+      [selectedEnv, execResult?.extracted, item?.extracts],
     )
     const assertions = item?.assertions ?? []
     const extracts = item?.extracts ?? []
@@ -1185,6 +1225,7 @@ export function createInterfacesWorkbenchSection(
                     if (execFieldError?.field === 'headers') setExecFieldError(null)
                   },
                 }),
+                h(VarPreviewStrip, { text: headersText, suggestions: envVarSuggestions }),
                 execFieldError?.field === 'headers' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
                 h('div', { className: 'tp-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
               ),
@@ -1204,6 +1245,7 @@ export function createInterfacesWorkbenchSection(
                   },
                   placeholder: '{"product_id":"P-1001","quantity":1}（输入 {{ 补全变量）',
                 }),
+                h(VarPreviewStrip, { text: bodyText, suggestions: envVarSuggestions }),
                 bodyError ? h('div', { className: 'tp-field-err' }, bodyError) : null,
                 bodyFields.length > 0
                   ? h(

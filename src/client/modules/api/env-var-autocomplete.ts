@@ -3,13 +3,26 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import type { EnvItem } from './types.js'
 
 export interface EnvVarSuggestion {
   key: string
   preview: string
   source: string
   secret?: boolean
+}
+
+export interface ReferencedVarStatus {
+  key: string
+  resolved: boolean
+  preview: string
+  source: string
+  secret?: boolean
+}
+
+export interface ExtraVarSources {
+  extracted?: Record<string, string>
+  extractRules?: Array<{ name: string; expr?: string; from?: string }>
+  extraVars?: EnvVarSuggestion[]
 }
 
 export interface VarTokenMatch {
@@ -19,6 +32,7 @@ export interface VarTokenMatch {
 }
 
 const TOKEN_RE = /\{\{([A-Za-z0-9_.-]*)$/
+const REF_VAR_RE = /\{\{([A-Za-z0-9_.-]+)\}\}/g
 const MAX_SUGGESTIONS = 12
 
 /** 查找光标前最近一个未闭合的 `{{prefix` 片段。 */
@@ -70,8 +84,18 @@ function truncatePreview(value: string, maxLen = 36): string {
   return `${singleLine.slice(0, maxLen - 1)}…`
 }
 
-/** 汇总当前所选环境变量与调试自定义变量，去重后供 `{{` 候选提示。 */
-export function collectEnvVarSuggestions(env: EnvItem | undefined, customVariablesText: string): EnvVarSuggestion[] {
+export interface EnvVarSourceLike {
+  id: string
+  name?: string
+  variables?: Array<{ key: string; value?: string; secret?: boolean; masked?: string | null }>
+}
+
+/** 汇总当前所选环境变量、自定义变量与提取变量，去重后供 `{{` 候选提示与解析预览。 */
+export function collectEnvVarSuggestions(
+  env: EnvVarSourceLike | undefined,
+  customVariablesText: string,
+  extras?: ExtraVarSources,
+): EnvVarSuggestion[] {
   const map = new Map<string, EnvVarSuggestion>()
   if (env) {
     for (const entry of env.variables ?? []) {
@@ -106,7 +130,79 @@ export function collectEnvVarSuggestions(env: EnvItem | undefined, customVariabl
       /* ignore invalid JSON while typing */
     }
   }
+  if (extras?.extracted) {
+    for (const [rawKey, rawVal] of Object.entries(extras.extracted)) {
+      const key = rawKey.trim()
+      if (!key) continue
+      map.set(key, {
+        key,
+        preview: truncatePreview(String(rawVal ?? '')) || '（空值）',
+        source: '本次提取',
+      })
+    }
+  }
+  if (extras?.extractRules) {
+    for (const rule of extras.extractRules) {
+      const key = (rule.name ?? '').trim()
+      if (!key || map.has(key)) continue
+      map.set(key, {
+        key,
+        preview: truncatePreview(rule.expr || rule.from || '运行时提取'),
+        source: '提取规则',
+      })
+    }
+  }
+  if (extras?.extraVars) {
+    for (const item of extras.extraVars) {
+      const key = item.key.trim()
+      if (!key || map.has(key)) continue
+      map.set(key, item)
+    }
+  }
   return Array.from(map.values())
+}
+
+/** 提取文本中所有已闭合的 `{{varName}}` 变量名（去重保序）。 */
+export function extractReferencedVarKeys(text: string): string[] {
+  if (!text || !text.includes('{{')) return []
+  const seen = new Set<string>()
+  const keys: string[] = []
+  REF_VAR_RE.lastIndex = 0
+  let hit: RegExpExecArray | null
+  while ((hit = REF_VAR_RE.exec(text)) !== null) {
+    const key = hit[1]
+    if (key && !seen.has(key)) {
+      seen.add(key)
+      keys.push(key)
+    }
+  }
+  return keys
+}
+
+/** 将文本引用的 `{{varName}}` 与当前候选池匹配，输出解析状态供轻量预览条渲染。 */
+export function resolveReferencedVars(text: string, suggestions: EnvVarSuggestion[]): ReferencedVarStatus[] {
+  const keys = extractReferencedVarKeys(text)
+  if (keys.length === 0) return []
+  const byKey = new Map<string, EnvVarSuggestion>()
+  for (const s of suggestions) byKey.set(s.key, s)
+  return keys.map((key) => {
+    const found = byKey.get(key)
+    if (found) {
+      return {
+        key,
+        resolved: true,
+        preview: found.preview,
+        source: found.source,
+        secret: found.secret,
+      }
+    }
+    return {
+      key,
+      resolved: false,
+      preview: '未定义',
+      source: '当前环境与自定义变量均未定义',
+    }
+  })
 }
 
 export function createVarAutocomplete(kit: ClientKit) {
@@ -118,6 +214,7 @@ export function createVarAutocomplete(kit: ClientKit) {
     onChange: (next: string) => void
     suggestions: EnvVarSuggestion[]
     className?: string
+    style?: React.CSSProperties
     placeholder?: string
     rows?: number
     ariaLabel?: string
@@ -224,7 +321,7 @@ export function createVarAutocomplete(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'tp-var-ac-wrap' },
+      { className: 'tp-var-ac-wrap', style: props.style },
       props.as === 'textarea'
         ? h('textarea', {
             ...commonProps,
@@ -274,5 +371,30 @@ export function createVarAutocomplete(kit: ClientKit) {
     )
   }
 
-  return { VarAutocompleteField }
+  function VarPreviewStrip(props: {
+    text: string
+    suggestions: EnvVarSuggestion[]
+  }): JSX.Element | null {
+    const resolved = resolveReferencedVars(props.text, props.suggestions)
+    if (resolved.length === 0) return null
+    return h(
+      'div',
+      { className: 'tp-var-preview-strip', 'aria-label': '引用变量解析预览' },
+      resolved.map((entry) =>
+        h(
+          'span',
+          {
+            key: entry.key,
+            className: `tp-var-preview-chip${entry.resolved ? '' : ' is-missing'}`,
+            title: entry.resolved ? `${entry.source}：${entry.preview}` : `${entry.key}：${entry.source}`,
+          },
+          h('span', { className: 'tp-mono tp-var-preview-key' }, `{{${entry.key}}}`),
+          h('span', { className: 'tp-var-preview-sep' }, entry.resolved ? '=' : '·'),
+          h('span', { className: 'tp-var-preview-val' }, entry.preview),
+        ),
+      ),
+    )
+  }
+
+  return { VarAutocompleteField, VarPreviewStrip }
 }
