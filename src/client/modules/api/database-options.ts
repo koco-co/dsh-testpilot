@@ -18,7 +18,7 @@ export interface DbConnectionOptionGroup {
 
 const DB_KIND_ORDER: DbConnectionKind[] = ['postgresql', 'mysql', 'sqlite']
 
-export const DB_CONNECTION_KIND_LABEL: Record<DbConnectionKind, string> = {
+const DB_CONNECTION_KIND_LABEL: Record<DbConnectionKind, string> = {
   postgresql: 'PostgreSQL',
   mysql: 'MySQL',
   sqlite: 'SQLite',

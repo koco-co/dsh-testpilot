@@ -38,7 +38,7 @@ export function methodClass(method: string): string {
 }
 
 /** 极简 CSV 解析：第一行为表头，每行输出一组 {{变量}}；支持引号包裹与 "" 转义。 */
-export function parseCsvRows(text: string): Array<Record<string, string>> {
+function parseCsvRows(text: string): Array<Record<string, string>> {
   const content = text.replace(/^\uFEFF/, '')
   const rows: string[][] = []
   let row: string[] = []

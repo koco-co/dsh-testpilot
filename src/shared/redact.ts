@@ -173,10 +173,6 @@ export function redactText(
   return redactInlinePatterns(value, secrets, customRules)
 }
 
-export function sanitizeText(value: string, secrets: string[] = [], customRules: CustomRedactRule[] = []): string {
-  return redactText(value, secrets, customRules) ?? ''
-}
-
 export function redactHeaders(headers: Record<string, string>, secrets: string[] = []): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [k, v] of Object.entries(headers)) {

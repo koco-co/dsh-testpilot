@@ -3,7 +3,7 @@
  */
 import type { ScenarioRunRecord, ScenarioRunStep, ScenarioResultData } from './scenario.js'
 
-export const scenarioRunUrl = (scenarioId: string): string => `scenario://${scenarioId}`
+const scenarioRunUrl = (scenarioId: string): string => `scenario://${scenarioId}`
 
 export const runsOfScenario = (runs: ScenarioRunRecord[], scenarioId: string): ScenarioRunRecord[] =>
   runs.filter((run) => run.request?.url === scenarioRunUrl(scenarioId))

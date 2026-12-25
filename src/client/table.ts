@@ -53,12 +53,12 @@ export interface TableFrameProps {
   children?: React.ReactNode
 }
 
-export const TABLE_OPTIONAL_HEADERS = ['更新时间', '最近更新', '更新于', '创建时间', '备注']
-export const TABLE_COMPACT_HEADERS = ['状态', '优先级', '严重级', '结果', '结论', '耗时', '次数', '可用', '覆盖']
-export const TABLE_HEURISTIC_MIN_COLUMNS = 6
-export const TABLE_FOLD_MAX_WIDTH = 640
+const TABLE_OPTIONAL_HEADERS = ['更新时间', '最近更新', '更新于', '创建时间', '备注']
+const TABLE_COMPACT_HEADERS = ['状态', '优先级', '严重级', '结果', '结论', '耗时', '次数', '可用', '覆盖']
+const TABLE_HEURISTIC_MIN_COLUMNS = 6
+const TABLE_FOLD_MAX_WIDTH = 640
 /** 无操作列的宽表（≥ 该列数）在 xs 档同样降级为卡片列表，避免横向滚动里逐字挤压。 */
-export const TABLE_CARD_MIN_COLUMNS = 5
+const TABLE_CARD_MIN_COLUMNS = 5
 /** 列表「显示全部列」的偏好持久化前缀：带版本号，列结构或键格式变更时自动失效。 */
 export const COLUMN_PREF_PREFIX = 'dsh-testpilot:table-cols-all:v2:'
 const LEGACY_COLUMN_PREF_PREFIX = 'dsh-testpilot:table-cols-all:'
@@ -105,7 +105,7 @@ export function writeColumnPref(key: string, value: boolean): void {
   }
 }
 
-export const normalizeColumnName = (text: string): string =>
+const normalizeColumnName = (text: string): string =>
   text.replace(/\s+/g, '').replace(/[＊*]$/, '')
 
 /** 表格列显示偏好的隔离键：tableId 优先；未提供 tableId 时退回表头签名。 */

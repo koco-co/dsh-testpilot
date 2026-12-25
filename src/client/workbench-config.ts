@@ -18,7 +18,7 @@ export const STATUS_LABEL: Record<string, string> = {
   resolved: '已澄清',
 }
 /** 运行状态徽标配色：排队灰蓝、执行中蓝、通过绿、失败/错误红、已取消灰。 */
-export const RUN_STATUS_CLASS: Record<string, string> = {
+const RUN_STATUS_CLASS: Record<string, string> = {
   queued: 'tp-badge-queued',
   running: 'tp-badge-running',
   passed: 'tp-badge-confirmed',
@@ -121,7 +121,7 @@ export interface WorkspaceSettingsData {
 }
 
 /** 与宿主 DEFAULT_WORKSPACE_MODULES 对齐（PRD v3.3）：7 大业务模块默认全部可见。 */
-export const DEFAULT_SETTINGS: WorkspaceSettingsData = {
+const DEFAULT_SETTINGS: WorkspaceSettingsData = {
   modules: { functional: true, api: true, web: true, app: true, perf: true, db: true, defect: true },
   submenus: {},
 }

@@ -31,7 +31,7 @@ export function redactErrorMessage(raw: unknown): string {
   return redacted.replace(/([?&](?:token|key|secret|password|auth)=)([^&\s]+)/gi, '$1***')
 }
 
-export function buildRedactedErrorReport(payload: ErrorReportPayload): string {
+function buildRedactedErrorReport(payload: ErrorReportPayload): string {
   const safeMsg = redactErrorMessage(payload.message)
   const safeStack = payload.componentStack ? redactErrorMessage(payload.componentStack).slice(0, 600) : ''
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown'

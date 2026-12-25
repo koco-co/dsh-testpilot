@@ -9,11 +9,9 @@ import type { ApiItem, EnvItem, RunRecord, RunItem } from './types.js'
 import { DEFAULT_IMPORT_PROMPT } from '../../prompts.js'
 import { createSummarySection } from '../../summary.js'
 import { SOURCE_LABEL } from '../../workbench-config.js'
-import { createInterfacesFormSection, bodyFieldWarnings } from './interfaces-form.js'
+import { createInterfacesFormSection } from './interfaces-form.js'
 import { createInterfacesWorkbenchSection } from './interfaces-workbench.js'
 import { toErrorMessage } from '../../../shared/utils.js'
-
-export { bodyFieldWarnings }
 
 /** 「更多」动作菜单项的内联样式：宿主未提供菜单组件，按需在此维护。 */
 

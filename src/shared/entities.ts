@@ -2352,7 +2352,6 @@ export const allowlistEntrySchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-export type AllowlistEntry = z.infer<typeof allowlistEntrySchema>
 
 export const aiEgressSwitchSchema = z.object({
   docsAndText: z.boolean().default(true),
@@ -2360,7 +2359,6 @@ export const aiEgressSwitchSchema = z.object({
   sqlResults: z.boolean().default(false),
   screenshotsAndTraces: z.boolean().default(false),
 })
-export type AiEgressSwitch = z.infer<typeof aiEgressSwitchSchema>
 
 export const customRedactRuleSchema = z.object({
   id: z.string().min(1),
@@ -2368,7 +2366,6 @@ export const customRedactRuleSchema = z.object({
   pattern: z.string().max(200).default(''),
   note: z.string().max(200).default(''),
 })
-export type CustomRedactRuleItem = z.infer<typeof customRedactRuleSchema>
 
 export const workspaceSecurityConfigSchema = z.object({
   allowlist: z.array(allowlistEntrySchema).default([]),

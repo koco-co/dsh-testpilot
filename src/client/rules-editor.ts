@@ -41,11 +41,11 @@ export interface RulesValidation {
   values: RulesValues
 }
 
-export const MAX_RULES = 20
+const MAX_RULES = 20
 
-export const EXTRACT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/
+const EXTRACT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/
 
-export const ASSERTION_TYPE_OPTIONS: Array<{ value: AssertionType; label: string }> = [
+const ASSERTION_TYPE_OPTIONS: Array<{ value: AssertionType; label: string }> = [
   { value: 'status', label: '状态码' },
   { value: 'jsonpath', label: 'JSONPath 比对' },
   { value: 'contains', label: '响应文本包含' },
@@ -53,12 +53,12 @@ export const ASSERTION_TYPE_OPTIONS: Array<{ value: AssertionType; label: string
   { value: 'schema', label: 'JSON Schema' },
 ]
 
-export const EXTRACT_FROM_OPTIONS: Array<{ value: ExtractFrom; label: string }> = [
+const EXTRACT_FROM_OPTIONS: Array<{ value: ExtractFrom; label: string }> = [
   { value: 'jsonpath', label: 'JSONPath' },
   { value: 'regex', label: '正则表达式' },
 ]
 
-export const ASSERTION_PLACEHOLDERS: Record<AssertionType, { path: string; expected: string }> = {
+const ASSERTION_PLACEHOLDERS: Record<AssertionType, { path: string; expected: string }> = {
   status: { path: '', expected: '200' },
   jsonpath: { path: '$.data.id', expected: '"abc" 或 123' },
   contains: { path: '', expected: '订单创建成功' },
@@ -67,7 +67,7 @@ export const ASSERTION_PLACEHOLDERS: Record<AssertionType, { path: string; expec
 }
 
 /** 期望值转可编辑文本：字符串原样，其余按 JSON 序列化。 */
-export const expectedToText = (expected: unknown): string => {
+const expectedToText = (expected: unknown): string => {
   if (typeof expected === 'string') return expected
   if (expected === undefined || expected === null) return ''
   try {
@@ -201,9 +201,9 @@ export const extractDraftsOf = (list: unknown): ExtractDraft[] =>
     }
   })
 
-export const emptyAssertionDraft = (): AssertionDraft => ({ type: 'status', path: '', expected: '', message: '' })
+const emptyAssertionDraft = (): AssertionDraft => ({ type: 'status', path: '', expected: '', message: '' })
 
-export const emptyExtractDraft = (): ExtractDraft => ({ name: '', from: 'jsonpath', expr: '' })
+const emptyExtractDraft = (): ExtractDraft => ({ name: '', from: 'jsonpath', expr: '' })
 
 /** 草稿与已保存规则的差异比较；草稿不合法时视为已修改，避免误判为「未改动」。 */
 export const rulesDirty = (draft: RulesDraft, saved: { assertions?: unknown; extracts?: unknown } | null | undefined): boolean => {
