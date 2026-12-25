@@ -374,14 +374,33 @@ export function createVarAutocomplete(kit: ClientKit) {
   function VarPreviewStrip(props: {
     text: string
     suggestions: EnvVarSuggestion[]
+    onQuickAddMissing?: (key: string) => void
   }): JSX.Element | null {
     const resolved = resolveReferencedVars(props.text, props.suggestions)
     if (resolved.length === 0) return null
     return h(
       'div',
       { className: 'tp-var-preview-strip', 'aria-label': '引用变量解析预览' },
-      resolved.map((entry) =>
-        h(
+      resolved.map((entry) => {
+        if (!entry.resolved && props.onQuickAddMissing) {
+          const onAdd = props.onQuickAddMissing
+          return h(
+            'button',
+            {
+              key: entry.key,
+              type: 'button',
+              className: 'tp-var-preview-chip is-missing is-clickable',
+              title: `点击在调试变量中快速新增 {{${entry.key}}}`,
+              'aria-label': `快速补齐变量 ${entry.key}`,
+              onClick: () => onAdd(entry.key),
+            },
+            h('span', { className: 'tp-mono tp-var-preview-key' }, `{{${entry.key}}}`),
+            h('span', { className: 'tp-var-preview-sep' }, '·'),
+            h('span', { className: 'tp-var-preview-val' }, '未定义'),
+            h('span', { className: 'tp-var-preview-add' }, '+ 补齐'),
+          )
+        }
+        return h(
           'span',
           {
             key: entry.key,
@@ -391,8 +410,8 @@ export function createVarAutocomplete(kit: ClientKit) {
           h('span', { className: 'tp-mono tp-var-preview-key' }, `{{${entry.key}}}`),
           h('span', { className: 'tp-var-preview-sep' }, entry.resolved ? '=' : '·'),
           h('span', { className: 'tp-var-preview-val' }, entry.preview),
-        ),
-      ),
+        )
+      }),
     )
   }
 

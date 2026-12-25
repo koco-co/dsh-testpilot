@@ -1551,6 +1551,9 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-var-preview-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tp-var-preview-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: var(--tp-radius-pill); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-1); font-size: 12px; color: var(--tp-text-secondary); }
 .tp-var-preview-chip.is-missing { border-color: color-mix(in srgb, var(--tp-danger-text) 45%, transparent); background: color-mix(in srgb, var(--tp-danger-text) 8%, transparent); color: var(--tp-danger-text); }
+.tp-var-preview-chip.is-clickable { cursor: pointer; font: inherit; font-size: 12px; transition: background .15s ease, border-color .15s ease; }
+.tp-var-preview-chip.is-clickable:hover { border-color: var(--tp-danger-text); background: color-mix(in srgb, var(--tp-danger-text) 14%, transparent); }
+.tp-var-preview-add { font-weight: 600; margin-left: 2px; flex-shrink: 0; }
 .tp-var-preview-key { color: var(--tp-fill-primary); font-weight: 600; flex-shrink: 0; }
 .tp-var-preview-chip.is-missing .tp-var-preview-key { color: var(--tp-danger-text); }
 .tp-var-preview-sep { opacity: .6; flex-shrink: 0; }

@@ -269,6 +269,7 @@ export function createInterfacesWorkbenchSection(
     const envRowRef = React.useRef<HTMLDivElement | null>(null)
     const headersAreaRef = React.useRef<HTMLTextAreaElement | null>(null)
     const variablesAreaRef = React.useRef<HTMLTextAreaElement | null>(null)
+    const variablesFieldRef = React.useRef<HTMLDivElement | null>(null)
     const bodyAreaRef = React.useRef<HTMLTextAreaElement | null>(null)
     const resultAnchorRef = React.useRef<HTMLDivElement | null>(null)
     const flashTimerRef = React.useRef<number | null>(null)
@@ -840,6 +841,37 @@ export function createInterfacesWorkbenchSection(
         }),
       [selectedEnv, execResult?.extracted, item?.extracts],
     )
+    const quickAddDebugVariable = (varKey: string): void => {
+      const key = varKey.trim()
+      if (!key) return
+      const trimmed = variablesText.trim()
+      let obj: Record<string, string> = {}
+      if (trimmed) {
+        try {
+          const parsed = JSON.parse(trimmed)
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            showToast.error('当前「变量」不是有效的 JSON 对象，请先修正后再补齐。')
+            return
+          }
+          for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            obj[k] = v === undefined || v === null ? '' : String(v)
+          }
+        } catch {
+          showToast.error('当前「变量」JSON 格式有误，请先修正后再补齐。')
+          return
+        }
+      }
+      if (!Object.prototype.hasOwnProperty.call(obj, key)) {
+        obj[key] = ''
+        setVariablesText(JSON.stringify(obj, null, 2))
+        if (execFieldError?.field === 'variables') setExecFieldError(null)
+        showToast.info(`已在调试变量中新增 {{${key}}}，可继续填写变量值`)
+      }
+      requestAnimationFrame(() => {
+        variablesFieldRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      })
+    }
+
     const assertions = item?.assertions ?? []
     const extracts = item?.extracts ?? []
     const bodyFields = topLevelBodyFields(item?.params)
@@ -1225,7 +1257,7 @@ export function createInterfacesWorkbenchSection(
                     if (execFieldError?.field === 'headers') setExecFieldError(null)
                   },
                 }),
-                h(VarPreviewStrip, { text: headersText, suggestions: envVarSuggestions }),
+                h(VarPreviewStrip, { text: headersText, suggestions: envVarSuggestions, onQuickAddMissing: quickAddDebugVariable }),
                 execFieldError?.field === 'headers' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
                 h('div', { className: 'tp-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
               ),
@@ -1245,7 +1277,7 @@ export function createInterfacesWorkbenchSection(
                   },
                   placeholder: '{"product_id":"P-1001","quantity":1}（输入 {{ 补全变量）',
                 }),
-                h(VarPreviewStrip, { text: bodyText, suggestions: envVarSuggestions }),
+                h(VarPreviewStrip, { text: bodyText, suggestions: envVarSuggestions, onQuickAddMissing: quickAddDebugVariable }),
                 bodyError ? h('div', { className: 'tp-field-err' }, bodyError) : null,
                 bodyFields.length > 0
                   ? h(
@@ -1260,23 +1292,27 @@ export function createInterfacesWorkbenchSection(
                 bodyWarnings.length > 0 ? h('div', { className: 'tp-field-warn' }, bodyWarnings.join('；')) : null,
               ),
               h(
-                Field,
-                { label: '变量（可选）' },
-                h(KvJsonEditor, {
-                  value: variablesText,
-                  rows: 2,
-                  textareaRef: variablesAreaRef,
-                  hasError: execFieldError?.field === 'variables',
-                  placeholder: '{"username":"demo"}',
-                  keyPlaceholder: '变量名',
-                  valuePlaceholder: '变量值（输入 {{ 补全变量）',
-                  suggestions: envOnlySuggestions,
-                  onChange: (next) => {
-                    setVariablesText(next)
-                    if (execFieldError?.field === 'variables') setExecFieldError(null)
-                  },
-                }),
-                execFieldError?.field === 'variables' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
+                'div',
+                { ref: variablesFieldRef },
+                h(
+                  Field,
+                  { label: '变量（可选）' },
+                  h(KvJsonEditor, {
+                    value: variablesText,
+                    rows: 2,
+                    textareaRef: variablesAreaRef,
+                    hasError: execFieldError?.field === 'variables',
+                    placeholder: '{"username":"demo"}',
+                    keyPlaceholder: '变量名',
+                    valuePlaceholder: '变量值（输入 {{ 补全变量）',
+                    suggestions: envOnlySuggestions,
+                    onChange: (next) => {
+                      setVariablesText(next)
+                      if (execFieldError?.field === 'variables') setExecFieldError(null)
+                    },
+                  }),
+                  execFieldError?.field === 'variables' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
+                ),
               ),
               h(
                 'div',
