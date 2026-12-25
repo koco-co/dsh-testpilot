@@ -238,7 +238,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
     }
 
     const deleteEnv = async (env: EnvItem): Promise<void> => {
-      const ok = await confirmDialog(`确定删除测试环境「${env.name}」吗？关联的密钥凭据将一并清理。`, { title: '删除测试环境' })
+      const ok = await confirmDialog(`确认删除测试环境「${env.name}」吗？关联的密钥凭据将一并清理。`, { title: '删除测试环境' })
       if (!ok) return
       setBusy(true)
       setError(null)

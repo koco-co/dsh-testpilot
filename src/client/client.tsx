@@ -811,7 +811,7 @@ window.__ModuleLoader__.load({
       useIsomorphicLayoutEffect,
       inferButtonIcon,
       confirmDiscard: () =>
-        confirmDialog('当前表单有未保存的改动，确定放弃并关闭吗？', {
+        confirmDialog('当前表单有未保存的改动，确认放弃并关闭吗？', {
           title: '放弃未保存改动',
           confirmLabel: '放弃并关闭',
           cancelLabel: '继续编辑',

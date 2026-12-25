@@ -655,7 +655,7 @@ export function createDocsSection(kit: ClientKit) {
     }
 
     const removeDoc = async (doc: DocItem): Promise<void> => {
-      const ok = await confirmDialog(`确定删除文档「${doc.title}」吗？删除后不可恢复；被测试点引用的文档需先解除引用。`, {
+      const ok = await confirmDialog(`确认删除文档「${doc.title}」吗？删除后不可恢复；被测试点引用的文档需先解除引用。`, {
         title: '删除需求文档',
         confirmLabel: '确认删除',
         danger: true,

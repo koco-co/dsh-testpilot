@@ -1871,7 +1871,7 @@ export function createModulesSection(kit: ClientKit) {
     }
 
     const removeCase = async (item: CaseItem): Promise<void> => {
-      const confirmed = await confirmDialog(`确定删除用例「${item.title}」吗？删除后不可恢复。`, {
+      const confirmed = await confirmDialog(`确认删除用例「${item.title}」吗？删除后不可恢复。`, {
         title: '删除测试用例',
         confirmLabel: '确认删除',
         danger: true,

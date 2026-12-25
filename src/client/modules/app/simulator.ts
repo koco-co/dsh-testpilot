@@ -529,7 +529,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const targetSerial = apkSerial.trim()
       const pkg = apkUninstallPkg.trim()
       if (!targetSerial || !pkg) return
-      const confirmed = await confirmDialog(`确定要从设备 ${targetSerial} 卸载应用「${pkg}」吗？`, {
+      const confirmed = await confirmDialog(`确认要从设备 ${targetSerial} 卸载应用「${pkg}」吗？`, {
         title: '卸载应用',
         confirmLabel: '卸载',
         danger: true,

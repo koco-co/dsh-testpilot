@@ -177,7 +177,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     /** 删除设备：#35 走全局自定义确认弹窗，禁止浏览器原生 confirm，且只能由弹窗内按钮关闭。 */
     const remove = async (item: DeviceItem): Promise<void> => {
       const confirmed = await confirmDialog(
-        `确定删除设备「${item.name}」？删除后该设备会从已登记清单移除，需要重新登记并配置；已有脚本与套件不会被删除。`,
+        `确认删除设备「${item.name}」？删除后该设备会从已登记清单移除，需要重新登记并配置；已有脚本与套件不会被删除。`,
         { title: '删除设备', confirmLabel: '删除设备', danger: true },
       )
       if (!confirmed) return

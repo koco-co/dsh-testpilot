@@ -140,7 +140,7 @@ export function createAutomationSection(kit: ClientKit) {
         return next
       })
     const removeFixture = async (item: FixtureItem): Promise<void> => {
-      const confirmed = await confirmDialog(`确定删除测试夹具「${item.name}」吗？删除后不可恢复。`, { title: '删除测试夹具' })
+      const confirmed = await confirmDialog(`确认删除测试夹具「${item.name}」吗？删除后不可恢复。`, { title: '删除测试夹具' })
       if (!confirmed) return
       try {
         await call(`/tp/api/fixtures/${item.id}`, { method: 'DELETE' })

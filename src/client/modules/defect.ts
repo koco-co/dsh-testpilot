@@ -290,7 +290,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     }
     const batchRemoveDefects = async (): Promise<void> => {
       if (validSelectedIds.length === 0) return
-      const ok = await confirmDialog(`确定批量删除选中的 ${validSelectedIds.length} 条缺陷吗？删除后不可恢复。`, {
+      const ok = await confirmDialog(`确认批量删除选中的 ${validSelectedIds.length} 条缺陷吗？删除后不可恢复。`, {
         title: '批量删除缺陷',
         confirmLabel: '确认删除',
         danger: true,
@@ -431,7 +431,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     }
 
     const removeDefect = async (item: DefectRecord): Promise<void> => {
-      const confirmed = await confirmDialog(`确定删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`, {
+      const confirmed = await confirmDialog(`确认删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`, {
         title: '删除缺陷',
         confirmLabel: '确认删除',
         danger: true,

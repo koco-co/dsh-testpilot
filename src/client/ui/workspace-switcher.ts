@@ -184,7 +184,7 @@ export function createWorkspaceSwitcher(deps: {
     }
 
     const removeStale = async (id: string): Promise<void> => {
-      const ok = await confirmDialog(`该工作区（${id}）在 DSH 中已不存在，确定从测试工作区列表中清理？`, {
+      const ok = await confirmDialog(`该工作区（${id}）在 DSH 中已不存在，确认从测试工作区列表中清理？`, {
         title: '清理失效工作区',
         confirmLabel: '确认清理',
       })
@@ -416,7 +416,7 @@ export function createWorkspaceSwitcher(deps: {
               'p',
               { style: { margin: 0, fontSize: 'var(--tp-fs-base)', lineHeight: 1.7 } },
               pending.stale
-                ? `该工作区（${pending.title}）在 DSH 中已不存在，确定从测试工作区列表中清理？`
+                ? `该工作区（${pending.title}）在 DSH 中已不存在，确认从测试工作区列表中清理？`
                 : `将「${pending.title}」移出测试工作区列表？不会删除该工作区已有的测试数据，之后可重新添加。`,
             ),
           )

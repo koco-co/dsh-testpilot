@@ -506,7 +506,7 @@ export function createDbModule(kit: ClientKit) {
     }
 
     const remove = async (item: DbConnectionItem): Promise<void> => {
-      const ok = await confirmDialog(`确定删除数据库连接「${item.name}」吗？删除后关联的凭据也会同步清理。`, { title: '删除数据库连接' })
+      const ok = await confirmDialog(`确认删除数据库连接「${item.name}」吗？删除后关联的凭据也会同步清理。`, { title: '删除数据库连接' })
       if (!ok) return
       try {
         await call('/tp/api/db/connections/' + item.id, { method: 'DELETE' })

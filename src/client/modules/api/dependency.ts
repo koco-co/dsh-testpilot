@@ -603,7 +603,7 @@ export function createDependencySection(kit: ClientKit) {
       }
     }
     const deleteMapping = async (id: string): Promise<void> => {
-      const confirmed = await confirmDialog('确定删除该条手工映射吗？删除后需重新登记源字段与目标参数。', { title: '删除手工映射' })
+      const confirmed = await confirmDialog('确认删除该条手工映射吗？删除后需重新登记源字段与目标参数。', { title: '删除手工映射' })
       if (!confirmed) return
       try {
         await call(`/tp/api/dependencies/${'mappings'}/${id}`, { method: 'DELETE' })
