@@ -1276,7 +1276,7 @@ export function createQualitySection(kit: ClientKit) {
   /** 数据与知识库：展示已导入的项目文档（只读索引）。 */
   function RequirementCoveragePage(): JSX.Element {
     const data = useLoad<{
-      summary: { docs: number; docsWithTestPoints: number; rules: number; coveredRules: number; testPoints: number; coveredTestPoints: number; cases: number }
+      summary: { docs: number; docsWithTestPoints: number; rules: number; coveredRules: number; rulesWithCases?: number; testPoints: number; coveredTestPoints: number; cases: number }
       modules: Array<{ moduleId: string; name: string; rules: number; testPoints: number; coveredTestPoints: number; cases: number; confirmedCases: number }>
     }>(() => call('/tp/api/coverage/requirements'), [])
     const summary = data.data?.summary
@@ -1290,7 +1290,8 @@ export function createQualitySection(kit: ClientKit) {
             'div',
             { className: 'tp-grid' },
             h(StatCard, { label: '文档覆盖', value: `${summary.docsWithTestPoints}/${summary.docs}` }),
-            h(StatCard, { label: '规则覆盖', value: `${summary.coveredRules}/${summary.rules}` }),
+            h(StatCard, { label: '规则已拆测试点', value: `${summary.coveredRules}/${summary.rules}` }),
+            h(StatCard, { label: '规则已覆盖用例', value: `${summary.rulesWithCases ?? 0}/${summary.rules}` }),
             h(StatCard, { label: '测试点覆盖', value: `${summary.coveredTestPoints}/${summary.testPoints}` }),
             h(StatCard, { label: '用例总数', value: summary.cases }),
           )

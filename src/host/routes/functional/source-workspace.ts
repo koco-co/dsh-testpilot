@@ -299,6 +299,8 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
     const coveredTps = tps.filter((tp) => (caseByTp.get(tp.id) ?? []).length > 0).length
     const totalRules = rules.length
     const coveredRules = rules.filter((rule) => (tpByModule.get(rule.moduleId ?? '') ?? []).length > 0).length
+    const modulesWithCases = new Set(cases.map((cs) => cs.moduleId).filter((id): id is string => Boolean(id)))
+    const rulesWithCases = rules.filter((rule) => Boolean(rule.moduleId && modulesWithCases.has(rule.moduleId))).length
     send(res, 200, {
       ok: true,
       summary: {
@@ -306,6 +308,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
         docsWithTestPoints: docs.filter((doc) => tps.some((tp) => tp.docId === doc.id)).length,
         rules: totalRules,
         coveredRules,
+        rulesWithCases,
         testPoints: totalTps,
         coveredTestPoints: coveredTps,
         cases: cases.length,

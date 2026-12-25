@@ -1417,7 +1417,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                                 ? '待同步'
                                 : '上游已废弃',
                         ),
-                        s.latestRunStatus ? h('span', { className: 'tp-hint' }, `最近运行：${s.latestRunStatus}`) : h('span', { className: 'tp-hint' }, '尚未正式运行'),
+                        s.latestRunStatus ? h('span', { className: 'tp-hint' }, `最近运行：${runStatusLabel(s.latestRunStatus)}`) : h('span', { className: 'tp-hint' }, '尚未正式运行'),
                       ),
                     ),
                   )

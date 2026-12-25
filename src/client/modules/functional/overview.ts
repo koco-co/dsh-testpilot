@@ -64,6 +64,7 @@ export function createOverviewSection(kit: ClientKit) {
     ProgressRow,
     RunDrawer,
     EntityRef,
+    TableFrame,
     buildRequirementOrganizeTask,
     getSharedSettingsSnap,
     publishSharedSettings,
@@ -525,9 +526,19 @@ export function createOverviewSection(kit: ClientKit) {
         ),
         modules.length > 0
           ? h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试点'), h('th', null, '待澄清'), h('th', null, '状态'), h('th', null, '操作'))),
+              TableFrame,
+              {
+                tableId: 'func-overview-modules',
+                className: 'tp-table',
+                columns: [
+                  { label: '功能模块', narrow: 'primary' },
+                  { label: '业务规则', compact: true, narrow: 'secondary' },
+                  { label: '测试点', compact: true, narrow: 'secondary' },
+                  { label: '待澄清', compact: true, narrow: 'secondary' },
+                  { label: '状态', compact: true, narrow: 'badge' },
+                  { label: '操作' },
+                ],
+              },
               h(
                 'tbody',
                 null,
@@ -536,13 +547,13 @@ export function createOverviewSection(kit: ClientKit) {
                     'tr',
                     { key: module.id },
                     h('td', null, h(EntityRef, { id: module.id, name: module.name, onClick: () => requestPageAction('testsuite', 'function-modules', FUNCTIONAL_ACTIONS.filterModules, { openId: module.id }) })),
-                    h('td', { className: 'tp-mono' }, String(module.ruleCount)),
-                    h('td', { className: 'tp-mono' }, String(module.testpointCount ?? 0)),
-                    h('td', { className: 'tp-mono' }, String(module.openClarificationCount ?? 0)),
+                    h('td', { className: 'tp-mono', 'data-label': '业务规则' }, String(module.ruleCount)),
+                    h('td', { className: 'tp-mono', 'data-label': '测试点' }, String(module.testpointCount ?? 0)),
+                    h('td', { className: 'tp-mono', 'data-label': '待澄清' }, String(module.openClarificationCount ?? 0)),
                     h('td', null, h(Badge, { status: module.status })),
                     h(
                       'td',
-                      null,
+                      { className: 'tp-table-actions' },
                       h(
                         Button,
                         {

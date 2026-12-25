@@ -709,7 +709,7 @@ export function createDocsSection(kit: ClientKit) {
       setEditTitle(doc.title)
       setEditContent(doc.content ?? '')
       setEditIteration(doc.isIteration === true)
-      setDocViewMode('edit')
+      setDocViewMode(doc.status === 'confirmed' ? 'preview' : 'edit')
       setPropagatedHint(null)
       setError(null)
     }
