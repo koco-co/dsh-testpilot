@@ -17,6 +17,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { ANDROID_AVD_NAME_PATTERN, type AndroidAvd } from './avds.js'
+import { appendAndroidJobLog } from './fs.js'
 import type { AndroidToolchainInfo } from './toolchain.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -28,7 +29,6 @@ const MAX_JOB_LOGS = 400
 const MAX_JOBS = 50
 const DEFAULT_EMULATOR_PORT = 5554
 const PORT_ATTEMPTS = 4
-const ANSI_PATTERN = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*[A-Za-z]', 'g')
 
 export class AndroidSessionsError extends Error {
   constructor(
@@ -157,12 +157,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
   const activeStarts = new Map<string, string>()
 
   function appendLog(internal: JobInternal, line: string): void {
-    const text = line.replace(ANSI_PATTERN, '').trim()
-    if (!text) return
-    const stamp = now().toISOString().slice(11, 19)
-    internal.job.logs.push('[' + stamp + '] ' + text.slice(0, 500))
-    if (internal.job.logs.length > MAX_JOB_LOGS) internal.job.logs.splice(0, internal.job.logs.length - MAX_JOB_LOGS)
-    internal.job.updatedAt = now().toISOString()
+    appendAndroidJobLog(internal.job, line, now, MAX_JOB_LOGS)
   }
 
   function pruneJobs(): void {

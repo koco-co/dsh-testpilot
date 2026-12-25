@@ -3,7 +3,7 @@
  */
 import type React from "react"
 import type { ClientKit } from "../kit.js"
-import { resolveEffectiveSla, type PerfSlaConfig } from "../../shared/perf-sla.js"
+import { resolveEffectiveSla, validatePerfBodyText, type PerfSlaConfig } from "../../shared/perf-sla.js"
 import { toErrorDetail, toErrorMessage } from "../../shared/utils.js"
 import {
   PERF_HEADER_NAME_RE,
@@ -454,20 +454,8 @@ export function createPerfModule(kit: ClientKit) {
       if (headerErrors.length > 0) nextErrors.headers = headerErrors.join('；')
       // #113：请求体校验（GET/HEAD 不允许带体；声明 JSON 时必须是合法 JSON，占位符按 null 预校验）。
       const trimmedBody = body.trim()
-      if (trimmedBody !== '') {
-        if (method === 'GET' || method === 'HEAD') nextErrors.body = method + ' 请求不能携带请求体'
-        else if (body.length > 200000) nextErrors.body = '请求体不能超过 200000 个字符'
-        else {
-          const contentType = (Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? '').toLowerCase()
-          if (contentType.includes('json')) {
-            try {
-              JSON.parse(body.replace(/\{\{\s*[A-Za-z_][A-Za-z0-9_]{0,40}\s*\}\}/g, 'null'))
-            } catch {
-              nextErrors.body = '请求体不是合法 JSON'
-            }
-          }
-        }
-      }
+      const bodyError = validatePerfBodyText(method, body, headers)
+      if (bodyError) nextErrors.body = bodyError
       if (Object.keys(nextErrors).length > 0) {
         setFieldErrors(nextErrors)
         return

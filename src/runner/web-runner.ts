@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path'
 import vm from 'node:vm'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { transformSync } from 'esbuild'
-import { ensureDir, toMessage } from './shared.js'
+import { createSandboxBase, ensureDir, toMessage } from './shared.js'
 import { sanitizeTraceZipBuffer } from '../shared/zip-redact.js'
 import { checkTargetUrl, isLoopbackIp, isResolvedIpAllowed, type AllowlistRuleInput } from '../shared/target-url.js'
 
@@ -56,33 +56,10 @@ type StepFn = <T>(name: string, fn: () => Promise<T> | T) => Promise<T>
 /** 在受限 VM 沙箱中编译并加载用户/AI Web 脚本，禁止 child_process、fs、process.env 与代码生成逃逸。 */
 export function loadSandboxedScript(source: string): (api: unknown) => Promise<void> {
   const compiled = transformSync(source, { loader: 'ts', format: 'cjs', target: 'node20' })
-  const mod: { exports: Record<string, unknown> } = { exports: {} }
-  const blockedRequire = (id: string): never => {
-    throw new Error(`沙箱权限拒绝：禁止加载受限模块 "${id}"（仅允许使用 page/context/baseUrl/variables/step/assert）`)
-  }
-  const safeProcess = Object.freeze({
-    env: Object.freeze({}),
-    version: process.version,
-    platform: process.platform,
-    arch: process.arch,
-  })
-  const sandbox: Record<string, unknown> = {
-    module: mod,
-    exports: mod.exports,
-    require: blockedRequire,
-    process: safeProcess,
-    console,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    URL,
-    URLSearchParams,
-    TextEncoder,
-    TextDecoder,
+  const { mod, blockedRequire, sandbox } = createSandboxBase('page/context/baseUrl/variables/step/assert', {
     AbortController,
     AbortSignal,
-  }
+  })
   sandbox.globalThis = sandbox
   const ctx = vm.createContext(sandbox, {
     name: 'testpilot-web-sandbox',

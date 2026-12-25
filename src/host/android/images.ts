@@ -11,12 +11,11 @@
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstat, readdir, readFile, rm } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
 import { runSdkmanagerCommand } from './exec.js'
-import { pathExists, freeDiskBytes } from './fs.js'
+import { appendAndroidJobLog, pathExists, freeDiskBytes, resolveAvdHome as resolveAndroidAvdHome } from './fs.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_IMAGES_CACHE_TTL_MS = 30_000
@@ -189,20 +188,14 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
   const now = options.now ?? (() => new Date())
   const cacheTtlMs = options.cacheTtlMs ?? ANDROID_IMAGES_CACHE_TTL_MS
   // 每次查询时解析：便于宿主在运行期更换 AVD 目录（也方便冒烟测试注入假目录）。
-  const resolveAvdHome = (): string => options.avdHome ?? process.env.ANDROID_AVD_HOME ?? join(homedir(), '.android', 'avd')
+  const resolveAvdHome = (): string => resolveAndroidAvdHome(options.avdHome)
   const jobs = new Map<string, JobInternal>()
   const installing = new Map<string, string>()
   let cache: { at: number; catalog: AndroidImagesCatalog } | null = null
   let inflight: Promise<AndroidImagesCatalog> | null = null
 
   function appendLog(internal: JobInternal, line: string): void {
-    const ansiPattern = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*[A-Za-z]', 'g')
-    const text = line.replace(ansiPattern, '').trim()
-    if (!text) return
-    const stamp = now().toISOString().slice(11, 19)
-    internal.job.logs.push('[' + stamp + '] ' + text.slice(0, 500))
-    if (internal.job.logs.length > MAX_JOB_LOGS) internal.job.logs.splice(0, internal.job.logs.length - MAX_JOB_LOGS)
-    internal.job.updatedAt = now().toISOString()
+    appendAndroidJobLog(internal.job, line, now, MAX_JOB_LOGS)
   }
 
   function tailLog(internal: JobInternal, lines = 6): string {

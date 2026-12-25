@@ -98,3 +98,22 @@ export function evaluatePerfSla(
   }
   return violations
 }
+
+/** 校验压测请求体（#113）：GET/HEAD 不允许带体；声明 JSON 时体必须是合法 JSON（占位符按 null 预校验）。合法返回 null。 */
+export function validatePerfBodyText(
+  httpMethod: string,
+  body: string | null | undefined,
+  headers: Record<string, string>,
+): string | null {
+  if (!body || body.trim() === '') return null
+  if (httpMethod === 'GET' || httpMethod === 'HEAD') return `${httpMethod} 请求不能携带请求体`
+  if (body.length > 200_000) return '请求体不能超过 200000 个字符'
+  const contentType = (Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? '').toLowerCase()
+  if (!contentType.includes('json')) return null
+  try {
+    JSON.parse(body.replace(/\{\{\s*[A-Za-z_][A-Za-z0-9_]{0,40}\s*\}\}/g, 'null'))
+    return null
+  } catch {
+    return '请求体不是合法 JSON'
+  }
+}

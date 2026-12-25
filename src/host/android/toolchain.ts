@@ -16,7 +16,7 @@ import { createWriteStream } from 'node:fs'
 import { chmod, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
-import { freeDiskBytes } from './fs.js'
+import { appendAndroidJobLog, freeDiskBytes } from './fs.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_TOOLCHAIN_SETTINGS_KEY = 'android-toolchain'
@@ -468,13 +468,7 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
   const jobs = new Map<string, JobInternal>()
 
   function appendLog(internal: JobInternal, line: string): void {
-    const ansiPattern = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*[A-Za-z]', 'g')
-    const text = line.replace(ansiPattern, '').trim()
-    if (!text) return
-    const stamp = new Date().toISOString().slice(11, 19)
-    internal.job.logs.push('[' + stamp + '] ' + text.slice(0, 500))
-    if (internal.job.logs.length > MAX_JOB_LOGS) internal.job.logs.splice(0, internal.job.logs.length - MAX_JOB_LOGS)
-    internal.job.updatedAt = now().toISOString()
+    appendAndroidJobLog(internal.job, line, now, MAX_JOB_LOGS)
   }
 
   function markStage(internal: JobInternal, key: string): void {

@@ -9,13 +9,12 @@ import {
   sqlParamNames,
   type DbConnectionItem,
   type DbEnvItem,
-  type DbFieldMapping,
   type SqlSnippetItem,
   type SqlSnippetListData,
 } from './db-shared.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
-export type { DbConnectionItem, DbFieldMapping }
+export type { DbConnectionItem }
 
 export function createDbModule(kit: ClientKit) {
   const {

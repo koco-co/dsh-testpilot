@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import { transformSync } from 'esbuild'
-import { ensureDir, toMessage } from './shared.js'
+import { createSandboxBase, ensureDir, toMessage } from './shared.js'
 
 export interface AppRunnerJob {
   script: string
@@ -202,32 +202,7 @@ function createDriver(appiumUrl: string, sessionId: string, timeoutMs: number) {
 
 export function loadSandboxedAppScript(source: string): (api: unknown) => Promise<void> {
   const compiled = transformSync(source, { loader: 'ts', format: 'cjs', target: 'node20' })
-  const mod: { exports: Record<string, unknown> } = { exports: {} }
-  const blockedRequire = (id: string): never => {
-    throw new Error(`沙箱权限拒绝：禁止加载受限模块 "${id}"（仅允许使用 driver/deviceId/variables/step/assert）`)
-  }
-  const safeProcess = Object.freeze({
-    env: Object.freeze({}),
-    version: process.version,
-    platform: process.platform,
-    arch: process.arch,
-  })
-  const sandbox: Record<string, unknown> = {
-    module: mod,
-    exports: mod.exports,
-    require: blockedRequire,
-    process: safeProcess,
-    console,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    URL,
-    URLSearchParams,
-    Buffer,
-    TextEncoder,
-    TextDecoder,
-  }
+  const { mod, sandbox } = createSandboxBase('driver/deviceId/variables/step/assert', { Buffer })
   const context = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } })
   const script = new vm.Script(compiled.code, { filename: 'app-script.cjs' })
   script.runInContext(context, { timeout: 5000 })

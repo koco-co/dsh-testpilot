@@ -9,8 +9,10 @@
 
 import { z } from 'zod'
 import { CASE_SPEC_FIELD_KEYS } from './case-spec-fields.js'
+import { DOC_NORMALIZED_KEYS } from './utils.js'
 
 export { CASE_SPEC_FIELD_KEYS, CASE_SPEC_FIELD_LABELS } from './case-spec-fields.js'
+export { DOC_NORMALIZED_KEYS, DOC_NORMALIZED_LABELS } from './utils.js'
 
 // 全局启用 Zod v4 中文校验文案，避免缺参/类型错误/枚举不匹配等场景向用户裸露英文原始错误。
 z.config(z.locales.zhCN())
@@ -22,31 +24,6 @@ export const DOC_STATUS = z.enum(['draft', 'confirmed'])
 export const DOC_SOURCE_TYPE = z.enum(['file', 'paste', 'pdf', 'image', 'link', 'design'])
 export const DOC_DESIGN_PLATFORM = z.enum(['figma', 'lanhu', 'other'])
 export const NORMALIZE_STATUS = z.enum(['draft', 'confirmed'])
-/** 需求文档规范化章节（内容 + 原文片段引用，禁止只存 AI 摘要）。 */
-export const DOC_NORMALIZED_KEYS = [
-  'background',
-  'goal',
-  'roles',
-  'scope',
-  'mainFlow',
-  'rules',
-  'exceptions',
-  'acceptance',
-  'openQuestions',
-  'sources',
-] as const
-export const DOC_NORMALIZED_LABELS: Record<(typeof DOC_NORMALIZED_KEYS)[number], string> = {
-  background: '背景与问题',
-  goal: '目标与范围',
-  roles: '角色与场景',
-  scope: '功能清单',
-  mainFlow: '主流程',
-  rules: '业务规则',
-  exceptions: '异常与边界',
-  acceptance: '验收标准',
-  openQuestions: '开放问题',
-  sources: '来源引用',
-}
 export const docNormalizedSection = z.object({
   text: z.string().max(20_000).default(''),
   refs: z.array(z.string().max(400)).max(20).default([]),

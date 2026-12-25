@@ -2,6 +2,7 @@
 
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import type { Environment, Interface, PerfBaseline, PerfCollector, PerfDataset, PerfMonitorSnapshot, PerfResult, PerfScenario, Run, Scenario } from '../../shared/entities.js'
+import { validatePerfBodyText } from '../../shared/perf-sla.js'
 import { runPerf, type PerfChainStep } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
 import { artifactsRoot, writeRunLog } from '../web.js'
@@ -49,16 +50,8 @@ export const validatePerfHeaders = (
 
 /** 校验请求体（#113）：GET/HEAD 不允许带体；声明 JSON 时体必须是合法 JSON（占位符按 null 预校验）。 */
 export const validatePerfBody = (httpMethod: string, body: string | null, headers: Record<string, string>): void => {
-  if (!body || body.trim() === '') return
-  if (httpMethod === 'GET' || httpMethod === 'HEAD') throw new HttpError(422, `${httpMethod} 请求不能携带请求体`)
-  if (body.length > 200_000) throw new HttpError(422, '请求体不能超过 200000 个字符')
-  const contentType = (Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? '').toLowerCase()
-  if (!contentType.includes('json')) return
-  try {
-    JSON.parse(body.replace(/\{\{\s*[A-Za-z_][A-Za-z0-9_]{0,40}\s*\}\}/g, 'null'))
-  } catch {
-    throw new HttpError(422, '请求体不是合法 JSON')
-  }
+  const err = validatePerfBodyText(httpMethod, body, headers)
+  if (err) throw new HttpError(422, err)
 }
 
 export interface PerfServiceDeps {

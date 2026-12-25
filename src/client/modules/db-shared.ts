@@ -1,16 +1,9 @@
 /**
  * 数据库配置模块共享类型与纯函数辅助。
  */
-export interface DbFieldMapping {
-  table: string
-  column: string
-  businessName: string
-  description: string
-  sensitive?: boolean
-  status?: 'draft' | 'confirmed'
-  createdBy?: 'human' | 'ai'
-  updatedAt: string
-}
+import type { DbFieldMapping as SharedDbFieldMapping } from '../../shared/entities.js'
+
+export type DbFieldMapping = Omit<SharedDbFieldMapping, 'sensitive'> & { sensitive?: boolean }
 
 export interface DbConnectionItem {
   id: string

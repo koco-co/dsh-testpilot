@@ -11,11 +11,10 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename as renamePath, rm, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 
 import type { AndroidToolchainInfo } from './toolchain.js'
-import { pathExists } from './fs.js'
+import { pathExists, resolveAvdHome as resolveAndroidAvdHome } from './fs.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export const ANDROID_AVD_NAME_PATTERN = /^[A-Za-z0-9._-]{1,48}$/
@@ -259,7 +258,7 @@ function bytesToGb(bytes: number): number {
 }
 
 export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): AndroidAvdsService {
-  const resolveAvdHome = (): string => options.avdHome ?? process.env.ANDROID_AVD_HOME ?? join(homedir(), '.android', 'avd')
+  const resolveAvdHome = (): string => resolveAndroidAvdHome(options.avdHome)
   const now = (): Date => options.now?.() ?? new Date()
 
   async function resolveToolchain(): Promise<AndroidToolchainInfo & { emulator: string; avdmanager: string }> {

@@ -24,6 +24,7 @@ import {
   type StepDraft,
 } from './scenario.js'
 import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } from './scenario-shared.js'
+import { copyText as copyToClipboard } from '../ui/clipboard.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 type ApiItem = any
@@ -86,13 +87,11 @@ export function createScenarioDrawers(kit: ClientKit) {
     }
     const copyText = (key: string, text: string): void => {
       if (!text) return
-      const nav = typeof navigator !== 'undefined' ? navigator : null
-      if (nav?.clipboard?.writeText) {
-        void nav.clipboard.writeText(text).then(() => {
-          setCopiedKey(key)
-          setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500)
-        }).catch(() => undefined)
-      }
+      void copyToClipboard(text).then((ok) => {
+        if (!ok) return
+        setCopiedKey(key)
+        setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500)
+      })
     }
     const renderHeadersTable = (headers: Record<string, string> | undefined, emptyText: string): JSX.Element => {
       const entries = Object.entries(headers ?? {})

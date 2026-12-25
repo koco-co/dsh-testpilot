@@ -4,32 +4,8 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { FUNCTIONAL_ACTIONS, type DocItem } from './types.js'
-import { toErrorMessage } from '../../../shared/utils.js'
+import { DOC_NORMALIZED_KEYS, DOC_NORMALIZED_LABELS, toErrorMessage } from '../../../shared/utils.js'
 
-const DOC_NORMALIZED_KEYS = [
-  'background',
-  'goal',
-  'roles',
-  'scope',
-  'mainFlow',
-  'rules',
-  'exceptions',
-  'acceptance',
-  'openQuestions',
-  'sources',
-] as const
-const DOC_NORMALIZED_LABELS: Record<(typeof DOC_NORMALIZED_KEYS)[number], string> = {
-  background: '背景与问题',
-  goal: '目标与范围',
-  roles: '角色与场景',
-  scope: '功能清单',
-  mainFlow: '主流程',
-  rules: '业务规则',
-  exceptions: '异常与边界',
-  acceptance: '验收标准',
-  openQuestions: '开放问题',
-  sources: '来源引用',
-}
 type DocSection = { text: string; refs: string[] }
 const emptyDocSections = (): Record<string, DocSection> =>
   Object.fromEntries(DOC_NORMALIZED_KEYS.map((key) => [key, { text: '', refs: [] }])) as Record<string, DocSection>
