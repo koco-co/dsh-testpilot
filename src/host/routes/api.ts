@@ -39,6 +39,8 @@ import { describeHostError } from "../errors.js"
 import { parseNewmanReport } from "../newman.js"
 import { parseOpenApi } from "../openapi.js"
 import { isPostmanCollection, parsePostmanCollection } from "../postman.js"
+import { parseCurlImport } from "../curl.js"
+import { isCurlCommand } from "../../shared/curl.js"
 import { redactExtracted, redactRunSteps, redactText } from "../redact.js"
 import { executeScenario } from "../scenario.js"
 import { artifactsRoot, prepareArtifactDir, writeRunLog } from "../web.js"
@@ -236,12 +238,15 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
           ? basename(rawBody.filePath.trim()).replace(/^\d+-[0-9a-f]+-/, '')
           : ''
     const fileName = rawFileName.slice(0, 200)
-    const postmanDocument = isPostmanCollection(input.data.content)
+    const curlDocument = isCurlCommand(input.data.content)
+    const postmanDocument = !curlDocument && isPostmanCollection(input.data.content)
     let parsed: ReturnType<typeof parseOpenApi>
     try {
-      parsed = postmanDocument
-        ? parsePostmanCollection(input.data.content, { fileName })
-        : parseOpenApi(input.data.content, { fileName })
+      parsed = curlDocument
+        ? parseCurlImport(input.data.content, { fileName })
+        : postmanDocument
+          ? parsePostmanCollection(input.data.content, { fileName })
+          : parseOpenApi(input.data.content, { fileName })
     } catch (error) {
       throw new HttpError(422, toErrorMessage(error))
     }

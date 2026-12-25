@@ -7598,6 +7598,32 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log(`- #151: allowlist 在接口/节点流/性能/数据库四条路径均命中，未放行与移除后拒绝 ok (hits=${okHits})`)
 }
 
+// #361 cURL 多条导入与敏感头脱敏验证
+{
+  const curlPayload = [
+    "curl 'https://api.example.com/v1/orders?page=1' -H 'Authorization: Bearer secret-tok' -b 'sid=abc' -d '{\"sku\":\"A1\"}'",
+    "curl -X GET 'https://api.example.com/v1/health'",
+  ].join('\n')
+  const curlImported = await api('/tp/api/interfaces/import', {
+    method: 'POST',
+    body: JSON.stringify({ content: curlPayload, mode: 'apply' }),
+  })
+  expect(curlImported.status === 200 && curlImported.body.imported === 2, `cURL 导入失败：${JSON.stringify(curlImported.body)}`)
+  const createdCurlApis = curlImported.body.items ?? []
+  const orderApi = createdCurlApis.find((a) => a.path === '/v1/orders')
+  expect(
+    Boolean(orderApi) &&
+      orderApi.method === 'POST' &&
+      orderApi.headers?.Authorization === 'Bearer {{TP_TOKEN}}' &&
+      orderApi.headers?.Cookie === '{{TP_COOKIE}}',
+    `cURL 导入结果或脱敏不符合预期：${JSON.stringify(orderApi)}`,
+  )
+  for (const a of createdCurlApis) {
+    await api(`/tp/api/interfaces/${a.id}`, { method: 'DELETE' })
+  }
+  console.log('- #361: cURL 批量导入、方法推断与敏感请求头脱敏占位符 ok')
+}
+
 server.close()
 if (ownedTargetProc) {
   try {

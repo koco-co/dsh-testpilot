@@ -951,10 +951,40 @@ export function createInterfacesSection(kit: ClientKit) {
                 h(
                   'div',
                   { className: 'tp-tabs', role: 'tablist' },
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab !== 'url', className: `tp-tab${importTab !== 'url' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('file'); setImportUrlError('') } }, '本地文件'),
+                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'file', className: `tp-tab${importTab === 'file' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('file'); setImportUrlError('') } }, '本地文件'),
+                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'paste', className: `tp-tab${importTab === 'paste' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('paste'); setImportUrlError(''); setImportFileError('') } }, '粘贴 cURL / 文档'),
                   h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'url', className: `tp-tab${importTab === 'url' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('url'); setImportFileError('') } }, '在线地址'),
                 ),
-                importTab === 'url'
+                importTab === 'paste'
+                  ? h(
+                      'div',
+                      { className: 'tp-stack', style: { gap: 10 } },
+                      h(
+                        'div',
+                        { className: 'tp-field' },
+                        h('label', null, '粘贴 cURL 命令或 OpenAPI / Postman 内容'),
+                        h('textarea', {
+                          className: 'tp-input tp-textarea tp-mono',
+                          style: { minHeight: 150 },
+                          value: content,
+                          onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+                            setContent(event.target.value)
+                            if (importFileError) setImportFileError('')
+                          },
+                          placeholder: "curl -X POST 'https://api.example.com/v1/orders' -H 'Authorization: Bearer xxx' -d '{\"sku\":\"A1\"}'",
+                          'aria-label': '粘贴 cURL 或接口文档内容',
+                        }),
+                        importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
+                        h('div', { className: 'tp-hint' }, '支持单条或多条 cURL 命令（自动脱敏 Authorization / Cookie / API-Key），以及 OpenAPI / Postman JSON/YAML；点击「直接导入」即可快速入库。'),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
+                        h('button', { type: 'button', className: 'tp-btn', disabled: busy || !content.trim(), onClick: () => { void previewImportDiff() } }, '预览变更'),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !content.trim(), onClick: () => { void doImport() } }, busy ? '导入中…' : '直接导入'),
+                      ),
+                    )
+                  : importTab === 'url'
                   ? h(
                       'div',
                       { className: 'tp-field' },
@@ -1056,17 +1086,21 @@ export function createInterfacesSection(kit: ClientKit) {
           : null,
       ),
       detailId && (list.data === null || items.some((item) => item.id === detailId))
-        ? h(InterfaceDrawer, {
-            apiId: detailId,
-            refreshKey: detailVersion,
-            onClose: () => setDetailId(null),
-            onChanged: () => list.reload(),
-            onEdit: (target: ApiItem) => setEditingItem(target),
-            onDeleted: (target: ApiItem) => {
-              setMessage(`接口 ${target.id} 已删除`)
-              list.reload()
-            },
-          })
+        ? (() => {
+            const idx = filtered.findIndex((item) => item.id === detailId)
+            return h(InterfaceDrawer, {
+              apiId: detailId,
+              refreshKey: detailVersion,
+              nav: idx >= 0 ? { index: idx, total: filtered.length, onPrev: () => setDetailId(filtered[idx - 1].id), onNext: () => setDetailId(filtered[idx + 1].id) } : undefined,
+              onClose: () => setDetailId(null),
+              onChanged: () => list.reload(),
+              onEdit: (target: ApiItem) => setEditingItem(target),
+              onDeleted: (target: ApiItem) => {
+                setMessage(`接口 ${target.id} 已删除`)
+                list.reload()
+              },
+            })
+          })()
         : null,
       createOpen || editingItem
         ? h(InterfaceEditorDrawer, {

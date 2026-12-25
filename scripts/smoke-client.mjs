@@ -353,6 +353,11 @@ for (const expected of [
   'command-palette-trigger',
   'command-palette',
   'live-runs-capsule',
+  // 接口工作台 cURL 导入/导出与 KV/JSON 双模编辑契约
+  '粘贴 cURL',
+  '复制 cURL',
+  'KV 表格',
+  '复制响应体',
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',

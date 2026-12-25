@@ -280,6 +280,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 
 .tp-pill-green { background: color-mix(in srgb, var(--tp-success-text) 13%, transparent); color: color-mix(in srgb, var(--tp-success-text) 84%, var(--tp-text-primary)); border-color: color-mix(in srgb, var(--tp-success-text) 28%, transparent); }
 .tp-pill-amber { background: color-mix(in srgb, var(--tp-warning-text) 14%, transparent); color: color-mix(in srgb, var(--tp-warning-text) 84%, var(--tp-text-primary)); border-color: color-mix(in srgb, var(--tp-warning-text) 30%, transparent); }
+.tp-pill-red { background: color-mix(in srgb, var(--tp-danger-text) 13%, transparent); color: color-mix(in srgb, var(--tp-danger-text) 84%, var(--tp-text-primary)); border-color: color-mix(in srgb, var(--tp-danger-text) 28%, transparent); }
 .tp-pill-gray { background: color-mix(in srgb, var(--tp-text-secondary) 11%, transparent); color: var(--tp-text-secondary); border-color: var(--tp-border-2); }
 .tp-success { padding: 8px 12px; font-size: var(--tp-fs-sm); background: color-mix(in srgb, var(--tp-success-text) 10%, transparent); color: color-mix(in srgb, var(--tp-success-text) 70%, var(--tp-text-primary)); border: .5px solid color-mix(in srgb, var(--tp-success-text) 32%, transparent); border-radius: var(--tp-radius-lg); }
 .tp-legend-dot-idle { background: var(--tp-border-2); }
@@ -1533,4 +1534,10 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-live-runs-row:hover { border-color: var(--tp-border-3); background: var(--tp-fill-hover); }
 .tp-live-runs-row-main { display: flex; align-items: center; gap: 6px; font-size: var(--tp-fs-sm); min-width: 0; }
 .tp-live-runs-row-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--tp-fs-sm); }
+.tp-kv-editor { display: flex; flex-direction: column; gap: 6px; }
+.tp-kv-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tp-kv-seg-btn { height: 26px !important; padding: 0 9px !important; font-size: var(--tp-fs-sm) !important; }
+.tp-kv-editor-rows { display: flex; flex-direction: column; gap: 6px; }
+.tp-kv-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 6px; align-items: center; }
+.tp-resp-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 `

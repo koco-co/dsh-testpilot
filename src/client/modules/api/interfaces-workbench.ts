@@ -18,6 +18,7 @@ import {
 } from '../../rules-editor.js'
 import { bodyFieldWarnings, topLevelBodyFields } from './interfaces-form.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { buildCurlCommand, parseCurlCommands } from '../../../shared/curl.js'
 
 export function createInterfacesWorkbenchSection(
   kit: ClientKit,
@@ -52,15 +53,159 @@ export function createInterfacesWorkbenchSection(
     CsvImportButton,
     Pager,
     usePaged,
+    DrawerNav,
   } = kit
 
   const rulesEditor = createRulesEditor(kit)
+
+  function parseFlatJsonObject(text: string): Array<{ key: string; value: string }> | null {
+    const trimmed = text.trim()
+    if (!trimmed) return []
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+      const rows: Array<{ key: string; value: string }> = []
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        if (v !== null && typeof v === 'object') return null
+        rows.push({ key: k, value: v === undefined || v === null ? '' : String(v) })
+      }
+      return rows
+    } catch {
+      return null
+    }
+  }
+
+  function KvJsonEditor(props: {
+    value: string
+    onChange: (next: string) => void
+    placeholder?: string
+    rows?: number
+    textareaRef?: React.RefObject<HTMLTextAreaElement | null>
+    hasError?: boolean
+    keyPlaceholder?: string
+    valuePlaceholder?: string
+  }): JSX.Element {
+    const parsedRows = parseFlatJsonObject(props.value)
+    const [mode, setMode] = useState<'kv' | 'json'>(() => (parsedRows !== null ? 'kv' : 'json'))
+    const effectiveMode = parsedRows === null ? 'json' : mode
+    const rows = parsedRows ?? []
+
+    const commitRows = (nextRows: Array<{ key: string; value: string }>): void => {
+      const obj: Record<string, string> = {}
+      for (const r of nextRows) {
+        const k = r.key.trim()
+        if (k) obj[k] = r.value
+      }
+      props.onChange(JSON.stringify(obj, null, 2))
+    }
+
+    return h(
+      'div',
+      { className: 'tp-kv-editor' },
+      h(
+        'div',
+        { className: 'tp-kv-editor-head' },
+        h(
+          'div',
+          { className: 'tp-seg', role: 'tablist', 'aria-label': '编辑模式' },
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'tab',
+              'aria-selected': effectiveMode === 'kv',
+              disabled: parsedRows === null,
+              className: `tp-seg-item tp-kv-seg-btn${effectiveMode === 'kv' ? ' tp-seg-item-active' : ''}`,
+              onClick: () => setMode('kv'),
+            },
+            'KV 表格',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'tab',
+              'aria-selected': effectiveMode === 'json',
+              className: `tp-seg-item tp-kv-seg-btn${effectiveMode === 'json' ? ' tp-seg-item-active' : ''}`,
+              onClick: () => setMode('json'),
+            },
+            'JSON',
+          ),
+        ),
+        effectiveMode === 'kv'
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm',
+                onClick: () => commitRows([...rows, { key: '', value: '' }]),
+              },
+              '+ 添加项',
+            )
+          : null,
+      ),
+      effectiveMode === 'kv'
+        ? h(
+            'div',
+            { className: 'tp-kv-editor-rows' },
+            rows.length === 0
+              ? h('div', { className: 'tp-hint', style: { padding: '4px 2px' } }, '暂无条目，点击右上角「+ 添加项」或切换到 JSON 模式直接输入。')
+              : rows.map((row, idx) =>
+                  h(
+                    'div',
+                    { key: idx, className: 'tp-kv-editor-row' },
+                    h('input', {
+                      className: 'tp-input tp-mono',
+                      value: row.key,
+                      placeholder: props.keyPlaceholder ?? 'Key',
+                      'aria-label': `键名 ${idx + 1}`,
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                        const next = rows.slice()
+                        next[idx] = { ...row, key: e.target.value }
+                        commitRows(next)
+                      },
+                    }),
+                    h('input', {
+                      className: 'tp-input tp-mono',
+                      value: row.value,
+                      placeholder: props.valuePlaceholder ?? 'Value',
+                      'aria-label': `值 ${idx + 1}`,
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                        const next = rows.slice()
+                        next[idx] = { ...row, value: e.target.value }
+                        commitRows(next)
+                      },
+                    }),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm',
+                        'aria-label': `删除第 ${idx + 1} 项`,
+                        onClick: () => commitRows(rows.filter((_, i) => i !== idx)),
+                      },
+                      '×',
+                    ),
+                  ),
+                ),
+          )
+        : h('textarea', {
+            value: props.value,
+            rows: props.rows ?? 3,
+            ref: props.textareaRef,
+            className: props.hasError ? 'tp-input-err' : undefined,
+            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => props.onChange(event.target.value),
+            placeholder: props.placeholder,
+          }),
+    )
+  }
 
   /** 接口详情抽屉：只读信息 + 草稿确认 + 调试执行。 */
   function InterfaceDrawer(props: {
     apiId: string
     /** 外部编辑保存后递增，用于让详情重新拉取接口定义。 */
     refreshKey?: number
+    nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }
     onClose: () => void
     onChanged: () => void
     onEdit?: (item: ApiItem) => void
@@ -124,6 +269,9 @@ export function createInterfacesWorkbenchSection(
     const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false)
     const [moreOpen, setMoreOpen] = useState(false)
     const [actionMessage, setActionMessage] = useState<string | null>(null)
+    const [curlModalOpen, setCurlModalOpen] = useState(false)
+    const [curlPasteText, setCurlPasteText] = useState('')
+    const [curlPasteError, setCurlPasteError] = useState<string | null>(null)
     const moreRef = React.useRef<HTMLDivElement | null>(null)
     useEffect(() => {
       if (!moreOpen) return undefined
@@ -651,7 +799,13 @@ export function createInterfacesWorkbenchSection(
         title: item ? `${item.id} 接口详情` : '接口详情',
         subtitle: item ? `${item.method} ${item.path}` : props.apiId,
         wide: true,
-        headerExtra: h(React.Fragment, null, item ? h(Badge, { status: item.status }) : null, confirmButton),
+        headerExtra: h(
+          React.Fragment,
+          null,
+          props.nav ? h(DrawerNav, { ...props.nav, label: '切换接口' }) : null,
+          item ? h(Badge, { status: item.status }) : null,
+          confirmButton,
+        ),
         onClose: props.onClose,
       },
       h(ErrorBanner, { error: detail.error ?? actionError }),
@@ -947,7 +1101,48 @@ export function createInterfacesWorkbenchSection(
                   { className: 'tp-hint', style: { margin: 0 } },
                   `运行环境：${environmentId ? (envs.data?.items ?? []).find((env) => env.id === environmentId)?.name ?? environmentId : '未选择（使用接口相对路径）'}`,
                 ),
-                h('button', { className: 'tp-btn tp-btn-primary', disabled: running || Boolean(bodyError), onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
+                h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      onClick: () => {
+                        setCurlPasteText('')
+                        setCurlPasteError(null)
+                        setCurlModalOpen(true)
+                      },
+                    },
+                    '粘贴 cURL',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      onClick: () => {
+                        const selectedEnv = (envs.data?.items ?? []).find((env) => env.id === environmentId)
+                        const baseUrl = (selectedEnv?.baseUrl ?? '').replace(/\/$/, '')
+                        const fullUrl = baseUrl ? `${baseUrl}${item.path.startsWith('/') ? '' : '/'}${item.path}` : item.path
+                        let parsedHeaders: Record<string, string> = {}
+                        try {
+                          parsedHeaders = JSON.parse(headersText || '{}')
+                        } catch {
+                          parsedHeaders = {}
+                        }
+                        const cmd = buildCurlCommand({ method: item.method, url: fullUrl, headers: parsedHeaders, body: bodyText })
+                        void copyText(cmd).then((ok) => {
+                          if (ok) showToast.success('已复制为 cURL 命令')
+                          else showToast.error('复制 cURL 失败，请检查剪贴板权限')
+                        })
+                      },
+                    },
+                    '复制 cURL',
+                  ),
+                  h('button', { className: 'tp-btn tp-btn-primary', disabled: running || Boolean(bodyError), onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
+                ),
               ),
               execFieldError && execFieldError.field !== 'env' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
               running ? h('div', { className: 'tp-hint', style: { margin: 0 } }, '正在发送请求，完成后会自动定位到结果区…') : null,
@@ -955,14 +1150,19 @@ export function createInterfacesWorkbenchSection(
               h('div', { className: 'tp-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；路径参数 {name} 可用同名变量填充；执行结果写入运行记录。'),
               h(
                 Field,
-                { label: '请求头（JSON，覆盖接口定义）' },
-                h('textarea', {
+                { label: '请求头（覆盖接口定义）' },
+                h(KvJsonEditor, {
                   value: headersText,
                   rows: 3,
-                  ref: headersAreaRef,
-                  className: execFieldError?.field === 'headers' ? 'tp-input-err' : undefined,
-                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setHeadersText(event.target.value); if (execFieldError?.field === 'headers') setExecFieldError(null) },
+                  textareaRef: headersAreaRef,
+                  hasError: execFieldError?.field === 'headers',
                   placeholder: '{"token":"demo"}',
+                  keyPlaceholder: 'Header 名称',
+                  valuePlaceholder: 'Header 值',
+                  onChange: (next) => {
+                    setHeadersText(next)
+                    if (execFieldError?.field === 'headers') setExecFieldError(null)
+                  },
                 }),
                 execFieldError?.field === 'headers' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
                 h('div', { className: 'tp-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
@@ -996,14 +1196,19 @@ export function createInterfacesWorkbenchSection(
               ),
               h(
                 Field,
-                { label: '变量（JSON，可选）' },
-                h('textarea', {
+                { label: '变量（可选）' },
+                h(KvJsonEditor, {
                   value: variablesText,
                   rows: 2,
-                  ref: variablesAreaRef,
-                  className: execFieldError?.field === 'variables' ? 'tp-input-err' : undefined,
-                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setVariablesText(event.target.value); if (execFieldError?.field === 'variables') setExecFieldError(null) },
+                  textareaRef: variablesAreaRef,
+                  hasError: execFieldError?.field === 'variables',
                   placeholder: '{"username":"demo"}',
+                  keyPlaceholder: '变量名',
+                  valuePlaceholder: '变量值',
+                  onChange: (next) => {
+                    setVariablesText(next)
+                    if (execFieldError?.field === 'variables') setExecFieldError(null)
+                  },
                 }),
                 execFieldError?.field === 'variables' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
               ),
@@ -1152,17 +1357,52 @@ export function createInterfacesWorkbenchSection(
                       { className: `tp-exec-box${execResult.status === 'passed' ? ' tp-exec-passed' : ' tp-exec-failed'}${execFlash ? ' tp-exec-flash' : ''}`, ref: resultAnchorRef },
                       h(
                         'div',
-                        { className: 'tp-row', style: { alignItems: 'center', gap: 8, justifyContent: 'space-between' } },
+                        { className: 'tp-row', style: { alignItems: 'center', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' } },
                         h(
                           'div',
-                          { className: 'tp-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                          { className: 'tp-resp-pills' },
                           h('span', { className: 'tp-mono' }, `${execResult.request.method} ${execResult.request.url}`),
-                          h('span', { className: 'tp-mono' }, `${execResult.response?.status ?? '—'} · ${execResult.response?.ms ?? 0}ms`),
+                          h(
+                            'span',
+                            {
+                              className: `tp-pill ${(execResult.response?.status ?? 0) >= 200 && (execResult.response?.status ?? 0) < 400 ? 'tp-pill-green' : 'tp-pill-red'} tp-mono`,
+                            },
+                            `HTTP ${execResult.response?.status ?? '—'}`,
+                          ),
+                          h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, `${execResult.response?.ms ?? 0}ms`),
+                          execResult.response?.bodyPreview
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-gray tp-mono' },
+                                execResult.response.bodyPreview.length >= 1024
+                                  ? `${(execResult.response.bodyPreview.length / 1024).toFixed(1)} KB`
+                                  : `${execResult.response.bodyPreview.length} B`,
+                              )
+                            : null,
                           h(Badge, { status: execResult.status }),
                         ),
-                        execResult.status === 'passed'
-                          ? null
-                          : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
+                        h(
+                          'div',
+                          { className: 'tp-row', style: { gap: 6 } },
+                          execResult.response?.bodyPreview
+                            ? h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm',
+                                  onClick: () => {
+                                    void copyText(execResult.response?.bodyPreview ?? '').then((ok) => {
+                                      if (ok) showToast.success('已复制响应体')
+                                    })
+                                  },
+                                },
+                                '复制响应体',
+                              )
+                            : null,
+                          execResult.status === 'passed'
+                            ? null
+                            : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
+                        ),
                       ),
                       execResult.error ? h('div', { className: 'tp-error' }, execResult.error) : null,
                       adoptNotice ? h('div', { className: 'tp-hint tp-text-success' }, adoptNotice) : null,
@@ -1378,6 +1618,71 @@ export function createInterfacesWorkbenchSection(
                     ),
                   ),
                 ),
+          )
+        : null,
+      curlModalOpen
+        ? h(
+            Modal,
+            {
+              title: '粘贴 cURL 填充调试参数',
+              description: '解析 curl 中的请求头、请求体与查询参数并自动填入调试面板，不会覆盖已确认接口定义。',
+              onClose: () => setCurlModalOpen(false),
+              footer: h(
+                React.Fragment,
+                null,
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setCurlModalOpen(false) }, '取消'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: !curlPasteText.trim(),
+                    onClick: () => {
+                      const list = parseCurlCommands(curlPasteText)
+                      if (list.length === 0) {
+                        setCurlPasteError('未能识别有效的 cURL 命令，请检查格式（需包含 curl 与请求地址）。')
+                        return
+                      }
+                      const first = list[0]
+                      setHeadersText(JSON.stringify(first.headers, null, 2))
+                      if (first.body) {
+                        let pretty = first.body
+                        try {
+                          pretty = JSON.stringify(JSON.parse(first.body), null, 2)
+                        } catch {
+                          pretty = first.body
+                        }
+                        setBodyText(pretty)
+                        setBodyError(validateBodyText(pretty))
+                      }
+                      if (first.queryParams.length > 0) {
+                        const varsObj: Record<string, string> = {}
+                        for (const q of first.queryParams) varsObj[q.name] = q.value
+                        setVariablesText(JSON.stringify(varsObj, null, 2))
+                      }
+                      setCurlModalOpen(false)
+                      showToast.success('已解析 cURL 并填充到调试请求')
+                    },
+                  },
+                  '解析并填充',
+                ),
+              ),
+            },
+            curlPasteError ? h(ErrorBanner, { error: curlPasteError }) : null,
+            h(
+              Field,
+              { label: 'cURL 命令' },
+              h('textarea', {
+                className: 'tp-input tp-textarea tp-mono',
+                rows: 6,
+                value: curlPasteText,
+                placeholder: "curl -X POST 'https://api.example.com/v1/login' -H 'Content-Type: application/json' -d '{\"username\":\"demo\"}'",
+                onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                  setCurlPasteText(e.target.value)
+                  if (curlPasteError) setCurlPasteError(null)
+                },
+              }),
+            ),
           )
         : null,
     )
