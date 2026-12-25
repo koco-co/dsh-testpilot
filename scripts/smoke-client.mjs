@@ -1509,6 +1509,42 @@ assert(
   '#287 change regression tab should disable draft checkboxes and render in-page batch summary view with AI triage and domain report jumps',
 )
 
+// #366：接口调试 {{ 环境变量自动补全纯函数单测
+const envAcBundle = await build({
+  entryPoints: [new URL('../src/client/modules/api/env-var-autocomplete.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const envAcMod = await import(`data:text/javascript;base64,${Buffer.from(envAcBundle.outputFiles[0].text).toString('base64')}`)
+const acSuggestions = envAcMod.collectEnvVarSuggestions(
+  {
+    id: 'ENV-1',
+    name: '测试环境',
+    baseUrl: 'http://127.0.0.1',
+    updatedAt: '',
+    variables: [
+      { key: 'api_token', value: 'tok-123', secret: false },
+      { key: 'secret_key', value: 'plain-secret', secret: true, masked: '••••••' },
+    ],
+  },
+  JSON.stringify({ custom_id: '42', api_token: 'override-tok' }),
+)
+assert(
+  acSuggestions.length === 3 &&
+    acSuggestions.find((x) => x.key === 'secret_key')?.preview === '••••••' &&
+    acSuggestions.find((x) => x.key === 'api_token')?.source === '自定义覆盖' &&
+    acSuggestions.find((x) => x.key === 'custom_id')?.source === '自定义变量',
+  '#366 collectEnvVarSuggestions should merge env & custom vars and mask secrets',
+)
+const hit = envAcMod.findVarTokenMatch('Bearer {{api_', 13)
+assert(hit && hit.start === 7 && hit.end === 13 && hit.query === 'api_', '#366 findVarTokenMatch should locate active {{ token')
+const filtered = envAcMod.filterVarSuggestions(acSuggestions, 'api')
+assert(filtered.length === 1 && filtered[0].key === 'api_token', '#366 filterVarSuggestions should match prefix')
+const applied = envAcMod.applyVarSuggestion('Bearer {{api_}}', hit, 'api_token')
+assert(applied.value === 'Bearer {{api_token}}' && applied.cursor === 20, '#366 applyVarSuggestion should not duplicate closing braces')
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

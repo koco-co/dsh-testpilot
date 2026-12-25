@@ -19,6 +19,11 @@ import {
 import { bodyFieldWarnings, topLevelBodyFields } from './interfaces-form.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import { buildCurlCommand, parseCurlCommands } from '../../../shared/curl.js'
+import {
+  collectEnvVarSuggestions,
+  createVarAutocomplete,
+  type EnvVarSuggestion,
+} from './env-var-autocomplete.js'
 
 export function createInterfacesWorkbenchSection(
   kit: ClientKit,
@@ -57,6 +62,7 @@ export function createInterfacesWorkbenchSection(
   } = kit
 
   const rulesEditor = createRulesEditor(kit)
+  const { VarAutocompleteField } = createVarAutocomplete(kit)
 
   function parseFlatJsonObject(text: string): Array<{ key: string; value: string }> | null {
     const trimmed = text.trim()
@@ -84,6 +90,7 @@ export function createInterfacesWorkbenchSection(
     hasError?: boolean
     keyPlaceholder?: string
     valuePlaceholder?: string
+    suggestions?: EnvVarSuggestion[]
   }): JSX.Element {
     const parsedRows = parseFlatJsonObject(props.value)
     const [mode, setMode] = useState<'kv' | 'json'>(() => (parsedRows !== null ? 'kv' : 'json'))
@@ -165,14 +172,16 @@ export function createInterfacesWorkbenchSection(
                         commitRows(next)
                       },
                     }),
-                    h('input', {
+                    h(VarAutocompleteField, {
+                      as: 'input',
                       className: 'tp-input tp-mono',
                       value: row.value,
                       placeholder: props.valuePlaceholder ?? 'Value',
-                      'aria-label': `值 ${idx + 1}`,
-                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                      ariaLabel: `值 ${idx + 1}`,
+                      suggestions: props.suggestions ?? [],
+                      onChange: (nextValue: string) => {
                         const next = rows.slice()
-                        next[idx] = { ...row, value: e.target.value }
+                        next[idx] = { ...row, value: nextValue }
                         commitRows(next)
                       },
                     }),
@@ -189,12 +198,14 @@ export function createInterfacesWorkbenchSection(
                   ),
                 ),
           )
-        : h('textarea', {
+        : h(VarAutocompleteField, {
+            as: 'textarea',
             value: props.value,
             rows: props.rows ?? 3,
-            ref: props.textareaRef,
+            textareaRef: props.textareaRef,
             className: props.hasError ? 'tp-input-err' : undefined,
-            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => props.onChange(event.target.value),
+            suggestions: props.suggestions ?? [],
+            onChange: (nextValue: string) => props.onChange(nextValue),
             placeholder: props.placeholder,
           }),
     )
@@ -780,6 +791,15 @@ export function createInterfacesWorkbenchSection(
     const confirmButton = isDraft
       ? h('button', { className: 'tp-btn tp-btn-primary', disabled: confirming, onClick: confirmItem }, confirming ? '确认中…' : '确认')
       : null
+    const selectedEnv = (envs.data?.items ?? []).find((env) => env.id === environmentId)
+    const envVarSuggestions = React.useMemo(
+      () => collectEnvVarSuggestions(selectedEnv, variablesText),
+      [selectedEnv, variablesText],
+    )
+    const envOnlySuggestions = React.useMemo(
+      () => collectEnvVarSuggestions(selectedEnv, ''),
+      [selectedEnv],
+    )
     const assertions = item?.assertions ?? []
     const extracts = item?.extracts ?? []
     const bodyFields = topLevelBodyFields(item?.params)
@@ -1158,7 +1178,8 @@ export function createInterfacesWorkbenchSection(
                   hasError: execFieldError?.field === 'headers',
                   placeholder: '{"token":"demo"}',
                   keyPlaceholder: 'Header 名称',
-                  valuePlaceholder: 'Header 值',
+                  valuePlaceholder: 'Header 值（输入 {{ 补全变量）',
+                  suggestions: envVarSuggestions,
                   onChange: (next) => {
                     setHeadersText(next)
                     if (execFieldError?.field === 'headers') setExecFieldError(null)
@@ -1170,16 +1191,18 @@ export function createInterfacesWorkbenchSection(
               h(
                 Field,
                 { label: '请求体（JSON / 文本，可空）' },
-                h('textarea', {
+                h(VarAutocompleteField, {
+                  as: 'textarea',
                   value: bodyText,
                   rows: 4,
-                  ref: bodyAreaRef,
+                  textareaRef: bodyAreaRef,
                   className: bodyError ? 'tp-input-err' : undefined,
-                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-                    setBodyText(event.target.value)
-                    setBodyError(validateBodyText(event.target.value))
+                  suggestions: envVarSuggestions,
+                  onChange: (nextValue: string) => {
+                    setBodyText(nextValue)
+                    setBodyError(validateBodyText(nextValue))
                   },
-                  placeholder: '{"product_id":"P-1001","quantity":1}',
+                  placeholder: '{"product_id":"P-1001","quantity":1}（输入 {{ 补全变量）',
                 }),
                 bodyError ? h('div', { className: 'tp-field-err' }, bodyError) : null,
                 bodyFields.length > 0
@@ -1204,7 +1227,8 @@ export function createInterfacesWorkbenchSection(
                   hasError: execFieldError?.field === 'variables',
                   placeholder: '{"username":"demo"}',
                   keyPlaceholder: '变量名',
-                  valuePlaceholder: '变量值',
+                  valuePlaceholder: '变量值（输入 {{ 补全变量）',
+                  suggestions: envOnlySuggestions,
                   onChange: (next) => {
                     setVariablesText(next)
                     if (execFieldError?.field === 'variables') setExecFieldError(null)

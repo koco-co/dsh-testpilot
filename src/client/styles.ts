@@ -1539,6 +1539,15 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-kv-seg-btn { height: 26px !important; padding: 0 9px !important; font-size: var(--tp-fs-sm) !important; }
 .tp-kv-editor-rows { display: flex; flex-direction: column; gap: 6px; }
 .tp-kv-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 6px; align-items: center; }
+.tp-var-ac-wrap { position: relative; width: 100%; min-width: 0; }
+.tp-var-ac-wrap > input, .tp-var-ac-wrap > textarea { width: 100%; box-sizing: border-box; }
+.tp-var-ac-pop { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 1070; max-height: 220px; overflow-y: auto; border-radius: var(--tp-radius-md); border: .5px solid var(--tp-border-2); background: var(--tp-bg-layer-2); box-shadow: var(--tp-shadow-lg); padding: 4px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; }
+.tp-var-ac-item { width: 100%; border: 0; border-radius: var(--tp-radius-sm); background: transparent; padding: 6px 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font: inherit; color: var(--tp-text-primary); cursor: pointer; min-width: 0; }
+.tp-var-ac-item:hover, .tp-var-ac-item.is-active { background: var(--tp-fill-hover); }
+.tp-var-ac-key { font-size: var(--tp-fs-sm); font-weight: 600; color: var(--tp-fill-primary); white-space: nowrap; flex-shrink: 0; }
+.tp-var-ac-meta { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.tp-var-ac-preview { font-size: var(--tp-fs-sm); color: var(--tp-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-var-ac-src { font-size: 11px; color: var(--tp-text-tertiary); background: var(--tp-fill-subtle, color-mix(in srgb, var(--tp-text-primary) 6%, transparent)); padding: 1px 6px; border-radius: var(--tp-radius-pill); white-space: nowrap; flex-shrink: 0; }
 .tp-resp-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tp-step-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .tp-step-filter-active { border-color: var(--tp-fill-primary); background: color-mix(in srgb, var(--tp-fill-primary) 10%, transparent); color: var(--tp-fill-primary); }
