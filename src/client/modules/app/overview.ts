@@ -404,7 +404,7 @@ export function createAppOverviewSection(kit: ClientKit) {
             desc: '维护移动端自动化脚本，并将高频登录、权限弹窗或初始化步骤抽离为可复用的公共流程片段。',
             status: `脚本 ${scriptItems.length} 条 · 公共流程 ${flowItems.length} 个`,
             cta: '自动化用例',
-            extraAction: { label: '公共流程', onClick: () => navigateWorkbench('app', 'public-flows') },
+            extraAction: { label: '公共流程', onClick: () => navigateWorkbench('app', 'flows') },
             onClick: () => navigateWorkbench('app', 'cases'),
           },
           {
@@ -452,8 +452,8 @@ export function createAppOverviewSection(kit: ClientKit) {
       ),
       h('div', { className: 'tp-qs-aux', style: { marginTop: 4 } },
         h('span', { className: 'tp-hint' }, '更多配置与统计：'),
-        h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'coverage' }, '查看功能覆盖'),
-        h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'workbench' }, '打开设备工作台'),
+        h(NavButton, { size: 'sm', moduleId: 'testsuite', pageId: 'traceability' }, '查看追溯矩阵'),
+        h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'device-workbench' }, '打开设备工作台'),
       ),
     )
   }

@@ -911,7 +911,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '公共流程'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个流程`)),
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '公共流程列表'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个流程`)),
         h(
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
@@ -946,7 +946,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                         'tr',
                         { key: item.id },
                         h('td', { className: 'tp-mono' }, item.id),
-                        h('td', { className: 'tp-ellipsis', title: item.name }, item.name),
+                        h('td', { className: 'tp-ellipsis', title: item.name }, h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => setViewing(item) }, item.name)),
                         h('td', { className: 'tp-hint' }, item.description || '—'),
                         h('td', { className: 'tp-mono' }, String(item.content.length)),
                         h('td', { className: 'tp-hint' }, nowText(item.meta.updatedAt)),
@@ -1048,6 +1048,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
+    const [scriptsError, setScriptsError] = useState('')
     const [query, setQuery] = usePageMemory('app-suites:query', '')
     const items = suites.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
@@ -1070,6 +1071,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       setDescription('')
       setSelected([])
       setNameError('')
+      setScriptsError('')
     }
 
     const openCreate = (): void => {
@@ -1140,21 +1142,36 @@ export function createAppAssetsSection(kit: ClientKit) {
       setSelected([...item.appScriptIds])
       setError(null)
       setNameError('')
+      setScriptsError('')
       setFormOpen(true)
     }
 
     const toggle = (scriptId: string): void => {
-      setSelected((current) => (current.includes(scriptId) ? current.filter((id) => id !== scriptId) : [...current, scriptId]))
+      setSelected((current) => {
+        const next = current.includes(scriptId) ? current.filter((id) => id !== scriptId) : [...current, scriptId]
+        if (next.length > 0 && scriptsError) setScriptsError('')
+        return next
+      })
     }
 
     const save = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       setError(null)
+      let hasErr = false
       if (!name.trim()) {
         setNameError('请填写套件名称')
         focusField('tp-appsuite-name')
-        return
+        hasErr = true
+      } else {
+        setNameError('')
       }
+      if (selected.length === 0) {
+        setScriptsError('请至少选择一个 APP 脚本')
+        hasErr = true
+      } else {
+        setScriptsError('')
+      }
+      if (hasErr) return
       setBusy(true)
       try {
         const body = JSON.stringify({ name, description, kind: 'app', appScriptIds: selected })
@@ -1244,7 +1261,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                         'tr',
                         { key: item.id },
                         h('td', { className: 'tp-mono' }, item.id),
-                        h('td', { className: 'tp-ellipsis', title: item.name }, item.name),
+                        h('td', { className: 'tp-ellipsis', title: item.name }, h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => setViewing(item) }, item.name)),
                         h('td', { className: 'tp-mono' }, String(item.appScriptIds.length)),
                         h(
                           'td',
@@ -1328,6 +1345,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                         h('span', null, `${script.id} · ${script.name}`),
                       ),
                     ),
+                scriptsError ? h('div', { className: 'tp-field-err' }, scriptsError) : null,
               ),
             ),
           )
