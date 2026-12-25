@@ -85,6 +85,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     EntityRef,
     Pager,
     usePaged,
+    DrawerNav,
   } = kit
 
   const DEFECT_STATUS_LABEL_EXT: Record<string, string> = {
@@ -175,6 +176,8 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [selectedId, setSelectedId] = kit.useHashEntity('defect', 'defects')
     const [expandedTitleId, setExpandedTitleId] = useState<string | null>(null)
+    const [draggingId, setDraggingId] = useState<string | null>(null)
+    const [dragOverStatus, setDragOverStatus] = useState<DefectStatus | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [creating, setCreating] = useState(false)
     const [title, setTitle] = useState('')
@@ -452,27 +455,86 @@ export function createDefectModule(kit: DefectModuleKit) {
       }
     }
 
-    /** 缺陷看板：按「核心流转状态（4 列）」+「草稿与归档终态（4 列）」分组展示全部 8 种缺陷状态，卡片可直接流转状态与打开详情。 */
+    /** 缺陷看板：按「核心流转状态（4 列）」+「草稿与归档终态（4 列）」分组展示全部 8 种缺陷状态，支持拖拽卡片流转状态。 */
+    const draggingDefect = draggingId ? items.find((d) => d.id === draggingId) ?? null : null
+    const allowedTargetsForDragging = draggingDefect ? new Set(DEFECT_ACTIONS[draggingDefect.status].map((a) => a.next)) : null
     const renderBoardColumn = (status: DefectStatus): JSX.Element => {
       const columnItems = filtered.filter((item) => item.status === status)
+      const isDroppable = Boolean(draggingDefect && draggingDefect.status !== status && allowedTargetsForDragging?.has(status))
+      const isDisabledTarget = Boolean(draggingDefect && draggingDefect.status !== status && !allowedTargetsForDragging?.has(status))
+      const isDragOver = dragOverStatus === status && isDroppable
+      const colCls = [
+        'tp-kanban-col',
+        isDroppable ? 'tp-kanban-col-droppable' : '',
+        isDragOver ? 'tp-kanban-col-dragover' : '',
+        isDisabledTarget ? 'tp-kanban-col-disabled' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
       return h(
         'div',
-        { key: status, className: 'tp-kanban-col', 'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status] },
+        {
+          key: status,
+          className: colCls,
+          'data-kanban-status': status,
+          'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status],
+          onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
+            if (!draggingDefect || draggingDefect.status === status) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = isDroppable ? 'move' : 'none'
+            if (dragOverStatus !== status) setDragOverStatus(status)
+          },
+          onDragLeave: (event: React.DragEvent<HTMLDivElement>) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dragOverStatus === status) {
+              setDragOverStatus(null)
+            }
+          },
+          onDrop: (event: React.DragEvent<HTMLDivElement>) => {
+            event.preventDefault()
+            const droppedId = draggingId || event.dataTransfer.getData('text/plain')
+            setDraggingId(null)
+            setDragOverStatus(null)
+            const source = items.find((d) => d.id === droppedId)
+            if (!source || source.status === status) return
+            const allowed = DEFECT_ACTIONS[source.status].map((a) => a.next)
+            if (!allowed.includes(status)) {
+              const allowedNames = allowed.map((s) => DEFECT_STATUS_LABEL[s]).join(' / ') || '无可用流转'
+              showToast.info(`「${DEFECT_STATUS_LABEL[source.status]}」暂不可直接拖入「${DEFECT_STATUS_LABEL[status]}」（允许：${allowedNames}）`)
+              return
+            }
+            void patchStatus(source.id, status)
+          },
+        },
         h(
           'div',
           { className: 'tp-kanban-col-head' },
           h('span', { className: 'tp-kanban-col-title' }, DEFECT_STATUS_LABEL[status]),
+          isDroppable ? h('span', { className: 'tp-kanban-drop-hint' }, '可拖入') : null,
           h('span', { className: 'tp-kanban-count', title: '当前列缺陷数' }, columnItems.length),
         ),
         h(
           'div',
           { className: 'tp-kanban-cards' },
           columnItems.length === 0
-            ? h('div', { className: 'tp-kanban-empty' }, '暂无缺陷')
+            ? h('div', { className: 'tp-kanban-empty' }, isDroppable ? '松手移入此列' : '暂无缺陷')
             : columnItems.map((item) =>
                 h(
                   'div',
-                  { key: item.id, className: 'tp-kanban-card', onClick: () => setSelectedId(item.id) },
+                  {
+                    key: item.id,
+                    draggable: !busy,
+                    className: `tp-kanban-card${draggingId === item.id ? ' tp-kanban-card-dragging' : ''}`,
+                    onDragStart: (event: React.DragEvent<HTMLDivElement>) => {
+                      setDraggingId(item.id)
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', item.id)
+                    },
+                    onDragEnd: () => {
+                      setDraggingId(null)
+                      setDragOverStatus(null)
+                    },
+                    onClick: () => setSelectedId(item.id),
+                  },
                   h(
                     'div',
                     { className: 'tp-kanban-card-head' },
@@ -905,16 +967,20 @@ export function createDefectModule(kit: DefectModuleKit) {
           )
       ),
       selected
-        ? h(DefectDrawer, {
-            defect: selected,
-            busy,
-            onClose: () => setSelectedId(null),
-            onStatus: (status) => void patchStatus(selected.id, status),
-            onEdit: () => openEdit(selected),
-            onDelete: () => void removeDefect(selected),
-            onReload: () => list.reload(),
-            onSelectDefect: (id) => setSelectedId(id),
-          })
+        ? (() => {
+            const idx = filtered.findIndex((d) => d.id === selected.id)
+            return h(DefectDrawer, {
+              defect: selected,
+              busy,
+              nav: idx >= 0 ? { index: idx, total: filtered.length, onPrev: () => setSelectedId(filtered[idx - 1].id), onNext: () => setSelectedId(filtered[idx + 1].id) } : undefined,
+              onClose: () => setSelectedId(null),
+              onStatus: (status) => void patchStatus(selected.id, status),
+              onEdit: () => openEdit(selected),
+              onDelete: () => void removeDefect(selected),
+              onReload: () => list.reload(),
+              onSelectDefect: (id) => setSelectedId(id),
+            })
+          })()
         : null,
       editId
         ? h(
@@ -975,6 +1041,7 @@ export function createDefectModule(kit: DefectModuleKit) {
   function DefectDrawer(props: {
     defect: DefectRecord
     busy: boolean
+    nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }
     onClose: () => void
     onStatus: (status: DefectStatus) => void
     onEdit: () => void
@@ -1053,6 +1120,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         subtitle: `${defect.id} · ${DEFECT_STATUS_LABEL[defect.status]}`,
         wide: true,
         backdropDismiss: true,
+        headerExtra: props.nav ? h(DrawerNav, { ...props.nav, label: '切换缺陷' }) : undefined,
         onClose: props.onClose,
         footer: h(
           'div',

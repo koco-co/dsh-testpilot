@@ -1540,4 +1540,16 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-kv-editor-rows { display: flex; flex-direction: column; gap: 6px; }
 .tp-kv-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 6px; align-items: center; }
 .tp-resp-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tp-step-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tp-step-filter-active { border-color: var(--tp-fill-primary); background: color-mix(in srgb, var(--tp-fill-primary) 10%, transparent); color: var(--tp-fill-primary); }
+.tp-step-waterfall { display: inline-flex; align-items: center; gap: 7px; min-width: 92px; }
+.tp-step-waterfall-track { width: 46px; height: 6px; border-radius: var(--tp-radius-pill); background: color-mix(in srgb, var(--tp-text-primary) 8%, transparent); overflow: hidden; flex: 0 0 auto; }
+.tp-step-waterfall-fill { height: 100%; border-radius: var(--tp-radius-pill); background: var(--tp-success-text); }
+.tp-step-waterfall-fill.is-fail { background: var(--tp-danger-text); }
+.tp-kanban-card[draggable="true"] { cursor: grab; }
+.tp-kanban-card-dragging { opacity: .48; transform: scale(.98); }
+.tp-kanban-col-droppable { border: 1px dashed color-mix(in srgb, var(--tp-fill-primary) 52%, transparent); background: color-mix(in srgb, var(--tp-fill-primary) 4%, var(--tp-bg-layer-1)); }
+.tp-kanban-col-dragover { border-color: var(--tp-fill-primary); background: color-mix(in srgb, var(--tp-fill-primary) 9%, var(--tp-bg-layer-1)); }
+.tp-kanban-col-disabled { opacity: .55; }
+.tp-kanban-drop-hint { margin-left: auto; font-size: var(--tp-fs-sm); color: var(--tp-fill-primary); font-weight: 500; }
 `

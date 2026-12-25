@@ -6,6 +6,7 @@ import type { ClientKit } from '../kit.js'
 import type { RunAssertion, RunRecord } from '../modules/run-types.js'
 import { isDefectModuleVisible, isRunActive } from '../workbench-config.js'
 import { stripStepNumber } from '../step-text.js'
+import { copyText } from './clipboard.js'
 import { formatPercent, toErrorMessage } from '../../shared/utils.js'
 
 import type { DefectStatus } from '../../shared/entities.js'
@@ -46,6 +47,8 @@ export function createRunDrawerSection(kit: ClientKit) {
     ReportExportSection,
     DefectStatusBadge,
     DEFECT_ACTIONS,
+    DrawerNav,
+    showToast,
   } = kit
 
   /** 断言明细表：类型 / 预期 / 实际 / 结果。 */
@@ -336,16 +339,23 @@ export function createRunDrawerSection(kit: ClientKit) {
   }
 
   /** 运行记录详情抽屉：请求 / 响应 / 断言明细 / 提取变量 / 错误 + AI 失败归因 + 缺陷闭环。 */
-  function RunDrawer(props: { runId: string; onClose: () => void; onRunChange?: () => void }): JSX.Element {
+  function RunDrawer(props: {
+    runId: string
+    nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }
+    onClose: () => void
+    onRunChange?: () => void
+  }): JSX.Element {
     const detail = useLoad<{ item: RunRecord }>(() => call(`/tp/api/runs/${props.runId}`), [props.runId])
     const serverRun = detail.data?.item ?? null
     const [localRun, setLocalRun] = useState<RunRecord | null>(null)
+    const [onlyFailedSteps, setOnlyFailedSteps] = useState(false)
     const [deleteModalOpen, setDeleteModalOpen] = useState(false)
     const [deleteArtifacts, setDeleteArtifacts] = useState(false)
     const [deleteBusy, setDeleteBusy] = useState(false)
     const [deleteError, setDeleteError] = useState<string | null>(null)
     useEffect(() => {
       setLocalRun(null)
+      setOnlyFailedSteps(false)
       setDeleteModalOpen(false)
       setDeleteArtifacts(false)
       setDeleteError(null)
@@ -360,6 +370,33 @@ export function createRunDrawerSection(kit: ClientKit) {
       props.onRunChange?.()
     }
     const runSteps = run?.steps ?? []
+    const failedStepsCount = runSteps.filter((s) => s.status === 'failed' || s.status === 'error').length
+    const passedStepsCount = runSteps.filter((s) => s.status === 'passed').length
+    const visibleSteps = onlyFailedSteps && failedStepsCount > 0 ? runSteps.filter((s) => s.status === 'failed' || s.status === 'error') : runSteps
+    const maxStepMs = Math.max(1, ...runSteps.map((s) => (typeof s.ms === 'number' && s.ms > 0 ? s.ms : 0)))
+    const copyDiagnostics = (): void => {
+      if (!run) return
+      const lines = [
+        `### 运行失败诊断 · ${run.id}`,
+        `- 类型：${kindLabel}`,
+        `- 状态：${run.status}`,
+        `- 请求：${run.request.method} ${run.request.url}`,
+        run.error ? `- 错误信息：${run.error}` : '',
+        failedStepsCount > 0 ? `- 失败步骤（${failedStepsCount}/${runSteps.length}）：` : '',
+        ...runSteps
+          .filter((s) => s.status === 'failed' || s.status === 'error')
+          .slice(0, 10)
+          .map((s) => `  - [${s.nodeId}] ${s.name}（${s.statusCode ?? '—'} · ${s.ms}ms）：${s.error ?? '无详情'}`),
+        ...allAssertions
+          .filter((a) => !a.ok)
+          .slice(0, 10)
+          .map((a) => `  - 断言失败 ${a.type}：预期 ${jsonText(a.expected)}，实际 ${jsonText(a.actual)}`),
+      ].filter(Boolean)
+      void copyText(lines.join('\n')).then((ok) => {
+        if (ok) showToast.success('已复制失败诊断 Markdown')
+        else showToast.error('复制诊断失败，请检查剪贴板权限')
+      })
+    }
     const stepAssertions = runSteps.flatMap((step) => (step.assertions ?? []).map((assertion) => ({ ...assertion, message: `[${step.nodeId}] ${assertion.message ?? ''}` })))
     const allAssertions = (run?.assertions ?? []).length > 0 ? run?.assertions ?? [] : stepAssertions
     const kindLabel = run?.kind === 'scenario' ? '节点流' : run?.kind === 'web' ? 'Web 用例' : run?.kind === 'app' ? 'APP 用例' : run?.kind === 'perf' ? '性能压测' : '接口调试'
@@ -372,7 +409,26 @@ export function createRunDrawerSection(kit: ClientKit) {
         subtitle: run ? (run.kind === 'app' ? `APP 脚本 · ${appScriptId}` : `${run.request.method} ${run.request.url}`) : undefined,
         wide: true,
         backdropDismiss: true,
-        headerExtra: run ? h(Badge, { status: run.status }) : null,
+        headerExtra: run
+          ? h(
+              'div',
+              { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+              props.nav ? h(DrawerNav, { ...props.nav, label: '切换运行记录' }) : null,
+              run.status === 'failed' || run.status === 'error'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      'data-testid': 'run-copy-diagnostics',
+                      onClick: copyDiagnostics,
+                    },
+                    '复制失败诊断',
+                  )
+                : null,
+              h(Badge, { status: run.status }),
+            )
+          : null,
         onClose: props.onClose,
       },
       h(ErrorBanner, { error: detail.error, detail: detail.errorDetail }),
@@ -407,6 +463,24 @@ export function createRunDrawerSection(kit: ClientKit) {
                   DrawerSection,
                   { title: `执行步骤（${runSteps.length}）` },
                   h(
+                    'div',
+                    { className: 'tp-step-tools' },
+                    h('span', { className: 'tp-hint' }, `通过 ${passedStepsCount} 步 · 失败 ${failedStepsCount} 步 · 峰值 ${maxStepMs}ms`),
+                    failedStepsCount > 0
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: `tp-btn tp-btn-sm${onlyFailedSteps ? ' tp-step-filter-active' : ''}`,
+                            'data-testid': 'run-steps-failed-only',
+                            'aria-pressed': onlyFailedSteps,
+                            onClick: () => setOnlyFailedSteps((v) => !v),
+                          },
+                          onlyFailedSteps ? `显示全部步骤（${runSteps.length}）` : `仅看失败步骤（${failedStepsCount}）`,
+                        )
+                      : null,
+                  ),
+                  h(
                     'table',
                     { className: 'tp-table' },
                     h(
@@ -427,8 +501,10 @@ export function createRunDrawerSection(kit: ClientKit) {
                     h(
                       'tbody',
                       null,
-                      runSteps.map((step) =>
-                        h(
+                      visibleSteps.map((step) => {
+                        const pct = Math.max(6, Math.round(((step.ms || 0) / maxStepMs) * 100))
+                        const isFail = step.status === 'failed' || step.status === 'error'
+                        return h(
                           'tr',
                           { key: `${step.index}-${step.nodeId}` },
                           h('td', { className: 'tp-mono tp-nowrap' }, step.nodeId),
@@ -436,7 +512,16 @@ export function createRunDrawerSection(kit: ClientKit) {
                           h('td', { className: 'tp-nowrap' }, step.kind === 'web' ? 'Web 动作' : step.kind === 'app' ? 'APP 动作' : step.kind === 'wait' ? '等待' : '接口调用'),
                           h('td', { className: 'tp-nowrap' }, h(Badge, { status: step.status })),
                           h('td', { className: 'tp-mono tp-nowrap' }, step.statusCode === null ? '—' : String(step.statusCode)),
-                          h('td', { className: 'tp-mono tp-nowrap' }, `${step.ms}ms`),
+                          h(
+                            'td',
+                            { className: 'tp-mono tp-nowrap' },
+                            h(
+                              'div',
+                              { className: 'tp-step-waterfall' },
+                              h('div', { className: 'tp-step-waterfall-track' }, h('div', { className: `tp-step-waterfall-fill${isFail ? ' is-fail' : ''}`, style: { width: `${pct}%` } })),
+                              h('span', null, `${step.ms}ms`),
+                            ),
+                          ),
                           h(
                             'td',
                             { style: { maxWidth: 280, whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' } },
@@ -457,8 +542,8 @@ export function createRunDrawerSection(kit: ClientKit) {
                                 )
                               : null,
                           ),
-                        ),
-                      ),
+                        )
+                      }),
                     ),
                   ),
                 )

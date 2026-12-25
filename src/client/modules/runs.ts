@@ -719,7 +719,17 @@ export function createRunsSection(kit: ClientKit) {
                 ),
           )
         : null,
-      detailRunId ? h(RunDrawer, { runId: detailRunId, onClose: () => setDetailRunId(null), onRunChange: () => list.reload() }) : null,
+      detailRunId
+        ? (() => {
+            const idx = items.findIndex((r) => r.id === detailRunId)
+            return h(RunDrawer, {
+              runId: detailRunId,
+              nav: idx >= 0 ? { index: idx, total: items.length, onPrev: () => setDetailRunId(items[idx - 1].id), onNext: () => setDetailRunId(items[idx + 1].id) } : undefined,
+              onClose: () => setDetailRunId(null),
+              onRunChange: () => list.reload(),
+            })
+          })()
+        : null,
     )
   }
 

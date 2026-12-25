@@ -1119,7 +1119,7 @@ window.__ModuleLoader__.load({
       buildWeekTrend,
     }
 
-    let runDrawerRef: (props: { runId: string; onClose: () => void; onRunChange?: () => void }) => JSX.Element = () => h('div')
+    let runDrawerRef: (props: { runId: string; nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }; onClose: () => void; onRunChange?: () => void }) => JSX.Element = () => h('div')
     let assertionsTableRef: (props: { items: any[] }) => JSX.Element = () => h('div')
     let defectSectionRef: (props: { run: any; onChange: (run: any) => void }) => JSX.Element | null = () => h('div')
     let runArtifactsLocationRef: (props: { runId: string }) => JSX.Element = () => h('div')

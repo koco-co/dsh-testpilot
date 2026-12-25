@@ -362,6 +362,11 @@ for (const expected of [
   'case-pass-and-next',
   'case-clone-btn',
   '克隆用例',
+  // 运行抽屉瀑布条与缺陷看板拖拽契约
+  'run-steps-failed-only',
+  'run-copy-diagnostics',
+  'tp-step-waterfall',
+  'tp-kanban-col-droppable',
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',

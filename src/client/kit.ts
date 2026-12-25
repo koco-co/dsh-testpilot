@@ -117,7 +117,12 @@ export interface ClientKit
   ReportExportSection: (props: { run: any }) => JSX.Element
   DefectSection: (props: { run: any; onChange: (run: any) => void }) => JSX.Element | null
   RunArtifactsLocation: (props: { runId: string }) => JSX.Element
-  RunDrawer: (props: { runId: string; onClose: () => void; onRunChange?: () => void }) => JSX.Element
+  RunDrawer: (props: {
+    runId: string
+    nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }
+    onClose: () => void
+    onRunChange?: () => void
+  }) => JSX.Element
   RunCancelButton: (props: { runId: string; onCanceled: (run: any) => void; onError?: (message: string) => void }) => JSX.Element
   GenerateCasesDrawer: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element
   DEFECT_ACTIONS: Record<DefectStatus, DefectActionItem[]>

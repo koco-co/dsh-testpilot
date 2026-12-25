@@ -381,6 +381,7 @@ export function createGlobalControls(deps: {
             subtitle: def.severity,
             moduleId: 'defect',
             pageId: 'defects',
+            payload: { defectId: def.id },
           })
         }
         for (const run of runRes?.items ?? []) {
