@@ -161,6 +161,7 @@ const created = {
   extraCaseIds: [],
   failScenarioId: '',
   failIfaceId: '',
+  acScenarioId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -1714,16 +1715,23 @@ try {
   await bodyPopup.waitFor({ state: 'hidden', timeout: 5000 })
   assert((await bodyTextarea.inputValue()) === '{"token":"{{e2e_token}}', `#366 点击候选后 Body 应补全变量，实际：${await bodyTextarea.inputValue()}`)
 
-  // #369 引用变量解析预览条（已定义值展示 + 未定义变量警示）
+  // #369 & #370 引用变量解析预览条（已定义值展示 + 未定义变量警示 + 点击一键补齐调试变量）
   await bodyTextarea.fill('{"token":"{{e2e_token}}","missing":"{{e2e_unknown}}"}')
   const bodyPreviewStrip = bodyField.locator('[aria-label="引用变量解析预览"]')
   await bodyPreviewStrip.waitFor({ state: 'visible', timeout: 5000 })
   const bodyPreviewText = await bodyPreviewStrip.innerText()
   assert(bodyPreviewText.includes('tok-from-env-42'), `#369 预览条应展示已定义变量解析值：${bodyPreviewText}`)
-  assert((await bodyPreviewStrip.locator('.tp-var-preview-chip.is-missing', { hasText: '{{e2e_unknown}}' }).count()) === 1, '#369 预览条应标红提示未定义变量')
+  const missingChipBtn = bodyPreviewStrip.locator('button.tp-var-preview-chip.is-missing', { hasText: '{{e2e_unknown}}' })
+  assert((await missingChipBtn.count()) === 1, '#369/#370 预览条应渲染可点击的未定义变量补齐按钮')
+  await missingChipBtn.click()
+  const varsField = debugDrawer.locator('.tp-field').filter({ hasText: '变量（可选）' }).first()
+  const addedVarKeyInput = varsField.getByLabel('键名 1')
+  await addedVarKeyInput.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await addedVarKeyInput.inputValue()) === 'e2e_unknown', `#370 点击未定义芯片后应在调试变量表预填 e2e_unknown，实际：${await addedVarKeyInput.inputValue()}`)
+  assert((await bodyPreviewStrip.locator('.tp-var-preview-chip.is-missing').count()) === 0, '#370 补齐后未定义警示应自动转为已定义状态')
   await debugDrawer.locator('.tp-dialog-close').click()
   await debugDrawer.waitFor({ state: 'hidden', timeout: 10000 })
-  console.log('✓ E2E 25: 接口调试 cURL 导入、KV 空行草稿、{{ 自动补全与变量解析预览通过')
+  console.log('✓ E2E 25: 接口调试 cURL 导入、KV 空行草稿、{{ 自动补全、解析预览与未定义一键补齐通过')
 
   // ── 用例 26：T3 功能测试用例连续评审（「通过并下一条」自动切下一条待评审用例） ────
   const revCaseA = await api('/tp/api/cases', {
@@ -1907,8 +1915,71 @@ try {
   await perfAcDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 29: 压测场景表单目标 URL 支持 {{ 环境变量自动补全与解析预览通过')
 
+  // ── 用例 30：#371 节点流步骤编排支持前置提取变量与 __loopIndex 自动补全 ────
+  const acScRes = await api('/tp/api/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'E2E_节点流变量补全场景',
+      steps: [
+        {
+          kind: 'request',
+          interfaceId: created.ifaceId,
+          name: '步骤一：提取令牌',
+          extracts: [{ name: 'step1_tok', from: 'jsonpath', expr: '$.token' }],
+        },
+        { kind: 'loop', loopCount: 2, name: '步骤二：循环控制' },
+        { kind: 'condition', conditionExpr: '', name: '步骤三：条件判断' },
+        { kind: 'request', interfaceId: created.ifaceId, name: '步骤四：消费变量' },
+      ],
+    }),
+  })
+  created.acScenarioId = acScRes.item.id
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试用例')
+  const acScRow = page
+    .locator('tr', { hasText: 'E2E_节点流变量补全场景' })
+    .filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) })
+    .first()
+  await acScRow.waitFor({ state: 'visible', timeout: 10000 })
+  await acScRow.getByRole('button', { name: '打开编排', exact: true }).click()
+  const acScDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
+  await acScDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const condInput = acScDrawer.getByLabel('第 3 步条件表达式')
+  await condInput.waitFor({ state: 'visible', timeout: 10000 })
+  await condInput.click()
+  await condInput.fill('{{')
+  const condPop = acScDrawer.locator('[role="listbox"][aria-label="环境变量候选"]').first()
+  await condPop.waitFor({ state: 'visible', timeout: 5000 })
+  const condPopText = await condPop.innerText()
+  assert(
+    condPopText.includes('{{step1_tok}}') && condPopText.includes('{{__loopIndex}}'),
+    `#371 第 3 步条件表达式候选应包含前置提取变量与 __loopIndex：${condPopText}`,
+  )
+  await condPop.getByRole('option', { name: /\{\{__loopIndex\}\}/ }).click()
+  await condPop.waitFor({ state: 'hidden', timeout: 5000 })
+  assert((await condInput.inputValue()) === '{{__loopIndex}}', `#371 条件表达式补全异常：${await condInput.inputValue()}`)
+
+  const step4Body = acScDrawer.getByLabel('第 4 步请求体')
+  await step4Body.scrollIntoViewIfNeeded()
+  await step4Body.click()
+  await step4Body.fill('{"tok":"{{step1_')
+  const step4Pop = acScDrawer.locator('[role="listbox"][aria-label="环境变量候选"]').first()
+  await step4Pop.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await step4Pop.innerText()).includes('{{step1_tok}}'), '#371 第 4 步请求体应提示前置步骤提取变量 {{step1_tok}}')
+  await step4Body.press('Enter')
+  await step4Pop.waitFor({ state: 'hidden', timeout: 5000 })
+  assert((await step4Body.inputValue()) === '{"tok":"{{step1_tok}}', `#371 第 4 步请求体补全异常：${await step4Body.inputValue()}`)
+  await acScDrawer.locator('.tp-dialog-close').click()
+  // 编排抽屉有未保存修改时可能弹出放弃确认弹窗
+  const discardBtn = page.locator('.tp-modal[role="dialog"]:visible').getByRole('button', { name: /放弃|离开|确认/ }).first()
+  if (await discardBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+    await discardBtn.click()
+  }
+  await acScDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 30: 节点流步骤编排支持前置提取变量与 __loopIndex 自动补全通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (29/29, 0 console errors)')
+  console.log('ALL E2E PASSED (30/30, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
@@ -1931,6 +2002,7 @@ try {
   if (created.modBId) await api(`/tp/api/function-modules/${created.modBId}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
   if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.acScenarioId) await api(`/tp/api/scenarios/${created.acScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failScenarioId) await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
