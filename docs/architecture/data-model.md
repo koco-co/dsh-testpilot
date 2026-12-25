@@ -10,13 +10,13 @@
 
 ## 2. 工作区数据隔离
 
-- 除全局表（`projects`、`settings`、`auditlogs`、`smoke`）外，其余 39 张业务表在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
+- 除全局表（`projects`、`settings`、`auditlogs`、`smoke`）外，其余 41 张业务表在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
 - 历史默认数据（`projectId: 'default'`）自动归属至主工作区 `dsh-testpilot`；切换至其它工作区时，仅可见该工作区所属记录，无数据时返回空列表与 `0` 统计。
 - 测试工作区登记清单：右上角下拉框只展示手动登记的 DSH 工作区。清单存于全局 `settings` 表（key `registered-workspaces`，仅存 `workspaceId`，不分工作区隔离），经 `GET|PUT /tp/api/workspace-registry` 读写；首次升级自动迁入 `dsh-testpilot`；移除只移出清单，不删除该工作区的业务数据；DSH 中已删除的工作区在下拉框中标记「已失效」并可手动清理。
 - 运行产物根目录偏好存于全局 `settings` 表（key `runs-config`，仅含 `artifactsDir`），经 `GET|PATCH /tp/api/runs/config` 读写；留空表示跟随当前工作区路径，`TP_ARTIFACTS_DIR` 环境变量始终优先（见 ADR-0067）。产物文件本身不进入存储域，也不随工作区数据导出/恢复。
 - 实体自增编号（如 `DOC-001`、`API-001`、`CASE-001`）统一在全局计数器单调递增，保证跨工作区主键唯一不冲突。
 
-## 3. 存储表清单（共 43 张表）
+## 3. 存储表清单（共 45 张表）
 
 | 域 / 模块 | 表名 | 编号前缀 | 说明 |
 |---|---|---|---|
@@ -36,6 +36,7 @@
 | | `generationrecords` | `GEN-` | 文档到规则/测试点/澄清事项的批量生成记录 |
 | | `aigenerations` | `AIGEN-` | AI 生成批次与采纳/撤销追踪记录 |
 | | `aiinvocations` | `AICALL-` | AI 工具写操作溯源与脱敏调用日志 |
+| | `aiwritebatches` | `AIWB-` | AI 批量写入批次与撤销/部分回滚追踪记录 |
 | | `listviews` | `VIEW-` | 用户保存的自定义列表筛选/排序视图 |
 | | `automationbatches` | `ABATCH-` | 批量生成自动化脚本批次记录 |
 | **接口自动化** | `interfaces` | `API-` | 接口资产（含请求体、内容类型与表单字段、参数及类型/必填、响应字段、断言与变量提取） |
@@ -49,7 +50,8 @@
 | | `environments` | `ENV-` | 测试环境（`baseUrl` + 文本/密钥变量） |
 | | `suites` | `SUITE-` | 测试套件（`scenario` / `web` / `app`） |
 | | `plans` | `PLAN-` | 定时执行计划（5 段 cron） |
-| | `runs` | `RUN-` | 接口 / 节点流 / Web / 压测统一运行记录与证据索引 |
+| | `runs` | `RUN-` | 接口 / 节点流 / Web / APP / 压测统一运行记录与证据索引 |
+| | `batchruns` | `BRUN-` | 套件、数据驱动与精准回归的父子批次汇总运行记录 |
 | **Web 自动化** | `webscripts` | `WEB-` | Playwright 自动化脚本资产 |
 | | `webflows` | `FLOW-` | 可复用 Web 公共步骤片段 |
 | **APP 自动化** | `devices` | `DEV-` | 移动设备登记信息与 adb 探测状态 |

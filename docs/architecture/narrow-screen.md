@@ -60,9 +60,9 @@ UI 走查与验收以**收起侧边栏后的可用内容区**为准，固定桌�
 
 ## 3. 宽表格
 
-所有 `qa-table` 由 `h` 工厂统一包进 `qa-table-frame > qa-table-scroll`：
+所有 `tp-table` 由 `h` 工厂统一包进 `tp-table-frame > tp-table-scroll`：
 
-- `qa-table-scroll` 负责横向滚动，表格 `min-width` 在窄档降为 680px（固定列宽表 720px）；
+- `tp-table-scroll` 负责横向滚动，表格 `min-width` 在窄档降为 680px（固定列宽表 720px）；
 - 首列吸附：`position:sticky; left:0`，横向滚动时编号/名称列保持可见；
 - 表格外框宽度 < 640px（约等于内容区 < 696px：内容区宽度减去左右内边距 56px）时，低优先级列可折叠，并提供「显示全部列 / 精简低优先级列」切换。
 - 「显示全部列」的选择持久化到 `localStorage`：键带版本前缀 `dsh-testpilot:table-cols-all:v2:`，优先使用页面传入的 `tableId`（`id:<tableId>`）区分同页多表，未提供时退回表头签名（`sig:<hash>`）；列结构或键格式变更时旧键自然失效。偏好生效时切换按钮旁显示 `i` 气泡说明，可在「系统设置 → TestPilot → 表格列显示偏好」一键恢复默认列显示（同时清理 v1 旧键）；存储不可用时退化为仅当前会话生效。
@@ -78,7 +78,7 @@ UI 走查与验收以**收起侧边栏后的可用内容区**为准，固定桌�
 
 40 行以上的高频长表（测试用例、测试报告、接口管理、回归清单）统一按以下方式处理，保证纵向滚动时始终能看到表头与行内操作：
 
-- 表体在 `qa-table-scroll` 内纵向滚动（`max-height: calc(100vh - 240px)`），横向滚动条始终位于表体底部、可直接触达；表头 `position: sticky; top: 0` 固定在表体顶部。
+- 表体在 `tp-table-scroll` 内纵向滚动（`max-height: calc(100vh - 240px)`），横向滚动条始终位于表体底部、可直接触达；表头 `position: sticky; top: 0` 固定在表体顶部。
 - `scan()` 会给末列（表头文本含「操作」）打 `data-tp-actions="1"`，横向滚动时操作列吸附在右侧，按钮随行可见、可点击。
 - 每页 20 条，列表下方显示「第 x / y 页 · 共 n 条」与上一页/下一页；筛选结果变化时回到第 1 页。
 - 卡片模式（内容区 < 640px 且宽表）下操作列回到底部行，不启用右侧吸附。
@@ -98,7 +98,7 @@ UI 走查与验收以**收起侧边栏后的可用内容区**为准，固定桌�
 宽表的操作列统一由 `QaRowActions`（`src/client/client.tsx`，经各模块 kit 注入）渲染，避免操作按钮数量随状态变化时把行高撑成两三行：
 
 - `direct`：主操作，固定展示（一般为「查看 / 编辑」两个）；`overflow`：低频或状态相关操作（确认、停用、评审通过、删除），收入「更多 ▾」菜单。
-- 菜单在操作单元格内定位；打开时给所在行加 `qa-row-actions-host-open` 抬升层级，避免被后续行的吸附操作列遮挡；下方空间不足时自动向上展开。点击外部或按 `Esc` 关闭。
+- 菜单在操作单元格内定位；打开时给所在行加 `tp-row-actions-host-open` 抬升层级，避免被后续行的吸附操作列遮挡；下方空间不足时自动向上展开。点击外部或按 `Esc` 关闭。
 - 删除类危险操作只在菜单中呈现，沿用 `qaConfirm` 二次确认，菜单项以红色区分。
 - 操作单元格 `white-space:nowrap`，按钮同一行呈现（28px 高）；行高由标题、链路预览等内容决定，不再因按钮折行变大。卡片模式下操作区在卡片底部整行平铺，按钮触控高度 ≥ 44px。
 - 回归探针：`artifacts/qa-ux/probe-row-actions.mjs` 覆盖三张典型宽表（功能测试/测试用例、接口自动化/测试用例、数据库配置/数据库连接）的单行排布、「更多」菜单开合与二次确认，以及移动卡片模式下的操作按钮尺寸。
@@ -111,7 +111,7 @@ UI 走查与验收以**收起侧边栏后的可用内容区**为准，固定桌�
 h(
   QaTableFrame,
   {
-    className: 'qa-table qa-table-fixed',
+    className: 'tp-table tp-table-fixed',
     columns: [
       { label: '用例编号', width: '8%', compact: true },
       { label: '用例标题', width: '26%' },
@@ -134,7 +134,7 @@ h(
 | 列类型 | 宽度 | 对齐 | 备注 |
 | --- | --- | --- | --- |
 | 编号 / 短编码 | `9%–12%`，`compact: true` | left | 不换行，窄档优先保留 |
-| 标题 / 名称 / 长文本 | `26%–35%` | left | 允许两行截断（`qa-clamp-2`），窄档优先压缩此类列 |
+| 标题 / 名称 / 长文本 | `26%–35%` | left | 允许两行截断（`tp-clamp-2`），窄档优先压缩此类列 |
 | 状态 / 优先级 / 结论 / 类型 | `7%–10%`，`compact: true` | center | 徽标不换行 |
 | 数值（耗时 / 次数 / 用例数 / 步骤数） | `6%–12%`，`compact: true` | right | `font-variant-numeric: tabular-nums`，扫读对齐 |
 | 时间列 | `12%–14%`，`optional: true`、`compact: true` | right | 窄档可折叠 |
@@ -163,9 +163,9 @@ h(
 
 ```ts
 // 整表不折叠
-h('table', { className: 'qa-table', 'data-tp-no-fold': true }, ...)
+h('table', { className: 'tp-table', 'data-tp-no-fold': true }, ...)
 // 只允许折叠「开始时间」
-h('table', { className: 'qa-table', 'data-optional-cols': '开始时间' }, ...)
+h('table', { className: 'tp-table', 'data-optional-cols': '开始时间' }, ...)
 ```
 
 ## 4. 筛选条
@@ -178,7 +178,7 @@ h('table', { className: 'qa-table', 'data-optional-cols': '开始时间' }, ...)
 
 - 抽屉宽度取 `clamp(420px, var(--tp-content-w, 480px), 560px)`，宽抽屉上限 760px、流程抽屉上限 700px；弹窗宽度取 `min(560px, 100vw - 24px, var(--tp-content-w, 560px))`。即：**窄内容区下弹层宽度贴近内容区**，不再整块遮挡；宽内容区保持紧凑弹层，不抢占阅读上下文。
 - `≤720px` 视口下抽屉与弹窗撑满可用宽度，并收紧内边距。
-- 内容档位为 `xs` 时，弹层内部的 `qa-grid`、`qa-dash-grid`、`qa-db-form-grid` 一律降为单列，避免两列表单在窄抽屉里互相挤压。
+- 内容档位为 `xs` 时，弹层内部的 `tp-grid`、`tp-dash-grid`、`tp-db-form-grid` 一律降为单列，避免两列表单在窄抽屉里互相挤压。
 
 ## 6. 回归校验
 

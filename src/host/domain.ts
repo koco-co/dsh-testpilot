@@ -1,9 +1,8 @@
 /**
- * testpilot 存储域定义（host 侧唯一真相，M1）。
+ * testpilot 存储域定义（host 侧唯一真相）。
  *
- * 表与 docs/architecture/data-model.md §5 一一对应；M0 的 smoke 表保留用于
- * 安装/存储自检。域版本 10：新增测试夹具/测试套件/执行计划/待澄清事项四张表，
- * 兼容读取 v1–v10 数据。
+ * 表清单与 docs/architecture/data-model.md §3 一一对应（共 45 张表）；
+ * smoke 表保留用于安装与存储域自检。当前域版本 27，兼容读取 v1–v26 数据。
  */
 
 import { z } from 'zod'
@@ -85,36 +84,36 @@ export const domainSpec = {
     webscripts: { valueSchema: webScriptSchema },
     scenarios: { valueSchema: scenarioSchema },
     fixtures: { valueSchema: fixtureSchema },
-  dbconnections: { valueSchema: dbConnectionSchema },
-  sqlsnippets: { valueSchema: sqlSnippetSchema },
-  webflows: { valueSchema: webFlowSchema },
-  perfscenarios: { valueSchema: perfScenarioSchema },
-  perfdatasets: { valueSchema: perfDatasetSchema },
-  perfplans: { valueSchema: perfPlanSchema },
-  perfcollectors: { valueSchema: perfCollectorSchema },
-  devices: { valueSchema: deviceSchema },
-  appscripts: { valueSchema: appScriptSchema },
-  appflows: { valueSchema: appFlowSchema },
+    dbconnections: { valueSchema: dbConnectionSchema },
+    sqlsnippets: { valueSchema: sqlSnippetSchema },
+    webflows: { valueSchema: webFlowSchema },
+    perfscenarios: { valueSchema: perfScenarioSchema },
+    perfdatasets: { valueSchema: perfDatasetSchema },
+    perfplans: { valueSchema: perfPlanSchema },
+    perfcollectors: { valueSchema: perfCollectorSchema },
+    devices: { valueSchema: deviceSchema },
+    appscripts: { valueSchema: appScriptSchema },
+    appflows: { valueSchema: appFlowSchema },
     suites: { valueSchema: suiteSchema },
     plans: { valueSchema: planSchema },
     clarifications: { valueSchema: clarificationSchema },
     settings: { valueSchema: settingSchema },
     experiences: { valueSchema: experienceSchema },
-  auditlogs: { valueSchema: auditLogSchema },
-  dependencymaps: { valueSchema: dependencyMappingSchema },
-  importrecords: { valueSchema: importRecordSchema },
-  generationrecords: { valueSchema: generationRecordSchema },
+    auditlogs: { valueSchema: auditLogSchema },
+    dependencymaps: { valueSchema: dependencyMappingSchema },
+    importrecords: { valueSchema: importRecordSchema },
+    generationrecords: { valueSchema: generationRecordSchema },
     aigenerations: { valueSchema: aiGenerationSchema },
     aiinvocations: { valueSchema: aiInvocationSchema },
     aiwritebatches: { valueSchema: aiWriteBatchSchema },
     batchruns: { valueSchema: batchRunSchema },
-  listviews: { valueSchema: listViewSchema },
-  automationbatches: { valueSchema: automationBatchSchema },
-  perfbaselines: { valueSchema: perfBaselineSchema },
-  contractsources: { valueSchema: contractSourceSchema },
-  interfacecontractsnapshots: { valueSchema: interfaceContractSnapshotSchema },
-  contractimportsessions: { valueSchema: contractImportSessionSchema },
-  smoke: { valueSchema: smokeSchema },
+    listviews: { valueSchema: listViewSchema },
+    automationbatches: { valueSchema: automationBatchSchema },
+    perfbaselines: { valueSchema: perfBaselineSchema },
+    contractsources: { valueSchema: contractSourceSchema },
+    interfacecontractsnapshots: { valueSchema: interfaceContractSnapshotSchema },
+    contractimportsessions: { valueSchema: contractImportSessionSchema },
+    smoke: { valueSchema: smokeSchema },
   },
 }
 
