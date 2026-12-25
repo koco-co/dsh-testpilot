@@ -42,6 +42,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     call,
     useLoad,
     navigateWorkbench,
+    requestPageAction,
     confirmDialog,
     nowText,
     Badge,
@@ -783,6 +784,21 @@ export function createScenarioDrawers(kit: ClientKit) {
       })
     }
 
+    const jumpToEnvForMissingVar = (varKey: string): void => {
+      const allEnvs = envs.data?.items ?? []
+      const targetEnv = (environmentId ? allEnvs.find((e) => e.id === environmentId) : allEnvs[0]) as
+        | (EnvItem & { scope?: 'api' | 'web' | 'perf' })
+        | undefined
+      props.onClose()
+      if (targetEnv?.scope === 'web') {
+        requestPageAction('web', 'env', 'env:quick-add-var', { envId: targetEnv.id, varKey, targetScope: 'web' })
+      } else if (targetEnv?.scope === 'perf') {
+        requestPageAction('perf', 'environments', 'env:quick-add-var', { envId: targetEnv.id, varKey, targetScope: 'perf' })
+      } else {
+        requestPageAction('api', 'environments', 'env:quick-add-var', { envId: targetEnv?.id, varKey, targetScope: 'api' })
+      }
+    }
+
     const SCRIPT_TEMPLATES = {
       hmac: {
         phase: 'pre' as const,
@@ -1412,7 +1428,13 @@ export function createScenarioDrawers(kit: ClientKit) {
                                         onChange: (nextVal: string) => updateStep(index, { body: nextVal }),
                                         ariaLabel: `第 ${index + 1} 步请求体`,
                                       }),
-                                      h(VarPreviewStrip, { text: step.body, suggestions: getStepVarSuggestions(index) }),
+                                      h(VarPreviewStrip, {
+                                        text: step.body,
+                                        suggestions: getStepVarSuggestions(index),
+                                        onQuickAddMissing: jumpToEnvForMissingVar,
+                                        quickAddLabel: '去环境配置 →',
+                                        quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
+                                      }),
                                       h(
                                         'div',
                                         { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },

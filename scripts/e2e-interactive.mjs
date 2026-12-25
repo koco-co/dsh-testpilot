@@ -1917,7 +1917,14 @@ try {
   await perfAcDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   const prefilledVarInput = page.locator('.tp-content input[value="perf_missing"]').first()
   await prefilledVarInput.waitFor({ state: 'visible', timeout: 10000 })
-  console.log('✓ E2E 29: 压测场景表单目标 URL 支持 {{ 自动补全、解析预览与未定义跨页自动打开环境预填变量通过')
+  const prefilledValInput = page.locator('.tp-content input[data-var-value-for="perf_missing"]').first()
+  await prefilledValInput.waitFor({ state: 'visible', timeout: 5000 })
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute('data-var-value-for') === 'perf_missing',
+    null,
+    { timeout: 5000 },
+  )
+  console.log('✓ E2E 29: 压测场景表单目标 URL 支持 {{ 自动补全、解析预览与未定义跨页预填并自动聚焦 Value 通过')
 
   // ── 用例 30：#371 节点流步骤编排支持前置提取变量与 __loopIndex 自动补全 ────
   const acScRes = await api('/tp/api/scenarios', {
@@ -1973,14 +1980,19 @@ try {
   await step4Body.press('Enter')
   await step4Pop.waitFor({ state: 'hidden', timeout: 5000 })
   assert((await step4Body.inputValue()) === '{"tok":"{{step1_tok}}', `#371 第 4 步请求体补全异常：${await step4Body.inputValue()}`)
-  await acScDrawer.locator('.tp-dialog-close').click()
-  // 编排抽屉有未保存修改时可能弹出放弃确认弹窗
-  const discardBtn = page.locator('.tp-modal[role="dialog"]:visible').getByRole('button', { name: /放弃|离开|确认/ }).first()
-  if (await discardBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await discardBtn.click()
-  }
+  // #376 节点流步骤请求体输入未定义变量并点击未定义芯片，验证跨页打开环境编辑并预填变量且自动聚焦 Value
+  await step4Body.fill('{"missing":"{{scn_missing}}"}')
+  const scnMissingChip = acScDrawer.locator('button.tp-var-preview-chip.is-missing', { hasText: '{{scn_missing}}' }).first()
+  await scnMissingChip.waitFor({ state: 'visible', timeout: 5000 })
+  await scnMissingChip.click()
   await acScDrawer.waitFor({ state: 'hidden', timeout: 10000 })
-  console.log('✓ E2E 30: 节点流步骤编排支持前置提取变量与 __loopIndex 自动补全通过')
+  await page.locator('.tp-content input[value="scn_missing"]').first().waitFor({ state: 'visible', timeout: 10000 })
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute('data-var-value-for') === 'scn_missing',
+    null,
+    { timeout: 5000 },
+  )
+  console.log('✓ E2E 30: 节点流步骤编排支持前置提取变量与 __loopIndex 补全，及未定义变量跨页预填聚焦通过')
 
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
   console.log('ALL E2E PASSED (30/30, 0 console errors)')
