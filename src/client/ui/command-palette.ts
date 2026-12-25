@@ -667,12 +667,6 @@ export function createGlobalControls(deps: {
         h(
           'div',
           { className: 'tp-cmd-search-bar' },
-          h(
-            'svg',
-            { className: 'tp-cmd-search-ico', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-            h('circle', { cx: 7, cy: 7, r: 4.5, stroke: 'currentColor', strokeWidth: 1.4 }),
-            h('path', { d: 'M10.5 10.5L13.5 13.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
-          ),
           h('input', {
             ref: inputRef,
             className: 'tp-cmd-input',

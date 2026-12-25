@@ -1499,6 +1499,8 @@ window.__ModuleLoader__.load({
         const recent = new Map<string, number>()
         const handleGlobalError = (rawMessage: unknown): void => {
           const safe = redactErrorMessage(rawMessage).slice(0, 160)
+          // 浏览器在快速布局重排（如折叠/展开侧栏）时偶发无害的 ResizeObserver loop 通知，不向用户弹红条
+          if (/ResizeObserver loop/i.test(safe)) return
           const now = Date.now()
           const last = recent.get(safe) ?? 0
           if (now - last < 10_000) return
