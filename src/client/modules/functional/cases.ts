@@ -1284,41 +1284,9 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               ),
               footer: h(
                 'div',
-                { className: 'tp-drawer-foot-split' },
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-btn tp-btn-sm',
-                      'data-testid': 'case-clone-btn',
-                      disabled: busy,
-                      onClick: () => cloneCase(detail),
-                    },
-                    '克隆用例',
-                  ),
-                  detail.review !== 'passed'
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'tp-btn tp-btn-sm',
-                          'data-testid': 'case-pass-and-next',
-                          disabled: busy,
-                          onClick: () => { void passAndNext(detail) },
-                        },
-                        busy ? '提交中…' : '通过并下一条',
-                      )
-                    : null,
-                ),
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
-                ),
+                { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
               ),
             },
             h(ErrorBanner, { error }),
@@ -1330,6 +1298,34 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, detail.priority),
               detail.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
               h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? moduleMap.get(detail.moduleId) : null, fallback: '未归类' }),
+              h(
+                'div',
+                { className: 'tp-row', style: { marginLeft: 'auto', gap: 6, flexWrap: 'wrap' } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm',
+                    'data-testid': 'case-clone-btn',
+                    disabled: busy,
+                    onClick: () => cloneCase(detail),
+                  },
+                  '克隆用例',
+                ),
+                detail.review !== 'passed'
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm',
+                        'data-testid': 'case-pass-and-next',
+                        disabled: busy,
+                        onClick: () => { void passAndNext(detail) },
+                      },
+                      busy ? '提交中…' : '通过并下一条',
+                    )
+                  : null,
+              ),
             ),
             detail.review === 'rejected' && detail.rejectReason
               ? h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, `打回原因：${detail.rejectReason}`))

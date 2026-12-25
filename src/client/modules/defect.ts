@@ -57,6 +57,7 @@ export const DEFECT_SEVERITY_LABEL: Record<string, string> = {
 
 export function createDefectModule(kit: DefectModuleKit) {
   const {
+    React,
     h,
     useState,
     useEffect,
@@ -177,6 +178,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [selectedId, setSelectedId] = kit.useHashEntity('defect', 'defects')
     const [expandedTitleId, setExpandedTitleId] = useState<string | null>(null)
     const [draggingId, setDraggingId] = useState<string | null>(null)
+    const draggingIdRef = React.useRef<string | null>(null)
     const [dragOverStatus, setDragOverStatus] = useState<DefectStatus | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [creating, setCreating] = useState(false)
@@ -456,7 +458,8 @@ export function createDefectModule(kit: DefectModuleKit) {
     }
 
     /** 缺陷看板：按「核心流转状态（4 列）」+「草稿与归档终态（4 列）」分组展示全部 8 种缺陷状态，支持拖拽卡片流转状态。 */
-    const draggingDefect = draggingId ? items.find((d) => d.id === draggingId) ?? null : null
+    const activeDragId = draggingIdRef.current || draggingId
+    const draggingDefect = activeDragId ? items.find((d) => d.id === activeDragId) ?? null : null
     const allowedTargetsForDragging = draggingDefect ? new Set(DEFECT_ACTIONS[draggingDefect.status].map((a) => a.next)) : null
     const renderBoardColumn = (status: DefectStatus): JSX.Element => {
       const columnItems = filtered.filter((item) => item.status === status)
@@ -479,9 +482,12 @@ export function createDefectModule(kit: DefectModuleKit) {
           'data-kanban-status': status,
           'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status],
           onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
-            if (!draggingDefect || draggingDefect.status === status) return
+            const curId = draggingIdRef.current || draggingId
+            const src = curId ? items.find((d) => d.id === curId) ?? null : null
+            if (!src || src.status === status) return
             event.preventDefault()
-            event.dataTransfer.dropEffect = isDroppable ? 'move' : 'none'
+            const canDrop = DEFECT_ACTIONS[src.status].some((a) => a.next === status)
+            event.dataTransfer.dropEffect = canDrop ? 'move' : 'none'
             if (dragOverStatus !== status) setDragOverStatus(status)
           },
           onDragLeave: (event: React.DragEvent<HTMLDivElement>) => {
@@ -491,7 +497,8 @@ export function createDefectModule(kit: DefectModuleKit) {
           },
           onDrop: (event: React.DragEvent<HTMLDivElement>) => {
             event.preventDefault()
-            const droppedId = draggingId || event.dataTransfer.getData('text/plain')
+            const droppedId = draggingIdRef.current || draggingId || event.dataTransfer.getData('text/plain')
+            draggingIdRef.current = null
             setDraggingId(null)
             setDragOverStatus(null)
             const source = items.find((d) => d.id === droppedId)
@@ -525,11 +532,13 @@ export function createDefectModule(kit: DefectModuleKit) {
                     draggable: !busy,
                     className: `tp-kanban-card${draggingId === item.id ? ' tp-kanban-card-dragging' : ''}`,
                     onDragStart: (event: React.DragEvent<HTMLDivElement>) => {
+                      draggingIdRef.current = item.id
                       setDraggingId(item.id)
                       event.dataTransfer.effectAllowed = 'move'
                       event.dataTransfer.setData('text/plain', item.id)
                     },
                     onDragEnd: () => {
+                      draggingIdRef.current = null
                       setDraggingId(null)
                       setDragOverStatus(null)
                     },

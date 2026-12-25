@@ -588,6 +588,11 @@ export function createGlobalControls(deps: {
               return
             }
             props.navigateWorkbench(asset.moduleId, asset.pageId)
+            if (asset.kind === 'defect' || asset.kind === 'scenario') {
+              window.setTimeout(() => {
+                window.location.hash = `#/${asset.moduleId}/${asset.pageId}/${encodeURIComponent(asset.id)}`
+              }, 30)
+            }
           },
         }))
       items.push(...matchedAssets)
