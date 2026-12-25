@@ -36,6 +36,7 @@ export function createPerfModule(kit: ClientKit) {
     useLoad,
     useRunPolling,
     usePageAction,
+    requestPageAction,
     navigateWorkbench,
     startTestModeAiTask,
     showToast,
@@ -352,9 +353,14 @@ export function createPerfModule(kit: ClientKit) {
     const jumpToPerfEnvForMissingVar = (varKey: string): void => {
       setFormError(null)
       setShowForm(false)
-      navigateWorkbench('perf', 'environments')
-      const envHint = selectedPerfEnv ? `环境「${selectedPerfEnv.name}」中` : '压测环境中'
-      showToast.info(`已前往压测环境配置，可在${envHint}补充变量 {{${varKey}}}`)
+      const envScope = (selectedPerfEnv as (EnvItem & { scope?: 'api' | 'web' | 'perf' }) | undefined)?.scope
+      if (selectedPerfEnv && envScope === 'api') {
+        requestPageAction('api', 'environments', 'env:quick-add-var', { envId: selectedPerfEnv.id, varKey, targetScope: 'api' })
+      } else if (selectedPerfEnv && envScope === 'web') {
+        requestPageAction('web', 'env', 'env:quick-add-var', { envId: selectedPerfEnv.id, varKey, targetScope: 'web' })
+      } else {
+        requestPageAction('perf', 'environments', 'env:quick-add-var', { envId: selectedPerfEnv?.id, varKey, targetScope: 'perf' })
+      }
     }
     const apiScenarioItems = (apiScenarios.data?.items ?? []).filter(
       (sc) => !(sc.steps ?? []).some((st) => st.kind === 'condition' || st.kind === 'loop'),

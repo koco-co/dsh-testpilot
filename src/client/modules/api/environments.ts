@@ -15,6 +15,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
     useEffect,
     call,
     useLoad,
+    usePageAction,
     confirmDialog,
     nowText,
     Button,
@@ -78,6 +79,13 @@ export function createEnvironmentsSection(kit: ClientKit) {
       if (notice) showToast.success(notice)
     }, [notice])
     const [envQuery, setEnvQuery] = useState('')
+    const [pendingQuickVar, setPendingQuickVar] = useState<{ envId?: string; varKey: string } | null>(null)
+
+    usePageAction<{ envId?: string; varKey?: string; targetScope?: string }>('env:quick-add-var', (payload) => {
+      if (!payload?.varKey) return
+      if (payload.targetScope && payload.targetScope !== scope) return
+      setPendingQuickVar({ envId: payload.envId, varKey: payload.varKey.trim() })
+    })
 
     const items = list.data?.items ?? []
     const envKw = envQuery.trim().toLowerCase()
@@ -127,6 +135,26 @@ export function createEnvironmentsSection(kit: ClientKit) {
       loadIntoDraft(env)
       setNotice(null)
     }
+
+    useEffect(() => {
+      if (!pendingQuickVar || list.loading) return
+      const { envId, varKey } = pendingQuickVar
+      setPendingQuickVar(null)
+      if (!varKey) return
+      const target = envId ? items.find((item) => item.id === envId) : undefined
+      if (target) {
+        openEnvDetail(target)
+        setVarSearch('')
+        if (!target.variables.some((v) => v.key.trim() === varKey)) {
+          setDraftVars((prev) => [...prev, { key: varKey, value: '', secret: false }])
+          setDirty(true)
+        }
+        showToast.info(`已打开环境「${target.name}」并预填变量 {{${varKey}}}，填写值后点击保存`)
+      } else {
+        setCreateOpen(true)
+        showToast.info(`请先创建环境，再添加变量 {{${varKey}}}`)
+      }
+    }, [pendingQuickVar, list.loading, items])
 
     const createEnv = async (): Promise<void> => {
       const errs: Record<string, string> = {}
