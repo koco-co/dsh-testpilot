@@ -349,6 +349,13 @@ export function createPerfModule(kit: ClientKit) {
       }))
     })()
     const perfVarSuggestions = collectEnvVarSuggestions(selectedPerfEnv, '', { extraVars: perfDatasetVars })
+    const jumpToPerfEnvForMissingVar = (varKey: string): void => {
+      setFormError(null)
+      setShowForm(false)
+      navigateWorkbench('perf', 'environments')
+      const envHint = selectedPerfEnv ? `环境「${selectedPerfEnv.name}」中` : '压测环境中'
+      showToast.info(`已前往压测环境配置，可在${envHint}补充变量 {{${varKey}}}`)
+    }
     const apiScenarioItems = (apiScenarios.data?.items ?? []).filter(
       (sc) => !(sc.steps ?? []).some((st) => st.kind === 'condition' || st.kind === 'loop'),
     )
@@ -745,7 +752,13 @@ export function createPerfModule(kit: ClientKit) {
                   onChange: (nextVal: string) => { setUrl(nextVal); clearFieldError('url') },
                   placeholder: 'http://127.0.0.1:4173/api/search?q={{keyword}}',
                 }),
-                h(VarPreviewStrip, { text: url, suggestions: perfVarSuggestions }),
+                h(VarPreviewStrip, {
+                  text: url,
+                  suggestions: perfVarSuggestions,
+                  onQuickAddMissing: jumpToPerfEnvForMissingVar,
+                  quickAddLabel: '去环境配置 →',
+                  quickAddTitle: (k) => `点击前往压测环境配置，补充变量 {{${k}}}`,
+                }),
                 fieldErrors.url ? h('div', { className: 'tp-field-err' }, fieldErrors.url) : null,
               ),
             ),
@@ -799,7 +812,13 @@ export function createPerfModule(kit: ClientKit) {
                 onChange: (nextVal: string) => { setBody(nextVal); clearFieldError('body') },
                 placeholder: '{"product_id": "P-1"}',
               }),
-              h(VarPreviewStrip, { text: body, suggestions: perfVarSuggestions }),
+              h(VarPreviewStrip, {
+                text: body,
+                suggestions: perfVarSuggestions,
+                onQuickAddMissing: jumpToPerfEnvForMissingVar,
+                quickAddLabel: '去环境配置 →',
+                quickAddTitle: (k) => `点击前往压测环境配置，补充变量 {{${k}}}`,
+              }),
               fieldErrors.body ? h('div', { className: 'tp-field-err' }, fieldErrors.body) : null,
             ),
             h('label', null, '压测数据集（可选）', h(Select, { value: datasetId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDatasetId(event.target.value) },

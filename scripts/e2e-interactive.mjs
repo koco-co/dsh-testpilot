@@ -1911,9 +1911,14 @@ try {
   const perfPreview = perfUrlLabel.locator('[aria-label="引用变量解析预览"]')
   await perfPreview.waitFor({ state: 'visible', timeout: 5000 })
   assert((await perfPreview.innerText()).includes('tok-from-env-42'), '#368 压测目标 URL 下方应展示变量解析预览')
-  await perfAcDrawer.getByRole('button', { name: '取消', exact: true }).click()
+  // #373 输入未定义变量并点击未定义芯片，验证一键跳转至压测环境配置页
+  await perfUrlInput.fill('http://127.0.0.1/?t={{e2e_token}}&x={{perf_missing}}')
+  const perfMissingChip = perfPreview.locator('button.tp-var-preview-chip.is-missing', { hasText: '{{perf_missing}}' })
+  await perfMissingChip.waitFor({ state: 'visible', timeout: 5000 })
+  await perfMissingChip.click()
   await perfAcDrawer.waitFor({ state: 'hidden', timeout: 10000 })
-  console.log('✓ E2E 29: 压测场景表单目标 URL 支持 {{ 环境变量自动补全与解析预览通过')
+  await page.locator('.tp-subnav button[aria-current="page"]', { hasText: '压测环境' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 29: 压测场景表单目标 URL 支持 {{ 环境变量自动补全、解析预览与未定义一键跳转环境配置通过')
 
   // ── 用例 30：#371 节点流步骤编排支持前置提取变量与 __loopIndex 自动补全 ────
   const acScRes = await api('/tp/api/scenarios', {

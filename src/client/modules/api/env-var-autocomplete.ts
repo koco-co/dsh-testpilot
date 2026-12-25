@@ -375,6 +375,8 @@ export function createVarAutocomplete(kit: ClientKit) {
     text: string
     suggestions: EnvVarSuggestion[]
     onQuickAddMissing?: (key: string) => void
+    quickAddLabel?: string
+    quickAddTitle?: (key: string) => string
   }): JSX.Element | null {
     const resolved = resolveReferencedVars(props.text, props.suggestions)
     if (resolved.length === 0) return null
@@ -384,20 +386,24 @@ export function createVarAutocomplete(kit: ClientKit) {
       resolved.map((entry) => {
         if (!entry.resolved && props.onQuickAddMissing) {
           const onAdd = props.onQuickAddMissing
+          const actionLabel = props.quickAddLabel ?? '+ 补齐'
+          const actionTitle = props.quickAddTitle
+            ? props.quickAddTitle(entry.key)
+            : `点击在调试变量中快速新增 {{${entry.key}}}`
           return h(
             'button',
             {
               key: entry.key,
               type: 'button',
               className: 'tp-var-preview-chip is-missing is-clickable',
-              title: `点击在调试变量中快速新增 {{${entry.key}}}`,
+              title: actionTitle,
               'aria-label': `快速补齐变量 ${entry.key}`,
               onClick: () => onAdd(entry.key),
             },
             h('span', { className: 'tp-mono tp-var-preview-key' }, `{{${entry.key}}}`),
             h('span', { className: 'tp-var-preview-sep' }, '·'),
             h('span', { className: 'tp-var-preview-val' }, '未定义'),
-            h('span', { className: 'tp-var-preview-add' }, '+ 补齐'),
+            h('span', { className: 'tp-var-preview-add' }, actionLabel),
           )
         }
         return h(
