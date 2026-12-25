@@ -50,6 +50,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
     InfoTip,
     Pager,
     usePaged,
+    DrawerNav,
     startTestModeAiTask,
     buildWebScriptFromCaseAiTask,
     buildCaseRevisionAiTask,
@@ -182,6 +183,11 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       setPendingOnly(Boolean(payload.pendingOnly))
       setContextChip(payload.label ?? (payload.testPointId ? `测试点 ${payload.testPointId}` : payload.moduleId ? `模块 ${payload.moduleId}` : null))
       if (payload.openId) setDetailId(payload.openId)
+    })
+    usePageAction('functional:create-case', () => {
+      setDetailId(null)
+      setEditId(null)
+      setFormOpen(true)
     })
 
     const tpList = testpointsQuery.data?.items ?? []
@@ -564,6 +570,50 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       batchesQuery.reload()
     }
 
+    const cloneCase = (item: CaseItem): void => {
+      setDetailId(null)
+      setEditId(null)
+      setTitle(`${item.title}（副本）`.slice(0, 200))
+      setCaseKind((item.kind as 'manual' | 'api' | 'web' | 'app') ?? 'manual')
+      setModuleId(item.moduleId ?? '')
+      setPriority(item.priority || 'P2')
+      setTestPointId(item.testPointId ?? '')
+      setPreconditions(item.preconditions ?? '')
+      setTestData(item.testData ?? '')
+      setTags(Array.isArray(item.tags) ? [...item.tags] : [])
+      setNewSteps(toEditableSteps(item))
+      setError(null)
+      setFormOpen(true)
+    }
+
+    const passAndNext = async (item: CaseItem): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        await call(`/tp/api/cases/${encodeURIComponent(item.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ review: 'passed', status: 'confirmed' }),
+        })
+        const curIdx = filtered.findIndex((c) => c.id === item.id)
+        const after = curIdx >= 0 ? filtered.slice(curIdx + 1) : filtered
+        const nextPending =
+          after.find((c) => c.id !== item.id && c.review !== 'passed') ??
+          filtered.find((c) => c.id !== item.id && c.review !== 'passed') ??
+          (curIdx >= 0 && curIdx + 1 < filtered.length ? filtered[curIdx + 1] : null)
+        if (nextPending) {
+          setDetailId(nextPending.id)
+          setNotice(`${item.id} 已评审通过，已切换至 ${nextPending.id}`)
+        } else {
+          setNotice(`${item.id} 已评审通过，当前筛选列表已全部评审完毕`)
+        }
+        list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
     const openEdit = (item: CaseItem): void => {
       setDetailId(null)
       setEditId(item.id)
@@ -665,6 +715,13 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
           return copy.map((r, i) => ({ ...r, seq: i + 1 }))
         })
       }
+      const insertRowAfter = (idx: number): void => {
+        setRows((prev) => {
+          const copy = [...prev]
+          copy.splice(idx + 1, 0, { seq: idx + 2, action: '', expected: '' })
+          return copy.map((r, i) => ({ ...r, seq: i + 1 }))
+        })
+      }
       return h(
         'div',
         { className: 'tp-steps-editor' },
@@ -696,6 +753,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               { className: 'tp-step-edit-ops' },
               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: idx === 0, title: '上移', onClick: () => moveRow(idx, -1) }, '↑'),
               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: idx === rows.length - 1, title: '下移', onClick: () => moveRow(idx, 1) }, '↓'),
+              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', title: '在下方插入步骤', 'aria-label': `在步骤 ${idx + 1} 后插入`, onClick: () => insertRowAfter(idx) }, '+'),
               h(
                 'button',
                 {
@@ -1049,6 +1107,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                           direct: [{ label: '查看', onClick: () => setDetailId(item.id) }],
                           overflow: [
                             { label: '编辑', onClick: () => openEdit(item) },
+                            { label: '克隆用例', onClick: () => cloneCase(item) },
                             item.status === 'draft' ? { label: '确认生效', disabled: busy, onClick: () => { void patch(item.id, { status: 'confirmed' }, `已确认用例 ${item.id}`) } } : null,
                             { label: '提交 AI 预评审', disabled: busy, onClick: () => { void submitPreReview(item) } },
                             { label: '评审通过', disabled: busy || item.review === 'passed', onClick: () => { void patch(item.id, { review: 'passed', status: 'confirmed' }, `${item.id} 已评审通过`) } },
@@ -1183,7 +1242,22 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               wide: true,
               backdropDismiss: true,
               onClose: () => setDetailId(null),
-              headerExtra: h(ActionMenu, {
+              headerExtra: h(
+                'div',
+                { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+                (() => {
+                  const idx = filtered.findIndex((c) => c.id === detail.id)
+                  return idx >= 0
+                    ? h(DrawerNav, {
+                        index: idx,
+                        total: filtered.length,
+                        label: '切换用例',
+                        onPrev: () => setDetailId(filtered[idx - 1].id),
+                        onNext: () => setDetailId(filtered[idx + 1].id),
+                      })
+                    : null
+                })(),
+                h(ActionMenu, {
                 label: '评审操作',
                 size: 'sm',
                 disabled: busy,
@@ -1207,11 +1281,44 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                     : { key: 'restore', label: '恢复草稿', disabled: busy, onClick: () => { void patch(detail.id, { status: 'draft' }, `已恢复 ${detail.id} 为草稿`) } },
                 ],
               }),
+              ),
               footer: h(
                 'div',
-                { className: 'tp-drawer-foot-group' },
-                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
+                { className: 'tp-drawer-foot-split' },
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      'data-testid': 'case-clone-btn',
+                      disabled: busy,
+                      onClick: () => cloneCase(detail),
+                    },
+                    '克隆用例',
+                  ),
+                  detail.review !== 'passed'
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm',
+                          'data-testid': 'case-pass-and-next',
+                          disabled: busy,
+                          onClick: () => { void passAndNext(detail) },
+                        },
+                        busy ? '提交中…' : '通过并下一条',
+                      )
+                    : null,
+                ),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'),
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'),
+                ),
               ),
             },
             h(ErrorBanner, { error }),

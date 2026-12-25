@@ -403,6 +403,12 @@ export function createGlobalControls(deps: {
       }
     }, [props.open, props.workspaceId])
 
+    useEffect(() => {
+      if (!props.open) return
+      const target = listRef.current?.querySelector<HTMLElement>('.tp-cmd-item-active')
+      target?.scrollIntoView({ block: 'nearest' })
+    }, [props.open, activeIdx, query])
+
     if (!props.open) return null
 
     const moduleEnabled = (moduleId: string): boolean => {
@@ -467,7 +473,7 @@ export function createGlobalControls(deps: {
         keywords: '新建 用例 case create',
         onSelect: () => {
           props.onClose()
-          props.navigateWorkbench('testsuite', 'cases')
+          props.requestPageAction('testsuite', 'cases', 'functional:create-case')
         },
       },
       moduleEnabled('api')

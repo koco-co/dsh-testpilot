@@ -358,6 +358,10 @@ for (const expected of [
   '复制 cURL',
   'KV 表格',
   '复制响应体',
+  // 功能用例连续评审、一键克隆与步骤插行契约
+  'case-pass-and-next',
+  'case-clone-btn',
+  '克隆用例',
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',
@@ -1275,7 +1279,7 @@ const functionalModulesSource = await readFile(new URL('../src/client/modules/fu
 const uiPrimitivesSource = await readFile(new URL('../src/client/ui/primitives.ts', import.meta.url), 'utf8')
 assert(
   functionalModulesSource.includes('ActionMenu,') &&
-    functionalModulesSource.includes('headerExtra: h(ActionMenu, {') &&
+    functionalModulesSource.includes('h(ActionMenu, {') &&
     functionalModulesSource.includes("label: '评审操作'") &&
     functionalModulesSource.includes("label: '撤回评审'") &&
     functionalModulesSource.includes("label: '打回修订'") &&
