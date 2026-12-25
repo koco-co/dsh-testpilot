@@ -8,17 +8,20 @@ import { createOverviewSection } from './functional/overview.js'
 import { createDocsSection } from './functional/docs.js'
 import { createTestpointsSection } from './functional/testpoints.js'
 import { createModulesSection } from './functional/modules.js'
+import { createCasesSection } from './functional/cases.js'
 import { createQualitySection } from './functional/quality.js'
 import { createDataSection } from './functional/data.js'
 import { createKnowledgeSection } from './functional/knowledge.js'
 import { createCaseSpecsSection } from './functional/case-specs.js'
 
 export function createFunctionalModule(kit: ClientKit) {
+  const modulesSection = createModulesSection(kit)
   return {
     ...createOverviewSection(kit),
     ...createDocsSection(kit),
     ...createTestpointsSection(kit),
-    ...createModulesSection(kit),
+    ...modulesSection,
+    ...createCasesSection(kit, modulesSection.ReviewBadge),
     ...createQualitySection(kit),
     ...createDataSection(kit),
     ...createKnowledgeSection(kit),

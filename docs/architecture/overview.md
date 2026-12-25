@@ -37,7 +37,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 ### 2.1 Host 侧（`src/host/`）
 - `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/tp/api/*` 本机路由与鉴权、按请求头或 CLI 透传的 `x-tp-cwd` 实现工作区数据隔离（`createScopedDomain`）、发布 `runtime.json` 与跨工作区 CLI 入口、调度 cron 计划，并将各业务域路由分发至 `routes/*`。
 - `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cli-runtime.ts`（`0o600` `runtime.json`、`~/.cache/dsh-testpilot/bin/{tp,testpilot,tp.cjs}` 注入宿主 `PATH` 及安全软链至 `~/.local/bin`）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
-- `routes/`：按业务域拆分的 8 组路由模块——`security.ts`、`functional.ts`、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
+- `routes/`：按业务域拆分的 8 组路由模块——`security.ts`、`functional.ts`（聚合 `routes/functional/` 下 6 个子模块）、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
 - `domain.ts`：`testpilot` 存储域 schema 定义（v27，45 张表，JSON per-record）。
 - `preset-agent.ts`：配合 `cordis.patch.yml` 的 `preset-test-mode` 声明，注入测试模式专属 CLI-first 工作流指导。
 - `src/cli/index.ts`（构建产物 `dist/cli/tp.cjs`）：CLI-first 统一命令行主通道（0 个 Host 内置工具），自动读取 `runtime.json` 零配置连接宿主、按 `cwd` 自动隔离工作区，提供通用 CRUD（`query/draft/update/status`）与全领域子命令（`doctor/overview/resources/doc/source/api/cases/run/db/defect/app/batch/audit`），默认输出单行紧凑 JSON，支持 `--stdin`、`--fields`、`--pretty` 与脱敏结构化 `stderr` 错误（见 ADR-0069）。
@@ -54,7 +54,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 - `modules/`：按业务域拆分的页面模块，统一以 `createXxxModule(kit)` 形式注入共享上下文：
   - `modules/api.ts` / `modules/functional.ts` 仅保留组合职责，分别聚合 `modules/api/` 与 `modules/functional/` 下的业务域子模块。
   - `modules/api/`：`types`、`interfaces`（接口管理、单接口调试与详情抽屉）、`environments`（测试环境）、`overview`（接口概览与覆盖率）、`dependency`（接口依赖图谱）、`automation`（业务流程、测试夹具、测试套件与执行计划）。
-  - `modules/functional/`：`types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`（功能模块与业务规则）、`quality`（待澄清、覆盖审计与追溯矩阵）、`data`（知识库数据、设置、源码与经验沉淀）、`knowledge`（知识库、业务分析与变更影响）。
+  - `modules/functional/`：`types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`（功能模块与业务规则）、`cases`（功能测试用例）、`quality`（待澄清、覆盖审计与追溯矩阵）、`data`（知识库数据、设置、源码与经验沉淀）、`knowledge`（知识库、业务分析与变更影响）。
   - `modules/runs.ts`：运行记录页（接口调试、批量列表、汇总报告与 newman 导入），由 `kit` 注入 `RunDrawer` 与运行态组件。
   - `modules/run-detail.ts`：运行详情里的 AI 失败归因与多格式报告导出，由 `RunDrawer` 注入运行记录与回写回调；`modules/run-types.ts` 收口 `RunRecord` / `RunAnalysis` / `RunAssertion` / `RunStepResult` 跨模块类型。
   - `modules/app/`（10 个子文件：`overview`、`workbench`、`workbench-selection`、`assets`、`simulator`、`simulator-modals`、`phone-frame`、`recording`、`suite-run-status`、`types`）、`modules/perf/`（4 个子文件：`types`、`datasets-plans`、`records-overview`、`collectors`）、`modules/web/`（3 个子文件：`types`、`reports`、`flows-suites`）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（3 个文件），以及单文件模块 `defect.ts`。

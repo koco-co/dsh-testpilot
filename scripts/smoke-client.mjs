@@ -1262,7 +1262,7 @@ assert(
 )
 
 // #80：功能用例详情底部只保留删除/编辑；评审工作流收进头部操作菜单，Esc 先关菜单而不关父抽屉。
-const functionalModulesSource = await readFile(new URL('../src/client/modules/functional/modules.ts', import.meta.url), 'utf8')
+const functionalModulesSource = await readFile(new URL('../src/client/modules/functional/cases.ts', import.meta.url), 'utf8')
 const uiPrimitivesSource = await readFile(new URL('../src/client/ui/primitives.ts', import.meta.url), 'utf8')
 assert(
   functionalModulesSource.includes('ActionMenu,') &&
