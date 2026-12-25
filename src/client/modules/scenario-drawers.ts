@@ -1280,6 +1280,13 @@ export function createScenarioDrawers(kit: ClientKit) {
                                                 updateStep(index, { conditionExpr: nextVal }),
                                               ariaLabel: `第 ${index + 1} 步条件表达式`,
                                             }),
+                                            h(VarPreviewStrip, {
+                                              text: step.conditionExpr ?? '',
+                                              suggestions: getStepVarSuggestions(index),
+                                              onQuickAddMissing: jumpToEnvForMissingVar,
+                                              quickAddLabel: '去环境配置 →',
+                                              quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
+                                            }),
                                           ),
                                           h(
                                             Field,
@@ -1399,6 +1406,13 @@ export function createScenarioDrawers(kit: ClientKit) {
                                                 suggestions: getStepVarSuggestions(index),
                                                 onChange: (nextVal: string) =>
                                                   updateStep(index, { body: nextVal }),
+                                              }),
+                                              h(VarPreviewStrip, {
+                                                text: step.body,
+                                                suggestions: getStepVarSuggestions(index),
+                                                onQuickAddMissing: jumpToEnvForMissingVar,
+                                                quickAddLabel: '去环境配置 →',
+                                                quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
                                               }),
                                             ),
                                           )

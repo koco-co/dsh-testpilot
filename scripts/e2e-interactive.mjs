@@ -1969,6 +1969,9 @@ try {
   await condPop.getByRole('option', { name: /\{\{__loopIndex\}\}/ }).click()
   await condPop.waitFor({ state: 'hidden', timeout: 5000 })
   assert((await condInput.inputValue()) === '{{__loopIndex}}', `#371 条件表达式补全异常：${await condInput.inputValue()}`)
+  const condPreview = acScDrawer.locator('.tp-field').filter({ hasText: '条件表达式' }).first().locator('[aria-label="引用变量解析预览"]')
+  await condPreview.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await condPreview.innerText()).includes('{{__loopIndex}}'), '#378 条件表达式下方应渲染变量解析预览条')
 
   const step4Body = acScDrawer.getByLabel('第 4 步请求体')
   await step4Body.scrollIntoViewIfNeeded()
