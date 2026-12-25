@@ -91,6 +91,12 @@ export function createOverviewSection(kit: ClientKit) {
     const yAt = (value: number): number => padT + plotH - (value / yMax) * plotH
     const tickValues = [0, yMax / 2, yMax]
     const pointsOf = (pick: (day: { passed: number; failed: number }) => number): string => days.map((day, index) => `${xAt(index)},${yAt(pick(day))}`).join(' ')
+    const areaOf = (pick: (day: { passed: number; failed: number }) => number): string => {
+      if (days.length === 0) return ''
+      const baseline = padT + plotH
+      const pts = days.map((day, index) => `${xAt(index)},${yAt(pick(day))}`).join(' ')
+      return `${xAt(0)},${baseline} ${pts} ${xAt(days.length - 1)},${baseline}`
+    }
     const peakIndex = days.reduce((best, day, index) => (day.passed + day.failed > days[best].passed + days[best].failed ? index : best), 0)
     const peak = days[peakIndex]
     const totalPassed = days.reduce((sum, day) => sum + day.passed, 0)
@@ -138,15 +144,33 @@ export function createOverviewSection(kit: ClientKit) {
           strokeDasharray: '2 3',
           strokeWidth: 1,
         }),
-        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--tp-success-text)', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }),
-        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--tp-danger-text)', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h(
+          'defs',
+          null,
+          h(
+            'linearGradient',
+            { id: 'tpTrendPassGrad', x1: '0', y1: '0', x2: '0', y2: '1' },
+            h('stop', { offset: '0%', stopColor: 'var(--tp-success-text)', stopOpacity: '0.20' }),
+            h('stop', { offset: '100%', stopColor: 'var(--tp-success-text)', stopOpacity: '0.01' }),
+          ),
+          h(
+            'linearGradient',
+            { id: 'tpTrendFailGrad', x1: '0', y1: '0', x2: '0', y2: '1' },
+            h('stop', { offset: '0%', stopColor: 'var(--tp-danger-text)', stopOpacity: '0.16' }),
+            h('stop', { offset: '100%', stopColor: 'var(--tp-danger-text)', stopOpacity: '0.01' }),
+          ),
+        ),
+        h('polygon', { points: areaOf((day) => day.passed), fill: 'url(#tpTrendPassGrad)' }),
+        h('polygon', { points: areaOf((day) => day.failed), fill: 'url(#tpTrendFailGrad)' }),
+        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--tp-success-text)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--tp-danger-text)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
         days.map((day, index) =>
           h(
             'g',
             { key: day.date },
             h('title', null, `${day.date}：通过 ${day.passed} 次，失败 ${day.failed} 次`),
-            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 2.8, fill: 'var(--tp-success-text)' }),
-            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 2.8, fill: 'var(--tp-danger-text)' }),
+            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 3.2, fill: 'var(--tp-success-text)', stroke: 'var(--tp-bg-layer-2)', strokeWidth: 1.4 }),
+            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 3.2, fill: 'var(--tp-danger-text)', stroke: 'var(--tp-bg-layer-2)', strokeWidth: 1.4 }),
             h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, day.date.slice(5)),
           ),
         ),
@@ -184,7 +208,6 @@ export function createOverviewSection(kit: ClientKit) {
     const draftCases = progress ? progress.cases.total - progress.cases.confirmed : 0
     const failedRuns = recentRuns.filter((item) => item.status === 'failed' || item.status === 'error')
     const trendFailed = (overview.data?.runsTrend ?? []).reduce((sum: number, day: any) => sum + (day.failed ?? 0), 0)
-    const hasExistingAssets = Boolean(counts && ((counts.docs ?? 0) + (counts.functionModules ?? 0) + (counts.cases ?? 0) > 0))
     const refreshAll = (): void => {
       overview.reload()
       docs.reload()
@@ -256,7 +279,6 @@ export function createOverviewSection(kit: ClientKit) {
         primaryFirst: false,
         title: '推荐路径',
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
-        defaultCollapsed: hasExistingAssets,
         cards: [
           {
             title: '接入需求',

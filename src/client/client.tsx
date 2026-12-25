@@ -2078,19 +2078,18 @@ window.__ModuleLoader__.load({
                     SidebarToggleIcon(false),
                   ),
                 ),
-                quickstartPage
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: `tp-subnav-parent-link${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-parent-link-active' : ''}`,
-                        'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
-                        onClick: () => selectPageManually(quickstartPage.id),
-                      },
-                      h('span', { className: 'tp-subnav-item-label' }, t(quickstartPage.labelKey)),
-                      h('span', { className: 'tp-exp-badge' }, '实验性'),
-                    )
-                  : null,
+                    quickstartPage
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: `tp-subnav-parent-link${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-parent-link-active' : ''}`,
+                            'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
+                            onClick: () => selectPageManually(quickstartPage.id),
+                          },
+                          h('span', { className: 'tp-subnav-item-label' }, t(quickstartPage.labelKey)),
+                        )
+                      : null,
                 childGroups.map((group, groupIndex) => {
                   const groupKey = `${module.id}-${groupIndex}`
                   const isCollapsed = Boolean(collapsedGroups[groupKey])
@@ -2125,14 +2124,13 @@ window.__ModuleLoader__.load({
                               'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
                               onClick: () => selectPageManually(page.id),
                             },
-                            h(
-                              'span',
-                              { className: 'tp-subnav-item-main' },
-                              renderSubmenuIcon(page.id),
-                              h('span', { className: 'tp-subnav-item-label' }, t(page.labelKey)),
-                            ),
-                            h('span', { className: 'tp-exp-badge' }, '实验性'),
-                          ),
+                                h(
+                                  'span',
+                                  { className: 'tp-subnav-item-main' },
+                                  renderSubmenuIcon(page.id),
+                                  h('span', { className: 'tp-subnav-item-label' }, t(page.labelKey)),
+                                ),
+                              ),
                         )
                       : null,
                   )
@@ -2337,14 +2335,13 @@ window.__ModuleLoader__.load({
                           className: `tp-mobile-nav-option${currentPage && currentPage.id === quickstartPage.id ? ' tp-mobile-nav-option-active' : ''}`,
                           onClick: () => goPage(quickstartPage.id),
                         },
-                        h(
-                          'span',
-                          { className: 'tp-mobile-nav-option-main' },
-                          renderSubmenuIcon(quickstartPage.id),
-                          h('span', { className: 'tp-mobile-nav-option-label' }, t(quickstartPage.labelKey)),
-                        ),
-                        h('span', { className: 'tp-exp-badge' }, '实验性'),
-                      )
+                          h(
+                            'span',
+                            { className: 'tp-mobile-nav-option-main' },
+                            renderSubmenuIcon(quickstartPage.id),
+                            h('span', { className: 'tp-mobile-nav-option-label' }, t(quickstartPage.labelKey)),
+                          ),
+                        )
                     : null,
                   childGroups.map((group, groupIndex) =>
                     h(
@@ -2362,14 +2359,13 @@ window.__ModuleLoader__.load({
                             className: `tp-mobile-nav-option${currentPage && currentPage.id === page.id ? ' tp-mobile-nav-option-active' : ''}`,
                             onClick: () => goPage(page.id),
                           },
-                          h(
-                            'span',
-                            { className: 'tp-mobile-nav-option-main' },
-                            renderSubmenuIcon(page.id),
-                            h('span', { className: 'tp-mobile-nav-option-label' }, t(page.labelKey)),
+                            h(
+                              'span',
+                              { className: 'tp-mobile-nav-option-main' },
+                              renderSubmenuIcon(page.id),
+                              h('span', { className: 'tp-mobile-nav-option-label' }, t(page.labelKey)),
+                            ),
                           ),
-                          h('span', { className: 'tp-exp-badge' }, '实验性'),
-                        ),
                       ),
                     ),
                   ),

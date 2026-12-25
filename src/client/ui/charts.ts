@@ -41,10 +41,11 @@ export function createChartComponents(deps: {
 }) {
   const { h, Skeleton, Empty } = deps
 
-  function StatCard(props: { label: string; value: string | number; hint?: string }): JSX.Element {
+  function StatCard(props: { label: string; value: string | number; hint?: string; accent?: 'brand' | 'success' | 'warning' | 'danger' | 'info' }): JSX.Element {
+    const cls = props.accent ? `tp-card tp-card-accent-${props.accent}` : 'tp-card'
     return h(
       'div',
-      { className: 'tp-card' },
+      { className: cls },
       h('h3', null, props.label),
       h('div', { className: 'tp-num' }, props.value),
       props.hint ? h('div', { className: 'tp-hint' }, props.hint) : null,
@@ -133,7 +134,8 @@ export function createChartComponents(deps: {
                       r: donutRadius,
                       fill: 'none',
                       stroke: 'var(--tp-danger-text)',
-                      strokeWidth: 14,
+                      strokeWidth: 13,
+                      strokeLinecap: 'round',
                       strokeDasharray: `${donutCircumference * failRatio} ${donutCircumference}`,
                       transform: 'rotate(-90 66 66)',
                     })
@@ -145,7 +147,8 @@ export function createChartComponents(deps: {
                       r: donutRadius,
                       fill: 'none',
                       stroke: 'var(--tp-success-text)',
-                      strokeWidth: 14,
+                      strokeWidth: 13,
+                      strokeLinecap: 'round',
                       strokeDasharray: `${donutCircumference * passRatio} ${donutCircumference}`,
                       transform: 'rotate(-90 66 66)',
                     })
