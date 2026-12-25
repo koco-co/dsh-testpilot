@@ -349,6 +349,10 @@ for (const expected of [
   // 宽表格增强：统一外框 + 逐表显式折叠标注（data-tp-no-fold / data-optional-cols）契约。
   'tp-table-frame',
   'tp-table-cols-toggle',
+  // 全局命令面板与实时运行胶囊契约
+  'command-palette-trigger',
+  'command-palette',
+  'live-runs-capsule',
   // 列偏好持久化：切换按钮的状态写入 localStorage，同一张表再次打开沿用。
   'table-cols-all:v2:',
   '恢复表格列默认显示',

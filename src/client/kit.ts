@@ -11,6 +11,7 @@ import type { createUiPrimitives } from './ui/primitives.js'
 import type { createCommonComponents, jsonText, methodClass, shortRepoPath } from './ui/components.js'
 import type { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import type { createWorkspaceSwitcher } from './ui/workspace-switcher.js'
+import type { createGlobalControls } from './ui/command-palette.js'
 import type { createHashEntityHook } from './ui/hash-route.js'
 import type { createToastSystem } from './ui/toast.js'
 import type { RunRecord } from './modules/run-types.js'
@@ -71,6 +72,7 @@ type QueryBarComponents = ReturnType<typeof createQueryBar>
 type PromptBuilders = ReturnType<typeof createPromptBuilders>
 type RunDetailParts = Pick<ReturnType<typeof createRunDetailSection>, 'AnalysisPanel'>
 type WorkspaceSwitcherParts = Pick<ReturnType<typeof createWorkspaceSwitcher>, 'WorkspaceRegistrySection'>
+type GlobalControlsParts = Pick<ReturnType<typeof createGlobalControls>, 'DrawerNav'>
 
 export interface ClientKit
   extends UiPrimitives,
@@ -79,7 +81,8 @@ export interface ClientKit
     QueryBarComponents,
     PromptBuilders,
     RunDetailParts,
-    WorkspaceSwitcherParts {
+    WorkspaceSwitcherParts,
+    GlobalControlsParts {
   React: typeof React
   h: typeof React.createElement
   useState: typeof React.useState

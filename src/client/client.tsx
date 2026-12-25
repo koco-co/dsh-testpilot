@@ -36,6 +36,7 @@ import { createCommonComponents, jsonText, methodClass, shortRepoPath } from './
 import { createElementWrapper } from './ui/element-wrapper.js'
 import { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
+import { createGlobalControls, recordRecentPage } from './ui/command-palette.js'
 import { createGuidesSection } from './modules/guides.js'
 import { createSettingsSection } from './modules/settings.js'
 import { toErrorDetail, toErrorMessage, formatDate } from '../shared/utils.js'
@@ -400,6 +401,13 @@ window.__ModuleLoader__.load({
         const error = new Error(data?.error ?? `HTTP ${res.status}`) as Error & { detail?: string }
         if (typeof data?.detail === 'string' && data.detail.trim()) error.detail = data.detail.trim()
         throw error
+      }
+      if (
+        typeof window !== 'undefined' &&
+        String(init.method ?? 'GET').toUpperCase() === 'POST' &&
+        /\/(execute|run|self-heal|data-driven)\b/.test(path)
+      ) {
+        window.dispatchEvent(new CustomEvent('tp:run-activity'))
       }
       return data
     }
@@ -990,6 +998,17 @@ window.__ModuleLoader__.load({
     }
 
     const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
+    const { DrawerNav, LiveRunsCapsule, CommandPalette } = createGlobalControls({
+      React,
+      h,
+      useState,
+      useEffect,
+      call,
+      useDialogDismiss,
+      DialogClose,
+      Badge,
+      nowText,
+    })
     const { AnalysisPanel, AnalysisSection, ReportExportSection } = createRunDetailSection({
       h,
       useState,
@@ -1067,6 +1086,7 @@ window.__ModuleLoader__.load({
       AnalysisSection,
       ReportExportSection,
       WorkspaceRegistrySection,
+      DrawerNav,
       buildFailureTriageAiTask,
       buildDbSqlAiTask,
       buildPerfScenarioAiTask,
@@ -1719,7 +1739,55 @@ window.__ModuleLoader__.load({
       const tightTop = !compactNav && moduleWidth > 0 && moduleWidth < 760
 
       const [mobileNavOpen, setMobileNavOpen] = useState<'module' | 'page' | null>(null)
+      const [cmdOpen, setCmdOpen] = useState(false)
+      const [globalRunId, setGlobalRunId] = useState<string | null>(null)
       const [apkDragOverlay, setApkDragOverlay] = useState<{ title: string; desc: string; reject: boolean } | null>(null)
+
+      useEffect(() => {
+        if (!currentPage?.id || module.settings) return
+        recordRecentPage(hostWorkspaces.activeId, module.id, currentPage.id)
+      }, [hostWorkspaces.activeId, module.id, currentPage?.id, module.settings])
+
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const onGlobalKey = (event: KeyboardEvent): void => {
+          const target = event.target as HTMLElement | null
+          const tag = target?.tagName?.toLowerCase() ?? ''
+          const inEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target?.isContentEditable)
+          if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+            event.preventDefault()
+            setCmdOpen((v) => !v)
+            return
+          }
+          if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
+            const dialogs = Array.from(document.querySelectorAll<HTMLElement>('.tp-drawer, .tp-modal')).filter(
+              (el) => el.getClientRects().length > 0,
+            )
+            const topDialog = dialogs[dialogs.length - 1]
+            if (topDialog) {
+              const form = topDialog.querySelector<HTMLFormElement>('form')
+              const submitBtn = topDialog.querySelector<HTMLButtonElement>('button[type="submit"]:not(:disabled)')
+              if (form && submitBtn) {
+                event.preventDefault()
+                form.requestSubmit(submitBtn)
+              }
+            }
+            return
+          }
+          if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !inEditable) {
+            if (document.querySelector('.tp-modal-mask, .tp-drawer-mask')) return
+            const search = contentRef.current?.querySelector<HTMLInputElement>(
+              'input.tp-search-input:not(:disabled), input[placeholder*="搜索"]:not(:disabled)',
+            )
+            if (search) {
+              event.preventDefault()
+              search.focus({ preventScroll: true })
+            }
+          }
+        }
+        window.addEventListener('keydown', onGlobalKey)
+        return () => window.removeEventListener('keydown', onGlobalKey)
+      }, [])
       const apkDragDepthRef = React.useRef(0)
 
       const resolveDragOverlay = (dt: DataTransfer | null): { title: string; desc: string; reject: boolean } => {
@@ -1931,6 +1999,35 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'tp-workbench-top-right' },
+            h(LiveRunsCapsule, {
+              workspaceId: hostWorkspaces.activeId,
+              onOpenRun: (runId: string) => setGlobalRunId(runId),
+            }),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: `tp-cmd-trigger${compactNav || tightTop ? ' tp-cmd-trigger-icon' : ''}`,
+                'data-testid': 'command-palette-trigger',
+                title: '全局命令与资产搜索（⌘K / Ctrl+K）',
+                'aria-label': '打开全局命令面板',
+                onClick: () => setCmdOpen(true),
+              },
+              h(
+                'svg',
+                { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                h('circle', { cx: 7, cy: 7, r: 4.5, stroke: 'currentColor', strokeWidth: 1.4 }),
+                h('path', { d: 'M10.5 10.5L13.5 13.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+              ),
+              compactNav || tightTop
+                ? null
+                : h(
+                    React.Fragment,
+                    null,
+                    h('span', { className: 'tp-cmd-trigger-label' }, '搜索 / 命令'),
+                    h('kbd', { className: 'tp-cmd-kbd' }, '⌘K'),
+                  ),
+            ),
             h(
               'button',
               {
@@ -1964,28 +2061,30 @@ window.__ModuleLoader__.load({
                 }),
               ),
             ),
-            h(
-              'a',
-              {
-                className: 'tp-help-link',
-                href: 'https://github.com/koco-co/dsh-testpilot/blob/main/docs/guide/usage.md',
-                target: '_blank',
-                rel: 'noreferrer',
-                title: '使用说明',
-                'aria-label': '使用说明',
-              },
-              h(
-                'svg',
-                { width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
-                h('path', {
-                  d: 'M10 5.1C8.5 4.2 6.7 3.8 4 4v11.1c2.7-.2 4.5.2 6 1.1 1.5-.9 3.3-1.3 6-1.1V4c-2.7-.2-4.5.2-6 1.1z',
-                  stroke: 'currentColor',
-                  strokeWidth: 1.35,
-                  strokeLinejoin: 'round',
-                }),
-                h('path', { d: 'M10 5.1v11.1', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
-              ),
-            ),
+            compactNav
+              ? null
+              : h(
+                  'a',
+                  {
+                    className: 'tp-help-link',
+                    href: 'https://github.com/koco-co/dsh-testpilot/blob/main/docs/guide/usage.md',
+                    target: '_blank',
+                    rel: 'noreferrer',
+                    title: '使用说明',
+                    'aria-label': '使用说明',
+                  },
+                  h(
+                    'svg',
+                    { width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
+                    h('path', {
+                      d: 'M10 5.1C8.5 4.2 6.7 3.8 4 4v11.1c2.7-.2 4.5.2 6 1.1 1.5-.9 3.3-1.3 6-1.1V4c-2.7-.2-4.5.2-6 1.1z',
+                      stroke: 'currentColor',
+                      strokeWidth: 1.35,
+                      strokeLinejoin: 'round',
+                    }),
+                    h('path', { d: 'M10 5.1v11.1', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+                  ),
+                ),
             h(WorkspaceSwitcher, { workspaces: hostWorkspaces, compact: compactNav || tightTop }),
           ),
         ),
@@ -2373,6 +2472,57 @@ window.__ModuleLoader__.load({
               )
             : null,
         ),
+        cmdOpen
+          ? h(CommandPalette, {
+              React,
+              h,
+              useState,
+              useEffect,
+              call,
+              useDialogDismiss,
+              DialogClose,
+              MODULES,
+              t,
+              settings,
+              workspaceId: hostWorkspaces.activeId,
+              open: cmdOpen,
+              onClose: () => setCmdOpen(false),
+              navigateWorkbench: (modId: string, pageId: string) => {
+                setInvalidHashError(null)
+                setActiveModuleId(modId)
+                if (modId !== 'settings') {
+                  setActivePageByModule((prev) => ({ ...prev, [modId]: pageId }))
+                }
+              },
+              requestPageAction,
+              openRunDrawer: (runId: string) => setGlobalRunId(runId),
+              copyCurrentPageLink: () => {
+                if (typeof window === 'undefined' || !currentPage) return
+                const parsed = parseHashRoute(window.location.hash)
+                const hash =
+                  parsed && parsed.moduleId === module.id && parsed.pageId === currentPage.id
+                    ? buildHashRoute(module.id, currentPage.id, parsed.entityId)
+                    : buildHashRoute(module.id, currentPage.id)
+                const url = `${window.location.origin}${window.location.pathname}${hash}`
+                void copyText(url).then((ok) => {
+                  if (ok) showToast.success('已复制当前页面链接')
+                  else showToast.error('复制链接失败，请检查浏览器剪贴板权限')
+                })
+              },
+              startAiOrganize: () => {
+                void buildRequirementOrganizeTask()
+                  .then((task) => startTestModeAiTask(task))
+                  .then(() => showToast.success('已新开测试模式会话并预填需求拆解提示词'))
+                  .catch((err: unknown) => showToast.error(toErrorMessage(err)))
+              },
+            })
+          : null,
+        globalRunId
+          ? h(RunDrawer, {
+              runId: globalRunId,
+              onClose: () => setGlobalRunId(null),
+            })
+          : null,
       )
     }
 
