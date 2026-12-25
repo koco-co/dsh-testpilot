@@ -27,6 +27,11 @@ import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } fr
 import type { ApiItem, EnvItem, FixtureItem } from './api/types.js'
 import { copyText as copyToClipboard } from '../ui/clipboard.js'
 import { toErrorMessage } from '../../shared/utils.js'
+import {
+  collectEnvVarSuggestions,
+  createVarAutocomplete,
+  type EnvVarSuggestion,
+} from './api/env-var-autocomplete.js'
 
 export function createScenarioDrawers(kit: ClientKit) {
   const {
@@ -52,6 +57,7 @@ export function createScenarioDrawers(kit: ClientKit) {
   } = kit
 
   const rulesEditor = createRulesEditor(kit)
+  const { VarAutocompleteField, VarPreviewStrip } = createVarAutocomplete(kit)
   const STEP_KIND_LABEL: Record<string, string> = { request: '调用接口', wait: '等待', condition: '条件分支', loop: '循环控制', db_assert: '只读 DB 断言' }
   const MAX_SCENARIO_STEPS = 30
 
@@ -735,6 +741,48 @@ export function createScenarioDrawers(kit: ClientKit) {
     const [stepErrors, setStepErrors] = useState<Record<number, RulesErrors>>({})
     const [scriptTestOut, setScriptTestOut] = useState<Record<number, { ok: boolean; logs: string[]; error?: string }>>({})
 
+    const getStepVarSuggestions = (stepIndex: number): EnvVarSuggestion[] => {
+      const allEnvs = envs.data?.items ?? []
+      const chosenEnv = environmentId ? allEnvs.find((e) => e.id === environmentId) : allEnvs[0]
+      const extractRules: Array<{ name: string; expr?: string; from?: string }> = []
+      const extraVars: EnvVarSuggestion[] = []
+      const apiById = new Map((apis.data?.items ?? []).map((a) => [a.id, a]))
+      for (let i = 0; i < stepIndex; i += 1) {
+        const prev = steps[i]
+        if (!prev) continue
+        if (prev.kind === 'loop') {
+          extraVars.push({ key: '__loopIndex', preview: '当前循环序号（从 1 开始）', source: `第 ${i + 1} 步循环` })
+        }
+        for (const ex of prev.extracts ?? []) {
+          if (ex.name?.trim()) extractRules.push({ name: ex.name.trim(), expr: ex.expr, from: ex.from })
+        }
+        if (prev.kind === 'request' && prev.interfaceId) {
+          const bound = apiById.get(prev.interfaceId)
+          for (const ex of bound?.extracts ?? []) {
+            if (ex.name?.trim()) extractRules.push({ name: ex.name.trim(), expr: ex.expr ?? ex.path, from: ex.from })
+          }
+        }
+      }
+      if (!environmentId && allEnvs.length > 1) {
+        for (const env of allEnvs.slice(1)) {
+          for (const v of env.variables ?? []) {
+            if (!v.key?.trim()) continue
+            extraVars.push({
+              key: v.key.trim(),
+              preview: v.secret ? (v.masked || '••••••') : (v.value || '（空值）'),
+              source: env.name || env.id,
+              secret: v.secret,
+            })
+          }
+        }
+      }
+      return collectEnvVarSuggestions(chosenEnv, '', {
+        extracted: outcome ? Object.fromEntries(mergeExtracted(outcome.steps ?? [])) : undefined,
+        extractRules,
+        extraVars,
+      })
+    }
+
     const SCRIPT_TEMPLATES = {
       hmac: {
         phase: 'pre' as const,
@@ -1207,12 +1255,14 @@ export function createScenarioDrawers(kit: ClientKit) {
                                           h(
                                             Field,
                                             { label: '条件表达式（不命中时自动跳过下一步）' },
-                                            h('input', {
+                                            h(VarAutocompleteField, {
+                                              as: 'input',
                                               value: step.conditionExpr ?? '',
                                               placeholder: '例如 {{status}} == "ok" 或 {{count}} >= 1',
-                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                updateStep(index, { conditionExpr: event.target.value }),
-                                              'aria-label': `第 ${index + 1} 步条件表达式`,
+                                              suggestions: getStepVarSuggestions(index),
+                                              onChange: (nextVal: string) =>
+                                                updateStep(index, { conditionExpr: nextVal }),
+                                              ariaLabel: `第 ${index + 1} 步条件表达式`,
                                             }),
                                           ),
                                           h(
@@ -1325,12 +1375,14 @@ export function createScenarioDrawers(kit: ClientKit) {
                                             h(
                                               Field,
                                               { label: '内联只读 SQL（未选模板时必填，仅允许 SELECT / WITH）' },
-                                              h('textarea', {
+                                              h(VarAutocompleteField, {
+                                                as: 'textarea',
                                                 value: step.body,
                                                 rows: 2,
                                                 placeholder: 'SELECT id FROM orders WHERE id = {{orderId}}',
-                                                onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) =>
-                                                  updateStep(index, { body: event.target.value }),
+                                                suggestions: getStepVarSuggestions(index),
+                                                onChange: (nextVal: string) =>
+                                                  updateStep(index, { body: nextVal }),
                                               }),
                                             ),
                                           )
@@ -1351,13 +1403,16 @@ export function createScenarioDrawers(kit: ClientKit) {
                                   ? h(
                                       Field,
                                       { label: '请求体覆盖（可选，留空沿用接口定义）' },
-                                      h('textarea', {
+                                      h(VarAutocompleteField, {
+                                        as: 'textarea',
                                         value: step.body,
                                         rows: 3,
                                         placeholder: '{"username":"demo"}；支持 {{变量}} 替换',
-                                        onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => updateStep(index, { body: event.target.value }),
-                                        'aria-label': `第 ${index + 1} 步请求体`,
+                                        suggestions: getStepVarSuggestions(index),
+                                        onChange: (nextVal: string) => updateStep(index, { body: nextVal }),
+                                        ariaLabel: `第 ${index + 1} 步请求体`,
                                       }),
+                                      h(VarPreviewStrip, { text: step.body, suggestions: getStepVarSuggestions(index) }),
                                       h(
                                         'div',
                                         { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },

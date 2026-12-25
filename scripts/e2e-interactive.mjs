@@ -1690,6 +1690,13 @@ try {
   await kvPopup.waitFor({ state: 'hidden', timeout: 5000 })
   assert((await kvValInput.inputValue()) === 'Bearer {{e2e_token}}', `#366 Enter 选中后应补全为 Bearer {{e2e_token}}，实际：${await kvValInput.inputValue()}`)
 
+  // #367 KvJsonEditor 点击「+ 添加项」应立即展示并保留空白草稿行
+  await headerField.getByRole('button', { name: '+ 添加项', exact: true }).click()
+  const kvKeyInput2 = headerField.getByLabel('键名 2')
+  await kvKeyInput2.waitFor({ state: 'visible', timeout: 5000 })
+  await kvKeyInput2.fill('X-Draft-Row')
+  assert((await kvKeyInput2.inputValue()) === 'X-Draft-Row', '#367 新增空行应保持可见且可编辑')
+
   // #366 Body 编辑器触发 {{ 环境变量自动补全（脱敏预览 + Esc 不关抽屉 + 点击插入）
   await bodyTextarea.click()
   await bodyTextarea.fill('{"token":"{{')
@@ -1706,9 +1713,17 @@ try {
   await bodyPopup.getByRole('option', { name: /\{\{e2e_token\}\}/ }).click()
   await bodyPopup.waitFor({ state: 'hidden', timeout: 5000 })
   assert((await bodyTextarea.inputValue()) === '{"token":"{{e2e_token}}', `#366 点击候选后 Body 应补全变量，实际：${await bodyTextarea.inputValue()}`)
+
+  // #369 引用变量解析预览条（已定义值展示 + 未定义变量警示）
+  await bodyTextarea.fill('{"token":"{{e2e_token}}","missing":"{{e2e_unknown}}"}')
+  const bodyPreviewStrip = bodyField.locator('[aria-label="引用变量解析预览"]')
+  await bodyPreviewStrip.waitFor({ state: 'visible', timeout: 5000 })
+  const bodyPreviewText = await bodyPreviewStrip.innerText()
+  assert(bodyPreviewText.includes('tok-from-env-42'), `#369 预览条应展示已定义变量解析值：${bodyPreviewText}`)
+  assert((await bodyPreviewStrip.locator('.tp-var-preview-chip.is-missing', { hasText: '{{e2e_unknown}}' }).count()) === 1, '#369 预览条应标红提示未定义变量')
   await debugDrawer.locator('.tp-dialog-close').click()
   await debugDrawer.waitFor({ state: 'hidden', timeout: 10000 })
-  console.log('✓ E2E 25: 接口调试 cURL 粘贴导入与 {{ 环境变量自动补全（KV Value & Body）通过')
+  console.log('✓ E2E 25: 接口调试 cURL 导入、KV 空行草稿、{{ 自动补全与变量解析预览通过')
 
   // ── 用例 26：T3 功能测试用例连续评审（「通过并下一条」自动切下一条待评审用例） ────
   const revCaseA = await api('/tp/api/cases', {
@@ -1863,8 +1878,37 @@ try {
   assert(afterDefect && afterDefect.status === 'in_progress', `T5 拖拽后缺陷状态应持久化为 in_progress，实际：${JSON.stringify(afterDefect)}`)
   console.log('✓ E2E 28: 缺陷看板卡片拖拽流转状态并持久化通过')
 
+  // ── 用例 29：#368 压测场景表单目标 URL 支持 {{ 环境变量自动补全与解析预览 ────
+  await clickTopModule('性能测试')
+  await clickSubmenu('压测场景')
+  await page.getByRole('button', { name: '新建场景', exact: true }).first().click()
+  const perfAcDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
+  await perfAcDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const perfEnvTrigger = perfAcDrawer.locator('label', { hasText: '变量注入环境（可选）' }).locator('.tp-select-trigger')
+  await perfEnvTrigger.click()
+  const perfEnvMenu = perfAcDrawer.locator('.tp-select-menu')
+  await perfEnvMenu.waitFor({ state: 'visible', timeout: 10000 })
+  await perfEnvMenu.getByRole('option', { name: new RegExp(created.envId) }).click()
+  await perfEnvMenu.waitFor({ state: 'hidden', timeout: 10000 })
+  const perfUrlLabel = perfAcDrawer.locator('label', { hasText: '目标 URL（可用 {{变量}}）' })
+  const perfUrlInput = perfUrlLabel.locator('input')
+  await perfUrlInput.click()
+  await perfUrlInput.fill('http://127.0.0.1/?t={{e2e_t')
+  const perfAcPop = perfUrlLabel.locator('[role="listbox"][aria-label="环境变量候选"]')
+  await perfAcPop.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await perfAcPop.innerText()).includes('{{e2e_token}}'), '#368 压测目标 URL 应弹出环境变量候选')
+  await perfUrlInput.press('Enter')
+  await perfAcPop.waitFor({ state: 'hidden', timeout: 5000 })
+  assert((await perfUrlInput.inputValue()) === 'http://127.0.0.1/?t={{e2e_token}}', `#368 压测目标 URL 补全异常：${await perfUrlInput.inputValue()}`)
+  const perfPreview = perfUrlLabel.locator('[aria-label="引用变量解析预览"]')
+  await perfPreview.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await perfPreview.innerText()).includes('tok-from-env-42'), '#368 压测目标 URL 下方应展示变量解析预览')
+  await perfAcDrawer.getByRole('button', { name: '取消', exact: true }).click()
+  await perfAcDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 29: 压测场景表单目标 URL 支持 {{ 环境变量自动补全与解析预览通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (28/28, 0 console errors)')
+  console.log('ALL E2E PASSED (29/29, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})

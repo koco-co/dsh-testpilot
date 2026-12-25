@@ -20,6 +20,11 @@ import {
 import { createPerfDatasetsPlansSection } from "./perf/datasets-plans.js"
 import { createPerfRecordsOverviewSection } from "./perf/records-overview.js"
 import { createPerfCollectorsSection } from "./perf/collectors.js"
+import {
+  collectEnvVarSuggestions,
+  createVarAutocomplete,
+  type EnvVarSuggestion,
+} from "./api/env-var-autocomplete.js"
 
 export type { PerfResultData }
 
@@ -53,6 +58,7 @@ export function createPerfModule(kit: ClientKit) {
     usePaged,
     buildPerfScenarioAiTask,
   } = kit
+  const { VarAutocompleteField, VarPreviewStrip } = createVarAutocomplete(kit)
 
   function PerfRunBadge(props: { status: string }): JSX.Element {
     return h(Badge, { status: props.status })
@@ -331,6 +337,18 @@ export function createPerfModule(kit: ClientKit) {
     const items = list.data?.items ?? []
     const datasetItems = datasets.data?.items ?? []
     const envItems = envs.data?.items ?? []
+    const selectedPerfEnv = environmentId ? envItems.find((e) => e.id === environmentId) : undefined
+    const selectedPerfDataset = datasetId ? datasetItems.find((d) => d.id === datasetId) : undefined
+    const perfDatasetVars: EnvVarSuggestion[] = (() => {
+      const firstRow = selectedPerfDataset?.rows?.[0]
+      if (!firstRow || typeof firstRow !== 'object') return []
+      return Object.entries(firstRow).map(([key, val]) => ({
+        key,
+        preview: String(val ?? '') || '（空值）',
+        source: `数据集 ${selectedPerfDataset?.name || selectedPerfDataset?.id || ''}`.trim(),
+      }))
+    })()
+    const perfVarSuggestions = collectEnvVarSuggestions(selectedPerfEnv, '', { extraVars: perfDatasetVars })
     const apiScenarioItems = (apiScenarios.data?.items ?? []).filter(
       (sc) => !(sc.steps ?? []).some((st) => st.kind === 'condition' || st.kind === 'loop'),
     )
@@ -719,12 +737,15 @@ export function createPerfModule(kit: ClientKit) {
                 ),
               ),
               h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '目标 URL（可用 {{变量}}）',
-                h('input', {
+                h(VarAutocompleteField, {
+                  as: 'input',
                   value: url,
                   className: fieldErrors.url ? 'tp-input-err' : undefined,
-                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setUrl(event.target.value); clearFieldError('url') },
+                  suggestions: perfVarSuggestions,
+                  onChange: (nextVal: string) => { setUrl(nextVal); clearFieldError('url') },
                   placeholder: 'http://127.0.0.1:4173/api/search?q={{keyword}}',
                 }),
+                h(VarPreviewStrip, { text: url, suggestions: perfVarSuggestions }),
                 fieldErrors.url ? h('div', { className: 'tp-field-err' }, fieldErrors.url) : null,
               ),
             ),
@@ -753,12 +774,14 @@ export function createPerfModule(kit: ClientKit) {
                     clearFieldError('headers')
                   },
                 }),
-                h('input', {
+                h(VarAutocompleteField, {
+                  as: 'input',
                   value: row.value,
                   placeholder: 'Bearer {{token}}',
                   style: { flex: '1 1 150px', minWidth: 0 },
-                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                    setHeadersRows((prev) => prev.map((item, i) => (i === index ? { ...item, value: event.target.value } : item)))
+                  suggestions: perfVarSuggestions,
+                  onChange: (nextVal: string) => {
+                    setHeadersRows((prev) => prev.map((item, i) => (i === index ? { ...item, value: nextVal } : item)))
                     clearFieldError('headers')
                   },
                 }),
@@ -767,13 +790,16 @@ export function createPerfModule(kit: ClientKit) {
               fieldErrors.headers ? h('div', { className: 'tp-field-err' }, fieldErrors.headers) : null,
             ),
             h('label', null, '请求体（POST/PUT/PATCH 等可用，支持 {{变量}}）',
-              h('textarea', {
+              h(VarAutocompleteField, {
+                as: 'textarea',
                 rows: 4,
                 value: body,
                 className: fieldErrors.body ? 'tp-input-err' : undefined,
-                onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { setBody(event.target.value); clearFieldError('body') },
+                suggestions: perfVarSuggestions,
+                onChange: (nextVal: string) => { setBody(nextVal); clearFieldError('body') },
                 placeholder: '{"product_id": "P-1"}',
               }),
+              h(VarPreviewStrip, { text: body, suggestions: perfVarSuggestions }),
               fieldErrors.body ? h('div', { className: 'tp-field-err' }, fieldErrors.body) : null,
             ),
             h('label', null, '压测数据集（可选）', h(Select, { value: datasetId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDatasetId(event.target.value) },
