@@ -1568,7 +1568,19 @@ export function createInterfacesWorkbenchSection(
                             ),
                           )
                         : null,
-                      h('pre', { className: 'tp-code' }, execResult.response?.bodyPreview ? execResult.response.bodyPreview.slice(0, 4000) : '（空响应体）'),
+                      h('pre', { className: 'tp-code' }, (() => {
+                        const raw = execResult.response?.bodyPreview
+                        if (!raw) return '（空响应体）'
+                        const trimmed = raw.trim()
+                        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+                          try {
+                            return JSON.stringify(JSON.parse(trimmed), null, 2).slice(0, 6000)
+                          } catch {
+                            // 非完整或非标准 JSON 时保留原文展示
+                          }
+                        }
+                        return raw.slice(0, 4000)
+                      })()),
                     )
                   })()
                 : null,

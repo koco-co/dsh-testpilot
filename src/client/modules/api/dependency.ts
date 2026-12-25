@@ -567,6 +567,7 @@ export function createDependencySection(kit: ClientKit) {
     const [mapBusy, setMapBusy] = useState(false)
     const [mapOpen, setMapOpen] = useState(false)
     const [mapMessage, setMapMessage] = useState<string | null>(null)
+    const [mapError, setMapError] = useState<string | null>(null)
     /** 手工映射的轻提示自动消失，避免切换筛选或 tab 后残留过期反馈。 */
     React.useEffect(() => {
       if (!mapMessage) return undefined
@@ -575,10 +576,11 @@ export function createDependencySection(kit: ClientKit) {
     }, [mapMessage])
     const createMapping = async (): Promise<void> => {
       if (!mapSource || !mapTarget || !mapField.trim() || !mapParam.trim()) {
-        setMapMessage('请完整选择源/目标接口并填写字段与参数名')
+        setMapError('请完整选择源/目标接口并填写字段与参数名')
         return
       }
       setMapBusy(true)
+      setMapError(null)
       setMapMessage(null)
       try {
         await call('/tp/api/dependencies/mappings', {
@@ -594,10 +596,11 @@ export function createDependencySection(kit: ClientKit) {
         })
         setMapField('')
         setMapParam('')
+        setMapOpen(false)
         setMapMessage('手工映射已保存（已确认）。')
         graph.reload()
       } catch (err) {
-        setMapMessage(toErrorMessage(err))
+        setMapError(toErrorMessage(err))
       } finally {
         setMapBusy(false)
       }
@@ -803,7 +806,7 @@ export function createDependencySection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '手工映射', h(InfoTip, { text: '自动推断不准时可手工补充，视为已确认并支持随时删除。' })),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => setMapOpen(true) }, '新建映射'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => { setMapError(null); setMapOpen(true) } }, '新建映射'),
         ),
         mapMessage ? h('div', { className: 'tp-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
       ),
@@ -829,6 +832,7 @@ export function createDependencySection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-stack', style: { gap: 12 } },
+              mapError ? h('div', { className: 'tp-field-err', role: 'alert' }, mapError) : null,
               h(
                 Field,
                 { label: '源接口' },
