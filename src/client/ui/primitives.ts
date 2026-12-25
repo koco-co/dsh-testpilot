@@ -847,6 +847,7 @@ export function createUiPrimitives(deps: {
   }): JSX.Element {
     const [open, setOpen] = React.useState(false)
     const [placement, setPlacement] = React.useState<'down' | 'up'>('down')
+    const [alignLeft, setAlignLeft] = React.useState(false)
     const rootRef = React.useRef<HTMLDivElement | null>(null)
     const menuRef = React.useRef<HTMLDivElement | null>(null)
     const items = props.items.filter((x): x is RowAction => Boolean(x))
@@ -894,6 +895,7 @@ export function createUiPrimitives(deps: {
     useIsomorphicLayoutEffect(() => {
       if (!open) {
         setPlacement('down')
+        setAlignLeft(false)
         return
       }
       const root = rootRef.current
@@ -902,6 +904,12 @@ export function createUiPrimitives(deps: {
       const rect = root.getBoundingClientRect()
       if (rect.bottom + 6 + menu.offsetHeight > window.innerHeight - 8 && rect.top - 8 - menu.offsetHeight > 8) {
         setPlacement('up')
+      }
+      // 当菜单默认右对齐（向左展开）会超出抽屉或视口左边缘时，自动改为左对齐向右展开
+      const drawer = root.closest('.tp-drawer') as HTMLElement | null
+      const leftBound = (drawer ? drawer.getBoundingClientRect().left : 0) + 8
+      if (rect.right - menu.offsetWidth < leftBound) {
+        setAlignLeft(true)
       }
     }, [open])
 
@@ -923,7 +931,12 @@ export function createUiPrimitives(deps: {
       open
         ? h(
             'div',
-            { ref: menuRef, className: placement === 'up' ? 'tp-action-menu tp-action-menu-up' : 'tp-action-menu', role: 'menu' },
+            {
+              ref: menuRef,
+              className: placement === 'up' ? 'tp-action-menu tp-action-menu-up' : 'tp-action-menu',
+              style: alignLeft ? { left: 0, right: 'auto' } : undefined,
+              role: 'menu',
+            },
             items.map((item, idx) =>
               h(
                 'button',

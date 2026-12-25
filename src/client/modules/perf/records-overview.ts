@@ -1,7 +1,7 @@
 /** 性能测试：压测记录与模块概览页面。 */
 import type React from "react"
 import type { ClientKit } from "../../kit.js"
-import { isDefectModuleVisible } from "../../workbench-config.js"
+import { isDefectModuleVisible, runStatusLabel } from "../../workbench-config.js"
 import { toErrorMessage } from "../../../shared/utils.js"
 import { formatLatency, type EnvItem, type PerfDatasetItem, type PerfPlanItem, type PerfResultData, type PerfScenarioItem, type RunRecord } from "./types.js"
 import type { PerfCollectorItem, PerfPanelItem } from "./collectors.js"
@@ -514,7 +514,7 @@ export function createPerfRecordsOverviewSection(
                         },
                       },
                       runs.map((run) => h('option', { key: run.id, value: run.id },
-                        `${run.id} · ${run.perf?.scenarioId ?? '无场景'} · P95 ${formatLatency(run.perf?.p95Ms ?? 0)} · ${run.status}${run.id === compareData?.storedBaselineRunId ? '（场景基线）' : ''}`,
+                        `${run.id} · ${run.perf?.scenarioId ?? '无场景'} · P95 ${formatLatency(run.perf?.p95Ms ?? 0)} · ${runStatusLabel(run.status)}${run.id === compareData?.storedBaselineRunId ? '（场景基线）' : ''}`,
                       )),
                     ),
                   ),
@@ -525,7 +525,7 @@ export function createPerfRecordsOverviewSection(
                     h(
                       Select,
                       {
-                        value: compareBaselineId ?? '',
+                        value: compareBaselineId ?? compareData?.storedBaselineRunId ?? '',
                         'aria-label': '基线运行',
                         disabled: compareLoading,
                         onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -536,8 +536,17 @@ export function createPerfRecordsOverviewSection(
                         },
                       },
                       h('option', { value: '' }, '请选择基线运行'),
+                      ...(compareData?.storedBaselineRunId && !runs.some((r) => r.id === compareData.storedBaselineRunId)
+                        ? [
+                            h(
+                              'option',
+                              { key: compareData.storedBaselineRunId, value: compareData.storedBaselineRunId },
+                              `${compareData.storedBaselineRunId} · 历史记录（场景基线）`,
+                            ),
+                          ]
+                        : []),
                       runs.map((run) => h('option', { key: run.id, value: run.id },
-                        `${run.id} · ${run.perf?.scenarioId ?? '无场景'} · P95 ${formatLatency(run.perf?.p95Ms ?? 0)} · ${run.status}${run.id === compareData?.storedBaselineRunId ? '（场景基线）' : ''}`,
+                        `${run.id} · ${run.perf?.scenarioId ?? '无场景'} · P95 ${formatLatency(run.perf?.p95Ms ?? 0)} · ${runStatusLabel(run.status)}${run.id === compareData?.storedBaselineRunId ? '（场景基线）' : ''}`,
                       )),
                     ),
                   ),
@@ -611,7 +620,7 @@ export function createPerfRecordsOverviewSection(
                 items: [
                   { key: 'md', label: '导出 Markdown', disabled: !opened.perf, onClick: () => exportOpened('md') },
                   { key: 'json', label: '导出 JSON', disabled: !opened.perf, onClick: () => exportOpened('json') },
-                  isDefectModuleVisible()
+                  isDefectModuleVisible() && opened.status !== 'passed'
                     ? { key: 'defect', label: defectBusy ? '起草中…' : '一键起草缺陷', disabled: !opened.perf || defectBusy, onClick: () => { void draftPerfDefect() } }
                     : null,
                 ],
