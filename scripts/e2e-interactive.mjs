@@ -158,6 +158,9 @@ const created = {
   viewId: '',
   defectIds: [],
   runIds: [],
+  extraCaseIds: [],
+  failScenarioId: '',
+  failIfaceId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -1611,8 +1614,257 @@ try {
   await dbCaseDialog.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 23: 生成用例数据库下拉分组、禁选原因、真实弹层可见与搜索过滤通过')
 
+  // ── 用例 24：T1 ⌘K 全局命令面板（快捷键唤起、搜索资产与页面直达、Esc 关闭） ────
+  await page.setViewportSize({ width: 1600, height: 944 })
+  await page.keyboard.press('ControlOrMeta+KeyK')
+  const cmdPalette = page.locator('[data-testid="command-palette"]')
+  await cmdPalette.waitFor({ state: 'visible', timeout: 10000 })
+  const cmdInput = cmdPalette.getByLabel('搜索命令或资产')
+  await cmdInput.waitFor({ state: 'visible', timeout: 5000 })
+  await cmdInput.fill('E2E_用户详情')
+  const assetOption = cmdPalette.locator('[role="option"]').filter({ hasText: 'E2E_用户详情' }).first()
+  await assetOption.waitFor({ state: 'visible', timeout: 10000 })
+  await page.keyboard.press('Escape')
+  await cmdPalette.waitFor({ state: 'hidden', timeout: 10000 })
+  // 再次通过顶栏按钮唤起并搜索页面直达「缺陷管理」
+  await page.getByRole('button', { name: '打开全局命令面板' }).click()
+  await cmdPalette.waitFor({ state: 'visible', timeout: 10000 })
+  await cmdInput.fill('缺陷管理')
+  const defectNavOption = cmdPalette.locator('[role="option"]').filter({ hasText: '缺陷管理' }).first()
+  await defectNavOption.waitFor({ state: 'visible', timeout: 10000 })
+  await defectNavOption.click()
+  await cmdPalette.waitFor({ state: 'hidden', timeout: 10000 })
+  await page.locator('.tp-major-heading').filter({ hasText: '缺陷' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 24: ⌘K 全局命令面板快捷键唤起、资产检索、页面直达与 Esc 关闭通过')
+
+  // ── 用例 25：T2 cURL 粘贴导入 + #366 {{ 环境变量自动补全（KV Value & Body） ────
+  await api(`/tp/api/environments/${created.envId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      variables: [
+        { key: 'e2e_token', value: 'tok-from-env-42', secret: false },
+        { key: 'e2e_secret', value: 'super-secret-value', secret: true },
+      ],
+    }),
+  })
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  const curlIfaceRow = page.locator('.tp-content table tbody tr').filter({ hasText: 'E2E_用户详情' }).first()
+  await curlIfaceRow.waitFor({ state: 'visible', timeout: 10000 })
+  await curlIfaceRow.getByRole('button', { name: '详情', exact: true }).click()
+  const debugDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
+  await debugDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await debugDrawer.locator('[role="tab"]', { hasText: '调试' }).click()
+  await debugDrawer.locator('.tp-split-workbench').waitFor({ state: 'visible', timeout: 10000 })
+  // 选择含环境变量的测试环境
+  const envSelectTrigger = debugDrawer.locator('.tp-select-trigger[aria-label="运行环境"]')
+  await envSelectTrigger.click()
+  const envMenu = debugDrawer.locator('.tp-select-menu')
+  await envMenu.waitFor({ state: 'visible', timeout: 10000 })
+  await envMenu.getByRole('option', { name: new RegExp(created.envId) }).click()
+  await envMenu.waitFor({ state: 'hidden', timeout: 10000 })
+  // 点击「粘贴 cURL」并解析填充
+  await debugDrawer.getByRole('button', { name: '粘贴 cURL', exact: true }).click()
+  const curlModal = page.locator('.tp-modal[role="dialog"]:visible').last()
+  await curlModal.waitFor({ state: 'visible', timeout: 10000 })
+  await curlModal.locator('textarea').fill(`curl -X POST http://127.0.0.1/e2e/user -H "X-Curl-Header: from-curl" -d '{"hello":"curl"}'`)
+  await curlModal.getByRole('button', { name: '解析并填充', exact: true }).click()
+  await curlModal.waitFor({ state: 'hidden', timeout: 10000 })
+  const headerField = debugDrawer.locator('.tp-field').filter({ hasText: '请求头（覆盖接口定义）' }).first()
+  const kvKeyInput = headerField.getByLabel('键名 1')
+  const kvValInput = headerField.getByLabel('值 1')
+  await kvKeyInput.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await kvKeyInput.inputValue()) === 'X-Curl-Header', `T2 cURL 请求头键名应回填为 X-Curl-Header，实际：${await kvKeyInput.inputValue()}`)
+  assert((await kvValInput.inputValue()) === 'from-curl', `T2 cURL 请求头值应回填为 from-curl，实际：${await kvValInput.inputValue()}`)
+  const bodyField = debugDrawer.locator('.tp-field').filter({ hasText: '请求体（JSON / 文本，可空）' }).first()
+  const bodyTextarea = bodyField.locator('textarea')
+  assert((await bodyTextarea.inputValue()).includes('"hello": "curl"'), `T2 cURL 请求体应回填格式化 JSON，实际：${await bodyTextarea.inputValue()}`)
+
+  // #366 KV Value 输入框触发 {{ 环境变量自动补全（键盘 Enter 选中）
+  await kvValInput.click()
+  await kvValInput.fill('Bearer {{e2e_t')
+  const kvPopup = headerField.locator('[role="listbox"][aria-label="环境变量候选"]')
+  await kvPopup.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await kvPopup.innerText()).includes('{{e2e_token}}'), '#366 KV Value 输入 {{e2e_t 应展示 {{e2e_token}} 候选')
+  await kvValInput.press('Enter')
+  await kvPopup.waitFor({ state: 'hidden', timeout: 5000 })
+  assert((await kvValInput.inputValue()) === 'Bearer {{e2e_token}}', `#366 Enter 选中后应补全为 Bearer {{e2e_token}}，实际：${await kvValInput.inputValue()}`)
+
+  // #366 Body 编辑器触发 {{ 环境变量自动补全（脱敏预览 + Esc 不关抽屉 + 点击插入）
+  await bodyTextarea.click()
+  await bodyTextarea.fill('{"token":"{{')
+  const bodyPopup = bodyField.locator('[role="listbox"][aria-label="环境变量候选"]')
+  await bodyPopup.waitFor({ state: 'visible', timeout: 5000 })
+  const bodyPopupText = await bodyPopup.innerText()
+  assert(bodyPopupText.includes('{{e2e_token}}') && bodyPopupText.includes('{{e2e_secret}}'), `#366 Body 候选应包含环境变量：${bodyPopupText}`)
+  assert(!bodyPopupText.includes('super-secret-value'), '#366 敏感环境变量候选不应泄露明文')
+  await bodyTextarea.press('Escape')
+  await bodyPopup.waitFor({ state: 'hidden', timeout: 5000 })
+  assert(await debugDrawer.isVisible(), '#366 Esc 收起变量补全弹层时不应关闭接口详情抽屉')
+  await bodyTextarea.fill('{"token":"{{e2e_t')
+  await bodyPopup.waitFor({ state: 'visible', timeout: 5000 })
+  await bodyPopup.getByRole('option', { name: /\{\{e2e_token\}\}/ }).click()
+  await bodyPopup.waitFor({ state: 'hidden', timeout: 5000 })
+  assert((await bodyTextarea.inputValue()) === '{"token":"{{e2e_token}}', `#366 点击候选后 Body 应补全变量，实际：${await bodyTextarea.inputValue()}`)
+  await debugDrawer.locator('.tp-dialog-close').click()
+  await debugDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 25: 接口调试 cURL 粘贴导入与 {{ 环境变量自动补全（KV Value & Body）通过')
+
+  // ── 用例 26：T3 功能测试用例连续评审（「通过并下一条」自动切下一条待评审用例） ────
+  const revCaseA = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_连续评审用例A',
+      kind: 'manual',
+      priority: 'P1',
+      status: 'draft',
+      review: 'pending',
+      steps: ['打开页面并检查渲染正常'],
+    }),
+  })
+  const revCaseB = await api('/tp/api/cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_连续评审用例B',
+      kind: 'manual',
+      priority: 'P1',
+      status: 'draft',
+      review: 'pending',
+      steps: ['提交表单并检查保存成功'],
+    }),
+  })
+  created.extraCaseIds.push(revCaseA.item.id, revCaseB.item.id)
+  await clickTopModule('功能测试')
+  await page.waitForTimeout(300)
+  await page.locator('.tp-subnav button:visible').filter({ hasText: '测试用例' }).first().click()
+  const revRowA = page.locator('.tp-content table tbody tr').filter({ hasText: 'E2E_连续评审用例A' }).first()
+  await revRowA.waitFor({ state: 'visible', timeout: 10000 })
+  await revRowA.getByRole('button', { name: '查看', exact: true }).click()
+  const revDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
+  await revDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  const passAndNextBtn = revDrawer.getByRole('button', { name: '通过并下一条', exact: true })
+  await passAndNextBtn.waitFor({ state: 'visible', timeout: 10000 })
+  const firstCaseTitle = await revDrawer.locator('.tp-drawer-head').innerText()
+  assert(firstCaseTitle.includes(revCaseA.item.id), `T3 初始应打开 ${revCaseA.item.id}，实际：${firstCaseTitle}`)
+  await passAndNextBtn.click()
+  await page.waitForFunction(
+    (prevId) => {
+      const head = document.querySelector('.tp-drawer[role="dialog"] .tp-drawer-head')
+      return Boolean(head && !head.textContent?.includes(prevId))
+    },
+    revCaseA.item.id,
+    { timeout: 10000 },
+  )
+  const afterCasesList = await api('/tp/api/cases?limit=200')
+  const afterA = (afterCasesList.items || []).find((c) => c.id === revCaseA.item.id)
+  assert(afterA && afterA.review === 'passed' && afterA.status === 'confirmed', `T3 连续评审后用例 A 应落库为评审通过，实际：${JSON.stringify(afterA)}`)
+  await revDrawer.locator('.tp-dialog-close').click()
+  await revDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 26: 用例工作台「通过并下一条」连续评审自动切换并持久化通过')
+
+  // ── 用例 27：T4 运行记录抽屉耗时瀑布条与「仅看失败步骤」过滤 ────
+  const failIfaceRes = await api('/tp/api/interfaces', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'E2E_瀑布条失败步骤接口',
+      method: 'GET',
+      path: '/e2e/user',
+      module: 'e2e',
+      status: 'confirmed',
+      assertions: [{ type: 'status', expected: 201 }],
+    }),
+  })
+  created.failIfaceId = failIfaceRes.item.id
+  const failScRes = await api('/tp/api/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'E2E_瀑布条混合场景',
+      steps: [
+        { kind: 'request', interfaceId: created.ifaceId, name: '瀑布步骤一：通过' },
+        { kind: 'request', interfaceId: created.failIfaceId, name: '瀑布步骤二：失败' },
+      ],
+    }),
+  })
+  created.failScenarioId = failScRes.item.id
+  await api(`/tp/api/scenarios/${created.failScenarioId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'confirmed' }),
+  })
+  const failScRun = await api(`/tp/api/scenarios/${created.failScenarioId}/execute`, {
+    method: 'POST',
+    body: JSON.stringify({ environmentId: created.envId }),
+  })
+  const waterfallRunId = failScRun.run?.id || failScRun.runId
+  assert(Boolean(waterfallRunId), `T4 混合场景执行未返回 runId：${JSON.stringify(failScRun)}`)
+  created.runIds.push(waterfallRunId)
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试报告')
+  const wfSearch = page.getByPlaceholder('搜索运行编号或请求 URL…')
+  await wfSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await wfSearch.fill(waterfallRunId)
+  const wfRow = page.locator('tr', { hasText: waterfallRunId }).first()
+  await wfRow.waitFor({ state: 'visible', timeout: 10000 })
+  await wfRow.getByRole('button', { name: '查看', exact: true }).click()
+  const wfDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
+  await wfDrawer.waitFor({ state: 'visible', timeout: 10000 })
+  await wfDrawer.locator('.tp-step-waterfall').first().waitFor({ state: 'visible', timeout: 10000 })
+  assert((await wfDrawer.locator('.tp-step-waterfall').count()) === 2, 'T4 运行抽屉应为 2 个步骤渲染耗时瀑布条')
+  assert((await wfDrawer.locator('.tp-step-waterfall-fill.is-fail').count()) === 1, 'T4 失败步骤耗时条应带 is-fail 高亮')
+  const failOnlyBtn = wfDrawer.locator('[data-testid="run-steps-failed-only"]')
+  await failOnlyBtn.waitFor({ state: 'visible', timeout: 10000 })
+  await failOnlyBtn.click()
+  assert((await failOnlyBtn.getAttribute('aria-pressed')) === 'true', 'T4 点击仅看失败后按钮应为激活态')
+  assert((await wfDrawer.locator('.tp-step-waterfall').count()) === 1, 'T4 开启仅看失败后应仅保留 1 条失败步骤')
+  await failOnlyBtn.click()
+  assert((await wfDrawer.locator('.tp-step-waterfall').count()) === 2, 'T4 再次点击应恢复展示全部 2 条步骤')
+  await wfDrawer.locator('.tp-dialog-close').click()
+  await wfDrawer.waitFor({ state: 'hidden', timeout: 10000 })
+  console.log('✓ E2E 27: 运行抽屉耗时瀑布条与「仅看失败步骤」过滤通过')
+
+  // ── 用例 28：T5 缺陷看板卡片拖拽流转状态并持久化 ────
+  const dragDefectRes = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'E2E_看板拖拽流转缺陷',
+      severity: 'normal',
+      status: 'open',
+      description: '用于验证缺陷看板拖拽流转至处理中',
+    }),
+  })
+  const dragDefectId = dragDefectRes.item.id
+  created.defectIds.push(dragDefectId)
+  await clickTopModule('缺陷管理')
+  await clickSubmenu('缺陷列表')
+  const defectSearchBox = page.locator('input[placeholder*="搜索缺陷编号或标题"]').first()
+  await defectSearchBox.waitFor({ state: 'visible', timeout: 10000 })
+  const refreshDefectBtn = page.locator('.tp-content button', { hasText: '刷新' }).first()
+  if (await refreshDefectBtn.isVisible().catch(() => false)) {
+    await refreshDefectBtn.click()
+  }
+  await defectSearchBox.fill(dragDefectId)
+  const boardToggleBtn = page.locator('button', { hasText: '看板视图' }).first()
+  await boardToggleBtn.waitFor({ state: 'visible', timeout: 10000 })
+  await boardToggleBtn.click()
+  const openCol = page.locator('[data-kanban-status="open"]')
+  const inProgressCol = page.locator('[data-kanban-status="in_progress"]')
+  await openCol.waitFor({ state: 'visible', timeout: 10000 })
+  await inProgressCol.waitFor({ state: 'visible', timeout: 10000 })
+  const dragCard = openCol.locator('.tp-kanban-card').filter({ hasText: dragDefectId }).first()
+  await dragCard.waitFor({ state: 'visible', timeout: 10000 })
+  const patchPromise = page.waitForResponse(
+    (res) => res.url().includes(`/tp/api/defects/${dragDefectId}`) && res.request().method() === 'PATCH',
+  )
+  await dragCard.dragTo(inProgressCol)
+  const patchRes = await patchPromise
+  assert(patchRes.status() === 200, `T5 看板拖拽流转应调用 PATCH 返回 200，实际 ${patchRes.status()}`)
+  await inProgressCol.locator('.tp-kanban-card').filter({ hasText: dragDefectId }).first().waitFor({ state: 'visible', timeout: 10000 })
+  const afterDefectsList = await api('/tp/api/defects?limit=200')
+  const afterDefect = (afterDefectsList.items || []).find((d) => d.id === dragDefectId)
+  assert(afterDefect && afterDefect.status === 'in_progress', `T5 拖拽后缺陷状态应持久化为 in_progress，实际：${JSON.stringify(afterDefect)}`)
+  console.log('✓ E2E 28: 缺陷看板卡片拖拽流转状态并持久化通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (23/23, 0 console errors)')
+  console.log('ALL E2E PASSED (28/28, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
@@ -1622,6 +1874,7 @@ try {
   if (created.viewId) await api(`/tp/api/views/${created.viewId}`, { method: 'DELETE' }).catch(() => {})
   for (const did of created.defectIds) await api(`/tp/api/defects/${did}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
+  for (const cid of created.extraCaseIds) await api(`/tp/api/cases/${cid}`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
   if (created.coverageCaseId) await api(`/tp/api/cases/${created.coverageCaseId}`, { method: 'DELETE' }).catch(() => {})
   if (created.case42ScenarioId) await api(`/tp/api/cases/${created.case42ScenarioId}`, { method: 'DELETE' }).catch(() => {})
@@ -1634,7 +1887,9 @@ try {
   if (created.modBId) await api(`/tp/api/function-modules/${created.modBId}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
   if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.failScenarioId) await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.envId) await api(`/tp/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
   if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
