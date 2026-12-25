@@ -136,6 +136,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       }
     }, [defectId])
 
+    if (!defectId && run.status !== 'failed' && run.status !== 'error') return null
     if (!isDefectModuleVisible()) return h(DefectDraftSection, { run })
 
     const createDefect = async (): Promise<void> => {

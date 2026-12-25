@@ -21,6 +21,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     Empty,
     Field,
     RowActions,
+    TableFrame,
     FilterBar,
     Pager,
     usePaged,
@@ -130,7 +131,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '公共流程与状态', h(InfoTip, { text: '沉淀可复用的登录、准备数据与清理步骤，支持一键复制供脚本引用。' })),
+          h('h3', null, `公共流程列表（${items.length}）`, h(InfoTip, { text: '沉淀可复用的登录、准备数据与清理步骤，支持一键复制供脚本引用。' })),
           h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建公共流程'),
         ),
         h(
@@ -150,35 +151,45 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的公共流程', hint: '请调整搜索词。' })
             : h(
-                'div',
-                { style: { overflowX: 'auto' } },
+                TableFrame,
+                {
+                  tableId: 'web-flows',
+                  className: 'tp-table',
+                  columns: [
+                    { label: '编号', narrow: 'secondary' },
+                    { label: '名称', narrow: 'primary' },
+                    { label: '说明', narrow: 'secondary' },
+                    { label: '字符数', compact: true, narrow: 'hidden' },
+                    { label: '更新时间', optional: true, narrow: 'hidden' },
+                    { label: '操作' },
+                  ],
+                },
                 h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
-                  h(
-                    'tbody',
-                    null,
-                    paged.items.map((flow) =>
+                  'tbody',
+                  null,
+                  paged.items.map((flow) =>
+                    h(
+                      'tr',
+                      { key: flow.id },
+                      h('td', { className: 'tp-mono' }, flow.id),
                       h(
-                        'tr',
-                        { key: flow.id },
-                        h('td', { className: 'tp-mono' }, flow.id),
-                        h('td', null, flow.name),
-                        h('td', { className: 'tp-hint' }, flow.description || '—'),
-                        h('td', null, String(flow.content.length)),
-                        h('td', { className: 'tp-hint' }, nowText(flow.meta.updatedAt)),
-                        h(
-                          'td',
-                          { className: 'tp-table-actions' },
-                          h(RowActions, {
-                            direct: [
-                              { label: '编辑', onClick: () => startEdit(flow) },
-                              { label: '复制', onClick: () => { void copy(flow) } },
-                            ],
-                            overflow: [{ label: '删除', danger: true, onClick: () => { void remove(flow) } }],
-                          }),
-                        ),
+                        'td',
+                        null,
+                        h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => startEdit(flow) }, flow.name),
+                      ),
+                      h('td', { className: 'tp-hint' }, flow.description || '—'),
+                      h('td', null, String(flow.content.length)),
+                      h('td', { className: 'tp-hint' }, nowText(flow.meta.updatedAt)),
+                      h(
+                        'td',
+                        { className: 'tp-table-actions' },
+                        h(RowActions, {
+                          direct: [
+                            { label: '编辑', onClick: () => startEdit(flow) },
+                            { label: '复制', onClick: () => { void copy(flow) } },
+                          ],
+                          overflow: [{ label: '删除', danger: true, onClick: () => { void remove(flow) } }],
+                        }),
                       ),
                     ),
                   ),
@@ -229,6 +240,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [selected, setSelected] = useState<string[]>([])
+    const [formErrs, setFormErrs] = useState<Record<string, string>>({})
     const [runEnv, setRunEnv] = useState('')
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
@@ -250,12 +262,14 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setName('')
       setDescription('')
       setSelected([])
+      setFormErrs({})
     }
     const startCreate = (): void => {
       setEditingId(null)
       setName('')
       setDescription('')
       setSelected([])
+      setFormErrs({})
       setError(null)
       setOpen(true)
     }
@@ -264,16 +278,18 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setName(item.name)
       setDescription(item.description)
       setSelected(item.webScriptIds)
+      setFormErrs({})
       setError(null)
       setMessage(null)
       setOpen(true)
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
-      if (name.trim().length === 0) {
-        setError('请填写套件名称')
-        return
-      }
+      const nextErrs: Record<string, string> = {}
+      if (name.trim().length === 0) nextErrs.name = '请填写套件名称'
+      if (selected.length === 0) nextErrs.selected = '请至少选择一个 Web 用例'
+      setFormErrs(nextErrs)
+      if (Object.keys(nextErrs).length > 0) return
       setBusy(true)
       setError(null)
       try {
@@ -436,8 +452,13 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
             },
             h(
               'form',
-              { id: 'tp-websuite-form', onSubmit: submit },
-              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
+              { id: 'tp-websuite-form', noValidate: true, onSubmit: submit },
+              h(
+                Field,
+                { label: '名称' },
+                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), className: 'tp-input' + (formErrs.name ? ' tp-input-err' : '') }),
+                formErrs.name ? h('div', { className: 'tp-field-err' }, formErrs.name) : null,
+              ),
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), className: 'tp-textarea', rows: 3 })),
               h(Field, { label: '选择用例（按顺序执行）' },
                 scriptItems.length === 0
@@ -448,6 +469,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                         h('span', null, `${script.id} · ${script.name}`),
                       )),
                     ),
+                formErrs.selected ? h('div', { className: 'tp-field-err' }, formErrs.selected) : null,
               ),
             ),
           )

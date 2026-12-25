@@ -708,7 +708,9 @@ export function createAutomationSection(kit: ClientKit) {
     )
   }
 
-  function PlansPage(): JSX.Element {
+  function PlansPage(props: { moduleKind?: 'scenario' | 'web' | 'app' }): JSX.Element {
+    const moduleKind = props?.moduleKind
+    const scopeKey = moduleKind === 'web' ? 'web' : moduleKind === 'app' ? 'app' : 'api'
     const list = useLoad<{ items: PlanItem[] }>(() => call('/tp/api/plans'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
     const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/environments'), [])
@@ -729,14 +731,23 @@ export function createAutomationSection(kit: ClientKit) {
     const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
-    const [query, setQuery] = usePageMemory('api-plans:query', '')
-    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled'>('api-plans:enabled', '')
-    const items = list.data?.items ?? []
-    const suiteItems = suites.data?.items ?? []
+    const [query, setQuery] = usePageMemory(`${scopeKey}-plans:query`, '')
+    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled'>(`${scopeKey}-plans:enabled`, '')
+    const allItems = list.data?.items ?? []
+    const allSuiteItems = suites.data?.items ?? []
     const envItems = environments.data?.items ?? []
     const appProfileItems = appProfiles.data?.items ?? []
-    const suiteById = new Map(suiteItems.map((s) => [s.id, s]))
+    const suiteById = new Map(allSuiteItems.map((s) => [s.id, s]))
     const envById = new Map(envItems.map((e) => [e.id, e]))
+    const kindOf = (suite: SuiteItem | undefined): 'scenario' | 'web' | 'app' => (suite?.kind === 'web' ? 'web' : suite?.kind === 'app' ? 'app' : 'scenario')
+    const suiteItems = moduleKind ? allSuiteItems.filter((s) => kindOf(s) === moduleKind) : allSuiteItems
+    const items = moduleKind
+      ? allItems.filter((item) => {
+          const boundSuite = item.suiteId ? suiteById.get(item.suiteId) : undefined
+          if (!boundSuite) return moduleKind === 'scenario'
+          return kindOf(boundSuite) === moduleKind
+        })
+      : allItems
     const kw = query.trim().toLowerCase()
     const filtered = items.filter((item) => {
       if (enabledFilter === 'enabled' && !item.enabled) return false
@@ -752,7 +763,6 @@ export function createAutomationSection(kit: ClientKit) {
     const selectedSuite = suiteItems.find((entry) => entry.id === suiteId)
     const isAppSuite = selectedSuite?.kind === 'app'
     const selectedProfile = appProfileItems.find((entry) => entry.id === appProfileId)
-    const kindOf = (suite: SuiteItem | undefined): 'scenario' | 'web' | 'app' => (suite?.kind === 'web' ? 'web' : suite?.kind === 'app' ? 'app' : 'scenario')
     const kindLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件')
     const unitLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流')
     const resetForm = (): void => {
@@ -931,7 +941,7 @@ export function createAutomationSection(kit: ClientKit) {
           : h(
               TableFrame,
               {
-                tableId: 'api-plans',
+                tableId: `${scopeKey}-plans`,
                 className: 'tp-table',
                 columns: [
                   { label: '编号', narrow: 'secondary' },
@@ -1012,9 +1022,9 @@ export function createAutomationSection(kit: ClientKit) {
             },
             h(
               'form',
-              { id: 'tp-plan-form', onSubmit: submit },
+              { id: 'tp-plan-form', noValidate: true, onSubmit: submit },
               h(Field, { label: '名称' },
-                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' + (errs.name ? ' tp-input-err' : '') }),
+                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), className: 'tp-input' + (errs.name ? ' tp-input-err' : '') }),
                 errs.name ? h('div', { className: 'tp-field-err' }, errs.name) : null,
               ),
               h(Field, { label: '测试套件' },
