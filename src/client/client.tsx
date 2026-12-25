@@ -693,7 +693,7 @@ window.__ModuleLoader__.load({
                   latestById.set(id, payload.run)
                   onUpdateRef.current(payload.run)
                 }
-              } catch { /* ignore malformed */ }
+              } catch { /* 忽略格式损坏的 SSE snapshot 帧，后续帧或轮询兜底 */ }
             })
             es.addEventListener('step', (ev) => {
               if (!alive || stopped) return
@@ -709,7 +709,7 @@ window.__ModuleLoader__.load({
                   latestById.set(id, next)
                   onUpdateRef.current(next)
                 }
-              } catch { /* ignore */ }
+              } catch { /* 忽略格式损坏的 SSE step 帧，由后续帧或轮询补齐 */ }
             })
             es.addEventListener('perf', (ev) => {
               if (!alive || stopped) return
@@ -721,7 +721,7 @@ window.__ModuleLoader__.load({
                   latestById.set(id, next)
                   onUpdateRef.current(next)
                 }
-              } catch { /* ignore */ }
+              } catch { /* 忽略格式损坏的 SSE perf 帧，等待下一次推送 */ }
             })
             es.addEventListener('done', (ev) => {
               if (!alive || stopped) return
@@ -731,7 +731,7 @@ window.__ModuleLoader__.load({
                   latestById.set(id, payload.run)
                   onUpdateRef.current(payload.run)
                 }
-              } catch { /* ignore */ }
+              } catch { /* 忽略格式损坏的 SSE done 帧，随后的轮询或刷新会同步终态 */ }
               es.close()
               sources.delete(id)
             })
@@ -1612,7 +1612,7 @@ window.__ModuleLoader__.load({
         try {
           if (typeof window !== 'undefined') window.localStorage?.setItem('dsh-testpilot:subnav-collapsed', next ? '1' : '0')
         } catch {
-          // ignore storage errors
+          // 隐私模式或受限环境禁用 localStorage 时，退化为仅当前会话生效
         }
       }
       const hostWorkspaces = useHostWorkspaces()
@@ -2467,7 +2467,7 @@ window.__ModuleLoader__.load({
                   notifyWorkspaceListeners()
                   void seedWorkspaceRegistryIfNeeded()
                 } catch {
-                  // ignore workspace snapshot errors
+                  // 宿主工作区快照瞬时不可读时保持当前列表，等待下次订阅推送
                 }
               }
               syncWorkspaces()

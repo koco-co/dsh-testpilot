@@ -82,7 +82,7 @@ export async function runScenarioScript(input: {
           return
         }
       } catch {
-        // fall through
+        // 子进程 stdout 非合法 JSON（如崩溃或输出截断）时，落入下方按 stderr 返回失败
       }
       const stderr = Buffer.concat(errBuf).toString('utf8').trim()
       finish({ ok: false, variables: input.variables, request: input.request, logs: [], error: stderr || '脚本子进程异常退出' })

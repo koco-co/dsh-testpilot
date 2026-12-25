@@ -33,7 +33,13 @@ function readStdin(): Promise<string> {
 
 async function main(): Promise<void> {
   const raw = await readStdin()
-  const input = JSON.parse(raw) as ScriptInput
+  let input: ScriptInput
+  try {
+    input = JSON.parse(raw) as ScriptInput
+  } catch {
+    process.stdout.write(JSON.stringify({ ok: false, error: '脚本输入不是合法 JSON', logs: [] }))
+    return
+  }
   if (typeof input.script !== 'string' || Buffer.byteLength(input.script, 'utf8') > MAX_SCRIPT_BYTES) {
     process.stdout.write(JSON.stringify({ ok: false, error: '脚本文本超过 20 KB 上限', logs: [] }))
     return

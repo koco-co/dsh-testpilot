@@ -337,7 +337,13 @@ async function main(): Promise<void> {
     console.error('Usage: app-runner <job.json>')
     process.exit(2)
   }
-  const job = JSON.parse(readFileSync(jobPath, 'utf8')) as AppRunnerJob
+  let job: AppRunnerJob
+  try {
+    job = JSON.parse(readFileSync(jobPath, 'utf8')) as AppRunnerJob
+  } catch (err) {
+    console.error(`无法读取或解析任务文件 ${jobPath}: ${toMessage(err)}`)
+    process.exit(2)
+  }
   const result = await runJob(job)
   writeFileSync(join(job.outDir, 'result.json'), JSON.stringify(result, null, 2), 'utf8')
 }

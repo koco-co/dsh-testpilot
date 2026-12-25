@@ -175,7 +175,7 @@ export async function cleanupStaleWebJobs(roots: string[] = [artifactsRoot()]): 
         removed += 1
       }
     } catch {
-      // ignore cleanup errors
+      // 残留作业目录清理失败不阻断宿主启动，下次启动会再次尝试
     }
   }
   return removed

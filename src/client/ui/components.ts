@@ -154,7 +154,7 @@ export function createCommonComponents(deps: {
     try {
       window.localStorage.setItem(PAGE_SIZE_KEY, String(size))
     } catch {
-      /* ignore */
+      /* 隐私模式或配额受限时 localStorage 写入失败，仅保留当前会话生效 */
     }
     pageSizeListeners.forEach((fn) => fn())
   }

@@ -269,7 +269,14 @@ async function main(): Promise<void> {
     process.exitCode = 2
     return
   }
-  const job = JSON.parse(readFileSync(jobPath, 'utf8')) as WebRunnerJob
+  let job: WebRunnerJob
+  try {
+    job = JSON.parse(readFileSync(jobPath, 'utf8')) as WebRunnerJob
+  } catch (err) {
+    process.stderr.write(`invalid job json (${jobPath}): ${toMessage(err)}\n`)
+    process.exitCode = 2
+    return
+  }
   const varsPath = join(dirname(jobPath), 'vars.enc')
   if (varsKeyHex && existsSync(varsPath)) {
     try {
@@ -280,10 +287,10 @@ async function main(): Promise<void> {
       const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.data, 'hex')), decipher.final()])
       job.variables = JSON.parse(decrypted.toString('utf8')) as Record<string, string>
     } finally {
-      try { unlinkSync(varsPath) } catch { /* ignore */ }
+      try { unlinkSync(varsPath) } catch { /* 加密变量临时文件可能已清理，忽略删除异常 */ }
     }
   }
-  try { unlinkSync(jobPath) } catch { /* ignore */ }
+  try { unlinkSync(jobPath) } catch { /* 任务参数临时文件可能已清理，忽略删除异常 */ }
   const result = await runWebJob(job)
   process.exitCode = result.status === 'passed' ? 0 : 1
 }
