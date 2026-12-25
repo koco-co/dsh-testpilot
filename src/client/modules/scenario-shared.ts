@@ -11,7 +11,7 @@ export const runsOfScenario = (runs: ScenarioRunRecord[], scenarioId: string): S
 export const runToResultData = (run: ScenarioRunRecord): ScenarioResultData => ({
   runId: run.id,
   status: run.status,
-  error: run.error,
+  error: run.error ?? null,
   ms: (run.steps ?? []).reduce((sum, step) => sum + (Number.isFinite(step.ms) ? step.ms : 0), 0),
   environmentId: run.environmentId ?? null,
   steps: run.steps ?? [],

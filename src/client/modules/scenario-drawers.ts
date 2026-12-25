@@ -24,12 +24,9 @@ import {
   type StepDraft,
 } from './scenario.js'
 import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } from './scenario-shared.js'
+import type { ApiItem, EnvItem, FixtureItem } from './api/types.js'
 import { copyText as copyToClipboard } from '../ui/clipboard.js'
 import { toErrorMessage } from '../../shared/utils.js'
-
-type ApiItem = any
-type EnvItem = any
-type FixtureItem = any
 
 export function createScenarioDrawers(kit: ClientKit) {
   const {

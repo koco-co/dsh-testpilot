@@ -6,7 +6,17 @@ import type { ClientKit } from '../kit.js'
 import { isRunActive } from '../workbench-config.js'
 import { buildScriptSyncAiTask } from '../prompts.js'
 import { createScenarioDrawers } from './scenario-drawers.js'
-import { API_ACTIONS, type ApiCaseFilterPayload } from './api/types.js'
+import {
+  API_ACTIONS,
+  type ApiAssertion,
+  type ApiCaseFilterPayload,
+  type ApiExtract,
+  type ApiItem,
+  type EnvItem,
+  type FixtureItem,
+  type RunRecord,
+} from './api/types.js'
+import type { RunAssertion } from './run-types.js'
 import {
   assertionDraftsOf,
   extractDraftsOf,
@@ -16,14 +26,6 @@ import {
 } from '../rules-editor.js'
 import { toErrorMessage } from '../../shared/utils.js'
 import { caseSpecCoverageLabel } from '../../shared/case-spec-fields.js'
-
-type RunAssertion = any
-type RunRecord = any
-type ApiAssertion = any
-type ApiExtract = any
-type ApiItem = any
-type EnvItem = any
-type FixtureItem = any
 
 export interface StepDraft {
   kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert'
