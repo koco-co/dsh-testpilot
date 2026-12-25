@@ -10,6 +10,7 @@ import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createEnvironmentsSection(kit: ClientKit) {
   const {
+    React,
     h,
     useState,
     useEffect,
@@ -80,6 +81,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
     }, [notice])
     const [envQuery, setEnvQuery] = useState('')
     const [pendingQuickVar, setPendingQuickVar] = useState<{ envId?: string; varKey: string } | null>(null)
+    const [pendingFocusVarKey, setPendingFocusVarKey] = useState<string | null>(null)
+    const valueInputRefs = React.useRef<Record<string, HTMLInputElement | null>>({})
 
     usePageAction<{ envId?: string; varKey?: string; targetScope?: string }>('env:quick-add-var', (payload) => {
       if (!payload?.varKey) return
@@ -149,12 +152,26 @@ export function createEnvironmentsSection(kit: ClientKit) {
           setDraftVars((prev) => [...prev, { key: varKey, value: '', secret: false }])
           setDirty(true)
         }
+        setPendingFocusVarKey(varKey)
         showToast.info(`已打开环境「${target.name}」并预填变量 {{${varKey}}}，填写值后点击保存`)
       } else {
         setCreateOpen(true)
         showToast.info(`请先创建环境，再添加变量 {{${varKey}}}`)
       }
     }, [pendingQuickVar, list.loading, items])
+
+    useEffect(() => {
+      if (!pendingFocusVarKey || !activeEnv) return
+      const targetKey = pendingFocusVarKey
+      const raf = requestAnimationFrame(() => {
+        const el = valueInputRefs.current[targetKey]
+        if (!el) return
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        el.focus()
+        setPendingFocusVarKey(null)
+      })
+      return () => cancelAnimationFrame(raf)
+    }, [pendingFocusVarKey, activeEnv?.id, draftVars.length])
 
     const createEnv = async (): Promise<void> => {
       const errs: Record<string, string> = {}
@@ -470,6 +487,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                 'div',
                                 { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
                                 h('input', {
+                                  ref: (node: HTMLInputElement | null) => {
+                                    const k = v.key.trim()
+                                    if (k) valueInputRefs.current[k] = node
+                                  },
+                                  'data-var-value-for': v.key.trim() || undefined,
                                   className: `tp-input${detailErrors[`val_${idx}`] ? ' tp-input-err' : ''}`,
                                   type: v.secret ? 'password' : 'text',
                                   value: v.value,
