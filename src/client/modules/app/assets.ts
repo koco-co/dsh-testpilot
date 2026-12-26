@@ -85,7 +85,8 @@ export function createAppAssetsSection(kit: ClientKit) {
     })
     const pagedItems = usePaged(filteredItems, 12)
     const sessionItems = (sessions.data?.sessions ?? []).filter((session) => session.serial !== null && !items.some((item) => item.serial === session.serial))
-    const available = items.filter((item) => item.status === 'online').length
+    const available = items.filter((item) => item.status === 'online' && Boolean(item.serial?.trim())).length
+    const missingSerialOnline = items.filter((item) => item.status === 'online' && !item.serial?.trim()).length
     const occupied = items.filter((item) => item.status === 'busy').length
     const pending = items.filter((item) => item.status === 'unauthorized').length
     const detected = detect?.devices ?? []
@@ -224,7 +225,11 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '可用设备', value: available }),
+        h(StatCard, {
+          label: '可用设备',
+          value: available,
+          hint: missingSerialOnline > 0 ? `另有 ${missingSerialOnline} 台已标在线但缺少序列号` : '按登记在线且有序列号统计，执行需 adb 实测在线',
+        }),
         h(StatCard, { label: '占用中', value: occupied }),
         h(StatCard, { label: '待授权', value: pending }),
       ),

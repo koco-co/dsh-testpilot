@@ -106,11 +106,12 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         setUiTreeCapturedAt(typeof res.capturedAt === 'string' ? res.capturedAt : null)
         setUiTreeSource(typeof res.source === 'string' ? res.source : null)
         setUiTreeWarning(typeof res.warning === 'string' ? res.warning : null)
-        setNotice(
-          res.source === 'adb'
-            ? `已通过 adb 实时抓取设备 ${selected.name} 控件树（${Array.isArray(res.nodes) ? res.nodes.length : 0} 个节点）`
-            : `已获取设备 ${selected.name} 控件树回退节点（${res.warning ?? '设备离线或未配置 adb'}）`,
-        )
+        if (res.source === 'adb') {
+          setNotice(`已通过 adb 实时抓取设备 ${selected.name} 控件树（${Array.isArray(res.nodes) ? res.nodes.length : 0} 个节点）`)
+        } else {
+          setNotice(null)
+          setUiTreeWarning(res.warning ?? `设备 ${selected.name} 当前未通过 adb 实时连接，以下仅为离线占位节点，不可作为真实定位器使用`)
+        }
       } catch (cause) {
         setError(toErrorMessage(cause))
       } finally {
@@ -152,7 +153,22 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           : screenSerial
             ? '真机'
             : null
-    const useScrcpyStream = tab === 'manual' && screenSerial !== null && streamMode === 'auto' && Boolean(streamCap?.available) && streamFallbackReason === null && typeof fetchRaw === 'function' && typeof VideoDecoder !== 'undefined'
+    const serialDetectedOnline =
+      screenSerial !== null &&
+      (selectedEmulator
+        ? selectedEmulator.state === 'online'
+        : detect
+          ? detected.some((d) => d.serial === screenSerial && d.state === 'device')
+          : Boolean(selected?.status === 'online' && sessionItems.some((s) => s.serial === screenSerial && s.state === 'online')))
+    const useScrcpyStream =
+      tab === 'manual' &&
+      screenSerial !== null &&
+      serialDetectedOnline &&
+      streamMode === 'auto' &&
+      Boolean(streamCap?.available) &&
+      streamFallbackReason === null &&
+      typeof fetchRaw === 'function' &&
+      typeof VideoDecoder !== 'undefined'
 
     useEffect(() => {
       setStreamFallbackReason(null)
@@ -307,7 +323,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       }
     }, [useScrcpyStream, screenSerial])
 
-    // 画面轮询（#43）：仅在非 scrcpy 流模式下运行，离开标签页即停止；设备不可用时展示中文原因并自动重试。
+    // 画面轮询（#43）：仅在非 scrcpy 流模式下运行，离开标签页即停止；设备离线/409 时退避至 8s 避免高频刷爆 409。
     useEffect(() => {
       if (tab !== 'manual' || screenSerial === null || useScrcpyStream) {
         if (!useScrcpyStream) {
@@ -316,10 +332,16 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         }
         return
       }
+      if (selected && selected.status !== 'online') {
+        setScreen(null)
+        setScreenError(`设备「${selected.name}」登记为离线，已暂停画面轮询；请先在「环境与模拟」启动模拟器或连接真机后将状态同步为在线。`)
+        return
+      }
       let cancelled = false
       let timer: ReturnType<typeof setTimeout> | null = null
       const tick = async (): Promise<void> => {
         if (cancelled) return
+        let nextDelay = 1500
         try {
           const data = (await call('/tp/api/android/screen?serial=' + encodeURIComponent(screenSerial))) as { screen: AndroidScreenView }
           if (!cancelled) {
@@ -327,9 +349,11 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             setScreenError(null)
           }
         } catch (cause) {
+          const status = (cause as { status?: number } | null)?.status
+          if (status === 409 || status === 404) nextDelay = 8000
           if (!cancelled) setScreenError(toErrorMessage(cause))
         } finally {
-          if (!cancelled) timer = setTimeout(() => { void tick() }, 1500)
+          if (!cancelled) timer = setTimeout(() => { void tick() }, nextDelay)
         }
       }
       void tick()
@@ -337,7 +361,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         cancelled = true
         if (timer !== null) clearTimeout(timer)
       }
-    }, [tab, screenSerial, useScrcpyStream])
+    }, [tab, screenSerial, useScrcpyStream, selected?.status, selected?.name])
 
     const runDetect = async (): Promise<void> => {
       setBusy(true)

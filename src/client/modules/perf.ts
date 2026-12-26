@@ -330,6 +330,7 @@ export function createPerfModule(kit: ClientKit) {
     const [formErrorDetail, setFormErrorDetail] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [runningId, setRunningId] = useState<string | null>(null)
+    const activeScenarioIdRef = kit.React.useRef<string | null>(null)
     const [detailId, setDetailId] = useState<string | null>(null)
     const [query, setQuery] = useState('')
     const [statusFilter, setStatusFilter] = useState<'' | 'draft' | 'confirmed'>('')
@@ -546,6 +547,7 @@ export function createPerfModule(kit: ClientKit) {
         return
       }
       setRunningId(scenario.id)
+      activeScenarioIdRef.current = scenario.id
       setError(null)
       setResult(null)
       setDetailId(scenario.id)
@@ -555,6 +557,7 @@ export function createPerfModule(kit: ClientKit) {
       } catch (cause) {
         setError(toErrorMessage(cause))
         setRunningId(null)
+        activeScenarioIdRef.current = null
       }
     }
 
@@ -562,14 +565,38 @@ export function createPerfModule(kit: ClientKit) {
     useRunPolling(
       activeRunId ? [activeRunId] : [],
       (run: RunRecord) => {
+        const targetScenarioId = activeScenarioIdRef.current ?? runningId
         const perf = (run as unknown as { perf?: PerfResultData | null }).perf
-        if (perf && runningId) {
-          setResult({ scenarioId: runningId, runId: run.id, data: perf })
+        if (perf && targetScenarioId) {
+          setResult({ scenarioId: targetScenarioId, runId: run.id, data: perf })
         }
         if (!isRunActive(run.status)) {
+          const finalRunId = run.id
           setActiveRunId(null)
           setRunningId(null)
           if (run.error) setError(run.error)
+          // 终态再拉一次完整记录，确保达到 20,000 请求上限提前结束时抽屉展示最终统计与 capped 提示
+          void call('/tp/api/runs/' + encodeURIComponent(finalRunId))
+            .then((res: { item?: RunRecord }) => {
+              const full = res?.item
+              const fullPerf = (full as unknown as { perf?: PerfResultData | null })?.perf
+              if (full && fullPerf && targetScenarioId) {
+                setResult({ scenarioId: targetScenarioId, runId: full.id, data: fullPerf })
+                if (fullPerf.capped) {
+                  showToast.info(`压测已达单次 ${(fullPerf.capLimit ?? 20000).toLocaleString()} 请求上限提前结束（已展示完整结果）`)
+                } else {
+                  showToast.success(`压测已完成：${fullPerf.total} 请求`)
+                }
+              }
+            })
+            .catch(() => {
+              // SSE 终态数据已在上方写入，兜底拉取失败不覆盖既有结果
+            })
+            .finally(() => {
+              if (activeScenarioIdRef.current === targetScenarioId) {
+                activeScenarioIdRef.current = null
+              }
+            })
         }
       },
       { intervalMs: 1000 },

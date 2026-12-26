@@ -733,15 +733,22 @@ window.__ModuleLoader__.load({
             })
             es.addEventListener('done', (ev) => {
               if (!alive || stopped) return
+              let settled = false
               try {
                 const payload = JSON.parse((ev as MessageEvent).data) as { run?: T }
                 if (payload.run) {
                   latestById.set(id, payload.run)
                   onUpdateRef.current(payload.run)
+                  settled = !isRunActive(String((payload.run as Record<string, unknown>).status ?? ''))
                 }
               } catch { /* 忽略格式损坏的 SSE done 帧，随后的轮询或刷新会同步终态 */ }
               es.close()
               sources.delete(id)
+              // 压测达上限提前结束或 done 帧缺失/未落盘终态时，立即降级轮询补查完整结果，避免按钮卡在执行中。
+              if (!settled) {
+                fallbackIds.add(id)
+                startFallbackPoller()
+              }
             })
             es.onerror = () => {
               es.close()

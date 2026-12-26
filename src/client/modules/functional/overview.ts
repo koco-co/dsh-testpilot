@@ -521,7 +521,14 @@ export function createOverviewSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `功能模块进度（${counts?.functionModules ?? modules.length}）`),
+          h(
+            'div',
+            { className: 'tp-row', style: { gap: 8, alignItems: 'baseline', flexWrap: 'wrap' } },
+            h('h3', null, `功能模块进度（${counts?.functionModules ?? modules.length}）`),
+            (counts?.functionModules ?? modules.length) > modules.length
+              ? h('span', { className: 'tp-hint' }, `仅展示最近更新的 ${modules.length} 个`)
+              : null,
+          ),
           h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '查看全部模块'),
         ),
         modules.length > 0
