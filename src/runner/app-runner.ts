@@ -185,6 +185,9 @@ function createDriver(appiumUrl: string, sessionId: string, timeoutMs: number) {
     async getPageSource(): Promise<string> {
       return await wdFetch<string>(appiumUrl, 'GET', `/session/${sessionId}/source`, undefined, timeoutMs)
     },
+    async getCurrentPackage(): Promise<string> {
+      return await wdFetch<string>(appiumUrl, 'GET', `/session/${sessionId}/appium/device/current_package`, undefined, timeoutMs)
+    },
     async takeScreenshot(): Promise<string> {
       return await wdFetch<string>(appiumUrl, 'GET', `/session/${sessionId}/screenshot`, undefined, timeoutMs)
     },
