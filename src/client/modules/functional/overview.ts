@@ -283,10 +283,7 @@ export function createOverviewSection(kit: ClientKit) {
         ],
       }),
       aiSessionId ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
-      h(
-        'div',
-        { className: 'tp-qs-bar' },
-        h(QuickStartGrid, {
+      h(QuickStartGrid, {
         primaryFirst: false,
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
         cards: [
@@ -325,9 +322,9 @@ export function createOverviewSection(kit: ClientKit) {
           },
         ],
       }),
-        h(
-          'div',
-          { className: 'tp-qs-aux' },
+      h(
+        'div',
+        { className: 'tp-qs-aux' },
         h('span', { className: 'tp-qs-aux-label' }, '辅助分析（可选）'),
         h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
         h(
@@ -350,7 +347,6 @@ export function createOverviewSection(kit: ClientKit) {
               `近期 AI 写入批次（${aiBatches.data?.items?.length ?? recentAiBatches.length}）`,
             )
           : null,
-        ),
       ),
       hiddenPlanAlerts && hiddenPlanAlerts.items.length > 0
         ? h(

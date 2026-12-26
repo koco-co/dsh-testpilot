@@ -108,7 +108,7 @@ export function createCommonComponents(deps: {
   }) => JSX.Element
   navigateWorkbench: (moduleId: string, pageId: string) => void
 }) {
-  const { React, h, useState, Select, navigateWorkbench } = deps
+  const { React, h, useState, Button, Select, navigateWorkbench } = deps
 
   /**
    * 空态统一载体：图标 + 标题 + 可选说明/CTA，几何对齐内置「自动化任务」空态。
@@ -411,105 +411,79 @@ export function createCommonComponents(deps: {
     )
   }
 
-  /** 快速开始引导：收纳为一个轻量入口，悬停 / 聚焦 / 点击后以浮层展示全部步骤与操作入口。 */
+  /** 通用快速开始步骤引导（卡片网格直接展示，顶部说明与各步骤介绍通过 InfoTip tooltip 呈现，不显示「推荐路径」文案）。 */
   function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string; defaultCollapsed?: boolean; primaryFirst?: boolean }): JSX.Element {
-    const [open, setOpen] = useState(false)
-    const [pinned, setPinned] = useState(false)
-    const hoverAtRef = React.useRef(0)
-    const rootRef = React.useRef<HTMLDivElement | null>(null)
-    const popId = React.useId()
-    const closeAll = (): void => {
-      setPinned(false)
-      setOpen(false)
-    }
+    const [collapsed, setCollapsed] = useState(Boolean(props.defaultCollapsed))
+    const touchedRef = React.useRef(false)
     React.useEffect(() => {
-      if (!open) return undefined
-      const onDown = (event: MouseEvent): void => {
-        if (rootRef.current && !rootRef.current.contains(event.target as Node)) closeAll()
+      if (!touchedRef.current && props.defaultCollapsed !== undefined) {
+        setCollapsed(Boolean(props.defaultCollapsed))
       }
-      const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') closeAll()
-      }
-      document.addEventListener('mousedown', onDown)
-      document.addEventListener('keydown', onKey)
-      return () => {
-        document.removeEventListener('mousedown', onDown)
-        document.removeEventListener('keydown', onKey)
-      }
-    }, [open])
-    const run = (fn: () => void): void => {
-      closeAll()
-      fn()
-    }
+    }, [props.defaultCollapsed])
+    const useThreeCols = props.cards.length === 3 || props.cards.length >= 5
     const firstTitle = props.cards[0]?.title ?? '第一步'
+    const heading = props.title && props.title !== '推荐路径' ? props.title : '新手指引'
+    const introText = props.subtitle ?? `首次使用，从「${firstTitle}」开始。`
     return h(
       'div',
-      {
-        className: `tp-qs-trigger${open ? ' tp-qs-trigger-open' : ''}`,
-        ref: rootRef,
-        'aria-label': '快速开始引导',
-        onMouseEnter: () => {
-          if (!open) hoverAtRef.current = Date.now()
-          setOpen(true)
-        },
-        onMouseLeave: () => {
-          if (!pinned) setOpen(false)
-        },
-      },
+      { className: 'tp-qs-box', 'aria-label': '快速开始引导' },
       h(
-        'button',
-        {
-          type: 'button',
-          className: 'tp-qs-trigger-btn',
-          'aria-expanded': open,
-          'aria-controls': popId,
-          onClick: () => {
-            // 鼠标刚悬停展开后立刻点击，视为“固定展开”，避免悬停开→点击关闪退
-            if (open && !pinned && Date.now() - hoverAtRef.current < 450) {
-              setPinned(true)
-              return
-            }
-            if (open && pinned) {
-              closeAll()
-              return
-            }
-            setPinned(true)
-            setOpen(true)
+        'div',
+        { className: 'tp-qs-box-head' },
+        h(
+          'div',
+          { className: 'tp-row', style: { gap: 4, alignItems: 'center' } },
+          h('h3', { className: 'tp-qs-box-title' }, heading),
+          introText ? h(InfoTip, { text: introText, label: `${heading}说明` }) : null,
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-qs-box-toggle',
+            'aria-expanded': !collapsed,
+            onClick: () => {
+              touchedRef.current = true
+              setCollapsed((v) => !v)
+            },
           },
-        },
-        h('span', { className: 'tp-qs-trigger-dot', 'aria-hidden': 'true' }),
-        '新手指引',
-        h('span', { className: 'tp-qs-trigger-caret', 'aria-hidden': 'true' }, '▾'),
+          collapsed ? '展开' : '收起',
+        ),
       ),
-      true
+      !collapsed
         ? h(
             'div',
-            { id: popId, className: 'tp-qs-pop', hidden: !open, role: 'dialog', 'aria-label': '快速开始步骤' },
-            h('div', { className: 'tp-qs-pop-sub' }, props.subtitle ?? `首次使用，从「${firstTitle}」开始。`),
-            h(
-              'ol',
-              { className: 'tp-qs-pop-list' },
-              props.cards.map((card, idx) =>
+            { className: `tp-qs-steps-grid${useThreeCols ? ' tp-qs-steps-grid-3' : ''}`, role: 'list' },
+            props.cards.map((card, idx) =>
+              h(
+                'div',
+                { key: idx, className: `tp-qs-step-item${idx === 0 ? ' tp-qs-step-item-first' : ''}`, role: 'listitem' },
                 h(
-                  'li',
-                  { key: idx, className: 'tp-qs-pop-item' },
-                  h('span', { className: `tp-qs-step-badge${idx === 0 ? ' tp-qs-badge-first' : ''}` }, String(idx + 1)),
+                  'div',
+                  { className: 'tp-qs-step-main' },
+                  h('span', { className: 'tp-qs-step-badge' }, String(idx + 1)),
                   h(
                     'div',
-                    { className: 'tp-qs-pop-body' },
+                    { className: 'tp-qs-step-body' },
                     h(
                       'div',
-                      { className: 'tp-qs-pop-head' },
-                      h('span', { className: 'tp-qs-step-title' }, card.title),
+                      { className: 'tp-qs-step-head' },
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 4, alignItems: 'center', minWidth: 0 } },
+                        h('div', { className: 'tp-qs-step-title' }, card.title),
+                        card.desc ? h(InfoTip, { text: card.desc, label: `${card.title}说明` }) : null,
+                      ),
                       card.status ? h('span', { className: 'tp-qs-step-status' }, card.status) : null,
                     ),
-                    h('div', { className: 'tp-qs-step-desc' }, card.desc),
                     h(
                       'div',
                       { className: 'tp-qs-step-actions' },
-                      h('button', { type: 'button', className: 'tp-qs-step-link', disabled: card.disabled, onClick: () => run(card.onClick) }, card.cta.replace(/\s*→$/, '')),
+                      idx === 0
+                        ? h(Button, { size: 'sm', variant: props.primaryFirst === false ? 'default' : 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
+                        : h('button', { type: 'button', className: 'tp-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
                       card.extraAction
-                        ? h('button', { type: 'button', className: 'tp-qs-aux-link', disabled: card.extraAction.disabled, onClick: () => run(card.extraAction!.onClick) }, card.extraAction.label)
+                        ? h('button', { type: 'button', className: 'tp-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
                         : null,
                     ),
                   ),
