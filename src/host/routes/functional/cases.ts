@@ -1,6 +1,9 @@
 /** Host 功能测试路由：测试用例管理、评审流转与脚本关联。 */
 
 import {
+  sharedStepCreate,
+  sharedStepPatch,
+  type SharedStep,
   testCaseCreate,
   testCasePatch,
   testCaseRestore,
@@ -86,6 +89,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
       ...(input.data.testData !== undefined ? { testData: input.data.testData } : {}),
       ...(input.data.tags !== undefined ? { tags: input.data.tags } : {}),
       steps: input.data.steps ?? [],
+      ...(input.data.sharedStepIds !== undefined ? { sharedStepIds: input.data.sharedStepIds } : {}),
       ...(input.data.structuredSteps !== undefined
         ? { structuredSteps: input.data.structuredSteps }
         : input.data.steps?.length
@@ -439,6 +443,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
           kind: data.kind ?? 'manual',
           priority: data.priority ?? 'P2',
           steps: data.steps ?? [],
+          ...(data.sharedStepIds ? { sharedStepIds: data.sharedStepIds } : {}),
           status: 'draft',
           review: 'pending',
           createdAt: at,
@@ -447,6 +452,87 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
         }
       },
     })
+  }
+
+  /* ---------------- 功能用例级共享步骤库（#445） ---------------- */
+  const SHARED_STEPS_KEY = 'functional.shared_steps'
+  const readSharedSteps = async (): Promise<SharedStep[]> => {
+    const row = (await rc.tableOf<{ key: string; value?: unknown }>('settings').get(SHARED_STEPS_KEY)) ?? null
+    const list = (row?.value as { items?: unknown } | undefined)?.items
+    return Array.isArray(list) ? (list as SharedStep[]) : []
+  }
+  const writeSharedSteps = async (items: SharedStep[]): Promise<void> => {
+    await rc.tableOf<{ key: string; value: unknown }>('settings').put(SHARED_STEPS_KEY, {
+      key: SHARED_STEPS_KEY,
+      value: { items, updatedAt: nowIso() },
+    })
+  }
+
+  if (method === 'GET' && path === '/tp/api/shared-steps') {
+    const items = await readSharedSteps()
+    send(res, 200, { ok: true, items })
+    return true
+  }
+
+  if (method === 'POST' && path === '/tp/api/shared-steps') {
+    const parsed = sharedStepCreate.safeParse(await readJson(req))
+    if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues))
+    const items = await readSharedSteps()
+    const maxNum = items.reduce((m, s) => Math.max(m, Number(s.id.replace(/^SSTEP-/, '')) || 0), 0)
+    const id = `SSTEP-${String(maxNum + 1).padStart(3, '0')}`
+    const at = nowIso()
+    const created: SharedStep = {
+      id,
+      name: parsed.data.name,
+      description: parsed.data.description ?? '',
+      steps: parsed.data.steps,
+      createdAt: at,
+      updatedAt: at,
+    }
+    await writeSharedSteps([created, ...items])
+    await rc.services.writeAudit('shared_step.create', id, created.name)
+    send(res, 201, { ok: true, item: created })
+    return true
+  }
+
+  {
+    const ssMatch = /^\/tp\/api\/shared-steps\/([^/]+)$/.exec(path)
+    if (ssMatch) {
+      const id = decodeURIComponent(ssMatch[1])
+      const items = await readSharedSteps()
+      const idx = items.findIndex((s) => s.id === id)
+      if (idx < 0) throw new HttpError(404, `共享步骤不存在：${id}`)
+      if (method === 'PATCH') {
+        const parsed = sharedStepPatch.safeParse(await readJson(req))
+        if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues))
+        const updated: SharedStep = {
+          ...items[idx],
+          ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+          ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
+          ...(parsed.data.steps !== undefined ? { steps: parsed.data.steps } : {}),
+          updatedAt: nowIso(),
+        }
+        const next = [...items]
+        next[idx] = updated
+        await writeSharedSteps(next)
+        await rc.services.writeAudit('shared_step.update', id, updated.name)
+        send(res, 200, { ok: true, item: updated })
+        return true
+      }
+      if (method === 'DELETE') {
+        const allCases = await collect(cases)
+        const refs = allCases.filter((c) => Array.isArray(c.sharedStepIds) && c.sharedStepIds.includes(id))
+        if (refs.length > 0) {
+          const preview = refs.slice(0, 3).map((c) => c.id).join('、')
+          throw new HttpError(409, `共享步骤 ${id} 仍被 ${refs.length} 条用例引用（${preview}${refs.length > 3 ? ' 等' : ''}），请先解除引用后再删除`)
+        }
+        const next = items.filter((s) => s.id !== id)
+        await writeSharedSteps(next)
+        await rc.services.writeAudit('shared_step.delete', id, items[idx].name)
+        send(res, 200, { ok: true, id })
+        return true
+      }
+    }
   }
 
   return false

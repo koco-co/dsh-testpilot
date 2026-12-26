@@ -1712,6 +1712,14 @@ assert(
   '#444 web cases page should include controlled exploration UI',
 )
 
+// #445：功能用例共享步骤库抽屉与接口路径
+assert(
+  clientBundleText.includes('/tp/api/shared-steps') &&
+    clientBundleText.includes('共享步骤库') &&
+    clientBundleText.includes('功能用例共享步骤库'),
+  '#445 functional cases page should include shared steps library UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

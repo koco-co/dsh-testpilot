@@ -111,6 +111,8 @@ export const projectSchema = z.object({
 export const docSchema = z.object({
   id: z.string().regex(/^DOC-\d{3,}$/),
   projectId: z.string(),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -151,6 +153,8 @@ export const testPointSchema = z.object({
   docId: z.string().nullable(),
   /** 关联功能模块（v1.8 覆盖率口径用）。 */
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -187,6 +191,8 @@ export const testCaseSchema = z.object({
   caseSpecVersion: z.number().int().nonnegative().default(0),
   /** 生成用例时团队规范实际覆盖的字段键（CASE_SPEC_FIELD_KEYS 子集）；空数组表示未应用团队规范或全部回退内置规范（v1.19 #112）。 */
   caseSpecCoveredFields: z.array(z.enum(CASE_SPEC_FIELD_KEYS)).max(CASE_SPEC_FIELD_KEYS.length).default([]),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -244,6 +250,8 @@ export const businessRuleSchema = z.object({
   id: z.string().regex(/^BR-\d{3,}$/),
   projectId: z.string(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -638,6 +646,8 @@ export const defectSchema = z.object({
   id: z.string().regex(/^BUG-\d{3,}$/),
   projectId: z.string(),
   runId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -1190,6 +1200,7 @@ export const testCaseCreate = z.object({
   testData: z.string().max(4000).optional(),
   tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100).optional(),
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
   testPointId: z.string().nullable().optional(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
@@ -1604,6 +1615,7 @@ export const testCasePatch = z.object({
   testData: z.string().max(4000).optional(),
   tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100).optional(),
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
   status: CASE_STATUS.optional(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
@@ -2002,6 +2014,8 @@ export const clarificationSchema = z.object({
   id: z.string().regex(/^CLAR-\d{3,}$/),
   projectId: z.string(),
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable(),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -2032,6 +2046,8 @@ export const clarificationSchema = z.object({
 
 export const clarificationCreate = z.object({
   moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
+  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
   webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
@@ -2455,6 +2471,28 @@ export const batchRunSchema = z.object({
   finishedAt: z.string().nullable().default(null),
 })
 export type BatchRun = z.infer<typeof batchRunSchema>
+
+export const sharedStepSchema = z.object({
+  id: z.string().regex(/^SSTEP-\d{3,}$/),
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).default(''),
+  steps: z.array(z.string().min(1).max(500)).min(1).max(50),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type SharedStep = z.infer<typeof sharedStepSchema>
+
+export const sharedStepCreate = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(500).optional(),
+  steps: z.array(z.string().trim().min(1).max(500)).min(1).max(50),
+})
+
+export const sharedStepPatch = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(500).optional(),
+  steps: z.array(z.string().trim().min(1).max(500)).min(1).max(50).optional(),
+})
 
 export const ID_WIDTH = 3
 

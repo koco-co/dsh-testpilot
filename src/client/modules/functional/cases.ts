@@ -151,6 +151,61 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
     const [batchDocId, setBatchDocId] = useState('')
     const [batchExcluded, setBatchExcluded] = useState<Record<string, boolean>>({})
     const [batchDrawerOpen, setBatchDrawerOpen] = useState(false)
+    const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false)
+    const sharedStepsQuery = useLoad<{ items: Array<{ id: string; name: string; description: string; steps: string[]; updatedAt: string }> }>(
+      () => call('/tp/api/shared-steps').catch(() => ({ items: [] })),
+      [],
+    )
+    const sharedStepsList = sharedStepsQuery.data?.items ?? []
+    const [sharedName, setSharedName] = useState('')
+    const [sharedDesc, setSharedDesc] = useState('')
+    const [sharedLines, setSharedLines] = useState('')
+    const [sharedEditingId, setSharedEditingId] = useState<string | null>(null)
+    const [sharedBusy, setSharedBusy] = useState(false)
+    const [sharedError, setSharedError] = useState<string | null>(null)
+    const saveSharedStep = async (): Promise<void> => {
+      const stepsArr = sharedLines.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+      if (!sharedName.trim() || stepsArr.length === 0) {
+        setSharedError('请填写共享步骤名称并至少输入一条步骤')
+        return
+      }
+      setSharedBusy(true)
+      setSharedError(null)
+      try {
+        if (sharedEditingId) {
+          await call(`/tp/api/shared-steps/${encodeURIComponent(sharedEditingId)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name: sharedName.trim(), description: sharedDesc.trim(), steps: stepsArr }),
+          })
+        } else {
+          await call('/tp/api/shared-steps', {
+            method: 'POST',
+            body: JSON.stringify({ name: sharedName.trim(), description: sharedDesc.trim(), steps: stepsArr }),
+          })
+        }
+        setSharedName('')
+        setSharedDesc('')
+        setSharedLines('')
+        setSharedEditingId(null)
+        sharedStepsQuery.reload()
+      } catch (err) {
+        setSharedError(toErrorMessage(err))
+      } finally {
+        setSharedBusy(false)
+      }
+    }
+    const deleteSharedStep = async (id: string): Promise<void> => {
+      setSharedBusy(true)
+      setSharedError(null)
+      try {
+        await call(`/tp/api/shared-steps/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        sharedStepsQuery.reload()
+      } catch (err) {
+        setSharedError(toErrorMessage(err))
+      } finally {
+        setSharedBusy(false)
+      }
+    }
     const [batchRetryPicked, setBatchRetryPicked] = useState<Record<string, boolean>>({})
     const [batchBusy, setBatchBusy] = useState(false)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
@@ -826,6 +881,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
           h(
             'div',
             { className: 'tp-toolbar' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => setSharedDrawerOpen(true) }, sharedStepsList.length > 0 ? `共享步骤库（${sharedStepsList.length}）` : '共享步骤库'),
             h('button', { type: 'button', className: 'tp-btn', onClick: () => { void openAiGenerateCases() } }, 'AI 生成用例'),
             h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成 Web 自动化批次（${activeBatchCount}）` : '生成 Web 自动化批次'),
             h(
@@ -1589,6 +1645,83 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                     : null,
                 )
               : h('div', { className: 'tp-hint', style: { marginTop: 10 } }, batchTargetCases.length > 0 ? `已选 ${batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
+          )
+        : null,
+      sharedDrawerOpen
+        ? h(
+            Drawer,
+            {
+              title: '功能用例共享步骤库',
+              subtitle: '沉淀登录、造数等高频前置步骤，更新一处即可在所有引用用例中同步生效。',
+              wide: true,
+              onClose: () => { setSharedDrawerOpen(false); setSharedError(null) },
+            },
+            h(ErrorBanner, { error: sharedError }),
+            h(
+              DrawerSection,
+              { title: sharedEditingId ? `编辑共享步骤 ${sharedEditingId}` : '新建共享步骤' },
+              h(
+                'div',
+                { className: 'tp-stack', style: { gap: 8 } },
+                h('input', {
+                  className: 'tp-input',
+                  value: sharedName,
+                  placeholder: '名称（例如：管理员登录前置）',
+                  'aria-label': '共享步骤名称',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSharedName(event.target.value),
+                }),
+                h('input', {
+                  className: 'tp-input',
+                  value: sharedDesc,
+                  placeholder: '可选说明',
+                  'aria-label': '共享步骤说明',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSharedDesc(event.target.value),
+                }),
+                h('textarea', {
+                  className: 'tp-textarea',
+                  rows: 4,
+                  value: sharedLines,
+                  placeholder: '每行一条步骤，例如：\n1. 打开登录页\n2. 输入管理员账号密码并提交',
+                  'aria-label': '共享步骤内容',
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSharedLines(event.target.value),
+                }),
+                h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 8 } },
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', disabled: sharedBusy, onClick: () => { void saveSharedStep() } }, sharedBusy ? '保存中…' : sharedEditingId ? '保存修改' : '新增共享步骤'),
+                  sharedEditingId ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setSharedEditingId(null); setSharedName(''); setSharedDesc(''); setSharedLines('') } }, '取消编辑') : null,
+                ),
+              ),
+            ),
+            h(
+              DrawerSection,
+              { title: `已有共享步骤（${sharedStepsList.length}）` },
+              sharedStepsList.length === 0
+                ? h(Empty, { text: '暂无共享步骤', hint: '在上方新建后，可在用例中通过 sharedStepIds 引用。' })
+                : h(
+                    'div',
+                    { className: 'tp-stack', style: { gap: 8 } },
+                    sharedStepsList.map((ss) =>
+                      h(
+                        'div',
+                        { key: ss.id, className: 'tp-surface-box' },
+                        h(
+                          'div',
+                          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8 } },
+                          h('div', null, h('strong', null, ss.name), h('span', { className: 'tp-mono tp-hint', style: { marginLeft: 8 } }, ss.id)),
+                          h(
+                            'div',
+                            { className: 'tp-row', style: { gap: 6 } },
+                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setSharedEditingId(ss.id); setSharedName(ss.name); setSharedDesc(ss.description); setSharedLines(ss.steps.join('\n')) } }, '编辑'),
+                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: sharedBusy, onClick: () => { void deleteSharedStep(ss.id) } }, '删除'),
+                          ),
+                        ),
+                        ss.description ? h('div', { className: 'tp-hint', style: { marginTop: 4 } }, ss.description) : null,
+                        h('ol', { style: { margin: '6px 0 0 18px', fontSize: 13 } }, ss.steps.map((line, i) => h('li', { key: i }, line))),
+                      ),
+                    ),
+                  ),
+            ),
           )
         : null,
       batchDrawerOpen

@@ -8065,6 +8065,38 @@ expect(
   `#444 受控巡检执行失败：${JSON.stringify(exploreOk.body)}`,
 )
 
+// #445：功能用例级共享步骤库 CRUD、用例引用与被引用删除 409 防护
+const ssCreated = await api('/tp/api/shared-steps', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '管理员登录前置',
+    description: '复用后台登录步骤',
+    steps: ['打开登录页', '输入管理员凭据并提交'],
+  }),
+})
+expect(ssCreated.status === 201 && ssCreated.body.item?.id === 'SSTEP-001', `#445 创建共享步骤失败：${JSON.stringify(ssCreated.body)}`)
+const ssCase = await api('/tp/api/cases', {
+  method: 'POST',
+  body: JSON.stringify({
+    title: '引用共享步骤的订单查询用例',
+    sharedStepIds: ['SSTEP-001'],
+    steps: ['进入订单列表校验数据'],
+  }),
+})
+expect(
+  (ssCase.status === 200 || ssCase.status === 201) &&
+    Array.isArray(ssCase.body.item?.sharedStepIds) &&
+    ssCase.body.item.sharedStepIds.includes('SSTEP-001'),
+  `#445 创建引用共享步骤用例失败：${JSON.stringify(ssCase.body)}`,
+)
+const ssDelBlocked = await api('/tp/api/shared-steps/SSTEP-001', { method: 'DELETE' })
+expect(ssDelBlocked.status === 409, `#445 被引用共享步骤删除应返回 409，实际 ${ssDelBlocked.status}`)
+const ssUpdated = await api('/tp/api/shared-steps/SSTEP-001', {
+  method: 'PATCH',
+  body: JSON.stringify({ steps: ['打开登录页', '输入管理员凭据并提交', '验证进入控制台'] }),
+})
+expect(ssUpdated.status === 200 && ssUpdated.body.item?.steps?.length === 3, '#445 更新共享步骤失败')
+
 server.close()
 if (ownedTargetProc) {
   try {
