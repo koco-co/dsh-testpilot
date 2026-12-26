@@ -168,13 +168,12 @@ const settingsSections = byName('settings.section')
 const settingsIcons = byName('settings.section.icon')
 
 assert(
-  registeredSlots.length === 4,
-  `expected 4 slot registrations, got ${registeredSlots.length}: ${JSON.stringify(registeredSlots.map((slot) => slot.meta))}`,
+  registeredSlots.length === 2,
+  `expected 2 slot registrations, got ${registeredSlots.length}: ${JSON.stringify(registeredSlots.map((slot) => slot.meta))}`,
 )
 assert(mains.length === 1, `expected 1 main registration, got ${mains.length}`)
 assert(sidebars.length === 1, `expected 1 sidebar registration, got ${sidebars.length}`)
-assert(settingsSections.length === 1 && settingsSections[0].meta.id === 'tp-workbench-settings', 'expected settings.section registration')
-assert(settingsIcons.length === 1 && settingsIcons[0].meta.id === 'tp-workbench-settings', 'expected settings.section.icon registration')
+assert(settingsSections.length === 0 && settingsIcons.length === 0, 'settings must no longer register into DSH settings.section slots')
 assert(mains[0].meta.key === 'tp-workbench', `main key mismatch: ${mains[0].meta.key}`)
 assert(typeof mains[0].component === 'function', 'main:tp-workbench must have a component')
 
@@ -284,7 +283,7 @@ for (const expected of [
   '标记为迭代需求',
   '迭代需求梳理',
   'create_clarifications',
-  'tp-workbench-settings',
+  'tp-settings-trigger',
   '/tp/api/settings',
   '/tp/api/function-modules',
   '/tp/api/business-rules',

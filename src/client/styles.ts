@@ -585,8 +585,9 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-help-link { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--tp-radius-md); color: var(--tp-text-secondary); text-decoration: none; flex: none; transition: background .12s ease, color .12s ease; }
 .tp-copy-link { appearance: none; border: 0; background: transparent; padding: 0; cursor: pointer; }
 .tp-help-link:hover { background: var(--tp-fill-hover); color: var(--tp-text-primary); }
+.tp-help-link-active { background: color-mix(in srgb, var(--tp-fill-primary) 12%, transparent); color: var(--tp-link); }
 .tp-help-link:focus-visible { outline: none; box-shadow: var(--tp-focus-ring); }
-.tp-workbench-top-compact .tp-help-link { width: 44px; height: 44px; border-radius: var(--tp-radius-lg); }
+.tp-workbench-top-compact .tp-help-link { width: 32px; height: 36px; border-radius: var(--tp-radius-md); }
 .tp-workspace-select .tp-select-menu { right: 0; left: auto; max-width: 280px; }
 .tp-ws-row { position: relative; display: flex; align-items: center; }
 .tp-ws-row .tp-select-option { flex: 1; min-width: 0; }
@@ -1513,7 +1514,7 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-cmd-trigger:hover { border-color: var(--tp-border-3); background: var(--tp-fill-hover); color: var(--tp-text-primary); }
 .tp-cmd-trigger:focus-visible { outline: none; box-shadow: var(--tp-focus-ring); }
 .tp-cmd-trigger-icon { width: 32px; padding: 0; justify-content: center; }
-.tp-workbench-top-compact .tp-cmd-trigger-icon { width: 38px; height: 40px; border-radius: var(--tp-radius-lg); }
+.tp-workbench-top-compact .tp-cmd-trigger-icon { width: 34px; height: 36px; border-radius: var(--tp-radius-md); }
 .tp-cmd-trigger-label { color: var(--tp-text-tertiary); }
 .tp-cmd-kbd { display: inline-flex; align-items: center; justify-content: center; height: 18px; padding: 0 5px; border-radius: var(--tp-radius-sm); border: .5px solid var(--tp-border-2); background: var(--tp-bg-base); color: var(--tp-text-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--tp-fs-sm); line-height: 1; }
 .tp-cmd-mask { align-items: flex-start; padding-top: min(11vh, 96px); }

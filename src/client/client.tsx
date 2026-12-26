@@ -277,7 +277,7 @@ window.__ModuleLoader__.load({
         },
       }
     }
-    /** 跨面板共享的平台菜单开关状态：DSH 系统设置「TestPilot」与主面板实时同步。 */
+    /** 跨面板共享的平台菜单开关状态：TestPilot 右上角全页设置与主面板实时同步。 */
     let sharedSettingsSnap: { data: WorkspaceSettingsData | null; flash: string | null; error: string | null } = {
       data: null,
       flash: null,
@@ -1390,7 +1390,7 @@ window.__ModuleLoader__.load({
       'perf:plans': PerfPlansPage,
     }
 
-    const { WorkbenchSettingsPage, SystemSettingsSection } = createSettingsSection(fullKit)
+    const { WorkbenchSettingsPage } = createSettingsSection(fullKit)
 
     function CrashProbe(props: { crashKey: string; cleared: boolean; moduleId: string; pageId?: string }): null {
       if (typeof window !== 'undefined' && !props.cleared) {
@@ -1417,6 +1417,7 @@ window.__ModuleLoader__.load({
       const [settings, setSettings] = useState<WorkspaceSettingsData>(() => normalizeSettings(props.initialView?.settings))
       const [settingsFlash, setSettingsFlash] = useState<string | null>(null)
       const [settingsError, setSettingsError] = useState<string | null>(null)
+      const lastModuleBeforeSettingsRef = React.useRef<string>('testsuite')
       const settingsQuery = useLoad<{ settings: WorkspaceSettingsData }>(() => call('/tp/api/settings'), [])
       const [activeModuleId, setActiveModuleId] = useState<string>(() => props.initialView?.moduleId ?? 'testsuite')
       const [activePageByModule, setActivePageByModule] = useState<Record<string, string>>(() => {
@@ -2114,6 +2115,38 @@ window.__ModuleLoader__.load({
                     h('path', { d: 'M10 5.1v11.1', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
                   ),
                 ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: `tp-help-link tp-copy-link tp-settings-trigger${module.settings ? ' tp-help-link-active' : ''}`,
+                'data-testid': 'tp-settings-trigger',
+                title: module.settings ? '返回上一页面' : 'TestPilot 设置',
+                'aria-label': module.settings ? '返回上一页面' : 'TestPilot 设置',
+                'aria-pressed': module.settings,
+                onClick: () => {
+                  if (module.settings) {
+                    const target = lastModuleBeforeSettingsRef.current || 'testsuite'
+                    setActiveModuleId(target === 'settings' ? 'testsuite' : target)
+                  } else {
+                    lastModuleBeforeSettingsRef.current = module.id
+                    setActiveModuleId('settings')
+                  }
+                },
+              },
+              h(
+                'svg',
+                { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+                h('path', {
+                  d: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.75,
+                  strokeLinecap: 'round',
+                  strokeLinejoin: 'round',
+                }),
+                h('circle', { cx: 12, cy: 12, r: 3, stroke: 'currentColor', strokeWidth: 1.75 }),
+              ),
+            ),
             h(WorkspaceSwitcher, { workspaces: hostWorkspaces, compact: compactNav || tightTop }),
           ),
         ),
@@ -2309,8 +2342,21 @@ window.__ModuleLoader__.load({
                           'h1',
                           { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                           t('navSettings'),
+                          h('span', { className: 'tp-exp-badge' }, '实验性'),
                           h(InfoTip, { text: '管理顶部模块与左侧子菜单显示；修改立即保存，关闭的菜单不会出现在主面板。' }),
                         ),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm',
+                          onClick: () => {
+                            const target = lastModuleBeforeSettingsRef.current || 'testsuite'
+                            setActiveModuleId(target === 'settings' ? 'testsuite' : target)
+                          },
+                        },
+                        '返回',
                       ),
                     ),
                     h(WorkbenchSettingsPage, {
@@ -2380,7 +2426,7 @@ window.__ModuleLoader__.load({
                             ),
                         h(PageComponent, { key: workspacePageKey }),
                       )
-                    : h(Empty, { text: '该模块下没有可见的子菜单，请在系统设置「TestPilot」中开启。' }),
+                    : h(Empty, { text: '该模块下没有可见的子菜单，请在右上角「TestPilot 设置」中开启。' }),
             ),
           ),
           compactNav && mobileNavOpen === 'module'
@@ -2662,19 +2708,6 @@ window.__ModuleLoader__.load({
             track(ctx.slots.inject('sidebar.panellist', () =>
               ctx.slots.register(
                 { name: 'sidebar.panellist', id: 'tp-workbench', order: -70, locale: 'testpilot', label: () => t('navWorkbench') },
-                WorkbenchIcon,
-              ),
-            ))
-            const SettingsPanel = (): JSX.Element => h(SystemSettingsSection, { t })
-            track(ctx.slots.inject('settings.section', () =>
-              ctx.slots.register(
-                { name: 'settings.section', id: 'tp-workbench-settings', order: 60, locale: 'testpilot', label: () => t('navWorkbench') },
-                SettingsPanel,
-              ),
-            ))
-            track(ctx.slots.inject('settings.section.icon', () =>
-              ctx.slots.register(
-                { name: 'settings.section.icon', id: 'tp-workbench-settings', order: 60, locale: 'testpilot' },
                 WorkbenchIcon,
               ),
             ))

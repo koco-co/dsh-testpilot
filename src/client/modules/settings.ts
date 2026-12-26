@@ -7,8 +7,6 @@ import { resetColumnPrefs } from '../table.js'
 import {
   MODULES,
   moduleHostKey,
-  normalizeSettings,
-  submenuKey,
   submenuVisible,
   type WorkbenchPageDef,
   type WorkspaceSettingsData,
@@ -71,9 +69,6 @@ export function createSettingsSection(kit: ClientKit) {
     Modal,
     WorkspaceRegistrySection,
     useActiveWorkspaceId,
-    getSharedSettingsSnap,
-    publishSharedSettings,
-    settingsListeners,
   } = kit
 
   /** 运行产物根目录设置卡片：默认跟随当前工作区的 artifacts/，仅允许工作区内路径。 */
@@ -338,7 +333,6 @@ export function createSettingsSection(kit: ClientKit) {
           { style: { display: 'flex', alignItems: 'center', gap: 8 } },
           h('span', { className: 'tp-settings-brand' }, 'TestPilot'),
           versionText ? h('span', { className: 'tp-badge tp-badge-deprecated' }, versionText) : null,
-          h('span', { className: 'tp-exp-badge' }, '实验性'),
         ),
         props.flash ? h('span', { className: 'tp-success', style: { padding: '2px 8px', fontSize: 'var(--tp-fs-sm)' } }, props.flash) : null,
       ),
@@ -909,75 +903,5 @@ export function createSettingsSection(kit: ClientKit) {
     )
   }
 
-  /** DSH 系统设置「TestPilot」挂载入口：独立加载并实时与主面板同步。 */
-  function SystemSettingsSection(props: { t: (key: string) => string }): JSX.Element {
-    const [snap, setSnap] = useState(() => getSharedSettingsSnap())
-    const query = useLoad<{ settings: WorkspaceSettingsData }>(() => call('/tp/api/settings'), [])
-    useEffect(() => {
-      if (query.data?.settings) {
-        publishSharedSettings({ data: normalizeSettings(query.data.settings), error: null })
-      }
-    }, [query.data])
-    useEffect(() => {
-      if (query.error) publishSharedSettings({ error: query.error })
-    }, [query.error])
-    useEffect(() => {
-      setSnap(getSharedSettingsSnap())
-      const onUpdate = (): void => setSnap(getSharedSettingsSnap())
-      settingsListeners.add(onUpdate)
-      return () => {
-        settingsListeners.delete(onUpdate)
-      }
-    }, [])
-
-    const currentSettings = snap.data ?? normalizeSettings(undefined)
-
-    const savePatch = async (patch: { modules?: Record<string, boolean>; submenus?: Record<string, boolean> }): Promise<void> => {
-      const previous = currentSettings
-      const optimistic: WorkspaceSettingsData = {
-        modules: { ...previous.modules, ...(patch.modules ?? {}) },
-        submenus: { ...previous.submenus, ...(patch.submenus ?? {}) },
-      }
-      publishSharedSettings({ data: optimistic, error: null })
-      try {
-        const data = await call('/tp/api/settings', { method: 'PATCH', body: JSON.stringify(patch) })
-        publishSharedSettings({ data: data?.settings ? normalizeSettings(data.settings) : optimistic, flash: '已保存', error: null })
-        window.setTimeout(() => publishSharedSettings({ flash: null }), 1600)
-      } catch (err) {
-        publishSharedSettings({ data: previous, error: toErrorMessage(err) })
-      }
-    }
-
-    const toggleModule = (moduleId: string): void => {
-      const mod = MODULES.find((m) => m.id === moduleId)
-      if (!mod || moduleId === 'testsuite') return
-      const allPages = mod.groups.reduce<WorkbenchPageDef[]>((all, group) => all.concat(group.items), [])
-      const hostKey = moduleHostKey(moduleId)
-      const nextOn = currentSettings.modules[hostKey] !== true
-      const submenusPatch: Record<string, boolean> = {}
-      for (const page of allPages) {
-        submenusPatch[submenuKey(moduleId, page.id)] = nextOn
-      }
-      void savePatch({
-        modules: { [hostKey]: nextOn },
-        submenus: submenusPatch,
-      })
-    }
-
-    const toggleSubmenu = (moduleId: string, pageId: string): void => {
-      const key = submenuKey(moduleId, pageId)
-      void savePatch({ submenus: { [key]: currentSettings.submenus[key] === false } })
-    }
-
-    return h(WorkbenchSettingsPage, {
-      t: props.t,
-      settings: currentSettings,
-      flash: snap.flash,
-      error: snap.error,
-      onToggleModule: toggleModule,
-      onToggleSubmenu: toggleSubmenu,
-    })
-  }
-
-  return { RunsArtifactsCard, WorkbenchSettingsPage, SystemSettingsSection }
+  return { RunsArtifactsCard, WorkbenchSettingsPage }
 }
