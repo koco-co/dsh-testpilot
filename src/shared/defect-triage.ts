@@ -182,6 +182,8 @@ const normalizeDefectTitle = (raw: string | undefined | null): string =>
     .toLowerCase()
     .replace(/\[(?:bug|case|run|web|app|api|scn)[-_]?\d+\]/gi, '')
     .replace(/\b(?:run|case|bug|req)[-_#]?\d+\b/gi, '')
+    // 轻量通用技术近义词归一化（仅消除「本机/本地」等同义表达差异）
+    .replace(/本机/g, '本地')
     .replace(/[^\p{L}\p{N}]+/gu, '')
     .trim()
 
