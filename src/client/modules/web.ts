@@ -99,12 +99,49 @@ export function createWebModule(kit: ClientKit) {
     return name
   }
 
-  /** 证据区：截图内联 <img>、trace.zip 等文件给下载链接；token 放 query。 */
-  function WebEvidence(props: { runId: string; artifacts: string[]; token: string }): JSX.Element {
+  /** 证据区：截图内联 <img>、trace.zip 等文件给下载链接；支持视觉基线设置与像素级 Diff 对比。 */
+  function WebEvidence(props: { runId: string; artifacts: string[]; token: string; scriptId?: string }): JSX.Element {
+    const [visualBusy, setVisualBusy] = useState<string | null>(null)
+    const [visualMsg, setVisualMsg] = useState<Record<string, string>>({})
+    const [diffResults, setDiffResults] = useState<
+      Record<string, { matched: boolean; diffPercent: number; diffPixels: number; totalPixels: number; diffArtifactPath: string; sizeMismatch?: boolean }>
+    >({})
     const artifacts = props.artifacts ?? []
     if (artifacts.length === 0) return h(Empty, { text: '本次运行没有生成截图或 trace 证据。' })
     const images = artifacts.filter(isImageArtifact)
     const files = artifacts.filter((path) => !isImageArtifact(path))
+    const setBaseline = async (path: string): Promise<void> => {
+      if (!props.scriptId) return
+      setVisualBusy(`base:${path}`)
+      try {
+        await call(`/tp/api/webscripts/${encodeURIComponent(props.scriptId)}/baseline`, {
+          method: 'POST',
+          body: JSON.stringify({ runId: props.runId, artifactPath: path }),
+        })
+        setVisualMsg((prev) => ({ ...prev, [path]: '已设为视觉基线' }))
+        showToast.success('已将该截图设为视觉基线')
+      } catch (err) {
+        setVisualMsg((prev) => ({ ...prev, [path]: toErrorMessage(err) }))
+      } finally {
+        setVisualBusy(null)
+      }
+    }
+    const compareBaseline = async (path: string): Promise<void> => {
+      if (!props.scriptId) return
+      setVisualBusy(`diff:${path}`)
+      try {
+        const res = (await call(`/tp/api/webscripts/${encodeURIComponent(props.scriptId)}/visual-diff`, {
+          method: 'POST',
+          body: JSON.stringify({ runId: props.runId, artifactPath: path }),
+        })) as { matched: boolean; diffPercent: number; diffPixels: number; totalPixels: number; diffArtifactPath: string; sizeMismatch?: boolean }
+        setDiffResults((prev) => ({ ...prev, [path]: res }))
+        setVisualMsg((prev) => ({ ...prev, [path]: '' }))
+      } catch (err) {
+        setVisualMsg((prev) => ({ ...prev, [path]: toErrorMessage(err) }))
+      } finally {
+        setVisualBusy(null)
+      }
+    }
     return h(
       'div',
       { className: 'tp-stack' },
@@ -112,8 +149,10 @@ export function createWebModule(kit: ClientKit) {
         ? h(
             'div',
             { className: 'tp-evidence-grid' },
-            images.map((path) =>
-              h(
+            images.map((path) => {
+              const diff = diffResults[path]
+              const isPng = path.toLowerCase().endsWith('.png')
+              return h(
                 'div',
                 { key: path, className: 'tp-evidence-item' },
                 h('img', {
@@ -123,21 +162,68 @@ export function createWebModule(kit: ClientKit) {
                 }),
                 h(
                   'div',
-                  { className: 'tp-evidence-caption' },
+                  { className: 'tp-evidence-caption', style: { flexWrap: 'wrap', gap: 6 } },
                   h('span', null, artifactCaption(path)),
                   h(
-                    'a',
-                    {
-                      className: 'tp-link',
-                      href: webArtifactUrl(props.runId, path, props.token),
-                      target: '_blank',
-                      rel: 'noreferrer',
-                    },
-                    '打开原图',
+                    'div',
+                    { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+                    props.scriptId && isPng
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            disabled: visualBusy !== null,
+                            onClick: () => { void setBaseline(path) },
+                          },
+                          visualBusy === `base:${path}` ? '保存中…' : '设为视觉基线',
+                        )
+                      : null,
+                    props.scriptId && isPng
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            disabled: visualBusy !== null,
+                            onClick: () => { void compareBaseline(path) },
+                          },
+                          visualBusy === `diff:${path}` ? '比对中…' : '与基线对比',
+                        )
+                      : null,
+                    h(
+                      'a',
+                      {
+                        className: 'tp-link',
+                        href: webArtifactUrl(props.runId, path, props.token),
+                        target: '_blank',
+                        rel: 'noreferrer',
+                      },
+                      '打开原图',
+                    ),
                   ),
                 ),
-              ),
-            ),
+                visualMsg[path] ? h('div', { className: 'tp-hint', style: { padding: '0 8px 6px' } }, visualMsg[path]) : null,
+                diff
+                  ? h(
+                      'div',
+                      { className: 'tp-surface-box', style: { margin: '4px 8px 8px' } },
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' } },
+                        h('span', { className: `tp-pill ${diff.matched ? 'tp-pill-green' : 'tp-pill-red'}` }, diff.matched ? '视觉匹配' : '存在视觉差异'),
+                        h('span', { className: 'tp-mono', style: { fontSize: 12 } }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
+                        diff.sizeMismatch ? h('span', { className: 'tp-pill tp-pill-amber' }, '尺寸不一致') : null,
+                      ),
+                      h('img', {
+                        className: 'tp-evidence-img',
+                        src: webArtifactUrl(props.runId, diff.diffArtifactPath, props.token),
+                        alt: `视觉 Diff：${artifactCaption(path)}`,
+                      }),
+                    )
+                  : null,
+              )
+            }),
           )
         : null,
       files.length > 0

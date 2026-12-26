@@ -1,5 +1,9 @@
 /** Host 路由模块：web */
 
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { basename, join, resolve as resolvePath, sep } from 'node:path'
+import { diffPngBuffers } from '../visual-diff.js'
 import {
   webFlowCreate,
   webFlowPatch,
@@ -623,6 +627,95 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       empty: outcome.empty,
     })
     return true
+  }
+
+  const resolveRunScreenshotFile = async (runId: string, artifactPath: string): Promise<{ artRoot: string; file: string }> => {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(runId)) throw new HttpError(422, 'runId 格式不合法')
+    const { root: artRoot } = await resolveArtifactPaths(activeProjectId)
+    const runDir = resolvePath(artRoot, 'runs', runId)
+    const file = resolvePath(runDir, artifactPath)
+    if (!file.startsWith(runDir + sep) || !existsSync(file)) {
+      throw new HttpError(404, `运行截图产物不存在：${runId}/${artifactPath}`)
+    }
+    return { artRoot, file }
+  }
+
+  {
+    const baselineMatch = /^\/tp\/api\/webscripts\/([^/]+)\/baseline$/.exec(path)
+    if (baselineMatch) {
+      const scriptId = decodeURIComponent(baselineMatch[1])
+      const script = await webscripts.get(scriptId)
+      if (!script) throw new HttpError(404, `Web 脚本不存在：${scriptId}`)
+      const { root: artRoot } = await resolveArtifactPaths(activeProjectId)
+      const baseDir = join(artRoot, 'baselines', scriptId)
+      if (method === 'GET') {
+        const items = existsSync(baseDir)
+          ? (await readdir(baseDir)).filter((f) => f.endsWith('.png')).sort()
+          : []
+        send(res, 200, { ok: true, scriptId, items })
+        return true
+      }
+      if (method === 'POST') {
+        const raw = (await readJson(req)) as { runId?: unknown; artifactPath?: unknown }
+        const runId = typeof raw.runId === 'string' ? raw.runId.trim() : ''
+        const artifactPath = typeof raw.artifactPath === 'string' ? raw.artifactPath.trim() : ''
+        if (!runId || !artifactPath) throw new HttpError(422, '需要提供 runId 与 artifactPath')
+        const { file } = await resolveRunScreenshotFile(runId, artifactPath)
+        const name = basename(artifactPath)
+        if (!name.toLowerCase().endsWith('.png')) throw new HttpError(422, '仅支持 PNG 截图作为视觉基线')
+        await mkdir(baseDir, { recursive: true })
+        await copyFile(file, join(baseDir, name))
+        await writeAudit('web.baseline.set', scriptId, `runId=${runId} file=${name}`)
+        send(res, 200, { ok: true, scriptId, name })
+        return true
+      }
+    }
+  }
+
+  {
+    const diffMatch = /^\/tp\/api\/webscripts\/([^/]+)\/visual-diff$/.exec(path)
+    if (diffMatch && method === 'POST') {
+      const scriptId = decodeURIComponent(diffMatch[1])
+      const script = await webscripts.get(scriptId)
+      if (!script) throw new HttpError(404, `Web 脚本不存在：${scriptId}`)
+      const raw = (await readJson(req)) as { runId?: unknown; artifactPath?: unknown; thresholdPercent?: unknown }
+      const runId = typeof raw.runId === 'string' ? raw.runId.trim() : ''
+      const artifactPath = typeof raw.artifactPath === 'string' ? raw.artifactPath.trim() : ''
+      const thresholdPercent = typeof raw.thresholdPercent === 'number' && raw.thresholdPercent >= 0 && raw.thresholdPercent <= 100
+        ? raw.thresholdPercent
+        : 0.1
+      if (!runId || !artifactPath) throw new HttpError(422, '需要提供 runId 与 artifactPath')
+      const { artRoot, file } = await resolveRunScreenshotFile(runId, artifactPath)
+      const name = basename(artifactPath)
+      const baselineFile = join(artRoot, 'baselines', scriptId, name)
+      if (!existsSync(baselineFile)) {
+        throw new HttpError(404, `该脚本尚未为「${name}」设置视觉基线，请先在通过的运行中点击「设为视觉基线」`)
+      }
+      const [baseBuf, actualBuf] = await Promise.all([readFile(baselineFile), readFile(file)])
+      const diff = diffPngBuffers(baseBuf, actualBuf, { thresholdPercent })
+      const diffRelPath = `screenshots/diff-${name}`
+      const diffOutFile = join(artRoot, 'runs', runId, diffRelPath)
+      await mkdir(join(artRoot, 'runs', runId, 'screenshots'), { recursive: true })
+      await writeFile(diffOutFile, diff.diffPng)
+      send(res, 200, {
+        ok: true,
+        scriptId,
+        runId,
+        name,
+        matched: diff.matched,
+        sizeMismatch: diff.sizeMismatch,
+        width: diff.width,
+        height: diff.height,
+        baselineWidth: diff.baselineWidth,
+        baselineHeight: diff.baselineHeight,
+        diffPixels: diff.diffPixels,
+        totalPixels: diff.totalPixels,
+        diffPercent: diff.diffPercent,
+        thresholdPercent: diff.thresholdPercent,
+        diffArtifactPath: diffRelPath,
+      })
+      return true
+    }
   }
 
   return false

@@ -8009,6 +8009,44 @@ expect(
   `#439 清空规则后应恢复自动生成 200：status=${mockResetRes.status}`,
 )
 
+// #442：Web 视觉回归基线设置与零依赖 PNG 像素级 Diff 对比
+const setBaseRes = await api(`/tp/api/webscripts/${encodeURIComponent(ws.body.item.id)}/baseline`, {
+  method: 'POST',
+  body: JSON.stringify({ runId: webRunId, artifactPath: 'screenshots/final.png' }),
+})
+expect(setBaseRes.status === 200 && setBaseRes.body.name === 'final.png', `#442 设置视觉基线失败：${JSON.stringify(setBaseRes.body)}`)
+const listBaseRes = await api(`/tp/api/webscripts/${encodeURIComponent(ws.body.item.id)}/baseline`)
+expect(listBaseRes.status === 200 && listBaseRes.body.items.includes('final.png'), '#442 查询视觉基线列表失败')
+const diffSameRes = await api(`/tp/api/webscripts/${encodeURIComponent(ws.body.item.id)}/visual-diff`, {
+  method: 'POST',
+  body: JSON.stringify({ runId: webRunId, artifactPath: 'screenshots/final.png' }),
+})
+expect(
+  diffSameRes.status === 200 &&
+    diffSameRes.body.matched === true &&
+    diffSameRes.body.diffPercent === 0 &&
+    diffSameRes.body.diffPixels === 0 &&
+    existsSync(join(artifactsDir, 'runs', webRunId, diffSameRes.body.diffArtifactPath)),
+  `#442 同图视觉对比应匹配且生成 diff PNG：${JSON.stringify(diffSameRes.body)}`,
+)
+// 写入一张不同颜色的 1x1 PNG 触发视觉差异检出
+const redPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'base64',
+)
+writeFileSync(join(artifactsDir, 'runs', webRunId, 'screenshots', 'final.png'), redPng)
+const diffChangedRes = await api(`/tp/api/webscripts/${encodeURIComponent(ws.body.item.id)}/visual-diff`, {
+  method: 'POST',
+  body: JSON.stringify({ runId: webRunId, artifactPath: 'screenshots/final.png' }),
+})
+expect(
+  diffChangedRes.status === 200 &&
+    diffChangedRes.body.matched === false &&
+    diffChangedRes.body.diffPixels > 0 &&
+    diffChangedRes.body.diffPercent > 0,
+  `#442 异图视觉对比应检出差异：${JSON.stringify(diffChangedRes.body)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

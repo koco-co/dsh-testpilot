@@ -9,7 +9,7 @@ export function createWebReportsSection(
   kit: ClientKit,
   shared: {
     useArtifactToken: () => string
-    WebEvidence: (props: { runId: string; artifacts: string[]; token: string }) => JSX.Element
+    WebEvidence: (props: { runId: string; artifacts: string[]; token: string; scriptId?: string }) => JSX.Element
     WebStepsTable: (props: { steps: WebRunStep[] }) => JSX.Element
     webStatusText: (status: string | null | undefined) => string
     webRunDuration: (run: RunRecord) => string
@@ -131,7 +131,12 @@ export function createWebReportsSection(
             h(
               DrawerSection,
               { title: '执行证据' },
-              h(WebEvidence, { runId: run.id, artifacts: run.artifacts ?? [], token: props.token }),
+              h(WebEvidence, {
+                runId: run.id,
+                artifacts: run.artifacts ?? [],
+                token: props.token,
+                scriptId: webAudit?.scriptId ?? (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : undefined),
+              }),
             ),
             h(AnalysisSection, { run, onChange: (next: WebRun) => setLocalRun(next) }),
             h(DefectSection, { run, onChange: (next: WebRun) => setLocalRun(next) }),

@@ -1688,6 +1688,14 @@ assert(
   '#441 response-json-picker should extract nested JSONPath, filter leaves, and expose exists quick-assert',
 )
 
+// #442：Web 证据区支持视觉回归基线设置与像素级对比
+assert(
+  clientBundleText.includes('设为视觉基线') &&
+    clientBundleText.includes('与基线对比') &&
+    clientBundleText.includes('/visual-diff'),
+  '#442 web evidence should include visual regression baseline and diff UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
