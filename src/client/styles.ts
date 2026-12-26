@@ -1180,8 +1180,8 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-resp-picks { border: .5px solid var(--tp-border-1); border-radius: var(--tp-radius-lg); background: var(--tp-bg-layer-1); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .tp-resp-picks-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--tp-fs-sm); font-weight: 500; color: var(--tp-text-secondary); }
 .tp-resp-picks-list { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; }
-.tp-resp-pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: var(--tp-radius-sm); background: var(--tp-bg-layer-2); border: .5px solid var(--tp-border-1); font-size: var(--tp-fs-sm); }
-.tp-resp-pick-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.tp-resp-pick-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; padding: 4px 6px; border-radius: var(--tp-radius-sm); background: var(--tp-bg-layer-2); border: .5px solid var(--tp-border-1); font-size: var(--tp-fs-sm); }
+.tp-resp-pick-meta { display: flex; align-items: center; gap: 6px; min-width: 140px; flex: 1 1 180px; overflow: hidden; }
 .tp-resp-pick-path { font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); font-weight: 500; color: var(--tp-text-primary); white-space: nowrap; }
 .tp-resp-pick-val { color: var(--tp-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace); }
 .tp-resp-pick-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
