@@ -509,6 +509,45 @@ export function createKnowledgeSection(kit: ClientKit) {
     }>(() => call('/tp/api/batch-runs'), [])
     const [milestoneDraft, setMilestoneDraft] = useState('')
     const [milestoneFilter, setMilestoneFilter] = useState('')
+    const readinessQuery = useLoad<{
+      report: {
+        milestone: string | null
+        generatedAt: string
+        decision: 'READY' | 'CONDITIONAL' | 'BLOCKED'
+        reasons: string[]
+        regression: { batchCount: number; total: number; passed: number; failed: number; passRate: number }
+        automation: {
+          api: { total: number; passed: number; passRate: number; latestStatus: string | null }
+          web: { total: number; passed: number; passRate: number; latestStatus: string | null }
+          app: { total: number; passed: number; passRate: number; latestStatus: string | null }
+        }
+        performance: { recentCount: number; passedCount: number; failedCount: number; latestStatus: string | null }
+        defects: { openTotal: number; blockingCount: number; blockingItems: Array<{ id: string; title: string; severity: string; status: string }> }
+      }
+    }>(
+      () => call(`/tp/api/release-readiness${milestoneFilter ? `?milestone=${encodeURIComponent(milestoneFilter)}` : ''}`),
+      [milestoneFilter],
+    )
+    const readiness = readinessQuery.data?.report ?? null
+    const exportReadinessReport = async (format: 'markdown' | 'html'): Promise<void> => {
+      try {
+        const qs = new URLSearchParams({ format, envelope: '1' })
+        if (milestoneFilter) qs.set('milestone', milestoneFilter)
+        const res = (await call(`/tp/api/release-readiness?${qs.toString()}`)) as { content?: string; filename?: string; contentType?: string }
+        const text = String(res?.content ?? '')
+        const blob = new Blob([text], { type: res?.contentType ?? (format === 'html' ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8') })
+        const href = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = href
+        a.download = res?.filename ?? `release-readiness${milestoneFilter ? `-${milestoneFilter}` : ''}.${format === 'html' ? 'html' : 'md'}`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(href)
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
     const [hint, setHint] = useState('')
     const [busy, setBusy] = useState(false)
     const [analysis, setAnalysis] = useState<SourceAnalyzeResult | null>(null)
@@ -964,6 +1003,49 @@ export function createKnowledgeSection(kit: ClientKit) {
                       : h('div', { className: 'tp-hint' }, '当前工作区暂无可纳入精准回归的自动化脚本。'),
                   )
                 : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。'),
+              readiness
+                ? h(
+                    'div',
+                    { className: 'tp-surface-box', 'data-testid': 'release-readiness-card', style: { margin: '0 16px 12px' } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 } },
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+                        h('strong', { style: { fontSize: 13 } }, `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`),
+                        h(
+                          'span',
+                          {
+                            className: `tp-pill ${readiness.decision === 'READY' ? 'tp-pill-green' : readiness.decision === 'CONDITIONAL' ? 'tp-pill-amber' : 'tp-pill-red'}`,
+                          },
+                          readiness.decision === 'READY' ? '建议放行 (READY)' : readiness.decision === 'CONDITIONAL' ? '有条件放行 (CONDITIONAL)' : '禁止放行 (BLOCKED)',
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => readinessQuery.reload() }, '刷新评估'),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void exportReadinessReport('markdown') } }, '导出 Markdown'),
+                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void exportReadinessReport('html') } }, '导出 HTML'),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 12, flexWrap: 'wrap', fontSize: 'var(--tp-fs-sm)', marginBottom: 6 } },
+                      h('span', null, `回归批次：${readiness.regression.passed}/${readiness.regression.total}（${readiness.regression.passRate}%）`),
+                      h('span', null, `接口自动化：${readiness.automation.api.passed}/${readiness.automation.api.total}（${readiness.automation.api.passRate}%）`),
+                      h('span', null, `Web 自动化：${readiness.automation.web.passed}/${readiness.automation.web.total}（${readiness.automation.web.passRate}%）`),
+                      h('span', null, `性能压测：${readiness.performance.passedCount}/${readiness.performance.recentCount}`),
+                      h('span', null, `高危阻塞缺陷：${readiness.defects.blockingCount} / 未关闭 ${readiness.defects.openTotal}`),
+                    ),
+                    h(
+                      'ul',
+                      { style: { margin: '4px 0 0 18px', fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-muted)' } },
+                      readiness.reasons.map((r, idx) => h('li', { key: idx }, r)),
+                    ),
+                  )
+                : null,
               regressionMilestones.length > 0
                 ? h(
                     'div',

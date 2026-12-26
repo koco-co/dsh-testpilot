@@ -47,6 +47,7 @@ import { ensureDefaultProject, normalizeScenarioSteps } from "../core/storage.js
 import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, deriveDefectFromRun, renderReportPdf } from "../core/reports.js"
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from "../core/run-events.js"
 import { toErrorMessage } from '../../shared/utils.js'
+import { computeReleaseReadiness, renderReleaseReadinessHtml, renderReleaseReadinessMarkdown } from '../release-readiness.js'
 
 async function assertConfirmedSuiteScripts(
   tableOf: RouteContext['tableOf'],
@@ -287,6 +288,53 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       controller.abort()
     }
     send(res, 200, { ok: true, item: canceled, canceled: true })
+    return true
+  }
+
+  if (method === 'GET' && path === '/tp/api/release-readiness') {
+    const milestone = (url.searchParams.get('milestone') ?? '').trim() || null
+    const format = (url.searchParams.get('format') ?? 'json').trim().toLowerCase()
+    const [batchList, runList, defectList] = await Promise.all([
+      collect(tableOf<BatchRun>('batchruns')),
+      collect(tableOf<Run>('runs')),
+      collect(tableOf<Defect>('defects')),
+    ])
+    const report = computeReleaseReadiness({
+      milestone,
+      batchRuns: batchList,
+      runs: runList,
+      defects: defectList,
+    })
+    const envelope = url.searchParams.get('envelope') === '1'
+    if (format === 'markdown' || format === 'md') {
+      const md = renderReleaseReadinessMarkdown(report)
+      const filename = `release-readiness${milestone ? `-${milestone.replace(/[^A-Za-z0-9._-]/g, '_')}` : ''}.md`
+      if (envelope) {
+        send(res, 200, { ok: true, filename, contentType: 'text/markdown; charset=utf-8', content: md })
+        return true
+      }
+      res.writeHead(200, {
+        'content-type': 'text/markdown; charset=utf-8',
+        'content-disposition': `attachment; filename="${filename}"`,
+      })
+      res.end(md)
+      return true
+    }
+    if (format === 'html') {
+      const html = renderReleaseReadinessHtml(report)
+      const filename = `release-readiness${milestone ? `-${milestone.replace(/[^A-Za-z0-9._-]/g, '_')}` : ''}.html`
+      if (envelope) {
+        send(res, 200, { ok: true, filename, contentType: 'text/html; charset=utf-8', content: html })
+        return true
+      }
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-disposition': `attachment; filename="${filename}"`,
+      })
+      res.end(html)
+      return true
+    }
+    send(res, 200, { ok: true, report })
     return true
   }
 

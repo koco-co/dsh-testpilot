@@ -8273,6 +8273,27 @@ expect(
   `#450 Markdown 导入应跳过 1 条重名并新增 1 条，实际 ${JSON.stringify(mdCommit.body)}`,
 )
 
+// #451 跨模块发版质量评估报告（JSON / Markdown / HTML）
+const readinessJson = await api('/tp/api/release-readiness')
+expect(
+  readinessJson.status === 200 &&
+    ['READY', 'CONDITIONAL', 'BLOCKED'].includes(readinessJson.body.report?.decision) &&
+    Array.isArray(readinessJson.body.report?.reasons),
+  `#451 release-readiness JSON 应返回放行结论与依据，实际 ${JSON.stringify(readinessJson.body)}`,
+)
+const readinessMdRes = await fetch(`${base}/tp/api/release-readiness?format=markdown`, { headers: { 'x-tp-token': token } })
+const readinessMdText = await readinessMdRes.text()
+expect(
+  readinessMdRes.status === 200 && readinessMdText.includes('# 发版质量评估报告') && readinessMdText.includes('质量维度汇总'),
+  `#451 release-readiness Markdown 导出应包含标题与质量维度汇总，实际 status=${readinessMdRes.status}`,
+)
+const readinessHtmlRes = await fetch(`${base}/tp/api/release-readiness?format=html`, { headers: { 'x-tp-token': token } })
+const readinessHtmlText = await readinessHtmlRes.text()
+expect(
+  readinessHtmlRes.status === 200 && readinessHtmlText.includes('<!doctype html>') && readinessHtmlText.includes('发版质量评估报告'),
+  `#451 release-readiness HTML 导出应包含完整 HTML 文档，实际 status=${readinessHtmlRes.status}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {
