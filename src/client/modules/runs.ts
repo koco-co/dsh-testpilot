@@ -11,7 +11,7 @@ import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, InfoTip, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
+  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, InfoTip, ActionMenu, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 
@@ -152,12 +152,14 @@ export function createRunsSection(kit: ClientKit) {
       }
     }
     /** 近 7 天运行汇总报告：host 生成内容，client 直接下载。 */
-    const exportSummary = async (): Promise<void> => {
+    const exportSummary = async (fmt?: 'md' | 'json' | 'html'): Promise<void> => {
+      const targetFormat = fmt ?? exportFormat
+      setExportFormat(targetFormat)
       setExportBusy(true)
       setExportError(null)
       try {
-        const data = await call(`/tp/api/reports/summary?days=7&format=${exportFormat}`)
-        downloadFile(String(data.filename ?? `runs-summary.${exportFormat}`), String(data.content ?? ''), String(data.contentType ?? 'text/plain'))
+        const data = await call(`/tp/api/reports/summary?days=7&format=${targetFormat}`)
+        downloadFile(String(data.filename ?? `runs-summary.${targetFormat}`), String(data.content ?? ''), String(data.contentType ?? 'text/plain'))
       } catch (err) {
         setExportError(toErrorMessage(err))
       } finally {
@@ -427,19 +429,6 @@ export function createRunsSection(kit: ClientKit) {
                   batchTriageBusy ? '聚类分析中…' : `批量聚类归因（${failedIdsOnPage.length}）`,
                 )
               : null,
-            h(
-              Select,
-              {
-                className: 'tp-select',
-                value: exportFormat,
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setExportFormat(event.target.value as 'md' | 'json' | 'html'),
-                'aria-label': '汇总报告格式',
-              },
-              h('option', { value: 'md' }, 'Markdown'),
-              h('option', { value: 'json' }, 'JSON'),
-              h('option', { value: 'html' }, 'HTML'),
-            ),
-            h('button', { className: 'tp-btn', disabled: exportBusy, onClick: exportSummary }, exportBusy ? '生成中…' : '导出汇总报告'),
             h('input', {
               ref: newmanRef,
               type: 'file',
@@ -450,7 +439,15 @@ export function createRunsSection(kit: ClientKit) {
                 if (file) void importNewman(file)
               },
             }),
-            h('button', { className: 'tp-btn', disabled: newmanBusy, onClick: () => newmanRef.current?.click() }, newmanBusy ? '导入中…' : '导入 newman 报告'),
+            h(ActionMenu, {
+              label: exportBusy ? '导出中…' : newmanBusy ? '导入中…' : '导出 / 导入',
+              items: [
+                { key: 'exp-md', label: '导出汇总报告（Markdown）', disabled: exportBusy, onClick: () => { void exportSummary('md') } },
+                { key: 'exp-json', label: '导出汇总报告（JSON）', disabled: exportBusy, onClick: () => { void exportSummary('json') } },
+                { key: 'exp-html', label: '导出汇总报告（HTML）', disabled: exportBusy, onClick: () => { void exportSummary('html') } },
+                { key: 'imp-newman', label: '导入 newman 报告', disabled: newmanBusy, onClick: () => newmanRef.current?.click() },
+              ],
+            }),
           ),
         ),
         h(ErrorBanner, { error: exportError ?? triageError }),
