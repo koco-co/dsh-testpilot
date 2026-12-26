@@ -595,11 +595,11 @@ export function createDbModule(kit: ClientKit) {
                   tableId: 'db-connections',
                   columns: [
                     { label: '连接别名', width: '140px' },
-                    { label: '类型', width: '12%', compact: true, align: 'center' },
+                    { label: '类型', width: '104px', compact: true, align: 'center' },
                     { label: '所属环境', width: '96px', optional: true },
                     { label: '连接目标', optional: true },
-                    { label: '备注', width: '12%', optional: true },
-                    { label: '操作', width: '16%', align: 'center' },
+                    { label: '备注', width: '10%', optional: true },
+                    { label: '操作', width: '220px', align: 'center' },
                   ],
                 },
                 h(
