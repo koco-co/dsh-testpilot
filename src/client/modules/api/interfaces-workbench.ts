@@ -255,7 +255,7 @@ export function createInterfacesWorkbenchSection(
     onDeleted?: (item: ApiItem) => void
   }): JSX.Element {
     const detail = useLoad<{ item: ApiItem }>(() => call(`/tp/api/interfaces/${props.apiId}`), [props.apiId, props.refreshKey ?? 0])
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const [environmentId, setEnvironmentId] = useState('')
     const [running, setRunning] = useState(false)
     const [confirming, setConfirming] = useState(false)

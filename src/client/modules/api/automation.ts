@@ -364,11 +364,11 @@ export function createAutomationSection(kit: ClientKit) {
   }
 
   function SuitesPage(): JSX.Element {
-    const list = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
+    const list = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=scenario'), [])
     const scenarios = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
     const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts'), [])
     const appScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/appscripts'), [])
-    const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/tp/api/environments'), [])
+    const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/tp/api/environments?scope=api'), [])
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<SuiteItem | null>(null)
     const [name, setName] = useState('')
@@ -536,7 +536,7 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: [query, kindFilter].filter(Boolean).length, onReset: () => { setQuery(''); setKindFilter('') } },
+        { activeCount: query ? 1 : 0, onReset: () => { setQuery(''); setKindFilter('') } },
         h('input', {
           className: 'tp-input',
           style: { flex: '1 1 220px', maxWidth: 320 },
@@ -545,14 +545,6 @@ export function createAutomationSection(kit: ClientKit) {
           placeholder: '搜索套件编号、名称或说明…',
           'aria-label': '搜索测试套件',
         }),
-        h(
-          Select,
-          { className: 'tp-select', value: kindFilter, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(e.target.value as '' | 'scenario' | 'web' | 'app'), 'aria-label': '按套件类型筛选' },
-          h('option', { value: '' }, '全部类型'),
-          h('option', { value: 'scenario' }, '节点流套件'),
-          h('option', { value: 'web' }, 'Web 套件'),
-          h('option', { value: 'app' }, 'APP 套件'),
-        ),
       ),
       result ? h('div', { className: 'tp-success' }, result) : null,
       items.length === 0
@@ -713,7 +705,10 @@ export function createAutomationSection(kit: ClientKit) {
     const scopeKey = moduleKind === 'web' ? 'web' : moduleKind === 'app' ? 'app' : 'api'
     const list = useLoad<{ items: PlanItem[] }>(() => call('/tp/api/plans'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
-    const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/environments'), [])
+    const environments = useLoad<{ items: Array<{ id: string; name: string; scope?: string }> }>(
+      () => call(moduleKind === 'web' ? '/tp/api/environments?scope=web' : moduleKind === 'app' ? '/tp/api/environments' : '/tp/api/environments?scope=api'),
+      [moduleKind],
+    )
     const appProfiles = useLoad<{ items: Array<{ id: string; name: string; packageName: string; envTag: string }> }>(
       () => call('/tp/api/app/profiles'),
       [],
@@ -1034,10 +1029,13 @@ export function createAutomationSection(kit: ClientKit) {
                 ),
                 errs.suiteId ? h('div', { className: 'tp-field-err' }, errs.suiteId) : null,
               ),
-              h(Field, { label: '执行环境（定时执行必选）' },
+              h(Field, { label: moduleKind === 'app' ? '执行环境（定时执行必选，可复用接口/全局环境）' : '执行环境（定时执行必选）' },
                 h(Select, { value: scheduleEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setScheduleEnv(e.target.value), className: 'tp-select' },
                   h('option', { value: '' }, '选择执行环境'),
-                  ...envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name)),
+                  ...envItems.map((env) => {
+                    const scopeTag = moduleKind === 'app' && env.scope ? ` · ${env.scope === 'web' ? 'Web' : env.scope === 'perf' ? '压测' : '接口'}` : ''
+                    return h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name + scopeTag)
+                  }),
                 ),
                 errs.scheduleEnv ? h('div', { className: 'tp-field-err' }, errs.scheduleEnv) : null,
               ),

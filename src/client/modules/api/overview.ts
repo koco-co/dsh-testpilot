@@ -38,16 +38,16 @@ export function createOverviewSection(kit: ClientKit) {
 
   function ApiOverviewPage(): JSX.Element {
     const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [])
-    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100'), [])
+    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100&excludeKind=web,app,perf'), [])
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const deps = useLoad<{ nodes?: unknown[]; relations?: unknown[]; mappings?: unknown[] }>(() => call('/tp/api/dependencies'), [])
     const [progressRunId, setProgressRunId] = useState<string | null>(null)
     const [rangeDays, setRangeDays] = useState(7)
     const [envFilter, setEnvFilter] = useState('')
     const counts = overview.data?.counts
-    // 接口自动化概览只统计接口调试与节点流运行，Web / APP 运行归各自模块，避免跨模块串数据。
-    const items = (runs.data?.items ?? []).filter((run) => run.kind !== 'app' && run.kind !== 'web')
+    // 接口自动化概览只统计接口调试与节点流运行，Web / APP / 性能运行归各自模块，避免跨模块串数据。
+    const items = (runs.data?.items ?? []).filter((run) => run.kind !== 'app' && run.kind !== 'web' && run.kind !== 'perf')
     const envItems = envs.data?.items ?? []
     // 排队中/执行中还没有最终结果、已取消没有结论，都不参与通过率、趋势与环形图的统计。
     const finished = items.filter((item) => !isRunActive(item.status))
@@ -386,7 +386,7 @@ export function createOverviewSection(kit: ClientKit) {
   /** 接口覆盖率：按「已执行接口 / 接口总数」统计，附模块明细与待补清单（只读派生指标）。 */
   function CoveragePage(): JSX.Element {
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
-    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100'), [])
+    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100&excludeKind=web,app,perf'), [])
     const cases = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases'), [])
     const apiItems = apis.data?.items ?? []
     const runItems = (runs.data?.items ?? []).filter((item) => !isRunActive(item.status))

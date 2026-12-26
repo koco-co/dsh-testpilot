@@ -118,7 +118,10 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/tp/api/runs') {
-    const kind = url.searchParams.get('kind')
+    const kindParam = url.searchParams.get('kind')?.trim() ?? ''
+    const kindSet = kindParam ? new Set(kindParam.split(',').map((s) => s.trim()).filter(Boolean)) : null
+    const excludeParam = url.searchParams.get('excludeKind')?.trim() ?? ''
+    const excludeSet = excludeParam ? new Set(excludeParam.split(',').map((s) => s.trim()).filter(Boolean)) : null
     const status = url.searchParams.get('status')
     const caseId = url.searchParams.get('caseId')?.trim() ?? ''
     const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
@@ -126,7 +129,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const to = url.searchParams.get('to')?.trim() ?? ''
     const filtered = sortItems(
       (await collect(runs))
-        .filter((item) => !kind || item.kind === kind)
+        .filter((item) => !kindSet || kindSet.has(item.kind))
+        .filter((item) => !excludeSet || !excludeSet.has(item.kind))
         .filter((item) => !status || item.status === status)
         .filter((item) => !caseId || item.sourceCaseId === caseId)
         .filter((item) => !from || item.startedAt >= from)
@@ -1290,9 +1294,10 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   /* ---------------- 测试套件（v1.2）：组合节点流并执行 ---------------- */
 
   if (method === 'GET' && path === '/tp/api/suites') {
-    const kindFilter = url.searchParams.get('kind')
+    const kindFilter = url.searchParams.get('kind')?.trim() ?? ''
+    const kindSet = kindFilter ? new Set(kindFilter.split(',').map((s) => s.trim()).filter(Boolean)) : null
     const items = (await collect(suites))
-      .filter((suite) => !kindFilter || suite.kind === kindFilter)
+      .filter((suite) => !kindSet || kindSet.has(suite.kind))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, { ok: true, items, total: items.length })
     return true

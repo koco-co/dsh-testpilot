@@ -75,7 +75,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
 
   /** 接口行内调试：选择环境执行一次，结果内联展示（与详情抽屉的调试区一致）。 */
   function InterfaceInlineDebug(props: { apiId: string }): JSX.Element {
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const [environmentId, setEnvironmentId] = useState('')
     const [running, setRunning] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -379,7 +379,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     const [analyzeScope, setAnalyzeScope] = useState(true)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const dbs = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
     /** #102：生成用例自动应用当前工作区已确认的最新团队规范。 */
     const specs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/case-specs?status=confirmed'), [])

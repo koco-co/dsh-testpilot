@@ -24,7 +24,6 @@ import {
   type AndroidToolchainView,
   type AppiumStatusView,
   type DeviceItem,
-  type EnvironmentItem,
 } from './types.js'
 
 export function createAppSimulatorSection(kit: ClientKit) {
@@ -37,7 +36,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
     usePageAction,
     requestPageAction,
     confirmDialog,
-    nowText,
     formatMs,
     Button,
     Seg,
@@ -60,10 +58,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
   const { SimulatorModals } = createSimulatorModals(kit)
 
   function AppEnvSimulatorPage(): JSX.Element {
-    const envs = useLoad<{ items: EnvironmentItem[] }>(() => call('/tp/api/environments'), [])
     const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
     const toolchain = useLoad<{ toolchain: AndroidToolchainView }>(() => call('/tp/api/android/toolchain'), [])
-    const envItems = envs.data?.items ?? []
     const deviceItems = devices.data?.items ?? []
     const onlineDevices = deviceItems.filter((item) => item.status === 'online').length
     const info = toolchain.data?.toolchain ?? null
@@ -817,28 +813,26 @@ export function createAppSimulatorSection(kit: ClientKit) {
 
     const pagedImages = usePaged(visibleImages)
     const pagedAvds = usePaged(visibleAvds)
-    const pagedEnvs = usePaged(envItems)
     const pagedDevices = usePaged(deviceItems)
     const pagedSessions = usePaged(sessionItems)
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: envs.error ?? devices.error ?? toolchain.error ?? (installError || null) }),
+      h(ErrorBanner, { error: devices.error ?? toolchain.error ?? (installError || null) }),
       h(PageHead, {
         title: '环境与模拟',
-        subtitle: '汇总当前测试环境、已登记设备与 Android 运行环境；可在这里检测 JDK、Android SDK 与模拟器依赖，并一键引导安装官方命令行工具。',
+        subtitle: '管理 Android 运行环境、系统镜像、虚拟设备（AVD）与已登记设备；可一键检测并引导安装官方命令行工具。',
         actions: h(
           'div',
           { className: 'tp-table-actions' },
-          h(Button, { onClick: () => { toolchain.reload(); envs.reload(); devices.reload(); appium.reload() } }, '刷新'),
-          h(NavButton, { moduleId: 'api', pageId: 'environments' }, '去环境管理'),
+          h(Button, { onClick: () => { toolchain.reload(); devices.reload(); appium.reload() } }, '刷新'),
           h(NavButton, { moduleId: 'app', pageId: 'devices' }, '去设备管理'),
         ),
       }),
       h(
         'div',
         { className: 'tp-kpis' },
-        h(StatCard, { label: '测试环境', value: String(envItems.length) }),
+        h(StatCard, { label: '运行中模拟器', value: String(sessionItems.length) }),
         h(StatCard, { label: '已登记设备', value: String(deviceItems.length) }),
         h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
         h(StatCard, { label: '运行环境能力', value: capabilityLabel, hint: capabilityHint }),
@@ -1421,40 +1415,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       ),
           h(Pager, { page: pagedAvds.page, total: visibleAvds.length, onPage: pagedAvds.setPage }),
         ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '测试环境'), h('span', { className: 'tp-hint' }, `${envItems.length} 个环境`)),
-        envs.loading
-          ? h(Empty, { text: '加载中…' })
-          : envItems.length === 0
-            ? h(Empty, {
-                text: '暂无测试环境',
-                hint: '测试环境由接口自动化模块统一维护，配置 Base URL 与变量后即可供 APP 用例复用。',
-                action: h(NavButton, { moduleId: 'api', pageId: 'environments', variant: 'default' }, '去环境管理'),
-              })
-            : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, 'Base URL'), h('th', null, '变量'), h('th', null, '更新时间'))),
-                h(
-                  'tbody',
-                  null,
-                  pagedEnvs.items.map((env) =>
-                    h(
-                      'tr',
-                      { key: env.id },
-                      h('td', { className: 'tp-mono' }, env.id),
-                      h('td', { className: 'tp-ellipsis', title: env.name }, env.name),
-                      h('td', { className: 'tp-mono tp-ellipsis', title: env.baseUrl }, env.baseUrl || '—'),
-                      h('td', { className: 'tp-mono' }, `${env.variables.length} 项`),
-                      h('td', { className: 'tp-hint' }, nowText(env.updatedAt)),
-                    ),
-                  ),
-                ),
-              ),
-        h(Pager, { page: pagedEnvs.page, total: envItems.length, onPage: pagedEnvs.setPage }),
       ),
       h(
         'div',

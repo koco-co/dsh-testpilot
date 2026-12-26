@@ -104,7 +104,7 @@ export function createPerfRecordsOverviewSection(
   const PerfCompareSeriesChart = makePerfCompareSeriesChart(h)
 
   function PerfRecordsPage(): JSX.Element {
-    const list = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?limit=200'), [])
+    const list = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=perf&limit=200'), [])
     const runs = (list.data?.items ?? []).filter((run) => run.kind === 'perf')
     const [openId, setOpenId] = useState<string | null>(null)
     const opened = openId ? runs.find((run) => run.id === openId) ?? null : null
@@ -644,8 +644,8 @@ export function createPerfRecordsOverviewSection(
   }
   function PerfOverviewPage(): JSX.Element {
     const scenarios = useLoad<{ items: PerfScenarioItem[] }>(() => call('/tp/api/perf/scenarios'), [])
-    const runs = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?limit=200'), [])
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const runs = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=perf&limit=200'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=perf'), [])
     const datasets = useLoad<{ items: PerfDatasetItem[] }>(() => call('/tp/api/perf/datasets'), [])
     const plans = useLoad<{ items: PerfPlanItem[] }>(() => call('/tp/api/perf/plans'), [])
     const collectors = useLoad<{ items: PerfCollectorItem[] }>(() => call('/tp/api/perf/collectors'), [])

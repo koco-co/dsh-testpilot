@@ -130,7 +130,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const [importTab, setImportTab] = useState<'paste' | 'file' | 'url'>('paste')
     const [importUrl, setImportUrl] = useState('')
     const [fileName, setFileName] = useState('')
-    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100'), [])
+    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100&excludeKind=web,app,perf'), [])
     const cases = useLoad<{ items: Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }> }>(() => call('/tp/api/cases'), [])
     const casesByInterface = new Map<string, Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>>()
     for (const item of cases.data?.items ?? []) {
@@ -140,7 +140,7 @@ export function createInterfacesSection(kit: ClientKit) {
       casesByInterface.set(item.interfaceId, bucket)
     }
 
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const [runEnvId, setRunEnvId] = useState('')
     const envItems = envs.data?.items ?? []
     const effectiveRunEnvId = envItems.some((e) => e.id === runEnvId) ? runEnvId : envItems[0]?.id ?? ''

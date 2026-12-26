@@ -40,12 +40,12 @@ export function createRunsSection(kit: ClientKit) {
     const list = useLoad<{ items: RunItem[]; total?: number; hasMore?: boolean }>(
       () =>
         call(
-          `/tp/api/runs?limit=${pageSize}&offset=${offset}${statusFromCond ? `&status=${encodeURIComponent(statusFromCond)}` : ''}${kindFromCond ? `&kind=${encodeURIComponent(kindFromCond)}` : ''}${qParam}${sortParam}${fromParam ? `&from=${encodeURIComponent(fromParam)}` : ''}${toParam ? `&to=${encodeURIComponent(toParam)}` : ''}`,
+          `/tp/api/runs?limit=${pageSize}&offset=${offset}${statusFromCond ? `&status=${encodeURIComponent(statusFromCond)}` : ''}${kindFromCond ? `&kind=${encodeURIComponent(kindFromCond)}` : '&excludeKind=web,app,perf'}${qParam}${sortParam}${fromParam ? `&from=${encodeURIComponent(fromParam)}` : ''}${toParam ? `&to=${encodeURIComponent(toParam)}` : ''}`,
         ),
       [statusFromCond, kindFromCond, qParam, sortParam, fromParam, toParam, page],
     )
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
-    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
+    const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const batchRuns = useLoad<{
       items: Array<{
         id: string
