@@ -157,9 +157,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       screenSerial !== null &&
       (selectedEmulator
         ? selectedEmulator.state === 'online'
-        : detect
-          ? detected.some((d) => d.serial === screenSerial && d.state === 'device')
-          : Boolean(selected?.status === 'online' && sessionItems.some((s) => s.serial === screenSerial && s.state === 'online')))
+        : sessionItems.some((s) => s.serial === screenSerial && s.state === 'online') ||
+          Boolean(detect && detected.some((d) => d.serial === screenSerial && d.state === 'device')))
     const useScrcpyStream =
       tab === 'manual' &&
       screenSerial !== null &&
@@ -332,7 +331,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         }
         return
       }
-      if (selected && selected.status !== 'online') {
+      if (selected && selected.status !== 'online' && !serialDetectedOnline) {
         setScreen(null)
         setScreenError(`设备「${selected.name}」登记为离线，已暂停画面轮询；请先在「环境与模拟」启动模拟器或连接真机后将状态同步为在线。`)
         return
@@ -361,7 +360,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         cancelled = true
         if (timer !== null) clearTimeout(timer)
       }
-    }, [tab, screenSerial, useScrcpyStream, selected?.status, selected?.name])
+    }, [tab, screenSerial, useScrcpyStream, serialDetectedOnline, selected?.status, selected?.name])
 
     const runDetect = async (): Promise<void> => {
       setBusy(true)
