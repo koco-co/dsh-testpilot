@@ -7948,6 +7948,41 @@ expect(
   '#437 GET /tp/api/batch-runs?milestone=v1.18.0 过滤结果异常',
 )
 
+// #438：基于接口契约的本地轻量 Mock 服务（/tp/api/mock-preview 与 /tp/api/mock/*）
+const mockApiCreated = await api('/tp/api/interfaces', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: 'Mock 订单详情',
+    method: 'GET',
+    path: '/mock-orders/{orderId}',
+    responseFields: ['code', 'data.orderId', 'data.email', 'data.amount'],
+  }),
+})
+expect(mockApiCreated.status === 200 || mockApiCreated.status === 201, `#438 创建 Mock 接口失败：${JSON.stringify(mockApiCreated.body)}`)
+const mockApiId = mockApiCreated.body.item.id
+const mockPreview = await api(`/tp/api/mock-preview?interfaceId=${encodeURIComponent(mockApiId)}`)
+expect(
+  mockPreview.status === 200 &&
+    mockPreview.body.mockPath === '/tp/api/mock/mock-orders/{orderId}' &&
+    mockPreview.body.payload?.code === 0 &&
+    mockPreview.body.payload?.data?.amount === 99.5,
+  `#438 /tp/api/mock-preview 返回异常：${JSON.stringify(mockPreview.body)}`,
+)
+const mockLiveRes = await fetch(`${base}/tp/api/mock/mock-orders/ORD-9527`)
+const mockLiveBody = await mockLiveRes.json()
+expect(
+  mockLiveRes.status === 200 &&
+    mockLiveRes.headers.get('x-tp-mock') === 'true' &&
+    mockLiveRes.headers.get('x-tp-mock-interface') === mockApiId &&
+    mockLiveBody.code === 0 &&
+    mockLiveBody.data?.orderId === 'ORD-9527' &&
+    /^tp_[a-z0-9]{8}@example\.com$/.test(mockLiveBody.data?.email ?? '') &&
+    mockLiveBody.data?.amount === 99.5,
+  `#438 实时 Mock 请求返回异常：status=${mockLiveRes.status} body=${JSON.stringify(mockLiveBody)}`,
+)
+const mockMissRes = await fetch(`${base}/tp/api/mock/not-exist-route`)
+expect(mockMissRes.status === 404, `#438 未匹配 Mock 路径应返回 404，实际 ${mockMissRes.status}`)
+
 server.close()
 if (ownedTargetProc) {
   try {

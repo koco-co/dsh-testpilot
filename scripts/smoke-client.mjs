@@ -1658,6 +1658,14 @@ assert(
   '#437 regression panel should include milestone readiness UI',
 )
 
+// #438：接口调试工作台支持本机轻量 Mock 预览与复制地址
+assert(
+  clientBundleText.includes('/tp/api/mock-preview') &&
+    clientBundleText.includes('Mock 预览') &&
+    clientBundleText.includes('复制 Mock 地址'),
+  '#438 interface workbench should include local Mock preview UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

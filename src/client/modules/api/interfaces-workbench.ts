@@ -316,6 +316,23 @@ export function createInterfacesWorkbenchSection(
     const [curlModalOpen, setCurlModalOpen] = useState(false)
     const [curlPasteText, setCurlPasteText] = useState('')
     const [curlPasteError, setCurlPasteError] = useState<string | null>(null)
+    const [mockOpen, setMockOpen] = useState(false)
+    const [mockBusy, setMockBusy] = useState(false)
+    const [mockPreview, setMockPreview] = useState<{ mockPath: string; payload: unknown } | null>(null)
+    const loadMockPreview = async (interfaceId: string): Promise<void> => {
+      setMockBusy(true)
+      try {
+        const res = (await call(`/tp/api/mock-preview?interfaceId=${encodeURIComponent(interfaceId)}`)) as {
+          mockPath?: string
+          payload?: unknown
+        }
+        setMockPreview({ mockPath: res.mockPath ?? `/tp/api/mock`, payload: res.payload ?? {} })
+      } catch (err) {
+        setActionMessage(toErrorMessage(err))
+      } finally {
+        setMockBusy(false)
+      }
+    }
     const moreRef = React.useRef<HTMLDivElement | null>(null)
     useEffect(() => {
       if (!moreOpen) return undefined
@@ -956,6 +973,18 @@ export function createInterfacesWorkbenchSection(
                   h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
                   props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
                   h(
+                    Button,
+                    {
+                      onClick: () => {
+                        const next = !mockOpen
+                        setMockOpen(next)
+                        if (next) void loadMockPreview(item.id)
+                      },
+                      title: '查看本机轻量 Mock 地址并预览自动生成的响应 JSON',
+                    },
+                    mockOpen ? '收起 Mock' : 'Mock 预览',
+                  ),
+                  h(
                     'div',
                     { ref: moreRef, style: { position: 'relative' } },
                     h(Button, { onClick: () => setMoreOpen((open) => !open), title: '更多操作' }, '更多 ▾'),
@@ -987,6 +1016,57 @@ export function createInterfacesWorkbenchSection(
                 execFieldError?.field === 'env' ? h('div', { className: 'tp-field-err', style: { marginTop: 6 } }, execFieldError.message) : null,
               ),
               actionMessage ? h('div', { className: 'tp-hint', style: { marginTop: 8 } }, actionMessage) : null,
+              mockOpen
+                ? h(
+                    'div',
+                    { className: 'tp-surface-box', 'data-testid': 'interface-mock-panel', style: { marginTop: 10 } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+                        h('strong', { style: { fontSize: 13 } }, '本机轻量 Mock'),
+                        h(
+                          'code',
+                          { className: 'tp-mono', style: { fontSize: 12 } },
+                          `${typeof window !== 'undefined' ? window.location.origin : ''}${mockPreview?.mockPath ?? `/tp/api/mock${item.path.startsWith('/') ? item.path : `/${item.path}`}`}`,
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-row', style: { gap: 6 } },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            onClick: () => {
+                              const fullUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}${mockPreview?.mockPath ?? `/tp/api/mock${item.path.startsWith('/') ? item.path : `/${item.path}`}`}`
+                              void navigator.clipboard?.writeText(fullUrl).then(() => setActionMessage('已复制本机 Mock 地址'))
+                            },
+                          },
+                          '复制 Mock 地址',
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            disabled: mockBusy,
+                            onClick: () => { void loadMockPreview(item.id) },
+                          },
+                          mockBusy ? '生成中…' : '重新生成',
+                        ),
+                      ),
+                    ),
+                    h(
+                      'pre',
+                      { className: 'tp-code', style: { marginTop: 8, maxHeight: 200 } },
+                      mockPreview ? JSON.stringify(mockPreview.payload, null, 2) : '正在生成 Mock 响应预览…',
+                    ),
+                  )
+                : null,
             ),
             h(
               'div',

@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { generateMockPayload, matchMockInterface } from "./mock.js"
 import { sanitizeTraceZipBuffer } from "../shared/zip-redact.js"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import {
@@ -897,6 +898,37 @@ export function apply(ctx: {
         limits: { maxActiveRuns: MAX_ACTIVE_RUNS },
         hostConflict: hostLock.conflict,
       })
+      return
+    }
+
+    if (path === '/tp/api/mock' || path.startsWith('/tp/api/mock/')) {
+      if (!isLoopback(req)) throw new HttpError(403, 'Mock 服务仅允许本机回环访问')
+      res.setHeader('access-control-allow-origin', '*')
+      res.setHeader('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS')
+      res.setHeader('access-control-allow-headers', 'content-type,authorization,x-tp-workspace')
+      if (method === 'OPTIONS') {
+        res.statusCode = 204
+        res.end()
+        return
+      }
+      if (!domain) throw new HttpError(503, '存储尚未就绪，暂无法提供 Mock 服务')
+      const rawMockPath = path.slice('/tp/api/mock'.length) || '/'
+      const reqWorkspace = (url.searchParams.get('workspace') ?? String(req.headers['x-tp-workspace'] ?? '')).trim()
+      const targetWorkspace = reqWorkspace || DEFAULT_PROJECT_ID
+      const scoped = createScopedDomain(domain, targetWorkspace)
+      const list = await collect(scoped.table<Interface>('interfaces'))
+      const matched = matchMockInterface(list, method, rawMockPath)
+      if (!matched) {
+        send(res, 404, {
+          ok: false,
+          mock: true,
+          error: `未匹配到已登记接口 Mock 契约：${method} ${rawMockPath}`,
+        })
+        return
+      }
+      res.setHeader('x-tp-mock', 'true')
+      res.setHeader('x-tp-mock-interface', matched.iface.id)
+      send(res, 200, generateMockPayload(matched.iface, matched.pathParams))
       return
     }
 

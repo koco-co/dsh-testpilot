@@ -27,6 +27,7 @@ import {
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { markDeletedAssetReferences } from "../core/references.js"
+import { generateMockPayload } from "../mock.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -206,6 +207,23 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const buf = encoding === 'base64' ? Buffer.from(body.content, 'base64') : Buffer.from(body.content, 'utf8')
     await writeFile(filePath, buf, { mode: 0o600 })
     send(res, 201, { ok: true, fileName: safeName, filePath, size: buf.byteLength })
+    return true
+  }
+
+  if (method === 'GET' && path === '/tp/api/mock-preview') {
+    const id = (url.searchParams.get('interfaceId') ?? '').trim()
+    if (!id) throw new HttpError(422, '缺少 interfaceId 参数')
+    const iface = await interfaces.get(id)
+    if (!iface) throw new HttpError(404, `接口不存在：${id}`)
+    const normalizedPath = iface.path.startsWith('/') ? iface.path : `/${iface.path}`
+    send(res, 200, {
+      ok: true,
+      interfaceId: iface.id,
+      method: iface.method,
+      path: normalizedPath,
+      mockPath: `/tp/api/mock${normalizedPath}`,
+      payload: generateMockPayload(iface),
+    })
     return true
   }
 
