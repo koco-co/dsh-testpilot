@@ -322,7 +322,8 @@ export function createInterfacesWorkbenchSection(
     const [mockSaving, setMockSaving] = useState(false)
     const [mockStatusDraft, setMockStatusDraft] = useState('')
     const [mockBodyDraft, setMockBodyDraft] = useState('')
-    const [mockPreview, setMockPreview] = useState<{ mockPath: string; status: number; custom: boolean; payload: unknown } | null>(null)
+    const [mockDelayDraft, setMockDelayDraft] = useState('')
+    const [mockPreview, setMockPreview] = useState<{ mockPath: string; status: number; custom: boolean; delayMs: number; payload: unknown } | null>(null)
     const loadMockPreview = async (interfaceId: string): Promise<void> => {
       setMockBusy(true)
       try {
@@ -330,12 +331,14 @@ export function createInterfacesWorkbenchSection(
           mockPath?: string
           status?: number
           custom?: boolean
+          delayMs?: number
           payload?: unknown
         }
         setMockPreview({
           mockPath: res.mockPath ?? `/tp/api/mock`,
           status: typeof res.status === 'number' ? res.status : 200,
           custom: Boolean(res.custom),
+          delayMs: typeof res.delayMs === 'number' ? res.delayMs : 0,
           payload: res.payload ?? {},
         })
       } catch (err) {
@@ -346,6 +349,7 @@ export function createInterfacesWorkbenchSection(
     }
     const saveMockRule = async (interfaceId: string, clear = false): Promise<void> => {
       let parsedStatus: number | null = null
+      let parsedDelay: number | null = null
       if (!clear && mockStatusDraft.trim()) {
         const num = Number(mockStatusDraft.trim())
         if (!Number.isInteger(num) || num < 100 || num > 599) {
@@ -354,16 +358,25 @@ export function createInterfacesWorkbenchSection(
         }
         parsedStatus = num
       }
+      if (!clear && mockDelayDraft.trim()) {
+        const ms = Number(mockDelayDraft.trim())
+        if (!Number.isInteger(ms) || ms < 0 || ms > 30_000) {
+          setActionMessage('Mock 延迟需为 0–30000 之间的整数毫秒')
+          return
+        }
+        parsedDelay = ms
+      }
       const nextBody = clear ? null : mockBodyDraft.trim() ? mockBodyDraft : null
       setMockSaving(true)
       try {
         await call(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ mockStatus: clear ? null : parsedStatus, mockBody: nextBody }),
+          body: JSON.stringify({ mockStatus: clear ? null : parsedStatus, mockBody: nextBody, mockDelayMs: clear ? null : parsedDelay }),
         })
         if (clear) {
           setMockStatusDraft('')
           setMockBodyDraft('')
+          setMockDelayDraft('')
         }
         setActionMessage(clear ? '已恢复按契约自动生成 Mock' : '已保存自定义 Mock 规则')
         detail.reload()
@@ -388,9 +401,10 @@ export function createInterfacesWorkbenchSection(
     useEffect(() => {
       const current = detail.data?.item
       if (!current) return
-      const curWithMock = current as typeof current & { mockStatus?: number | null; mockBody?: string | null }
+      const curWithMock = current as typeof current & { mockStatus?: number | null; mockBody?: string | null; mockDelayMs?: number | null }
       setMockStatusDraft(typeof curWithMock.mockStatus === 'number' ? String(curWithMock.mockStatus) : '')
       setMockBodyDraft(typeof curWithMock.mockBody === 'string' ? curWithMock.mockBody : '')
+      setMockDelayDraft(typeof curWithMock.mockDelayMs === 'number' && curWithMock.mockDelayMs > 0 ? String(curWithMock.mockDelayMs) : '')
       setHeadersText(JSON.stringify(current.headers ?? {}, null, 2))
       const definedBody = (current.body ?? '').trim()
       if (definedBody) {
@@ -1071,7 +1085,7 @@ export function createInterfacesWorkbenchSection(
                         'div',
                         { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
                         h('strong', { style: { fontSize: 13 } }, '本机轻量 Mock'),
-                        h('span', { className: `tp-pill ${mockPreview?.custom ? 'tp-pill-amber' : 'tp-pill-green'}` }, `HTTP ${mockPreview?.status ?? 200}${mockPreview?.custom ? ' · 自定义规则' : ' · 契约自动生成'}`),
+                        h('span', { className: `tp-pill ${mockPreview?.custom ? 'tp-pill-amber' : 'tp-pill-green'}` }, `HTTP ${mockPreview?.status ?? 200}${mockPreview?.delayMs ? ` · 延迟 ${mockPreview.delayMs}ms` : ''}${mockPreview?.custom ? ' · 自定义规则' : ' · 契约自动生成'}`),
                         h(
                           'code',
                           { className: 'tp-mono', style: { fontSize: 12 } },
@@ -1115,6 +1129,14 @@ export function createInterfacesWorkbenchSection(
                         placeholder: '状态码（默认 200）',
                         'aria-label': 'Mock 自定义状态码',
                         onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMockStatusDraft(event.target.value),
+                      }),
+                      h('input', {
+                        className: 'tp-input',
+                        style: { width: 120 },
+                        value: mockDelayDraft,
+                        placeholder: '延迟 ms（0–30000）',
+                        'aria-label': 'Mock 弱网延迟毫秒',
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMockDelayDraft(event.target.value),
                       }),
                       h('input', {
                         className: 'tp-input',

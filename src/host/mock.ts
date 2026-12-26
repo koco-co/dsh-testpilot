@@ -186,19 +186,21 @@ export interface ResolvedMockResponse {
   status: number
   payload: unknown
   custom: boolean
+  delayMs: number
 }
 
-/** 解析最终 Mock 响应：优先应用接口级 mockStatus / mockBody 覆写，留空时回退契约自动生成。 */
+/** 解析最终 Mock 响应：优先应用接口级 mockStatus / mockBody / mockDelayMs 覆写，留空时回退契约自动生成。 */
 export function resolveMockResponse(iface: Interface, pathParams: Record<string, string> = {}): ResolvedMockResponse {
   const status = typeof iface.mockStatus === 'number' && iface.mockStatus >= 100 && iface.mockStatus <= 599 ? iface.mockStatus : 200
+  const delayMs = typeof iface.mockDelayMs === 'number' && iface.mockDelayMs > 0 ? Math.min(Math.round(iface.mockDelayMs), 30_000) : 0
   const rawBody = typeof iface.mockBody === 'string' ? iface.mockBody.trim() : ''
-  const custom = Boolean(iface.mockStatus || rawBody)
+  const custom = Boolean(iface.mockStatus || rawBody || delayMs > 0)
   if (rawBody) {
     try {
-      return { status, payload: JSON.parse(rawBody), custom }
+      return { status, payload: JSON.parse(rawBody), custom, delayMs }
     } catch {
-      return { status, payload: rawBody, custom }
+      return { status, payload: rawBody, custom, delayMs }
     }
   }
-  return { status, payload: generateMockPayload(iface, pathParams), custom }
+  return { status, payload: generateMockPayload(iface, pathParams), custom, delayMs }
 }

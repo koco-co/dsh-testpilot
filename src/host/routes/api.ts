@@ -225,6 +225,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       mockPath: `/tp/api/mock${normalizedPath}`,
       status: resolved.status,
       custom: resolved.custom,
+      delayMs: resolved.delayMs,
       payload: resolved.payload,
     })
     return true

@@ -927,9 +927,13 @@ export function apply(ctx: {
         return
       }
       const resolved = resolveMockResponse(matched.iface, matched.pathParams)
+      if (resolved.delayMs > 0) {
+        await new Promise((done) => setTimeout(done, resolved.delayMs))
+      }
       res.setHeader('x-tp-mock', 'true')
       res.setHeader('x-tp-mock-interface', matched.iface.id)
       res.setHeader('x-tp-mock-custom', resolved.custom ? 'true' : 'false')
+      res.setHeader('x-tp-mock-delay-ms', String(resolved.delayMs))
       send(res, resolved.status, resolved.payload)
       return
     }

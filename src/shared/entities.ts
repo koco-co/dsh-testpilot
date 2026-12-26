@@ -450,6 +450,8 @@ export const interfaceSchema = z.object({
   mockStatus: z.number().int().min(100).max(599).nullable().optional(),
   /** 本机轻量 Mock 自定义响应体（留空按 responseFields 自动生成）。 */
   mockBody: z.string().max(100_000).nullable().optional(),
+  /** 本机轻量 Mock 弱网延迟模拟（毫秒，0–30000）。 */
+  mockDelayMs: z.number().int().min(0).max(30_000).nullable().optional(),
   source: INTERFACE_SOURCE,
   status: z.enum(['draft', 'confirmed']),
   ...meta,
@@ -1232,6 +1234,7 @@ export const interfaceCreate = z.object({
   retry: retryPolicySchema.optional(),
   mockStatus: z.number().int().min(100).max(599).nullable().optional(),
   mockBody: z.string().max(100_000).nullable().optional(),
+  mockDelayMs: z.number().int().min(0).max(30_000).nullable().optional(),
 })
 
 export const interfacePatch = z.object({
@@ -1254,6 +1257,7 @@ export const interfacePatch = z.object({
   retry: retryPolicySchema.nullable().optional(),
   mockStatus: z.number().int().min(100).max(599).nullable().optional(),
   mockBody: z.string().max(100_000).nullable().optional(),
+  mockDelayMs: z.number().int().min(0).max(30_000).nullable().optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
 })
 

@@ -8097,6 +8097,26 @@ const ssUpdated = await api('/tp/api/shared-steps/SSTEP-001', {
 })
 expect(ssUpdated.status === 200 && ssUpdated.body.item?.steps?.length === 3, '#445 更新共享步骤失败')
 
+// #446：本机轻量 Mock 弱网延迟模拟（mockDelayMs）
+const mockDelayPatch = await api(`/tp/api/interfaces/${encodeURIComponent(mockApiId)}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ mockDelayMs: 120 }),
+})
+expect(mockDelayPatch.status === 200 && mockDelayPatch.body.item.mockDelayMs === 120, '#446 设置 mockDelayMs 失败')
+const tDelayStart = Date.now()
+const mockDelayedRes = await fetch(`${base}/tp/api/mock/mock-orders/ORD-SLOW`)
+const delayElapsed = Date.now() - tDelayStart
+expect(
+  mockDelayedRes.status === 200 &&
+    mockDelayedRes.headers.get('x-tp-mock-delay-ms') === '120' &&
+    delayElapsed >= 100,
+  `#446 Mock 弱网延迟未生效：status=${mockDelayedRes.status} delayHeader=${mockDelayedRes.headers.get('x-tp-mock-delay-ms')} elapsed=${delayElapsed}ms`,
+)
+await api(`/tp/api/interfaces/${encodeURIComponent(mockApiId)}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ mockDelayMs: null }),
+})
+
 server.close()
 if (ownedTargetProc) {
   try {

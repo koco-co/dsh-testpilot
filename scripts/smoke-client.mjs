@@ -1658,14 +1658,15 @@ assert(
   '#437 regression panel should include milestone readiness UI',
 )
 
-// #438 / #439：接口调试工作台支持本机轻量 Mock 预览、复制地址与自定义状态码/响应体规则
+// #438 / #439 / #446：接口调试工作台支持本机轻量 Mock 预览、复制地址与自定义状态码/延迟/响应体规则
 assert(
   clientBundleText.includes('/tp/api/mock-preview') &&
     clientBundleText.includes('Mock 预览') &&
     clientBundleText.includes('复制 Mock 地址') &&
     clientBundleText.includes('保存 Mock 规则') &&
-    clientBundleText.includes('恢复自动生成'),
-  '#439 interface workbench should include local Mock preview and custom rule UI',
+    clientBundleText.includes('恢复自动生成') &&
+    clientBundleText.includes('Mock 弱网延迟毫秒'),
+  '#446 interface workbench should include local Mock preview, custom rule, and delay UI',
 )
 
 // #441：响应 JSON 字段速采（120 节点上限、搜索筛选、存在性断言 + 存在）单测与 UI 断言
