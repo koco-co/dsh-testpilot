@@ -755,12 +755,7 @@ export function createWebModule(kit: ClientKit) {
       null,
       h(
         'div',
-        { className: 'tp-head' },
-        h(
-          'div',
-          { className: 'tp-row', style: { alignItems: 'center' } },
-          h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。' }),
-        ),
+        { className: 'tp-head', style: { justifyContent: 'flex-end' } },
         h(
           'div',
           { className: 'tp-row' },
@@ -798,7 +793,12 @@ export function createWebModule(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '脚本列表'),
+          h(
+            'div',
+            { className: 'tp-row', style: { alignItems: 'center', gap: 6 } },
+            h('h3', null, '脚本列表'),
+            h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。' }),
+          ),
           h('span', { className: 'tp-hint' }, `共 ${filteredScripts.length}${filteredScripts.length !== scripts.length ? `/${scripts.length}` : ''} 个脚本 · ${webRuns.length} 条 Web 执行记录`),
         ),
         h(
