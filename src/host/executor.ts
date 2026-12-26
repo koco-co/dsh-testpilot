@@ -335,13 +335,22 @@ export function evaluateAssertions(
         }
         case 'schema': {
           if (input.bodyJson === undefined) throw new Error('响应不是 JSON，无法做 schema 断言')
-          const validate = sharedAjv.compile(assertion.expected as object)
-          const ok = validate(input.bodyJson) === true
+          const rawSchema =
+            typeof assertion.expected === 'string'
+              ? (JSON.parse(assertion.expected) as object)
+              : (assertion.expected as object)
+          const targetPath = assertion.path?.trim()
+          const target = targetPath && targetPath !== '$' ? evalJsonPath(input.bodyJson, targetPath) : input.bodyJson
+          const validate = sharedAjv.compile(rawSchema)
+          const ok = validate(target) === true
+          const scopeLabel = targetPath && targetPath !== '$' ? `${targetPath} ` : ''
           return {
             ...base,
             ok,
-            actual: ok ? 'valid' : (validate.errors ?? []).map((item) => `${item.instancePath} ${item.message}`).join('; '),
-            message: ok ? 'JSON Schema 校验通过' : `JSON Schema 不匹配：${(validate.errors ?? []).map((item) => `${item.instancePath || '/'} ${item.message}`).join('; ')}`,
+            actual: ok ? 'valid' : (validate.errors ?? []).map((item) => `${item.instancePath || '/'} ${item.message}`).join('; '),
+            message: ok
+              ? `${scopeLabel}JSON Schema 校验通过`
+              : `${scopeLabel}JSON Schema 不匹配：${(validate.errors ?? []).map((item) => `${item.instancePath || '/'} ${item.message}`).join('; ')}`,
           }
         }
       }

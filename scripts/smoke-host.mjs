@@ -8169,6 +8169,73 @@ expect(
   '#448 on-first-retry attempt=1 应保留 trace.zip',
 )
 
+// #449 JSON Schema 自动推断 + 子路径 schema 断言 + 字符串 schema 兜底
+const { inferJsonSchema } = await import('../dist/shared/json-schema.js').catch(() => import('../src/shared/json-schema.ts').catch(() => ({ inferJsonSchema: null })))
+const schemaMod = inferJsonSchema
+  ? { inferJsonSchema }
+  : await (async () => {
+      const esbuild = await import('esbuild')
+      const out = await esbuild.build({
+        entryPoints: ['src/shared/json-schema.ts'],
+        bundle: true,
+        format: 'esm',
+        write: false,
+      })
+      return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
+    })()
+const inferred = schemaMod.inferJsonSchema({
+  code: 0,
+  data: { id: 101, name: 'alice', tags: ['qa', 'dev'] },
+  items: [{ id: 1, title: 'a' }, { id: 2, title: 'b', extra: true }],
+})
+expect(inferred.type === 'object' && Array.isArray(inferred.required) && inferred.required.includes('data'), '#449 inferJsonSchema 应推断顶层对象必填键')
+expect(
+  inferred.properties?.items?.type === 'array' &&
+    inferred.properties.items.items?.required?.includes('id') &&
+    !inferred.properties.items.items?.required?.includes('extra'),
+  '#449 inferJsonSchema 应对数组对象元素求交集必填字段',
+)
+// 复用本地目标服务发起带子路径 $.data 的 schema 断言（通过 & 失败）
+const schemaApi = await api('/tp/api/interfaces', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: 'Schema Subpath Check',
+    method: 'GET',
+    path: '/tp/api/health',
+    assertions: [
+      { type: 'schema', expected: JSON.stringify({ type: 'object', required: ['ok'], properties: { ok: { type: 'boolean' } } }) },
+      { type: 'schema', path: '$.ok', expected: { type: 'boolean' } },
+    ],
+  }),
+})
+expect(schemaApi.status === 201, `#449 创建带 schema 断言接口应成功，实际 ${schemaApi.status}`)
+const schemaPassRun = await api('/tp/api/execute', {
+  method: 'POST',
+  body: JSON.stringify({ interfaceId: schemaApi.body.item.id, environmentId: 'ENV-001' }),
+})
+expect(
+  schemaPassRun.status === 200 &&
+    schemaPassRun.body.run.status === 'passed' &&
+    schemaPassRun.body.result.assertions.length === 2 &&
+    schemaPassRun.body.result.assertions.every((a) => a.ok),
+  `#449 schema 字符串与子路径断言应全部通过，实际: ${JSON.stringify(schemaPassRun.body.result?.assertions)}`,
+)
+const schemaFailPatch = await api(`/tp/api/interfaces/${schemaApi.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ assertions: [{ type: 'schema', path: '$.ok', expected: { type: 'number' } }] }),
+})
+expect(schemaFailPatch.status === 200, '#449 更新 schema 断言应成功')
+const schemaFailRun = await api('/tp/api/execute', {
+  method: 'POST',
+  body: JSON.stringify({ interfaceId: schemaApi.body.item.id, environmentId: 'ENV-001' }),
+})
+expect(
+  schemaFailRun.status === 200 &&
+    schemaFailRun.body.run.status === 'failed' &&
+    String(schemaFailRun.body.result.assertions[0]?.message ?? '').includes('$.ok'),
+  `#449 schema 子路径断言失败应包含路径提示，实际: ${JSON.stringify(schemaFailRun.body.result?.assertions)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

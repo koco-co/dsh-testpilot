@@ -95,7 +95,7 @@ const ASSERTION_PLACEHOLDERS: Record<AssertionType, { path: string; expected: st
   regex: { path: '（可选）$.token', expected: '^[A-Za-z0-9]+$' },
   contains: { path: '', expected: '订单创建成功' },
   max_ms: { path: '', expected: '800' },
-  schema: { path: '', expected: '{"type":"object","required":["id"]}' },
+  schema: { path: '（可选）$.data', expected: '{"type":"object","required":["id"]}' },
 }
 
 /** 期望值转可编辑文本：字符串原样，其余按 JSON 序列化。 */
@@ -180,15 +180,15 @@ const validateAssertion = (draft: AssertionDraft): { error: string | null; value
     if (!path.startsWith('$')) return { error: 'JSONPath 路径必须以 $ 开头，例如 $.data.id。', value: null }
   } else if (draft.type === 'header') {
     if (!path) return { error: '响应头断言需要填写响应头名称，例如 content-type。', value: null }
-  } else if (draft.type === 'regex') {
-    if (path && !path.startsWith('$')) return { error: '正则断言若指定路径，必须以 $ 开头。', value: null }
+  } else if (draft.type === 'regex' || draft.type === 'schema') {
+    if (path && !path.startsWith('$')) return { error: `${draft.type === 'schema' ? 'JSON Schema' : '正则'}断言若指定路径，必须以 $ 开头。`, value: null }
   } else if (path) {
     return { error: '当前断言类型不需要填写路径，请留空。', value: null }
   }
   const expected = parseExpected(draft.type, draft.expected)
   if (!expected.ok) return { error: expected.error, value: null }
   const value: Record<string, unknown> = { type: draft.type, expected: expected.value }
-  if (path && (JSONPATH_ASSERTION_TYPES.has(draft.type) || draft.type === 'header' || draft.type === 'regex')) value.path = path
+  if (path && (JSONPATH_ASSERTION_TYPES.has(draft.type) || draft.type === 'header' || draft.type === 'regex' || draft.type === 'schema')) value.path = path
   if (message) value.message = message
   return { error: null, value }
 }

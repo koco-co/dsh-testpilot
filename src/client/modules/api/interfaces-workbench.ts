@@ -25,6 +25,7 @@ import {
   type EnvVarSuggestion,
 } from './env-var-autocomplete.js'
 import { extractJsonLeaves, filterJsonLeaves } from './response-json-picker.js'
+import { inferJsonSchema } from '../../../shared/json-schema.js'
 
 export function createInterfacesWorkbenchSection(
   kit: ClientKit,
@@ -753,6 +754,42 @@ export function createInterfacesWorkbenchSection(
           body: JSON.stringify({ assertions: nextAssertions }),
         })
         setAdoptNotice(`已添加存在性断言：${path} 存在且非空`)
+        detail.reload()
+        props.onChanged()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      } finally {
+        setAdoptingKey(null)
+      }
+    }
+
+    const adoptSchemaAssertionFromResponse = async (): Promise<void> => {
+      if (!item || !execResult?.response?.bodyPreview) return
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(execResult.response.bodyPreview)
+      } catch {
+        setAdoptNotice('当前响应不是合法 JSON，无法生成 Schema 断言')
+        return
+      }
+      const schema = inferJsonSchema(parsed)
+      const existingAssertions = item.assertions ?? []
+      if (existingAssertions.some((a) => a.type === 'schema' && !a.path && JSON.stringify(a.expected) === JSON.stringify(schema))) {
+        setAdoptNotice('已存在相同的整包 JSON Schema 断言')
+        return
+      }
+      setAdoptingKey('schema:$')
+      setAdoptNotice(null)
+      try {
+        const nextAssertions = [
+          ...existingAssertions,
+          { type: 'schema' as const, expected: schema },
+        ]
+        await call(`/tp/api/interfaces/${props.apiId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ assertions: nextAssertions }),
+        })
+        setAdoptNotice('已根据当前响应生成并添加 JSON Schema 契约断言')
         detail.reload()
         props.onChanged()
       } catch (err) {
@@ -1723,6 +1760,17 @@ export function createInterfacesWorkbenchSection(
                                   'aria-label': '筛选响应字段',
                                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setLeafFilter(event.target.value),
                                 }),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-btn tp-btn-sm',
+                                    disabled: adoptingKey !== null,
+                                    title: '根据当前 JSON 响应自动推断并添加整包 JSON Schema 契约断言',
+                                    onClick: () => { void adoptSchemaAssertionFromResponse() },
+                                  },
+                                  adoptingKey === 'schema:$' ? '生成中…' : '+ 生成 Schema 断言',
+                                ),
                                 h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '一键写入接口断言、存在性校验或变量提取'),
                               ),
                               h(
