@@ -272,3 +272,129 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
     await rm(jobDir, { recursive: true, force: true }).catch(() => undefined)
   }
 }
+
+export interface WebCodegenOutcome {
+  ok: boolean
+  source: string
+  rawSource: string
+  empty: boolean
+  error?: string
+}
+
+/** 将 `playwright-core codegen --target=javascript` 的原始输出转为 TestPilot 标准脚本模板。 */
+export function convertCodegenToTestPilotScript(rawJs: string, baseUrl?: string): string {
+  const normalizedBase = (baseUrl ?? '').trim().replace(/\/+$/, '')
+  const skipPatterns = [
+    /^const\s+\{\s*chromium\b/,
+    /^import\s+/,
+    /^\(async\s*\(\)\s*=>\s*\{/,
+    /^\}\)\(\);?$/,
+    /^const\s+browser\s*=\s*await\s+chromium\.launch\b/,
+    /^const\s+context\s*=\s*await\s+browser\.newContext\b/,
+    /^const\s+page\s*=\s*await\s+context\.newPage\b/,
+    /^await\s+context\.close\(\);?$/,
+    /^await\s+browser\.close\(\);?$/,
+    /^\/\/\s*-{5,}/,
+  ]
+  const actionLines: string[] = []
+  for (const rawLine of rawJs.split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed) continue
+    if (skipPatterns.some((re) => re.test(trimmed))) continue
+    let line = trimmed
+    if (normalizedBase) {
+      const escaped = normalizedBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      line = line.replace(
+        new RegExp(`page\\.goto\\((['"])${escaped}([^'"]*)\\1`, 'g'),
+        (_, _q: string, rest: string) => (rest ? `page.goto(baseUrl + ${JSON.stringify(rest)}` : 'page.goto(baseUrl'),
+      )
+    }
+    actionLines.push(line)
+  }
+  if (actionLines.length === 0) return ''
+  const indented = actionLines.map((line) => `    ${line}`).join('\n')
+  return [
+    'export default async function ({ page, baseUrl, step, assert }) {',
+    "  await step('录制步骤', async () => {",
+    indented,
+    '  })',
+    '}',
+    '',
+  ].join('\n')
+}
+
+function resolvePlaywrightCliPath(): string | null {
+  const candidates = [
+    join(pluginRoot(), 'node_modules', 'playwright-core', 'cli.js'),
+    join(process.cwd(), 'node_modules', 'playwright-core', 'cli.js'),
+  ]
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+/** 唤起本机 `playwright-core codegen` 录制窗口并在关闭浏览器后读取转换脚本。 */
+export async function runWebCodegen(
+  spawn: WebSpawnFn,
+  nodeExecutable: string,
+  options: {
+    url: string
+    baseUrl?: string
+    timeoutMs?: number
+    artifactsDir?: string
+  },
+): Promise<WebCodegenOutcome> {
+  const cliPath = resolvePlaywrightCliPath()
+  if (!cliPath) {
+    return {
+      ok: false,
+      source: '',
+      rawSource: '',
+      empty: true,
+      error: '未找到本机 playwright-core CLI，请确认已安装依赖（pnpm install）',
+    }
+  }
+  const root = options.artifactsDir ?? artifactsRoot()
+  const jobDir = join(root, 'jobs', `codegen-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+  const outPath = join(jobDir, 'recorded.js')
+  const timeoutMs = Math.min(Math.max(options.timeoutMs ?? 10 * 60_000, 10_000), 15 * 60_000)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    await mkdir(jobDir, { recursive: true, mode: 0o700 })
+    const handle = spawn({
+      signal: controller.signal,
+      argv: [nodeExecutable, cliPath, 'codegen', '--channel=chrome', '--target=javascript', '--output', outPath, options.url],
+      cwd: pluginRoot(),
+      stdio: {
+        stdin: 'ignore',
+        stdout: { maxBytes: 64 * 1024 },
+        stderr: { maxBytes: 64 * 1024 },
+      },
+      graceMs: 3000,
+    })
+    const outcome = await handle.done
+    if (controller.signal.aborted) {
+      return { ok: false, source: '', rawSource: '', empty: true, error: '录制超时，已自动结束录制窗口' }
+    }
+    const rawSource = existsSync(outPath) ? await readFile(outPath, 'utf8') : ''
+    const source = convertCodegenToTestPilotScript(rawSource, options.baseUrl)
+    if (!source && outcome.exitCode !== 0) {
+      const stderr = handle.collected?.stderr?.text?.slice(-1000) ?? ''
+      return {
+        ok: false,
+        source: '',
+        rawSource,
+        empty: true,
+        error: `Playwright 录制器退出异常（exit=${String(outcome.exitCode)}）${stderr ? `：${stderr}` : ''}`,
+      }
+    }
+    return { ok: true, source, rawSource, empty: !source }
+  } catch (error) {
+    return { ok: false, source: '', rawSource: '', empty: true, error: toErrorMessage(error) }
+  } finally {
+    clearTimeout(timer)
+    await rm(jobDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+}

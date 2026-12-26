@@ -271,6 +271,32 @@ const ctx = {
     },
     spawn(spec) {
       webSpawns.push(spec)
+      if (spec.argv.includes('codegen')) {
+        const outIdx = spec.argv.indexOf('--output')
+        const outFile = outIdx >= 0 ? spec.argv[outIdx + 1] : ''
+        const targetUrl = spec.argv[spec.argv.length - 1] ?? 'http://127.0.0.1:18082/login'
+        if (outFile) {
+          writeFileSync(
+            outFile,
+            [
+              "const { chromium } = require('playwright');",
+              '(async () => {',
+              '  const browser = await chromium.launch({ headless: false });',
+              '  const context = await browser.newContext();',
+              '  const page = await context.newPage();',
+              `  await page.goto(${JSON.stringify(targetUrl)});`,
+              "  await page.getByRole('button', { name: '登录' }).click();",
+              '  await context.close();',
+              '  await browser.close();',
+              '})();',
+            ].join('\n'),
+          )
+        }
+        return {
+          done: Promise.resolve({ exitCode: 0 }),
+          collected: { stdout: { text: '' }, stderr: { text: '' } },
+        }
+      }
       const jobText = readFileSync(spec.argv[2], 'utf8')
       const jobMode = statSync(spec.argv[2]).mode & 0o777
       const job = JSON.parse(jobText)
@@ -7867,6 +7893,33 @@ expect(
     Array.isArray(oaPreview2.body.affectedScenarios) &&
     oaPreview2.body.affectedScenarios.some((s) => s.id === dropScenario.body.item.id),
   `#434 OpenAPI 移除接口时预览应识别 removed 与 affectedScenarios：${JSON.stringify(oaPreview2.body)}`,
+)
+
+// #435：Web Playwright codegen 录制器路由校验（非法地址/非回环拒绝 + 录制脚本转换回填）
+const codegenBadUrl = await api('/tp/api/webscripts/codegen', {
+  method: 'POST',
+  body: JSON.stringify({ url: 'not-a-url' }),
+})
+expect(codegenBadUrl.status === 422, `#435 非法录制地址应返回 422，实际 ${codegenBadUrl.status}`)
+const codegenNonLoopback = await api('/tp/api/webscripts/codegen', {
+  method: 'POST',
+  body: JSON.stringify({ url: 'http://example.com/login' }),
+})
+expect(codegenNonLoopback.status === 422, `#435 非回环未放行录制地址应返回 422，实际 ${codegenNonLoopback.status}`)
+const codegenOk = await api('/tp/api/webscripts/codegen', {
+  method: 'POST',
+  body: JSON.stringify({ url: `${env.body.item.baseUrl}/login`, environmentId: env.body.item.id }),
+})
+expect(
+  codegenOk.status === 200 &&
+    codegenOk.body.ok === true &&
+    codegenOk.body.empty === false &&
+    typeof codegenOk.body.source === 'string' &&
+    codegenOk.body.source.includes('export default async function ({ page, baseUrl, step, assert })') &&
+    codegenOk.body.source.includes('page.goto(baseUrl + "/login")') &&
+    codegenOk.body.source.includes("page.getByRole('button', { name: '登录' }).click()") &&
+    !codegenOk.body.source.includes('chromium.launch'),
+  `#435 codegen 录制脚本转换异常：${JSON.stringify(codegenOk.body)}`,
 )
 
 server.close()

@@ -34,7 +34,7 @@
 | | #85 `ci.yml` 绑定分支保护 | 已完成：`main` 分支保护已将 `verify` 设为必过检查 |
 | | 用例节点流分组视图与细节打磨 | 对齐高频多步骤编排与单步调试体验 |
 | | 前端 `src/client/client.tsx` 持续按业务域拆分 | 已完成样式/文案/图标/提示词/配置与元素包装器（`ui/element-wrapper.ts`）拆分，并将 `modules/api.ts`、`modules/functional.ts`、`run-detail.ts`、`runs.ts`、`settings.ts`、`guides.ts` 全部独立成模块 |
-| **Web 与 APP** | Playwright 录制器（codegen）与多浏览器矩阵 | 当前优先保障 Chromium 稳定回放 |
+| **Web 与 APP** | Playwright 录制器（codegen）与多浏览器矩阵 | 录制器（codegen）已接入脚本编辑抽屉并自动回填；多浏览器矩阵继续推迟，优先保障 Chromium 稳定回放 |
 | | 高帧率 scrcpy 投屏与 iOS 真机执行 | Android 已交付 Appium 托管执行、adb 投屏触控与 `uiautomator dump` 控件树解析；scrcpy 流与 iOS 留待远期评估 |
 | **文档与报告** | 扫描件 PDF OCR 解析 | 当前已支持 Markdown / JSON / HTML / PDF 报告导出与文本层 PDF 解析，图片与扫描件通过 AI 读取本地路径处理 |
 | **团队协同** | 多角色权限、Git 资产双向同步与外部通知 Webhook | 当前定位单机个人使用，架构预留扩展空间 |

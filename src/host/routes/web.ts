@@ -15,7 +15,7 @@ import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../c
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { describeHostError } from "../errors.js"
-import { artifactsRoot, probeWritableDir, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
+import { artifactsRoot, probeWritableDir, runWebCodegen, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
@@ -584,6 +584,44 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     const updated = { ...existing, status: 'finished' as const, updatedAt: nowIso() }
     await batchesTable.put(id, updated)
     send(res, 200, { ok: true, item: updated })
+    return true
+  }
+
+  if (method === 'POST' && path === '/tp/api/webscripts/codegen') {
+    const raw = (await readJson(req)) as { url?: unknown; environmentId?: unknown; timeoutMs?: unknown }
+    const envId = typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : undefined
+    let envBaseUrl: string | undefined
+    if (envId) {
+      const env = await environments.get(envId)
+      if (!env) throw new HttpError(404, `测试环境不存在：${envId}`)
+      envBaseUrl = env.baseUrl
+    }
+    const targetUrl = (typeof raw.url === 'string' ? raw.url.trim() : '') || envBaseUrl || ''
+    if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+      throw new HttpError(422, '请填写以 http:// 或 https:// 开头的合法录制地址')
+    }
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const urlCheck = await checkTargetUrlStrict(targetUrl, wsSec.allowlist)
+    if (!urlCheck.ok) {
+      throw new HttpError(422, urlCheck.message, urlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+    }
+    if (!ctx.subprocess) throw new HttpError(503, '当前宿主未提供 subprocess 服务，无法启动 Playwright 录制器')
+    const nodeExe = await ctx.subprocess.resolveExecutable('node')
+    const outcome = await runWebCodegen(ctx.subprocess.spawn as unknown as WebSpawnFn, nodeExe, {
+      url: targetUrl,
+      baseUrl: envBaseUrl,
+      timeoutMs: typeof raw.timeoutMs === 'number' ? raw.timeoutMs : undefined,
+    })
+    if (!outcome.ok) {
+      throw new HttpError(500, outcome.error ?? '启动 Playwright 录制器失败')
+    }
+    send(res, 200, {
+      ok: true,
+      url: targetUrl,
+      source: outcome.source,
+      rawSource: outcome.rawSource,
+      empty: outcome.empty,
+    })
     return true
   }
 

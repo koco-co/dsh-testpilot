@@ -1631,6 +1631,14 @@ for (const [moduleId, pageId] of [['perf', 'scenarios'], ['app', 'devices']]) {
   assert(html.includes('tp-exp-badge'), `#431 ${moduleId}:${pageId} should still render experimental badge`)
 }
 
+// #435：Web 脚本编辑器包含 Playwright 录制器（codegen）入口与接口路径
+assert(
+  clientBundleText.includes('/tp/api/webscripts/codegen') &&
+    clientBundleText.includes('录制脚本') &&
+    clientBundleText.includes('开始录制'),
+  '#435 web script drawer should include Playwright codegen recorder UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

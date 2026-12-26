@@ -226,10 +226,52 @@ export function createWebModule(kit: ClientKit) {
     const [headless, setHeadless] = useState(true)
     const [source, setSource] = useState('')
     const [sourceCaseId, setSourceCaseId] = useState('')
+    const [showCodegen, setShowCodegen] = useState(false)
+    const [codegenUrl, setCodegenUrl] = useState('')
+    const [codegenBusy, setCodegenBusy] = useState(false)
     const cases = useLoad<{ items: Array<{ id: string; title: string; kind: string; status: string; webScriptId?: string | null }> }>(() => call('/tp/api/cases'), [])
+    const webEnvs = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/tp/api/environments?scope=web'), [])
     const [initialized, setInitialized] = useState(isCreate)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+
+    useEffect(() => {
+      if (!codegenUrl && webEnvs.data?.items?.[0]?.baseUrl) {
+        setCodegenUrl(webEnvs.data.items[0].baseUrl)
+      }
+    }, [codegenUrl, webEnvs.data])
+
+    const startCodegen = async (): Promise<void> => {
+      const target = codegenUrl.trim()
+      if (!target || !/^https?:\/\//i.test(target)) {
+        setError('请填写以 http:// 或 https:// 开头的录制地址')
+        return
+      }
+      setCodegenBusy(true)
+      setError(null)
+      try {
+        const matchedEnv = (webEnvs.data?.items ?? []).find((e) => target.startsWith(e.baseUrl.replace(/\/+$/, '')))
+        const data = await call('/tp/api/webscripts/codegen', {
+          method: 'POST',
+          body: JSON.stringify({
+            url: target,
+            ...(matchedEnv ? { environmentId: matchedEnv.id } : {}),
+          }),
+        })
+        if (data.empty || !data.source) {
+          showToast.info('未检测到录制操作，脚本源码保持不变')
+        } else {
+          setSource(String(data.source))
+          setFieldErrors((p) => ({ ...p, source: '' }))
+          setShowCodegen(false)
+          showToast.success('已自动回填 Playwright 录制脚本')
+        }
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setCodegenBusy(false)
+      }
+    }
 
     useEffect(() => {
       if (initialized || !script) return
@@ -325,8 +367,59 @@ export function createWebModule(kit: ClientKit) {
           'div',
           { className: 'tp-web-editor-meta' },
           h('span', { className: 'tp-hint' }, '可用 page、baseUrl、step、assert；执行默认 headless、超时 60s。'),
-          h('button', { type: 'button', className: 'tp-btn', onClick: () => setSource(WEB_DEFAULT_SOURCE) }, '插入示例'),
+          h(
+            'div',
+            { className: 'tp-row', style: { gap: 6 } },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn',
+                disabled: codegenBusy,
+                onClick: () => setShowCodegen((v) => !v),
+                title: '唤起本机 Playwright 录制器并自动回填脚本源码',
+              },
+              codegenBusy ? '录制中…' : '录制脚本',
+            ),
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => setSource(WEB_DEFAULT_SOURCE) }, '插入示例'),
+          ),
         ),
+        showCodegen
+          ? h(
+              'div',
+              { className: 'tp-panel', style: { padding: '10px 12px', marginBottom: 8 } },
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                h('input', {
+                  className: 'tp-input',
+                  style: { flex: 1 },
+                  value: codegenUrl,
+                  placeholder: '输入录制目标地址（如 http://127.0.0.1:18082）',
+                  'aria-label': '录制目标地址',
+                  disabled: codegenBusy,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setCodegenUrl(event.target.value),
+                }),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    disabled: codegenBusy || !codegenUrl.trim(),
+                    onClick: () => { void startCodegen() },
+                  },
+                  codegenBusy ? '等待关闭录制窗口…' : '开始录制',
+                ),
+              ),
+              h(
+                'div',
+                { className: 'tp-hint', style: { marginTop: 6 } },
+                codegenBusy
+                  ? '已打开本机 Playwright 录制窗口：在浏览器中完成点击/输入后关闭窗口，脚本会自动转换并回填到下方编辑器。'
+                  : '仅允许回环地址或已在安全白名单放行的目标站点；关闭录制窗口后自动转换为 TestPilot 标准脚本。',
+              ),
+            )
+          : null,
         h('textarea', {
           className: `tp-web-editor${fieldErrors.source ? ' tp-input-err' : ''}`,
           value: source,
