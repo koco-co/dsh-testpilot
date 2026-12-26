@@ -112,11 +112,19 @@ export function createAiService(deps: AiServiceDeps) {
     const scoped = createScopedDomain(deps.getDomain()!, run.projectId || DEFAULT_PROJECT_ID)
     const iface = run.interfaceId ? await scoped.table<Interface>('interfaces').get(run.interfaceId) : null
     const env = run.environmentId ? await scoped.table<Environment>('environments').get(run.environmentId) : null
+    const truncateDetail = (raw: string | null | undefined, max = 1000): string | null => {
+      if (!raw) return null
+      const safe = (redactText(String(raw)) ?? '').trim()
+      if (!safe) return null
+      return safe.length > max ? `${safe.slice(0, max)}…` : safe
+    }
     const evidence = {
       runId: run.id,
       kind: run.kind,
       status: run.status,
       error: run.error,
+      errorDetail: truncateDetail(run.errorDetail),
+      artifacts: Array.isArray(run.artifacts) ? run.artifacts : [],
       interface: iface ? { id: iface.id, name: iface.name, method: iface.method, path: iface.path } : null,
       environment: env ? { id: env.id, name: env.name, baseUrl: env.baseUrl } : null,
       request: run.request,
@@ -130,6 +138,7 @@ export function createAiService(deps: AiServiceDeps) {
         statusCode: step.statusCode,
         ms: step.ms,
         error: step.error,
+        errorDetail: truncateDetail(step.errorDetail, 600),
         extracted: step.extracted,
       })),
       extracted: run.extracted,
@@ -139,10 +148,10 @@ export function createAiService(deps: AiServiceDeps) {
     const prompt = [
       `请分析下面这次测试运行为什么失败，并给出可执行的排查建议。`,
       `要求：`,
-      `1. cause：失败三因归类，只能是 "case"（用例/断言本身写错）、"env"（环境、数据、网络、配置问题）、"product"（被测系统缺陷）；`,
+      `1. cause：失败三因归类，只能是 "case"（用例/断言/定位器本身写错或过期）、"env"（环境、服务不可达、数据、网络、配置问题）、"product"（被测系统缺陷）；若 errorDetail 显示已打开页面但在等待某个选择器/定位器超时（如 waitForSelector / locator timeout），优先归类为 "case"（除非同时出现网络不可达/5xx/连接拒绝）；`,
       `2. summary：一句话概括失败现象；`,
-      `3. rootCause：最可能的根因，必须引用证据，无法确定时明确写「证据不足」；`,
-      `4. evidence：逐条引用关键证据（请求、响应、断言差异、步骤状态），不要编造；`,
+      `3. rootCause：最可能的根因，必须优先引用 errorDetail 与步骤证据，无法确定时明确写「证据不足」；`,
+      `4. evidence：逐条引用关键证据（errorDetail、请求、响应、断言差异、步骤状态），不要编造；`,
       `5. suggestions：1-4 条下一步动作，不得建议降低或删除断言；`,
       `6. 只输出 JSON：{"cause":"case|env|product","summary":"...","rootCause":"...","evidence":["..."],"suggestions":["..."]}`,
       ``,
