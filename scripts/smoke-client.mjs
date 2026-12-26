@@ -1255,6 +1255,21 @@ assert(
     missingExplicitSerial.screenSerial === null,
   '#256 已手选但不存在的模拟器不得回退成首项',
 )
+const onlineWithoutSerial = { id: 'DEV-NO-SERIAL', name: 'Pix', platform: 'android', serial: '', status: 'online' }
+const preferOnlineEmulator = resolveWorkbenchSelection([onlineWithoutSerial], [emulatorOnline], null, null)
+assert(
+  preferOnlineEmulator.selectedEmulator?.serial === 'emulator-5554' &&
+    preferOnlineEmulator.screenSerial === 'emulator-5554' &&
+    preferOnlineEmulator.selected === null,
+  '#426 无序列号在线设备与运行中模拟器共存时，应优先选中运行中模拟器并派生 screenSerial',
+)
+const preferSerialDevice = resolveWorkbenchSelection([onlineWithoutSerial, androidDevice], [emulatorOnline], null, null)
+assert(
+  preferSerialDevice.selected?.id === 'DEV-1' &&
+    preferSerialDevice.selectedEmulator === null &&
+    preferSerialDevice.screenSerial === 'R58M123',
+  '#426 无序列号设备、带序列号在线 Android 设备与运行中模拟器共存时，应优先选中带序列号设备',
+)
 // #62：列表页大小不再提供 100 条/页；分页表要把过滤后的总行数（含表头）写入 aria-rowcount。
 assert(clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50]'), '#62 page-size options should stop at 50 rows per page')
 assert(!clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50, 100]'), '#62 must not keep the 100-row page size option')

@@ -9,8 +9,8 @@ export interface WorkbenchSelection {
 
 /**
  * #256：设备工作台的单选状态派生。
- * 进入工作台时只要检测到运行中的模拟器，就直接把它作为当前选择（并给出画面序列号），
- * 不要求用户重新打开下拉再选一次；显式选择设备或模拟器序列号时始终优先。
+ * 显式选择设备或模拟器序列号时始终优先；未手选时优先选择带序列号、可直接投屏的在线 Android 设备
+ * 或运行中模拟器（避免无序列号的历史登记设备抢占默认选中，导致画面区显示不可用）。
  */
 export function resolveWorkbenchSelection(
   devices: DeviceItem[],
@@ -18,16 +18,32 @@ export function resolveWorkbenchSelection(
   selectedId: string | null,
   selectedSerial: string | null,
 ): WorkbenchSelection {
-  const selectedDevice =
-    selectedSerial !== null
-      ? null
-      : devices.find((item) => item.id === selectedId) ?? devices.find((item) => item.status === 'online') ?? null
-  const fallbackEmulator =
-    selectedSerial === null && !selectedDevice
-      ? sessions.find((item) => Boolean(item.serial) && item.state === 'online') ?? sessions.find((item) => Boolean(item.serial)) ?? null
-      : null
-  const selectedEmulator =
-    selectedSerial === null ? fallbackEmulator : sessions.find((item) => item.serial === selectedSerial) ?? null
+  if (selectedSerial !== null) {
+    const selectedEmulator = sessions.find((item) => item.serial === selectedSerial) ?? null
+    return {
+      selectedDevice: null,
+      selectedEmulator,
+      selected: null,
+      screenSerial: selectedEmulator?.serial ?? null,
+    }
+  }
+  if (selectedId !== null) {
+    const explicitDevice = devices.find((item) => item.id === selectedId) ?? null
+    if (explicitDevice) {
+      return {
+        selectedDevice: explicitDevice,
+        selectedEmulator: null,
+        selected: explicitDevice,
+        screenSerial: explicitDevice.platform === 'android' && explicitDevice.serial ? explicitDevice.serial : null,
+      }
+    }
+  }
+  const onlineWithSerial = devices.find((item) => item.status === 'online' && item.platform === 'android' && Boolean(item.serial?.trim())) ?? null
+  const fallbackEmulator = onlineWithSerial
+    ? null
+    : sessions.find((item) => Boolean(item.serial) && item.state === 'online') ?? sessions.find((item) => Boolean(item.serial)) ?? null
+  const selectedDevice = onlineWithSerial ?? (fallbackEmulator ? null : devices.find((item) => item.status === 'online') ?? null)
+  const selectedEmulator = selectedDevice ? null : fallbackEmulator
   const selected = selectedEmulator !== null ? null : selectedDevice
   const screenSerial = selectedEmulator?.serial ?? (selected?.platform === 'android' && selected.serial ? selected.serial : null)
   return { selectedDevice, selectedEmulator, selected, screenSerial }
