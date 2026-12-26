@@ -30,6 +30,7 @@ import { consumeOneTimeCredential } from "../../core/credentials.js"
 import { computeCaseAggregatedStatus, findPendingUpdateBlocker, propagateCaseSyncStatus } from "../../core/traceability.js"
 import { collect, nextEntityId } from "../../core/storage.js"
 import { evaluateAiPreReview } from '../../../shared/ai-pre-review.js'
+import { parseCaseTable } from '../../../shared/case-import.js'
 import type { RouteContext } from "../../core/route-context.js"
 import { coveredCaseSpecFields } from "../../core/storage.js"
 import { runAtomicBatch } from "./batch.js"
@@ -452,6 +453,98 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
         }
       },
     })
+  }
+
+  /* ---------------- CSV / Markdown 表格批量导入用例（#450） ---------------- */
+  if (method === 'POST' && path === '/tp/api/cases/import-table') {
+    const body = (await readJson(req)) as Record<string, unknown>
+    const text = typeof body?.text === 'string' ? body.text : ''
+    if (!text.trim()) throw new HttpError(422, '请提供非空的 CSV 或 Markdown 表格内容')
+    if (text.length > 512_000) throw new HttpError(422, '导入表格文本不能超过 512KB')
+    const fmtRaw = body?.format
+    const format: 'auto' | 'csv' | 'markdown' = fmtRaw === 'csv' || fmtRaw === 'markdown' ? fmtRaw : 'auto'
+    const moduleId = typeof body?.moduleId === 'string' && body.moduleId.trim() ? body.moduleId.trim() : null
+    const dryRun = body?.dryRun === true
+    const skipDuplicateTitle = body?.skipDuplicateTitle !== false
+
+    const parsed = parseCaseTable(text, format)
+    const existingCases = await collect(cases)
+    const existingTitles = new Set(existingCases.map((c) => c.title.trim().toLowerCase()))
+    const seenInBatch = new Set<string>()
+
+    const toCreate: typeof parsed.rows = []
+    const duplicates: Array<{ rowIndex: number; title: string }> = []
+    for (const row of parsed.rows) {
+      const key = row.title.trim().toLowerCase()
+      const isDup = existingTitles.has(key) || seenInBatch.has(key)
+      if (isDup && skipDuplicateTitle) {
+        duplicates.push({ rowIndex: row.rowIndex, title: row.title })
+        continue
+      }
+      seenInBatch.add(key)
+      toCreate.push(row)
+    }
+
+    if (dryRun) {
+      send(res, 200, {
+        ok: true,
+        dryRun: true,
+        format: parsed.format,
+        headers: parsed.headers,
+        totalParsed: parsed.rows.length,
+        importableCount: toCreate.length,
+        duplicateCount: duplicates.length,
+        duplicates: duplicates.slice(0, 20),
+        warnings: parsed.warnings,
+        preview: toCreate.slice(0, 10),
+      })
+      return true
+    }
+
+    const at = nowIso()
+    const creator = createdByOf(req)
+    const created: TestCase[] = []
+    for (const row of toCreate) {
+      const id = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'case')
+      const item: TestCase = {
+        id,
+        projectId: DEFAULT_PROJECT_ID,
+        moduleId,
+        testPointId: null,
+        interfaceId: null,
+        scenarioId: null,
+        caseSpecId: null,
+        caseSpecVersion: 0,
+        caseSpecCoveredFields: [],
+        title: row.title,
+        kind: row.kind,
+        priority: row.priority,
+        preconditions: row.preconditions || undefined,
+        tags: row.tags.length > 0 ? row.tags : undefined,
+        steps: row.steps,
+        structuredSteps: row.structuredSteps.length > 0 ? row.structuredSteps : undefined,
+        status: 'draft',
+        review: 'pending',
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+        createdBy: creator,
+      }
+      await cases.put(id, item)
+      created.push(item)
+    }
+    if (created.length > 0) {
+      await rc.services.writeAudit('case.import_table', created[0].id, `表格导入 ${created.length} 条用例（跳过重复 ${duplicates.length} 条）`)
+    }
+    send(res, 201, {
+      ok: true,
+      format: parsed.format,
+      importedCount: created.length,
+      duplicateCount: duplicates.length,
+      warnings: parsed.warnings,
+      items: created,
+    })
+    return true
   }
 
   /* ---------------- 功能用例级共享步骤库（#445） ---------------- */

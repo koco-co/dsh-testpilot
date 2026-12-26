@@ -170,6 +170,7 @@ export interface CaseItem {
   tags?: string[]
   steps: string[]
   structuredSteps?: StructuredStepItem[]
+  sharedStepIds?: string[]
   moduleId: string | null
   testPointId?: string | null
   interfaceId?: string | null

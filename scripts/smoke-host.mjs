@@ -8236,6 +8236,43 @@ expect(
   `#449 schema 子路径断言失败应包含路径提示，实际: ${JSON.stringify(schemaFailRun.body.result?.assertions)}`,
 )
 
+// #450 功能用例 CSV / Markdown 表格批量导入（dryRun 预览 + 重名跳过 + 真实落库）
+const csvSample = [
+  '标题,优先级,前置条件,步骤,预期结果,标签',
+  '表格导入登录校验,P1,已有测试账号,"1.输入账号密码;2.点击登录","1.校验通过;2.进入工作台",冒烟/鉴权',
+  '表格导入密码错误,P2,已有测试账号,"1.输入错误密码","提示密码错误",异常',
+].join('\n')
+const csvPreview = await api('/tp/api/cases/import-table', {
+  method: 'POST',
+  body: JSON.stringify({ text: csvSample, dryRun: true }),
+})
+expect(
+  csvPreview.status === 200 && csvPreview.body.format === 'csv' && csvPreview.body.importableCount === 2,
+  `#450 CSV dryRun 预览应解析 2 条，实际 ${JSON.stringify(csvPreview.body)}`,
+)
+const csvCommit = await api('/tp/api/cases/import-table', {
+  method: 'POST',
+  body: JSON.stringify({ text: csvSample, dryRun: false }),
+})
+expect(
+  csvCommit.status === 201 && csvCommit.body.importedCount === 2 && csvCommit.body.items[0].structuredSteps?.length === 2,
+  `#450 CSV 真实导入应落库 2 条并带结构化步骤，实际 ${JSON.stringify(csvCommit.body)}`,
+)
+const mdSample = [
+  '| 标题 | 优先级 | 步骤 | 预期结果 |',
+  '| --- | --- | --- | --- |',
+  '| 表格导入登录校验 | P1 | 重复项测试 | 应跳过 |',
+  '| Markdown新增用例 | P0 | 打开设置页 | 展示配置项 |',
+].join('\n')
+const mdCommit = await api('/tp/api/cases/import-table', {
+  method: 'POST',
+  body: JSON.stringify({ text: mdSample, format: 'auto', skipDuplicateTitle: true }),
+})
+expect(
+  mdCommit.status === 201 && mdCommit.body.format === 'markdown' && mdCommit.body.importedCount === 1 && mdCommit.body.duplicateCount === 1,
+  `#450 Markdown 导入应跳过 1 条重名并新增 1 条，实际 ${JSON.stringify(mdCommit.body)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

@@ -121,6 +121,24 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
     const [testData, setTestData] = useState('')
     const [tags, setTags] = useState<string[]>([])
     const [newSteps, setNewSteps] = useState<StructuredStepItem[]>([{ seq: 1, action: '', expected: '' }])
+    const [newSharedStepIds, setNewSharedStepIds] = useState<string[]>([])
+
+    // 表格批量导入（CSV / Markdown）
+    const [importDrawerOpen, setImportDrawerOpen] = useState(false)
+    const [importText, setImportText] = useState('')
+    const [importFormat, setImportFormat] = useState<'auto' | 'csv' | 'markdown'>('auto')
+    const [importModuleId, setImportModuleId] = useState('')
+    const [importSkipDup, setImportSkipDup] = useState(true)
+    const [importBusy, setImportBusy] = useState(false)
+    const [importError, setImportError] = useState<string | null>(null)
+    const [importPreview, setImportPreview] = useState<{
+      format: string
+      totalParsed: number
+      importableCount: number
+      duplicateCount: number
+      warnings: string[]
+      preview: Array<{ rowIndex: number; title: string; priority: string; kind: string; steps: string[] }>
+    } | null>(null)
 
     // 详情与编辑抽屉
     const [detailId, setDetailId] = useState<string | null>(null)
@@ -136,6 +154,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
     const [editTestData, setEditTestData] = useState('')
     const [editTags, setEditTags] = useState<string[]>([])
     const [editSteps, setEditSteps] = useState<StructuredStepItem[]>([{ seq: 1, action: '', expected: '' }])
+    const [editSharedStepIds, setEditSharedStepIds] = useState<string[]>([])
     const [editError, setEditError] = useState<string | null>(null)
     const [editBusy, setEditBusy] = useState(false)
 
@@ -541,6 +560,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
             tags: tags.length > 0 ? tags : undefined,
             steps: packed.steps,
             structuredSteps: packed.structuredSteps.length > 0 ? packed.structuredSteps : undefined,
+            sharedStepIds: newSharedStepIds.length > 0 ? newSharedStepIds : undefined,
           }),
         })
         setFormOpen(false)
@@ -550,6 +570,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
         setTestData('')
         setTags([])
         setNewSteps([{ seq: 1, action: '', expected: '' }])
+        setNewSharedStepIds([])
         setTestPointId('')
         setNotice('已新建结构化测试用例草稿')
         list.reload()
@@ -684,7 +705,92 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       setEditTestData(item.testData ?? '')
       setEditTags(Array.isArray(item.tags) ? [...item.tags] : [])
       setEditSteps(toEditableSteps(item))
+      setEditSharedStepIds(Array.isArray(item.sharedStepIds) ? [...item.sharedStepIds] : [])
       setEditError(null)
+    }
+
+    const previewTableImport = async (): Promise<void> => {
+      if (!importText.trim()) {
+        setImportError('请先粘贴或选择 CSV / Markdown 表格内容')
+        return
+      }
+      setImportBusy(true)
+      setImportError(null)
+      try {
+        const res = await call('/tp/api/cases/import-table', {
+          method: 'POST',
+          body: JSON.stringify({
+            text: importText,
+            format: importFormat,
+            moduleId: importModuleId || null,
+            dryRun: true,
+            skipDuplicateTitle: importSkipDup,
+          }),
+        })
+        setImportPreview(res)
+      } catch (err) {
+        setImportError(toErrorMessage(err))
+      } finally {
+        setImportBusy(false)
+      }
+    }
+
+    const executeTableImport = async (): Promise<void> => {
+      if (!importText.trim()) {
+        setImportError('请先粘贴或选择 CSV / Markdown 表格内容')
+        return
+      }
+      setImportBusy(true)
+      setImportError(null)
+      try {
+        const res = await call('/tp/api/cases/import-table', {
+          method: 'POST',
+          body: JSON.stringify({
+            text: importText,
+            format: importFormat,
+            moduleId: importModuleId || null,
+            dryRun: false,
+            skipDuplicateTitle: importSkipDup,
+          }),
+        })
+        setImportDrawerOpen(false)
+        setImportText('')
+        setImportPreview(null)
+        setNotice(`已从表格导入 ${res.importedCount ?? 0} 条用例草稿${res.duplicateCount ? `（跳过重复 ${res.duplicateCount} 条）` : ''}`)
+        list.reload()
+      } catch (err) {
+        setImportError(toErrorMessage(err))
+      } finally {
+        setImportBusy(false)
+      }
+    }
+
+    const toggleSharedStepPick = (listIds: string[], setIds: (next: string[]) => void, id: string): void => {
+      setIds(listIds.includes(id) ? listIds.filter((x) => x !== id) : [...listIds, id])
+    }
+
+    const renderSharedStepPicker = (selected: string[], onChange: (next: string[]) => void): React.ReactNode => {
+      if (sharedStepsList.length === 0) return null
+      return h(
+        Field,
+        { label: `前置共享步骤（已选 ${selected.length} 项，详情与导出时自动展开）` },
+        h(
+          'div',
+          { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+          sharedStepsList.map((ss) =>
+            h(
+              'label',
+              { key: ss.id, className: 'tp-row', style: { gap: 4, alignItems: 'center', fontSize: 'var(--tp-fs-sm)', cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox',
+                checked: selected.includes(ss.id),
+                onChange: () => toggleSharedStepPick(selected, onChange, ss.id),
+              }),
+              h('span', null, `${ss.name}（${ss.steps.length} 步）`),
+            ),
+          ),
+        ),
+      )
     }
 
     const saveEdit = async (event: React.FormEvent): Promise<void> => {
@@ -710,6 +816,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
             tags: editTags,
             steps: packed.steps,
             structuredSteps: packed.structuredSteps,
+            sharedStepIds: editSharedStepIds,
             moduleId: editModuleId === '' ? null : editModuleId,
             testPointId: editTestPointId === '' ? null : editTestPointId,
             ...(editVersion !== undefined ? { expectedVersion: editVersion } : {}),
@@ -881,6 +988,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
           h(
             'div',
             { className: 'tp-toolbar' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: () => { setImportError(null); setImportPreview(null); setImportDrawerOpen(true) } }, '表格导入'),
             h('button', { type: 'button', className: 'tp-btn', onClick: () => setSharedDrawerOpen(true) }, sharedStepsList.length > 0 ? `共享步骤库（${sharedStepsList.length}）` : '共享步骤库'),
             h('button', { type: 'button', className: 'tp-btn', onClick: () => { void openAiGenerateCases() } }, 'AI 生成用例'),
             h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成 Web 自动化批次（${activeBatchCount}）` : '生成 Web 自动化批次'),
@@ -1281,6 +1389,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                   ...createTpOptions.map((tp) => h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`)),
                 ),
               ),
+              renderSharedStepPicker(newSharedStepIds, setNewSharedStepIds),
               h(Field, { label: '操作步骤与预期结果' }, renderStructuredStepsEditor(newSteps, setNewSteps)),
               h('details', { className: 'tp-stack tp-more-fields' }, h('summary', { className: 'tp-hint', style: { cursor: 'pointer' } }, '更多信息（前置条件 / 测试数据 / 标签，可选）'),
                 h(Field, { label: '前置条件（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: preconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setPreconditions(e.target.value), placeholder: '例如：已存在已激活测试账号，未处于锁定态' })),
@@ -1430,6 +1539,27 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               : null,
             detail.testData?.trim()
               ? h(DrawerSection, { title: '测试数据' }, renderMarkdown(h, String(detail.testData ?? '')))
+              : null,
+            Array.isArray(detail.sharedStepIds) && detail.sharedStepIds.length > 0
+              ? h(
+                  DrawerSection,
+                  { title: `前置共享步骤（${detail.sharedStepIds.length}）` },
+                  h(
+                    'div',
+                    { className: 'tp-stack', style: { gap: 8 } },
+                    detail.sharedStepIds.map((sid) => {
+                      const found = sharedStepsList.find((s) => s.id === sid)
+                      return h(
+                        'div',
+                        { key: sid, className: 'tp-card', style: { padding: '8px 10px' } },
+                        h('div', { className: 'tp-row', style: { gap: 6, marginBottom: 4 } }, h('span', { className: 'tp-mono tp-pill tp-pill-blue' }, sid), h('strong', null, found ? found.name : '（未找到或已移除）')),
+                        found && found.steps.length > 0
+                          ? h('ol', { className: 'tp-defect-steps', style: { margin: '4px 0 0 18px' } }, found.steps.map((st, idx) => h('li', { key: idx }, st)))
+                          : null,
+                      )
+                    }),
+                  ),
+                )
               : null,
             h(
               DrawerSection,
@@ -1645,6 +1775,113 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                     : null,
                 )
               : h('div', { className: 'tp-hint', style: { marginTop: 10 } }, batchTargetCases.length > 0 ? `已选 ${batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
+          )
+        : null,
+      importDrawerOpen
+        ? h(
+            Drawer,
+            {
+              title: '表格批量导入测试用例（CSV / Markdown）',
+              subtitle: '支持从 Excel 导出的 CSV 或 Markdown 管道表格直接导入为用例草稿',
+              wide: true,
+              backdropDismiss: true,
+              onClose: () => setImportDrawerOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setImportDrawerOpen(false) }, '取消'),
+                h('button', { type: 'button', className: 'tp-btn', disabled: importBusy || !importText.trim(), onClick: () => { void previewTableImport() } }, importBusy ? '解析中…' : '预览解析'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: importBusy || !importText.trim(), onClick: () => { void executeTableImport() } }, importBusy ? '导入中…' : '确认导入'),
+              ),
+            },
+            h(ErrorBanner, { error: importError }),
+            h(
+              'div',
+              { className: 'tp-form-grid-2' },
+              h(
+                Field,
+                { label: '格式识别' },
+                h(
+                  Select,
+                  { className: 'tp-select', value: importFormat, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setImportFormat(e.target.value as 'auto' | 'csv' | 'markdown') },
+                  h('option', { value: 'auto' }, '自动识别（CSV / Markdown）'),
+                  h('option', { value: 'csv' }, 'CSV 逗号分隔'),
+                  h('option', { value: 'markdown' }, 'Markdown 管道表格'),
+                ),
+              ),
+              h(
+                Field,
+                { label: '默认归属模块（可选）' },
+                h(
+                  Select,
+                  { className: 'tp-select', value: importModuleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setImportModuleId(e.target.value) },
+                  h('option', { value: '' }, '未归类'),
+                  ...modules.map((m) => h('option', { key: m.id, value: m.id }, `${m.name}（${m.id}）`)),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'tp-row', style: { gap: 12, alignItems: 'center', margin: '8px 0', flexWrap: 'wrap' } },
+              h(
+                'label',
+                { className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                h('input', { type: 'checkbox', checked: importSkipDup, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setImportSkipDup(e.target.checked) }),
+                h('span', null, '自动跳过已存在的重名用例标题'),
+              ),
+              h('input', {
+                type: 'file',
+                accept: '.csv,.md,.txt,text/csv,text/markdown',
+                'aria-label': '选择 CSV 或 Markdown 文件',
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  void file.text().then((txt) => {
+                    setImportText(txt)
+                    setImportPreview(null)
+                    setImportError(null)
+                  })
+                },
+              }),
+            ),
+            h(
+              Field,
+              { label: '表格内容（支持表头：标题 / 优先级 / 前置条件 / 步骤 / 预期结果 / 标签）' },
+              h('textarea', {
+                className: 'tp-input tp-mono',
+                rows: 8,
+                value: importText,
+                'aria-label': '表格导入内容',
+                placeholder: '标题,优先级,步骤,预期结果,标签\n正常登录校验,P1,"1.输入账号;2.点击登录","进入首页",冒烟/鉴权',
+                onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                  setImportText(e.target.value)
+                  setImportPreview(null)
+                },
+              }),
+            ),
+            importPreview
+              ? h(
+                  DrawerSection,
+                  { title: `解析预览（${importPreview.format.toUpperCase()} · 可导入 ${importPreview.importableCount} / 共 ${importPreview.totalParsed} 条，重复 ${importPreview.duplicateCount} 条）` },
+                  importPreview.warnings.length > 0
+                    ? h('div', { className: 'tp-hint tp-text-warn', style: { marginBottom: 6 } }, importPreview.warnings.join('；'))
+                    : null,
+                  importPreview.preview.length > 0
+                    ? h(
+                        'table',
+                        { className: 'tp-table' },
+                        h('thead', null, h('tr', null, h('th', null, '行号'), h('th', null, '标题'), h('th', null, '优先级'), h('th', null, '步骤数'))),
+                        h(
+                          'tbody',
+                          null,
+                          importPreview.preview.map((r) =>
+                            h('tr', { key: r.rowIndex }, h('td', { className: 'tp-mono' }, String(r.rowIndex)), h('td', null, r.title), h('td', { className: 'tp-mono' }, r.priority), h('td', { className: 'tp-mono' }, String(r.steps.length))),
+                          ),
+                        ),
+                      )
+                    : h('div', { className: 'tp-hint' }, '没有可导入的新用例行。'),
+                )
+              : null,
           )
         : null,
       sharedDrawerOpen
@@ -1909,6 +2146,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               h(Field, { label: '前置条件' }, h('textarea', { className: 'tp-input', rows: 2, value: editPreconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditPreconditions(e.target.value) })),
               h(Field, { label: '测试数据' }, h('textarea', { className: 'tp-input', rows: 2, value: editTestData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditTestData(e.target.value) })),
               h(Field, { label: '标签' }, h(TagInput, { value: editTags, onChange: setEditTags, allowComma: true })),
+              renderSharedStepPicker(editSharedStepIds, setEditSharedStepIds),
               h(Field, { label: '操作步骤与预期结果' }, renderStructuredStepsEditor(editSteps, setEditSteps)),
             ),
           )
