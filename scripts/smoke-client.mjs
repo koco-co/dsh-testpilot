@@ -282,7 +282,7 @@ for (const expected of [
   'case-spec',
   '标记为迭代需求',
   '迭代需求梳理',
-  'create_clarifications',
+  'tp draft clarifications --stdin',
   'tp-settings-trigger',
   '/tp/api/settings',
   '/tp/api/function-modules',

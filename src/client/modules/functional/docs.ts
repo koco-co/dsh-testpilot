@@ -214,7 +214,7 @@ export function createDocsSection(kit: ClientKit) {
             '1. 先查重当前工作区已有的功能模块、业务规则、测试点与待澄清事项，避免重复创建。',
             '2. 梳理对应功能模块（缺失时先创建模块草稿），沉淀核心业务规则草稿并绑定 `moduleId`。',
             '3. 围绕正常主流程、边界值、异常与容错、安全与越权、兼容与并发五个维度生成测试点草稿（携带 `moduleId` 与 `docId`），全部保持 `draft` 状态。',
-            '4. 若原文存在未写明的约束或歧义，不要臆造——调用 `create_clarifications` 以结构化字段（background / impact / options）写入待澄清事项。',
+            '4. 若原文存在未写明的约束或歧义，不要臆造——执行 `tp draft clarifications --stdin` 以结构化字段（background / impact / options）写入待澄清事项。',
           ].join('\n'),
           context: [
             `文档编号：${doc.id}`,
@@ -245,7 +245,7 @@ export function createDocsSection(kit: ClientKit) {
           skill: 'requirement-design',
           instruction:
             '请读取下方需求原文，按 10 个固定章节整理规范化草稿（background/goal/roles/scope/mainFlow/rules/exceptions/acceptance/openQuestions/sources），每个章节包含 text 与 refs（原文片段引用，必须逐字摘录）。' +
-            '\n请优先直接调用 `save_doc_normalized_draft`（传入 docId 与 normalized 对象）将草稿写入平台，不要直接写入正式业务规则或测试点；完成后告知用户刷新文档页即可核对并确认（仅当工具不可用时才输出 JSON 代码块供手动导入）。' +
+            `\n请通过 \`tp doc normalize ${doc.id} --stdin\` 传入 normalized 对象将草稿写入平台，不要直接写入正式业务规则或测试点；完成后告知用户刷新文档页即可核对并确认。` +
             (sourceNote ? '\n' + sourceNote : ''),
           context: [
             `文档编号：${doc.id}`,
@@ -270,9 +270,9 @@ export function createDocsSection(kit: ClientKit) {
           skill: 'requirement-design',
           instruction: [
             '这是一个「迭代需求」（仅有简要描述或截图），请按技能中的「迭代需求梳理协议」执行：',
-            '1. 先用 list_function_modules、list_business_rules、list_test_points、list_documents 核查既有资产，必要时用 get_source_overview 查看源码现状；',
+            '1. 先执行 `tp query modules`、`tp query rules`、`tp query testpoints`、`tp query docs` 核查既有资产，必要时执行 `tp source overview` 查看源码现状；',
             '2. 输出本次变更点、受影响功能模块、可能受影响的既有规则、建议核查的源码位置；',
-            '3. 最多提出 5 个高价值问题，调用 create_clarifications 写入待澄清事项草稿，并使用结构化字段 background（为什么问）、impact（影响哪个模块/规则）与 options（2–4 个候选方案，含 label/description/recommended），便于用户直接点选确认；',
+            '3. 最多提出 5 个高价值问题，执行 `tp draft clarifications --stdin` 写入待澄清事项草稿，并使用结构化字段 background（为什么问）、impact（影响哪个模块/规则）与 options（2–4 个候选方案，含 label/description/recommended），便于用户直接点选确认；',
             '4. 在用户回答问题前，不要创建正式测试点或业务规则；不要编造需求中没有的信息。',
           ].join('\n'),
           context: [

@@ -456,7 +456,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
             `当前已有用例：${items.length} 条（已确认 ${readyCount} / 评审通过 ${passedCount}）`,
           ].join('\n'),
           instruction: [
-            '1. 先调用 list_case_specs 与已有测试点、用例列表对齐当前生效规范并查重。',
+            '1. 先执行 `tp query case-specs --status confirmed`、`tp query testpoints` 与 `tp query cases` 对齐当前生效规范并查重。',
             '2. 为尚未覆盖测试点生成结构化功能测试用例草稿（填写 preconditions、testData、tags 与双列 structuredSteps，全部保持 draft）。',
             '3. 汇报新增用例编号与覆盖缺口。',
           ].join('\n'),

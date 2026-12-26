@@ -1297,7 +1297,7 @@ export function createDefectModule(kit: DefectModuleKit) {
                 title: `请排查缺陷 ${defect.id} 的根因并给出回归验证建议：`,
                 skill: 'failure-triage',
                 instruction:
-                  '请依据 `failure-triage` 技能分析上述缺陷：\n1. 若关联了运行记录，请先调用 `get_run` 读取完整请求、响应与步骤日志。\n2. 结合仓库源码定位可能触发该问题的代码路径与受影响功能模块。\n3. 给出最小复现步骤与建议补充的回归测试用例草稿。',
+                  `请依据 \`failure-triage\` 技能分析上述缺陷：\n1. ${defect.runId ? `关联了运行记录，请先执行 \`tp run get ${defect.runId}\` 读取完整请求、响应与步骤日志。` : '如需补充运行证据，请先执行 `tp query runs` 或 `tp run get <runId>`。'}\n2. 结合仓库源码定位可能触发该问题的代码路径与受影响功能模块。\n3. 给出最小复现步骤与建议补充的回归测试用例草稿。`,
                 context: [
                   `- 缺陷：${defect.id} ${defect.title}（严重级 ${DEFECT_SEVERITY_LABEL[defect.severity] ?? defect.severity}，状态 ${DEFECT_STATUS_LABEL[defect.status] ?? defect.status}）`,
                   defect.runId ? `- 关联运行：${defect.runId}` : '',

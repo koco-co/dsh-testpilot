@@ -690,7 +690,7 @@ export function createDependencySection(kit: ClientKit) {
                   : '请根据当前接口依赖图谱编排一条核心业务节点流草稿：',
                 skill: 'api-case-orchestration',
                 instruction:
-                  '请依据 `api-case-orchestration` 技能完成以下工作：\n1. 调用 `list_interfaces` 核对链路中接口的入参、请求体与响应结构。\n2. 调用 `create_scenario` 创建节点流草稿，串联各步变量提取（`extracts`）与 `{{变量}}` 注入，并补充核心断言。\n3. 输出节点流编号与变量传递清单。',
+                  '请依据 `api-case-orchestration` 技能完成以下工作：\n1. 执行 `tp query interfaces` 与 `tp query dependencies` 核对链路中接口的入参、请求体、响应结构与依赖映射。\n2. 执行 `tp draft scenarios --stdin` 创建节点流草稿，串联各步变量提取（`extracts`）与 `{{变量}}` 注入，并补充核心断言。\n3. 输出节点流编号与变量传递清单。',
                 context: [
                   activeSelectedId ? `- 聚焦接口：${nodeText(activeSelectedId)}` : `- 范围：全量依赖图谱（${nodes.length} 个接口，${mappings.length} 条映射）`,
                   sampleMappings.length > 0 ? `- 关键参数传递关系：\n${sampleMappings.join('\n')}` : '- 暂无映射记录，请先结合接口列表梳理上下游关系。',

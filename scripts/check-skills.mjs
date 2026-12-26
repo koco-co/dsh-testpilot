@@ -68,10 +68,14 @@ const RETIRED_TOOL_NAMES = new Set([
   'run_scenario',
   'create_web_case',
   'create_app_case',
+  'list_function_modules',
+  'create_function_modules',
   'list_business_rules',
+  'create_business_rules',
   'list_case_specs',
   'list_dependencies',
   'create_scenario',
+  'get_overview',
 ])
 const RETIRED_TOOL_REGEX = new RegExp(`\\b(${[...RETIRED_TOOL_NAMES].join('|')})\\b`, 'g')
 
@@ -357,10 +361,25 @@ for (const dir of entries) {
 }
 
 // 7. 同步校验模板、系统提示词、界面联动提示词与仓库协作技能
+function collectTsFiles(dir) {
+  const out = []
+  if (!fs.existsSync(dir)) return out
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      out.push(...collectTsFiles(full))
+    } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
+      out.push(path.relative(root, full))
+    }
+  }
+  return out.sort()
+}
+
 for (const [extraRel, forbidVerbosePath] of [
   ['skills/_TEMPLATE.md', true],
   ['src/host/preset-agent.ts', true],
   ['src/client/prompts.ts', true],
+  ...collectTsFiles(path.join(root, 'src/client/modules')).map((rel) => [rel, true]),
   ['.agents/skills/test-arena/SKILL.md', true],
 ]) {
   const full = path.join(root, extraRel)

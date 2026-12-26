@@ -238,7 +238,7 @@ export function createModulesSection(kit: ClientKit) {
           instruction: [
             `1. 先查重模块 ${item.id} 既有的业务规则、测试点与待澄清事项，避免重复创建。`,
             `2. 结合当前工作区需求文档，为 ${item.id} 补全缺失的业务规则与 5 维度测试点草稿（全部保持 draft 状态并绑定 moduleId="${item.id}"）。`,
-            '3. 存在歧义的边界条件通过 create_clarifications 写入结构化待澄清事项。',
+            '3. 存在歧义的边界条件通过 `tp draft clarifications --stdin` 写入结构化待澄清事项。',
           ].join('\n'),
         })
       } catch (err) {

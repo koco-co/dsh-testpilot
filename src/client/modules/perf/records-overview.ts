@@ -136,7 +136,7 @@ export function createPerfRecordsOverviewSection(
         await startTestModeAiTask({
           title: `请结合监控快照诊断压测记录 ${opened.id} 的性能瓶颈并给出调优建议：`,
           skill: 'perf-analysis',
-          instruction: '请依据 `perf-analysis` 技能分析该次压测：\n1. 调用 `get_run` 读取完整压测结果与固化监控快照；\n2. 结合 P95/P99、错误率与 CPU/内存快照定位瓶颈；\n3. 给出 SLA 阈值、负载梯度与是否需要起草性能缺陷的建议。',
+          instruction: `请依据 \`perf-analysis\` 技能分析该次压测：\n1. 执行 \`tp run get ${opened.id}\` 读取完整压测结果与固化监控快照；\n2. 结合 P95/P99、错误率与 CPU/内存快照定位瓶颈；\n3. 给出 SLA 阈值、负载梯度与是否需要起草性能缺陷的建议。`,
           context: [
             `- 运行：${opened.id}（${opened.status}）`,
             `- 目标：${opened.request.method} ${opened.request.url}`,
