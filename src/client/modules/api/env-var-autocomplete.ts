@@ -2,6 +2,7 @@
  * 接口调试 `{{` 环境变量自动补全（轻量无依赖，支持 KV Value 与 Body/JSON 文本域）。
  */
 import type React from 'react'
+import { BUILTIN_DYNAMIC_VARS } from '../../../shared/dynamic-vars.js'
 import type { ClientKit } from '../../kit.js'
 
 export interface EnvVarSuggestion {
@@ -31,8 +32,8 @@ export interface VarTokenMatch {
   query: string
 }
 
-const TOKEN_RE = /\{\{([A-Za-z0-9_.-]*)$/
-const REF_VAR_RE = /\{\{([A-Za-z0-9_.-]+)\}\}/g
+const TOKEN_RE = /\{\{(\$?[A-Za-z0-9_.-]*)$/
+const REF_VAR_RE = /\{\{(\$?[A-Za-z0-9_.-]+)\}\}/g
 const MAX_SUGGESTIONS = 12
 
 /** 查找光标前最近一个未闭合的 `{{prefix` 片段。 */
@@ -158,6 +159,14 @@ export function collectEnvVarSuggestions(
       if (!key || map.has(key)) continue
       map.set(key, item)
     }
+  }
+  for (const item of BUILTIN_DYNAMIC_VARS) {
+    if (map.has(item.key)) continue
+    map.set(item.key, {
+      key: item.key,
+      preview: item.preview,
+      source: '内置动态变量',
+    })
   }
   return Array.from(map.values())
 }

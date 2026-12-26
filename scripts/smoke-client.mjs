@@ -1544,11 +1544,12 @@ const acSuggestions = envAcMod.collectEnvVarSuggestions(
   JSON.stringify({ custom_id: '42', api_token: 'override-tok' }),
 )
 assert(
-  acSuggestions.length === 3 &&
+  acSuggestions.filter((x) => x.source !== '内置动态变量').length === 3 &&
     acSuggestions.find((x) => x.key === 'secret_key')?.preview === '••••••' &&
     acSuggestions.find((x) => x.key === 'api_token')?.source === '自定义覆盖' &&
-    acSuggestions.find((x) => x.key === 'custom_id')?.source === '自定义变量',
-  '#366 collectEnvVarSuggestions should merge env & custom vars and mask secrets',
+    acSuggestions.find((x) => x.key === 'custom_id')?.source === '自定义变量' &&
+    acSuggestions.some((x) => x.key === '$uuid' && x.source === '内置动态变量'),
+  '#366 collectEnvVarSuggestions should merge env & custom vars, mask secrets, and append built-in dynamic vars',
 )
 const hit = envAcMod.findVarTokenMatch('Bearer {{api_', 13)
 assert(hit && hit.start === 7 && hit.end === 13 && hit.query === 'api_', '#366 findVarTokenMatch should locate active {{ token')
@@ -1585,6 +1586,22 @@ assert(
     previewResolved[2].resolved === false &&
     previewResolved[2].preview === '未定义',
   '#369 resolveReferencedVars should resolve defined vars and flag missing vars',
+)
+
+// #432：内置动态变量 {{$uuid}} / {{$timestamp}} 等自动补全与解析预览单测
+const dynHit = envAcMod.findVarTokenMatch('{"traceId":"{{$uu', 17)
+assert(dynHit && dynHit.start === 12 && dynHit.end === 17 && dynHit.query === '$uu', '#432 findVarTokenMatch should match $ dynamic var prefix')
+const dynFiltered = envAcMod.filterVarSuggestions(acSuggestions, '$')
+assert(dynFiltered.length === 8 && dynFiltered.some((x) => x.key === '$uuid') && dynFiltered.some((x) => x.key === '$randomEmail'), '#432 filterVarSuggestions($) should return all 8 built-in dynamic vars')
+const dynResolved = envAcMod.resolveReferencedVars('{{$uuid}} {{$timestamp}} {{$unknown_dyn}}', acSuggestions)
+assert(
+  dynResolved.length === 3 &&
+    dynResolved[0].resolved === true &&
+    dynResolved[0].source === '内置动态变量' &&
+    dynResolved[1].resolved === true &&
+    dynResolved[2].resolved === false &&
+    dynResolved[2].preview === '未定义',
+  '#432 resolveReferencedVars should resolve built-in dynamic vars and flag unknown $ vars',
 )
 
 // #430 / #431 STABLE_MODULES：已验收的功能测试 / 接口自动化 / Web 自动化各子页（含 ownHead 概览与依赖图谱）不再渲染「实验性」徽标；未验收模块仍保留。

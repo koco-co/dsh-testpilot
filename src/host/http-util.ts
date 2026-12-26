@@ -5,20 +5,22 @@
  * 「路径拼接 + {{变量}} 替换」语义，避免两处实现漂移。
  */
 
+import { evaluateDynamicVar } from '../shared/dynamic-vars.js'
+
 export const joinUrl = (baseUrl: string, path: string): string => {
   if (/^https?:\/\//i.test(path)) return path
   return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
 }
 
-/** 用变量表替换 {{name}}；有未定义变量时报缺变量错误（由调用方转 422）。 */
+/** 用变量表替换 {{name}} 与内置动态变量 {{$name}}；用户显式变量优先，未定义变量时报缺变量错误（由调用方转 422）。 */
 export const substituteVars = (template: string, variables: Record<string, string>): string => {
   const missing = new Set<string>()
-  const out = template.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g, (_, name: string) => {
-    if (variables[name] === undefined) {
-      missing.add(name)
-      return ''
-    }
-    return variables[name]
+  const out = template.replace(/\{\{\s*(\$?[A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g, (_, name: string) => {
+    if (variables[name] !== undefined) return variables[name]
+    const dynamic = evaluateDynamicVar(name)
+    if (dynamic !== undefined) return dynamic
+    missing.add(name)
+    return ''
   })
   if (missing.size > 0) throw new MissingVariablesError(`缺少变量：${[...missing].join(', ')}`)
   return out

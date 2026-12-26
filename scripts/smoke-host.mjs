@@ -7752,6 +7752,46 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #409: formatZodIssue / audit-logs 分页 / optionalPaginateItems / batch-runs DELETE / DEV-* 校验回归 ok')
 }
 
+// #432：内置动态变量（{{$uuid}} / {{$timestamp}} / {{$randomEmail}} / 用户显式覆盖 / 未知 $ 变量返回 422）
+const dynExec = await api('/tp/api/execute', {
+  method: 'POST',
+  body: JSON.stringify({
+    interfaceId: 'API-001',
+    environmentId: 'ENV-001',
+    headers: {
+      'x-trace-id': '{{$uuid}}',
+      'x-ts': '{{$timestamp}}',
+      'x-ts-ms': '{{$timestampMs}}',
+      'x-iso': '{{$isoTimestamp}}',
+      'x-rand-int': '{{$randomInt}}',
+      'x-rand-str': '{{$randomString}}',
+      'x-email': '{{$randomEmail}}',
+      'x-phone': '{{$randomPhone}}',
+    },
+    variables: { $timestamp: '1700000000' },
+  }),
+})
+expect(dynExec.status === 200 && dynExec.body.run.status === 'passed', '#432 动态变量执行应通过')
+const dynHeaders = dynExec.body.run.request.headers
+expect(/^[0-9a-f-]{36}$/i.test(dynHeaders['x-trace-id']), '#432 $uuid 应替换为 UUID v4')
+expect(dynHeaders['x-ts'] === '1700000000', '#432 用户显式变量应覆盖同名内置动态变量')
+expect(/^\d{13,}$/.test(dynHeaders['x-ts-ms']), '#432 $timestampMs 应替换为毫秒时间戳')
+expect(/^\d{4}-\d{2}-\d{2}T/.test(dynHeaders['x-iso']), '#432 $isoTimestamp 应替换为 ISO 时间')
+expect(/^\d+$/.test(dynHeaders['x-rand-int']), '#432 $randomInt 应替换为数字')
+expect(/^[a-z0-9]{8}$/.test(dynHeaders['x-rand-str']), '#432 $randomString 应替换为 8 位字母数字')
+expect(/^tp_[a-z0-9]{8}@example\.com$/.test(dynHeaders['x-email']), '#432 $randomEmail 应替换为测试邮箱')
+expect(/^138\d{8}$/.test(dynHeaders['x-phone']), '#432 $randomPhone 应替换为 11 位测试手机号')
+
+const dynUnknown = await api('/tp/api/execute', {
+  method: 'POST',
+  body: JSON.stringify({
+    interfaceId: 'API-001',
+    environmentId: 'ENV-001',
+    headers: { 'x-bad': '{{$not_a_builtin}}' },
+  }),
+})
+expect(dynUnknown.status === 422 && /\$not_a_builtin/.test(dynUnknown.body.error ?? ''), '#432 未知 $ 变量应返回 422 缺变量错误')
+
 server.close()
 if (ownedTargetProc) {
   try {
