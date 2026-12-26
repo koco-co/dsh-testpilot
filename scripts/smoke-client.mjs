@@ -1721,6 +1721,14 @@ assert(
   '#445 functional cases page should include shared steps library UI',
 )
 
+// #447：APP 环境与模拟页包含 adb 端口转发管理面板
+assert(
+  clientBundleText.includes('/tp/api/android/ports') &&
+    clientBundleText.includes('端口转发（adb reverse / forward）') &&
+    clientBundleText.includes('添加转发'),
+  '#447 app simulator page should include adb port forwarding panel',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

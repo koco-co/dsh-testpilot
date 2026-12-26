@@ -8117,6 +8117,20 @@ await api(`/tp/api/interfaces/${encodeURIComponent(mockApiId)}`, {
   body: JSON.stringify({ mockDelayMs: null }),
 })
 
+// #447：Android adb 端口转发参数安全校验（非法端口与非法 serial 返回 422）
+const portBadSerial = await api('/tp/api/android/ports', {
+  method: 'POST',
+  body: JSON.stringify({ serial: 'bad;rm -rf /', direction: 'reverse', localPort: 7801, remotePort: 7801 }),
+})
+expect(portBadSerial.status === 422, `#447 非法 serial 应返回 422，实际 ${portBadSerial.status}`)
+const portBadNum = await api('/tp/api/android/ports', {
+  method: 'POST',
+  body: JSON.stringify({ serial: 'emulator-5554', direction: 'reverse', localPort: 70000, remotePort: 7801 }),
+})
+expect(portBadNum.status === 422, `#447 越界端口应返回 422，实际 ${portBadNum.status}`)
+const portListRes = await api('/tp/api/android/ports')
+expect(portListRes.status === 200 && Array.isArray(portListRes.body.reverse) && Array.isArray(portListRes.body.forward), '#447 GET /tp/api/android/ports 返回结构异常')
+
 server.close()
 if (ownedTargetProc) {
   try {

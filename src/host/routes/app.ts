@@ -1068,5 +1068,108 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  /* ---------------- Android adb 端口转发管理（#447） ---------------- */
+  if (path === '/tp/api/android/ports') {
+    const SERIAL_RE = /^[A-Za-z0-9._:-]{1,120}$/
+    const resolveAdb = async (): Promise<string | null> => {
+      try {
+        const state = await rc.services.getAndroidToolchain().probe()
+        if (state?.sdk?.adb) return state.sdk.adb
+      } catch {
+        /* ignore */
+      }
+      if (ctx.subprocess) {
+        try {
+          return await ctx.subprocess.resolveExecutable('adb')
+        } catch {
+          /* ignore */
+        }
+      }
+      return null
+    }
+    const parsePortList = (stdout: string): Array<{ serial: string; local: string; remote: string }> =>
+      stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const parts = line.split(/\s+/)
+          return { serial: parts[0] ?? '', local: parts[1] ?? '', remote: parts[2] ?? '' }
+        })
+        .filter((r) => r.local && r.remote)
+
+    if (method === 'GET') {
+      const serial = (url.searchParams.get('serial') ?? '').trim()
+      if (serial && !SERIAL_RE.test(serial)) throw new HttpError(422, '设备序列号格式不合法')
+      const adbPath = await resolveAdb()
+      if (!adbPath) {
+        send(res, 200, { ok: true, serial: serial || null, adbAvailable: false, reverse: [], forward: [] })
+        return true
+      }
+      const prefix = serial ? ['-s', serial] : []
+      let reverse: Array<{ serial: string; local: string; remote: string }> = []
+      let forward: Array<{ serial: string; local: string; remote: string }> = []
+      try {
+        reverse = parsePortList(execFileSync(adbPath, [...prefix, 'reverse', '--list'], { encoding: 'utf8', timeout: 3_000 }))
+      } catch {
+        reverse = []
+      }
+      try {
+        forward = parsePortList(execFileSync(adbPath, [...prefix, 'forward', '--list'], { encoding: 'utf8', timeout: 3_000 }))
+      } catch {
+        forward = []
+      }
+      send(res, 200, { ok: true, serial: serial || null, adbAvailable: true, reverse, forward })
+      return true
+    }
+
+    if (method === 'POST') {
+      const raw = (await readJson(req)) as { serial?: unknown; direction?: unknown; localPort?: unknown; remotePort?: unknown }
+      const serial = typeof raw.serial === 'string' ? raw.serial.trim() : ''
+      const direction = raw.direction === 'forward' ? 'forward' : raw.direction === 'reverse' ? 'reverse' : ''
+      const localPort = Number(raw.localPort)
+      const remotePort = Number(raw.remotePort)
+      if (!serial || !SERIAL_RE.test(serial)) throw new HttpError(422, '请提供合法的设备序列号 serial')
+      if (!direction) throw new HttpError(422, '转发方向必须为 reverse 或 forward')
+      if (!Number.isInteger(localPort) || localPort < 1 || localPort > 65535) throw new HttpError(422, '宿主机端口需为 1–65535 整数')
+      if (!Number.isInteger(remotePort) || remotePort < 1 || remotePort > 65535) throw new HttpError(422, '设备端口需为 1–65535 整数')
+      const adbPath = await resolveAdb()
+      if (!adbPath) throw new HttpError(503, '未检测到可用 adb，请先安装 Android SDK 工具链')
+      const args =
+        direction === 'reverse'
+          ? ['-s', serial, 'reverse', `tcp:${remotePort}`, `tcp:${localPort}`]
+          : ['-s', serial, 'forward', `tcp:${localPort}`, `tcp:${remotePort}`]
+      try {
+        execFileSync(adbPath, args, { encoding: 'utf8', timeout: 5_000 })
+      } catch (err) {
+        throw new HttpError(500, `执行 adb ${direction} 失败：${err instanceof Error ? err.message : String(err)}`)
+      }
+      await writeAudit('android.port.add', serial, `${direction} host=${localPort} device=${remotePort}`)
+      send(res, 200, { ok: true, serial, direction, localPort, remotePort })
+      return true
+    }
+
+    if (method === 'DELETE') {
+      const raw = (await readJson(req).catch(() => ({}))) as { serial?: unknown; direction?: unknown; spec?: unknown }
+      const serial = typeof raw.serial === 'string' ? raw.serial.trim() : ''
+      const direction = raw.direction === 'forward' ? 'forward' : raw.direction === 'reverse' ? 'reverse' : ''
+      const spec = typeof raw.spec === 'string' ? raw.spec.trim() : ''
+      if (!serial || !SERIAL_RE.test(serial)) throw new HttpError(422, '请提供合法的设备序列号 serial')
+      if (!direction) throw new HttpError(422, '转发方向必须为 reverse 或 forward')
+      if (spec && !/^tcp:\d{1,5}$/.test(spec)) throw new HttpError(422, '端口规格仅支持 tcp:<port>')
+      const adbPath = await resolveAdb()
+      if (!adbPath) throw new HttpError(503, '未检测到可用 adb')
+      const args = spec ? ['-s', serial, direction, '--remove', spec] : ['-s', serial, direction, '--remove-all']
+      try {
+        execFileSync(adbPath, args, { encoding: 'utf8', timeout: 5_000 })
+      } catch (err) {
+        throw new HttpError(500, `移除 adb ${direction} 规则失败：${err instanceof Error ? err.message : String(err)}`)
+      }
+      await writeAudit('android.port.remove', serial, `${direction} ${spec || 'all'}`)
+      send(res, 200, { ok: true, serial, direction, removed: spec || 'all' })
+      return true
+    }
+  }
+
   return false
 }
