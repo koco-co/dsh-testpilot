@@ -1587,6 +1587,24 @@ assert(
   '#369 resolveReferencedVars should resolve defined vars and flag missing vars',
 )
 
+// #430 STABLE_MODULES：已验收的功能测试模块各子页（含 ownHead 概览页与标准页头）不再渲染「实验性」徽标；未验收模块仍保留。
+for (const pageId of ['overview', 'cases', 'docs']) {
+  const html = renderToStaticMarkup(
+    React.createElement(mains[0].component, {
+      initialView: { moduleId: 'testsuite', pageId },
+    }),
+  )
+  assert(!html.includes('tp-exp-badge'), `#430 testsuite:${pageId} should not render experimental badge`)
+}
+for (const [moduleId, pageId] of [['api', 'interfaces'], ['web', 'cases']]) {
+  const html = renderToStaticMarkup(
+    React.createElement(mains[0].component, {
+      initialView: { moduleId, pageId, settings: { modules: { [moduleId]: true }, submenus: {} } },
+    }),
+  )
+  assert(html.includes('tp-exp-badge'), `#430 ${moduleId}:${pageId} should still render experimental badge`)
+}
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

@@ -13,7 +13,7 @@ import { dictionaries } from './locale.js'
 import { createIconHelpers } from './icons.js'
 import { createTableFrame } from './table.js'
 import { type AiSessionTask, aiTaskPrompt, createPromptBuilders } from './prompts.js'
-import { statusMeta, runStatusLabel, isRunActive, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, setDefectModuleVisible, MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
+import { statusMeta, runStatusLabel, isRunActive, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, setDefectModuleVisible, MODULES, STABLE_MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
 import { createDefectModule } from './modules/defect.js'
 import { createDbModule } from './modules/db.js'
 import { createScenarioModule } from './modules/scenario.js'
@@ -2417,7 +2417,7 @@ window.__ModuleLoader__.load({
                                   'h1',
                                   { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                                   t(currentPage.labelKey),
-                                  h('span', { className: 'tp-exp-badge' }, '实验性'),
+                                  STABLE_MODULES.has(effectiveModuleId) ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
                                 ),
                               ),
                             ),

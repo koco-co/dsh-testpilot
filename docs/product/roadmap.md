@@ -30,7 +30,8 @@
 ### 2.2 能力增强项（按需排期）
 | 分类 | 功能 | 说明与原因 |
 |---|---|---|
-| **验收与体验** | 分模块正式验收并摘除「实验性」标志 | 需按模块完成用户验收后分批移除 |
+| **验收与体验** | 分模块正式验收并摘除「实验性」标志 | 机制：`STABLE_MODULES` 白名单。「功能测试」已于 2026-12-27 验收摘除；其余模块待验收 |
+| | #85 `ci.yml` 绑定分支保护 | 已完成：`main` 分支保护已将 `verify` 设为必过检查 |
 | | 用例节点流分组视图与细节打磨 | 对齐高频多步骤编排与单步调试体验 |
 | | 前端 `src/client/client.tsx` 持续按业务域拆分 | 已完成样式/文案/图标/提示词/配置与元素包装器（`ui/element-wrapper.ts`）拆分，并将 `modules/api.ts`、`modules/functional.ts`、`run-detail.ts`、`runs.ts`、`settings.ts`、`guides.ts` 全部独立成模块 |
 | **Web 与 APP** | Playwright 录制器（codegen）与多浏览器矩阵 | 当前优先保障 Chromium 稳定回放 |

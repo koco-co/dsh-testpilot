@@ -1,7 +1,7 @@
 /** 跨模块通用基础 UI 控件（Empty / Pager / Field / InfoTip / PageHead / QuickStartGrid / CsvImportButton / Skeleton / ErrorBanner / ProgressRow）。 */
 import type React from 'react'
 import { toErrorMessage } from '../../shared/utils.js'
-import { resolveErrorAction } from '../workbench-config.js'
+import { resolveErrorAction, STABLE_MODULES } from '../workbench-config.js'
 
 export interface QuickStartCardDef {
   title: string
@@ -390,8 +390,9 @@ export function createCommonComponents(deps: {
     )
   }
 
-  /** 页面级头部：标题 + 实验性标签 + 悬浮提示图标 + 右侧快捷按钮组。 */
-  function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode }): JSX.Element {
+  /** 页面级头部：标题 + 实验性标签（已验收模块传 moduleId 或 experimental={false} 隐藏）+ 右侧快捷按钮组。 */
+  function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode; experimental?: boolean; moduleId?: string }): JSX.Element {
+    const showExp = props.experimental !== undefined ? props.experimental : !(props.moduleId && STABLE_MODULES.has(props.moduleId))
     return h(
       'div',
       { className: 'tp-content-head tp-page-head' },
@@ -402,7 +403,7 @@ export function createCommonComponents(deps: {
           'h1',
           { className: 'tp-major-heading' },
           props.title,
-          h('span', { className: 'tp-exp-badge' }, '实验性'),
+          showExp ? h('span', { className: 'tp-exp-badge' }, '实验性') : null,
         ),
       ),
       props.actions ? h('div', { className: 'tp-page-actions' }, props.actions) : null,

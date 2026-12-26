@@ -261,6 +261,7 @@ export function createOverviewSection(kit: ClientKit) {
       h(ErrorBanner, { error: overview.error ?? aiError }),
       h(PageHead, {
         title: '快速开始',
+        moduleId: 'testsuite',
         subtitle: '聚焦功能测试全流程：从需求文档拆解业务规则、测试点与功能用例，并在下方查看当前设计进度。',
         actions: [
           h(Button, { key: 'refresh', size: 'sm', onClick: refreshAll, title: '重新拉取功能测试资产与文档' }, '刷新'),

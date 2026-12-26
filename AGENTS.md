@@ -8,7 +8,7 @@
 - **模块与工作区**：
   - 顶部 7 个模块：功能测试（核心模块，不可关闭）、接口自动化、Web 自动化、APP 自动化、性能测试、数据库配置、缺陷管理。菜单显隐由 TestPilot 右上角「设置」控制（全页视图，含工作区管理与菜单显隐开关）。
   - 右上角切换全局工作区（仅显示手动登记的工作区），各工作区数据严格隔离。
-  - 所有页面目前保留「实验性」标识，未经用户验收确认不得移除。
+  - 页面默认保留「实验性」标识，未经用户验收确认不得移除；已验收模块登记在 `STABLE_MODULES`（`src/client/workbench-config.ts`），当前仅「功能测试」已摘除。
 - **Agent 集成**：`test-mode` 通过 `cordis.patch.yml` 随 bundle 声明；采用 **CLI-first 统一主通道**（0 个内置 Tools，Host 启动时自动将 `~/.cache/dsh-testpilot/bin` 注入 `PATH` 并安全软链至 `~/.local/bin/{tp,testpilot}`，全部资产读写与执行统一经全局短命令 `tp` 完成，支持 `runtime.json` 零配置发现与按 `cwd` 自动隔离工作区），内置 `skills/` 下 8 个测试技能。页面联动 Agent 时，须预填带技能名、关键路径和上下文的中文提示词并开启新会话。
 - **存储与数据库**：
   - 插件数据存入 DSH `storageDomain`（`testpilot` v27，45 张表，单条记录存 JSON）。
@@ -61,7 +61,7 @@ pnpm test
 
 # 4. UI 巡检与端到端交互回归（在宿主启动后执行）
 pnpm audit:ui      # 涉及样式/布局改动时必跑：桌面 1600×944 & 移动 402×874 & 移动 350×874，横向溢出或多主按钮即失败
-pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 31 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
+pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 32 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
 pnpm audit:narrow      # 9 档窄屏辅助回归（按需）
 pnpm test:app:emulator # APP 自动化真实模拟器 + Appium 全链路冒烟（需已就绪 Android SDK/AVD/Appium，按需）
 ```
