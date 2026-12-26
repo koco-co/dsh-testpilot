@@ -11,19 +11,19 @@ export const CSS_TEXT = `
   --tp-text-secondary: var(--dsh-color-text-secondary, var(--dsw-alias-label-secondary, #70696b));
   --tp-text-tertiary: var(--dsw-alias-label-tertiary, #91888b);
   --tp-text-inverse: var(--dsw-alias-label-primary-foreground, #ffffff);
-  --tp-link: #3451b2;
+  --tp-link: var(--dsw-alias-link, #bf6446);
 
   /* 填充与背景层级 */
-  --tp-fill-primary: #3b5bdb;
-  --tp-fill-primary-hover: #3451b2;
+  --tp-fill-primary: var(--dsw-alias-button-primary-fill, var(--dsw-alias-state-business-primary, #d97757));
+  --tp-fill-primary-hover: var(--dsw-alias-button-primary-hover, #c46343);
   /* DSH 的主色按钮填充上白字对比度仅 3.12:1；带文字的主操作单独使用经 WCAG AA 验证的深橙填充。 */
-  --tp-action-fill: #3451b2;
-  --tp-action-fill-hover: #2a4193;
+  --tp-action-fill: #b4532a;
+  --tp-action-fill-hover: #963f24;
   --tp-fill-hover: var(--dsw-alias-interactive-bg-hover, rgba(6, 6, 6, 0.06));
   --tp-fill-active: var(--dsw-specific-sidebar-nav-item-active, #ebeef2);
-  --tp-fill-subtle: #edf2ff;
+  --tp-fill-subtle: var(--dsw-alias-state-business-tertiary, #f6ded7);
   --tp-bg-base: var(--dsw-alias-bg-base, #ffffff);
-  --tp-bg-layer-1: var(--dsw-alias-bg-layer-1, #f6f8fb);
+  --tp-bg-layer-1: var(--dsw-alias-bg-layer-1, #fafafa);
   --tp-bg-layer-2: var(--dsw-alias-bg-layer-2, #ffffff);
   --tp-bg-layer-3: var(--dsw-alias-bg-layer-3, #ffffff);
   --tp-toast-bg: var(--dsw-alias-toast-bg, #353638);
@@ -31,9 +31,9 @@ export const CSS_TEXT = `
   --tp-scrim: rgba(15, 17, 21, 0.30);
 
   /* 边框刻度 */
-  --tp-border-1: var(--dsw-alias-border-l1, #e6eaf0);
-  --tp-border-2: var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, #d8dee8));
-  --tp-border-3: var(--dsw-alias-border-l3, #c4ccd9);
+  --tp-border-1: var(--dsw-alias-border-l1, #e9e9e9);
+  --tp-border-2: var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, #dedede));
+  --tp-border-3: var(--dsw-alias-border-l3, #cfcfcf);
 
   /* 状态色（文字 / 填充 / 边框分层，基于 color-mix 自适应亮暗主题） */
   --tp-success-text: var(--dsw-alias-state-success-primary, #047857);
@@ -87,12 +87,6 @@ export const CSS_TEXT = `
 body[data-ds-dark-theme] {
   /* 暗色模式下主按钮/开关圆点保持高对比白色前景，避免继承 DSH 浅色容器用的深色 foreground */
   --tp-text-inverse: #ffffff;
-  --tp-link: #8ba3ff;
-  --tp-fill-primary: #748ffc;
-  --tp-fill-primary-hover: #91a7ff;
-  --tp-action-fill: #3b5bdb;
-  --tp-action-fill-hover: #4c6ef5;
-  --tp-fill-subtle: color-mix(in srgb, #748ffc 18%, var(--tp-bg-layer-2));
   --tp-scrim: rgba(0, 0, 0, 0.62);
   --tp-focus-ring: 0 0 0 3px color-mix(in srgb, var(--tp-fill-primary) 32%, transparent);
 

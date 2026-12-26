@@ -373,17 +373,21 @@ window.__ModuleLoader__.load({
     let cachedToken: string | null = null
     let cachedUiNonce: string | null = null
 
-    async function fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
+    async function refreshBootstrapToken(): Promise<void> {
+      const boot = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
+      const data = await boot.json()
+      if (!boot.ok || !data?.token) throw new Error(data?.error ?? '无法获取本机令牌（请通过 127.0.0.1 打开）')
+      cachedToken = data.token as string
+      cachedUiNonce = typeof data?.uiNonce === 'string' ? data.uiNonce : ''
+    }
+
+    async function fetchRaw(path: string, init: RequestInit = {}, retried = false): Promise<Response> {
       if (!cachedToken || cachedUiNonce === null) {
-        const boot = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
-        const data = await boot.json()
-        if (!boot.ok || !data?.token) throw new Error(data?.error ?? '无法获取本机令牌（请通过 127.0.0.1 打开）')
-        cachedToken = data.token as string
-        cachedUiNonce = typeof data?.uiNonce === 'string' ? data.uiNonce : ''
+        await refreshBootstrapToken()
       }
       const activeWsId = workspaceSnapshot.activeId || ''
       const activeWsName = workspaceSnapshot.items.find((w) => w.workspaceId === activeWsId)?.title ?? ''
-      return fetch(path, {
+      const res = await fetch(path, {
         ...init,
         headers: {
           ...(init.headers as Record<string, string> | undefined),
@@ -393,6 +397,14 @@ window.__ModuleLoader__.load({
           ...(activeWsName ? { 'x-tp-workspace-name': encodeURIComponent(activeWsName) } : {}),
         },
       })
+      // 宿主重启、切主题或会话重载导致内存令牌失效时，自动重新 bootstrap 并重试一次
+      if (res.status === 401 && !retried) {
+        cachedToken = null
+        cachedUiNonce = null
+        await refreshBootstrapToken()
+        return fetchRaw(path, init, true)
+      }
+      return res
     }
 
     async function call(path: string, init: RequestInit = {}): Promise<any> {

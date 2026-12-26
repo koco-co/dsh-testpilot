@@ -694,11 +694,17 @@ export function createPerfRecordsOverviewSection(
         title: '快速开始',
         subtitle: '快速创建压测场景、配置监控采集或发起性能瓶颈分析，并在下方查看压测概览。',
         actions: [
-          h('button', { key: 'new', type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario'), title: '打开新建压测场景', 'aria-label': '打开新建压测场景', 'data-testid': 'perf-quick-new-scenario' }, '新建场景'),
-          h('button', { key: 'ai', type: 'button', className: 'tp-btn tp-btn-sm', disabled: aiBusy, onClick: () => { void launchAi() }, title: '新开测试模式会话并预填压测上下文，确认后分析性能瓶颈', 'aria-label': '使用 AI 分析压测瓶颈', 'data-testid': 'perf-quick-ai-analysis' }, aiBusy ? '准备中…' : 'AI 分析瓶颈'),
-          h('button', { key: 'datasets', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('perf', 'datasets'), 'aria-label': '打开压测数据集', 'data-testid': 'perf-quick-datasets' }, '压测数据集'),
-          h('button', { key: 'plans', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('perf', 'plans'), 'aria-label': '打开压测计划', 'data-testid': 'perf-quick-plans' }, '压测计划'),
           h('button', { key: 'refresh', type: 'button', className: 'tp-btn tp-btn-sm', onClick: refresh, title: '重新拉取场景、数据集、计划、运行与环境', 'aria-label': '刷新压测概览' }, '刷新'),
+          h('button', { key: 'ai', type: 'button', className: 'tp-btn tp-btn-sm', disabled: aiBusy, onClick: () => { void launchAi() }, title: '新开测试模式会话并预填压测上下文，确认后分析性能瓶颈', 'aria-label': '使用 AI 分析压测瓶颈', 'data-testid': 'perf-quick-ai-analysis' }, aiBusy ? '准备中…' : 'AI 分析瓶颈'),
+          h(ActionMenu, {
+            key: 'more',
+            label: '更多',
+            items: [
+              { key: 'datasets', label: '压测数据集', onClick: () => navigateWorkbench('perf', 'datasets') },
+              { key: 'plans', label: '压测计划', onClick: () => navigateWorkbench('perf', 'plans') },
+            ],
+          }),
+          h('button', { key: 'new', type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario'), title: '打开新建压测场景', 'aria-label': '打开新建压测场景', 'data-testid': 'perf-quick-new-scenario' }, '新建场景'),
         ],
       }),
       aiSessionId ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并预填好压测上下文，确认或补充后即可发送分析。') : null,
