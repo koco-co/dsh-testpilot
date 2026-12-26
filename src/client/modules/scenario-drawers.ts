@@ -727,6 +727,7 @@ export function createScenarioDrawers(kit: ClientKit) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [steps, setSteps] = useState<StepDraft[]>([])
+    const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
     const dbConnsLoad = useLoad<{ items: Array<{ id: string; name: string; kind: string }> }>(() => call('/tp/api/db/connections'), [])
     const sqlSnippetsLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/sqlsnippets'), [])
     const dbConnItems = dbConnsLoad.data?.items ?? []
@@ -1178,59 +1179,124 @@ export function createScenarioDrawers(kit: ClientKit) {
                       : null,
                     steps.length === 0
                       ? h('div', { className: 'tp-hint' }, '还没有步骤，点击「添加步骤」开始编排。')
-                      : h(
-                          'div',
-                          { className: 'tp-stack', style: { gap: 0 } },
-                          steps.map((step, index) => {
-                            const boundApi = step.kind === 'request' && step.interfaceId ? apiMap.get(step.interfaceId) : null
-                            return h(
-                              React.Fragment,
-                              { key: index },
-                              h(
-                                'div',
-                                { className: 'tp-step-editor' },
+                      : (() => {
+                          const groupNames = Array.from(new Set(steps.map((s) => (s.group ?? '').trim()).filter(Boolean)))
+                          return h(
+                            'div',
+                            { className: 'tp-stack', style: { gap: 0 } },
+                            groupNames.length > 0
+                              ? h(
+                                  'div',
+                                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 } },
+                                  h('span', { className: 'tp-hint', style: { margin: 0 } }, '分组折叠：'),
+                                  ...groupNames.map((gName) => {
+                                    const isCollapsed = Boolean(collapsedGroups[gName])
+                                    const count = steps.filter((s) => (s.group ?? '').trim() === gName).length
+                                    return h(
+                                      'button',
+                                      {
+                                        key: gName,
+                                        type: 'button',
+                                        className: `tp-btn tp-btn-sm${isCollapsed ? '' : ' tp-btn-active'}`,
+                                        onClick: () => setCollapsedGroups((prev) => ({ ...prev, [gName]: !prev[gName] })),
+                                      },
+                                      `${isCollapsed ? '▸' : '▾'} ${gName}（${count}）`,
+                                    )
+                                  }),
+                                )
+                              : null,
+                            steps.map((step, index) => {
+                              const boundApi = step.kind === 'request' && step.interfaceId ? apiMap.get(step.interfaceId) : null
+                              const groupKey = (step.group ?? '').trim()
+                              if (groupKey && collapsedGroups[groupKey]) {
+                                return h(
+                                  'div',
+                                  {
+                                    key: index,
+                                    className: 'tp-row',
+                                    style: {
+                                      gap: 8,
+                                      padding: '4px 10px',
+                                      marginBottom: 4,
+                                      fontSize: 'var(--tp-fs-sm)',
+                                      opacity: step.disabled ? 0.55 : 0.85,
+                                      background: 'var(--tp-bg-subtle, rgba(127,127,127,0.06))',
+                                      borderRadius: 6,
+                                    },
+                                  },
+                                  h('span', { className: 'tp-mono' }, `N${index + 1}`),
+                                  h('span', { className: 'tp-pill tp-pill-gray' }, groupKey),
+                                  h('span', null, step.name || boundApi?.path || step.kind),
+                                  step.disabled ? h('span', { className: 'tp-pill tp-pill-amber' }, '已禁用') : null,
+                                )
+                              }
+                              return h(
+                                React.Fragment,
+                                { key: index },
                                 h(
                                   'div',
-                                  { className: 'tp-step-editor-head' },
-                                  h('span', { className: 'tp-flow-node' }, `N${index + 1}`),
-                                  h(MethodPill, {
-                                    method:
-                                      step.kind === 'wait'
-                                        ? 'WAIT'
-                                        : step.kind === 'condition'
-                                          ? 'COND'
-                                          : step.kind === 'loop'
-                                            ? 'LOOP'
-                                            : step.kind === 'db_assert'
-                                              ? 'DB'
-                                              : boundApi?.method ?? 'REQ',
-                                  }),
-                                  boundApi
-                                    ? h('span', { className: 'tp-mono tp-hint tp-ellipsis', style: { maxWidth: 200 }, title: boundApi.path }, boundApi.path)
-                                    : null,
-                                  h(
-                                    Select,
-                                    {
-                                      value: step.kind,
-                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                        updateStep(index, { kind: event.target.value as StepDraft['kind'] }),
-                                      'aria-label': `第 ${index + 1} 步类型`,
-                                    },
-                                    h('option', { value: 'request' }, '调用接口'),
-                                    h('option', { value: 'wait' }, '等待'),
-                                    h('option', { value: 'condition' }, '条件分支'),
-                                    h('option', { value: 'loop' }, '循环控制'),
-                                    h('option', { value: 'db_assert' }, '只读 DB 断言'),
-                                  ),
+                                  { className: 'tp-step-editor', style: step.disabled ? { opacity: 0.6 } : undefined },
                                   h(
                                     'div',
-                                    { className: 'tp-flow-actions' },
-                                    h('button', { type: 'button', className: 'tp-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: () => duplicateStep(index) }, '复制'),
-                                    h('button', { type: 'button', className: 'tp-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
-                                    h('button', { type: 'button', className: 'tp-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
-                                    h('button', { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) }, '删除'),
+                                    { className: 'tp-step-editor-head' },
+                                    h('span', { className: 'tp-flow-node' }, `N${index + 1}`),
+                                    step.disabled ? h('span', { className: 'tp-pill tp-pill-amber' }, '已禁用') : null,
+                                    h(MethodPill, {
+                                      method:
+                                        step.kind === 'wait'
+                                          ? 'WAIT'
+                                          : step.kind === 'condition'
+                                            ? 'COND'
+                                            : step.kind === 'loop'
+                                              ? 'LOOP'
+                                              : step.kind === 'db_assert'
+                                                ? 'DB'
+                                                : boundApi?.method ?? 'REQ',
+                                    }),
+                                    boundApi
+                                      ? h('span', { className: 'tp-mono tp-hint tp-ellipsis', style: { maxWidth: 200 }, title: boundApi.path }, boundApi.path)
+                                      : null,
+                                    h(
+                                      Select,
+                                      {
+                                        value: step.kind,
+                                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                          updateStep(index, { kind: event.target.value as StepDraft['kind'] }),
+                                        'aria-label': `第 ${index + 1} 步类型`,
+                                      },
+                                      h('option', { value: 'request' }, '调用接口'),
+                                      h('option', { value: 'wait' }, '等待'),
+                                      h('option', { value: 'condition' }, '条件分支'),
+                                      h('option', { value: 'loop' }, '循环控制'),
+                                      h('option', { value: 'db_assert' }, '只读 DB 断言'),
+                                    ),
+                                    h('input', {
+                                      className: 'tp-input',
+                                      style: { width: 120, height: 26, fontSize: 'var(--tp-fs-sm)', padding: '2px 8px' },
+                                      value: step.group ?? '',
+                                      maxLength: 80,
+                                      placeholder: '分组（可选）',
+                                      'aria-label': `第 ${index + 1} 步分组`,
+                                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { group: event.target.value }),
+                                    }),
+                                    h(
+                                      'div',
+                                      { className: 'tp-flow-actions' },
+                                      h(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'tp-btn',
+                                          onClick: () => updateStep(index, { disabled: !step.disabled }),
+                                        },
+                                        step.disabled ? '启用' : '禁用',
+                                      ),
+                                      h('button', { type: 'button', className: 'tp-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: () => duplicateStep(index) }, '复制'),
+                                      h('button', { type: 'button', className: 'tp-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
+                                      h('button', { type: 'button', className: 'tp-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
+                                      h('button', { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) }, '删除'),
+                                    ),
                                   ),
-                                ),
                                 step.kind === 'request'
                                   ? h(
                                       'div',
@@ -1590,7 +1656,8 @@ export function createScenarioDrawers(kit: ClientKit) {
                               index < steps.length - 1 ? h('div', { className: 'tp-flow-connector' }, '↓') : null,
                             )
                           }),
-                        ),
+                        )
+                      })(),
                     h(
                       'div',
                       { className: 'tp-row', style: { marginTop: 10 } },

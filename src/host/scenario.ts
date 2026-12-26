@@ -288,6 +288,24 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       const msg = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
       return { ok: false, stepStatus: 'error', errMsg: msg, aborted: true }
     }
+    if (step.disabled) {
+      const rec: RunStep = {
+        index,
+        nodeId: step.nodeId,
+        name: `${step.name}（已禁用跳过）`,
+        kind: step.kind,
+        status: 'passed',
+        skipped: true,
+        statusCode: null,
+        ms: 0,
+        assertions: [],
+        extracted: {},
+        error: null,
+      }
+      steps.push(rec)
+      spec.onStep?.(rec, mainLimit + (spec.teardownSteps?.length ?? 0))
+      return { ok: true, stepStatus: 'passed', errMsg: null, aborted: false }
+    }
     if (step.kind === 'wait') {
       const waitMs = Math.min(step.waitMs, 10_000)
       await sleep(waitMs, isTeardown ? undefined : effectiveSignal)

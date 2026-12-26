@@ -8294,6 +8294,40 @@ expect(
   `#451 release-readiness HTML 导出应包含完整 HTML 文档，实际 status=${readinessHtmlRes.status}`,
 )
 
+// #452 接口编排器步骤分组与单步禁用（跳过执行）
+const groupedScn = await api('/tp/api/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '分组与禁用回归场景',
+    steps: [
+      { kind: 'wait', name: '被禁用长等待', waitMs: 5000, group: '准备阶段', disabled: true },
+      { kind: 'wait', name: '有效短等待', waitMs: 10, group: '主流程', disabled: false },
+    ],
+  }),
+})
+expect(
+  groupedScn.status === 200 &&
+    groupedScn.body.item.steps[0].group === '准备阶段' &&
+    groupedScn.body.item.steps[0].disabled === true,
+  `#452 创建带分组与禁用步骤的场景应成功，实际 ${JSON.stringify(groupedScn.body)}`,
+)
+await api(`/tp/api/scenarios/${groupedScn.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ status: 'confirmed' }),
+})
+const groupedRun = await api(`/tp/api/scenarios/${groupedScn.body.item.id}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: 'ENV-001' }),
+})
+expect(
+  groupedRun.status === 200 &&
+    groupedRun.body.run.status === 'passed' &&
+    groupedRun.body.run.steps[0]?.skipped === true &&
+    groupedRun.body.run.steps[0]?.ms === 0 &&
+    groupedRun.body.run.steps[1]?.skipped !== true,
+  `#452 禁用步骤应跳过且耗时 0ms，实际 ${JSON.stringify(groupedRun.body)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

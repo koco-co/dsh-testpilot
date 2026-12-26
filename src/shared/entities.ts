@@ -515,6 +515,10 @@ export const scenarioStepSchema = z.object({
   body: z.string().max(200_000).nullable().default(null),
   /** 步骤失败后是否继续执行后续步骤（默认 false，失败即停）。 */
   continueOnError: z.boolean().optional(),
+  /** 步骤所属分组名称（用于长链路折叠展示）。 */
+  group: z.string().max(80).optional(),
+  /** 是否禁用该步骤（执行时跳过不中断流程）。 */
+  disabled: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).default([]),
   extracts: z.array(extractRuleSchema).max(20).default([]),
   retry: retryPolicySchema.optional(),
@@ -549,6 +553,8 @@ export const runStepSchema = z.object({
   name: z.string(),
   kind: RUN_STEP_KIND,
   status: RUN_STATUS,
+  /** 步骤是否因禁用或条件不满足而被跳过。 */
+  skipped: z.boolean().optional(),
   statusCode: z.number().int().nullable(),
   ms: z.number(),
   assertions: z
@@ -1450,6 +1456,8 @@ export const scenarioStepInput = z.object({
   body: z.string().max(200_000).nullable().optional(),
   /** 步骤失败后是否继续执行后续步骤。 */
   continueOnError: z.boolean().optional(),
+  group: z.string().max(80).optional(),
+  disabled: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).optional(),
   extracts: z.array(extractRuleSchema).max(20).optional(),
   retry: retryPolicySchema.optional(),

@@ -47,6 +47,9 @@ export interface StepDraft {
   preScript?: string
   postScript?: string
   postScriptAlways?: boolean
+  /** 分组名称与禁用跳过开关（#452）。 */
+  group?: string
+  disabled?: boolean
 }
 
 export const WAIT_MAX_MS = 10_000
@@ -67,6 +70,8 @@ export const emptyStepDraft = (): StepDraft => ({
   preScript: '',
   postScript: '',
   postScriptAlways: false,
+  group: '',
+  disabled: false,
 })
 
 export const clampWaitMs = (text: string): number => {
@@ -92,6 +97,8 @@ export const stepDraftOf = (step: {
   preScript?: string | null
   postScript?: string | null
   postScriptAlways?: boolean | null
+  group?: string | null
+  disabled?: boolean | null
 }): StepDraft => ({
   kind:
     step.kind === 'wait' || step.kind === 'condition' || step.kind === 'loop' || step.kind === 'db_assert'
@@ -111,12 +118,17 @@ export const stepDraftOf = (step: {
   preScript: step.preScript ?? '',
   postScript: step.postScript ?? '',
   postScriptAlways: Boolean(step.postScriptAlways),
+  group: step.group ?? '',
+  disabled: Boolean(step.disabled),
 })
 
 export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
   const payload: Record<string, unknown> = { kind: step.kind }
   const name = step.name.trim()
   if (name) payload.name = name
+  const group = (step.group ?? '').trim()
+  if (group) payload.group = group
+  if (step.disabled) payload.disabled = true
   if (step.kind === 'wait') {
     payload.interfaceId = null
     payload.waitMs = clampWaitMs(step.waitMs)

@@ -619,6 +619,8 @@ export async function normalizeScenarioSteps(
       ...(input.dbConnectionId !== undefined ? { dbConnectionId: input.dbConnectionId } : {}),
       ...(input.sqlSnippetId !== undefined ? { sqlSnippetId: input.sqlSnippetId } : {}),
       ...(input.expectedRowCount !== undefined ? { expectedRowCount: input.expectedRowCount } : {}),
+      ...(input.group?.trim() ? { group: input.group.trim() } : {}),
+      ...(input.disabled ? { disabled: true } : {}),
       ...(input.kind === 'request' && input.headers ? { headers: input.headers } : {}),
       body: input.kind === 'request' || input.kind === 'db_assert' ? (input.body ?? null) : null,
       ...(input.continueOnError ? { continueOnError: true } : {}),
