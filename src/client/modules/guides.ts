@@ -155,6 +155,7 @@ export function createGuidesSection(kit: ClientKit) {
       h(ErrorBanner, { error: conns.error ?? snippets.error }),
       h(PageHead, {
         title: '快速开始',
+        moduleId: 'db',
         subtitle: '连接本机数据库、查看表结构或用自然语言生成只读 SQL，下方展示当前数据资产概览。',
         actions: [
           h(Button, { key: 'refresh', size: 'sm', onClick: refresh }, '刷新'),
@@ -193,6 +194,7 @@ export function createGuidesSection(kit: ClientKit) {
       h(ErrorBanner, { error: defects.error }),
       h(PageHead, {
         title: '快速开始',
+        moduleId: 'defect',
         subtitle: '快速登记缺陷、从失败记录排查提单，或在下方查看当前缺陷处理进度。',
         actions: [
           h(Button, { key: 'refresh', size: 'sm', onClick: () => defects.reload() }, '刷新'),

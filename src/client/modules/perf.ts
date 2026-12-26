@@ -623,6 +623,7 @@ export function createPerfModule(kit: ClientKit) {
       h(ErrorBanner, { error: error ?? list.error ?? datasets.error }),
       h(PageHead, {
         title: '压测场景',
+        moduleId: 'perf',
         subtitle: '内置 HTTP 压测（1-50 并发、1-120 秒，仅回环/白名单地址），支持绑定数据集轮换请求。',
         actions: [
           h(Button, { key: 'd', size: 'sm', onClick: () => navigateWorkbench('perf', 'datasets') }, '压测数据集'),

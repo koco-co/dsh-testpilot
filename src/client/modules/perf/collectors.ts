@@ -330,6 +330,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       h(ErrorBanner, { error: error ?? list.error, detail: error ? errorDetail : list.errorDetail }),
       h(PageHead, {
         title: '服务器数据采集',
+        moduleId: 'perf',
         subtitle: 'Prometheus 兼容 HTTP 数据源：配置采集器、运行 PromQL、保存面板，用于压测期间观察服务器指标。',
         actions: [
           h(Button, { key: 'new', size: 'sm', variant: 'primary', onClick: openCreate }, '新建采集器'),

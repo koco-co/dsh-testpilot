@@ -319,6 +319,7 @@ export function createPerfRecordsOverviewSection(
       h(ErrorBanner, { error: list.error }),
       h(PageHead, {
         title: '压测记录',
+        moduleId: 'perf',
         subtitle: '每条执行记录都带完整压测报告（SLA 判定、分位延迟、逐秒吞吐），数据来自内置 HTTP 引擎。',
         actions: h(Button, { size: 'sm', onClick: refresh, disabled: refreshing }, refreshing ? '刷新中…' : '刷新'),
       }),
@@ -692,6 +693,7 @@ export function createPerfRecordsOverviewSection(
       h(ErrorBanner, { error: aiError ?? scenarios.error ?? runs.error ?? envs.error ?? datasets.error ?? plans.error }),
       h(PageHead, {
         title: '快速开始',
+        moduleId: 'perf',
         subtitle: '快速创建压测场景、配置监控采集或发起性能瓶颈分析，并在下方查看压测概览。',
         actions: [
           h('button', { key: 'refresh', type: 'button', className: 'tp-btn tp-btn-sm', onClick: refresh, title: '重新拉取场景、数据集、计划、运行与环境', 'aria-label': '刷新压测概览' }, '刷新'),

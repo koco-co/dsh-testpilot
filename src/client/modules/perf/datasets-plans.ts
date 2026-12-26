@@ -131,6 +131,7 @@ export function createPerfDatasetsPlansSection(
       h(ErrorBanner, { error: error ?? list.error ?? scenarios.error }),
       h(PageHead, {
         title: '压测数据集',
+        moduleId: 'perf',
         subtitle: '每行是一组 {{变量}} 值，压测场景按请求轮换使用；支持 JSON 数组或从 CSV 导入。',
         actions: [
           h(Button, { key: 's', size: 'sm', onClick: () => navigateWorkbench('perf', 'scenarios') }, '压测场景'),
@@ -414,6 +415,7 @@ export function createPerfDatasetsPlansSection(
       h(ErrorBanner, { error: error ?? list.error ?? scenarios.error }),
       h(PageHead, {
         title: '压测计划',
+        moduleId: 'perf',
         subtitle: '按 cron 定时执行压测场景（插件存活期间生效）；也可立即执行一次并查看报告。',
         actions: [
           h(Button, { key: 's', size: 'sm', onClick: () => navigateWorkbench('perf', 'scenarios') }, '压测场景'),

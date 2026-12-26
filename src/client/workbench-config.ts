@@ -151,7 +151,7 @@ export const submenuVisible = (settings: WorkspaceSettingsData, moduleId: string
   settings.submenus[submenuKey(moduleId, pageId)] !== false
 
 /** 已通过用户验收、页头不再展示「实验性」标签的模块（按模块分批摘除）。 */
-export const STABLE_MODULES: ReadonlySet<string> = new Set(['testsuite', 'api', 'web'])
+export const STABLE_MODULES: ReadonlySet<string> = new Set(['testsuite', 'api', 'web', 'perf', 'db', 'defect'])
 
 export const MODULES: WorkbenchModuleDef[] = [
   {

@@ -162,6 +162,7 @@ export function createDbModule(kit: ClientKit) {
       { className: 'tp-stack' },
       h(PageHead, {
         title: '公共 SQL',
+        moduleId: 'db',
         subtitle: '保存常用只读 SQL 模板；可绑定数据库连接，一键在「SQL 查询」页带参运行。',
         actions: h(
           React.Fragment,
