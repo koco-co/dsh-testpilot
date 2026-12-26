@@ -432,7 +432,18 @@ async function main(): Promise<void> {
   if (skill) headers['x-tp-skill'] = skill
   if (sessionId) headers['x-tp-session'] = sessionId
 
-  const request = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+  const requestRaw = async (
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<{
+    ok: boolean
+    status: number
+    code: string
+    error: string
+    hint?: string
+    data: unknown
+  }> => {
     let res: Response
     try {
       res = await fetch(`${baseUrl}${path}`, {
@@ -468,19 +479,27 @@ async function main(): Promise<void> {
             ? obj.message
             : `请求失败（HTTP ${res.status}）`
       const hint = typeof obj.hint === 'string' ? obj.hint : undefined
+      return { ok: false, status: res.status, code, error: msg, hint, data }
+    }
+    return { ok: true, status: res.status, code: 'OK', error: '', data }
+  }
+
+  const request = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+    const res = await requestRaw(method, path, body)
+    if (!res.ok) {
       failJson(
         {
           status: res.status,
-          code,
-          error: msg,
-          hint,
+          code: res.code,
+          error: res.error,
+          hint: res.hint,
           recoverable: res.status >= 400 && res.status < 500,
-          data: typeof data === 'object' ? data : undefined,
+          data: typeof res.data === 'object' ? res.data : undefined,
         },
         token,
       )
     }
-    return data
+    return res.data
   }
 
   /* ---------------- 诊断与概览 ---------------- */
@@ -517,9 +536,95 @@ async function main(): Promise<void> {
   /* ---------------- 通用 CRUD：query / draft / update / status ---------------- */
 
   if (cmd === 'query') {
-    const base = requireResource(args[1])
+    const resource = args[1]
+    const base = requireResource(resource)
     if (flags.id) {
-      printJson(await request('GET', `${base}/${encodeURIComponent(flags.id)}`), flags)
+      const targetId = flags.id
+      const direct = await requestRaw('GET', `${base}/${encodeURIComponent(targetId)}`)
+      if (direct.ok) {
+        const directObj = direct.data && typeof direct.data === 'object' ? (direct.data as Record<string, unknown>) : null
+        // 少数路由（如 /tp/api/audit-logs/:id）会匹配前缀并返回 { items: [...] } 列表，此处按 ID 精确提取单条
+        if (directObj && !('item' in directObj) && Array.isArray(directObj.items)) {
+          const hit = directObj.items.find(
+            (row) => row && typeof row === 'object' && String((row as Record<string, unknown>).id ?? '') === targetId,
+          )
+          if (hit) {
+            printJson({ ok: true, item: hit }, flags)
+            return
+          }
+          failJson(
+            {
+              status: 404,
+              code: 'NOT_FOUND',
+              error: `未找到记录：${resource}/${targetId}`,
+              hint: '请确认 ID 是否正确且属于当前工作区。',
+              recoverable: true,
+            },
+            token,
+          )
+        }
+        printJson(direct.data, flags)
+        return
+      }
+      const isRouteMissing = direct.status === 404 && /无此路由|未知的.*路由/.test(direct.error)
+      if (!isRouteMissing) {
+        failJson(
+          {
+            status: direct.status,
+            code: direct.code,
+            error: direct.error,
+            hint: direct.hint,
+            recoverable: direct.status >= 400 && direct.status < 500,
+            data: typeof direct.data === 'object' ? direct.data : undefined,
+          },
+          token,
+        )
+      }
+      // 部分宿主路由仅提供列表接口与 PATCH/DELETE /:id，此处按分页列表精确查找单条记录
+      const pageSize = 200
+      const maxPages = 50
+      let offset = 0
+      for (let page = 0; page < maxPages; page += 1) {
+        const listUrl = `${base}?limit=${pageSize}&offset=${offset}`
+        const listRes = await requestRaw('GET', listUrl)
+        if (!listRes.ok) {
+          failJson(
+            {
+              status: listRes.status,
+              code: listRes.code,
+              error: listRes.error,
+              hint: listRes.hint,
+              recoverable: listRes.status >= 400 && listRes.status < 500,
+              data: typeof listRes.data === 'object' ? listRes.data : undefined,
+            },
+            token,
+          )
+        }
+        const payload = listRes.data && typeof listRes.data === 'object' ? (listRes.data as Record<string, unknown>) : {}
+        const items = Array.isArray(payload.items) ? payload.items : Array.isArray(listRes.data) ? listRes.data : []
+        const hit = items.find(
+          (row) => row && typeof row === 'object' && String((row as Record<string, unknown>).id ?? '') === targetId,
+        )
+        if (hit) {
+          printJson({ ok: true, item: hit }, flags)
+          return
+        }
+        const hasMore = payload.hasMore === true
+        if (!hasMore || items.length === 0) break
+        const nextOffset = offset + items.length
+        if (nextOffset <= offset) break
+        offset = nextOffset
+      }
+      failJson(
+        {
+          status: 404,
+          code: 'NOT_FOUND',
+          error: `未找到记录：${resource}/${targetId}`,
+          hint: '请确认 ID 是否正确且属于当前工作区。',
+          recoverable: true,
+        },
+        token,
+      )
     } else {
       const qs = buildQueryString(flags, params)
       printJson(await request('GET', `${base}${qs}`), flags)

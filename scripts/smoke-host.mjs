@@ -6199,6 +6199,16 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
     cliModQuery.ok === true && cliModQuery.items?.some((m) => m.id === cliModDraft.item.id && m.name === 'CLI烟测模块'),
     `CLI query modules 失败：${JSON.stringify(cliModQuery)}`,
   )
+  const cliModById = await cliJson(['query', 'modules', '--id', cliModDraft.item.id])
+  expect(
+    cliModById.ok === true && cliModById.item?.id === cliModDraft.item.id && cliModById.item?.name === 'CLI烟测模块',
+    `CLI query modules --id 降级查找失败：${JSON.stringify(cliModById)}`,
+  )
+  const cliModMissing = await cliRun(['query', 'modules', '--id', 'MOD-999999'])
+  expect(
+    cliModMissing.code !== 0 && cliModMissing.stderr.includes('NOT_FOUND') && !cliModMissing.stderr.includes('无此路由'),
+    `CLI query 不存在 ID 应返回清晰 NOT_FOUND 而非无此路由：${cliModMissing.stderr}`,
+  )
   const cliModUpdate = await cliJson(['update', 'modules', '--id', cliModDraft.item.id, '--data', JSON.stringify({ name: 'CLI烟测模块-已更新' })])
   expect(cliModUpdate.ok === true && cliModUpdate.item?.name === 'CLI烟测模块-已更新', `CLI update modules 失败：${JSON.stringify(cliModUpdate)}`)
   const cliSpecs = await cliJson(['query', 'case-specs'])
@@ -6225,6 +6235,9 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   expect(trackedBatch && trackedBatch.targetIds?.includes(trackedCaseId), `x-tp-batch-id 未自动追加到 AiWriteBatch.targetIds：${JSON.stringify(trackedBatch)}`)
   const cliAuditAi = await cliJson(['audit', 'list', '--actor', 'ai'])
   expect(cliAuditAi.ok === true && cliAuditAi.items?.some((a) => a.actor === 'ai'), `CLI audit list --actor ai 异常：${JSON.stringify(cliAuditAi)}`)
+  const firstAuditId = cliAuditAi.items[0].id
+  const cliAuditById = await cliJson(['query', 'audit', '--id', firstAuditId])
+  expect(cliAuditById.ok === true && cliAuditById.item?.id === firstAuditId, `CLI query audit --id 应提取单条记录：${JSON.stringify(cliAuditById)}`)
 
   // 领域命令实测：overview / source overview / db connections / db schema / db sql --stdin / db snippet-save / app devices / defect dedup / compact vs pretty
   const cliOv = await cliJson(['overview'])
