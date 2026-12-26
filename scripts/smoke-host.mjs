@@ -7824,6 +7824,51 @@ expect(existsSync(failJunitPath), '#433 失败运行仍应写出 --junit XML 报
 const failJunitXml = readFileSync(failJunitPath, 'utf8')
 expect(failJunitXml.includes('failures="1"') && failJunitXml.includes('<failure'), '#433 失败 JUnit XML 应包含 failure 节点')
 
+// #434：OpenAPI 重新导入删除接口时，affectedCases / affectedScenarios 应纳入已移除接口
+const oaV1 = JSON.stringify({
+  openapi: '3.0.3',
+  info: { title: 'DiffImpactSpec', version: '1.0.0' },
+  paths: {
+    '/v1/keep': { get: { summary: '保留接口', responses: { '200': { description: 'ok' } } } },
+    '/v1/drop': { get: { summary: '待移除接口', responses: { '200': { description: 'ok' } } } },
+  },
+})
+const oaApply1 = await api('/tp/api/interfaces/import', {
+  method: 'POST',
+  body: JSON.stringify({ content: oaV1, fileName: 'diff-impact.json', mode: 'apply' }),
+})
+expect(oaApply1.status === 200 && oaApply1.body.imported === 2, '#434 初次导入 DiffImpactSpec 应新增 2 个接口')
+const dropApi = oaApply1.body.items.find((x) => x.path === '/v1/drop')
+expect(Boolean(dropApi), '#434 应找到 /v1/drop 接口')
+const dropScenario = await api('/tp/api/scenarios', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '引用待移除接口的节点流',
+    steps: [{ kind: 'request', name: '调用待移除接口', interfaceId: dropApi.id }],
+  }),
+})
+expect(dropScenario.status === 200 && dropScenario.body.item?.id, `#434 创建引用节点流失败: status=${dropScenario.status} body=${JSON.stringify(dropScenario.body)}`)
+const oaV2 = JSON.stringify({
+  openapi: '3.0.3',
+  info: { title: 'DiffImpactSpec', version: '2.0.0' },
+  paths: {
+    '/v1/keep': { get: { summary: '保留接口', responses: { '200': { description: 'ok' } } } },
+  },
+})
+const oaPreview2 = await api('/tp/api/interfaces/import', {
+  method: 'POST',
+  body: JSON.stringify({ content: oaV2, fileName: 'diff-impact.json', mode: 'preview' }),
+})
+expect(
+  oaPreview2.status === 200 &&
+    oaPreview2.body.unchanged === false &&
+    Array.isArray(oaPreview2.body.removed) &&
+    oaPreview2.body.removed.some((r) => r.interfaceId === dropApi.id) &&
+    Array.isArray(oaPreview2.body.affectedScenarios) &&
+    oaPreview2.body.affectedScenarios.some((s) => s.id === dropScenario.body.item.id),
+  `#434 OpenAPI 移除接口时预览应识别 removed 与 affectedScenarios：${JSON.stringify(oaPreview2.body)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

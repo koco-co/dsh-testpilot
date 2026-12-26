@@ -321,11 +321,12 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       : []
 
     const updatedIds = new Set(updatedPreview.map((u) => u.interfaceId))
+    const changedIds = new Set<string>([...updatedIds, ...removedPreview.map((r) => r.interfaceId)])
     const affectedCases = (await collect(tableOf<import('../../shared/entities.js').TestCase>('cases')))
-      .filter((c) => c.interfaceId && updatedIds.has(c.interfaceId))
+      .filter((c) => c.interfaceId && changedIds.has(c.interfaceId))
       .map((c) => ({ id: c.id, title: c.title, interfaceId: c.interfaceId }))
     const affectedScenarios = (await collect(tableOf<import('../../shared/entities.js').Scenario>('scenarios')))
-      .filter((s) => s.steps.some((st) => st.interfaceId && updatedIds.has(st.interfaceId)))
+      .filter((s) => s.steps.some((st) => st.interfaceId && changedIds.has(st.interfaceId)))
       .map((s) => ({ id: s.id, name: s.name }))
 
     if (mode === 'preview') {
@@ -334,7 +335,13 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         mode: 'preview',
         sourceId: existingSource?.id ?? null,
         hash: definitionHash,
-        unchanged: Boolean(existingSource && existingSource.hash === definitionHash && addedPreview.length === 0 && updatedPreview.length === 0),
+        unchanged: Boolean(
+          existingSource &&
+            existingSource.hash === definitionHash &&
+            addedPreview.length === 0 &&
+            updatedPreview.length === 0 &&
+            removedPreview.length === 0,
+        ),
         added: addedPreview,
         updated: updatedPreview,
         removed: removedPreview,
