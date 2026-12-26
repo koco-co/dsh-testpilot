@@ -29,7 +29,7 @@ import {
   TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
 import { verifyPlanBinding } from "../core/credentials.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
@@ -329,6 +329,16 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       })
     }
     send(res, 200, { ok: true, batch: { ...batch, counts: counts.total > 0 ? counts : batch.counts }, childRuns })
+    return true
+  }
+
+  if (method === 'DELETE' && /^\/tp\/api\/batch-runs\/[^/]+$/.test(path)) {
+    const batchId = decodeURIComponent(path.slice('/tp/api/batch-runs/'.length))
+    const tbl = tableOf<BatchRun>('batchruns')
+    const batch = await tbl.get(batchId)
+    if (!batch) throw new HttpError(404, `批次运行不存在：${batchId}`)
+    await tbl.delete?.(batchId)
+    send(res, 200, { ok: true, id: batchId })
     return true
   }
 
@@ -1454,38 +1464,57 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
       const finalResults: Array<T & { retryCount: number; flaky: boolean }> = []
       const childRunIds: string[] = []
-      for (const scriptId of scriptIds) {
-        let lastEntry: T | null = null
-        let attemptsUsed = 0
-        for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-          attemptsUsed = attempt
-          const resItem = await runOne(scriptId)
-          lastEntry = resItem
-          childRunIds.push(resItem.runId)
-          const isFlakyPass = attempt > 0 && resItem.status === 'passed'
-          const existingRun = await runs.get(resItem.runId)
-          if (existingRun) {
-            const patchedRun: Run = {
-              ...existingRun,
-              parentBatchId: batch.id,
-              retryCount: attempt,
-              flaky: isFlakyPass,
-              updatedAt: nowIso(),
+      try {
+        for (const scriptId of scriptIds) {
+          let lastEntry: T | null = null
+          let attemptsUsed = 0
+          for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+            attemptsUsed = attempt
+            const resItem = await runOne(scriptId)
+            lastEntry = resItem
+            childRunIds.push(resItem.runId)
+            const isFlakyPass = attempt > 0 && resItem.status === 'passed'
+            const existingRun = await runs.get(resItem.runId)
+            if (existingRun) {
+              const patchedRun: Run = {
+                ...existingRun,
+                parentBatchId: batch.id,
+                retryCount: attempt,
+                flaky: isFlakyPass,
+                updatedAt: nowIso(),
+              }
+              await runs.put(resItem.runId, patchedRun)
+              if (resItem.status === 'passed' || attempt === maxRetries) {
+                await recomputeCasesForRun(tableOf, patchedRun)
+              }
             }
-            await runs.put(resItem.runId, patchedRun)
-            if (resItem.status === 'passed' || attempt === maxRetries) {
-              await recomputeCasesForRun(tableOf, patchedRun)
-            }
+            if (resItem.status === 'passed') break
           }
-          if (resItem.status === 'passed') break
+          if (lastEntry) {
+            finalResults.push({
+              ...lastEntry,
+              retryCount: attemptsUsed,
+              flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
+            })
+          }
         }
-        if (lastEntry) {
-          finalResults.push({
-            ...lastEntry,
-            retryCount: attemptsUsed,
-            flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
-          })
-        }
+      } catch (err) {
+        const failedAt = nowIso()
+        await batchRunsTbl.put(batch.id, {
+          ...batch,
+          childRunIds,
+          counts: {
+            total: scriptIds.length,
+            passed: finalResults.filter((r) => r.status === 'passed').length,
+            failed: Math.max(1, scriptIds.length - finalResults.filter((r) => r.status === 'passed').length),
+            canceled: finalResults.filter((r) => r.status === 'canceled').length,
+            interrupted: finalResults.filter((r) => r.status === 'interrupted').length,
+          },
+          status: 'failed',
+          updatedAt: failedAt,
+          finishedAt: failedAt,
+        })
+        throw err
       }
 
       const passed = finalResults.filter((r) => r.status === 'passed').length
@@ -2098,7 +2127,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       assignee: input.data.assignee?.trim() ?? '',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await defects.put(id, item)
     await recordGenerated('defect', [id])

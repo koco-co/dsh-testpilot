@@ -22,6 +22,7 @@ import {
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
   nowIso,
+  paginateItems,
   readJson,
   saveGlobalSecurityLimits,
   saveWorkspaceSecurityConfig,
@@ -328,7 +329,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
         return true
       })
       .sort((a, b) => b.at.localeCompare(a.at))
-    send(res, 200, { ok: true, items: rows.slice(0, 200), total: rows.length })
+    send(res, 200, { ok: true, ...paginateItems(rows, url.searchParams, 50, 200) })
     return true
   }
 

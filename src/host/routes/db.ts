@@ -15,6 +15,7 @@ import {
   HttpError,
   assertHumanUiOrigin,
   assertVersionMatch,
+  createdByOf,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
   isAiOrCliRequest,
@@ -201,7 +202,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         passwordCredentialKey,
         note: input.data.note ?? '',
         fieldMappings: [],
-        meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+        meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
       }
       await tableOf<DbConnection>('dbconnections').put(id, connection)
       send(res, 201, { ok: true, item: normalizeConnectionView(connection) })
@@ -433,7 +434,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       description: input.data.description ?? '',
       connectionId: input.data.connectionId ?? null,
       sql: input.data.sql,
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await sqlSnippets.put(id, snippet)
     send(res, 201, { ok: true, item: snippet })

@@ -10,7 +10,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -201,10 +201,10 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       lastRunId: null,
       sourceCaseId,
       batchId: input.data.batchId ?? null,
-      status: input.data.status ?? 'confirmed',
+      status: input.data.status ?? (isAiOrCliRequest(req) ? 'draft' : 'confirmed'),
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await webscripts.put(id, item)
     if (existingCase && sourceCaseId) {
