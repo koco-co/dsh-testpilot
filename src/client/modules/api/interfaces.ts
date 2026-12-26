@@ -728,12 +728,12 @@ export function createInterfacesSection(kit: ClientKit) {
                   sort,
                   onSortChange: setSort,
                   columns: [
-                    { label: '接口名称', width: '20%', sortable: true, sortKey: 'name', narrow: 'primary' },
-                    { label: '方法 · 路径', width: '20%', sortable: true, sortKey: 'path', narrow: 'secondary' },
-                    { label: '模块', width: '10%', sortable: true, sortKey: 'module', narrow: 'secondary' },
-                    { label: '用例数', width: '7%', compact: true, align: 'center', narrow: 'hidden' },
-                    { label: '更新时间', width: '13%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt', narrow: 'hidden' },
-                    { label: '操作', width: '30%', align: 'center' },
+                    { label: '接口名称', width: '19%', sortable: true, sortKey: 'name', narrow: 'primary' },
+                    { label: '方法 · 路径', width: '19%', sortable: true, sortKey: 'path', narrow: 'secondary' },
+                    { label: '模块', width: '7%', sortable: true, sortKey: 'module', narrow: 'secondary' },
+                    { label: '用例数', width: '6%', compact: true, align: 'center', narrow: 'hidden' },
+                    { label: '更新时间', width: '15%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt', narrow: 'hidden' },
+                    { label: '操作', width: '34%', align: 'center' },
                   ],
                 },
                 h(

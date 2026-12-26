@@ -775,7 +775,7 @@ assert(clientBundleText.includes('h(Pager, { page: pagedTableNames.page, total: 
 assert(!clientBundleText.includes('展开数据表清单'), '#231 project data should no longer hide its table list behind an expand control')
 const apiInterfacesBundle = clientBundleText.slice(clientBundleText.indexOf('tableId: "api-interfaces"'), clientBundleText.indexOf('tableId: "api-interfaces"') + 1200)
 assert(apiInterfacesBundle.includes('className: "tp-table tp-table-fixed tp-table-cols-fixed"'), '#46 interface table should use explicit fixed column widths')
-assert(apiInterfacesBundle.includes('{ label: "操作", width: "30%", align: "center" }'), '#46 interface actions column should reserve room for direct actions')
+assert(apiInterfacesBundle.includes('{ label: "操作", width: "34%", align: "center" }'), '#46 interface actions column should reserve room for direct actions')
 assert(clientBundleText.includes('{ key: "run", label: runningId === item.id ? "运行中…" : "运行全部用例", disabled: runningId === item.id'), '#46 run-all must stay a direct row action instead of moving into the more menu')
 // #185：窄屏列表的两行卡片由显式角色 + 断行规则控制；接口页首次加载/失败不能先闪错误空态。
 const apiInterfacesLoadingHtml = renderInitialView({ moduleId: 'api', pageId: 'interfaces' })
