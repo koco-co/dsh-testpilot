@@ -30,7 +30,7 @@
 ### 2.2 能力增强项（按需排期）
 | 分类 | 功能 | 说明与原因 |
 |---|---|---|
-| **验收与体验** | 分模块正式验收并摘除「实验性」标志 | 机制：`STABLE_MODULES` 白名单。「功能测试」已于 2026-12-27 验收摘除；其余模块待验收 |
+| **验收与体验** | 分模块正式验收并摘除「实验性」标志 | 机制：`STABLE_MODULES` 白名单。「功能测试」「接口自动化」「Web 自动化」已于 2026-12-27 验收摘除；其余模块待验收 |
 | | #85 `ci.yml` 绑定分支保护 | 已完成：`main` 分支保护已将 `verify` 设为必过检查 |
 | | 用例节点流分组视图与细节打磨 | 对齐高频多步骤编排与单步调试体验 |
 | | 前端 `src/client/client.tsx` 持续按业务域拆分 | 已完成样式/文案/图标/提示词/配置与元素包装器（`ui/element-wrapper.ts`）拆分，并将 `modules/api.ts`、`modules/functional.ts`、`run-detail.ts`、`runs.ts`、`settings.ts`、`guides.ts` 全部独立成模块 |
@@ -45,4 +45,4 @@
 |---|---|---|---|---|
 | #85 | self-hosted runner 与窄屏巡检设为 PR 必过 | 工程化 | `.github/workflows/ci.yml` 已覆盖 typecheck / check:skills / build / test；窄屏巡检（`narrow-audit.yml`）依赖真实宿主 runner | 在仓库分支保护中绑定 `ci.yml` 为必过检查，并在 self-hosted runner 就绪后启用窄屏必过 |
 | #88 | 窄屏巡检截图归档与轻量视觉回归 | 工程化 | 依赖 CI 运行环境落点 | CI 归档截图并做基线比对 |
-| 多宿主并发提示 | 并行宿主启动时避免静默覆盖快照 | 平台底座 | 已新增 `src/host/core/host-lock.ts`（PID 锁检测 + 启动日志告警 + `/tp/api/health` 暴露 `hostConflict`） | 后续按需在前端顶栏读取 `hostConflict` 展示醒目提示条 |
+| 多宿主并发提示 | 并行宿主启动时避免静默覆盖快照 | 平台底座 | 已完成：`src/host/core/host-lock.ts`（PID 锁检测 + `/tp/api/health` 暴露 `hostConflict`）与前端顶栏告警条（`src/client/client.tsx`）均已落地 | 保持维护，无需额外排期 |

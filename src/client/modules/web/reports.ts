@@ -493,6 +493,7 @@ export function createWebReportsSection(
       }),
       h(PageHead, {
         title: '快速开始',
+        moduleId: 'web',
         subtitle: '快速编写或生成 Web 自动化脚本，并在下方查看近期回放趋势与通过率。',
         actions: [
           h(Seg, {

@@ -114,6 +114,7 @@ export function createOverviewSection(kit: ClientKit) {
       h(ErrorBanner, { error: overview.error ?? runs.error ?? apis.error ?? deps.error }),
       h(PageHead, {
         title: '快速开始',
+        moduleId: 'api',
         subtitle: '从常用接口测试步骤快速上手，或在下方查看执行趋势、通过率与环境表现。',
         actions: [
           h(Seg, {

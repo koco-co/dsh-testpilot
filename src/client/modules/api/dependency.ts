@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { STABLE_MODULES } from '../../workbench-config.js'
 
 export function createDependencySection(kit: ClientKit) {
   const {
@@ -668,7 +669,7 @@ export function createDependencySection(kit: ClientKit) {
           'h2',
           { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
           '接口依赖图谱',
-          h('span', { className: 'tp-exp-badge' }, '实验性'),
+          STABLE_MODULES.has('api') ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
           h(InfoTip, { text: '从响应字段到请求参数，查看每一条数据传递关系' }),
         ),
       ),
