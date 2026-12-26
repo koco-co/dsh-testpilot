@@ -25,3 +25,4 @@ test-results/
 .DS_Store
 *.log
 examples/target/*.sqlite
+.gemini-task/
