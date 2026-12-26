@@ -1919,6 +1919,9 @@ export const fixturePatch = z.object({
 
 export const SUITE_KIND = z.enum(['scenario', 'web', 'app'])
 
+export const WEB_TRACE_MODE = z.enum(['always', 'on-failure', 'on-first-retry'])
+export type WebTraceMode = z.infer<typeof WEB_TRACE_MODE>
+
 export const suiteSchema = z.object({
   id: z.string().regex(/^SUITE-\d{3,}$/),
   projectId: z.string(),
@@ -1930,6 +1933,8 @@ export const suiteSchema = z.object({
   scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).default([]),
   /** 组合的 Web 自动化用例（按顺序执行，kind=web 使用）。 */
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).default([]),
+  /** Web 套件 Trace 录制保留策略（#448，默认 always）。 */
+  traceMode: WEB_TRACE_MODE.optional(),
   /** 组合的 APP 自动化脚本（按顺序执行，kind=app 使用；执行链路属 v2）。 */
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).default([]),
   /** 套件单条失败自动重试次数（0–3 次，重试通过标注 flaky=true）。 */

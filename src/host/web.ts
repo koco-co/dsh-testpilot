@@ -63,6 +63,10 @@ export interface RunWebOptions {
   artifactsRoot?: string
   allowlist?: AllowlistRuleInput[]
   signal?: AbortSignal
+  /** Trace 录制与保留策略（#448）：always（默认）/ on-failure / on-first-retry。 */
+  traceMode?: 'always' | 'on-failure' | 'on-first-retry'
+  /** 第几次尝试（0 表示首次，>=1 表示重试）。 */
+  attempt?: number
 }
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
@@ -199,6 +203,8 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
       timeoutMs: options.timeoutMs,
       outDir: jobDir,
       allowlist: options.allowlist ?? [],
+      traceMode: options.traceMode ?? 'always',
+      attempt: options.attempt ?? 0,
     }),
     { encoding: 'utf8', mode: 0o600 },
   )
@@ -256,7 +262,12 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
     }
 
     const raw = JSON.parse(await readFile(resultPath, 'utf8')) as WebOutcome
-    const saved = await collectArtifacts(jobDir, options.runId, raw.artifacts ?? [], root)
+    const traceMode = options.traceMode ?? 'always'
+    const dropTrace =
+      (traceMode === 'on-failure' && raw.status === 'passed') ||
+      (traceMode === 'on-first-retry' && (options.attempt ?? 0) === 0)
+    const filteredArtifacts = dropTrace ? (raw.artifacts ?? []).filter((a) => a !== 'trace.zip') : (raw.artifacts ?? [])
+    const saved = await collectArtifacts(jobDir, options.runId, filteredArtifacts, root)
     return { ...raw, artifacts: saved, networkAccessed: raw.networkAccessed === true }
   } catch (error) {
     return {

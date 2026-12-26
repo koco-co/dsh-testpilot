@@ -31,6 +31,8 @@ export interface WebRunnerJob {
   outDir: string
   variables?: Record<string, string>
   allowlist?: AllowlistRuleInput[]
+  traceMode?: 'always' | 'on-failure' | 'on-first-retry'
+  attempt?: number
 }
 
 export interface WebStepResult {
@@ -169,8 +171,12 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       }
       await route.continue()
     })
-    await context.tracing.start({ screenshots: true, snapshots: true, sources: false })
-    tracingStarted = true
+    const traceMode = job.traceMode ?? 'always'
+    const shouldStartTrace = traceMode !== 'on-first-retry' || (job.attempt ?? 0) >= 1
+    if (shouldStartTrace) {
+      await context.tracing.start({ screenshots: true, snapshots: true, sources: false })
+      tracingStarted = true
+    }
 
     await entry({
       page,
@@ -237,17 +243,23 @@ async function finish(
 ): Promise<WebRunnerResult> {
   if (context && tracingStarted) {
     try {
-      const tracePath = join(job.outDir, 'trace.zip')
-      await context.tracing.stop({ path: tracePath })
-      try {
-        const secrets = Object.values(job.variables ?? {}).filter(Boolean)
-        const rawZip = readFileSync(tracePath)
-        const cleanZip = sanitizeTraceZipBuffer(rawZip, secrets)
-        if (cleanZip !== rawZip) writeFileSync(tracePath, cleanZip)
-      } catch {
-        /* trace 脱敏失败不阻塞主流程 */
+      const traceMode = job.traceMode ?? 'always'
+      const keepTrace = traceMode === 'always' || result.status !== 'passed'
+      if (!keepTrace) {
+        await context.tracing.stop()
+      } else {
+        const tracePath = join(job.outDir, 'trace.zip')
+        await context.tracing.stop({ path: tracePath })
+        try {
+          const secrets = Object.values(job.variables ?? {}).filter(Boolean)
+          const rawZip = readFileSync(tracePath)
+          const cleanZip = sanitizeTraceZipBuffer(rawZip, secrets)
+          if (cleanZip !== rawZip) writeFileSync(tracePath, cleanZip)
+        } catch {
+          /* trace 脱敏失败不阻塞主流程 */
+        }
+        artifacts.push('trace.zip')
       }
-      artifacts.push('trace.zip')
     } catch {
       /* trace 失败不影响主结果 */
     }

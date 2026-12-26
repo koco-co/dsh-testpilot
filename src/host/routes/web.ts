@@ -371,6 +371,8 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             artifactsRoot: webArtifactRoot,
             allowlist: wsSec.allowlist,
             signal: controller.signal,
+            traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
+            attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
           })
           const finishedAt = nowIso()
           const status = controller.signal.aborted ? 'canceled' : outcome.status
@@ -456,6 +458,8 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
       artifactsRoot: webArtifactRoot,
       allowlist: wsSec.allowlist,
+      traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
+      attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
     })
     const finishedAt = nowIso()
     const webAudit = makeWebAudit(script, outcome.networkAccessed === true)

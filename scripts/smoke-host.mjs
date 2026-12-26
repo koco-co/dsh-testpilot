@@ -8131,6 +8131,44 @@ expect(portBadNum.status === 422, `#447 越界端口应返回 422，实际 ${por
 const portListRes = await api('/tp/api/android/ports')
 expect(portListRes.status === 200 && Array.isArray(portListRes.body.reverse) && Array.isArray(portListRes.body.forward), '#447 GET /tp/api/android/ports 返回结构异常')
 
+// #448：Web 按需录制与保留 Trace（on-failure 通过剔除、失败保留；on-first-retry 首次不留、重试保留）
+const tracePassDrop = await api(`/tp/api/webscripts/${encodeURIComponent(ws.body.item.id)}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: env.body.item.id, traceMode: 'on-failure' }),
+})
+expect(
+  tracePassDrop.status === 200 &&
+    tracePassDrop.body.run?.status === 'passed' &&
+    !(tracePassDrop.body.run?.artifacts ?? []).includes('trace.zip'),
+  `#448 on-failure 通过运行不应保留 trace.zip：${JSON.stringify(tracePassDrop.body.run?.artifacts)}`,
+)
+const traceFailKeep = await api(`/tp/api/webscripts/${encodeURIComponent(failWebScript.body.item.id)}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: env.body.item.id, traceMode: 'on-failure' }),
+})
+expect(
+  traceFailKeep.status === 200 &&
+    traceFailKeep.body.run?.status === 'failed' &&
+    (traceFailKeep.body.run?.artifacts ?? []).includes('trace.zip'),
+  `#448 on-failure 失败运行应保留 trace.zip：${JSON.stringify(traceFailKeep.body.run?.artifacts)}`,
+)
+const traceRetryFirst = await api(`/tp/api/webscripts/${encodeURIComponent(failWebScript.body.item.id)}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: env.body.item.id, traceMode: 'on-first-retry', attempt: 0 }),
+})
+expect(
+  traceRetryFirst.status === 200 && !(traceRetryFirst.body.run?.artifacts ?? []).includes('trace.zip'),
+  '#448 on-first-retry attempt=0 不应保留 trace.zip',
+)
+const traceRetrySecond = await api(`/tp/api/webscripts/${encodeURIComponent(failWebScript.body.item.id)}/execute`, {
+  method: 'POST',
+  body: JSON.stringify({ environmentId: env.body.item.id, traceMode: 'on-first-retry', attempt: 1 }),
+})
+expect(
+  traceRetrySecond.status === 200 && (traceRetrySecond.body.run?.artifacts ?? []).includes('trace.zip'),
+  '#448 on-first-retry attempt=1 应保留 trace.zip',
+)
+
 server.close()
 if (ownedTargetProc) {
   try {
