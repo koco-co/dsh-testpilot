@@ -999,13 +999,17 @@ export function createDbQueryPage(kit: ClientKit) {
                   React.Fragment,
                   null,
                   h(
-                    'table',
-                    { className: 'tp-table tp-db-result-table' },
-                    h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column }, column)))),
-                    h('tbody', null, pagedRows.items.map((row, index) => h('tr', { key: index }, columns.map((column) => {
-                      const val = renderDbValue(row[column])
-                      return h('td', { key: column, className: 'tp-mono', title: val }, val)
-                    })))),
+                    'div',
+                    { className: 'tp-table-scroll' },
+                    h(
+                      'table',
+                      { className: 'tp-table tp-db-result-table' },
+                      h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column }, column)))),
+                      h('tbody', null, pagedRows.items.map((row, index) => h('tr', { key: index }, columns.map((column) => {
+                        const val = renderDbValue(row[column])
+                        return h('td', { key: column, className: 'tp-mono', title: val }, val)
+                      })))),
+                    ),
                   ),
                   h(Pager, { page: pagedRows.page, total: result.rows.length, onPage: pagedRows.setPage }),
                 ),

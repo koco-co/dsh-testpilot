@@ -657,7 +657,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-row-actions-more { position: relative; display: inline-flex; }
 .tp-row-actions-more-btn-open { background: var(--tp-fill-hover); }
 .tp-table tbody > tr > td.tp-row-actions-host-open { z-index: 6 !important; }
-.tp-row-actions-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; min-width: 172px; padding: 4px; border-radius: var(--tp-radius-lg); border: .5px solid var(--tp-border-1); background: var(--dsw-alias-bg-overlay,var(--tp-bg-base)); box-shadow: var(--tp-shadow-lg); display: flex; flex-direction: column; gap: 2px; }
+.tp-row-actions-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 950; min-width: 172px; padding: 4px; border-radius: var(--tp-radius-lg); border: .5px solid var(--tp-border-1); background: var(--dsw-alias-bg-overlay,var(--tp-bg-base)); box-shadow: var(--tp-shadow-lg); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 .tp-row-actions-item { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 5px 9px; border: 0; border-radius: var(--tp-radius-md); background: transparent; color: var(--tp-text-primary); font: inherit; font-size: var(--tp-fs-base); text-align: left; white-space: nowrap; cursor: pointer; transition: background .1s ease, color .1s ease; }
 .tp-row-actions-menu-up { top: auto; bottom: calc(100% + 4px); }
 .tp-row-actions-item:hover { background: var(--tp-fill-hover); }
@@ -1293,7 +1293,10 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
   .tp-split-workbench { grid-template-columns: minmax(0, 1fr); }
   .tp-split-pane-resp { position: static; }
 }
-@media (max-width: 1024px) {
+@media (max-width: 1180px) and (min-width: 901px) {
+  .tp-sql-workbench { grid-template-columns: 220px minmax(0, 1fr); gap: 12px; }
+}
+@media (max-width: 900px) {
   .tp-sql-workbench { grid-template-columns: minmax(0, 1fr); }
   .tp-sql-sidebar { max-height: 260px; }
 }
@@ -1476,6 +1479,8 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list .tp-defect-title-toggle::after { display: inline-flex; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-direct { display: none !important; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-defect-list tbody > tr > td[data-tp-cell="actions"] .tp-row-actions-menu .tp-row-actions-mobile-only { display: flex; }
+.tp-row-actions-menu-mobile .tp-row-actions-mobile-only { display: flex; }
+.tp-row-actions-menu-mobile { min-width: 180px; }
 
 /* #164 压测记录对比：自选当前/基线运行，并叠加逐秒曲线。 */
 .tp-compare-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }

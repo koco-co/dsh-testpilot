@@ -87,13 +87,46 @@ export function createUiPrimitives(deps: {
   }): JSX.Element {
     const [open, setOpen] = React.useState(false)
     const [placement, setPlacement] = React.useState<'down' | 'up'>('down')
+    const [mobileCardMenu, setMobileCardMenu] = React.useState(false)
+    const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | undefined>(undefined)
     const rootRef = React.useRef<HTMLDivElement | null>(null)
     const moreRef = React.useRef<HTMLDivElement | null>(null)
+    const menuRef = React.useRef<HTMLDivElement | null>(null)
+    const updateMenuPosition = (): void => {
+      if (typeof window === 'undefined') return
+      const wrap = moreRef.current
+      if (!wrap) return
+      const rect = wrap.getBoundingClientRect()
+      const menuHeight = menuRef.current?.offsetHeight ?? 0
+      const spaceBelow = window.innerHeight - rect.bottom - 8
+      const spaceAbove = rect.top - 8
+      const estimated = Math.max(menuHeight, 120)
+      const nextUp = spaceBelow < estimated && spaceAbove > spaceBelow
+      setPlacement(nextUp ? 'up' : 'down')
+      if (!createPortal || typeof document === 'undefined') {
+        setMenuStyle(undefined)
+        return
+      }
+      const right = Math.max(8, window.innerWidth - rect.right)
+      const maxHeight = Math.max(96, (nextUp ? spaceAbove : spaceBelow) - 4)
+      setMenuStyle({
+        position: 'fixed',
+        right,
+        left: 'auto',
+        maxHeight,
+        ...(nextUp
+          ? { top: 'auto', bottom: Math.max(8, window.innerHeight - rect.top + 4) }
+          : { top: Math.max(8, rect.bottom + 4), bottom: 'auto' }),
+      })
+    }
     React.useEffect(() => {
       if (!open) return undefined
       const onOutside = (event: MouseEvent | TouchEvent): void => {
         const root = rootRef.current
-        if (root && event.target instanceof Node && !root.contains(event.target)) setOpen(false)
+        const menu = menuRef.current
+        const target = event.target
+        if (target instanceof Node && ((root && root.contains(target)) || (menu && menu.contains(target)))) return
+        setOpen(false)
       }
       const onKey = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') {
@@ -101,35 +134,38 @@ export function createUiPrimitives(deps: {
           moreRef.current?.querySelector<HTMLButtonElement>('.tp-row-actions-more-btn')?.focus()
         }
       }
+      const onReposition = (event: Event): void => {
+        if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
+        updateMenuPosition()
+      }
       document.addEventListener('mousedown', onOutside)
       document.addEventListener('touchstart', onOutside)
       document.addEventListener('keydown', onKey)
-      // 菜单打开时抬高所在单元格的层级，避免被相邻行的吸附操作列遮挡。
+      window.addEventListener('scroll', onReposition, true)
+      window.addEventListener('resize', onReposition)
       const host = rootRef.current?.closest('td, li') as HTMLElement | null
-      // 表格行数少时滚动容器高度不足，菜单会被 overflow 裁切；打开期间临时放开滚动容器。
       const scroller = rootRef.current?.closest('.tp-table-scroll') as HTMLElement | null
       host?.classList.add('tp-row-actions-host-open')
-      scroller?.classList.add('tp-table-scroll-actions-open')
+      if (!createPortal) scroller?.classList.add('tp-table-scroll-actions-open')
       return () => {
         document.removeEventListener('mousedown', onOutside)
         document.removeEventListener('touchstart', onOutside)
         document.removeEventListener('keydown', onKey)
+        window.removeEventListener('scroll', onReposition, true)
+        window.removeEventListener('resize', onReposition)
         host?.classList.remove('tp-row-actions-host-open')
         scroller?.classList.remove('tp-table-scroll-actions-open')
       }
     }, [open])
-    // 靠近滚动容器底部时向上展开，避免菜单被裁切。
     useIsomorphicLayoutEffect(() => {
       if (!open) {
         setPlacement('down')
+        setMobileCardMenu(false)
+        setMenuStyle(undefined)
         return
       }
-      const wrap = moreRef.current
-      const menu = wrap?.querySelector('.tp-row-actions-menu') as HTMLElement | null
-      if (!wrap || !menu) return
-      const rect = wrap.getBoundingClientRect()
-      const boundary = window.innerHeight - 8
-      if (rect.bottom + 6 + menu.offsetHeight > boundary && rect.top - 8 - menu.offsetHeight > 8) setPlacement('up')
+      setMobileCardMenu(Boolean(rootRef.current?.closest('.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards]')))
+      updateMenuPosition()
     }, [open])
     const direct = (props.direct ?? []).filter((action): action is RowAction => Boolean(action))
     const overflow = (props.overflow ?? []).filter((action): action is RowAction => Boolean(action))
@@ -204,12 +240,26 @@ export function createUiPrimitives(deps: {
               '更多 ▾',
             ),
             open
-              ? h(
-                  'div',
-                  { role: 'menu', className: placement === 'up' ? 'tp-row-actions-menu tp-row-actions-menu-up' : 'tp-row-actions-menu' },
-                  mobileOverflow.map((action, index) => renderMenuItem(action, `mobile-more-${index}`, true)),
-                  overflow.map((action, index) => renderMenuItem(action, `more-${index}`, false)),
-                )
+              ? (() => {
+                  const menuNode = h(
+                    'div',
+                    {
+                      ref: menuRef,
+                      role: 'menu',
+                      className: [
+                        'tp-row-actions-menu',
+                        placement === 'up' ? 'tp-row-actions-menu-up' : '',
+                        mobileCardMenu ? 'tp-row-actions-menu-mobile' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' '),
+                      style: menuStyle,
+                    },
+                    mobileOverflow.map((action, index) => renderMenuItem(action, `mobile-more-${index}`, true)),
+                    overflow.map((action, index) => renderMenuItem(action, `more-${index}`, false)),
+                  )
+                  return createPortal && typeof document !== 'undefined' ? createPortal(menuNode, document.body) : menuNode
+                })()
               : null,
           )
         : null,
