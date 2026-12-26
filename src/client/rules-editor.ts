@@ -4,8 +4,21 @@
 import type React from 'react'
 import type { ClientKit } from './kit.js'
 
-export type AssertionType = 'status' | 'jsonpath' | 'contains' | 'max_ms' | 'schema'
-export type ExtractFrom = 'jsonpath' | 'regex'
+export type AssertionType =
+  | 'status'
+  | 'jsonpath'
+  | 'not_equals'
+  | 'exists'
+  | 'gt'
+  | 'lt'
+  | 'gte'
+  | 'lte'
+  | 'header'
+  | 'regex'
+  | 'contains'
+  | 'max_ms'
+  | 'schema'
+export type ExtractFrom = 'jsonpath' | 'regex' | 'header'
 
 export interface AssertionDraft {
   type: AssertionType
@@ -48,6 +61,14 @@ const EXTRACT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/
 const ASSERTION_TYPE_OPTIONS: Array<{ value: AssertionType; label: string }> = [
   { value: 'status', label: '状态码' },
   { value: 'jsonpath', label: 'JSONPath 比对' },
+  { value: 'not_equals', label: 'JSONPath 不等于' },
+  { value: 'exists', label: 'JSONPath 存在性' },
+  { value: 'gt', label: '数值大于（>）' },
+  { value: 'lt', label: '数值小于（<）' },
+  { value: 'gte', label: '数值大于等于（≥）' },
+  { value: 'lte', label: '数值小于等于（≤）' },
+  { value: 'header', label: '响应头' },
+  { value: 'regex', label: '正则匹配' },
   { value: 'contains', label: '响应文本包含' },
   { value: 'max_ms', label: '最大耗时（ms）' },
   { value: 'schema', label: 'JSON Schema' },
@@ -56,11 +77,22 @@ const ASSERTION_TYPE_OPTIONS: Array<{ value: AssertionType; label: string }> = [
 const EXTRACT_FROM_OPTIONS: Array<{ value: ExtractFrom; label: string }> = [
   { value: 'jsonpath', label: 'JSONPath' },
   { value: 'regex', label: '正则表达式' },
+  { value: 'header', label: '响应头' },
 ]
+
+const JSONPATH_ASSERTION_TYPES = new Set<AssertionType>(['jsonpath', 'not_equals', 'exists', 'gt', 'lt', 'gte', 'lte'])
 
 const ASSERTION_PLACEHOLDERS: Record<AssertionType, { path: string; expected: string }> = {
   status: { path: '', expected: '200' },
   jsonpath: { path: '$.data.id', expected: '"abc" 或 123' },
+  not_equals: { path: '$.status', expected: '"deleted"' },
+  exists: { path: '$.data.id', expected: 'true 或 false' },
+  gt: { path: '$.data.count', expected: '0' },
+  lt: { path: '$.data.latency', expected: '500' },
+  gte: { path: '$.data.total', expected: '1' },
+  lte: { path: '$.data.errorRate', expected: '0.05' },
+  header: { path: 'content-type', expected: 'application/json（留空仅校验存在）' },
+  regex: { path: '（可选）$.token', expected: '^[A-Za-z0-9]+$' },
   contains: { path: '', expected: '订单创建成功' },
   max_ms: { path: '', expected: '800' },
   schema: { path: '', expected: '{"type":"object","required":["id"]}' },
@@ -88,6 +120,12 @@ const parseJsonLiteral = (trimmed: string): { ok: true; value: unknown } | { ok:
 /** 按断言类型把文本期望值转成落库值，并给出行内校验文案。 */
 const parseExpected = (type: AssertionType, text: string): { ok: true; value: unknown } | { ok: false; error: string } => {
   const trimmed = text.trim()
+  if (type === 'header') return { ok: true, value: text }
+  if (type === 'exists') {
+    if (!trimmed || trimmed === 'true') return { ok: true, value: true }
+    if (trimmed === 'false') return { ok: true, value: false }
+    return { ok: false, error: '存在性断言期望值请填写 true 或 false。' }
+  }
   if (!trimmed) {
     if (type === 'schema') return { ok: false, error: '请填写期望的 JSON Schema。' }
     return { ok: false, error: '请填写期望值。' }
@@ -102,6 +140,19 @@ const parseExpected = (type: AssertionType, text: string): { ok: true; value: un
     if (!/^\d+$/.test(trimmed)) return { ok: false, error: '最大耗时必须是不小于 0 的整数毫秒。' }
     return { ok: true, value: Number(trimmed) }
   }
+  if (type === 'gt' || type === 'lt' || type === 'gte' || type === 'lte') {
+    const num = Number(trimmed)
+    if (!Number.isFinite(num)) return { ok: false, error: '数值比较断言的期望值必须是有限数字。' }
+    return { ok: true, value: num }
+  }
+  if (type === 'regex') {
+    try {
+      new RegExp(text)
+    } catch {
+      return { ok: false, error: '正则表达式不合法，请检查括号与转义符。' }
+    }
+    return { ok: true, value: text }
+  }
   if (type === 'contains') return { ok: true, value: text }
   if (type === 'schema') {
     const parsed = parseJsonLiteral(trimmed)
@@ -111,7 +162,7 @@ const parseExpected = (type: AssertionType, text: string): { ok: true; value: un
     if (schema === null) return { ok: false, error: 'JSON Schema 不能为 null。' }
     return { ok: true, value: schema }
   }
-  // jsonpath：支持 JSON 字面量（对象 / 数组 / 带引号字符串 / 布尔 / null / 数字），其余按原文比对。
+  // jsonpath / not_equals：支持 JSON 字面量（对象 / 数组 / 带引号字符串 / 布尔 / null / 数字），其余按原文比对。
   if (/^[{["]/.test(trimmed) || trimmed === 'null' || trimmed === 'true' || trimmed === 'false' || /^-?\d+(\.\d+)?$/.test(trimmed)) {
     const parsed = parseJsonLiteral(trimmed)
     if (parsed.ok) return { ok: true, value: parsed.value }
@@ -124,16 +175,20 @@ const validateAssertion = (draft: AssertionDraft): { error: string | null; value
   const message = draft.message.trim()
   if (message.length > 200) return { error: '失败提示不能超过 200 个字符。', value: null }
   if (path.length > 300) return { error: '路径不能超过 300 个字符。', value: null }
-  if (draft.type === 'jsonpath') {
-    if (!path) return { error: 'JSONPath 断言需要填写以 $ 开头的路径。', value: null }
+  if (JSONPATH_ASSERTION_TYPES.has(draft.type)) {
+    if (!path) return { error: '该断言需要填写以 $ 开头的 JSONPath 路径。', value: null }
     if (!path.startsWith('$')) return { error: 'JSONPath 路径必须以 $ 开头，例如 $.data.id。', value: null }
+  } else if (draft.type === 'header') {
+    if (!path) return { error: '响应头断言需要填写响应头名称，例如 content-type。', value: null }
+  } else if (draft.type === 'regex') {
+    if (path && !path.startsWith('$')) return { error: '正则断言若指定路径，必须以 $ 开头。', value: null }
   } else if (path) {
-    return { error: '只有 JSONPath 断言需要填写路径，其余类型请留空。', value: null }
+    return { error: '当前断言类型不需要填写路径，请留空。', value: null }
   }
   const expected = parseExpected(draft.type, draft.expected)
   if (!expected.ok) return { error: expected.error, value: null }
   const value: Record<string, unknown> = { type: draft.type, expected: expected.value }
-  if (draft.type === 'jsonpath') value.path = path
+  if (path && (JSONPATH_ASSERTION_TYPES.has(draft.type) || draft.type === 'header' || draft.type === 'regex')) value.path = path
   if (message) value.message = message
   return { error: null, value }
 }
@@ -194,9 +249,10 @@ export const assertionDraftsOf = (list: unknown): AssertionDraft[] =>
 export const extractDraftsOf = (list: unknown): ExtractDraft[] =>
   (Array.isArray(list) ? list : []).map((raw) => {
     const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    const from: ExtractFrom = item.from === 'regex' ? 'regex' : item.from === 'header' ? 'header' : 'jsonpath'
     return {
       name: typeof item.name === 'string' ? item.name : '',
-      from: item.from === 'regex' ? 'regex' : 'jsonpath',
+      from,
       expr: typeof item.expr === 'string' ? item.expr : '',
     }
   })
@@ -222,9 +278,10 @@ export const rulesDirty = (draft: RulesDraft, saved: { assertions?: unknown; ext
   const normalizeExtracts = (list: unknown): unknown[] =>
     (Array.isArray(list) ? list : []).map((raw) => {
       const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+      const from: ExtractFrom = item.from === 'regex' ? 'regex' : item.from === 'header' ? 'header' : 'jsonpath'
       return {
         name: typeof item.name === 'string' ? item.name : '',
-        from: item.from === 'regex' ? 'regex' : 'jsonpath',
+        from,
         expr: typeof item.expr === 'string' ? item.expr : '',
       }
     })
@@ -311,13 +368,13 @@ export function createRulesEditor(kit: ClientKit) {
                   ),
                   h(
                     Field,
-                    { label: '路径（JSONPath）' },
+                    { label: item.type === 'header' ? '响应头名称' : '路径（JSONPath）' },
                     h('input', {
                       className: error ? 'tp-input-err' : undefined,
                       value: item.path,
                       maxLength: 300,
                       disabled,
-                      placeholder: placeholders.path || '仅 JSONPath 断言填写',
+                      placeholder: placeholders.path || '当前断言类型无需填写',
                       onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateAssertion(index, { path: event.target.value }),
                     }),
                   ),
@@ -411,7 +468,7 @@ export function createRulesEditor(kit: ClientKit) {
                       value: item.expr,
                       maxLength: 300,
                       disabled,
-                      placeholder: item.from === 'regex' ? 'token=([^;]+)' : '$.token',
+                      placeholder: item.from === 'regex' ? 'token=([^;]+)' : item.from === 'header' ? 'x-request-id' : '$.token',
                       onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateExtract(index, { expr: event.target.value }),
                     }),
                   ),
