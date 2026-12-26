@@ -25,11 +25,12 @@ export default async function ({ driver, deviceId, appiumUrl, variables, step, a
 - `driver.pause(ms)`：暂停（上限 30000ms，仅在确需过渡动画等待时少量使用）
 - `driver.back()`：系统返回键
 - `driver.getPageSource()`：获取当前页面 XML 控件树
+- `driver.getCurrentPackage()`：安全只读获取前台应用包名（调用 W3C Appium `current_package`，比 `getPageSource()` 更快）
 - `driver.takeScreenshot()`：返回 Base64 截图
 - `driver.execute(script, args)`：调用 Appium `execute/sync`（如 `mobile: scrollGesture`）
 - `driver.activateApp(appId)` / `driver.terminateApp(appId)`：切换或关闭应用
 
-> **注意**：`driver.sendKeys`、`driver.isDisplayed(sel)`（顶层）与 `driver.getCurrentPackage` **均不存在**，请勿调用。
+> **注意**：`driver.sendKeys` 与顶层 `driver.isDisplayed(sel)` **均不存在**，请勿调用（输入用 `setValue`，判断可见用 `driver.$(sel).isDisplayed()`）。
 
 ### `assert` 支持的用法
 - `assert(cond, msg?)`

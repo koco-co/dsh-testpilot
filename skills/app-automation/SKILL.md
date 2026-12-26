@@ -53,7 +53,7 @@ entryPoints:
 ## 核心原则（为什么这样做）
 
 - **仅限 Android 生态**：当前执行器固定使用 Android `UiAutomator2` 会话，不生成 iOS 脚本或 XCUITest 定位器。
-- **只调沙箱真实 API**：TestPilot 使用轻量纯 JS W3C WebDriver 封装，不存在 `driver.sendKeys`、`driver.isDisplayed`（顶层）或 `driver.getCurrentPackage` 等原生 Appium/WDIO 扩展方法；误用会直接导致运行时 `TypeError`。
+- **只调沙箱真实 API**：TestPilot 使用轻量纯 JS W3C WebDriver 封装，不存在 `driver.sendKeys`、`driver.isDisplayed`（顶层）等原生 Appium/WDIO 扩展方法；误用会直接导致运行时 `TypeError`。校验前台包名请优先使用安全只读的 `driver.getCurrentPackage()`（比 `driver.getPageSource()` 更快）。
 - **语义定位器优先**：优先使用 Accessibility ID（`~id`）、`resource-id`（`id=pkg:id/name`）与 `android=new UiSelector()...`，避开绝对坐标和深层 `/hierarchy/...` XPath。
 - **守住生产安全红线**：生产标签应用档案默认禁执行且永久禁定时；测试账号密码统一从 `variables` 读取（托管于应用档案/凭据），绝不硬编码真实密码，也不要在 JS 字符串里写无法被 runner 替换的 `'{{var}}'` 字面量。
 
@@ -81,7 +81,7 @@ entryPoints:
 
 ## 自检清单
 
-- [ ] 导出签名符合 `export default async function ({ driver, variables, step, assert })`，未调用不存在的 `driver.sendKeys` / 顶层 `driver.isDisplayed` / `getCurrentPackage`
+- [ ] 导出签名符合 `export default async function ({ driver, variables, step, assert })`，未调用不存在的 `driver.sendKeys` / 顶层 `driver.isDisplayed`
 - [ ] 仅使用 Android 定位器，账号密码从 `variables` 读取且无明文密钥
 - [ ] 已通过 `tp draft app --stdin` 或 `tp update app --stdin` 保存草稿并关联 `sourceCaseId`
 
@@ -116,11 +116,10 @@ export default async function ({ driver, variables, step, assert }) {
 
 ### 反例（禁止）
 ```js
-// 错误：调用不存在的 getCurrentPackage / sendKeys / 顶层 isDisplayed，使用脆弱深层 XPath，且硬编码明文密码
+// 错误：调用不存在的 sendKeys / 顶层 isDisplayed，使用脆弱深层 XPath，且硬编码明文密码
 export default async function ({ driver }) {
-  const pkg = await driver.getCurrentPackage()
   await driver.sendKeys('xpath=/hierarchy/android.widget.FrameLayout[1]/...', 'Admin123456')
-  return await driver.isDisplayed('~home_tab') && pkg
+  return await driver.isDisplayed('~home_tab')
 }
 ```
 - **错误原因**：`app-runner` 未透传这些方法会导致运行时报错；深层 XPath 极易随布局变动失效；明文密码违反安全红线。
