@@ -162,6 +162,9 @@ const created = {
   failScenarioId: '',
   failIfaceId: '',
   acScenarioId: '',
+  isoWebEnvId: '',
+  isoPerfEnvId: '',
+  isoWebSuiteId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -1997,8 +2000,59 @@ try {
   )
   console.log('✓ E2E 30: 节点流步骤编排支持前置提取变量与 __loopIndex 补全，及未定义变量跨页预填聚焦通过')
 
+  // ── 用例 31：#386 接口/Web/APP/性能四域环境、套件与运行记录隔离 ────
+  const isoWebEnvRes = await api('/tp/api/environments', {
+    method: 'POST',
+    body: JSON.stringify({ scope: 'web', name: 'E2E_ISO_WEB_ENV', baseUrl: 'http://127.0.0.1:18082' }),
+  })
+  assert(isoWebEnvRes?.item?.id, `#386 创建 Web 隔离环境失败：${JSON.stringify(isoWebEnvRes)}`)
+  created.isoWebEnvId = isoWebEnvRes.item.id
+  const isoPerfEnvRes = await api('/tp/api/environments', {
+    method: 'POST',
+    body: JSON.stringify({ scope: 'perf', name: 'E2E_ISO_PERF_ENV', baseUrl: 'http://127.0.0.1:18083' }),
+  })
+  assert(isoPerfEnvRes?.item?.id, `#386 创建 Perf 隔离环境失败：${JSON.stringify(isoPerfEnvRes)}`)
+  created.isoPerfEnvId = isoPerfEnvRes.item.id
+  const isoWebSuiteRes = await api('/tp/api/suites', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'E2E_ISO_WEB_SUITE', kind: 'web', webScriptIds: [] }),
+  })
+  assert(isoWebSuiteRes?.item?.id, `#386 创建 Web 隔离套件失败：${JSON.stringify(isoWebSuiteRes)}`)
+  created.isoWebSuiteId = isoWebSuiteRes.item.id
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试套件')
+  await page.waitForTimeout(400)
+  const apiSuiteText = await page.locator('.tp-content').innerText()
+  assert(!apiSuiteText.includes('E2E_ISO_WEB_SUITE'), '#386 接口自动化测试套件不应混入 Web 套件')
+  await clickSubmenu('接口管理')
+  const apiEnvBtn = page.locator('.tp-content .tp-select-trigger', { hasText: /ENV-/ }).first()
+  if ((await apiEnvBtn.count()) > 0) {
+    await apiEnvBtn.click()
+    const envMenuText = await page.locator('.tp-select-menu').last().innerText()
+    assert(!envMenuText.includes('E2E_ISO_WEB_ENV') && !envMenuText.includes('E2E_ISO_PERF_ENV'), `#386 接口环境下拉不应混入 Web/Perf 环境：${envMenuText}`)
+    await page.keyboard.press('Escape')
+  }
+  await clickSubmenu('测试报告')
+  await page.waitForTimeout(400)
+  const apiRunsApi = await api('/tp/api/runs?limit=50&excludeKind=web,app,perf')
+  assert((apiRunsApi.items || []).every((r) => !['web', 'app', 'perf'].includes(r.kind)), '#386 接口报告 excludeKind 接口过滤异常')
+
+  await clickTopModule('性能测试')
+  await clickSubmenu('快速开始')
+  await page.waitForTimeout(400)
+  const perfEnvList = await api('/tp/api/environments?scope=perf')
+  const perfEnvCard = page.locator('.tp-content .tp-card').filter({ hasText: '压测环境' }).first()
+  await perfEnvCard.waitFor({ state: 'visible', timeout: 10000 })
+  const perfEnvNum = (await perfEnvCard.locator('.tp-num').innerText()).trim()
+  assert(
+    perfEnvNum === String((perfEnvList.items || []).length),
+    `#386 压测概览环境数应与 scope=perf 一致：页面=${perfEnvNum}，API=${(perfEnvList.items || []).length}`,
+  )
+  console.log('✓ E2E 31: 接口/Web/APP/性能四域环境、套件与运行记录跨模块隔离通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (30/30, 0 console errors)')
+  console.log('ALL E2E PASSED (31/31, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
@@ -2026,6 +2080,9 @@ try {
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.isoWebSuiteId) await api(`/tp/api/suites/${created.isoWebSuiteId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.isoWebEnvId) await api(`/tp/api/environments/${created.isoWebEnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.isoPerfEnvId) await api(`/tp/api/environments/${created.isoPerfEnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.envId) await api(`/tp/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
   if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
   if (created.offlineDbId) await api(`/tp/api/db/connections/${created.offlineDbId}`, { method: 'DELETE' }).catch(() => {})

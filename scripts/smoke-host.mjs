@@ -7624,6 +7624,41 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #361: cURL 批量导入、方法推断与敏感请求头脱敏占位符 ok')
 }
 
+// #386 四域隔离过滤契约（environments?scope / suites?kind 多值 / runs?kind & excludeKind）
+{
+  const eApi = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ scope: 'api', name: 'ISO_API_386', baseUrl: 'http://127.0.0.1:18081' }) })
+  const eWeb = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ scope: 'web', name: 'ISO_WEB_386', baseUrl: 'http://127.0.0.1:18082' }) })
+  const ePerf = await api('/tp/api/environments', { method: 'POST', body: JSON.stringify({ scope: 'perf', name: 'ISO_PERF_386', baseUrl: 'http://127.0.0.1:18083' }) })
+  expect(eApi.status === 201 && eWeb.status === 201 && ePerf.status === 201, '#386 创建三域环境应返回 201')
+  try {
+    const apiEnvs = await api('/tp/api/environments?scope=api')
+    const webEnvs = await api('/tp/api/environments?scope=web')
+    const perfEnvs = await api('/tp/api/environments?scope=perf')
+    expect((apiEnvs.body.items ?? []).some((e) => e.id === eApi.body.item.id) && !(apiEnvs.body.items ?? []).some((e) => e.id === eWeb.body.item.id || e.id === ePerf.body.item.id), '#386 scope=api 环境隔离失败')
+    expect((webEnvs.body.items ?? []).some((e) => e.id === eWeb.body.item.id) && !(webEnvs.body.items ?? []).some((e) => e.id === eApi.body.item.id), '#386 scope=web 环境隔离失败')
+    expect((perfEnvs.body.items ?? []).some((e) => e.id === ePerf.body.item.id) && !(perfEnvs.body.items ?? []).some((e) => e.id === eApi.body.item.id), '#386 scope=perf 环境隔离失败')
+
+    const sScn = await api('/tp/api/suites?kind=scenario')
+    const sWeb = await api('/tp/api/suites?kind=web')
+    const sMulti = await api('/tp/api/suites?kind=scenario,web')
+    expect((sScn.body.items ?? []).every((s) => s.kind === 'scenario'), '#386 suites?kind=scenario 不应混入非节点流套件')
+    expect((sWeb.body.items ?? []).every((s) => s.kind === 'web'), '#386 suites?kind=web 不应混入非 Web 套件')
+    expect((sMulti.body.items ?? []).every((s) => s.kind === 'scenario' || s.kind === 'web'), '#386 suites?kind=scenario,web 过滤异常')
+
+    const rNoOther = await api('/tp/api/runs?limit=200&excludeKind=web,app,perf')
+    const rPerf = await api('/tp/api/runs?limit=200&kind=perf')
+    const rMulti = await api('/tp/api/runs?limit=200&kind=debug,scenario')
+    expect((rNoOther.body.items ?? []).every((r) => !['web', 'app', 'perf'].includes(r.kind)), '#386 excludeKind=web,app,perf 过滤失败')
+    expect((rPerf.body.items ?? []).every((r) => r.kind === 'perf'), '#386 kind=perf 过滤失败')
+    expect((rMulti.body.items ?? []).every((r) => r.kind === 'debug' || r.kind === 'scenario'), '#386 多值 kind 过滤失败')
+  } finally {
+    await api(`/tp/api/environments/${eApi.body.item.id}`, { method: 'DELETE' })
+    await api(`/tp/api/environments/${eWeb.body.item.id}`, { method: 'DELETE' })
+    await api(`/tp/api/environments/${ePerf.body.item.id}`, { method: 'DELETE' })
+  }
+  console.log('- #386: environments?scope / suites?kind 多值 / runs?kind & excludeKind 四域隔离 ok')
+}
+
 server.close()
 if (ownedTargetProc) {
   try {
