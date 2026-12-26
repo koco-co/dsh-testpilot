@@ -7792,6 +7792,38 @@ const dynUnknown = await api('/tp/api/execute', {
 })
 expect(dynUnknown.status === 422 && /\$not_a_builtin/.test(dynUnknown.body.error ?? ''), '#432 未知 $ 变量应返回 422 缺变量错误')
 
+// #433：tp CLI CI 友好度（tp run suite + --fail-on-error 退出码 + --junit XML 报告）
+const suiteJunitPath = join(artifactsDir, 'junit', 'suite.xml')
+const cliSuiteRes = await cliRun(['run', 'suite', suite.body.item.id, '--env', env.body.item.id, '--fail-on-error', '--junit', suiteJunitPath])
+expect(cliSuiteRes.code === 0, `#433 tp run suite 通过时退出码应为 0，实际 ${cliSuiteRes.code} stderr=${cliSuiteRes.stderr}`)
+const cliSuiteJson = JSON.parse(cliSuiteRes.stdout)
+expect(cliSuiteJson.batchRun?.status === 'passed' && Array.isArray(cliSuiteJson.results) && cliSuiteJson.results.length >= 1, '#433 tp run suite 返回批次结构异常')
+expect(existsSync(suiteJunitPath), '#433 --junit 应写出套件 XML 报告')
+const suiteJunitXml = readFileSync(suiteJunitPath, 'utf8')
+expect(suiteJunitXml.includes('<testsuites') && suiteJunitXml.includes('failures="0"') && suiteJunitXml.includes('<testcase'), '#433 套件 JUnit XML 格式不完整')
+
+const failWebScript = await api('/tp/api/webscripts', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: 'CLI 失败退出码验证脚本',
+    description: '用于验证 --fail-on-error 退出码与 JUnit 失败报告',
+    source: '// FAIL_STEP\nexport default async function ({ page, baseUrl }) { await page.goto(baseUrl) }\n',
+  }),
+})
+expect(failWebScript.status === 201, `#433 创建失败 Web 脚本失败: status=${failWebScript.status} body=${JSON.stringify(failWebScript.body)}`)
+await api(`/tp/api/webscripts/${encodeURIComponent(failWebScript.body.item.id)}/status`, {
+  method: 'POST',
+  body: JSON.stringify({ status: 'confirmed' }),
+})
+const failJunitPath = join(artifactsDir, 'junit', 'fail-web.xml')
+const cliFailRes = await cliRun(['run', 'web', failWebScript.body.item.id, '--env', env.body.item.id, '--fail-on-error', '--junit', failJunitPath])
+expect(cliFailRes.code === 2, `#433 --fail-on-error 失败时退出码应为 2，实际 ${cliFailRes.code}`)
+const cliFailJson = JSON.parse(cliFailRes.stdout)
+expect(cliFailJson.run?.status === 'failed', '#433 失败运行 JSON 状态应为 failed')
+expect(existsSync(failJunitPath), '#433 失败运行仍应写出 --junit XML 报告')
+const failJunitXml = readFileSync(failJunitPath, 'utf8')
+expect(failJunitXml.includes('failures="1"') && failJunitXml.includes('<failure'), '#433 失败 JUnit XML 应包含 failure 节点')
+
 server.close()
 if (ownedTargetProc) {
   try {

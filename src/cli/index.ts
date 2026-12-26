@@ -5,9 +5,9 @@
  * 自动发现本机宿主并按工作区隔离；永不替代界面人工 L2/L3 确认。
  */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 interface ParsedArgs {
   args: string[]
@@ -15,7 +15,7 @@ interface ParsedArgs {
   params: Array<[string, string]>
 }
 
-const BOOL_FLAGS = new Set(['help', 'h', 'pretty', 'stdin', 'detect', 'async', 'dry-run'])
+const BOOL_FLAGS = new Set(['help', 'h', 'pretty', 'stdin', 'detect', 'async', 'dry-run', 'fail-on-error'])
 
 function parseArgs(argv: string[]): ParsedArgs {
   const args: string[] = []
@@ -120,7 +120,7 @@ const CLI_SUBCOMMANDS: Record<string, string[]> = {
   source: ['overview'],
   api: ['import', 'run'],
   cases: ['generate'],
-  run: ['get', 'analyze', 'scenario', 'web', 'app'],
+  run: ['get', 'analyze', 'scenario', 'web', 'app', 'suite'],
   db: ['connections', 'schema', 'sql', 'snippet-save', 'field-mappings'],
   defect: ['status', 'dedup'],
   app: ['devices', 'ui-tree'],
@@ -246,6 +246,138 @@ function readJsonInput(flags: Record<string, string>): unknown {
   }
 }
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+}
+
+function isRunResultFailed(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') return false
+  const obj = payload as Record<string, unknown>
+  if (obj.ok === false) return true
+  const batchRun = obj.batchRun as Record<string, unknown> | undefined
+  if (batchRun && typeof batchRun.status === 'string' && batchRun.status !== 'passed') return true
+  if (Array.isArray(obj.results)) {
+    return obj.results.some((item) => {
+      const st = (item as Record<string, unknown> | null)?.status
+      return typeof st === 'string' && st !== 'passed'
+    })
+  }
+  const run = obj.run as Record<string, unknown> | undefined
+  if (run && typeof run.status === 'string') {
+    if (run.status === 'passed' || run.status === 'queued' || run.status === 'running') return false
+    return true
+  }
+  const result = obj.result as Record<string, unknown> | undefined
+  if (result && result.ok === false) return true
+  return false
+}
+
+function buildJunitXml(suiteName: string, payload: unknown): string {
+  const obj = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
+  interface CaseEntry {
+    name: string
+    classname: string
+    timeSec: number
+    failed: boolean
+    message?: string
+  }
+  const cases: CaseEntry[] = []
+
+  if (Array.isArray(obj.results)) {
+    const suiteObj = obj.suite as Record<string, unknown> | undefined
+    const cls = String(suiteObj?.name ?? suiteObj?.id ?? suiteName)
+    for (let i = 0; i < obj.results.length; i += 1) {
+      const item = (obj.results[i] ?? {}) as Record<string, unknown>
+      const target = String(item.scenarioId ?? item.webScriptId ?? item.appScriptId ?? item.runId ?? `case-${i + 1}`)
+      const runId = typeof item.runId === 'string' ? ` (${item.runId})` : ''
+      const status = String(item.status ?? 'unknown')
+      const ms = typeof item.ms === 'number' ? item.ms : typeof item.durationMs === 'number' ? item.durationMs : 0
+      cases.push({
+        name: `${target}${runId}`,
+        classname: cls,
+        timeSec: Math.max(0, ms) / 1000,
+        failed: status !== 'passed',
+        message: typeof item.error === 'string' && item.error ? item.error : status !== 'passed' ? `status=${status}` : undefined,
+      })
+    }
+  } else {
+    const run = (obj.run && typeof obj.run === 'object' ? obj.run : {}) as Record<string, unknown>
+    const cls = String(run.targetName ?? run.targetId ?? run.id ?? suiteName)
+    const steps = Array.isArray(run.steps) ? (run.steps as Array<Record<string, unknown>>) : []
+    if (steps.length > 0) {
+      for (let i = 0; i < steps.length; i += 1) {
+        const step = steps[i] ?? {}
+        const status = String(step.status ?? 'passed')
+        const ms = typeof step.durationMs === 'number' ? step.durationMs : typeof step.ms === 'number' ? step.ms : 0
+        const failed = status === 'failed' || status === 'error'
+        cases.push({
+          name: String(step.name ?? step.title ?? step.label ?? `step-${i + 1}`),
+          classname: cls,
+          timeSec: Math.max(0, ms) / 1000,
+          failed,
+          message: typeof step.error === 'string' && step.error ? step.error : failed ? `status=${status}` : undefined,
+        })
+      }
+    } else {
+      const status = String(run.status ?? (isRunResultFailed(payload) ? 'failed' : 'passed'))
+      const ms = typeof run.durationMs === 'number' ? run.durationMs : typeof run.ms === 'number' ? run.ms : 0
+      const failed = isRunResultFailed(payload)
+      cases.push({
+        name: cls,
+        classname: suiteName,
+        timeSec: Math.max(0, ms) / 1000,
+        failed,
+        message:
+          typeof run.error === 'string' && run.error
+            ? run.error
+            : typeof run.summary === 'string' && run.summary && failed
+              ? run.summary
+              : failed
+                ? `status=${status}`
+                : undefined,
+      })
+    }
+  }
+
+  const failures = cases.filter((c) => c.failed).length
+  const totalTime = cases.reduce((sum, c) => sum + c.timeSec, 0)
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<testsuites name="${escapeXml(suiteName)}" tests="${cases.length}" failures="${failures}" time="${totalTime.toFixed(3)}">`,
+    `  <testsuite name="${escapeXml(suiteName)}" tests="${cases.length}" failures="${failures}" time="${totalTime.toFixed(3)}">`,
+  ]
+  for (const c of cases) {
+    if (c.failed) {
+      lines.push(
+        `    <testcase classname="${escapeXml(c.classname)}" name="${escapeXml(c.name)}" time="${c.timeSec.toFixed(3)}">`,
+        `      <failure message="${escapeXml(c.message ?? 'test failed')}"/>`,
+        '    </testcase>',
+      )
+    } else {
+      lines.push(`    <testcase classname="${escapeXml(c.classname)}" name="${escapeXml(c.name)}" time="${c.timeSec.toFixed(3)}"/>`)
+    }
+  }
+  lines.push('  </testsuite>', '</testsuites>', '')
+  return lines.join('\n')
+}
+
+function finalizeRunOutput(suiteName: string, payload: unknown, flags: Record<string, string>): void {
+  printJson(payload, flags)
+  if (flags.junit) {
+    const outPath = resolve(flags.junit)
+    mkdirSync(dirname(outPath), { recursive: true })
+    writeFileSync(outPath, buildJunitXml(suiteName, payload), 'utf8')
+  }
+  if (flags['fail-on-error'] === 'true' && isRunResultFailed(payload)) {
+    process.exit(2)
+  }
+}
+
 function parseOptionalJson(raw: string | undefined, label: string): unknown {
   if (!raw) return undefined
   try {
@@ -281,9 +413,10 @@ function printHelp(topic?: string): void {
       '  tp cases generate (--interface <id> | --scenario <id>) [--data|--stdin] 自动生成草稿用例',
       '  tp run get <runId>                              查看运行详情、请求/响应与步骤日志',
       '  tp run analyze <runId>                          AI 失败归因分析',
-      '  tp run scenario <scenarioId> [--env <envId>] [--async]               执行接口节点流',
-      '  tp run web <scriptId> [--env <envId>] [--async]                      执行 Web 自动化脚本',
-      '  tp run app <scriptId> [--device <devId>] [--app-profile <id>]         执行 APP 自动化脚本',
+      '  tp run scenario <scenarioId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>] 执行接口节点流',
+      '  tp run web <scriptId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]        执行 Web 自动化脚本',
+      '  tp run app <scriptId> [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>] 执行 APP 自动化脚本',
+      '  tp run suite <suiteId> [--env <envId>] [--vars <json>] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>] 执行测试套件',
       '  tp db connections                               列出已配置的数据库连接',
       '  tp db schema <connId> [--table <name>]          查看数据库表清单或指定表字段结构',
       '  tp db sql <connId> (--sql <text>|--file|--stdin) [--params <json>] [--limit <n>] 执行只读 SQL',
@@ -808,33 +941,48 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'scenario') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run scenario <scenarioId> [--env <envId>] [--async]' })
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run scenario <scenarioId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]' })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
       if (flags.async === 'true') body.async = true
-      printJson(await request('POST', `/tp/api/scenarios/${encodeURIComponent(targetId)}/execute`, body), flags)
+      const res = await request('POST', `/tp/api/scenarios/${encodeURIComponent(targetId)}/execute`, body)
+      finalizeRunOutput(`scenario:${targetId}`, res, flags)
       return
     }
     if (sub === 'web') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run web <scriptId> [--env <envId>] [--async]' })
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run web <scriptId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]' })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
       if (flags.async === 'true') body.async = true
-      printJson(await request('POST', `/tp/api/webscripts/${encodeURIComponent(targetId)}/execute`, body), flags)
+      const res = await request('POST', `/tp/api/webscripts/${encodeURIComponent(targetId)}/execute`, body)
+      finalizeRunOutput(`web:${targetId}`, res, flags)
       return
     }
     if (sub === 'app') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run app <scriptId> [--device <devId>] [--app-profile <id>]' })
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run app <scriptId> [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]' })
       const body: Record<string, unknown> = {}
       if (flags.device) body.deviceId = flags.device
       if (flags['app-profile']) body.appProfileId = flags['app-profile']
-      printJson(await request('POST', `/tp/api/appscripts/${encodeURIComponent(targetId)}/run`, body), flags)
+      const res = await request('POST', `/tp/api/appscripts/${encodeURIComponent(targetId)}/run`, body)
+      finalizeRunOutput(`app:${targetId}`, res, flags)
+      return
+    }
+    if (sub === 'suite') {
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run suite <suiteId> [--env <envId>] [--vars <json>] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]' })
+      const body: Record<string, unknown> = {}
+      if (flags.env) body.environmentId = flags.env
+      const vars = parseOptionalJson(flags.vars, '--vars')
+      if (vars && typeof vars === 'object') body.variables = vars
+      if (flags.device) body.deviceId = flags.device
+      if (flags['app-profile']) body.appProfileId = flags['app-profile']
+      const res = await request('POST', `/tp/api/suites/${encodeURIComponent(targetId)}/run`, body)
+      finalizeRunOutput(`suite:${targetId}`, res, flags)
       return
     }
     failJson({
       code: 'UNKNOWN_SUBCOMMAND',
       error: `未知 run 子命令：${sub ?? ''}`,
-      hint: '支持：get, analyze, scenario, web, app',
+      hint: '支持：get, analyze, scenario, web, app, suite',
     })
   }
 
