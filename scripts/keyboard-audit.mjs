@@ -265,7 +265,11 @@ try {
   assert(editClosed.inertCount === baseline, '编辑抽屉关闭后背景 inert 未恢复')
   console.log('✓ 模态：打开→初始聚焦→Tab/Shift+Tab 循环→Esc 回“删除缺陷”→Esc 回“编辑”，嵌套 inert 分层恢复')
 
-  // 3) InfoTip（#63）：可聚焦，aria-describedby 指向实际 tooltip，Esc 后气泡关闭且不关闭所在页面。
+  // 3) InfoTip（#63）：页面主标题已移除多余 tooltip，切至「接口自动化 → 测试报告」验证面板 InfoTip。
+  await page.locator('button.tp-topnav-item').filter({ hasText: '接口自动化' }).first().click()
+  await sleep(400)
+  await page.locator('.tp-subnav-item').filter({ hasText: '测试报告' }).first().click()
+  await sleep(600)
   const tip = page.locator('.tp-content .tp-info-tip').first()
   await tip.waitFor({ state: 'visible', timeout: 5000 })
   const tipBefore = await tip.evaluate((el) => {

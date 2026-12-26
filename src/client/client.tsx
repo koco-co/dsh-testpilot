@@ -1675,7 +1675,6 @@ window.__ModuleLoader__.load({
         .map((group) => ({ ...group, items: group.items.filter((p) => !quickstartPage || p.id !== quickstartPage.id) }))
         .filter((group) => group.items.length > 0)
       const hasSubnav = Boolean(quickstartPage || childGroups.length > 0)
-      const pageSubtitleText = currentPage
         ? currentPage.subtitleKey
           ? t(currentPage.subtitleKey)
           : currentPage.subtitle ?? ''
@@ -2343,7 +2342,6 @@ window.__ModuleLoader__.load({
                           { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                           t('navSettings'),
                           h('span', { className: 'tp-exp-badge' }, '实验性'),
-                          h(InfoTip, { text: '管理顶部模块与左侧子菜单显示；修改立即保存，关闭的菜单不会出现在主面板。' }),
                         ),
                       ),
                       h(
@@ -2420,7 +2418,6 @@ window.__ModuleLoader__.load({
                                   { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                                   t(currentPage.labelKey),
                                   h('span', { className: 'tp-exp-badge' }, '实验性'),
-                                  pageSubtitleText ? h(InfoTip, { text: pageSubtitleText }) : null,
                                 ),
                               ),
                             ),

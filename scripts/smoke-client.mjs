@@ -634,7 +634,6 @@ for (const expected of [
   '资产与执行',
   '环境配置',
   '自动化用例',
-  'Playwright',
   '测试套件',
   '公共流程与状态',
   '执行计划',
@@ -642,7 +641,6 @@ for (const expected of [
   '刷新',
   '新建脚本',
   '脚本列表',
-  'tp-info-tip',
   '加载中…',
 ]) {
   assert(webCasesHtml.includes(expected), `web:cases render is missing ${JSON.stringify(expected)}`)
@@ -654,7 +652,6 @@ assert(!webCasesHtml.includes('undefined'), 'web:cases leaked undefined values')
 const webReportHtml = renderView('report')
 for (const expected of [
   '测试报告',
-  'tp-info-tip',
   '通过率',
   '运行总数',
   '失败与错误',
@@ -666,12 +663,7 @@ for (const expected of [
 }
 assert(!webReportHtml.includes('这个页面还没有实现'), 'web:report must render a real page, not the placeholder')
 assert(!webReportHtml.includes('undefined'), 'web:report leaked undefined values')
-// #63：可聚焦的 i 提示必须通过 aria-describedby 实际关联唯一的 tooltip 节点。
-const describedTips = [...webReportHtml.matchAll(/aria-describedby="([^"]+)"/g)].map((match) => match[1])
-assert(describedTips.length > 0, 'InfoTip must expose aria-describedby')
-for (const id of describedTips) {
-  assert(webReportHtml.includes(`id="${id}"`), `InfoTip aria-describedby target is missing: ${id}`)
-}
+
 
 // Web 模块概览/环境/覆盖率/推迟页（v1.2.2）。
 const webOverviewHtml = renderView('overview')
@@ -685,7 +677,7 @@ const webPlansHtml = renderView('plans')
 assert(webPlansHtml.includes('执行计划'), 'web:plans render is missing 执行计划')
 
 const webSuiteHtml = renderView('suite')
-for (const expected of ['测试套件', '新建套件', 'tp-info-tip']) {
+for (const expected of ['测试套件', '新建套件']) {
   assert(webSuiteHtml.includes(expected), `web:suite render is missing ${JSON.stringify(expected)}`)
 }
 assert(!webSuiteHtml.includes('当前可以直接使用的能力'), 'web:suite must render a real page')
@@ -981,6 +973,12 @@ assert(
   'defect toolbar must keep view switch, search, filters, then export/create in order',
 )
 assert(!apiReportsHtml.includes('undefined'), 'api:reports leaked undefined values')
+// #63：页面主标题移除多余 InfoTip 后，用「接口自动化 → 测试报告」面板的 InfoTip 校验 aria-describedby。
+const describedTips = [...apiReportsHtml.matchAll(/aria-describedby="([^"]+)"/g)].map((match) => match[1])
+assert(describedTips.length > 0, 'InfoTip must expose aria-describedby')
+for (const id of describedTips) {
+  assert(apiReportsHtml.includes(`id="${id}"`), `InfoTip aria-describedby target is missing: ${id}`)
+}
 
 // web:report 同样渲染后台执行/取消提示（运行列表可取消、active 时 2s 轮询）。
 for (const expected of ['后台执行', '取消']) {

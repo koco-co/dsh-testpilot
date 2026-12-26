@@ -392,7 +392,6 @@ export function createCommonComponents(deps: {
 
   /** 页面级头部：标题 + 实验性标签 + 悬浮提示图标 + 右侧快捷按钮组。 */
   function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode }): JSX.Element {
-    const tipText = [props.subtitle, props.tooltip].map((s) => (s ?? '').trim()).filter(Boolean).join('\n')
     return h(
       'div',
       { className: 'tp-content-head tp-page-head' },
@@ -404,7 +403,6 @@ export function createCommonComponents(deps: {
           { className: 'tp-major-heading' },
           props.title,
           h('span', { className: 'tp-exp-badge' }, '实验性'),
-          tipText ? h(InfoTip, { text: tipText }) : null,
         ),
       ),
       props.actions ? h('div', { className: 'tp-page-actions' }, props.actions) : null,
@@ -421,21 +419,14 @@ export function createCommonComponents(deps: {
       }
     }, [props.defaultCollapsed])
     const useThreeCols = props.cards.length === 3 || props.cards.length >= 5
-    const firstTitle = props.cards[0]?.title ?? '第一步'
     const heading = props.title && props.title !== '推荐路径' ? props.title : '新手指引'
-    const introText = props.subtitle ?? `首次使用，从「${firstTitle}」开始。`
     return h(
       'div',
       { className: 'tp-qs-box', 'aria-label': '快速开始引导' },
       h(
         'div',
         { className: 'tp-qs-box-head' },
-        h(
-          'div',
-          { className: 'tp-row', style: { gap: 4, alignItems: 'center' } },
-          h('h3', { className: 'tp-qs-box-title' }, heading),
-          introText ? h(InfoTip, { text: introText, label: `${heading}说明` }) : null,
-        ),
+        h('h3', { className: 'tp-qs-box-title' }, heading),
         h(
           'button',
           {
@@ -468,14 +459,10 @@ export function createCommonComponents(deps: {
                     h(
                       'div',
                       { className: 'tp-qs-step-head' },
-                      h(
-                        'div',
-                        { className: 'tp-row', style: { gap: 4, alignItems: 'center', minWidth: 0 } },
-                        h('div', { className: 'tp-qs-step-title' }, card.title),
-                        card.desc ? h(InfoTip, { text: card.desc, label: `${card.title}说明` }) : null,
-                      ),
+                      h('div', { className: 'tp-qs-step-title' }, card.title),
                       card.status ? h('span', { className: 'tp-qs-step-status' }, card.status) : null,
                     ),
+                    card.desc ? h('div', { className: 'tp-qs-step-desc' }, card.desc) : null,
                     h(
                       'div',
                       { className: 'tp-qs-step-actions' },
