@@ -548,7 +548,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
   }
 
   /* ---------------- 功能用例级共享步骤库（#445） ---------------- */
-  const SHARED_STEPS_KEY = 'functional.shared_steps'
+  const SHARED_STEPS_KEY = 'functional_shared_steps'
   const readSharedSteps = async (): Promise<SharedStep[]> => {
     const row = (await rc.tableOf<{ key: string; value?: unknown }>('settings').get(SHARED_STEPS_KEY)) ?? null
     const list = (row?.value as { items?: unknown } | undefined)?.items

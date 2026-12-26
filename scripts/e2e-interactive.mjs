@@ -2093,8 +2093,63 @@ try {
   await page.keyboard.press('Escape')
   console.log('✓ E2E 32: 卡片式新手指引（无 tooltip/直显步骤说明/收起展开），及运行记录断言覆盖折叠与导出/导入菜单通过')
 
+  // E2E 33: 功能用例 CSV 表格导入（预览解析 + 确认导入 + 列表可见）
+  await clickTopModule('功能测试')
+  await clickSubmenu('测试用例')
+  const importBtn = page.getByRole('button', { name: '表格导入', exact: true })
+  await importBtn.waitFor({ state: 'visible', timeout: 10000 })
+  await importBtn.click()
+  const importArea = page.getByLabel('表格导入内容')
+  await importArea.waitFor({ state: 'visible', timeout: 5000 })
+  const e2eCaseTitle = `E2E表格导入用例-${Date.now()}`
+  await importArea.fill(`标题,优先级,步骤,预期结果\n${e2eCaseTitle},P1,"1.打开页面;2.提交表单","保存成功"`)
+  await page.getByRole('button', { name: '预览解析', exact: true }).click()
+  await page.getByText('解析预览（CSV · 可导入 1 / 共 1 条').waitFor({ state: 'visible', timeout: 10000 })
+  await page.getByRole('button', { name: '确认导入', exact: true }).click()
+  await page.getByText(e2eCaseTitle).first().waitFor({ state: 'visible', timeout: 10000 })
+  const importedCasesResp = await api('/tp/api/cases?limit=200')
+  for (const c of importedCasesResp?.items ?? []) {
+    if (c.title === e2eCaseTitle) created.extraCaseIds.push(c.id)
+  }
+  console.log('✓ E2E 33: 功能用例 CSV 表格批量导入（预览解析 + 确认落库）闭环通过')
+
+  // E2E 34: 功能用例共享步骤库抽屉（新建 + 列表展示 + 清理）
+  await page.getByRole('button', { name: /^共享步骤库/ }).click()
+  const sharedNameInput = page.getByLabel('共享步骤名称')
+  await sharedNameInput.waitFor({ state: 'visible', timeout: 5000 })
+  const e2eSharedName = `E2E共享登录-${Date.now()}`
+  await sharedNameInput.fill(e2eSharedName)
+  await page.getByLabel('共享步骤内容').fill('打开登录页\n输入账号密码点击登录')
+  await page.getByRole('button', { name: '新增共享步骤', exact: true }).click()
+  await page.getByText(e2eSharedName).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page.keyboard.press('Escape')
+  const sharedListResp = await api('/tp/api/shared-steps')
+  for (const ss of sharedListResp?.items ?? []) {
+    if (ss.name === e2eSharedName) {
+      await api(`/tp/api/shared-steps/${encodeURIComponent(ss.id)}`, { method: 'DELETE' }).catch(() => {})
+    }
+  }
+  console.log('✓ E2E 34: 功能用例共享步骤库抽屉（新建与列表展示）闭环通过')
+
+  // E2E 35: 跨模块发版质量评估卡片（Release Readiness）
+  await clickSubmenu('变更影响')
+  await page.getByText('回归清单与批次').click()
+  const readinessCard = page.getByTestId('release-readiness-card')
+  await readinessCard.waitFor({ state: 'visible', timeout: 10000 })
+  await readinessCard.getByRole('button', { name: '导出 Markdown', exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  await readinessCard.getByRole('button', { name: '导出 HTML', exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  console.log('✓ E2E 35: 跨模块发版质量评估卡片（结论徽章与 Markdown/HTML 导出入口）通过')
+
+  // E2E 36: 缺陷管理质量分布统计条（未关闭高危/阻断 + 反复重开）
+  await clickTopModule('缺陷管理')
+  const defectStrip = page.getByTestId('defect-quality-strip')
+  await defectStrip.waitFor({ state: 'visible', timeout: 10000 })
+  await defectStrip.getByText(/未关闭高危\/阻断/).waitFor({ state: 'visible', timeout: 5000 })
+  await defectStrip.getByText(/反复重开/).waitFor({ state: 'visible', timeout: 5000 })
+  console.log('✓ E2E 36: 缺陷管理质量分布统计条（高危阻断与反复重开统计）通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (32/32, 0 console errors)')
+  console.log('ALL E2E PASSED (36/36, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
