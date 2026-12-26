@@ -11,7 +11,7 @@ import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
+  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, InfoTip, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 
@@ -103,6 +103,7 @@ export function createRunsSection(kit: ClientKit) {
       }
     }
     const [interfaceId, setInterfaceId] = useState('')
+    const [debugAdvOpen, setDebugAdvOpen] = useState(false)
     const [environmentId, setEnvironmentId] = useState('')
     const [assertText, setAssertText] = useState('')
     const [busy, setBusy] = useState(false)
@@ -307,20 +308,44 @@ export function createRunsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '接口调试')),
         h(
-          'form',
-          { className: 'tp-form', onSubmit: execute },
+          'div',
+          { className: 'tp-panel-head' },
           h(
             'div',
-            { className: 'tp-row' },
+            { className: 'tp-row', style: { gap: 4, alignItems: 'center' } },
+            h('h3', null, '接口调试'),
+            h(InfoTip, { text: '接口路径会自动拼接到所选环境的基础地址后，支持通过 {{变量名}} 引用环境变量；断言支持状态码、JSONPath、包含文本、耗时上限与结构校验，结果自动写入运行记录。' }),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              'aria-expanded': debugAdvOpen,
+              onClick: () => setDebugAdvOpen((v) => !v),
+            },
+            debugAdvOpen ? '收起断言覆盖' : (assertText.trim() ? '断言覆盖（已填）' : '断言覆盖'),
+          ),
+        ),
+        h(
+          'form',
+          { onSubmit: execute },
+          h(
+            'div',
+            { className: 'tp-debug-bar' },
             h(Field, { label: '接口' }, h(Select, { value: interfaceId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setInterfaceId(e.target.value), required: true }, h('option', { value: '' }, '选择接口…'), (apis.data?.items ?? []).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} ${item.method} ${item.path}`)))),
             h(Field, { label: '环境（可选）' }, h(Select, { value: environmentId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(e.target.value) }, h('option', { value: '' }, '不使用环境'), (envs.data?.items ?? []).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} ${item.name}`)))),
-            h('button', { type: 'submit', className: 'tp-btn tp-btn-primary', disabled: busy || !interfaceId, title: !interfaceId ? '先选择要执行的接口' : undefined }, busy ? '执行中…' : '执行'),
-            h('span', { className: 'tp-hint', style: { alignSelf: 'flex-end', paddingBottom: 9 } }, interfaceId ? '执行会写入运行记录，可导出报告或做 AI 失败归因' : '第 1 步：先在上方选择接口；第 2 步：需要时选择环境；第 3 步：点执行'),
+            h('button', { type: 'submit', className: 'tp-btn tp-btn-primary tp-debug-btn', disabled: busy || !interfaceId, title: !interfaceId ? '先选择要执行的接口' : undefined }, busy ? '执行中…' : '执行'),
           ),
-          h(Field, { label: '断言覆盖（JSON 数组，可选）' }, h('textarea', { value: assertText, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAssertText(e.target.value), placeholder: '[{"type":"status","expected":200},{"type":"max_ms","expected":800}]' })),
-          h('div', { className: 'tp-hint' }, '接口路径会自动拼接到所选环境的基础地址后，支持通过 {{变量名}} 引用环境变量（断言支持状态码、JSONPath、包含文本、耗时上限与结构校验），执行结果将自动写入运行记录。'),
+          debugAdvOpen
+            ? h(
+                'div',
+                { className: 'tp-debug-adv' },
+                h(Field, { label: '断言覆盖（JSON 数组，可选）' }, h('textarea', { value: assertText, rows: 3, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAssertText(e.target.value), placeholder: '[{"type":"status","expected":200},{"type":"max_ms","expected":800}]' })),
+                h('div', { className: 'tp-hint' }, '填写后会覆盖该接口默认断言，留空则沿用接口已保存的断言规则。'),
+              )
+            : null,
         ),
       ),
       result
@@ -351,11 +376,15 @@ export function createRunsSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `运行记录（${totalRuns}）`),
+          h(
+            'div',
+            { className: 'tp-row', style: { gap: 4, alignItems: 'center' } },
+            h('h3', null, `运行记录（${totalRuns}）`),
+            h(InfoTip, { text: '节点流 / Web 用例支持「后台执行」，完成后同样出现在此；未结束运行每 2 秒自动刷新，可取消。' }),
+          ),
           h(
             'div',
             { className: 'tp-table-actions' },
-            h('span', { className: 'tp-hint' }, '节点流 / Web 用例支持「后台执行」，完成后同样出现在此；未结束运行每 2 秒自动刷新，可取消。'),
             h(
               Select,
               {

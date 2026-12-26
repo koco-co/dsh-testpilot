@@ -414,15 +414,21 @@ export function createCommonComponents(deps: {
   /** 快速开始引导：收纳为一个轻量入口，悬停 / 聚焦 / 点击后以浮层展示全部步骤与操作入口。 */
   function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string; defaultCollapsed?: boolean; primaryFirst?: boolean }): JSX.Element {
     const [open, setOpen] = useState(false)
+    const [pinned, setPinned] = useState(false)
+    const hoverAtRef = React.useRef(0)
     const rootRef = React.useRef<HTMLDivElement | null>(null)
     const popId = React.useId()
+    const closeAll = (): void => {
+      setPinned(false)
+      setOpen(false)
+    }
     React.useEffect(() => {
       if (!open) return undefined
       const onDown = (event: MouseEvent): void => {
-        if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false)
+        if (rootRef.current && !rootRef.current.contains(event.target as Node)) closeAll()
       }
       const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') setOpen(false)
+        if (event.key === 'Escape') closeAll()
       }
       document.addEventListener('mousedown', onDown)
       document.addEventListener('keydown', onKey)
@@ -432,16 +438,45 @@ export function createCommonComponents(deps: {
       }
     }, [open])
     const run = (fn: () => void): void => {
-      setOpen(false)
+      closeAll()
       fn()
     }
     const firstTitle = props.cards[0]?.title ?? '第一步'
     return h(
       'div',
-      { className: `tp-qs-trigger${open ? ' tp-qs-trigger-open' : ''}`, ref: rootRef, 'aria-label': '快速开始引导', onMouseEnter: () => setOpen(true), onMouseLeave: () => setOpen(false) },
+      {
+        className: `tp-qs-trigger${open ? ' tp-qs-trigger-open' : ''}`,
+        ref: rootRef,
+        'aria-label': '快速开始引导',
+        onMouseEnter: () => {
+          if (!open) hoverAtRef.current = Date.now()
+          setOpen(true)
+        },
+        onMouseLeave: () => {
+          if (!pinned) setOpen(false)
+        },
+      },
       h(
         'button',
-        { type: 'button', className: 'tp-qs-trigger-btn', 'aria-expanded': open, 'aria-controls': popId, onClick: () => setOpen((v) => !v) },
+        {
+          type: 'button',
+          className: 'tp-qs-trigger-btn',
+          'aria-expanded': open,
+          'aria-controls': popId,
+          onClick: () => {
+            // 鼠标刚悬停展开后立刻点击，视为“固定展开”，避免悬停开→点击关闪退
+            if (open && !pinned && Date.now() - hoverAtRef.current < 450) {
+              setPinned(true)
+              return
+            }
+            if (open && pinned) {
+              closeAll()
+              return
+            }
+            setPinned(true)
+            setOpen(true)
+          },
+        },
         h('span', { className: 'tp-qs-trigger-dot', 'aria-hidden': 'true' }),
         '新手指引',
         h('span', { className: 'tp-qs-trigger-caret', 'aria-hidden': 'true' }, '▾'),

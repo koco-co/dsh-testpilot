@@ -645,7 +645,7 @@ export function createDefectModule(kit: DefectModuleKit) {
       ),
       h(
         'div',
-        { className: 'tp-defect-kpis' },
+        { className: 'tp-kpis tp-defect-kpis' },
         h(StatCard, { label: '缺陷总数', value: counts.total }),
         ...DEFECT_STATUS_ORDER.map((status) =>
           h(StatCard, { key: status, label: DEFECT_STATUS_LABEL[status], value: byStatus(status) }),
