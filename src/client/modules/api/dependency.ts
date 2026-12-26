@@ -13,6 +13,7 @@ export function createDependencySection(kit: ClientKit) {
     call,
     useLoad,
     startTestModeAiTask,
+    buildDependencyToScenarioAiTask,
     methodClass,
     Select,
     InfoTip,
@@ -684,18 +685,17 @@ export function createDependencySection(kit: ClientKit) {
               const sampleMappings = relatedMappings.slice(0, 15).map(
                 (m) => `  - ${m.sourceInterfaceId}.${m.sourceField} → ${m.targetInterfaceId}.${m.targetParam}（${m.targetIn}）`,
               )
-              void startTestModeAiTask({
-                title: activeSelectedId
-                  ? `请围绕接口 ${activeSelectedId} 的依赖链路编排一条接口节点流草稿：`
-                  : '请根据当前接口依赖图谱编排一条核心业务节点流草稿：',
-                skill: 'api-case-orchestration',
-                instruction:
-                  '请依据 `api-case-orchestration` 技能完成以下工作：\n1. 执行 `tp query interfaces` 与 `tp query dependencies` 核对链路中接口的入参、请求体、响应结构与依赖映射。\n2. 执行 `tp draft scenarios --stdin` 创建节点流草稿，串联各步变量提取（`extracts`）与 `{{变量}}` 注入，并补充核心断言。\n3. 输出节点流编号与变量传递清单。',
-                context: [
-                  activeSelectedId ? `- 聚焦接口：${nodeText(activeSelectedId)}` : `- 范围：全量依赖图谱（${nodes.length} 个接口，${mappings.length} 条映射）`,
-                  sampleMappings.length > 0 ? `- 关键参数传递关系：\n${sampleMappings.join('\n')}` : '- 暂无映射记录，请先结合接口列表梳理上下游关系。',
-                ].join('\n'),
-              })
+              const chainSummary = [
+                activeSelectedId ? `- 聚焦接口：${nodeText(activeSelectedId)}` : `- 范围：全量依赖图谱（${nodes.length} 个接口，${mappings.length} 条映射）`,
+                sampleMappings.length > 0 ? `- 关键参数传递关系：\n${sampleMappings.join('\n')}` : '- 暂无映射记录，请先结合接口列表梳理上下游关系。',
+              ].join('\n')
+              void startTestModeAiTask(
+                buildDependencyToScenarioAiTask(chainSummary, {
+                  title: activeSelectedId
+                    ? `请围绕接口 ${activeSelectedId} 的依赖链路编排一条接口节点流草稿：`
+                    : '请根据当前接口依赖图谱编排一条核心业务节点流草稿：',
+                }),
+              )
             },
           },
           'AI 生成节点流',

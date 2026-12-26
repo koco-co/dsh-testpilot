@@ -29,6 +29,7 @@ export function createQualitySection(kit: ClientKit) {
     usePageMemory,
     requestPageAction,
     startTestModeAiTask,
+    buildCoverageGapAiTask,
     showToast,
     confirmDialog,
     formatDate,
@@ -1324,13 +1325,7 @@ export function createQualitySection(kit: ClientKit) {
                   const gaps = (data.data?.modules ?? [])
                     .filter((m) => m.rules === 0 || m.testPoints === 0 || m.coveredTestPoints < m.testPoints)
                     .map((m) => `${m.moduleId} ${m.name}（规则 ${m.rules}，测试点 ${m.coveredTestPoints}/${m.testPoints}，用例 ${m.cases}）`)
-                  void startTestModeAiTask({
-                    title: '请补全当前项目的需求覆盖缺口（生成测试点与用例草稿）：',
-                    skill: 'requirement-design',
-                    instruction:
-                      '请依据 `requirement-design` 技能补全下方模块的覆盖缺口：\n1. 先执行 `tp query case-specs --status confirmed`、`tp query rules` 与 `tp query testpoints` 对齐生效规范并去重。\n2. 通过 `tp draft testpoints --stdin` / `tp draft cases --stdin` 为未覆盖的业务规则与测试点生成草稿（全部保持 draft）。\n3. 汇报新增编号与待澄清边界。',
-                    context: gaps.length > 0 ? `- 待补全模块（${gaps.length} 个）：\n${gaps.map((g) => `  - ${g}`).join('\n')}` : '- 请扫描当前工作区全部功能模块与业务规则，补全缺失的测试点与用例草稿。',
-                  })
+                  void startTestModeAiTask(buildCoverageGapAiTask({ moduleGaps: gaps }))
                 },
               },
               'AI 补全缺口',

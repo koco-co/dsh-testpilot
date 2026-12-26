@@ -489,28 +489,35 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   }
 
   /** 构造「覆盖缺口 AI 补全」任务：针对未覆盖模块/规则直接生成测试点与用例草稿。 */
-  async function buildCoverageGapAiTask(summary: {
+  function buildCoverageGapAiTask(summary: {
     moduleName?: string
     uncoveredRules?: string[]
     uncoveredTestPoints?: string[]
-  } = {}): Promise<AiSessionTask> {
-    const contextLines = [
-      summary.moduleName ? `- 目标模块：${summary.moduleName}` : '- 范围：当前工作区全部未覆盖项',
-      summary.uncoveredRules && summary.uncoveredRules.length > 0
-        ? `- 缺少测试点的业务规则（${summary.uncoveredRules.length} 条）：${summary.uncoveredRules.slice(0, 12).join('；')}`
-        : '- 业务规则缺口：请先执行 `tp query rules` 与 `tp query testpoints` 核对',
-      summary.uncoveredTestPoints && summary.uncoveredTestPoints.length > 0
-        ? `- 缺少用例的测试点（${summary.uncoveredTestPoints.length} 条）：${summary.uncoveredTestPoints.slice(0, 12).join('；')}`
-        : '- 测试点缺口：请核对未关联用例的已确认测试点',
-    ]
+    moduleGaps?: string[]
+  } = {}): AiSessionTask {
+    const contextLines = summary.moduleGaps
+      ? [
+          summary.moduleGaps.length > 0
+            ? `- 待补全模块（${summary.moduleGaps.length} 个）：\n${summary.moduleGaps.map((g) => `  - ${g}`).join('\n')}`
+            : '- 请扫描当前工作区全部功能模块与业务规则，补全缺失的测试点与用例草稿。',
+        ]
+      : [
+          summary.moduleName ? `- 目标模块：${summary.moduleName}` : '- 范围：当前工作区全部未覆盖项',
+          summary.uncoveredRules && summary.uncoveredRules.length > 0
+            ? `- 缺少测试点的业务规则（${summary.uncoveredRules.length} 条）：${summary.uncoveredRules.slice(0, 12).join('；')}`
+            : '- 业务规则缺口：请先执行 `tp query rules` 与 `tp query testpoints` 核对',
+          summary.uncoveredTestPoints && summary.uncoveredTestPoints.length > 0
+            ? `- 缺少用例的测试点（${summary.uncoveredTestPoints.length} 条）：${summary.uncoveredTestPoints.slice(0, 12).join('；')}`
+            : '- 测试点缺口：请核对未关联用例的已确认测试点',
+        ]
     return {
-      title: '请补全当前项目的测试覆盖缺口（生成测试点与用例草稿）：',
+      title: '请补全当前项目的需求覆盖缺口（生成测试点与用例草稿）：',
       skill: 'requirement-design',
       instruction: [
         '请依据 `requirement-design` 技能补全上述覆盖缺口：',
         '',
-        '1. **对齐规范**：先执行 `tp query case-specs --status confirmed` 与现有测试点/用例列表，避免重复并遵循团队用例规范。',
-        '2. **补齐缺口**：为缺少测试点的业务规则补充测试点草稿，为缺少用例的测试点补充用例草稿（全部保持 draft）。',
+        '1. **对齐规范**：先执行 `tp query case-specs --status confirmed`、`tp query rules` 与 `tp query testpoints` 对齐生效规范并去重。',
+        '2. **补齐缺口**：通过 `tp draft testpoints --stdin` / `tp draft cases --stdin` 为未覆盖的业务规则与测试点生成草稿（全部保持 draft）。',
         '3. **总结覆盖**：列出新增的编号清单及仍需人工澄清的边界条件。',
       ].join('\n'),
       context: contextLines.join('\n'),
@@ -518,15 +525,18 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   }
 
   /** 构造「从接口依赖链路生成节点流」任务。 */
-  async function buildDependencyToScenarioAiTask(chainSummary: string): Promise<AiSessionTask> {
+  function buildDependencyToScenarioAiTask(
+    chainSummary: string,
+    options?: { title?: string },
+  ): AiSessionTask {
     return {
-      title: '请根据以下接口依赖链路自动编排一条可执行节点流草稿：',
+      title: options?.title ?? '请根据以下接口依赖链路自动编排一条可执行节点流草稿：',
       skill: 'api-case-orchestration',
       instruction: [
         '请依据 `api-case-orchestration` 技能完成节点流编排：',
         '',
-        '1. **核对接口**：执行 `tp query interfaces` 与 `tp query dependencies` 确认链路中每个接口的入参、响应字段与提取路径。',
-        '2. **生成节点流**：通过 `tp draft scenarios --stdin` 创建草稿，自动串联各步的 `extracts` 与 `{{变量}}` 注入，并补充核心断言。',
+        '1. **核对接口**：执行 `tp query interfaces` 与 `tp query dependencies` 确认链路中每个接口的入参、请求体、响应字段与提取路径。',
+        '2. **生成节点流**：通过 `tp draft scenarios --stdin` 创建节点流草稿，自动串联各步的 `extracts` 与 `{{变量}}` 注入，并补充核心断言。',
         '3. **给出说明**：汇报节点流编号、变量传递路径与建议的测试数据。',
       ].join('\n'),
       context: chainSummary,
@@ -534,22 +544,28 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   }
 
   /** 构造「缺陷智能分析与回归建议」任务。 */
-  async function buildDefectTriageAiTask(defect: Record<string, any>): Promise<AiSessionTask> {
+  function buildDefectTriageAiTask(
+    defect: Record<string, any>,
+    labels?: { severityLabel?: string; statusLabel?: string },
+  ): AiSessionTask {
+    const runId = defect.runId ? String(defect.runId) : ''
+    const sevText = labels?.severityLabel ?? String(defect.severity ?? 'normal')
+    const statusText = labels?.statusLabel ?? String(defect.status ?? 'open')
     const contextLines = [
-      `- 缺陷：${String(defect.id ?? '')} ${String(defect.title ?? '')}（严重级 ${String(defect.severity ?? 'normal')}，状态 ${String(defect.status ?? 'open')}）`,
-      defect.runId ? `- 关联运行：${String(defect.runId)}` : '- 关联运行：无',
+      `- 缺陷：${String(defect.id ?? '')} ${String(defect.title ?? '')}（严重级 ${sevText}，状态 ${statusText}）`,
+      runId ? `- 关联运行：${runId}` : '- 关联运行：无',
       defect.expected ? `- 期望结果：${String(defect.expected)}` : '',
       defect.actual ? `- 实际结果：${String(defect.actual)}` : '',
-      defect.description ? `- 详细描述：${String(defect.description).slice(0, 500)}` : '',
+      defect.description ? `- 详细描述：${String(defect.description).slice(0, 600)}` : '',
     ].filter(Boolean)
     return {
-      title: `请分析缺陷 ${String(defect.id ?? '')} 的根因线索并生成回归验证建议：`,
+      title: `请排查缺陷 ${String(defect.id ?? '')} 的根因并给出回归验证建议：`,
       skill: 'failure-triage',
       instruction: [
         '请依据 `failure-triage` 技能分析上述缺陷：',
         '',
-        '1. **证据核查**：若关联了运行记录，请先执行 `tp run get <runId>` 读取完整请求、响应与步骤日志。',
-        '2. **根因与影响面**：结合仓库源码分析可能触发该问题的代码路径与关联功能模块。',
+        `1. **证据核查**：${runId ? `关联了运行记录，请先执行 \`tp run get ${runId}\` 读取完整请求、响应与步骤日志。` : '如需补充运行证据，请先执行 `tp query runs` 或 `tp run get <runId>`。'}`,
+        '2. **根因与影响面**：结合仓库源码定位可能触发该问题的代码路径与受影响功能模块。',
         '3. **回归补充**：给出最小复现步骤与建议补充的回归测试用例草稿。',
       ].join('\n'),
       context: contextLines.join('\n'),
