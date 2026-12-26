@@ -1668,6 +1668,26 @@ assert(
   '#439 interface workbench should include local Mock preview and custom rule UI',
 )
 
+// #441：响应 JSON 字段速采（120 节点上限、搜索筛选、存在性断言 + 存在）单测与 UI 断言
+const jsonPickerBundle = await build({
+  entryPoints: [new URL('../src/client/modules/api/response-json-picker.ts', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const jsonPickerMod = await import(`data:text/javascript;base64,${Buffer.from(jsonPickerBundle.outputFiles[0].text).toString('base64')}`)
+const sampleLeaves = jsonPickerMod.extractJsonLeaves(
+  JSON.stringify({ code: 0, data: { users: [{ id: 101, name: 'alice', email: 'a@example.com' }] } }),
+)
+assert(
+  sampleLeaves.some((l) => l.path === '$.data.users[0].name' && l.value === 'alice' && l.type === 'string') &&
+    jsonPickerMod.filterJsonLeaves(sampleLeaves, 'email').length === 1 &&
+    clientBundleText.includes('筛选响应字段') &&
+    clientBundleText.includes('+ 存在'),
+  '#441 response-json-picker should extract nested JSONPath, filter leaves, and expose exists quick-assert',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

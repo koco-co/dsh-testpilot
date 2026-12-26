@@ -24,6 +24,7 @@ import {
   createVarAutocomplete,
   type EnvVarSuggestion,
 } from './env-var-autocomplete.js'
+import { extractJsonLeaves, filterJsonLeaves } from './response-json-picker.js'
 
 export function createInterfacesWorkbenchSection(
   kit: ClientKit,
@@ -685,52 +686,23 @@ export function createInterfacesWorkbenchSection(
       }
     }
 
-    /** 从 JSON 响应体提取叶子字段（最多 24 项），供一键生成断言或变量提取规则。 */
-    const extractJsonLeaves = (raw: string | undefined): Array<{ path: string; varName: string; value: unknown; display: string }> => {
-      if (!raw || !raw.trim()) return []
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(raw)
-      } catch {
-        return []
-      }
-      const out: Array<{ path: string; varName: string; value: unknown; display: string }> = []
-      const walk = (node: unknown, path: string, keyHint: string, depth: number): void => {
-        if (out.length >= 24 || depth > 5) return
-        if (node === null || typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
-          if (path === '$') return
-          const safeVar = keyHint.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || 'val'
-          const display = typeof node === 'string' ? `"${node.length > 48 ? `${node.slice(0, 48)}…` : node}"` : String(node)
-          out.push({ path, varName: safeVar, value: node, display })
-          return
-        }
-        if (Array.isArray(node)) {
-          if (node.length > 0) walk(node[0], `${path}[0]`, `${keyHint || 'item'}_0`, depth + 1)
-          return
-        }
-        if (typeof node === 'object') {
-          for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-            if (out.length >= 24) break
-            const seg = /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? `.${k}` : `["${k}"]`
-            walk(v, `${path}${seg}`, k, depth + 1)
-          }
-        }
-      }
-      walk(parsed, '$', '', 0)
-      return out
-    }
-
     const [adoptNotice, setAdoptNotice] = useState<string | null>(null)
     const [adoptingKey, setAdoptingKey] = useState<string | null>(null)
+    const [leafFilter, setLeafFilter] = useState('')
 
     const adoptAssertionFromResponse = async (path: string, value: unknown): Promise<void> => {
       if (!item) return
+      const existingAssertions = item.assertions ?? []
+      if (existingAssertions.some((a) => a.type === 'jsonpath' && a.path === path && JSON.stringify(a.expected) === JSON.stringify(value))) {
+        setAdoptNotice(`已存在相同断言：${path} == ${JSON.stringify(value)}`)
+        return
+      }
       const key = `assert:${path}`
       setAdoptingKey(key)
       setAdoptNotice(null)
       try {
         const nextAssertions = [
-          ...(item.assertions ?? []),
+          ...existingAssertions,
           { type: 'jsonpath' as const, path, expected: value },
         ]
         await call(`/tp/api/interfaces/${props.apiId}`, {
@@ -738,6 +710,35 @@ export function createInterfacesWorkbenchSection(
           body: JSON.stringify({ assertions: nextAssertions }),
         })
         setAdoptNotice(`已添加断言：${path} == ${JSON.stringify(value)}`)
+        detail.reload()
+        props.onChanged()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      } finally {
+        setAdoptingKey(null)
+      }
+    }
+
+    const adoptExistsAssertionFromResponse = async (path: string): Promise<void> => {
+      if (!item) return
+      const existingAssertions = item.assertions ?? []
+      if (existingAssertions.some((a) => a.type === 'exists' && a.path === path)) {
+        setAdoptNotice(`已存在非空断言：${path}`)
+        return
+      }
+      const key = `exists:${path}`
+      setAdoptingKey(key)
+      setAdoptNotice(null)
+      try {
+        const nextAssertions = [
+          ...existingAssertions,
+          { type: 'exists' as const, path, expected: true },
+        ]
+        await call(`/tp/api/interfaces/${props.apiId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ assertions: nextAssertions }),
+        })
+        setAdoptNotice(`已添加存在性断言：${path} 存在且非空`)
         detail.reload()
         props.onChanged()
       } catch (err) {
@@ -1683,58 +1684,80 @@ export function createInterfacesWorkbenchSection(
                         `提取变量：${Object.keys(execResult.extracted ?? {}).length > 0 ? Object.entries(execResult.extracted ?? {}).map(([key, value]) => `${key}=${value}`).join('，') : '无'}`,
                       ),
                       leaves.length > 0
-                        ? h(
-                            'div',
-                            { className: 'tp-resp-picks' },
-                            h(
+                        ? (() => {
+                            const visibleLeaves = filterJsonLeaves(leaves, leafFilter)
+                            return h(
                               'div',
-                              { className: 'tp-resp-picks-head' },
-                              h('span', null, `响应字段速采（${leaves.length}）`),
-                              h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '一键写入接口断言或变量提取'),
-                            ),
-                            h(
-                              'div',
-                              { className: 'tp-resp-picks-list' },
-                              leaves.map((leaf) =>
-                                h(
-                                  'div',
-                                  { key: leaf.path, className: 'tp-resp-pick-row' },
+                              { className: 'tp-resp-picks' },
+                              h(
+                                'div',
+                                { className: 'tp-resp-picks-head', style: { gap: 8, flexWrap: 'wrap' } },
+                                h('span', null, `响应字段速采（${visibleLeaves.length}/${leaves.length}）`),
+                                h('input', {
+                                  className: 'tp-input',
+                                  style: { width: 180, height: 24, fontSize: 'var(--tp-fs-sm)', padding: '2px 8px' },
+                                  value: leafFilter,
+                                  placeholder: '筛选字段路径或值…',
+                                  'aria-label': '筛选响应字段',
+                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setLeafFilter(event.target.value),
+                                }),
+                                h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '一键写入接口断言、存在性校验或变量提取'),
+                              ),
+                              h(
+                                'div',
+                                { className: 'tp-resp-picks-list' },
+                                visibleLeaves.map((leaf) =>
                                   h(
                                     'div',
-                                    { className: 'tp-resp-pick-meta', title: `${leaf.path} = ${leaf.display}` },
-                                    h('span', { className: 'tp-resp-pick-path' }, leaf.path),
-                                    h('span', { className: 'tp-resp-pick-val' }, leaf.display),
-                                  ),
-                                  h(
-                                    'div',
-                                    { className: 'tp-resp-pick-actions' },
+                                    { key: leaf.path, className: 'tp-resp-pick-row' },
                                     h(
-                                      'button',
-                                      {
-                                        type: 'button',
-                                        className: 'tp-btn tp-btn-sm',
-                                        disabled: adoptingKey !== null,
-                                        title: `添加断言 ${leaf.path} == ${leaf.display}`,
-                                        onClick: () => { void adoptAssertionFromResponse(leaf.path, leaf.value) },
-                                      },
-                                      adoptingKey === `assert:${leaf.path}` ? '保存…' : '+ 断言',
+                                      'div',
+                                      { className: 'tp-resp-pick-meta', title: `${leaf.path} = ${leaf.display}` },
+                                      h('span', { className: 'tp-resp-pick-path' }, leaf.path),
+                                      h('span', { className: 'tp-resp-pick-val' }, leaf.display),
                                     ),
                                     h(
-                                      'button',
-                                      {
-                                        type: 'button',
-                                        className: 'tp-btn tp-btn-sm',
-                                        disabled: adoptingKey !== null,
-                                        title: `提取为变量 {{${leaf.varName}}}`,
-                                        onClick: () => { void adoptExtractFromResponse(leaf.path, leaf.varName) },
-                                      },
-                                      adoptingKey === `extract:${leaf.path}` ? '保存…' : '+ 提取',
+                                      'div',
+                                      { className: 'tp-resp-pick-actions' },
+                                      h(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'tp-btn tp-btn-sm',
+                                          disabled: adoptingKey !== null,
+                                          title: `添加断言 ${leaf.path} == ${leaf.display}`,
+                                          onClick: () => { void adoptAssertionFromResponse(leaf.path, leaf.value) },
+                                        },
+                                        adoptingKey === `assert:${leaf.path}` ? '保存…' : '+ 断言',
+                                      ),
+                                      h(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'tp-btn tp-btn-sm',
+                                          disabled: adoptingKey !== null,
+                                          title: `添加存在性断言 ${leaf.path} 存在且非空`,
+                                          onClick: () => { void adoptExistsAssertionFromResponse(leaf.path) },
+                                        },
+                                        adoptingKey === `exists:${leaf.path}` ? '保存…' : '+ 存在',
+                                      ),
+                                      h(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'tp-btn tp-btn-sm',
+                                          disabled: adoptingKey !== null,
+                                          title: `提取为变量 {{${leaf.varName}}}`,
+                                          onClick: () => { void adoptExtractFromResponse(leaf.path, leaf.varName) },
+                                        },
+                                        adoptingKey === `extract:${leaf.path}` ? '保存…' : '+ 提取',
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          )
+                            )
+                          })()
                         : null,
                       h('pre', { className: 'tp-code' }, (() => {
                         const raw = execResult.response?.bodyPreview
