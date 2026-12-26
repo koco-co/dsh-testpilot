@@ -630,7 +630,8 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tp-table td.tp-col-name { min-width: 180px; max-width: 200px; }
 .tp-table td.tp-col-title { max-width: none; }
-.tp-table td.tp-table-actions { white-space: nowrap; flex-wrap: nowrap; row-gap: 6px; }
+.tp-table td.tp-table-actions { display: table-cell; vertical-align: middle; white-space: nowrap; flex-wrap: nowrap; row-gap: 6px; }
+.tp-table td.tp-table-actions > * + * { margin-left: 6px; }
 .tp-table th.tp-nowrap, .tp-table td.tp-nowrap { white-space: nowrap; width: 1%; }
 .tp-table td.tp-col-method { max-width: 240px; }
 .tp-table td.tp-col-method .tp-mono { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
@@ -785,7 +786,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-drawer .tp-table-scroll > .tp-table { min-width: 100%; }
 .tp-content .tp-table-scroll { max-height: calc(100vh - 240px); overflow-y: auto; }
 .tp-content .tp-table thead th { position: sticky; top: 0; z-index: 3; background: var(--tp-bg-layer-1); }
-.tp-content .tp-table [data-tp-actions="1"] { position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); box-shadow: var(--tp-shadow-md); }
+.tp-content .tp-table [data-tp-actions="1"] { position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); background-clip: padding-box; box-shadow: inset 1px 0 0 var(--tp-border-1), -6px 0 10px -8px rgba(0, 0, 0, 0.14); }
 .tp-content .tp-table thead th[data-tp-actions="1"] { z-index: 4; background: var(--tp-bg-layer-1); }
 .tp-content .tp-table tbody tr:hover td[data-tp-actions="1"] { background: color-mix(in srgb, var(--tp-text-primary) 3%, var(--tp-bg-layer-2)); }
 .tp-content .tp-table-frame[data-tp-cards="1"] [data-tp-actions="1"] { position: static; box-shadow: none; }
@@ -984,7 +985,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-table[data-tp-declared="1"] th[data-tp-col-compact="1"], .tp-table[data-tp-declared="1"] td[data-tp-col-compact="1"] { width: auto; }
 .tp-table th[data-tp-col-align="center"], .tp-table td[data-tp-col-align="center"] { text-align: center; }
 .tp-table th[data-tp-col-align="right"], .tp-table td[data-tp-col-align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
-.tp-table-frame-actions .tp-table tbody td:last-child { position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); box-shadow: inset 1px 0 0 var(--tp-border-1); }
+.tp-table-frame-actions .tp-table tbody td:last-child { position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); background-clip: padding-box; box-shadow: inset 1px 0 0 var(--tp-border-1), -6px 0 10px -8px rgba(0, 0, 0, 0.14); }
 .tp-table-frame-actions .tp-table thead th:last-child {
   position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); box-shadow: inset 1px 0 0 var(--tp-border-1);
   z-index: 3; background: var(--tp-bg-layer-1);
@@ -1014,7 +1015,7 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-content[data-tp-w="xs"] .tp-analysis-layout { grid-template-columns: 1fr; }
 .tp-content[data-tp-w="xs"] .tp-modal .tp-grid, .tp-content[data-tp-w="xs"] .tp-drawer .tp-grid, .tp-content[data-tp-w="xs"] .tp-modal .tp-db-form-grid, .tp-content[data-tp-w="xs"] .tp-drawer .tp-db-form-grid, .tp-content[data-tp-w="xs"] .tp-modal .tp-dash-grid, .tp-content[data-tp-w="xs"] .tp-drawer .tp-dash-grid { grid-template-columns: 1fr; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] { max-width: none; }
-.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] .tp-table-scroll { overflow: visible; padding: 0; background: none; }
+.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] .tp-table-scroll { max-height: none; overflow: visible; padding: 0; background: none; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-table { display: block; min-width: 0 !important; width: 100%; border: 0; border-collapse: separate; border-spacing: 0; background: none; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-table thead { display: none; }
 .tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-table tbody { display: flex; flex-direction: column; gap: 6px; background: none; }

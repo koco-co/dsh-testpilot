@@ -474,7 +474,7 @@ export function createDbSchemaPage(kit: ClientKit) {
                             ),
                       h(
                         'div',
-                        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 } },
+                        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, position: 'relative', zIndex: 1 } },
                         h('span', { className: 'tp-hint' }, `第 ${page} / ${totalPages} 页 · 共 ${detail.data?.rowCount ?? 0} 条`),
                         h(
                           'div',

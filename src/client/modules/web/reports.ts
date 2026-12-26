@@ -269,7 +269,12 @@ export function createWebReportsSection(
                         onChange: toggleAllSelect,
                       }),
                     ),
-                    ['运行编号', '脚本', '状态', '耗时', '开始时间', '操作'].map((label) => h('th', { key: label }, label)),
+                    h('th', { 'data-tp-narrow': 'secondary' }, '运行编号'),
+                    h('th', { 'data-tp-narrow': 'primary' }, '脚本'),
+                    h('th', { 'data-tp-narrow': 'badge' }, '状态'),
+                    h('th', { 'data-tp-narrow': 'secondary' }, '耗时'),
+                    h('th', { 'data-tp-narrow': 'hidden' }, '开始时间'),
+                    h('th', null, '操作'),
                   ),
                 ),
                 h(
@@ -554,7 +559,20 @@ export function createWebReportsSection(
           : h(
               'table',
               { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '执行方式'), h('th', null, '用例'), h('th', null, '结果'), h('th', null, '开始时间'), h('th', null, '耗时'), h('th', null, '操作'))),
+              h(
+                'thead',
+                null,
+                h(
+                  'tr',
+                  null,
+                  h('th', { 'data-tp-narrow': 'hidden' }, '执行方式'),
+                  h('th', { 'data-tp-narrow': 'primary' }, '用例'),
+                  h('th', { 'data-tp-narrow': 'badge' }, '结果'),
+                  h('th', { 'data-tp-narrow': 'secondary' }, '开始时间'),
+                  h('th', { 'data-tp-narrow': 'secondary' }, '耗时'),
+                  h('th', null, '操作'),
+                ),
+              ),
               h(
                 'tbody',
                 null,
