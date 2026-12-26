@@ -4,7 +4,7 @@
   <p><strong>面向 DeepSeek Harness（DSH）的一体化 AI 测试平台插件</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.19.0-d97757?style=flat-square" alt="Version v1.19.0" />
+    <img src="https://img.shields.io/badge/version-v1.20.0-d97757?style=flat-square" alt="Version v1.20.0" />
     <img src="https://img.shields.io/badge/node-%3E%3D22-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >=22" />
     <img src="https://img.shields.io/badge/react-18.3-61dafb?style=flat-square&logo=react&logoColor=161616" alt="React 18.3" />
     <img src="https://img.shields.io/badge/pnpm-10-f69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm 10" />
@@ -25,7 +25,7 @@
 
 ## 简介
 
-**TestPilot**（包名 `dsh-testpilot`，当前版本 `v1.19.0`）是运行在 [DeepSeek Harness](https://github.com/deepseek-ai/dsh)（DSH）中的单包双面（Host + Web Client）测试插件。
+**TestPilot**（包名 `dsh-testpilot`，当前版本 `v1.20.0`）是运行在 [DeepSeek Harness](https://github.com/deepseek-ai/dsh)（DSH）中的单包双面（Host + Web Client）测试插件。
 
 它将「需求分析 → 测试设计 → 接口 / Web / APP / 性能自动化 → 只读数据库核验 → 测试报告 → 缺陷闭环」整合进 DSH 侧边栏唯一入口 **TestPilot**，并与内置的 **测试模式（`test-mode`）Agent** 深度联动：
 

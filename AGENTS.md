@@ -2,7 +2,7 @@
 
 项目级协作规范。如与历史文档冲突，以**当前代码实现**、`docs/adr/README.md` 及本文件为准。
 
-## 1. 架构与运行基准（v1.19.0）
+## 1. 架构与运行基准（v1.20.0）
 
 - **产品形态**：DSH 赋能测试领域的插件，侧边栏唯一入口为 **TestPilot**（禁止拆分多入口）。
 - **模块与工作区**：
@@ -61,7 +61,7 @@ pnpm test
 
 # 4. UI 巡检与端到端交互回归（在宿主启动后执行）
 pnpm audit:ui      # 涉及样式/布局改动时必跑：桌面 1600×944 & 移动 402×874 & 移动 350×874，横向溢出或多主按钮即失败
-pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 32 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
+pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 36 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
 pnpm audit:narrow      # 9 档窄屏辅助回归（按需）
 pnpm test:app:emulator # APP 自动化真实模拟器 + Appium 全链路冒烟（需已就绪 Android SDK/AVD/Appium，按需）
 ```
