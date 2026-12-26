@@ -27,7 +27,7 @@ import {
 } from '../../shared/entities.js'
 import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { markDeletedAssetReferences } from "../core/references.js"
-import { generateMockPayload } from "../mock.js"
+import { resolveMockResponse } from "../mock.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -216,13 +216,16 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const iface = await interfaces.get(id)
     if (!iface) throw new HttpError(404, `接口不存在：${id}`)
     const normalizedPath = iface.path.startsWith('/') ? iface.path : `/${iface.path}`
+    const resolved = resolveMockResponse(iface)
     send(res, 200, {
       ok: true,
       interfaceId: iface.id,
       method: iface.method,
       path: normalizedPath,
       mockPath: `/tp/api/mock${normalizedPath}`,
-      payload: generateMockPayload(iface),
+      status: resolved.status,
+      custom: resolved.custom,
+      payload: resolved.payload,
     })
     return true
   }

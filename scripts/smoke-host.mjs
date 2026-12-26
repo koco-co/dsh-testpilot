@@ -7983,6 +7983,32 @@ expect(
 const mockMissRes = await fetch(`${base}/tp/api/mock/not-exist-route`)
 expect(mockMissRes.status === 404, `#438 未匹配 Mock 路径应返回 404，实际 ${mockMissRes.status}`)
 
+// #439：本机轻量 Mock 自定义状态码与固定响应体覆写 + 清空恢复自动生成
+const mockRulePatch = await api(`/tp/api/interfaces/${encodeURIComponent(mockApiId)}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ mockStatus: 400, mockBody: JSON.stringify({ code: 40001, message: '订单号无效' }) }),
+})
+expect(mockRulePatch.status === 200 && mockRulePatch.body.item.mockStatus === 400, '#439 保存 Mock 自定义规则失败')
+const mockCustomRes = await fetch(`${base}/tp/api/mock/mock-orders/ORD-BAD`)
+const mockCustomBody = await mockCustomRes.json()
+expect(
+  mockCustomRes.status === 400 &&
+    mockCustomRes.headers.get('x-tp-mock-custom') === 'true' &&
+    mockCustomBody.code === 40001 &&
+    mockCustomBody.message === '订单号无效',
+  `#439 自定义 Mock 规则未生效：status=${mockCustomRes.status} body=${JSON.stringify(mockCustomBody)}`,
+)
+const mockRuleClear = await api(`/tp/api/interfaces/${encodeURIComponent(mockApiId)}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ mockStatus: null, mockBody: null }),
+})
+expect(mockRuleClear.status === 200, '#439 清空 Mock 自定义规则失败')
+const mockResetRes = await fetch(`${base}/tp/api/mock/mock-orders/ORD-9527`)
+expect(
+  mockResetRes.status === 200 && mockResetRes.headers.get('x-tp-mock-custom') === 'false',
+  `#439 清空规则后应恢复自动生成 200：status=${mockResetRes.status}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

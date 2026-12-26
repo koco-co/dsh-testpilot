@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { generateMockPayload, matchMockInterface } from "./mock.js"
+import { matchMockInterface, resolveMockResponse } from "./mock.js"
 import { sanitizeTraceZipBuffer } from "../shared/zip-redact.js"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import {
@@ -926,9 +926,11 @@ export function apply(ctx: {
         })
         return
       }
+      const resolved = resolveMockResponse(matched.iface, matched.pathParams)
       res.setHeader('x-tp-mock', 'true')
       res.setHeader('x-tp-mock-interface', matched.iface.id)
-      send(res, 200, generateMockPayload(matched.iface, matched.pathParams))
+      res.setHeader('x-tp-mock-custom', resolved.custom ? 'true' : 'false')
+      send(res, resolved.status, resolved.payload)
       return
     }
 

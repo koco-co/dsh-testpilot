@@ -438,6 +438,10 @@ export const interfaceSchema = z.object({
   formData: z.array(formFieldSchema).max(50).default([]),
   /** 失败重试策略（#156，默认不重试）。 */
   retry: retryPolicySchema.nullable().optional(),
+  /** 本机轻量 Mock 自定义 HTTP 状态码覆写（100–599，留空默认 200）。 */
+  mockStatus: z.number().int().min(100).max(599).nullable().optional(),
+  /** 本机轻量 Mock 自定义响应体（留空按 responseFields 自动生成）。 */
+  mockBody: z.string().max(100_000).nullable().optional(),
   source: INTERFACE_SOURCE,
   status: z.enum(['draft', 'confirmed']),
   ...meta,
@@ -1215,6 +1219,8 @@ export const interfaceCreate = z.object({
   contentType: z.string().trim().min(1).max(120).optional(),
   formData: z.array(formFieldSchema).max(50).optional(),
   retry: retryPolicySchema.optional(),
+  mockStatus: z.number().int().min(100).max(599).nullable().optional(),
+  mockBody: z.string().max(100_000).nullable().optional(),
 })
 
 export const interfacePatch = z.object({
@@ -1235,6 +1241,8 @@ export const interfacePatch = z.object({
   contentType: z.string().trim().min(1).max(120).optional(),
   formData: z.array(formFieldSchema).max(50).optional(),
   retry: retryPolicySchema.nullable().optional(),
+  mockStatus: z.number().int().min(100).max(599).nullable().optional(),
+  mockBody: z.string().max(100_000).nullable().optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
 })
 

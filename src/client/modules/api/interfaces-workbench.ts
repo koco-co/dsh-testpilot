@@ -318,19 +318,59 @@ export function createInterfacesWorkbenchSection(
     const [curlPasteError, setCurlPasteError] = useState<string | null>(null)
     const [mockOpen, setMockOpen] = useState(false)
     const [mockBusy, setMockBusy] = useState(false)
-    const [mockPreview, setMockPreview] = useState<{ mockPath: string; payload: unknown } | null>(null)
+    const [mockSaving, setMockSaving] = useState(false)
+    const [mockStatusDraft, setMockStatusDraft] = useState('')
+    const [mockBodyDraft, setMockBodyDraft] = useState('')
+    const [mockPreview, setMockPreview] = useState<{ mockPath: string; status: number; custom: boolean; payload: unknown } | null>(null)
     const loadMockPreview = async (interfaceId: string): Promise<void> => {
       setMockBusy(true)
       try {
         const res = (await call(`/tp/api/mock-preview?interfaceId=${encodeURIComponent(interfaceId)}`)) as {
           mockPath?: string
+          status?: number
+          custom?: boolean
           payload?: unknown
         }
-        setMockPreview({ mockPath: res.mockPath ?? `/tp/api/mock`, payload: res.payload ?? {} })
+        setMockPreview({
+          mockPath: res.mockPath ?? `/tp/api/mock`,
+          status: typeof res.status === 'number' ? res.status : 200,
+          custom: Boolean(res.custom),
+          payload: res.payload ?? {},
+        })
       } catch (err) {
         setActionMessage(toErrorMessage(err))
       } finally {
         setMockBusy(false)
+      }
+    }
+    const saveMockRule = async (interfaceId: string, clear = false): Promise<void> => {
+      let parsedStatus: number | null = null
+      if (!clear && mockStatusDraft.trim()) {
+        const num = Number(mockStatusDraft.trim())
+        if (!Number.isInteger(num) || num < 100 || num > 599) {
+          setActionMessage('Mock HTTP 状态码需为 100–599 之间的整数')
+          return
+        }
+        parsedStatus = num
+      }
+      const nextBody = clear ? null : mockBodyDraft.trim() ? mockBodyDraft : null
+      setMockSaving(true)
+      try {
+        await call(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ mockStatus: clear ? null : parsedStatus, mockBody: nextBody }),
+        })
+        if (clear) {
+          setMockStatusDraft('')
+          setMockBodyDraft('')
+        }
+        setActionMessage(clear ? '已恢复按契约自动生成 Mock' : '已保存自定义 Mock 规则')
+        detail.reload()
+        await loadMockPreview(interfaceId)
+      } catch (err) {
+        setActionMessage(toErrorMessage(err))
+      } finally {
+        setMockSaving(false)
       }
     }
     const moreRef = React.useRef<HTMLDivElement | null>(null)
@@ -347,6 +387,9 @@ export function createInterfacesWorkbenchSection(
     useEffect(() => {
       const current = detail.data?.item
       if (!current) return
+      const curWithMock = current as typeof current & { mockStatus?: number | null; mockBody?: string | null }
+      setMockStatusDraft(typeof curWithMock.mockStatus === 'number' ? String(curWithMock.mockStatus) : '')
+      setMockBodyDraft(typeof curWithMock.mockBody === 'string' ? curWithMock.mockBody : '')
       setHeadersText(JSON.stringify(current.headers ?? {}, null, 2))
       const definedBody = (current.body ?? '').trim()
       if (definedBody) {
@@ -1027,6 +1070,7 @@ export function createInterfacesWorkbenchSection(
                         'div',
                         { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
                         h('strong', { style: { fontSize: 13 } }, '本机轻量 Mock'),
+                        h('span', { className: `tp-pill ${mockPreview?.custom ? 'tp-pill-amber' : 'tp-pill-green'}` }, `HTTP ${mockPreview?.status ?? 200}${mockPreview?.custom ? ' · 自定义规则' : ' · 契约自动生成'}`),
                         h(
                           'code',
                           { className: 'tp-mono', style: { fontSize: 12 } },
@@ -1061,9 +1105,53 @@ export function createInterfacesWorkbenchSection(
                       ),
                     ),
                     h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' } },
+                      h('input', {
+                        className: 'tp-input',
+                        style: { width: 130 },
+                        value: mockStatusDraft,
+                        placeholder: '状态码（默认 200）',
+                        'aria-label': 'Mock 自定义状态码',
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMockStatusDraft(event.target.value),
+                      }),
+                      h('input', {
+                        className: 'tp-input',
+                        style: { flex: 1, minWidth: 220 },
+                        value: mockBodyDraft,
+                        placeholder: '自定义响应体 JSON（留空则按契约自动生成）',
+                        'aria-label': 'Mock 自定义响应体',
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMockBodyDraft(event.target.value),
+                      }),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm',
+                          disabled: mockSaving,
+                          onClick: () => { void saveMockRule(item.id, false) },
+                        },
+                        mockSaving ? '保存中…' : '保存 Mock 规则',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm',
+                          disabled: mockSaving,
+                          onClick: () => { void saveMockRule(item.id, true) },
+                        },
+                        '恢复自动生成',
+                      ),
+                    ),
+                    h(
                       'pre',
                       { className: 'tp-code', style: { marginTop: 8, maxHeight: 200 } },
-                      mockPreview ? JSON.stringify(mockPreview.payload, null, 2) : '正在生成 Mock 响应预览…',
+                      mockPreview
+                        ? typeof mockPreview.payload === 'string'
+                          ? mockPreview.payload
+                          : JSON.stringify(mockPreview.payload, null, 2)
+                        : '正在生成 Mock 响应预览…',
                     ),
                   )
                 : null,

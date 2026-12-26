@@ -181,3 +181,24 @@ export function generateMockPayload(iface: Interface, pathParams: Record<string,
     timestamp: evaluateDynamicVar('$isoTimestamp'),
   }
 }
+
+export interface ResolvedMockResponse {
+  status: number
+  payload: unknown
+  custom: boolean
+}
+
+/** 解析最终 Mock 响应：优先应用接口级 mockStatus / mockBody 覆写，留空时回退契约自动生成。 */
+export function resolveMockResponse(iface: Interface, pathParams: Record<string, string> = {}): ResolvedMockResponse {
+  const status = typeof iface.mockStatus === 'number' && iface.mockStatus >= 100 && iface.mockStatus <= 599 ? iface.mockStatus : 200
+  const rawBody = typeof iface.mockBody === 'string' ? iface.mockBody.trim() : ''
+  const custom = Boolean(iface.mockStatus || rawBody)
+  if (rawBody) {
+    try {
+      return { status, payload: JSON.parse(rawBody), custom }
+    } catch {
+      return { status, payload: rawBody, custom }
+    }
+  }
+  return { status, payload: generateMockPayload(iface, pathParams), custom }
+}

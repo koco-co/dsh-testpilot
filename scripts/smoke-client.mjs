@@ -1658,12 +1658,14 @@ assert(
   '#437 regression panel should include milestone readiness UI',
 )
 
-// #438：接口调试工作台支持本机轻量 Mock 预览与复制地址
+// #438 / #439：接口调试工作台支持本机轻量 Mock 预览、复制地址与自定义状态码/响应体规则
 assert(
   clientBundleText.includes('/tp/api/mock-preview') &&
     clientBundleText.includes('Mock 预览') &&
-    clientBundleText.includes('复制 Mock 地址'),
-  '#438 interface workbench should include local Mock preview UI',
+    clientBundleText.includes('复制 Mock 地址') &&
+    clientBundleText.includes('保存 Mock 规则') &&
+    clientBundleText.includes('恢复自动生成'),
+  '#439 interface workbench should include local Mock preview and custom rule UI',
 )
 
 console.log('client smoke ok')
