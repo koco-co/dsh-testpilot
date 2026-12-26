@@ -6,6 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import {formatBytes as formatByteSize, toErrorMessage } from '../../../shared/utils.js'
 import { copyText as copyToClipboard } from '../../ui/clipboard.js'
 import { createSimulatorModals } from './simulator-modals.js'
+import { createAppProfilesPanel } from './profiles.js'
 import {
   DEVICE_STATE_CLASS,
   DEVICE_STATUS_LABEL,
@@ -56,6 +57,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
    * #108 提供 JDK / cmdline-tools / platform-tools / emulator 探测与 SDK 一键引导安装。
    */
   const { SimulatorModals } = createSimulatorModals(kit)
+  const { AppProfilesPanel } = createAppProfilesPanel(kit)
 
   function AppEnvSimulatorPage(): JSX.Element {
     const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
@@ -1063,6 +1065,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
             : null,
         ),
       ),
+      h(AppProfilesPanel),
       h(
         'div',
         { className: 'tp-panel' },

@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { appProfileOptionLabel, type AppProfileItem } from './profiles.js'
 import { copyText } from '../../ui/clipboard.js'
 import { buildScriptSyncAiTask } from '../../prompts.js'
 import { createAndroidPhoneComponents } from './phone-frame.js'
@@ -404,12 +405,14 @@ export function createAppAssetsSection(kit: ClientKit) {
   function AppScriptsPage(): JSX.Element {
     const list = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
     const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
+    const appProfiles = useLoad<{ items: AppProfileItem[] }>(() => call('/tp/api/app/profiles'), [])
     const [formOpen, setFormOpen] = useState(false)
     const [editing, setEditing] = useState<string | null>(null)
     const [viewing, setViewing] = useState<AppScriptItem | null>(null)
     const [runningTarget, setRunningTarget] = useState<AppScriptItem | null>(null)
     const [runDeviceId, setRunDeviceId] = useState('')
     const [runAppiumUrl, setRunAppiumUrl] = useState('http://127.0.0.1:4723')
+    const [runAppProfileId, setRunAppProfileId] = useState('')
     const [runBusy, setRunBusy] = useState(false)
     const [runResult, setRunResult] = useState<{
       id: string
@@ -452,9 +455,12 @@ export function createAppAssetsSection(kit: ClientKit) {
 
     const openRunModal = (item: AppScriptItem): void => {
       const online = (devices.data?.items ?? []).find((d) => d.status === 'online' && d.serial)
+      const nonProd = (appProfiles.data?.items ?? []).filter((p) => p.envTag !== 'prod')
       setRunDeviceId(online?.serial ?? '')
+      setRunAppProfileId(nonProd.length === 1 ? nonProd[0].id : '')
       setError(null)
       setRunningTarget(item)
+      appProfiles.reload()
     }
 
     const executeScript = async (event: React.FormEvent): Promise<void> => {
@@ -481,6 +487,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           body: JSON.stringify({
             deviceId: runDeviceId.trim() || undefined,
             appiumUrl: runAppiumUrl.trim() || 'http://127.0.0.1:4723',
+            ...(runAppProfileId ? { appProfileId: runAppProfileId } : {}),
             ...trialCred,
           }),
         })) as { run: NonNullable<typeof runResult> }
@@ -772,6 +779,24 @@ export function createAppAssetsSection(kit: ClientKit) {
               h(
                 'label',
                 null,
+                '被测应用档案（dev/test 非生产校验）',
+                h(
+                  Select,
+                  {
+                    value: runAppProfileId,
+                    'aria-label': '选择被测应用档案',
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setRunAppProfileId(event.target.value),
+                  },
+                  h('option', { value: '' }, (appProfiles.data?.items ?? []).length > 0 ? '自动匹配（仅唯一档案时可用）' : '暂无已登记应用档案'),
+                  (appProfiles.data?.items ?? []).map((p) => h('option', { key: p.id, value: p.id }, appProfileOptionLabel(p))),
+                ),
+              ),
+              (appProfiles.data?.items ?? []).length === 0
+                ? h('p', { className: 'tp-hint', style: { margin: 0 } }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
+                : null,
+              h(
+                'label',
+                null,
                 'Appium 服务地址',
                 h('input', {
                   value: runAppiumUrl,
@@ -1037,6 +1062,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
     const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
     const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
+    const appProfiles = useLoad<{ items: AppProfileItem[] }>(() => call('/tp/api/app/profiles'), [])
     const runs = useLoad<{ items: AppSuiteRunLike[] }>(() => call('/tp/api/runs?kind=app&limit=100'), [])
     const batchRuns = useLoad<{ items: AppSuiteBatchLike[] }>(() => call('/tp/api/batch-runs'), [])
     const [formOpen, setFormOpen] = useState(false)
@@ -1045,6 +1071,7 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [runningSuite, setRunningSuite] = useState<SuiteItem | null>(null)
     const [suiteDeviceId, setSuiteDeviceId] = useState('')
     const [suiteAppiumUrl, setSuiteAppiumUrl] = useState('http://127.0.0.1:4723')
+    const [suiteAppProfileId, setSuiteAppProfileId] = useState('')
     const [suiteRunBusy, setSuiteRunBusy] = useState(false)
     const [suiteResults, setSuiteResults] = useState<{ suite: SuiteItem; results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> } | null>(null)
     const [name, setName] = useState('')
@@ -1087,9 +1114,12 @@ export function createAppAssetsSection(kit: ClientKit) {
 
     const openRunSuite = (item: SuiteItem): void => {
       const online = (devices.data?.items ?? []).find((d) => d.status === 'online' && d.serial)
+      const nonProd = (appProfiles.data?.items ?? []).filter((p) => p.envTag !== 'prod')
       setSuiteDeviceId(online?.serial ?? '')
+      setSuiteAppProfileId(nonProd.length === 1 ? nonProd[0].id : '')
       setError(null)
       setRunningSuite(item)
+      appProfiles.reload()
     }
 
     const executeSuite = async (event: React.FormEvent): Promise<void> => {
@@ -1103,6 +1133,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           body: JSON.stringify({
             deviceId: suiteDeviceId.trim() || undefined,
             appiumUrl: suiteAppiumUrl.trim() || 'http://127.0.0.1:4723',
+            ...(suiteAppProfileId ? { appProfileId: suiteAppProfileId } : {}),
           }),
         })) as NonNullable<typeof suiteResults>
         setRunningSuite(null)
@@ -1125,6 +1156,7 @@ export function createAppAssetsSection(kit: ClientKit) {
           body: JSON.stringify({
             deviceId: suiteDeviceId.trim() || undefined,
             appiumUrl: suiteAppiumUrl.trim() || 'http://127.0.0.1:4723',
+            ...(suiteAppProfileId ? { appProfileId: suiteAppProfileId } : {}),
           }),
         })) as { run: { id: string; status: string; error: string | null } }
         setSuiteResults({
@@ -1400,6 +1432,24 @@ export function createAppAssetsSection(kit: ClientKit) {
               { id: 'tp-appsuite-run-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void executeSuite(event) } },
               error ? h(ErrorBanner, { error }) : null,
               h('label', null, '目标设备序列号（可选）', h('input', { value: suiteDeviceId, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteDeviceId(e.target.value), placeholder: '例如 emulator-5554' })),
+              h(
+                'label',
+                null,
+                '被测应用档案（dev/test 非生产校验）',
+                h(
+                  Select,
+                  {
+                    value: suiteAppProfileId,
+                    'aria-label': '选择套件被测应用档案',
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSuiteAppProfileId(event.target.value),
+                  },
+                  h('option', { value: '' }, (appProfiles.data?.items ?? []).length > 0 ? '自动匹配（仅唯一档案时可用）' : '暂无已登记应用档案'),
+                  (appProfiles.data?.items ?? []).map((p) => h('option', { key: p.id, value: p.id }, appProfileOptionLabel(p))),
+                ),
+              ),
+              (appProfiles.data?.items ?? []).length === 0
+                ? h('p', { className: 'tp-hint', style: { margin: 0 } }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
+                : null,
               h('label', null, 'Appium 服务地址', h('input', { value: suiteAppiumUrl, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteAppiumUrl(e.target.value), placeholder: 'http://127.0.0.1:4723' })),
             ),
           )

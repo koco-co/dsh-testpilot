@@ -283,7 +283,7 @@ function printHelp(topic?: string): void {
       '  tp run analyze <runId>                          AI 失败归因分析',
       '  tp run scenario <scenarioId> [--env <envId>] [--async]               执行接口节点流',
       '  tp run web <scriptId> [--env <envId>] [--async]                      执行 Web 自动化脚本',
-      '  tp run app <scriptId> [--device <devId>]                             执行 APP 自动化脚本',
+      '  tp run app <scriptId> [--device <devId>] [--app-profile <id>]         执行 APP 自动化脚本',
       '  tp db connections                               列出已配置的数据库连接',
       '  tp db schema <connId> [--table <name>]          查看数据库表清单或指定表字段结构',
       '  tp db sql <connId> (--sql <text>|--file|--stdin) [--params <json>] [--limit <n>] 执行只读 SQL',
@@ -719,9 +719,10 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'app') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run app <scriptId> [--device <devId>]' })
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run app <scriptId> [--device <devId>] [--app-profile <id>]' })
       const body: Record<string, unknown> = {}
       if (flags.device) body.deviceId = flags.device
+      if (flags['app-profile']) body.appProfileId = flags['app-profile']
       printJson(await request('POST', `/tp/api/appscripts/${encodeURIComponent(targetId)}/run`, body), flags)
       return
     }
