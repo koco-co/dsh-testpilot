@@ -2432,6 +2432,7 @@ export const batchRunSchema = z.object({
   suiteId: z.string().nullable().optional(),
   planId: z.string().nullable().optional(),
   baseCommit: z.string().nullable().optional(),
+  milestone: z.string().max(80).nullable().optional(),
   status: z.enum(['queued', 'running', 'passed', 'failed', 'partial', 'canceled', 'interrupted']).default('queued'),
   childRunIds: z.array(z.string()).default([]),
   counts: z.object({

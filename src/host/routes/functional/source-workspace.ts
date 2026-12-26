@@ -510,8 +510,9 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
 
   if (method === 'POST' && path === '/tp/api/source/regression-confirm') {
     assertHumanUiOrigin(req, '合并确认触发多端回归')
-    const body = (await readJson(req).catch(() => ({}))) as { scriptIds?: string[] }
+    const body = (await readJson(req).catch(() => ({}))) as { scriptIds?: string[]; milestone?: unknown }
     const requestedIds = Array.isArray(body.scriptIds) ? body.scriptIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0) : []
+    const milestone = typeof body.milestone === 'string' && body.milestone.trim() ? body.milestone.trim().slice(0, 80) : null
     const at = nowIso()
     const batchId = `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
 
@@ -593,6 +594,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
       projectId: activeProjectId,
       kind: 'regression' as const,
       scope: 'cross_end',
+      milestone,
       credentialId: cred.id,
       status: batchStatus,
       childRunIds,
@@ -602,7 +604,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
       finishedAt: at,
     }
     await tableOf('batchruns').put(batch.id, batch)
-    await rc.services.writeAudit('regression.confirm', batch.id, `cred=${cred.id} scripts=${requestedIds.length} childRuns=${childRunIds.length} status=${batchStatus}`)
+    await rc.services.writeAudit('regression.confirm', batch.id, `cred=${cred.id} scripts=${requestedIds.length} childRuns=${childRunIds.length} status=${batchStatus}${milestone ? ` milestone=${milestone}` : ''}`)
     send(res, 201, { ok: true, credentialId: cred.id, batch, childRuns })
     return true
   }

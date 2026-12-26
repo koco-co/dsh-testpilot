@@ -1650,6 +1650,14 @@ assert(
   '#435 web script drawer should include Playwright codegen recorder UI',
 )
 
+// #437：功能测试回归清单支持版本/里程碑放行概览与输入
+assert(
+  clientBundleText.includes('版本 / 里程碑放行概览') &&
+    clientBundleText.includes('回归版本里程碑') &&
+    clientBundleText.includes('可放行'),
+  '#437 regression panel should include milestone readiness UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

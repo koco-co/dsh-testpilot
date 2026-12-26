@@ -488,12 +488,27 @@ export function createKnowledgeSection(kit: ClientKit) {
         id: string
         kind: string
         scope?: string
+        milestone?: string | null
         status: string
         childRunIds: string[]
         counts: { total: number; passed: number; failed: number }
         createdAt: string
       }>
+      milestones?: Array<{
+        milestone: string
+        batchCount: number
+        total: number
+        passed: number
+        failed: number
+        canceled: number
+        interrupted: number
+        passRate: number
+        readiness: 'ready' | 'blocked' | 'in_progress'
+        latestAt: string
+      }>
     }>(() => call('/tp/api/batch-runs'), [])
+    const [milestoneDraft, setMilestoneDraft] = useState('')
+    const [milestoneFilter, setMilestoneFilter] = useState('')
     const [hint, setHint] = useState('')
     const [busy, setBusy] = useState(false)
     const [analysis, setAnalysis] = useState<SourceAnalyzeResult | null>(null)
@@ -622,12 +637,13 @@ export function createKnowledgeSection(kit: ClientKit) {
       setRegConfirmBusy(true)
       setError(null)
       try {
+        const milestone = milestoneDraft.trim() || null
         const res = (await call('/tp/api/source/regression-confirm', {
           method: 'POST',
-          body: JSON.stringify({ scriptIds: selectedScripts }),
+          body: JSON.stringify({ scriptIds: selectedScripts, ...(milestone ? { milestone } : {}) }),
         })) as { credentialId?: string; batch?: { id: string } }
         const bid = res.batch?.id ?? ''
-        setRegNotice(`已签发 L2 凭证 ${res.credentialId ?? ''} 并完成跨端回归批次 ${bid}，下方「批次汇总视图」可直接查看各端状态并跳转本域报告。`)
+        setRegNotice(`已签发 L2 凭证 ${res.credentialId ?? ''} 并完成跨端回归批次 ${bid}${milestone ? `（里程碑 ${milestone}）` : ''}，下方「批次汇总视图」可直接查看各端状态并跳转本域报告。`)
         batchRuns.reload()
         if (bid) void openBatchSummary(bid)
       } catch (err) {
@@ -636,7 +652,11 @@ export function createKnowledgeSection(kit: ClientKit) {
         setRegConfirmBusy(false)
       }
     }
-    const regressionBatches = (batchRuns.data?.items ?? []).filter((b) => b.kind === 'regression')
+    const allRegressionBatches = (batchRuns.data?.items ?? []).filter((b) => b.kind === 'regression')
+    const regressionMilestones = batchRuns.data?.milestones ?? []
+    const regressionBatches = milestoneFilter
+      ? allRegressionBatches.filter((b) => (b.milestone ?? '').trim() === milestoneFilter)
+      : allRegressionBatches
     const saveSourceDir = async (): Promise<void> => {
       setConfigBusy(true)
       setError(null)
@@ -849,7 +869,15 @@ export function createKnowledgeSection(kit: ClientKit) {
                 h('h3', null, '变更精准回归（合并 L2 确认与批次汇总）', h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' })),
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                  { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                  h('input', {
+                    className: 'tp-input',
+                    style: { width: 190 },
+                    value: milestoneDraft,
+                    placeholder: '版本/里程碑（可选，如 v1.18）',
+                    'aria-label': '回归版本里程碑',
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMilestoneDraft(event.target.value),
+                  }),
                   h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: regPlanBusy, onClick: () => { void buildRegressionPlan() } }, regPlanBusy ? '计算中…' : '生成回归计划'),
                   h(
                     'button',
@@ -936,11 +964,46 @@ export function createKnowledgeSection(kit: ClientKit) {
                       : h('div', { className: 'tp-hint' }, '当前工作区暂无可纳入精准回归的自动化脚本。'),
                   )
                 : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。'),
+              regressionMilestones.length > 0
+                ? h(
+                    'div',
+                    { className: 'tp-surface-box', 'data-testid': 'regression-milestones', style: { margin: '0 16px 12px' } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                      h('strong', { style: { fontSize: 13 } }, '版本 / 里程碑放行概览'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: `tp-btn tp-btn-sm${milestoneFilter === '' ? ' tp-btn-active' : ''}`,
+                          onClick: () => setMilestoneFilter(''),
+                        },
+                        `全部（${allRegressionBatches.length}）`,
+                      ),
+                      regressionMilestones.map((ms) => {
+                        const readinessText = ms.readiness === 'blocked' ? '有阻塞' : ms.readiness === 'in_progress' ? '进行中' : '可放行'
+                        const pillCls = ms.readiness === 'blocked' ? 'tp-pill-red' : ms.readiness === 'in_progress' ? 'tp-pill-amber' : 'tp-pill-green'
+                        return h(
+                          'button',
+                          {
+                            key: ms.milestone,
+                            type: 'button',
+                            className: `tp-btn tp-btn-sm${milestoneFilter === ms.milestone ? ' tp-btn-active' : ''}`,
+                            onClick: () => setMilestoneFilter(milestoneFilter === ms.milestone ? '' : ms.milestone),
+                          },
+                          h('span', null, ms.milestone),
+                          h('span', { className: `tp-pill ${pillCls}`, style: { marginLeft: 6 } }, `${ms.passRate}% · ${readinessText}`),
+                        )
+                      }),
+                    ),
+                  )
+                : null,
               regressionBatches.length > 0
                 ? h(
                     'table',
                     { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '通过/总数'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                    h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '版本/里程碑'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '通过/总数'), h('th', null, '创建时间'), h('th', null, '操作'))),
                     h(
                       'tbody',
                       null,
@@ -949,6 +1012,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                           'tr',
                           { key: b.id },
                           h('td', { className: 'tp-mono' }, b.id),
+                          h('td', null, b.milestone ? h('span', { className: 'tp-pill tp-pill-gray' }, b.milestone) : '—'),
                           h('td', null, b.scope ?? 'cross_end'),
                           h('td', null, h(Badge, { status: b.status })),
                           h('td', { className: 'tp-mono' }, `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`),

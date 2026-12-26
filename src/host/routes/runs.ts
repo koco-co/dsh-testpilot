@@ -291,8 +291,64 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/tp/api/batch-runs') {
-    const items = (await collect(tableOf<BatchRun>('batchruns'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    send(res, 200, { ok: true, items })
+    const allItems = (await collect(tableOf<BatchRun>('batchruns'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const milestoneFilter = (url.searchParams.get('milestone') ?? '').trim()
+    const items = milestoneFilter
+      ? allItems.filter((item) => (item.milestone ?? '').trim() === milestoneFilter)
+      : allItems
+    const msMap = new Map<
+      string,
+      {
+        milestone: string
+        batchCount: number
+        total: number
+        passed: number
+        failed: number
+        canceled: number
+        interrupted: number
+        running: number
+        latestAt: string
+      }
+    >()
+    for (const b of allItems) {
+      const m = (b.milestone ?? '').trim()
+      if (!m) continue
+      const cur = msMap.get(m) ?? {
+        milestone: m,
+        batchCount: 0,
+        total: 0,
+        passed: 0,
+        failed: 0,
+        canceled: 0,
+        interrupted: 0,
+        running: 0,
+        latestAt: b.createdAt,
+      }
+      cur.batchCount += 1
+      cur.total += b.counts?.total ?? b.childRunIds.length
+      cur.passed += b.counts?.passed ?? 0
+      cur.failed += b.counts?.failed ?? 0
+      cur.canceled += b.counts?.canceled ?? 0
+      cur.interrupted += b.counts?.interrupted ?? 0
+      if (b.status === 'queued' || b.status === 'running') cur.running += 1
+      if (b.createdAt > cur.latestAt) cur.latestAt = b.createdAt
+      msMap.set(m, cur)
+    }
+    const milestones = Array.from(msMap.values())
+      .map((m) => ({
+        milestone: m.milestone,
+        batchCount: m.batchCount,
+        total: m.total,
+        passed: m.passed,
+        failed: m.failed,
+        canceled: m.canceled,
+        interrupted: m.interrupted,
+        passRate: m.total > 0 ? Math.round((m.passed / m.total) * 1000) / 10 : 0,
+        readiness: (m.failed > 0 || m.interrupted > 0 ? 'blocked' : m.running > 0 ? 'in_progress' : 'ready') as 'ready' | 'blocked' | 'in_progress',
+        latestAt: m.latestAt,
+      }))
+      .sort((a, b) => b.latestAt.localeCompare(a.latestAt))
+    send(res, 200, { ok: true, items, milestones })
     return true
   }
 
@@ -343,13 +399,15 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'POST' && path === '/tp/api/batch-runs') {
-    const body = (await readJson(req)) as { kind?: BatchRun['kind']; scope?: string; childRunIds?: string[] }
+    const body = (await readJson(req)) as { kind?: BatchRun['kind']; scope?: string; childRunIds?: string[]; milestone?: unknown }
+    const milestone = typeof body.milestone === 'string' && body.milestone.trim() ? body.milestone.trim().slice(0, 80) : null
     const at = nowIso()
     const batch: BatchRun = {
       id: `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       projectId: activeProjectId,
       kind: body.kind ?? 'suite',
       scope: body.scope ?? 'mixed',
+      milestone,
       status: 'running',
       childRunIds: body.childRunIds ?? [],
       counts: { total: (body.childRunIds ?? []).length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },

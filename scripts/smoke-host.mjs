@@ -7922,6 +7922,32 @@ expect(
   `#435 codegen 录制脚本转换异常：${JSON.stringify(codegenOk.body)}`,
 )
 
+// #437：回归清单与批次「版本 / 里程碑」标记、过滤与聚合放行汇总
+const msConfirm = await api('/tp/api/source/regression-confirm', {
+  method: 'POST',
+  body: JSON.stringify({ scriptIds: [ws.body.item.id], milestone: 'v1.18.0' }),
+})
+expect(
+  msConfirm.status === 201 && msConfirm.body.batch?.milestone === 'v1.18.0',
+  `#437 带里程碑回归确认失败：${JSON.stringify(msConfirm.body)}`,
+)
+const msAllBatches = await api('/tp/api/batch-runs')
+expect(
+  msAllBatches.status === 200 &&
+    Array.isArray(msAllBatches.body.milestones) &&
+    msAllBatches.body.milestones.some(
+      (m) => m.milestone === 'v1.18.0' && m.batchCount >= 1 && m.passed >= 1 && m.readiness === 'ready',
+    ),
+  `#437 GET /tp/api/batch-runs 应返回 milestones 聚合汇总：${JSON.stringify(msAllBatches.body.milestones)}`,
+)
+const msFiltered = await api('/tp/api/batch-runs?milestone=v1.18.0')
+expect(
+  msFiltered.status === 200 &&
+    msFiltered.body.items.length >= 1 &&
+    msFiltered.body.items.every((b) => b.milestone === 'v1.18.0'),
+  '#437 GET /tp/api/batch-runs?milestone=v1.18.0 过滤结果异常',
+)
+
 server.close()
 if (ownedTargetProc) {
   try {
