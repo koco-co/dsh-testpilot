@@ -1390,7 +1390,7 @@ export function apply(ctx: {
           'POST /tp/api/execute',
           'POST /tp/api/execute/data-driven',
           'GET|POST /tp/api/scenarios',
-          'GET|PATCH /tp/api/scenarios/:id',
+          'GET|PATCH|DELETE /tp/api/scenarios/:id',
           'POST /tp/api/scenarios/:id/execute',
           'GET /tp/api/runs',
           'POST /tp/api/runs/batch-delete',

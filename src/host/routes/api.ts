@@ -1084,6 +1084,32 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  if (method === 'DELETE' && scenarioMatch && !scenarioMatch[2]) {
+    const id = decodeURIComponent(scenarioMatch[1])
+    const existing = await scenarios.get(id)
+    if (!existing) throw new HttpError(404, `节点流不存在：${id}`)
+    const referencingCases = (await collect(cases)).filter((item) => item.scenarioId === id)
+    if (referencingCases.length > 0) {
+      const preview = referencingCases.slice(0, 3).map((item) => item.id).join('、')
+      throw new HttpError(
+        409,
+        `该节点流还有 ${referencingCases.length} 条用例引用（${preview}${referencingCases.length > 3 ? ' 等' : ''}），请先解绑或删除这些用例，再删除节点流。`,
+      )
+    }
+    const referencingSuites = (await collect(rc.tables.suites)).filter((suite) => (suite.scenarioIds ?? []).includes(id))
+    if (referencingSuites.length > 0) {
+      const preview = referencingSuites.slice(0, 3).map((s) => s.id).join('、')
+      throw new HttpError(
+        409,
+        `该节点流还被 ${referencingSuites.length} 个套件引用（${preview}${referencingSuites.length > 3 ? ' 等' : ''}），请先从套件移出，再删除节点流。`,
+      )
+    }
+    await scenarios.delete?.(id)
+    await markDeletedAssetReferences(tableOf, 'scenario', id)
+    send(res, 200, { ok: true })
+    return true
+  }
+
   if (method === 'POST' && scenarioMatch && scenarioMatch[2]) {
     const id = decodeURIComponent(scenarioMatch[1])
     const scenario = await scenarios.get(id)

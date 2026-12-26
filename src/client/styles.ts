@@ -785,6 +785,8 @@ pre.tp-mono.tp-doc-editor { font-family: ui-monospace, SFMono-Regular, Menlo, mo
 .tp-table-scroll > .tp-table.tp-table-fixed.tp-table-cols-fixed { table-layout: fixed; min-width: 820px; }
 .tp-drawer .tp-table-scroll > .tp-table { min-width: 100%; }
 .tp-content .tp-table-scroll { max-height: calc(100vh - 240px); overflow-y: auto; }
+.tp-content .tp-table-scroll.tp-table-scroll-actions-open { overflow: visible; }
+.tp-table-scroll-actions-open { position: relative; z-index: 20; }
 .tp-content .tp-table thead th { position: sticky; top: 0; z-index: 3; background: var(--tp-bg-layer-1); }
 .tp-content .tp-table [data-tp-actions="1"] { position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); background-clip: padding-box; box-shadow: inset 1px 0 0 var(--tp-border-1), -6px 0 10px -8px rgba(0, 0, 0, 0.14); }
 .tp-content .tp-table thead th[data-tp-actions="1"] { z-index: 4; background: var(--tp-bg-layer-1); }

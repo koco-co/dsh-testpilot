@@ -7659,6 +7659,23 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #386: environments?scope / suites?kind 多值 / runs?kind & excludeKind 四域隔离 ok')
 }
 
+// #391 DELETE /tp/api/scenarios/:id 补齐与 404 校验
+{
+  const tmpIf = await api('/tp/api/interfaces', { method: 'POST', body: JSON.stringify({ name: 'TMP_IF_391', method: 'GET', path: '/tmp-391' }) })
+  expect(tmpIf.status === 201 && Boolean(tmpIf.body.item?.id), '#391 创建临时接口应返回 201')
+  const tmpScn = await api('/tp/api/scenarios', { method: 'POST', body: JSON.stringify({ name: 'TMP_DELETE_SCN_391', steps: [{ nodeId: 'N1', name: 's1', kind: 'request', interfaceId: tmpIf.body.item.id }] }) })
+  expect((tmpScn.status === 200 || tmpScn.status === 201) && Boolean(tmpScn.body.item?.id), `#391 创建临时节点流应成功：${JSON.stringify(tmpScn.body)}`)
+  const delIfBlocked = await api(`/tp/api/interfaces/${tmpIf.body.item.id}`, { method: 'DELETE' })
+  expect(delIfBlocked.status === 409, `#391 被节点流引用的接口删除应返回 409：${delIfBlocked.status}`)
+  const delOk = await api(`/tp/api/scenarios/${tmpScn.body.item.id}`, { method: 'DELETE' })
+  expect(delOk.status === 200 && delOk.body.ok === true, `#391 删除节点流应返回 200：${JSON.stringify(delOk.body)}`)
+  const delMissing = await api(`/tp/api/scenarios/${tmpScn.body.item.id}`, { method: 'DELETE' })
+  expect(delMissing.status === 404, `#391 重复删除不存在节点流应返回 404：${delMissing.status}`)
+  const delIfOk = await api(`/tp/api/interfaces/${tmpIf.body.item.id}`, { method: 'DELETE' })
+  expect(delIfOk.status === 200, `#391 节点流删除后解绑接口应可删除：${delIfOk.status}`)
+  console.log('- #391: DELETE /tp/api/scenarios/:id 删除、解绑接口与 404 校验 ok')
+}
+
 server.close()
 if (ownedTargetProc) {
   try {

@@ -127,8 +127,7 @@ export function createUiPrimitives(deps: {
       const menu = wrap?.querySelector('.tp-row-actions-menu') as HTMLElement | null
       if (!wrap || !menu) return
       const rect = wrap.getBoundingClientRect()
-      const scroller = wrap.closest('.tp-table-scroll') as HTMLElement | null
-      const boundary = (scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight) - 8
+      const boundary = window.innerHeight - 8
       if (rect.bottom + 6 + menu.offsetHeight > boundary && rect.top - 8 - menu.offsetHeight > 8) setPlacement('up')
     }, [open])
     const direct = (props.direct ?? []).filter((action): action is RowAction => Boolean(action))
