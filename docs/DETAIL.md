@@ -1,6 +1,6 @@
 # TestPilot（dsh-testpilot）
 
-> 版本：v1.18.0｜DSH 插件包详情页（由注册表 `meta.detail` 引用）
+> 版本：v1.19.0｜DSH 插件包详情页（由注册表 `meta.detail` 引用）
 
 ## 简介
 

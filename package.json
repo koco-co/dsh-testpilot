@@ -1,6 +1,6 @@
 {
   "name": "dsh-testpilot",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "private": true,
   "description": "TestPilot — AI test copilot as a DeepSeek Harness plugin (host + web client bundle).",
   "type": "module",
