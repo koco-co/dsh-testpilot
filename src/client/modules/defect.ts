@@ -5,6 +5,7 @@ import type React from 'react'
 import type { DefectModuleKit } from '../kit.js'
 import type { SortState } from '../table.js'
 import { stripStepNumber } from '../step-text.js'
+import { renderMarkdown } from '../ui/markdown.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 import type { DefectStatus } from '../../shared/entities.js'
@@ -644,7 +645,7 @@ export function createDefectModule(kit: DefectModuleKit) {
       ),
       h(
         'div',
-        { className: 'tp-kpis' },
+        { className: 'tp-defect-kpis' },
         h(StatCard, { label: '缺陷总数', value: counts.total }),
         ...DEFECT_STATUS_ORDER.map((status) =>
           h(StatCard, { key: status, label: DEFECT_STATUS_LABEL[status], value: byStatus(status) }),
@@ -655,30 +656,31 @@ export function createDefectModule(kit: DefectModuleKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, '严重级分布')),
         (() => {
-          const order: Array<{ value: string; label: string }> = [
-            { value: 'blocker', label: '阻断' },
-            { value: 'critical', label: '严重' },
-            { value: 'normal', label: '一般' },
-            { value: 'minor', label: '轻微' },
+          const order: Array<{ value: string; label: string; color: string }> = [
+            { value: 'blocker', label: '阻断', color: 'var(--tp-danger-text)' },
+            { value: 'critical', label: '严重', color: 'var(--tp-warning-text)' },
+            { value: 'normal', label: '一般', color: 'var(--tp-info-text)' },
+            { value: 'minor', label: '轻微', color: 'var(--tp-text-tertiary)' },
           ]
           const rows = order.map((entry) => ({
             ...entry,
             count: items.filter((item) => item.severity === entry.value).length,
           }))
           const total = rows.reduce((sum, row) => sum + row.count, 0)
-          if (total === 0) return h(Empty, { text: '暂无缺陷，严重级分布会在创建缺陷后显示。' })
+          if (total === 0) return h(Empty, { text: '暂无缺陷记录，登记后自动统计严重级分布。' })
           return h(
             'div',
-            { className: 'tp-progress-body' },
-            rows.map((row) =>
-              h(
+            { className: 'tp-sev-list' },
+            rows.map((row) => {
+              const pct = Math.round((row.count / total) * 100)
+              return h(
                 'div',
-                { key: row.value, className: 'tp-progress-row' },
-                h('span', { className: 'tp-progress-label' }, `${row.label}（${row.count}）`),
-                h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${Math.round((row.count / total) * 100)}%` } })),
-                h('span', { className: 'tp-hint' }, `${Math.round((row.count / total) * 100)}%`),
-              ),
-            ),
+                { key: row.value, className: 'tp-sev-row' },
+                h('span', { className: 'tp-sev-name' }, row.label),
+                h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: `${pct}%`, background: row.color } })),
+                h('span', { className: 'tp-sev-num' }, `${row.count} · ${pct}%`),
+              )
+            }),
           )
         })(),
       ),
@@ -893,8 +895,8 @@ export function createDefectModule(kit: DefectModuleKit) {
                       { label: '状态', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
                       { label: '指派', width: '72px', optional: true, sortable: true, sortKey: 'assignee' },
                       { label: '关联运行', width: '11%', optional: true, compact: true, align: 'center' },
-                      { label: '更新时间', width: '14%', optional: true, compact: true, align: 'right', sortable: true, sortKey: 'updatedAt' },
-                      { label: '操作', width: '12%', align: 'center' },
+                      { label: '更新时间', width: '140px', optional: true, compact: true, align: 'center', sortable: true, sortKey: 'updatedAt' },
+                      { label: '操作', width: '188px', compact: true, align: 'center' },
                     ],
                   },
                   h(
@@ -1325,20 +1327,22 @@ export function createDefectModule(kit: DefectModuleKit) {
             ),
           )
         : null,
-      h(
-        'dl',
-        { className: 'tp-defect-fields' },
+      !defect.description && !defect.expected && !defect.actual && defect.steps.length === 0
+        ? h('div', { className: 'tp-hint', style: { padding: '8px 0' } }, '暂无补充描述或复现步骤，可点击右下角「编辑」补充。')
+        : h(
+            'dl',
+            { className: 'tp-defect-fields' },
         defect.description ? h('dt', null, '描述') : null,
-        defect.description ? h('dd', null, defect.description) : null,
+        defect.description ? h('dd', null, renderMarkdown(h, defect.description)) : null,
         defect.expected ? h('dt', null, '预期') : null,
-        defect.expected ? h('dd', null, defect.expected) : null,
+        defect.expected ? h('dd', null, renderMarkdown(h, defect.expected)) : null,
         defect.actual ? h('dt', null, '实际') : null,
-        defect.actual ? h('dd', null, defect.actual) : null,
+        defect.actual ? h('dd', null, renderMarkdown(h, defect.actual)) : null,
         defect.steps.length > 0 ? h('dt', null, '步骤') : null,
         defect.steps.length > 0
           ? h('dd', null, h('ol', { className: 'tp-defect-steps' }, defect.steps.map((step, index) => h('li', { key: index }, stripStepNumber(step)))))
           : null,
-      ),
+          ),
       h('div', { className: 'tp-defect-meta' }, `${defect.assignee ? `指派给 ${defect.assignee} · ` : ''}创建于 ${nowText(defect.createdAt)} · 更新于 ${nowText(defect.updatedAt)}`),
       openRun ? h(RunDrawer, { runId: openRun, onClose: () => setOpenRun(null) }) : null,
     )

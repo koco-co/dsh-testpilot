@@ -65,7 +65,7 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
                 onPointerUp: props.onPointerUp,
                 onPointerCancel: props.onPointerCancel,
               })
-            : h('div', { className: 'tp-phone-placeholder' }, props.placeholderText ?? '等待画面'),
+            : h('div', { className: 'tp-phone-placeholder', title: props.placeholderText ?? '等待画面' }, compact && (props.placeholderText ?? '').length > 10 ? '未连接' : (props.placeholderText ?? '等待画面')),
       ),
       h('div', { className: 'tp-phone-chin', 'aria-hidden': true }, h('span', { className: 'tp-phone-homebar' })),
     )

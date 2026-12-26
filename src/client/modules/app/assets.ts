@@ -591,14 +591,14 @@ export function createAppAssetsSection(kit: ClientKit) {
                 {
                   className: 'tp-table',
                   columns: [
-                    { label: '编号', width: '92px', compact: true },
-                    { label: '名称', width: '18%', narrow: 'primary' },
-                    { label: '平台', width: '80px', compact: true },
-                    { label: '来源用例', width: '140px', optional: true },
-                    { label: '说明', width: '24%', optional: true },
-                    { label: '字符数', width: '76px', optional: true, compact: true },
-                    { label: '更新时间', width: '140px', optional: true },
-                    { label: '操作', width: '196px' },
+                    { label: '编号', width: '86px', compact: true, align: 'center' },
+                    { label: '名称', narrow: 'primary' },
+                    { label: '平台', width: '84px', compact: true, align: 'center' },
+                    { label: '来源用例', width: '18%', optional: true },
+                    { label: '说明', width: '22%', optional: true },
+                    { label: '字符数', width: '72px', optional: true, compact: true, align: 'center' },
+                    { label: '更新时间', width: '132px', optional: true, align: 'center' },
+                    { label: '操作', width: '216px', compact: true, align: 'center' },
                   ],
                 },
                 h(
@@ -647,7 +647,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                         h(RowActions, {
                           direct: [
                             { label: '查看脚本', onClick: () => setViewing(item) },
-                            { label: '执行（实验性）', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) },
+                            { label: '执行', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) },
                           ],
                           overflow: [
                             (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'pending_sync' ||
@@ -1325,7 +1325,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                           { className: 'tp-table-actions' },
                           h(RowActions, {
                             direct: [
-                              { label: '执行（实验性）', disabled: item.appScriptIds.length === 0, title: item.appScriptIds.length === 0 ? '该套件还没有 APP 脚本' : '串行执行套件中的 APP 脚本', onClick: () => openRunSuite(item) },
+                              { label: '执行', disabled: item.appScriptIds.length === 0, title: item.appScriptIds.length === 0 ? '该套件还没有 APP 脚本' : '串行执行套件中的 APP 脚本', onClick: () => openRunSuite(item) },
                               { label: '查看', onClick: () => setViewing(item) },
                             ],
                             overflow: [
@@ -1410,7 +1410,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     return h('div', { key: scriptId, className: 'tp-kv' }, h('span', null, `${index + 1}. ${scriptId}`), h('span', { className: 'tp-hint' }, script ? script.name : '脚本已删除'))
                   })),
             ),
-            h('p', { className: 'tp-hint' }, '执行套件需先启动 Appium 并准备在线设备；可从列表的「执行（实验性）」发起，结果会回写最近状态与逐脚本明细。'),
+            h('p', { className: 'tp-hint' }, '执行套件需先启动 Appium 并准备在线设备；可从列表的「执行」发起，结果会回写最近状态与逐脚本明细。'),
           )
         : null,
       runningSuite

@@ -447,7 +447,7 @@ export function createRunDrawerSection(kit: ClientKit) {
       },
       h(ErrorBanner, { error: detail.error, detail: detail.errorDetail }),
       !run
-        ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到运行记录，记录可能已删除或当前工作区无权访问。' })
+        ? h(Empty, { text: detail.loading ? '加载中…' : '未找到该运行记录，可能已删除或当前工作区无权访问。' })
         : h(
             React.Fragment,
             null,
@@ -574,7 +574,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                         ),
                         h('pre', { className: 'tp-code' }, run.response.bodyPreview ? run.response.bodyPreview.slice(0, 8000) : '（空响应体）'),
                       )
-                    : h(Empty, { text: run.perf ? '性能压测不记录单次响应，统计见下方。' : '没有收到响应（请求失败）。' }),
+                    : h(Empty, { text: run.perf ? '性能压测不记录单次响应，统计见下方。' : '未收到响应，请检查网络或目标服务状态。' }),
                 ),
             h(
               DrawerSection,
@@ -601,7 +601,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                       ),
                     ),
                   )
-                : h('div', { className: 'tp-hint', style: { margin: 0 } }, '本次运行没有截图或响应产物，运行日志见上方目录。'),
+                : h('div', { className: 'tp-hint', style: { margin: 0 } }, '暂无截图或响应产物，运行日志见上方目录。'),
               run.artifacts?.some((a) => a.endsWith('trace.zip'))
                 ? h('div', { className: 'tp-hint', style: { margin: 0 } }, 'trace.zip 已对 Authorization/Cookie/JWT 等凭据脱敏，但仍可能含被测系统响应数据，请妥善保管。')
                 : null,
