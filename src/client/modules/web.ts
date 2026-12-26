@@ -766,7 +766,7 @@ export function createWebModule(kit: ClientKit) {
               type: 'button',
               className: 'tp-btn',
               onClick: () => {
-                void startTestModeAiTask(buildWebScriptAiTask(scripts.length)).catch((err: unknown) =>
+                void startTestModeAiTask(buildWebScriptAiTask(scripts.length, environments)).catch((err: unknown) =>
                   setBgNotice(toErrorMessage(err)),
                 )
               },

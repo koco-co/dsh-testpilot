@@ -634,7 +634,7 @@ export function createPerfModule(kit: ClientKit) {
               size: 'sm',
               onClick: () => {
                 setError(null)
-                void startTestModeAiTask(buildPerfScenarioAiTask(items.length)).catch((err: unknown) =>
+                void startTestModeAiTask(buildPerfScenarioAiTask(items.length, envItems)).catch((err: unknown) =>
                   setError(toErrorMessage(err)),
                 )
               },

@@ -96,20 +96,27 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   }
 
   /** 构造 AI 生成压测场景任务上下文。 */
-  function buildPerfScenarioAiTask(existingCount: number): AiSessionTask {
+  function buildPerfScenarioAiTask(
+    existingCount: number,
+    envs?: Array<{ id: string; name?: string; baseUrl?: string; scope?: string }>,
+  ): AiSessionTask {
+    const envList = (envs ?? []).filter((e) => e && e.id).slice(0, 8)
+    const envLines = envList.length > 0
+      ? `- 已配置测试环境（${envList.length} 个）：\n${envList.map((e) => `  - ${e.id}${e.name ? ` ${e.name}` : ''}${e.baseUrl ? `（${e.baseUrl}）` : ''}`).join('\n')}`
+      : '- 已配置测试环境：暂无（请先确认目标回环或白名单地址）'
     return {
       title: '请结合当前工作区资产设计性能压测场景草稿：',
       skill: 'perf-analysis',
       instruction: [
         '请依据 `perf-analysis` 技能的压测设计流程完成规划，具体要求如下：',
         '',
-        '1. **资产梳理**：结合已有接口、测试环境与现有压测场景制定合理方案。',
+        '1. **资产梳理**：结合已有接口、上方已带入的测试环境与现有压测场景制定合理方案（可按需执行 `tp query interfaces` / `tp query perf`）。',
         '2. **参数设定**：明确并发用户数、持续时长及 SLA 阈值（P95、P99、错误率）。',
-        '3. **草稿保存**：将方案保存为压测场景草稿，暂不自动发起压测。',
+        '3. **草稿保存**：将方案保存为压测场景草稿（`tp draft perf --stdin`），暂不自动发起压测。',
         '',
         '压测目标：（请补充目标接口、预期并发量及重点关注指标）',
       ].join('\n'),
-      context: `- 当前已有压测场景：${existingCount} 个`,
+      context: [`- 当前已有压测场景：${existingCount} 个`, envLines].join('\n'),
     }
   }
 
@@ -246,20 +253,28 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   }
 
   /** 构造 AI 生成 Web Playwright 脚本任务上下文。 */
-  function buildWebScriptAiTask(existingCount: number): AiSessionTask {
+  function buildWebScriptAiTask(
+    existingCount: number,
+    envs?: Array<{ id: string; name?: string; baseUrl?: string }>,
+  ): AiSessionTask {
+    const envList = (envs ?? []).filter((e) => e && e.id).slice(0, 8)
+    const firstEnvId = envList[0]?.id
+    const envLines = envList.length > 0
+      ? `- 已配置 Web 环境（${envList.length} 个）：\n${envList.map((e) => `  - ${e.id}${e.name ? ` ${e.name}` : ''}${e.baseUrl ? `（${e.baseUrl}）` : ''}`).join('\n')}`
+      : '- 已配置 Web 环境：暂无（请先在「环境配置」添加 baseUrl）'
     return {
       title: '请为目标页面流程编写 Web 自动化（Playwright）脚本草稿：',
       skill: 'web-automation',
       instruction: [
         '请依据 `web-automation` 技能的脚本编写规范完成设计，具体要求如下：',
         '',
-        '1. **资产参考**：结合当前工作区已有 Web 脚本与测试点，避免重复编写。',
+        '1. **资产参考**：结合当前工作区已有 Web 脚本与测试点（`tp query web` / `tp query cases`），避免重复编写。',
         '2. **脚本质量**：优先采用语义化定位器并补充清晰断言；若有欢迎弹窗/Cookie 条等遮罩，务必先关闭模态层并等待遮罩消失，确保全新无头会话稳定可回放。',
-        '3. **真实验证与保存**：可通过 `tp run web <WEB-xxx>` 实际回放验证；未通过平台实际回放前，禁止在脚本描述中自称「已实测全绿」。',
+        `3. **真实验证与保存**：通过 \`tp draft web --stdin\` 保存后，可按需执行 \`tp run web <WEB-xxx>${firstEnvId ? ` --env ${firstEnvId}` : ' --env <ENV-xxx>'}\` 实际回放验证；未通过平台实际回放前，禁止在脚本描述中自称「已实测全绿」。`,
         '',
-        '目标页面与操作步骤：（请补充页面地址及需验证的核心交互路径）',
+        '目标页面与操作步骤：（请补充页面路径及需验证的核心交互，默认复用上方已配置环境）',
       ].join('\n'),
-      context: `- 当前已有 Web 脚本：${existingCount} 条`,
+      context: [`- 当前已有 Web 脚本：${existingCount} 条`, envLines].join('\n'),
     }
   }
 
