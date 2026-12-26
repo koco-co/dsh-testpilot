@@ -14,6 +14,7 @@ import {
   assertHumanUiOrigin,
   assertVersionMatch,
   createdByOf,
+  formatZodIssue,
   isAiOrCliRequest,
   nextVersion,
   nowIso,
@@ -60,7 +61,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
 
   if (method === 'POST' && path === '/tp/api/cases') {
     const input = testCaseCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const pendingBlocker = await findPendingUpdateBlocker(tableOf, {
       testPointId: input.data.testPointId ?? null,
       moduleId: input.data.moduleId ?? null,
@@ -106,7 +107,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
   /* 批量操作撤销（#90）：按前端快照回写 status / review / updatedAt，仅用于最近一次批量操作。 */
   if (method === 'POST' && path === '/tp/api/cases/restore') {
     const input = testCaseRestore.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const restored: string[] = []
     const failures: Array<{ id: string; reason: string }> = []
     for (const entry of input.data.items) {
@@ -265,7 +266,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testCasePatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (
       isAiOrCliRequest(req) &&
       (input.data.reviewStage === 'approved' ||

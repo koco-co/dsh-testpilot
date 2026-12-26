@@ -19,6 +19,7 @@ import { checkTargetUrl, validateAllowlistPattern } from '../../shared/target-ur
 import {
   HttpError,
   assertHumanUiOrigin,
+  formatZodIssue,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
   nowIso,
@@ -76,7 +77,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     const current = await getGlobalSecurityLimits(domain)
     const parsed = globalSecurityLimitsSchema.safeParse({ ...current, ...raw })
     if (!parsed.success) {
-      throw new HttpError(422, parsed.error.issues[0]?.message ?? '安全限流参数超出合法范围')
+      throw new HttpError(422, formatZodIssue(parsed.error.issues, '安全限流参数超出合法范围'))
     }
     const saved = await saveGlobalSecurityLimits(domain, parsed.data)
     await services.writeAudit('security.limits.update', 'global-security-limits', JSON.stringify(raw))
@@ -90,7 +91,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
     const parsed = aiEgressSwitchSchema.safeParse({ ...current.aiEgress, ...raw })
     if (!parsed.success) {
-      throw new HttpError(422, parsed.error.issues[0]?.message ?? 'AI 外发开关参数不合法')
+      throw new HttpError(422, formatZodIssue(parsed.error.issues, 'AI 外发开关参数不合法'))
     }
     const saved = await saveWorkspaceSecurityConfig(domain, activeProjectId, {
       ...current,
@@ -105,7 +106,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     assertHumanUiOrigin(req, '工作区安全白名单')
     const parsed = allowlistCreateSchema.safeParse(await readJson(req))
     if (!parsed.success) {
-      throw new HttpError(422, parsed.error.issues[0]?.message ?? '白名单参数不合法')
+      throw new HttpError(422, formatZodIssue(parsed.error.issues, '白名单参数不合法'))
     }
     const check = validateAllowlistPattern(parsed.data.kind, parsed.data.pattern, parsed.data.allowSlash16Confirmed)
     if (!check.ok) {
@@ -206,7 +207,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
     assertHumanUiOrigin(req, '自定义脱敏规则')
     const parsed = redactRuleCreateSchema.safeParse(await readJson(req))
     if (!parsed.success) {
-      throw new HttpError(422, parsed.error.issues[0]?.message ?? '脱敏规则参数不合法')
+      throw new HttpError(422, formatZodIssue(parsed.error.issues, '脱敏规则参数不合法'))
     }
     if (parsed.data.pattern) {
       try {
@@ -250,7 +251,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/credentials/issue') {
     assertHumanUiOrigin(req, '确认凭证签发')
     const parsed = credentialIssueSchema.safeParse(await readJson(req))
-    if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '凭证参数不合法')
+    if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '凭证参数不合法'))
     let bindingPayload = parsed.data.bindingPayload
     if (parsed.data.kind === 'l2_plan_auth' && bindingPayload === undefined) {
       if (parsed.data.targetId.startsWith('PPLAN-')) {
@@ -345,7 +346,7 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/ai-batches') {
     const parsed = aiBatchCreateSchema.safeParse(await readJson(req))
-    if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '批次参数不合法')
+    if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '批次参数不合法'))
     const limits = await getGlobalSecurityLimits(domain)
     if (parsed.data.totalCount > limits.l1BatchConfirmThreshold) {
       await consumeOneTimeCredential(domain, parsed.data.credentialId, 'l1_batch_confirm', 'ai_batch_write', parsed.data.skill)

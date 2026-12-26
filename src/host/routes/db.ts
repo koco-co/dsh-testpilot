@@ -289,7 +289,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           const parsedDrafts: DbConnection['fieldMappings'] = []
           for (const entry of listInput.slice(0, 200)) {
             const p = dbFieldMappingSchema.safeParse(entry)
-            if (!p.success) throw new HttpError(422, p.error.issues[0]?.message ?? '字段映射草稿格式不合法')
+            if (!p.success) throw new HttpError(422, formatZodIssue(p.error.issues, '字段映射草稿格式不合法'))
             parsedDrafts.push({
               ...p.data,
               status: 'draft',

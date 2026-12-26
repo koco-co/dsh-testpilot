@@ -23,6 +23,7 @@ import {
   HttpError,
   assertVersionMatch,
   createdByOf,
+  formatZodIssue,
   nowIso,
   readJson,
   send,
@@ -54,7 +55,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
   if (method === 'POST' && path === '/tp/api/case-specs') {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     const input = caseSpecCreate.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'cspec')
     const lineage = input.data.lineage ?? id
@@ -89,7 +90,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
   // #101：AI 从团队样例用例中提炼规范草案（只返回草案，不落库；确认由页面走创建+确认接口）。
   if (method === 'POST' && path === '/tp/api/case-specs/parse') {
     const input = caseSpecParseRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (!ctx.llm || !ctx.agentDefaultModel) {
       throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法解析用例规范')
     }
@@ -147,7 +148,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
       throw new HttpError(422, `用例规范 ${id} 尚未确认，不能作为批量重新生成的目标版本；请先确认后再执行`)
     }
     const input = caseSpecRegenerateRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const scopeIds = new Set(input.data.ids)
     const allCases = await collect(cases)
     const allSpecs = await collect(caseSpecs)
@@ -257,7 +258,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
 
   if (method === 'POST' && path === '/tp/api/case-spec-suggestions/apply') {
     const input = caseSpecSuggestionApply.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const applied: string[] = []
     const failed: Array<{ id: string; reason: string }> = []
     for (const suggestionId of input.data.ids) {
@@ -355,7 +356,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
       throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
     }
     const input = caseSpecPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const fields = { ...existing.fields }
     applyCaseSpecFieldPatch(fields, rawBody.fields)
     const item: CaseSpec = {
@@ -384,7 +385,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
 
   if (method === 'POST' && path === '/tp/api/docs') {
     const input = docCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const designPlatform = input.data.designPlatform ?? null
     if (input.data.sourceType === 'design' || input.data.format === 'design') {
       if (!designPlatform) throw new HttpError(422, '登记设计稿时必须提供设计平台（figma/lanhu/other）')
@@ -516,7 +517,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
     const existing = await docs.get(id)
     if (!existing) throw new HttpError(404, `文档不存在：${id}`)
     const input = docNormalizeSave.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const item: Doc = { ...existing, normalized: input.data.normalized, normalizeStatus: 'draft', updatedAt: nowIso() }
     await docs.put(id, item)
     await recordGenerated('docNormalize', [id], { op: 'update' })
@@ -542,7 +543,7 @@ export async function handleFunctionalDocsSpecsRoutes(rc: RouteContext): Promise
       throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
     }
     const input = docPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const contentChanged =
       input.data.title !== undefined ||
       input.data.content !== undefined

@@ -22,6 +22,7 @@ import {
   assertHumanUiOrigin,
   assertVersionMatch,
   createdByOf,
+  formatZodIssue,
   isAiOrCliRequest,
   nextVersion,
   nowIso,
@@ -64,7 +65,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
 
   if (method === 'POST' && path === '/tp/api/function-modules') {
     const input = functionModuleCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const name = input.data.name.trim()
     if (name.length === 0) throw new HttpError(422, '功能模块名称不能为空')
     const duplicate = (await collect(functionModules)).find((module) => module.name.trim() === name)
@@ -93,7 +94,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = functionModulePatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.name !== undefined) {
       const name = input.data.name.trim()
       if (name.length === 0) throw new HttpError(422, '功能模块名称不能为空')
@@ -145,7 +146,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
 
   if (method === 'POST' && path === '/tp/api/business-rules') {
     const input = businessRuleCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'br')
     const item: BusinessRule = {
@@ -242,7 +243,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = businessRulePatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (isAiOrCliRequest(req) && (rawBody?.pendingUpdate === false || input.data.status === 'confirmed')) {
       throw new HttpError(403, '安全红线：禁止 AI 或命令行直接确认或清除待更新标记', 'L2_FORBIDDEN')
     }
@@ -277,7 +278,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
 
   if (method === 'POST' && path === '/tp/api/testpoints') {
     const input = testPointCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'tp')
     const tp: TestPoint = {
@@ -309,7 +310,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     }
     if (rawBody.status === undefined && rawBody.moduleId === undefined) {
       const input = bulkStatusRequest.safeParse(rawBody)
-      if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     }
     let nextModuleId: string | null | undefined = undefined
     if (rawBody.moduleId !== undefined) {
@@ -395,7 +396,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testPointPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (isAiOrCliRequest(req) && (rawBody?.pendingUpdate === false || input.data.status === 'confirmed')) {
       throw new HttpError(403, '安全红线：禁止 AI 或命令行直接确认或清除待更新标记', 'L2_FORBIDDEN')
     }
@@ -520,7 +521,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
 
   if (method === 'POST' && path === '/tp/api/clarifications') {
     const input = clarificationCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.moduleId) {
       const mod = (await functionModules.get(input.data.moduleId)) ?? null
       if (!mod) throw new HttpError(404, `功能模块不存在：${input.data.moduleId}`)
@@ -608,7 +609,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
     const input = clarificationPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.moduleId) {
       const mod = (await functionModules.get(input.data.moduleId)) ?? null
       if (!mod) throw new HttpError(404, `功能模块不存在：${input.data.moduleId}`)

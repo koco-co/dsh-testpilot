@@ -30,6 +30,7 @@ import {
   HttpError,
   assertHumanUiOrigin,
   createdByOf,
+  formatZodIssue,
   getGlobalSecurityLimits,
   nowIso,
   paginateItems,
@@ -86,7 +87,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
 
   if (method === 'PATCH' && path === '/tp/api/source/config') {
     const input = sourceConfigPatch.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const current = await readSourceConfig()
     const next: SourceConfig = {
       sourceDir: input.data.sourceDir === undefined ? current.sourceDir : input.data.sourceDir.trim(),
@@ -140,7 +141,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
     const selection = ctx.agentDefaultModel.currentSelection()
     if (!selection?.provider || !selection?.model) throw new HttpError(503, '未配置默认模型，请在宿主设置中选择模型后再试')
     const input = sourceAnalyzeRequest.safeParse(await readJson(req).catch(() => ({})))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const config = await readSourceConfig()
     const sourceDir = await resolveSourceDir(activeProjectId)
     let commit: string | undefined
@@ -212,7 +213,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
 
   if (method === 'POST' && path === '/tp/api/experiences') {
     const input = experienceCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'exp')
     const at = nowIso()
     const item: ExperienceRecord = {
@@ -239,7 +240,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
   if (idMatch('/tp/api/experiences') && method === 'PATCH') {
     const id = idMatch('/tp/api/experiences') as string
     const input = experiencePatch.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const existing = await tableOf<ExperienceRecord>('experiences').get(id)
     if (!existing) throw new HttpError(404, `经验记录不存在：${id}`)
     const updated: ExperienceRecord = { ...existing, ...input.data, meta: { ...existing.meta, updatedAt: nowIso() } }
@@ -332,7 +333,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
 
   if (method === 'POST' && path === '/tp/api/projects') {
     const input = projectCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const all = await collect(projects)
     const at = nowIso()
     const id = formatId('PROJ', all.length + 1)
@@ -363,7 +364,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
 
   if (method === 'PUT' && path === '/tp/api/workspace-registry') {
     const input = registeredWorkspacesPut.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const workspaceIds = Array.from(new Set(input.data.workspaceIds))
     await domain.table<SettingsRow>('settings').put(REGISTERED_WORKSPACES_KEY, {
       key: REGISTERED_WORKSPACES_KEY,
@@ -382,7 +383,7 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
   if (method === 'PATCH' && path === '/tp/api/settings') {
     assertHumanUiOrigin(req, '模块显隐与工作台设置')
     const input = workspaceSettingsPatch.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const unknownModules = Object.keys(input.data.modules ?? {}).filter((key) => !KNOWN_WORKSPACE_MODULE_KEY_SET.has(key))
     if (unknownModules.length > 0) {
       throw new HttpError(422, `未知的模块键：${unknownModules.join('、')}`)
