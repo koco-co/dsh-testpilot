@@ -29,7 +29,7 @@ import {
   TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
 import { verifyPlanBinding } from "../core/credentials.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
@@ -1306,10 +1306,11 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'GET' && path === '/tp/api/suites') {
     const kindFilter = url.searchParams.get('kind')?.trim() ?? ''
     const kindSet = kindFilter ? new Set(kindFilter.split(',').map((s) => s.trim()).filter(Boolean)) : null
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const items = (await collect(suites))
-      .filter((suite) => !kindSet || kindSet.has(suite.kind))
+      .filter((suite) => (!kindSet || kindSet.has(suite.kind)) && (!q || `${suite.id} ${suite.name} ${suite.description ?? ''}`.toLowerCase().includes(q)))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    send(res, 200, { ok: true, items, total: items.length })
+    send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     return true
   }
 

@@ -355,6 +355,18 @@ export function paginateItems<T>(
   }
 }
 
+/** 按需服务端列表分页：仅当显式传入 limit 或 offset 时切片，未传时返回全量 items 避免截断下拉框或既有测试。 */
+export function optionalPaginateItems<T>(
+  all: T[],
+  searchParams: URLSearchParams,
+  maxLimit = 200,
+): { items: T[]; total: number; hasMore?: boolean; offset?: number; limit?: number } {
+  if (searchParams.has('limit') || searchParams.has('offset')) {
+    return paginateItems(all, searchParams, 50, maxLimit)
+  }
+  return { items: all, total: all.length }
+}
+
 export const readJson = async (req: IncomingMessage, limit = 1_000_000): Promise<unknown> => {
   const chunks: Buffer[] = []
   let total = 0

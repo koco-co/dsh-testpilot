@@ -25,6 +25,7 @@ import {
   isAiOrCliRequest,
   nextVersion,
   nowIso,
+  optionalPaginateItems,
   paginateItems,
   readJson,
   send,
@@ -40,6 +41,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
   const { recordGenerated } = rc.services
 
   if (method === 'GET' && path === '/tp/api/function-modules') {
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const [allRules, allCases, allPoints, allClarifications] = await Promise.all([
       collect(businessRules),
       collect(cases),
@@ -47,6 +49,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
       collect(clarifications),
     ])
     const items = (await collect(functionModules))
+      .filter((module) => !q || `${module.id} ${module.name} ${module.description ?? ''}`.toLowerCase().includes(q))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((module) => ({
         ...module,
@@ -55,7 +58,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
         caseCount: allCases.filter((item) => item.moduleId === module.id).length,
         openClarificationCount: allClarifications.filter((item) => item.moduleId === module.id && item.status === 'open').length,
       }))
-    send(res, 200, { ok: true, items })
+    send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     return true
   }
 
@@ -132,10 +135,11 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
 
   if (method === 'GET' && path === '/tp/api/business-rules') {
     const moduleId = url.searchParams.get('moduleId')
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const items = (await collect(businessRules))
-      .filter((rule) => !moduleId || rule.moduleId === moduleId)
+      .filter((rule) => (!moduleId || rule.moduleId === moduleId) && (!q || `${rule.id} ${rule.title} ${rule.content ?? ''}`.toLowerCase().includes(q)))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    send(res, 200, { ok: true, items })
+    send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     return true
   }
 
@@ -416,13 +420,19 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
   if (method === 'GET' && path === '/tp/api/clarifications') {
     const moduleId = url.searchParams.get('moduleId')
     const status = url.searchParams.get('status')
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const all = await collect(clarifications)
     const items = all
-      .filter((item) => (!moduleId || item.moduleId === moduleId) && (!status || item.status === status))
+      .filter(
+        (item) =>
+          (!moduleId || item.moduleId === moduleId) &&
+          (!status || item.status === status) &&
+          (!q || `${item.id} ${item.title} ${item.detail} ${item.answer ?? ''}`.toLowerCase().includes(q)),
+      )
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     send(res, 200, {
       ok: true,
-      items,
+      ...optionalPaginateItems(items, url.searchParams),
       counts: { total: all.length, open: all.filter((item) => item.status === 'open').length },
     })
     return true

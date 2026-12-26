@@ -21,6 +21,7 @@ import {
   isAiOrCliRequest,
   nextVersion,
   nowIso,
+  optionalPaginateItems,
   readJson,
   send,
 } from "../core/http.js"
@@ -411,7 +412,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       .sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt))
     send(res, 200, {
       ok: true,
-      items,
+      ...optionalPaginateItems(items, url.searchParams),
       counts: {
         total: all.length,
         withConnection: all.filter((item) => item.connectionId !== null).length,

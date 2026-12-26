@@ -16,7 +16,7 @@ import {
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, readJson, send, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../core/http.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
@@ -403,7 +403,9 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/tp/api/devices') {
-    send(res, 200, { ok: true, items: await listDevices() })
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const items = (await listDevices()).filter((d) => !q || `${d.id} ${d.name} ${d.serial ?? ''} ${d.note ?? ''}`.toLowerCase().includes(q))
+    send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     return true
   }
 
@@ -561,7 +563,12 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/tp/api/appscripts') {
-    send(res, 200, { ok: true, items: await listAppScripts() })
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const status = (url.searchParams.get('status') ?? '').trim()
+    const items = (await listAppScripts()).filter(
+      (s) => (!status || s.status === status) && (!q || `${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(q)),
+    )
+    send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     return true
   }
 

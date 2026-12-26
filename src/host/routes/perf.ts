@@ -16,7 +16,7 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, errorText, getGlobalSecurityLimits, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, errorText, getGlobalSecurityLimits, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send } from "../core/http.js"
 import { consumeOneTimeCredential, verifyPerfPlanBinding } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -50,7 +50,12 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/tp/api/perf/scenarios') {
-    send(res, 200, { ok: true, items: await perfScenarios() })
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const status = (url.searchParams.get('status') ?? '').trim()
+    const items = (await perfScenarios()).filter(
+      (s) => (!status || s.status === status) && (!q || `${s.id} ${s.name} ${s.url} ${s.method}`.toLowerCase().includes(q)),
+    )
+    send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     return true
   }
 

@@ -25,7 +25,7 @@ import {
   type Scenario,
   type BatchRun,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { markDeletedAssetReferences } from "../core/references.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
@@ -850,10 +850,12 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'GET' && path === '/tp/api/environments') {
     const scopeFilter = url.searchParams.get('scope')?.trim()
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const items = (await collect(environments))
-      .filter((item) => !scopeFilter || (item.scope ?? 'api') === scopeFilter)
+      .filter((item) => (!scopeFilter || (item.scope ?? 'api') === scopeFilter) && (!q || `${item.id} ${item.name} ${item.baseUrl}`.toLowerCase().includes(q)))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    send(res, 200, { ok: true, items: await Promise.all(items.map((item) => describeEnvironment(item))) })
+    const paged = optionalPaginateItems(items, url.searchParams)
+    send(res, 200, { ok: true, ...paged, items: await Promise.all(paged.items.map((item) => describeEnvironment(item))) })
     return true
   }
 
