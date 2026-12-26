@@ -1696,6 +1696,14 @@ assert(
   '#442 web evidence should include visual regression baseline and diff UI',
 )
 
+// #443：性能测试压测记录双次同屏对比与趋势图
+assert(
+  clientBundleText.includes('双次压测同屏对比') &&
+    clientBundleText.includes('近期压测趋势') &&
+    clientBundleText.includes('勾选 2 条记录可同屏对比'),
+  '#443 perf records page should include side-by-side comparison and trend chart UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

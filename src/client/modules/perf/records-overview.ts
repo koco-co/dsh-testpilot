@@ -59,6 +59,48 @@ function makePerfCompareSeriesChart(h: ClientKit['h']) {
   }
 }
 
+export interface PerfMetricDiffRow {
+  label: string
+  baseText: string
+  targetText: string
+  deltaText: string
+  sentiment: 'better' | 'worse' | 'neutral'
+}
+
+function pctDelta(baseVal: number, targetVal: number): string {
+  if (baseVal === 0) return targetVal === 0 ? '0.0%' : '+∞'
+  const pct = ((targetVal - baseVal) / Math.abs(baseVal)) * 100
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`
+}
+
+/** 计算两次压测记录的核心指标差值与优化/退化语义（TPS 升高为正向，延迟与错误率升高为负向）。 */
+export function computePerfRecordDiff(baseRun: RunRecord, targetRun: RunRecord): PerfMetricDiffRow[] {
+  const b = baseRun.perf
+  const t = targetRun.perf
+  if (!b || !t) return []
+  const bTps = b.tps ?? 0
+  const tTps = t.tps ?? 0
+  const bP50 = b.p50Ms ?? 0
+  const tP50 = t.p50Ms ?? 0
+  const bP95 = b.p95Ms ?? 0
+  const tP95 = t.p95Ms ?? 0
+  const bP99 = b.p99Ms ?? 0
+  const tP99 = t.p99Ms ?? 0
+  const bErr = b.errorRate ?? 0
+  const tErr = t.errorRate ?? 0
+  const tpsBetter = tTps > bTps * 1.01 ? 'better' : tTps < bTps * 0.99 ? 'worse' : 'neutral'
+  const latSentiment = (bv: number, tv: number): 'better' | 'worse' | 'neutral' =>
+    tv < bv * 0.99 ? 'better' : tv > bv * 1.01 ? 'worse' : 'neutral'
+  const errSentiment = tErr < bErr ? 'better' : tErr > bErr ? 'worse' : 'neutral'
+  return [
+    { label: '吞吐量 (TPS)', baseText: `${bTps.toFixed(1)}`, targetText: `${tTps.toFixed(1)}`, deltaText: pctDelta(bTps, tTps), sentiment: tpsBetter },
+    { label: 'P50 延迟', baseText: `${bP50.toFixed(2)} ms`, targetText: `${tP50.toFixed(2)} ms`, deltaText: pctDelta(bP50, tP50), sentiment: latSentiment(bP50, tP50) },
+    { label: 'P95 延迟', baseText: `${bP95.toFixed(2)} ms`, targetText: `${tP95.toFixed(2)} ms`, deltaText: pctDelta(bP95, tP95), sentiment: latSentiment(bP95, tP95) },
+    { label: 'P99 延迟', baseText: `${bP99.toFixed(2)} ms`, targetText: `${tP99.toFixed(2)} ms`, deltaText: pctDelta(bP99, tP99), sentiment: latSentiment(bP99, tP99) },
+    { label: '错误率', baseText: `${(bErr * 100).toFixed(2)}%`, targetText: `${(tErr * 100).toFixed(2)}%`, deltaText: `${((tErr - bErr) * 100 >= 0 ? '+' : '')}${((tErr - bErr) * 100).toFixed(2)}pp`, sentiment: errSentiment },
+  ]
+}
+
 export function createPerfRecordsOverviewSection(
   kit: ClientKit,
   shared: {
@@ -358,6 +400,81 @@ export function createPerfRecordsOverviewSection(
           { selectedCount: validSelectedIds.length, onClear: () => setSelectedIds([]) },
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) }, `批量删除（${validSelectedIds.length}）`),
         ),
+        validSelectedIds.length === 2
+          ? (() => {
+              const pair = validSelectedIds
+                .map((id) => runs.find((r) => r.id === id))
+                .filter((r): r is RunRecord => Boolean(r && r.perf))
+                .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+              if (pair.length !== 2) return null
+              const [baseRun, targetRun] = pair
+              const rows = computePerfRecordDiff(baseRun, targetRun)
+              return h(
+                'div',
+                { className: 'tp-surface-box', 'data-testid': 'perf-record-compare', style: { margin: '0 16px 12px' } },
+                h(
+                  'div',
+                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 } },
+                  h('strong', null, `双次压测同屏对比：${baseRun.id}（基准）→ ${targetRun.id}（目标）`),
+                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedIds([]) }, '关闭对比'),
+                ),
+                h(
+                  'table',
+                  { className: 'tp-table' },
+                  h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, `基准 (${baseRun.id})`), h('th', null, `目标 (${targetRun.id})`), h('th', null, '变化'))),
+                  h(
+                    'tbody',
+                    null,
+                    rows.map((row) =>
+                      h(
+                        'tr',
+                        { key: row.label },
+                        h('td', null, row.label),
+                        h('td', { className: 'tp-mono' }, row.baseText),
+                        h('td', { className: 'tp-mono' }, row.targetText),
+                        h(
+                          'td',
+                          null,
+                          h(
+                            'span',
+                            { className: `tp-pill ${row.sentiment === 'better' ? 'tp-pill-green' : row.sentiment === 'worse' ? 'tp-pill-red' : 'tp-pill-gray'}` },
+                            row.deltaText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            })()
+          : null,
+        (() => {
+          const trendRuns = filteredRuns.filter((r) => r.perf).slice(0, 12).reverse()
+          if (trendRuns.length < 2) return null
+          const maxP95 = Math.max(...trendRuns.map((r) => r.perf?.p95Ms ?? 0), 1)
+          const maxTps = Math.max(...trendRuns.map((r) => r.perf?.tps ?? 0), 1)
+          const w = 360
+          const hSvg = 64
+          const stepX = w / Math.max(trendRuns.length - 1, 1)
+          const p95Points = trendRuns.map((r, i) => `${(i * stepX).toFixed(1)},${(hSvg - 8 - ((r.perf?.p95Ms ?? 0) / maxP95) * (hSvg - 16)).toFixed(1)}`).join(' ')
+          const tpsPoints = trendRuns.map((r, i) => `${(i * stepX).toFixed(1)},${(hSvg - 8 - ((r.perf?.tps ?? 0) / maxTps) * (hSvg - 16)).toFixed(1)}`).join(' ')
+          return h(
+            'div',
+            { className: 'tp-surface-box', 'data-testid': 'perf-record-trend', style: { margin: '0 16px 12px' } },
+            h(
+              'div',
+              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 8 } },
+              h('strong', { style: { fontSize: 13 } }, `近期压测趋势（最近 ${trendRuns.length} 次）`),
+              h('span', { className: 'tp-hint', style: { margin: 0 } }, `P95 峰值 ${formatLatency(maxP95)} · TPS 峰值 ${maxTps.toFixed(1)}（勾选 2 条记录可同屏对比）`),
+            ),
+            h(
+              'svg',
+              { viewBox: `0 0 ${w} ${hSvg}`, style: { width: '100%', maxWidth: 460, height: 64, display: 'block' }, role: 'img', 'aria-label': '近期压测 P95 与 TPS 趋势图' },
+              h('polyline', { fill: 'none', stroke: 'var(--tp-accent)', strokeWidth: 2, points: p95Points }),
+              h('polyline', { fill: 'none', stroke: 'var(--tp-success-text)', strokeWidth: 1.5, strokeDasharray: '4 3', points: tpsPoints }),
+            ),
+          )
+        })(),
         deleteMessage ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, deleteMessage) : null,
         list.loading
           ? h(Empty, { text: '加载中…' })
