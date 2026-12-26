@@ -8328,6 +8328,30 @@ expect(
   `#452 禁用步骤应跳过且耗时 0ms，实际 ${JSON.stringify(groupedRun.body)}`,
 )
 
+// #453 tp CLI milestone status 与 defect list --open 实测（异步执行，避免阻塞同进程 HTTP server）
+const { promisify: promisify453 } = await import('node:util')
+const execFileAsync453 = promisify453(execFile)
+const cliMilestoneOut = await execFileAsync453(
+  process.execPath,
+  [join(process.cwd(), 'dist/cli/tp.cjs'), 'milestone', 'status', '--base-url', base, '--token', token],
+  { encoding: 'utf8' },
+)
+const cliMilestoneJson = JSON.parse(cliMilestoneOut.stdout)
+expect(
+  cliMilestoneJson.ok === true && ['READY', 'CONDITIONAL', 'BLOCKED'].includes(cliMilestoneJson.report?.decision),
+  `#453 tp milestone status 应输出发版评估结论，实际 ${cliMilestoneOut.stdout}`,
+)
+const cliDefectOut = await execFileAsync453(
+  process.execPath,
+  [join(process.cwd(), 'dist/cli/tp.cjs'), 'defect', 'list', '--open', '--base-url', base, '--token', token],
+  { encoding: 'utf8' },
+)
+const cliDefectJson = JSON.parse(cliDefectOut.stdout)
+expect(
+  cliDefectJson.ok === true && Array.isArray(cliDefectJson.items) && typeof cliDefectJson.total === 'number',
+  `#453 tp defect list --open 应返回未关闭缺陷列表，实际 ${cliDefectOut.stdout}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {

@@ -15,7 +15,7 @@ interface ParsedArgs {
   params: Array<[string, string]>
 }
 
-const BOOL_FLAGS = new Set(['help', 'h', 'pretty', 'stdin', 'detect', 'async', 'dry-run', 'fail-on-error'])
+const BOOL_FLAGS = new Set(['help', 'h', 'pretty', 'stdin', 'detect', 'async', 'dry-run', 'fail-on-error', 'fail-on-blocked', 'open'])
 
 function parseArgs(argv: string[]): ParsedArgs {
   const args: string[] = []
@@ -122,7 +122,8 @@ const CLI_SUBCOMMANDS: Record<string, string[]> = {
   cases: ['generate'],
   run: ['get', 'analyze', 'scenario', 'web', 'app', 'suite'],
   db: ['connections', 'schema', 'sql', 'snippet-save', 'field-mappings'],
-  defect: ['status', 'dedup'],
+  defect: ['list', 'status', 'dedup'],
+  milestone: ['status'],
   app: ['devices', 'ui-tree'],
   batch: ['create', 'list'],
   audit: ['list'],
@@ -1037,6 +1038,24 @@ async function main(): Promise<void> {
 
   if (cmd === 'defect') {
     const sub = args[1]
+    if (sub === 'list') {
+      const res = (await request('GET', '/tp/api/defects')) as { items?: Array<Record<string, unknown>> }
+      const CLOSED = new Set(['closed', 'resolved', 'verified', 'wontfix', 'duplicate'])
+      let items = Array.isArray(res?.items) ? res.items : []
+      if (flags.open === 'true') {
+        items = items.filter((d) => !CLOSED.has(String(d.status ?? '')))
+      }
+      if (flags.severity) {
+        const sev = flags.severity.toLowerCase()
+        items = items.filter((d) => String(d.severity ?? '').toLowerCase() === sev)
+      }
+      if (flags.milestone) {
+        const ms = flags.milestone.trim()
+        items = items.filter((d) => String(d.milestone ?? '').trim() === ms)
+      }
+      printJson({ ok: true, total: items.length, items }, flags)
+      return
+    }
     if (sub === 'status') {
       const id = args[2] ?? flags.id
       const to = flags.to ?? flags.status
@@ -1054,7 +1073,40 @@ async function main(): Promise<void> {
       printJson(await request('POST', '/tp/api/defects/dedup-check', readJsonInput(flags)), flags)
       return
     }
-    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 defect 子命令：${sub ?? ''}`, hint: '支持：status, dedup' })
+    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 defect 子命令：${sub ?? ''}`, hint: '支持：list, status, dedup' })
+  }
+
+  /* ---------------- 里程碑发版质量门禁 ---------------- */
+
+  if (cmd === 'milestone') {
+    const sub = args[1] ?? 'status'
+    if (sub === 'status') {
+      const ms = (args[2] ?? flags.milestone ?? '').trim()
+      const qs = ms ? `?milestone=${encodeURIComponent(ms)}` : ''
+      const res = (await request('GET', `/tp/api/release-readiness${qs}`)) as {
+        ok?: boolean
+        report?: { decision?: string; milestone?: string | null; reasons?: string[] }
+      }
+      if (flags.markdown) {
+        const mdRes = (await request('GET', `/tp/api/release-readiness?format=markdown&envelope=1${ms ? `&milestone=${encodeURIComponent(ms)}` : ''}`)) as { content?: string }
+        const outPath = resolve(flags.markdown)
+        mkdirSync(dirname(outPath), { recursive: true })
+        writeFileSync(outPath, String(mdRes?.content ?? ''), 'utf8')
+      }
+      if (flags.html) {
+        const htmlRes = (await request('GET', `/tp/api/release-readiness?format=html&envelope=1${ms ? `&milestone=${encodeURIComponent(ms)}` : ''}`)) as { content?: string }
+        const outPath = resolve(flags.html)
+        mkdirSync(dirname(outPath), { recursive: true })
+        writeFileSync(outPath, String(htmlRes?.content ?? ''), 'utf8')
+      }
+      printJson(res, flags)
+      const failOnBlocked = flags['fail-on-blocked'] === 'true' || flags['fail-on-error'] === 'true'
+      if (failOnBlocked && res?.report?.decision === 'BLOCKED') {
+        process.exit(2)
+      }
+      return
+    }
+    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 milestone 子命令：${sub}`, hint: '支持：status' })
   }
 
   /* ---------------- APP 设备与控件树 ---------------- */
