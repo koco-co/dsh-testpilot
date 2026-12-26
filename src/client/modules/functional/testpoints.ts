@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { renderMarkdown } from '../../ui/markdown.js'
 import { CATEGORY_LABEL } from '../../workbench-config.js'
 import { FUNCTIONAL_ACTIONS, type FunctionalFilterPayload, type TpItem } from './types.js'
 import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
@@ -817,7 +818,7 @@ export function createTestpointsSection(kit: ClientKit) {
                     DrawerSection,
                     { title: '测试点说明' },
                     activeItem.description?.trim()
-                      ? h('p', { className: 'tp-drawer-text-block' }, activeItem.description)
+                      ? renderMarkdown(h, String(activeItem.description ?? ''))
                       : h('div', { className: 'tp-hint' }, '暂无详细说明，点击「编辑」补充验证要点与边界条件。'),
                   ),
                 ),

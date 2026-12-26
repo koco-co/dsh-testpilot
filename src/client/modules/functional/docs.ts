@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { renderMarkdown } from '../../ui/markdown.js'
 import { FUNCTIONAL_ACTIONS, type DocItem } from './types.js'
 import { DOC_NORMALIZED_KEYS, DOC_NORMALIZED_LABELS, toErrorMessage } from '../../../shared/utils.js'
 
@@ -43,88 +44,9 @@ function baseFileName(raw: string): string {
   return parts[parts.length - 1] || cleaned
 }
 
-/** 纯 React 轻量 Markdown 预览（无 dangerouslySetInnerHTML），改善长篇需求阅读体验。 */
+/** Markdown 预览：复用全局渲染器（标题/列表/表格/代码块/行内格式）。 */
 function renderMarkdownPreview(h: typeof React.createElement, text: string): JSX.Element {
-  const raw = text.trim()
-  if (!raw) return h('div', { className: 'tp-hint' }, '正文为空')
-  const lines = raw.split(/\r?\n/)
-  const nodes: JSX.Element[] = []
-  let idx = 0
-  let key = 0
-  while (idx < lines.length) {
-    const line = lines[idx]
-    const trimmed = line.trim()
-    if (!trimmed) {
-      idx += 1
-      continue
-    }
-    if (trimmed.startsWith('```')) {
-      const codeLines: string[] = []
-      idx += 1
-      while (idx < lines.length && !lines[idx].trim().startsWith('```')) {
-        codeLines.push(lines[idx])
-        idx += 1
-      }
-      idx += 1
-      nodes.push(h('pre', { key: key++, className: 'tp-code', style: { margin: '6px 0' } }, codeLines.join('\n')))
-      continue
-    }
-    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/)
-    if (heading) {
-      const level = heading[1].length
-      const fontSize = level === 1 ? 17 : level === 2 ? 15 : 14
-      nodes.push(
-        h('div', { key: key++, style: { fontSize, fontWeight: 600, marginTop: level === 1 ? 10 : 8, marginBottom: 4, color: 'var(--tp-text-primary)' } }, heading[2]),
-      )
-      idx += 1
-      continue
-    }
-    if (/^[-*•]\s+/.test(trimmed)) {
-      const items: string[] = []
-      while (idx < lines.length && /^[-*•]\s+/.test(lines[idx].trim())) {
-        items.push(lines[idx].trim().replace(/^[-*•]\s+/, ''))
-        idx += 1
-      }
-      nodes.push(
-        h(
-          'ul',
-          { key: key++, style: { margin: '4px 0 8px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 } },
-          items.map((item, i) => h('li', { key: i, style: { lineHeight: 1.6 } }, item)),
-        ),
-      )
-      continue
-    }
-    if (/^\d+[.、)]\s+/.test(trimmed)) {
-      const items: string[] = []
-      while (idx < lines.length && /^\d+[.、)]\s+/.test(lines[idx].trim())) {
-        items.push(lines[idx].trim().replace(/^\d+[.、)]\s+/, ''))
-        idx += 1
-      }
-      nodes.push(
-        h(
-          'ol',
-          { key: key++, style: { margin: '4px 0 8px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 } },
-          items.map((item, i) => h('li', { key: i, style: { lineHeight: 1.6 } }, item)),
-        ),
-      )
-      continue
-    }
-    const para: string[] = [line]
-    idx += 1
-    while (
-      idx < lines.length &&
-      lines[idx].trim() &&
-      !lines[idx].trim().startsWith('#') &&
-      !lines[idx].trim().startsWith('```') &&
-      !/^[-*•]\s+/.test(lines[idx].trim()) &&
-      !/^\d+[.、)]\s+/.test(lines[idx].trim())
-    ) {
-      para.push(lines[idx])
-      idx += 1
-    }
-    nodes.push(h('p', { key: key++, className: 'tp-drawer-text-block', style: { margin: '0 0 8px' } }, para.join('\n')))
-  }
-  return h('div', { className: 'tp-stack', style: { gap: 4 } }, ...nodes)
+  return renderMarkdown(h, text, { empty: '正文为空' })
 }
 
 export function createDocsSection(kit: ClientKit) {

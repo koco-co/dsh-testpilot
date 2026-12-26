@@ -278,7 +278,6 @@ export function createOverviewSection(kit: ClientKit) {
       aiSessionId ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
       h(QuickStartGrid, {
         primaryFirst: false,
-        title: '推荐路径',
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
         cards: [
           {

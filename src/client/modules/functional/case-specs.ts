@@ -3,6 +3,8 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { renderMarkdown } from '../../ui/markdown.js'
+import { BUILTIN_CASE_SPEC_MARKDOWN } from '../../../shared/case-spec-fields.js'
 import { formatBytes, toErrorMessage } from '../../../shared/utils.js'
 
 const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
@@ -749,10 +751,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
                       { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
                       h(Button, { variant: 'default', onClick: () => inputRef.current?.click() }, '上传样例用例'),
                       h(Button, { onClick: () => openManualDraft(null, false) }, '手工新建规范'),
-                      h(Button, { onClick: () => setUsingBuiltin(true) }, '先使用内置规范'),
+                      usingBuiltin ? null : h(Button, { onClick: () => setUsingBuiltin(true) }, '查看内置规范'),
                     ),
                   })
                 : null,
+          !pendingDraft && files.length === 0 && !current
+            ? h('div', { className: 'tp-panel', style: { padding: '16px 20px' } }, renderMarkdown(h, BUILTIN_CASE_SPEC_MARKDOWN))
+            : null,
           )
         : null,
 
@@ -997,7 +1002,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                       'div',
                       { key: idx, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
                       h('strong', null, `${chg.label || fieldLabel(chg.field)}（${chg.field}）`),
-                      h('p', { className: 'tp-drawer-text-block', style: { marginTop: 4 } }, chg.reason),
+                      renderMarkdown(h, String(chg.reason ?? '')),
                     ),
                   ),
             ),
@@ -1189,7 +1194,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
               { title: '基本信息' },
               h('p', { style: { margin: 0, fontWeight: 500 } }, history.title),
               h('p', { className: 'tp-hint', style: { margin: 0 } }, `来源：${history.source === 'ai' ? 'AI 解析' : '人工整理'} · 置信度：${confidenceText(history.confidence)} · 样例文件：${history.sourceFiles.length} 个`),
-              history.notes ? h('p', { className: 'tp-drawer-text-block', style: { margin: 0 } }, history.notes) : null,
+              history.notes ? renderMarkdown(h, String(history.notes ?? '')) : null,
             ),
             h(
               DrawerSection,

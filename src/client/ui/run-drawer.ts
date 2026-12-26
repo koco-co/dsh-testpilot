@@ -402,12 +402,25 @@ export function createRunDrawerSection(kit: ClientKit) {
     const allAssertions = (run?.assertions ?? []).length > 0 ? run?.assertions ?? [] : stepAssertions
     const kindLabel = run?.kind === 'scenario' ? '节点流' : run?.kind === 'web' ? 'Web 用例' : run?.kind === 'app' ? 'APP 用例' : run?.kind === 'perf' ? '性能压测' : '接口调试'
     const appScriptId = run?.kind === 'app' ? run.request.url.replace(/^app:\/\//, '') : ''
+    const isHttpRun = run ? !(run.kind === 'app' || run.kind === 'scenario' || run.kind === 'web' || run.kind === 'perf') : false
+    const targetText = run
+      ? run.kind === 'app'
+        ? appScriptId
+        : run.kind === 'scenario'
+          ? run.request.url.replace(/^scenario:\/\//, '')
+          : run.kind === 'web'
+            ? run.request.url.replace(/^web:\/\//, '')
+            : isHttpRun
+              ? `${run.request.method} ${run.request.url}`
+              : run.request.url
+      : ''
+    const formatDuration = (ms: number): string => (!Number.isFinite(ms) || ms < 0 ? '—' : ms < 1000 ? `${Math.round(ms)}ms` : ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60000)}分${Math.round((ms % 60000) / 1000)}秒`)
     const token = getCachedToken() ?? ''
     return h(
       Drawer,
       {
         title: run ? `运行详情 ${run.id}` : `运行详情 ${props.runId}`,
-        subtitle: run ? (run.kind === 'app' ? `APP 脚本 · ${appScriptId}` : `${run.request.method} ${run.request.url}`) : undefined,
+        subtitle: run ? `${kindLabel} · ${targetText}` : undefined,
         wide: true,
         backdropDismiss: true,
         headerExtra: run
@@ -440,23 +453,21 @@ export function createRunDrawerSection(kit: ClientKit) {
             null,
             h(
               DrawerSection,
-              { title: run.kind === 'app' ? '执行概览' : '请求信息' },
-              run.kind === 'app'
-                ? h(
-                    'dl',
-                    { className: 'tp-kv' },
-                    h(Kv, { label: '类型' }, kindLabel),
-                    h(Kv, { label: '目标脚本' }, h('span', { className: 'tp-mono' }, appScriptId)),
-                  )
-                : h(
-                    'dl',
-                    { className: 'tp-kv' },
-                    h(Kv, { label: '类型' }, kindLabel),
-                    h(Kv, { label: '方法' }, h('span', { className: 'tp-mono' }, run.request.method)),
-                    h(Kv, { label: '请求地址' }, h('span', { className: 'tp-mono tp-break' }, run.request.url)),
-                    h(Kv, { label: '请求头' }, h('pre', { className: 'tp-code' }, JSON.stringify(run.request.headers ?? {}, null, 2))),
-                    h(Kv, { label: '请求体' }, run.request.body ? h('pre', { className: 'tp-code' }, run.request.body) : '无'),
-                  ),
+              { title: '运行概览' },
+              h(
+                'dl',
+                { className: 'tp-kv' },
+                h(Kv, { label: '运行类型' }, kindLabel),
+                h(Kv, { label: isHttpRun ? '请求' : '执行目标' }, h('span', { className: 'tp-mono tp-break' }, targetText)),
+                run.environmentId ? h(Kv, { label: '测试环境' }, h('span', { className: 'tp-mono' }, run.environmentId)) : null,
+                h(Kv, { label: '开始时间' }, nowText(run.startedAt)),
+                run.finishedAt ? h(Kv, { label: '结束时间' }, nowText(run.finishedAt)) : null,
+                run.finishedAt ? h(Kv, { label: '总耗时' }, formatDuration(new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime())) : null,
+                isHttpRun && run.request.headers && Object.keys(run.request.headers).length > 0
+                  ? h(Kv, { label: '请求头' }, h('pre', { className: 'tp-code' }, JSON.stringify(run.request.headers, null, 2)))
+                  : null,
+                isHttpRun && run.request.body ? h(Kv, { label: '请求体' }, h('pre', { className: 'tp-code' }, run.request.body)) : null,
+              ),
             ),
             run.webAudit ? h(WebAuditDetails, { run }) : null,
             runSteps.length > 0

@@ -2330,17 +2330,12 @@ window.__ModuleLoader__.load({
                         returnCrumb
                           ? h(
                               'div',
-                              {
-                                className: 'tp-callout tp-callout-info',
-                                style: { marginBottom: 12, alignItems: 'center' },
-                                role: 'navigation',
-                                'aria-label': '跨页返回导航',
-                              },
+                              { className: 'tp-return-bar', role: 'navigation', 'aria-label': '跨页返回导航' },
                               h(
                                 'button',
                                 {
                                   type: 'button',
-                                  className: 'tp-btn tp-btn-sm',
+                                  className: 'tp-return-btn',
                                   onClick: () => {
                                     const target = returnCrumb
                                     setReturnCrumb(null)
@@ -2348,18 +2343,10 @@ window.__ModuleLoader__.load({
                                     setActivePageByModule((prev) => ({ ...prev, [target.moduleId]: target.pageId }))
                                   },
                                 },
-                                `← 返回「${returnCrumb.label}」`,
+                                h('span', { 'aria-hidden': 'true' }, '‹'),
+                                `返回${returnCrumb.label}`,
                               ),
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'tp-btn tp-btn-sm',
-                                  'aria-label': '关闭返回提示',
-                                  onClick: () => setReturnCrumb(null),
-                                },
-                                '关闭',
-                              ),
+                              h('button', { type: 'button', className: 'tp-return-close', 'aria-label': '关闭返回提示', title: '关闭', onClick: () => setReturnCrumb(null) }, '×'),
                             )
                           : null,
                         currentPage.ownHead

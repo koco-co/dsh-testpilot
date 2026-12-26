@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { renderMarkdown } from '../../ui/markdown.js'
 import {
   FUNCTIONAL_ACTIONS,
   type CaseItem,
@@ -1035,13 +1036,13 @@ export function createQualitySection(kit: ClientKit) {
                       )
                     : null,
                   activeParsed.background
-                    ? h(DrawerSection, { title: '问题背景（为什么问）' }, h('p', { className: 'tp-drawer-text-block' }, activeParsed.background))
+                    ? h(DrawerSection, { title: '问题背景（为什么问）' }, renderMarkdown(h, String(activeParsed.background ?? '')))
                     : null,
                   activeParsed.impact
-                    ? h(DrawerSection, { title: '影响范围' }, h('p', { className: 'tp-drawer-text-block' }, activeParsed.impact))
+                    ? h(DrawerSection, { title: '影响范围' }, renderMarkdown(h, String(activeParsed.impact ?? '')))
                     : null,
                   activeParsed.freeDetail
-                    ? h(DrawerSection, { title: '补充说明' }, h('p', { className: 'tp-drawer-text-block' }, activeParsed.freeDetail))
+                    ? h(DrawerSection, { title: '补充说明' }, renderMarkdown(h, String(activeParsed.freeDetail ?? '')))
                     : null,
                   activeParsed.options.length > 0
                     ? h(

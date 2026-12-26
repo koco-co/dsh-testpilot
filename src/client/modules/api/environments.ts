@@ -322,7 +322,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 setDirty(false)
               },
             },
-            '← 环境列表',
+            '返回环境列表',
           ),
         ),
         h(

@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { renderMarkdown } from '../../ui/markdown.js'
 import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
 import {
   FUNCTIONAL_ACTIONS,
@@ -453,7 +454,7 @@ export function createModulesSection(kit: ClientKit) {
                     DrawerSection,
                     { title: '模块说明' },
                     activeModule.description?.trim()
-                      ? h('p', { className: 'tp-drawer-text-block' }, activeModule.description)
+                      ? renderMarkdown(h, String(activeModule.description ?? ''))
                       : h('div', { className: 'tp-hint' }, '暂无模块说明，点击「编辑模块」补充。'),
                   ),
                   h(
@@ -1243,7 +1244,7 @@ export function createModulesSection(kit: ClientKit) {
                     DrawerSection,
                     { title: '规则说明' },
                     activeRule.content?.trim()
-                      ? h('p', { className: 'tp-drawer-text-block' }, activeRule.content)
+                      ? renderMarkdown(h, String(activeRule.content ?? ''))
                       : h('div', { className: 'tp-hint' }, '暂无详细说明，点击「编辑规则」补充边界条件与验收口径。'),
                   ),
                 ),

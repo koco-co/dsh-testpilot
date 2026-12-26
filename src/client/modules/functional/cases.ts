@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import { renderMarkdown } from '../../ui/markdown.js'
 import { STATUS_LABEL } from '../../workbench-config.js'
 import {
   FUNCTIONAL_ACTIONS,
@@ -1341,7 +1342,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                     h('span', { className: detail.aiPreReview.noDuplicate ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.noDuplicate ? '✓ 无重复标题' : '✗ 存在重复标题'),
                     h('span', { className: detail.aiPreReview.specCompliant ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.specCompliant ? '✓ 步骤完整' : '✗ 步骤缺失'),
                   ),
-                  h('p', { className: 'tp-drawer-text-block', style: { marginTop: 6 } }, detail.aiPreReview.summary),
+                  renderMarkdown(h, String(detail.aiPreReview.summary ?? '')),
                 )
               : null,
             h(
@@ -1369,10 +1370,10 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               ),
             ),
             detail.preconditions?.trim()
-              ? h(DrawerSection, { title: '前置条件' }, h('p', { className: 'tp-drawer-text-block' }, detail.preconditions))
+              ? h(DrawerSection, { title: '前置条件' }, renderMarkdown(h, String(detail.preconditions ?? '')))
               : null,
             detail.testData?.trim()
-              ? h(DrawerSection, { title: '测试数据' }, h('p', { className: 'tp-drawer-text-block' }, detail.testData))
+              ? h(DrawerSection, { title: '测试数据' }, renderMarkdown(h, String(detail.testData ?? '')))
               : null,
             h(
               DrawerSection,

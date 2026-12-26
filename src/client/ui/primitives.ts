@@ -363,7 +363,10 @@ export function createUiPrimitives(deps: {
       // 页面或弹层滚动时重新贴合触发器；菜单自身滚动不触发重排。
       setMenuPosition({
         position: 'fixed',
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - maxWidth - 8)),
+        // 触发器靠近右缘时改为右对齐，保证菜单紧贴触发器正上/下方，而不是被整体左推。
+        ...(rect.left + maxWidth > window.innerWidth - 8 && rect.right - maxWidth >= 8
+          ? { left: 'auto', right: Math.max(8, window.innerWidth - rect.right) }
+          : { left: Math.max(8, Math.min(rect.left, window.innerWidth - maxWidth - 8)) }),
         minWidth: rect.width,
         maxWidth,
         maxHeight: Math.min(280, Math.max(80, (nextOpenUp ? rect.top : spaceBelow) - 12)),

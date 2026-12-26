@@ -4,6 +4,7 @@
 import type React from 'react'
 import type { ClientKit, MissingCredentialItem } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
+import { markdownToPlainText, renderMarkdown } from '../../ui/markdown.js'
 import { FUNCTIONAL_ACTIONS, type DocItem, type GitCommitItem, type ExperienceItem, type FunctionalFilterPayload } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
@@ -992,7 +993,7 @@ export function createDataSection(kit: ClientKit) {
                           ),
                         )
                       : null,
-                    item.content ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, item.content) : null,
+                    item.content ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, markdownToPlainText(item.content)) : null,
                     h(
                       'div',
                       { className: 'tp-row', style: { gap: 12, fontSize: 'var(--tp-fs-xs)', color: 'var(--tp-text-tertiary)' } },
@@ -1098,7 +1099,7 @@ export function createDataSection(kit: ClientKit) {
                     DrawerSection,
                     { title: '经验正文' },
                     detailItem.content
-                      ? h('p', { className: 'tp-drawer-text-block' }, detailItem.content)
+                      ? renderMarkdown(h, detailItem.content ?? '')
                       : h('div', { className: 'tp-hint' }, '暂无正文内容'),
                   ),
                 ),
