@@ -1271,7 +1271,7 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 @keyframes tpModalIn { from { transform:scale(.97); opacity:.7; } to { transform:scale(1); opacity:1; } }
 @keyframes tpToastIn { from { transform:translateY(8px); opacity:0; } to { transform:translateY(0); opacity:1; } }
 @media (max-width: 640px) {
-  .tp-db-form-grid { grid-template-columns: 1fr; }
+  .tp-db-form-grid, .tp-modal .tp-grid, .tp-modal .tp-db-form-grid, .tp-modal .tp-dash-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 960px) {
   .tp-db-explorer { grid-template-columns: 1fr; }

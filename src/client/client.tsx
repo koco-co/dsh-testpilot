@@ -56,6 +56,13 @@ window.__ModuleLoader__.load({
   id: 'dsh-testpilot',
   factory(req) {
     const React = req('react') as typeof import('react')
+    let createPortal: ((children: React.ReactNode, container: Element) => React.ReactPortal) | undefined
+    try {
+      const ReactDOM = req('react-dom') as { createPortal?: (children: React.ReactNode, container: Element) => React.ReactPortal } | undefined
+      if (typeof ReactDOM?.createPortal === 'function') createPortal = ReactDOM.createPortal
+    } catch {
+      /* Node 冒烟或宿主未注入 react-dom 时回退为原地渲染 */
+    }
     const { useEffect, useState, useCallback } = React
     const useHashEntity = createHashEntityHook(React)
     const useIsomorphicLayoutEffect =
@@ -824,6 +831,7 @@ window.__ModuleLoader__.load({
       useState,
       useEffect,
       useIsomorphicLayoutEffect,
+      createPortal,
       inferButtonIcon,
       confirmDiscard: () =>
         confirmDialog('当前表单有未保存的改动，确认放弃并关闭吗？', {

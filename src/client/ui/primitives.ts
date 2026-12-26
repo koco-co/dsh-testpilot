@@ -56,10 +56,11 @@ export function createUiPrimitives(deps: {
   useState: typeof import('react').useState
   useEffect: typeof import('react').useEffect
   useIsomorphicLayoutEffect: typeof import('react').useLayoutEffect
+  createPortal?: (children: React.ReactNode, container: Element) => React.ReactPortal
   inferButtonIcon: (children: React.ReactNode) => React.ReactNode
   confirmDiscard?: () => Promise<boolean>
 }) {
-  const { React, h, useState, useEffect, useIsomorphicLayoutEffect, inferButtonIcon, confirmDiscard } = deps
+  const { React, h, useState, useEffect, useIsomorphicLayoutEffect, createPortal, inferButtonIcon, confirmDiscard } = deps
 
   function Button(props: {
     children?: React.ReactNode
@@ -683,7 +684,7 @@ export function createUiPrimitives(deps: {
         })
     }
     useDialogDismiss(requestClose, dialogRef)
-    return h(
+    const modalEl = h(
       'div',
       { className: 'tp-modal-mask' },
       h(
@@ -712,6 +713,7 @@ export function createUiPrimitives(deps: {
         props.footer ? h('div', { className: 'tp-modal-foot' }, props.footer) : null,
       ),
     )
+    return createPortal && typeof document !== 'undefined' && document.body ? (createPortal(modalEl, document.body) as unknown as JSX.Element) : modalEl
   }
 
   /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC；查看详情类可传 backdropDismiss 开启点击遮罩关闭；dirty 为 true 时离开前弹窗确认。 */
