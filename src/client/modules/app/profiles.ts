@@ -46,6 +46,7 @@ export function createAppProfilesPanel(kit: ClientKit) {
     Empty,
     RowActions,
     InfoTip,
+    TableFrame,
   } = kit
 
   function AppProfilesPanel(): JSX.Element {
@@ -198,51 +199,42 @@ export function createAppProfilesPanel(kit: ClientKit) {
                 action: h(Button, { size: 'sm', variant: 'default', onClick: openCreate }, '新建档案'),
               })
             : h(
-                'div',
-                { className: 'tp-table-frame' },
+                TableFrame,
+                {
+                  tableId: 'app-profiles',
+                  className: 'tp-table',
+                  columns: [
+                    { label: '档案', width: '24%' },
+                    { label: '环境', width: '9%', align: 'center' },
+                    { label: '包名', width: '23%' },
+                    { label: '启动 Activity / APK', width: '31%' },
+                    { label: '操作', width: '13%', align: 'right' },
+                  ],
+                },
                 h(
-                  'div',
-                  { className: 'tp-table-scroll' },
-                  h(
-                    'table',
-                    { className: 'tp-table' },
+                  'tbody',
+                  null,
+                  items.map((item) =>
                     h(
-                      'thead',
-                      null,
-                      h('tr', null,
-                        h('th', null, '档案'),
-                        h('th', null, '环境'),
-                        h('th', null, '包名'),
-                        h('th', null, '启动 Activity / APK'),
-                        h('th', null, '操作'),
+                      'tr',
+                      { key: item.id },
+                      h('td', null,
+                        h('div', { className: 'tp-ellipsis', title: item.name }, item.name),
+                        h('div', { className: 'tp-hint tp-mono tp-nowrap tp-ellipsis', title: item.id }, item.id),
                       ),
-                    ),
-                    h(
-                      'tbody',
-                      null,
-                      items.map((item) =>
-                        h(
-                          'tr',
-                          { key: item.id },
-                          h('td', null,
-                            h('div', { className: 'tp-ellipsis', title: item.name }, item.name),
-                            h('div', { className: 'tp-hint tp-mono' }, item.id),
-                          ),
-                          h('td', null,
-                            h('span', { className: `tp-badge ${item.envTag === 'prod' ? 'tp-badge-failed' : item.envTag === 'staging' ? 'tp-badge-pending' : 'tp-badge-confirmed'}` }, item.envTag),
-                          ),
-                          h('td', { className: 'tp-mono tp-ellipsis', title: item.packageName }, item.packageName),
-                          h('td', { className: 'tp-ellipsis', title: item.apkPath || item.launchActivity || undefined },
-                            h('div', { className: 'tp-mono tp-ellipsis' }, item.launchActivity || '—'),
-                            item.apkPath ? h('div', { className: 'tp-hint tp-mono tp-ellipsis', title: item.apkPath }, item.apkPath) : null,
-                          ),
-                          h('td', { className: 'tp-table-actions' },
-                            h(RowActions, {
-                              direct: [{ label: '编辑', disabled: busy, onClick: () => openEdit(item) }],
-                              overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void remove(item) } }],
-                            }),
-                          ),
-                        ),
+                      h('td', { className: 'tp-center' },
+                        h('span', { className: `tp-badge ${item.envTag === 'prod' ? 'tp-badge-failed' : item.envTag === 'staging' ? 'tp-badge-pending' : 'tp-badge-confirmed'}` }, item.envTag),
+                      ),
+                      h('td', { className: 'tp-mono tp-ellipsis', title: item.packageName }, item.packageName),
+                      h('td', { style: { maxWidth: 0 } },
+                        h('div', { className: 'tp-mono tp-ellipsis', title: item.launchActivity || undefined }, item.launchActivity || '—'),
+                        item.apkPath ? h('div', { className: 'tp-hint tp-mono tp-ellipsis', title: item.apkPath }, item.apkPath) : null,
+                      ),
+                      h('td', { className: 'tp-table-actions' },
+                        h(RowActions, {
+                          direct: [{ label: '编辑', disabled: busy, onClick: () => openEdit(item) }],
+                          overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void remove(item) } }],
+                        }),
                       ),
                     ),
                   ),
