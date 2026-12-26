@@ -7676,6 +7676,69 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   console.log('- #391: DELETE /tp/api/scenarios/:id 删除、解绑接口与 404 校验 ok')
 }
 
+// #409: 回归 #397/#400/#401/#403/#404/#405（formatZodIssue、DEV-* 设备解析、按需分页/q、audit-logs 分页、batch-runs DELETE）
+{
+  const badCase = await api('/tp/api/cases', { method: 'POST', body: JSON.stringify({}) })
+  expect(badCase.status === 422 && String(badCase.body.error ?? '').startsWith('title:'), `#405 cases 422 应带字段路径：${JSON.stringify(badCase.body)}`)
+  const badWeb = await api('/tp/api/webscripts', { method: 'POST', body: JSON.stringify({ name: 'TMP_BAD_WEB' }) })
+  expect(badWeb.status === 422 && String(badWeb.body.error ?? '').startsWith('source:'), `#404 webscripts 422 应带字段路径：${JSON.stringify(badWeb.body)}`)
+
+  const audPaged = await api('/tp/api/audit-logs?limit=2&offset=0')
+  expect(
+    audPaged.status === 200 &&
+      Array.isArray(audPaged.body.items) &&
+      audPaged.body.items.length <= 2 &&
+      audPaged.body.limit === 2 &&
+      typeof audPaged.body.total === 'number',
+    `#397 audit-logs 分页契约异常：${JSON.stringify(audPaged.body)}`,
+  )
+
+  const modPaged = await api('/tp/api/function-modules?limit=1')
+  expect(modPaged.status === 200 && modPaged.body.items.length <= 1 && modPaged.body.limit === 1 && typeof modPaged.body.total === 'number', '#401 function-modules 按需分页失败')
+  const rulePaged = await api('/tp/api/business-rules?limit=1')
+  expect(rulePaged.status === 200 && rulePaged.body.items.length <= 1 && rulePaged.body.limit === 1, '#401 business-rules 按需分页失败')
+  const envSearch = await api('/tp/api/environments?q=__nonexistent_env_409__')
+  expect(envSearch.status === 200 && envSearch.body.items.length === 0, '#401 environments q 过滤失败')
+
+  const tmpBatch = await api('/tp/api/batch-runs', { method: 'POST', body: JSON.stringify({ kind: 'suite', scope: 'app' }) })
+  expect(tmpBatch.status === 201 && Boolean(tmpBatch.body.item?.id), '#400 创建临时批次失败')
+  const delBatch = await api(`/tp/api/batch-runs/${tmpBatch.body.item.id}`, { method: 'DELETE' })
+  expect(delBatch.status === 200 && delBatch.body.ok === true, '#400 DELETE batch-runs 失败')
+  const delBatch404 = await api(`/tp/api/batch-runs/${tmpBatch.body.item.id}`, { method: 'DELETE' })
+  expect(delBatch404.status === 404, '#400 重复删除 batch-runs 应返回 404')
+
+  const tmpProf = await api('/tp/api/app/profiles', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'TMP_PROF_409', envTag: 'test', packageName: 'com.tmp.test409' }),
+  })
+  expect(tmpProf.status === 201 && Boolean(tmpProf.body.item?.id), '#403 创建临时应用档案失败')
+  const tmpApp = await api('/tp/api/appscripts', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'TMP_APP_409', platform: 'android', source: 'export default async function () {}', status: 'confirmed' }),
+  })
+  expect(tmpApp.status === 201 && Boolean(tmpApp.body.item?.id), '#403 创建临时 APP 脚本失败')
+  const noSerialDev = await api('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name: 'TMP_DEV_NOSERIAL_409', platform: 'android', serial: '' }) })
+  expect(noSerialDev.status === 201 && Boolean(noSerialDev.body.item?.id), '#403 创建无 serial 设备失败')
+  try {
+    const devMissing = await api(`/tp/api/appscripts/${tmpApp.body.item.id}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ appProfileId: tmpProf.body.item.id, deviceId: 'DEV-99999', appiumUrl: 'http://127.0.0.1:4723' }),
+    })
+    // 若当前环境未启动 Appium 会先报 422 不可达；在线时必报 404 设备不存在
+    expect(devMissing.status === 404 || (devMissing.status === 422 && String(devMissing.body.error ?? '').includes('Appium')), `#403 DEV-99999 错误异常：${JSON.stringify(devMissing.body)}`)
+    const devNoSerial = await api(`/tp/api/appscripts/${tmpApp.body.item.id}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ appProfileId: tmpProf.body.item.id, deviceId: noSerialDev.body.item.id, appiumUrl: 'http://127.0.0.1:4723' }),
+    })
+    expect(devNoSerial.status === 422, `#403 无 serial 设备应返回 422：${JSON.stringify(devNoSerial.body)}`)
+  } finally {
+    await api(`/tp/api/devices/${noSerialDev.body.item.id}`, { method: 'DELETE' })
+    await api(`/tp/api/appscripts/${tmpApp.body.item.id}`, { method: 'DELETE' })
+    await api(`/tp/api/app/profiles/${tmpProf.body.item.id}`, { method: 'DELETE' })
+  }
+  console.log('- #409: formatZodIssue / audit-logs 分页 / optionalPaginateItems / batch-runs DELETE / DEV-* 校验回归 ok')
+}
+
 server.close()
 if (ownedTargetProc) {
   try {
