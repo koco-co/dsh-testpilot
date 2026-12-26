@@ -674,6 +674,10 @@ export const defectSchema = z.object({
   actual: z.string().max(2000).default(''),
   steps: z.array(z.string().max(2000)).max(30).default([]),
   assignee: z.string().max(40).default(''),
+  /** 关联版本/里程碑（用于按发版维度聚合与阻断评估，#454）。 */
+  milestone: z.string().max(80).optional(),
+  /** 从已解决/已关闭重新打开的累计次数（#454）。 */
+  reopenCount: z.number().int().min(0).optional(),
   caseIds: z.array(z.string().regex(/^CASE-\d{3,}$/)).optional(),
   similarSignature: z.string().max(300).optional(),
   reproduceCount: z.number().int().min(1).optional(),
@@ -1602,6 +1606,7 @@ export const defectCreate = z.object({
   steps: z.array(z.string().max(2000)).max(30).optional(),
   runId: z.string().regex(/^RUN-\d{3,}$/).nullable().optional(),
   assignee: z.string().max(40).optional(),
+  milestone: z.string().max(80).optional(),
 })
 
 export const defectPatch = z.object({
@@ -1613,6 +1618,7 @@ export const defectPatch = z.object({
   actual: z.string().max(2000).optional(),
   steps: z.array(z.string().max(2000)).max(30).optional(),
   assignee: z.string().max(40).optional(),
+  milestone: z.string().max(80).optional(),
 })
 
 

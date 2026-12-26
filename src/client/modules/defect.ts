@@ -29,6 +29,8 @@ export interface DefectRecord {
   similarSignature?: string
   reproduceCount?: number
   retestRunIds?: string[]
+  milestone?: string
+  reopenCount?: number
   createdAt: string
   updatedAt: string
 }
@@ -173,6 +175,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [statusFilter, setStatusFilter] = usePageMemory('defect:status', '')
     const [severityFilter, setSeverityFilter] = usePageMemory('defect:severity', '')
     const [assigneeFilter, setAssigneeFilter] = usePageMemory('defect:assignee', '')
+    const [milestoneFilter, setMilestoneFilter] = usePageMemory('defect:milestone', '')
     const [sort, setSort] = useState<SortState | null>(null)
     const [view, setView] = usePageMemory<'list' | 'board'>('defect:view', 'list')
     const [query, setQuery] = usePageMemory('defect:query', '')
@@ -191,6 +194,8 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [actual, setActual] = useState('')
     const [steps, setSteps] = useState('')
     const [assignee, setAssignee] = useState('')
+    const [milestone, setMilestone] = useState('')
+    const [editMilestone, setEditMilestone] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [editId, setEditId] = useState<string | null>(null)
@@ -251,10 +256,14 @@ export function createDefectModule(kit: DefectModuleKit) {
     const assigneeOptions = Array.from(
       new Set(items.map((item) => (item.assignee ?? '').trim()).filter(Boolean)),
     ).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+    const milestoneOptions = Array.from(
+      new Set(items.map((item) => (item.milestone ?? '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
     const filtered = items.filter((item) => {
       if (severityFilter && item.severity !== severityFilter) return false
+      if (milestoneFilter && (item.milestone ?? '').trim() !== milestoneFilter) return false
       if (!query.trim()) return true
-      const text = `${item.id} ${item.title} ${item.description}`.toLowerCase()
+      const text = `${item.id} ${item.title} ${item.description} ${item.milestone ?? ''}`.toLowerCase()
       return text.includes(query.trim().toLowerCase())
     })
     const pagedDefects = usePaged(filtered)
@@ -272,6 +281,7 @@ export function createDefectModule(kit: DefectModuleKit) {
       setStatusFilter('')
       setSeverityFilter('')
       setAssigneeFilter('')
+      setMilestoneFilter('')
       setSort(null)
     }
     const batchPatchStatus = async (nextStatus: DefectStatus): Promise<void> => {
@@ -371,11 +381,13 @@ export function createDefectModule(kit: DefectModuleKit) {
               .map((line) => line.trim())
               .filter(Boolean),
             assignee: assignee.trim(),
+            ...(milestone.trim() ? { milestone: milestone.trim() } : {}),
           }),
         })
         setCreating(false)
         setTitle('')
         setAssignee('')
+        setMilestone('')
         setDescription('')
         setExpected('')
         setActual('')
@@ -398,6 +410,7 @@ export function createDefectModule(kit: DefectModuleKit) {
       setEditActual(item.actual)
       setEditSteps(item.steps.map((step) => stripStepNumber(step)).join('\n'))
       setEditAssignee(item.assignee ?? '')
+      setEditMilestone(item.milestone ?? '')
       setEditError(null)
     }
 
@@ -425,6 +438,7 @@ export function createDefectModule(kit: DefectModuleKit) {
               .map((line) => line.trim())
               .filter(Boolean),
             assignee: editAssignee.trim(),
+            milestone: editMilestone.trim(),
           }),
         })
         setEditId(null)
@@ -645,6 +659,11 @@ export function createDefectModule(kit: DefectModuleKit) {
         assigneeOptions.map((name) => h('option', { key: name, value: name })),
       ),
       h(
+        'datalist',
+        { id: 'tp-defect-milestones' },
+        milestoneOptions.map((name) => h('option', { key: name, value: name })),
+      ),
+      h(
         'div',
         { className: 'tp-kpis tp-defect-kpis' },
         h(StatCard, { label: '缺陷总数', value: counts.total }),
@@ -652,6 +671,41 @@ export function createDefectModule(kit: DefectModuleKit) {
           h(StatCard, { key: status, label: DEFECT_STATUS_LABEL[status], value: byStatus(status) }),
         ),
       ),
+      (() => {
+        const reopenedItems = items.filter((d) => (d.reopenCount ?? 0) > 0)
+        const openBlocking = items.filter(
+          (d) =>
+            !['closed', 'resolved', 'rejected', 'duplicate'].includes(d.status) &&
+            (d.severity === 'blocker' || d.severity === 'critical'),
+        )
+        return h(
+          'div',
+          { className: 'tp-surface-box', 'data-testid': 'defect-quality-strip', style: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' } },
+          h('strong', { style: { fontSize: 13 } }, '质量分布'),
+          h('span', { className: openBlocking.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-green' }, `未关闭高危/阻断 ${openBlocking.length}`),
+          h('span', { className: reopenedItems.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-gray' }, `反复重开 ${reopenedItems.length}`),
+          milestoneOptions.length > 0
+            ? h(
+                'div',
+                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                h('span', { className: 'tp-hint', style: { margin: 0 } }, '里程碑：'),
+                ...milestoneOptions.slice(0, 6).map((ms) => {
+                  const cnt = items.filter((d) => (d.milestone ?? '').trim() === ms).length
+                  return h(
+                    'button',
+                    {
+                      key: ms,
+                      type: 'button',
+                      className: `tp-btn tp-btn-sm${milestoneFilter === ms ? ' tp-btn-active' : ''}`,
+                      onClick: () => setMilestoneFilter(milestoneFilter === ms ? '' : ms),
+                    },
+                    `${ms}（${cnt}）`,
+                  )
+                }),
+              )
+            : h('span', { className: 'tp-hint', style: { margin: 0 } }, '新建或编辑缺陷时可关联版本/里程碑，自动反哺发版质量评估。'),
+        )
+      })(),
       h(
         'div',
         { className: 'tp-panel' },
@@ -698,7 +752,7 @@ export function createDefectModule(kit: DefectModuleKit) {
           { className: 'tp-defect-toolbar' },
           h(
             FilterBar,
-            { activeCount: [query, statusFilter, severityFilter, assigneeFilter, sort ? 'sort' : ''].filter(Boolean).length, onReset: clearAllFilters },
+            { activeCount: [query, statusFilter, severityFilter, assigneeFilter, milestoneFilter, sort ? 'sort' : ''].filter(Boolean).length, onReset: clearAllFilters },
             h(Seg, {
               value: view,
               items: [
@@ -846,6 +900,7 @@ export function createDefectModule(kit: DefectModuleKit) {
                   ),
                 ),
                 h(Field, { label: '指派给' }, h('input', { value: assignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssignee(event.target.value) })),
+                h(Field, { label: '关联版本 / 里程碑（可选）' }, h('input', { value: milestone, placeholder: '例如 v1.20.0（用于发版放行门禁聚合）', maxLength: 80, list: 'tp-defect-milestones', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMilestone(event.target.value) })),
                 h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '描述' }, h('textarea', { value: description, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value) }))),
                 h(Field, { label: '预期' }, h('textarea', { value: expected, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setExpected(event.target.value) })),
                 h(Field, { label: '实际' }, h('textarea', { value: actual, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setActual(event.target.value) })),
@@ -1038,6 +1093,7 @@ export function createDefectModule(kit: DefectModuleKit) {
                 ),
               ),
               h(Field, { label: '指派给' }, h('input', { value: editAssignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditAssignee(event.target.value) })),
+              h(Field, { label: '关联版本 / 里程碑（可选）' }, h('input', { value: editMilestone, placeholder: '例如 v1.20.0', maxLength: 80, list: 'tp-defect-milestones', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditMilestone(event.target.value) })),
               h(Field, { label: '描述' }, h('textarea', { value: editDescription, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditDescription(event.target.value) })),
               h(Field, { label: '预期' }, h('input', { value: editExpected, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditExpected(event.target.value) })),
               h(Field, { label: '实际' }, h('input', { value: editActual, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditActual(event.target.value) })),
@@ -1335,7 +1391,11 @@ export function createDefectModule(kit: DefectModuleKit) {
           ? h('dd', null, h('ol', { className: 'tp-defect-steps' }, defect.steps.map((step, index) => h('li', { key: index }, stripStepNumber(step)))))
           : null,
           ),
-      h('div', { className: 'tp-defect-meta' }, `${defect.assignee ? `指派给 ${defect.assignee} · ` : ''}创建于 ${nowText(defect.createdAt)} · 更新于 ${nowText(defect.updatedAt)}`),
+      h(
+        'div',
+        { className: 'tp-defect-meta' },
+        `${defect.milestone ? `里程碑 ${defect.milestone} · ` : ''}${(defect.reopenCount ?? 0) > 0 ? `重开 ${defect.reopenCount} 次 · ` : ''}${defect.assignee ? `指派给 ${defect.assignee} · ` : ''}创建于 ${nowText(defect.createdAt)} · 更新于 ${nowText(defect.updatedAt)}`,
+      ),
       openRun ? h(RunDrawer, { runId: openRun, onClose: () => setOpenRun(null) }) : null,
     )
   }

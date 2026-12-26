@@ -2232,6 +2232,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       actual: input.data.actual ?? derived?.actual ?? '',
       steps: input.data.steps ?? derived?.steps ?? [],
       assignee: input.data.assignee?.trim() ?? '',
+      ...(input.data.milestone?.trim() ? { milestone: input.data.milestone.trim() } : {}),
       createdAt: at,
       updatedAt: at,
       createdBy: createdByOf(req),
@@ -2284,13 +2285,24 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (!existing) throw new HttpError(404, `缺陷不存在：${id}`)
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const next = input.data.status
+    let nextReopenCount = existing.reopenCount
     if (next && next !== existing.status) {
       const allowed = DEFECT_TRANSITIONS[existing.status] ?? []
       if (!allowed.includes(next)) {
         throw new HttpError(422, `缺陷状态不能从 ${existing.status} 直接变为 ${next}`)
       }
+      if ((existing.status === 'resolved' || existing.status === 'closed') && (next === 'open' || next === 'in_progress')) {
+        nextReopenCount = (existing.reopenCount ?? 0) + 1
+      }
     }
-    const updated: Defect = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
+    const updated: Defect = {
+      ...existing,
+      ...input.data,
+      ...(input.data.milestone !== undefined ? { milestone: input.data.milestone.trim() || undefined } : {}),
+      ...(nextReopenCount !== undefined ? { reopenCount: nextReopenCount } : {}),
+      updatedAt: nowIso(),
+      version: nextVersion(existing),
+    }
     await defects.put(id, updated)
     send(res, 200, { ok: true, item: updated })
     return true

@@ -8352,6 +8352,43 @@ expect(
   `#453 tp defect list --open 应返回未关闭缺陷列表，实际 ${cliDefectOut.stdout}`,
 )
 
+// #454 缺陷里程碑关联、重开计数递增与发版门禁联动
+const msDefect = await api('/tp/api/defects', {
+  method: 'POST',
+  body: JSON.stringify({
+    title: '发版阻断支付超时',
+    severity: 'critical',
+    milestone: 'v1.20.0-rc1',
+  }),
+})
+expect(
+  msDefect.status === 201 && msDefect.body.item.milestone === 'v1.20.0-rc1',
+  `#454 创建带 milestone 缺陷应成功，实际 ${JSON.stringify(msDefect.body)}`,
+)
+const msReadinessBlocked = await api('/tp/api/release-readiness?milestone=v1.20.0-rc1')
+expect(
+  msReadinessBlocked.status === 200 &&
+    msReadinessBlocked.body.report.decision === 'BLOCKED' &&
+    msReadinessBlocked.body.report.defects.blockingCount >= 1,
+  `#454 存在未关闭 critical 缺陷时该里程碑应判 BLOCKED，实际 ${JSON.stringify(msReadinessBlocked.body)}`,
+)
+await api(`/tp/api/defects/${msDefect.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ status: 'in_progress' }),
+})
+await api(`/tp/api/defects/${msDefect.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ status: 'resolved' }),
+})
+const reopenedDefect = await api(`/tp/api/defects/${msDefect.body.item.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ status: 'open' }),
+})
+expect(
+  reopenedDefect.status === 200 && reopenedDefect.body.item.reopenCount === 1,
+  `#454 resolved → open 应自动递增 reopenCount=1，实际 ${JSON.stringify(reopenedDefect.body)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {
