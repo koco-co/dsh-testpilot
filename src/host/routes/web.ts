@@ -10,7 +10,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -80,7 +80,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/weflows') {
     const input = webFlowCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'flow')
     const at = nowIso()
     const flow: WebFlow = {
@@ -88,7 +88,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       name: input.data.name,
       description: input.data.description ?? '',
       content: input.data.content,
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await tableOf<WebFlow>('webflows').put(id, flow)
     send(res, 201, { ok: true, item: flow })
@@ -113,7 +113,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         }
         assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = webFlowPatch.safeParse(rawBody)
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         const updated: WebFlow = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
@@ -178,7 +178,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/webscripts') {
     const input = webScriptCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const sourceCaseId = input.data.sourceCaseId ?? null
     const casesTable = tableOf<import('../../shared/entities.js').TestCase>('cases')
     let existingCase: import('../../shared/entities.js').TestCase | undefined
@@ -231,7 +231,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     const existing = await webscripts.get(id)
     if (!existing) throw new HttpError(404, `Web 脚本不存在：${id}`)
     const input = webScriptPatch.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     assertVersionMatch(existing, input.data.expectedVersion)
     const { expectedVersion: _ev, ...patch } = input.data
     const verified = await hasPassedPlatformRun(id)
@@ -570,7 +570,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       status: 'active',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await batchesTable.put(id, item)
     send(res, 201, { ok: true, item })

@@ -29,7 +29,7 @@ import {
   TRIAGE_CONCLUSION,
   workspaceSecurityConfigSchema,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, errorText, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, errorText, formatZodIssue, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, saveWorkspaceSecurityConfig, send, sortItems, unwrapSettingValue } from "../core/http.js"
 import { verifyPlanBinding } from "../core/credentials.js"
 import { assertCanDeleteRun, collectExemptRunIds } from "../core/references.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
@@ -177,7 +177,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'PATCH' && path === '/tp/api/runs/config') {
     const input = runsConfigPatch.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const normalized = await normalizeArtifactsDir(input.data.artifactsDir, activeProjectId)
     if (!normalized.ok) throw new HttpError(422, normalized.error)
     await saveRunsConfig({ artifactsDir: normalized.value })
@@ -1244,7 +1244,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/fixtures') {
     const input = fixtureCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const steps = await normalizeScenarioSteps(input.data.steps ?? [], (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
     const afterSteps = await normalizeScenarioSteps(input.data.afterSteps ?? [], (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
     const at = nowIso()
@@ -1260,7 +1260,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       afterSteps,
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await fixtures.put(id, item)
     send(res, 201, { ok: true, item })
@@ -1274,7 +1274,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
     const input = fixturePatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const steps =
       input.data.steps === undefined
         ? current.steps
@@ -1316,7 +1316,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/suites') {
     const input = suiteCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const kind = input.data.kind ?? 'scenario'
     await assertConfirmedSuiteScripts(
       tableOf,
@@ -1342,7 +1342,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       retryCount: input.data.retryCount ?? 0,
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
       version: 1,
     }
     await suites.put(id, item)
@@ -1357,7 +1357,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
     const input = suitePatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const nextKind = input.data.kind ?? current.kind
     const nextScenarioIds = input.data.scenarioIds ?? current.scenarioIds
     const nextWebScriptIds = input.data.webScriptIds ?? current.webScriptIds
@@ -1653,7 +1653,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/plans') {
     const input = planCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.enabled === true && isAiOrCliRequest(req)) {
       throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用定时执行计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
     }
@@ -1677,7 +1677,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       lastError: null,
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
       version: 1,
     }
     if (item.environmentId && !(await environments.get(item.environmentId))) {
@@ -1715,7 +1715,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const current = (await plans.get(id)) ?? null
     if (!current) throw new HttpError(404, `执行计划不存在：${id}`)
     const input = planPatch.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     assertVersionMatch(current, input.data.expectedVersion)
     if (input.data.enabled === true && isAiOrCliRequest(req)) {
       throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用定时执行计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
@@ -2102,7 +2102,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/defects') {
     const input = defectCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const runId = input.data.runId ?? null
     let run: Run | null = null
     if (runId) {
@@ -2173,7 +2173,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     const id = idMatch('/tp/api/defects') as string
     const rawBody = (await readJson(req)) as Record<string, unknown>
     const input = defectPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const existing = await defects.get(id)
     if (!existing) throw new HttpError(404, `缺陷不存在：${id}`)
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)

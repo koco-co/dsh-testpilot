@@ -16,6 +16,7 @@ import {
   assertHumanUiOrigin,
   assertVersionMatch,
   createdByOf,
+  formatZodIssue,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
   isAiOrCliRequest,
@@ -119,7 +120,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     if (method === 'POST' && path === '/tp/api/db/connections/test') {
       const rawBody = (await readJson(req)) as Record<string, unknown>
       const input = dbConnectionCreate.safeParse(rawBody)
-      if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const kind = input.data.kind ?? 'sqlite'
       let password = input.data.password ?? ''
       const existingId = typeof rawBody.connectionId === 'string' ? rawBody.connectionId.trim() : ''
@@ -154,7 +155,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
     if (method === 'POST' && path === '/tp/api/db/connections') {
       assertHumanUiOrigin(req, '数据库连接新建与修改')
       const input = dbConnectionCreate.safeParse(await readJson(req))
-      if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const kind = input.data.kind ?? 'sqlite'
       let fullPath = ''
       if (kind === 'sqlite') {
@@ -223,7 +224,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           }
           assertVersionMatch({ version: (connection.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
           const input = dbConnectionPatch.safeParse(rawBody)
-          if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+          if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
           const nextKind = input.data.kind ?? connection.kind ?? 'sqlite'
           let nextPath = connection.path
           if (nextKind === 'sqlite' && input.data.path !== undefined) {
@@ -357,7 +358,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
 
     if (method === 'POST' && path === '/tp/api/db/query') {
       const input = dbQueryRequest.safeParse(await readJson(req))
-      if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const connection = await requireDbConnection(input.data.connectionId)
       if ((connection.envTag ?? 'test') === 'prod' && isAiOrCliRequest(req)) {
         throw new HttpError(403, 'L3 安全红线：生产标签数据库连接默认禁止 AI 与命令行读取', 'L3_FORBIDDEN')
@@ -424,7 +425,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/sqlsnippets') {
     const input = sqlSnippetCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     await assertDbConnectionExists(input.data.connectionId ?? null)
     const at = nowIso()
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'sql')
@@ -459,7 +460,7 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
         }
         assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = sqlSnippetPatch.safeParse(rawBody)
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         if (input.data.connectionId !== undefined) await assertDbConnectionExists(input.data.connectionId)
         const updated: SqlSnippet = {
           ...existing,

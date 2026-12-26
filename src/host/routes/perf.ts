@@ -16,7 +16,7 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, errorText, getGlobalSecurityLimits, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, errorText, formatZodIssue, getGlobalSecurityLimits, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send } from "../core/http.js"
 import { consumeOneTimeCredential, verifyPerfPlanBinding } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -61,7 +61,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/perf/scenarios') {
     const input = perfScenarioCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.scenarioId) {
       const linked = await tableOf<Scenario>('scenarios').get(input.data.scenarioId)
       if (!linked) throw new HttpError(404, `关联接口场景不存在：${input.data.scenarioId}`)
@@ -127,7 +127,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         const rawBody = (await readJson(req)) as Record<string, unknown>
         assertVersionMatch({ version: existing.meta.version }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = perfScenarioPatch.safeParse(rawBody)
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         if (input.data.vus !== undefined) {
           const patchLimits = await getGlobalSecurityLimits(domain)
           if (input.data.vus > patchLimits.perfMaxVus) {
@@ -291,7 +291,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/perf/datasets') {
     const input = perfDatasetCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'pdata')
     const at = nowIso()
     const dataset: PerfDataset = {
@@ -299,7 +299,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       name: input.data.name,
       description: input.data.description ?? '',
       rows: input.data.rows,
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await tableOf<PerfDataset>('perfdatasets').put(id, dataset)
     send(res, 201, { ok: true, item: dataset })
@@ -324,7 +324,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         }
         assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = perfDatasetPatch.safeParse(rawBody)
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         const updated: PerfDataset = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
@@ -364,7 +364,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/perf/plans') {
     const input = perfPlanCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.enabled === true && isAiOrCliRequest(req)) {
       throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用压测定时计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
     }
@@ -392,7 +392,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       lastRunAt: null,
       lastRunId: null,
       lastError: null,
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     if (plan.enabled) {
       const auth = await verifyPerfPlanBinding(store, tableOf, activeProjectId, plan)
@@ -434,7 +434,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         }
         assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = perfPlanPatch.safeParse(rawBody)
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         // 隐藏模块前暂停计划：`enabled:false + paused:true`，暂停后保留 lastError 供概览失败提醒。
         const pauseRequested = input.data.paused === true
         if (input.data.enabled === true && isAiOrCliRequest(req)) {
@@ -644,7 +644,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/perf/collectors') {
     const input = perfCollectorCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     await collectorUrl(input.data.baseUrl)
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'pcoll')
     const at = nowIso()
@@ -655,7 +655,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
       description: input.data.description ?? '',
       baseUrl: input.data.baseUrl,
       panels: [],
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await tableOf<PerfCollector>('perfcollectors').put(id, collector)
     send(res, 201, { ok: true, item: collector })
@@ -694,7 +694,7 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         }
         assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
         const input = perfCollectorPatch.safeParse(rawBody)
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         if (input.data.baseUrl) await collectorUrl(input.data.baseUrl)
         const updated: PerfCollector = {
           ...existing,

@@ -16,7 +16,7 @@ import {
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, formatZodIssue, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../core/http.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
@@ -502,7 +502,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/devices') {
     const input = deviceCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'device')
     const at = nowIso()
     const item: DeviceRecord = {
@@ -513,7 +513,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       status: input.data.status ?? 'offline',
       source: 'manual',
       note: input.data.note ?? '',
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await tableOf<DeviceRecord>('devices').put(id, item)
     send(res, 201, { ok: true, item })
@@ -533,7 +533,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
       if (method === 'PATCH') {
         const input = devicePatch.safeParse(await readJson(req))
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         const updated: DeviceRecord = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
@@ -574,7 +574,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/appscripts') {
     const input = appScriptCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const sourceCaseId = input.data.sourceCaseId ?? null
     let existingCase: TestCase | null = null
     if (sourceCaseId) {
@@ -618,7 +618,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
       if (method === 'PATCH') {
         const input = appScriptPatch.safeParse(await readJson(req))
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         assertVersionMatch({ version: existing.meta.version }, input.data.expectedVersion)
         const updated: AppScript = {
           ...existing,
@@ -748,6 +748,18 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
 
       let deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : ''
+      if (deviceId) {
+        const registered = await tableOf<DeviceRecord>('devices').get(deviceId)
+        if (registered) {
+          const serial = registered.serial.trim()
+          if (!serial) {
+            throw new HttpError(422, `设备 ${registered.id}（${registered.name}）尚未配置序列号，请先在「设备管理」补全 serial。`)
+          }
+          deviceId = serial
+        } else if (/^DEV-\d+$/i.test(deviceId)) {
+          throw new HttpError(404, `设备不存在：${deviceId}`)
+        }
+      }
       if (!deviceId) {
         for await (const [, dev] of tableOf<DeviceRecord>('devices').entries()) {
           if (dev.status === 'online' && dev.serial.trim()) {
@@ -872,7 +884,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/appflows') {
     const input = appFlowCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'aflow')
     const at = nowIso()
     const item: AppFlow = {
@@ -880,7 +892,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       name: input.data.name,
       description: input.data.description ?? '',
       content: input.data.content ?? '',
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await tableOf<AppFlow>('appflows').put(id, item)
     send(res, 201, { ok: true, item })
@@ -900,7 +912,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       }
       if (method === 'PATCH') {
         const input = appFlowPatch.safeParse(await readJson(req))
-        if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+        if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         const updated: AppFlow = {
           ...existing,
           ...(input.data.name !== undefined ? { name: input.data.name } : {}),
@@ -949,7 +961,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         createdAt: at,
         updatedAt: at,
       })
-      if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '应用档案参数不合法')
+      if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '应用档案参数不合法'))
       const key = `${appProfileKeyPrefix(activeProjectId)}${id}`
       await settingsTbl.put(key, { key, value: parsed.data })
       send(res, 201, { ok: true, item: parsed.data })
@@ -972,7 +984,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       assertHumanUiOrigin(req, 'APP 被测应用档案新建与修改')
       const raw = (await readJson(req)) as Record<string, unknown>
       const parsed = appProfileSchema.safeParse({ ...existing, ...raw, id: profileId, projectId: activeProjectId, updatedAt: nowIso() })
-      if (!parsed.success) throw new HttpError(422, parsed.error.issues[0]?.message ?? '应用档案参数不合法')
+      if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '应用档案参数不合法'))
       const key = `${appProfileKeyPrefix(activeProjectId)}${profileId}`
       await settingsTbl.put(key, { key, value: parsed.data })
       if (existingKey && existingKey !== key) await settingsTbl.delete?.(existingKey)

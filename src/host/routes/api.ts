@@ -25,7 +25,7 @@ import {
   type Scenario,
   type BatchRun,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, getWorkspaceSecurityConfig, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, send, sortItems } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, nextVersion, nowIso, optionalPaginateItems, paginateItems, readJson, send, sortItems } from "../core/http.js"
 import { markDeletedAssetReferences } from "../core/references.js"
 import { runScenarioScript } from "../scenario.js"
 import { collect, nextEntityId } from "../core/storage.js"
@@ -65,7 +65,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/environments/import') {
     const input = environmentImportRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const credentials = ctx.credentials
     if (!credentials) throw new HttpError(503, '当前宿主未提供凭据服务，无法保存密钥环境变量')
     const env = await tableOf<Environment>('environments').get(input.data.environmentId)
@@ -104,7 +104,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const credentials = ctx.credentials
     if (!credentials) throw new HttpError(503, '当前宿主未提供凭据服务，无法轮换密钥')
     const input = rotateSecretRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const env = await tableOf<Environment>('environments').get(id)
     if (!env) throw new HttpError(404, `环境不存在：${id}`)
     const variable = env.variables.find((item) => item.key === input.data.key)
@@ -229,7 +229,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       }
     }
     const input = interfaceImport.safeParse({ content: rawContent })
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const definitionHash = createHash('sha256').update(input.data.content).digest('hex')
     const rawFileName =
       typeof rawBody.fileName === 'string' && rawBody.fileName.trim()
@@ -462,7 +462,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
         status: 'draft',
         createdAt: at,
         updatedAt: at,
-        createdBy: 'human',
+        createdBy: createdByOf(req),
       }
       await interfaces.put(id, api)
       syncedInterfaceIds.add(id)
@@ -576,7 +576,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/interfaces') {
     const input = interfaceCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'api')
     const item: Interface = {
@@ -602,7 +602,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       status: 'draft',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await interfaces.put(id, item)
     send(res, 201, { ok: true, item })
@@ -624,7 +624,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = interfacePatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const item: Interface = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
     await interfaces.put(id, item)
     send(res, 200, { ok: true, item })
@@ -672,7 +672,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const iface = await interfaces.get(decodeURIComponent(generateMatch[1] as string))
     if (!iface) throw new HttpError(404, `接口不存在：${generateMatch[1]}`)
     const input = generateCasesRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const result = await generateCasesForInterface(iface, input.data, activeProjectId)
     send(res, 201, { ok: true, ...result })
     return true
@@ -684,7 +684,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const iface = await interfaces.get(interfaceId)
     if (!iface) throw new HttpError(404, `接口不存在：${interfaceId}`)
     const input = generateAndRunRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const rawEnv = await environments.get(input.data.environmentId)
     if (!rawEnv) throw new HttpError(404, `环境不存在：${input.data.environmentId}`)
     if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
@@ -745,7 +745,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/dependencies/mappings') {
     const input = dependencyMappingCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const data = input.data
     const source = await interfaces.get(data.sourceInterfaceId)
     if (!source) throw new HttpError(404, `接口不存在：${data.sourceInterfaceId}`)
@@ -768,7 +768,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       targetParam: data.targetParam,
       targetIn: data.targetIn ?? 'body',
       note: data.note ?? '',
-      meta: { createdAt: at, updatedAt: at, createdBy: 'human' },
+      meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
     }
     await table.put(record.id, record)
     send(res, 201, { ok: true, item: record })
@@ -792,7 +792,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/newman/import') {
     const input = newmanImportRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     let parsed
     try {
       parsed = parseNewmanReport(input.data.content)
@@ -861,7 +861,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/environments') {
     const input = environmentCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
     const baseUrlCheck = await checkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
     if (!baseUrlCheck.ok) {
@@ -896,7 +896,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       ...(input.data.defaultDbConnectionId !== undefined ? { defaultDbConnectionId: input.data.defaultDbConnectionId } : {}),
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await environments.put(id, item)
     send(res, 201, { ok: true, item })
@@ -910,7 +910,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = environmentPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (input.data.baseUrl !== undefined) {
       const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
       const baseUrlCheck = await checkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
@@ -985,7 +985,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/scenarios') {
     const input = scenarioCreate.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const steps = await normalizeScenarioSteps(input.data.steps ?? [], (id) => Promise.resolve(interfaces.get(id)).then((v) => v ?? null))
     const fixtureId = input.data.fixtureId ?? null
     if (fixtureId) {
@@ -1005,7 +1005,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
       status: 'draft',
       createdAt: at,
       updatedAt: at,
-      createdBy: 'human',
+      createdBy: createdByOf(req),
     }
     await scenarios.put(id, item)
     await recordGenerated('scenario', [id])
@@ -1019,7 +1019,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const scenario = await scenarios.get(id)
     if (!scenario) throw new HttpError(404, `节点流不存在：${id}`)
     const input = generateCasesRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const result = await generateCasesForScenario(scenario, input.data, activeProjectId)
     send(res, 201, { ok: true, ...result })
     return true
@@ -1031,7 +1031,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const scenario = await scenarios.get(scenarioId)
     if (!scenario) throw new HttpError(404, `节点流不存在：${scenarioId}`)
     const input = generateAndRunRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const rawEnv = await environments.get(input.data.environmentId)
     if (!rawEnv) throw new HttpError(404, `环境不存在：${input.data.environmentId}`)
     const env = await resolveEnvironment(rawEnv)
@@ -1064,7 +1064,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     const rawBody = (await readJson(req)) as Record<string, unknown>
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = scenarioPatch.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const steps =
       input.data.steps === undefined
         ? existing.steps
@@ -1118,7 +1118,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
     if (!scenario) throw new HttpError(404, `节点流不存在：${id}`)
     const rawBody = (await readJson(req)) as Record<string, unknown>
     const input = scenarioExecuteRequest.safeParse(rawBody)
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const isTrial = scenario.status === 'draft' || rawBody?.trialRun === true
     if (scenario.status === 'draft') {
       await consumeOneTimeCredential(
@@ -1437,7 +1437,7 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
 
   if (method === 'POST' && path === '/tp/api/execute/data-driven') {
     const input = dataDrivenRequest.safeParse(await readJson(req))
-    if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
+    if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     const data = input.data
     const iface = (await interfaces.get(data.interfaceId)) ?? null
     if (!iface) throw new HttpError(404, `接口不存在：${data.interfaceId}`)

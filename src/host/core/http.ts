@@ -367,6 +367,17 @@ export function optionalPaginateItems<T>(
   return { items: all, total: all.length }
 }
 
+export function formatZodIssue(
+  issues: ReadonlyArray<{ path?: ReadonlyArray<PropertyKey>; message?: string }>,
+  fallback = '参数不合法',
+): string {
+  const first = issues[0]
+  if (!first) return fallback
+  const msg = first.message?.trim() || fallback
+  const pathText = first.path && first.path.length > 0 ? first.path.map(String).join('.') : ''
+  return pathText && !msg.includes(pathText) ? `${pathText}: ${msg}` : msg
+}
+
 export const readJson = async (req: IncomingMessage, limit = 1_000_000): Promise<unknown> => {
   const chunks: Buffer[] = []
   let total = 0
