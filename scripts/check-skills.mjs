@@ -375,11 +375,12 @@ function collectTsFiles(dir) {
   return out.sort()
 }
 
+const clientModuleFiles = collectTsFiles(path.join(root, 'src/client/modules'))
 for (const [extraRel, forbidVerbosePath] of [
   ['skills/_TEMPLATE.md', true],
   ['src/host/preset-agent.ts', true],
   ['src/client/prompts.ts', true],
-  ...collectTsFiles(path.join(root, 'src/client/modules')).map((rel) => [rel, true]),
+  ...clientModuleFiles.map((rel) => [rel, true]),
   ['.agents/skills/test-arena/SKILL.md', true],
 ]) {
   const full = path.join(root, extraRel)
@@ -388,10 +389,36 @@ for (const [extraRel, forbidVerbosePath] of [
   }
 }
 
+// 8. 静态孤儿检查：防止 src/client/prompts.ts 出现未被任何模块调用的 build* 提示词构建器
+const promptsFile = fs.readFileSync(path.join(root, 'src/client/prompts.ts'), 'utf8')
+const promptBuilders = new Set()
+const returnBlockMatch = promptsFile.match(/return\s*\{([^}]*)\}\s*\n\}/)
+if (returnBlockMatch) {
+  for (const m of returnBlockMatch[1].matchAll(/\b(build[A-Za-z0-9_]+)\b/g)) {
+    promptBuilders.add(m[1])
+  }
+}
+for (const m of promptsFile.matchAll(/^export\s+(?:async\s+)?function\s+(build[A-Za-z0-9_]+)\s*\(/gm)) {
+  promptBuilders.add(m[1])
+}
+if (promptBuilders.size === 0) {
+  fail('prompts.ts', '未能解析出任何 build* 提示词构建器')
+} else {
+  const callerSources = ['src/client/client.tsx', ...clientModuleFiles]
+    .map((rel) => fs.readFileSync(path.join(root, rel), 'utf8'))
+    .join('\n')
+  for (const name of [...promptBuilders].sort()) {
+    const callPattern = new RegExp(`\\b${name}\\s*\\(`)
+    if (!callPattern.test(callerSources)) {
+      fail('prompts.ts', `检测到未被任何前端模块调用的孤儿提示词构建器：${name}`)
+    }
+  }
+}
+
 if (errors > 0) {
   console.error(`\n技能与 CLI 契约校验失败，共 ${errors} 处错误。`)
   process.exit(1)
 }
 console.log(
-  `✓ check-skills 通过：${entries.length} 个技能 + ${checkedRefs} 份 references + ${entries.length}×${entries.length} 跨技能触发边界自检矩阵 + 提示词/靶场技能校验全部合格（CLI-first，对照 ${validSubcommands.size} 组 CLI 命令、${validCliResources.size} 个资源别名与 ${validEntryPoints.size} 个完整页面入口）。`,
+  `✓ check-skills 通过：${entries.length} 个技能 + ${checkedRefs} 份 references + ${entries.length}×${entries.length} 跨技能触发边界自检矩阵 + ${promptBuilders.size} 个 prompts.ts 构建器 + 提示词/靶场技能校验全部合格（CLI-first，对照 ${validSubcommands.size} 组 CLI 命令、${validCliResources.size} 个资源别名与 ${validEntryPoints.size} 个完整页面入口）。`,
 )
