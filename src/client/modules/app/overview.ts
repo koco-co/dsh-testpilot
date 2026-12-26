@@ -423,9 +423,9 @@ export function createAppOverviewSection(kit: ClientKit) {
             cta: '打开测试模式',
             onClick: () => {
               void startTestModeAiTask({
-                title: '请协助梳理移动端 APP 的测试场景与回归用例草稿：',
-                skill: 'requirement-design',
-                instruction: '请依据 `requirement-design` 技能的用例设计流程完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点保存为草稿，等待人工评审。',
+                title: '请协助梳理移动端 APP 的测试场景与自动化脚本草稿：',
+                skill: 'app-automation',
+                instruction: '请依据 `app-automation` 技能的脚本与测试设计规范完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点与脚本保存为草稿，等待人工评审。',
                 context: `- 已登记设备：${deviceItems.length} 台（在线 ${onlineDeviceCount} 台）\n- 本机 AVD：${avdList.length} 个（运行中 ${runningSessionCount} 台）\n- 已有 APP 脚本：${scriptItems.length} 条`,
               })
             },

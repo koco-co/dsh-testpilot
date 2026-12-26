@@ -60,6 +60,7 @@ export function createDbModule(kit: ClientKit) {
       connectionId: '',
       sql: '',
     })
+    const [initialDraft, setInitialDraft] = useState<{ name: string; description: string; connectionId: string; sql: string } | null>(null)
     const [editorOpen, setEditorOpen] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
@@ -90,21 +91,25 @@ export function createDbModule(kit: ClientKit) {
     }
 
     function openCreate(): void {
-      setEditingId(null)
-      setDraft({
+      const next = {
         name: '',
         description: '',
         connectionId: filterConnection,
         sql: sampleSql(filterConnection),
-      })
+      }
+      setEditingId(null)
+      setDraft(next)
+      setInitialDraft(next)
       setError(null)
       setNotice(null)
       setEditorOpen(true)
     }
 
     function openEdit(item: SqlSnippetItem): void {
+      const next = { name: item.name, description: item.description, connectionId: item.connectionId ?? '', sql: item.sql }
       setEditingId(item.id)
-      setDraft({ name: item.name, description: item.description, connectionId: item.connectionId ?? '', sql: item.sql })
+      setDraft(next)
+      setInitialDraft(next)
       setError(null)
       setNotice(null)
       setEditorOpen(true)
@@ -286,7 +291,12 @@ export function createDbModule(kit: ClientKit) {
               title: editingId ? `编辑公共 SQL · ${editingId}` : '新建公共 SQL',
               subtitle: '公共 SQL 只保存只读模板；执行仍走「SQL 查询」页的单条只读校验。',
               wide: true,
-              dirty: Boolean(draft.name.trim() || draft.sql.trim() || draft.description.trim()),
+              dirty: initialDraft
+                ? draft.name !== initialDraft.name ||
+                  draft.description !== initialDraft.description ||
+                  draft.connectionId !== initialDraft.connectionId ||
+                  draft.sql !== initialDraft.sql
+                : false,
               onClose: () => setEditorOpen(false),
               footer: h(
                 'div',
@@ -360,6 +370,7 @@ export function createDbModule(kit: ClientKit) {
     const [showPassword, setShowPassword] = useState(false)
     const [database, setDatabase] = useState('')
     const [note, setNote] = useState('')
+    const [initialConnSnapshot, setInitialConnSnapshot] = useState<string | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -402,22 +413,31 @@ export function createDbModule(kit: ClientKit) {
     const openCreate = (): void => {
       resetForm('mysql')
       setEditingId(null)
+      setInitialConnSnapshot(null)
       setModalMode('create')
     }
 
     const openEdit = (item: DbConnectionItem): void => {
       const itemKind = (item.kind ?? 'sqlite') as 'postgresql' | 'mysql' | 'sqlite'
+      const nextEnv = item.environmentId ?? ''
+      const nextPath = item.path || ''
+      const nextHost = item.host || ''
+      const nextPort = item.port ? String(item.port) : itemKind === 'postgresql' ? '5432' : '3306'
+      const nextUser = item.username || ''
+      const nextDb = item.database || ''
+      const nextNote = item.note || ''
       setKind(itemKind)
-      setEnvironmentId(item.environmentId ?? '')
+      setEnvironmentId(nextEnv)
       setName(item.name)
-      setDbPath(item.path || '')
-      setHost(item.host || '')
-      setPort(item.port ? String(item.port) : itemKind === 'postgresql' ? '5432' : '3306')
-      setUsername(item.username || '')
+      setDbPath(nextPath)
+      setHost(nextHost)
+      setPort(nextPort)
+      setUsername(nextUser)
       setPassword('')
       setShowPassword(false)
-      setDatabase(item.database || '')
-      setNote(item.note || '')
+      setDatabase(nextDb)
+      setNote(nextNote)
+      setInitialConnSnapshot(JSON.stringify({ kind: itemKind, environmentId: nextEnv, name: item.name, dbPath: nextPath, host: nextHost, port: nextPort, username: nextUser, password: '', database: nextDb, note: nextNote }))
       setFieldErrors({})
       setTestState(null)
       setError(null)
@@ -638,7 +658,10 @@ export function createDbModule(kit: ClientKit) {
               title: modalMode === 'edit' ? '编辑数据库连接' : '新建数据库连接',
               subtitle: `${activeEnvLabel} · 远程密码安全存于 DSH 凭据，查询默认只读`,
               wide: true,
-              dirty: Boolean(name.trim() || host.trim() || database.trim() || note.trim()),
+              dirty:
+                modalMode === 'edit' && initialConnSnapshot !== null
+                  ? JSON.stringify({ kind, environmentId, name, dbPath, host, port, username, password, database, note }) !== initialConnSnapshot
+                  : Boolean(name.trim() || host.trim() || database.trim() || note.trim() || password),
               onClose: () => { setModalMode(null); setEditingId(null) },
               footer: h(
                 'div',
