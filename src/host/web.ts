@@ -398,3 +398,47 @@ export async function runWebCodegen(
     await rm(jobDir, { recursive: true, force: true }).catch(() => undefined)
   }
 }
+
+/** 生成受控版 Web 智能探索巡检脚本（限定步数与同源跳转，捕获 console/pageerror/HTTP>=400/横向溢出/白屏）。 */
+export function buildControlledExploreScript(maxSteps: number): string {
+  const safeMax = Math.min(Math.max(Math.round(maxSteps), 1), 20)
+  return [
+    'export default async function ({ page, baseUrl, step, assert }) {',
+    `  const MAX_STEPS = ${safeMax}`,
+    '  const findings = []',
+    "  page.on('console', (msg) => { if (msg.type() === 'error') findings.push('console_error: ' + msg.text().slice(0, 160)) })",
+    "  page.on('pageerror', (err) => { findings.push('page_error: ' + String(err?.message || err).slice(0, 160)) })",
+    "  page.on('response', (res) => { if (res.status() >= 400) findings.push('http_' + res.status() + ': ' + res.url().slice(0, 160)) })",
+    '  const origin = new URL(baseUrl).origin',
+    '  const queue = [baseUrl]',
+    '  const visited = new Set()',
+    '  while (queue.length > 0 && visited.size < MAX_STEPS) {',
+    '    const nextUrl = queue.shift()',
+    '    if (!nextUrl || visited.has(nextUrl)) continue',
+    '    visited.add(nextUrl)',
+    '    await step(`巡检页面 ${visited.size}/${MAX_STEPS}: ${nextUrl}`, async () => {',
+    "      await page.goto(nextUrl, { waitUntil: 'domcontentloaded', timeout: 15000 })",
+    '      await page.waitForTimeout(300)',
+    '      const check = await page.evaluate(() => {',
+    '        const textLen = (document.body?.innerText || "").trim().length',
+    '        const overflow = document.documentElement.scrollWidth > window.innerWidth + 2',
+    '        const links = Array.from(document.querySelectorAll("a[href]")).map((a) => a.href).filter(Boolean)',
+    '        return { textLen, overflow, links: links.slice(0, 20) }',
+    '      })',
+    "      if (check.textLen === 0) findings.push('blank_page: ' + nextUrl)",
+    "      if (check.overflow) findings.push('layout_overflow: ' + nextUrl)",
+    '      for (const href of check.links) {',
+    '        try {',
+    '          const u = new URL(href)',
+    '          if (u.origin === origin && !visited.has(u.href) && queue.length < MAX_STEPS * 2) queue.push(u.href)',
+    '        } catch {}',
+    '      }',
+    '    })',
+    '  }',
+    "  await step('巡检汇总断言', async () => {",
+    '    assert(findings.length === 0, `受控巡检发现 ${findings.length} 项异常：${findings.slice(0, 8).join(" | ")}`)',
+    '  })',
+    '}',
+    '',
+  ].join('\n')
+}

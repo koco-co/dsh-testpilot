@@ -1704,6 +1704,14 @@ assert(
   '#443 perf records page should include side-by-side comparison and trend chart UI',
 )
 
+// #444：Web 受控版智能探索巡检入口与面板
+assert(
+  clientBundleText.includes('/tp/api/webscripts/explore') &&
+    clientBundleText.includes('智能巡检') &&
+    clientBundleText.includes('受控智能探索巡检'),
+  '#444 web cases page should include controlled exploration UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

@@ -19,7 +19,7 @@ import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../c
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { describeHostError } from "../errors.js"
-import { artifactsRoot, probeWritableDir, runWebCodegen, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
+import { artifactsRoot, buildControlledExploreScript, probeWritableDir, runWebCodegen, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
@@ -716,6 +716,71 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       })
       return true
     }
+  }
+
+  if (method === 'POST' && path === '/tp/api/webscripts/explore') {
+    const raw = (await readJson(req)) as { url?: unknown; environmentId?: unknown; maxSteps?: unknown }
+    const envId = typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : undefined
+    let envBaseUrl: string | undefined
+    if (envId) {
+      const env = await environments.get(envId)
+      if (!env) throw new HttpError(404, `测试环境不存在：${envId}`)
+      envBaseUrl = env.baseUrl
+    }
+    const targetUrl = (typeof raw.url === 'string' ? raw.url.trim() : '') || envBaseUrl || ''
+    if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+      throw new HttpError(422, '请填写以 http:// 或 https:// 开头的合法巡检地址')
+    }
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const urlCheck = await checkTargetUrlStrict(targetUrl, wsSec.allowlist)
+    if (!urlCheck.ok) {
+      throw new HttpError(422, urlCheck.message, urlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+    }
+    if (!ctx.subprocess) throw new HttpError(503, '当前宿主未提供 subprocess 服务，无法启动受控巡检')
+    const maxSteps = typeof raw.maxSteps === 'number' && Number.isFinite(raw.maxSteps)
+      ? Math.min(Math.max(Math.round(raw.maxSteps), 1), 20)
+      : 10
+    const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+    const startedAt = nowIso()
+    const { root: artRoot } = await resolveArtifactPaths(activeProjectId)
+    const outcome = await runWebScript({
+      runId,
+      script: buildControlledExploreScript(maxSteps),
+      baseUrl: targetUrl,
+      variables: {},
+      headless: true,
+      timeoutMs: 90_000,
+      spawn: ctx.subprocess.spawn.bind(ctx.subprocess) as unknown as WebSpawnFn,
+      resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
+      artifactsRoot: artRoot,
+      allowlist: wsSec.allowlist,
+    })
+    const finishedAt = nowIso()
+    const run: Run = {
+      id: runId,
+      projectId: activeProjectId,
+      kind: 'web',
+      status: outcome.status === 'passed' ? 'passed' : outcome.status === 'failed' ? 'failed' : 'error',
+      interfaceId: null,
+      environmentId: envId ?? null,
+      request: { method: 'EXPLORE', url: targetUrl, headers: {}, body: '' },
+      response: null,
+      assertions: [],
+      extracted: {},
+      steps: outcome.steps.map((s) => ({ name: s.name, status: s.status, ms: s.ms, error: s.error })),
+      artifacts: outcome.artifacts,
+      error: outcome.error,
+      errorDetail: null,
+      startedAt,
+      finishedAt,
+      durationMs: outcome.durationMs,
+      createdAt: startedAt,
+      updatedAt: finishedAt,
+    } as unknown as Run
+    await runs.put(runId, run)
+    await writeAudit('web.explore', runId, `url=${targetUrl} maxSteps=${maxSteps} status=${run.status}`)
+    send(res, 200, { ok: true, run, url: targetUrl, maxSteps })
+    return true
   }
 
   return false

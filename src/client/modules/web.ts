@@ -798,6 +798,40 @@ export function createWebModule(kit: ClientKit) {
     const [actionError, setActionError] = useState<string | null>(null)
     /** 后台执行启动后的提示：报告页会轮询同一运行，这里只提示入口。 */
     const [bgNotice, setBgNotice] = useState<string | null>(null)
+    const [exploreOpen, setExploreOpen] = useState(false)
+    const [exploreUrl, setExploreUrl] = useState('')
+    const [exploreMaxSteps, setExploreMaxSteps] = useState(10)
+    const [exploreBusy, setExploreBusy] = useState(false)
+    const [exploreResult, setExploreResult] = useState<{ runId: string; status: string; error: string | null; stepCount: number } | null>(null)
+    const runControlledExplore = async (): Promise<void> => {
+      const target = exploreUrl.trim() || environments[0]?.baseUrl || ''
+      if (!target || !/^https?:\/\//i.test(target)) {
+        setActionError('请填写以 http:// 或 https:// 开头的受控巡检地址')
+        return
+      }
+      setExploreBusy(true)
+      setActionError(null)
+      setExploreResult(null)
+      try {
+        const data = (await call('/tp/api/webscripts/explore', {
+          method: 'POST',
+          body: JSON.stringify({ url: target, maxSteps: exploreMaxSteps }),
+        })) as { run?: { id: string; status: string; error?: string | null; steps?: unknown[] } }
+        if (data.run) {
+          setExploreResult({
+            runId: data.run.id,
+            status: data.run.status,
+            error: data.run.error ?? null,
+            stepCount: Array.isArray(data.run.steps) ? data.run.steps.length : 0,
+          })
+          runsQuery.reload()
+        }
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      } finally {
+        setExploreBusy(false)
+      }
+    }
     const scripts = scriptsQuery.data?.items ?? []
     const environments = envsQuery.data?.items ?? []
     const caseById = new Map((casesQuery.data?.items ?? []).map((c) => [c.id, c.title]))
@@ -957,6 +991,19 @@ export function createWebModule(kit: ClientKit) {
             'button',
             {
               type: 'button',
+              className: 'tp-btn',
+              onClick: () => {
+                if (!exploreUrl && environments[0]?.baseUrl) setExploreUrl(environments[0].baseUrl)
+                setExploreOpen((v) => !v)
+              },
+              title: '受控版智能探索巡检（限回环/白名单与步数上限，自动捕获控制台与网络异常）',
+            },
+            exploreOpen ? '收起巡检' : '智能巡检',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
               className: 'tp-btn tp-btn-primary',
               onClick: () => setEditor({ scriptId: null, readOnly: false }),
             },
@@ -964,6 +1011,67 @@ export function createWebModule(kit: ClientKit) {
           ),
         ),
       ),
+      exploreOpen
+        ? h(
+            'div',
+            { className: 'tp-panel', 'data-testid': 'web-explore-panel', style: { padding: '12px 16px', marginBottom: 12 } },
+            h(
+              'div',
+              { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+              h('strong', { style: { fontSize: 13 } }, '受控智能探索巡检'),
+              h('input', {
+                className: 'tp-input',
+                style: { flex: 1, minWidth: 220 },
+                value: exploreUrl,
+                placeholder: '目标站点（仅回环/白名单，如 http://127.0.0.1:18082）',
+                'aria-label': '受控巡检目标地址',
+                disabled: exploreBusy,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setExploreUrl(event.target.value),
+              }),
+              h('input', {
+                type: 'number',
+                className: 'tp-input',
+                style: { width: 92 },
+                min: 1,
+                max: 20,
+                value: String(exploreMaxSteps),
+                'aria-label': '最大探索步数',
+                disabled: exploreBusy,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setExploreMaxSteps(Math.min(20, Math.max(1, Number(event.target.value) || 10))),
+              }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  disabled: exploreBusy,
+                  onClick: () => { void runControlledExplore() },
+                },
+                exploreBusy ? '巡检中…' : '开始巡检',
+              ),
+            ),
+            h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '仅遍历同源链接，自动捕获 Console 报错、未捕获异常、HTTP 4xx/5xx、白屏与横向溢出，并落盘为 Web 运行记录。'),
+            exploreResult
+              ? h(
+                  'div',
+                  { className: 'tp-surface-box', style: { marginTop: 8 } },
+                  h(
+                    'div',
+                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                      h(Badge, { status: exploreResult.status }),
+                      h('span', { className: 'tp-mono' }, exploreResult.runId),
+                      h('span', { className: 'tp-hint', style: { margin: 0 } }, `共 ${exploreResult.stepCount} 步`),
+                    ),
+                    h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('web', 'report') }, '去测试报告查看 →'),
+                  ),
+                  exploreResult.error ? h('div', { className: 'tp-hint tp-text-danger', style: { marginTop: 6 } }, exploreResult.error) : null,
+                )
+              : null,
+          )
+        : null,
       h(ErrorBanner, { error: runsQuery.error || envsQuery.error || actionError }),
       bgNotice ? h('div', { className: 'tp-run-live-notice', style: { margin: '0 0 12px' } }, bgNotice) : null,
       h(

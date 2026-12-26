@@ -8047,6 +8047,24 @@ expect(
   `#442 异图视觉对比应检出差异：${JSON.stringify(diffChangedRes.body)}`,
 )
 
+// #444：Web 受控版智能探索巡检（安全拦截 422 + 合法回环执行落盘 Run）
+const exploreBad = await api('/tp/api/webscripts/explore', {
+  method: 'POST',
+  body: JSON.stringify({ url: 'http://example.com/' }),
+})
+expect(exploreBad.status === 422, `#444 非回环巡检地址应被 422 拦截，实际 ${exploreBad.status}`)
+const exploreOk = await api('/tp/api/webscripts/explore', {
+  method: 'POST',
+  body: JSON.stringify({ url: env.body.item.baseUrl, maxSteps: 5 }),
+})
+expect(
+  exploreOk.status === 200 &&
+    exploreOk.body.ok === true &&
+    exploreOk.body.maxSteps === 5 &&
+    exploreOk.body.run?.id?.startsWith('RUN-'),
+  `#444 受控巡检执行失败：${JSON.stringify(exploreOk.body)}`,
+)
+
 server.close()
 if (ownedTargetProc) {
   try {
