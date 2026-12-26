@@ -43,6 +43,10 @@
 - 通过 `plugin_manager install_bundle <本仓库绝对路径>` 安装，**严禁手动修改 `~/.dsh` 配置**。
 - 改 Client：`pnpm build` 后刷新页面；改 Host：重启宿主。
 
+**截图与录屏验证规范**：
+- 在插件内进行截图或录屏验证时，**必须先收起 DSH 侧边栏**（点击 DSH 侧边栏右上角收起按钮；自动化定位器 `button[aria-label="收起侧边栏"]:not(.tp-subnav-toggle)`），桌面端保持 TestPilot 自身左侧子菜单展开（与 `scripts/narrow-audit.mjs` 一致）。
+- 仅在专门验证侧边栏入口、工作区树或 AI 会话切换等依赖 DSH 侧边栏的场景下允许例外展开。
+
 **提交前按改动范围执行验证**：
 
 ```bash
