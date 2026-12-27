@@ -594,6 +594,9 @@ export const runStepSchema = z.object({
   errorDetail: z.string().max(4000).nullable().optional(),
 })
 
+export const WEB_BROWSER = z.enum(['chromium', 'firefox', 'webkit'])
+export type WebBrowser = z.infer<typeof WEB_BROWSER>
+
 export const webScriptSchema = z.object({
   id: z.string().regex(/^WEB-\d{3,}$/),
   projectId: z.string(),
@@ -603,6 +606,8 @@ export const webScriptSchema = z.object({
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   syncStatus: SCRIPT_SYNC_STATUS.optional(),
   headless: z.boolean().default(true),
+  /** 默认执行浏览器内核（#460，默认 chromium）。 */
+  browser: WEB_BROWSER.optional(),
   lastRunId: z.string().nullable().default(null),
   /** 来源功能用例（CASE-###，#187）。 */
   sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
@@ -617,6 +622,7 @@ export const webScriptCreate = z.object({
   source: z.string().min(1).max(200_000),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   headless: z.boolean().optional(),
+  browser: WEB_BROWSER.optional(),
   sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
   batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
   rebind: z.boolean().optional(),
@@ -628,6 +634,7 @@ export const webScriptPatch = z.object({
   source: z.string().min(1).max(200_000).optional(),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   headless: z.boolean().optional(),
+  browser: WEB_BROWSER.optional(),
   expectedVersion: z.number().int().min(1).optional(),
 })
 
@@ -1081,6 +1088,8 @@ export const runSchema = z.object({
   artifacts: z.array(z.string().max(500)).max(50).default([]),
   /** Web 沙箱审计（#152）：脚本来源、权限模式与实际网络访问情况。 */
   webAudit: webRunAuditSchema.nullable().optional(),
+  /** Web 执行所使用的浏览器内核（#460）。 */
+  browser: WEB_BROWSER.optional(),
   /**
    * 本次运行实际使用的产物根目录（绝对路径，#122 返修）。
    * 固化后即使之后改了设置或切了工作区，旧运行的证据仍然找得到；缺失时回退当前解析结果。
@@ -1958,6 +1967,8 @@ export const suiteSchema = z.object({
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).default([]),
   /** Web 套件 Trace 录制保留策略（#448，默认 always）。 */
   traceMode: WEB_TRACE_MODE.optional(),
+  /** Web 套件多浏览器兼容性矩阵（#460，默认 ['chromium']）。 */
+  browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
   /** 组合的 APP 自动化脚本（按顺序执行，kind=app 使用；执行链路属 v2）。 */
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).default([]),
   /** 套件单条失败自动重试次数（0–3 次，重试通过标注 flaky=true）。 */
@@ -1971,6 +1982,8 @@ export const suiteCreate = z.object({
   kind: SUITE_KIND.optional(),
   scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).optional(),
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).optional(),
+  traceMode: WEB_TRACE_MODE.optional(),
+  browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).optional(),
   retryCount: z.number().int().min(0).max(3).optional(),
 })
@@ -1981,6 +1994,8 @@ export const suitePatch = z.object({
   kind: SUITE_KIND.optional(),
   scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).optional(),
   webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).optional(),
+  traceMode: WEB_TRACE_MODE.optional(),
+  browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).optional(),
   retryCount: z.number().int().min(0).max(3).optional(),
 })

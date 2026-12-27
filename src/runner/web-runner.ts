@@ -17,7 +17,7 @@ import { lookup } from 'node:dns/promises'
 import { writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import vm from 'node:vm'
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { transformSync } from 'esbuild'
 import { createSandboxBase, ensureDir, toMessage } from './shared.js'
 import { sanitizeTraceZipBuffer } from '../shared/zip-redact.js'
@@ -33,6 +33,7 @@ export interface WebRunnerJob {
   allowlist?: AllowlistRuleInput[]
   traceMode?: 'always' | 'on-failure' | 'on-first-retry'
   attempt?: number
+  browser?: 'chromium' | 'firefox' | 'webkit'
 }
 
 export interface WebStepResult {
@@ -130,7 +131,22 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
 
   const run = async (): Promise<WebRunnerResult> => {
     const entry = loadSandboxedScript(job.script)
-    const launched = await chromium.launch({ channel: 'chrome', headless: job.headless })
+    const browserKind = job.browser === 'firefox' || job.browser === 'webkit' ? job.browser : 'chromium'
+    let launched: Browser
+    try {
+      launched =
+        browserKind === 'firefox'
+          ? await firefox.launch({ headless: job.headless })
+          : browserKind === 'webkit'
+            ? await webkit.launch({ headless: job.headless })
+            : await chromium.launch({ channel: 'chrome', headless: job.headless })
+    } catch (launchErr) {
+      const msg = toMessage(launchErr, secrets)
+      if (/Executable doesn't exist|Failed to launch|browserType\.launch/i.test(msg)) {
+        throw new Error(`未找到 ${browserKind} 浏览器内核，请先在终端执行 npx playwright install ${browserKind}（原始错误：${msg}）`)
+      }
+      throw launchErr
+    }
     browser = launched
     context = await browser.newContext()
     page = await context.newPage()

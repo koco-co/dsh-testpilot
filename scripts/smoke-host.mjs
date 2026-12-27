@@ -8451,6 +8451,46 @@ try {
   delete process.env.TP_GH_SYNC_MOCK_ISSUE
 }
 
+// #460 Web 多浏览器兼容性矩阵：脚本默认浏览器 + 套件多浏览器矩阵持久化校验
+const matrixScript = await api('/tp/api/webscripts', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '多浏览器矩阵测试脚本',
+    source: 'export default async function ({ page, baseUrl }) { await page.goto(baseUrl) }',
+    status: 'confirmed',
+    browser: 'firefox',
+  }),
+})
+expect(
+  matrixScript.status === 201 && matrixScript.body.item.browser === 'firefox',
+  `#460 创建指定 browser=firefox 的 Web 脚本失败：${JSON.stringify(matrixScript.body)}`,
+)
+const matrixSuite = await api('/tp/api/suites', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '多浏览器矩阵套件',
+    kind: 'web',
+    webScriptIds: [matrixScript.body.item.id],
+    browsers: ['chromium', 'firefox', 'webkit'],
+  }),
+})
+expect(
+  matrixSuite.status === 201 &&
+    Array.isArray(matrixSuite.body.item.browsers) &&
+    matrixSuite.body.item.browsers.join(',') === 'chromium,firefox,webkit',
+  `#460 创建多浏览器 Web 套件失败：${JSON.stringify(matrixSuite.body)}`,
+)
+const badBrowserSuite = await api('/tp/api/suites', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: '非法浏览器套件',
+    kind: 'web',
+    webScriptIds: [matrixScript.body.item.id],
+    browsers: ['ie6'],
+  }),
+})
+expect(badBrowserSuite.status === 422, `#460 非法浏览器枚举应返回 422，实际 ${badBrowserSuite.status}`)
+
 server.close()
 if (ownedTargetProc) {
   try {

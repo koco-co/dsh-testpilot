@@ -202,6 +202,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       description: sanitizeUnverifiedWebDescription(input.data.description ?? '', false),
       source: input.data.source,
       headless: input.data.headless ?? true,
+      ...(input.data.browser ? { browser: input.data.browser } : {}),
       lastRunId: null,
       sourceCaseId,
       batchId: input.data.batchId ?? null,
@@ -304,6 +305,12 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         if (typeof value === 'string') variables[key] = value
       }
     }
+    const targetBrowser: 'chromium' | 'firefox' | 'webkit' =
+      body.browser === 'firefox' || body.browser === 'webkit' || body.browser === 'chromium'
+        ? body.browser
+        : script.browser === 'firefox' || script.browser === 'webkit'
+          ? script.browser
+          : 'chromium'
 
     if (url.searchParams.get('async') === '1') {
       if (activeRuns.size >= MAX_ACTIVE_RUNS) {
@@ -330,6 +337,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         environmentId,
         sourceCaseId: script.sourceCaseId ?? null,
         request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
+        browser: targetBrowser,
         ...(isTrial ? { isTrialRun: true } : {}),
         response: null,
         assertions: [],
@@ -373,6 +381,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             signal: controller.signal,
             traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
             attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
+            browser: targetBrowser,
           })
           const finishedAt = nowIso()
           const status = controller.signal.aborted ? 'canceled' : outcome.status
@@ -460,6 +469,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       allowlist: wsSec.allowlist,
       traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
       attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
+      browser: targetBrowser,
     })
     const finishedAt = nowIso()
     const webAudit = makeWebAudit(script, outcome.networkAccessed === true)
@@ -473,6 +483,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       environmentId,
       sourceCaseId: script.sourceCaseId ?? null,
       request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
+      browser: targetBrowser,
       ...(isTrial ? { isTrialRun: true } : {}),
       response: null,
       assertions: [],

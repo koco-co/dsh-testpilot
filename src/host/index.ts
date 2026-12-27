@@ -561,11 +561,12 @@ export function apply(ctx: {
     variables: Record<string, string> | undefined,
     timeoutMs: number | undefined,
     workspaceId: string,
-  ): Promise<Array<{ scriptId: string; runId: string; status: string }>> => {
+    options?: { browser?: 'chromium' | 'firefox' | 'webkit'; traceMode?: 'always' | 'on-failure' | 'on-first-retry' },
+  ): Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>> => {
     if (!environmentId) throw new HttpError(400, '执行 Web 套件需要提供环境 environmentId')
     const base = origin()
     if (!base) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
-    const results: Array<{ scriptId: string; runId: string; status: string }> = []
+    const results: Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }> = []
     for (const scriptId of webScriptIds) {
       const response = await fetch(`${base}/tp/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
         method: 'POST',
@@ -575,13 +576,19 @@ export function apply(ctx: {
           // 套件批量执行同样按套件所属工作区透传，避免内部请求落回默认工作区导致 404。
           ...(workspaceId ? { 'x-tp-workspace': workspaceId } : {}),
         },
-        body: JSON.stringify({ environmentId, variables, timeoutMs }),
+        body: JSON.stringify({
+          environmentId,
+          variables,
+          timeoutMs,
+          ...(options?.browser ? { browser: options.browser } : {}),
+          ...(options?.traceMode ? { traceMode: options.traceMode } : {}),
+        }),
       })
       const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
       if (!response.ok || !data.run) {
         throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'Web 用例执行失败')
       }
-      results.push({ scriptId, runId: data.run.id, status: data.run.status })
+      results.push({ scriptId, runId: data.run.id, status: data.run.status, ...(data.run.browser ? { browser: data.run.browser } : {}) })
     }
     return results
   }

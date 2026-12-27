@@ -1737,6 +1737,15 @@ assert(
   '#459 defect drawer should include GitHub Issues sync UI',
 )
 
+// #460：Web 自动化脚本与套件包含多浏览器兼容性矩阵选择器
+assert(
+  clientBundleText.includes('浏览器兼容性矩阵') &&
+    clientBundleText.includes('默认浏览器') &&
+    clientBundleText.includes('Firefox') &&
+    clientBundleText.includes('WebKit'),
+  '#460 web module should include multi-browser compatibility matrix UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

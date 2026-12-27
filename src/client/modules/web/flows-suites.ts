@@ -3,7 +3,7 @@ import type React from "react"
 import type { ClientKit } from "../../kit.js"
 import { copyText } from "../../ui/clipboard.js"
 import { toErrorMessage } from "../../../shared/utils.js"
-import type { SuiteItem, WebFlowItem, WebScript } from "./types.js"
+import { WEB_BROWSER_LABELS, type SuiteItem, type WebBrowserKind, type WebFlowItem, type WebScript } from "./types.js"
 
 export function createWebFlowsSuitesSection(kit: ClientKit) {
   const {
@@ -240,6 +240,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [selected, setSelected] = useState<string[]>([])
+    const [browsers, setBrowsers] = useState<WebBrowserKind[]>(['chromium'])
     const [formErrs, setFormErrs] = useState<Record<string, string>>({})
     const [runEnv, setRunEnv] = useState('')
     const [message, setMessage] = useState<string | null>(null)
@@ -269,6 +270,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setName('')
       setDescription('')
       setSelected([])
+      setBrowsers(['chromium'])
       setFormErrs({})
       setError(null)
       setOpen(true)
@@ -278,10 +280,19 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setName(item.name)
       setDescription(item.description)
       setSelected(item.webScriptIds)
+      setBrowsers(item.browsers && item.browsers.length > 0 ? [...item.browsers] : ['chromium'])
       setFormErrs({})
       setError(null)
       setMessage(null)
       setOpen(true)
+    }
+    const toggleBrowser = (kind: WebBrowserKind): void => {
+      setBrowsers((prev) => {
+        if (prev.includes(kind)) {
+          return prev.length > 1 ? prev.filter((b) => b !== kind) : prev
+        }
+        return [...prev, kind]
+      })
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
@@ -301,6 +312,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
               name: name.trim(),
               description: description.trim(),
               webScriptIds: selected,
+              browsers,
               ...(typeof currentSuite?.version === 'number' ? { expectedVersion: currentSuite.version } : {}),
             }),
           })
@@ -308,7 +320,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         } else {
           await call('/tp/api/suites', {
             method: 'POST',
-            body: JSON.stringify({ name: name.trim(), description: description.trim(), kind: 'web', webScriptIds: selected }),
+            body: JSON.stringify({ name: name.trim(), description: description.trim(), kind: 'web', webScriptIds: selected, browsers }),
           })
           setMessage('测试套件已创建')
         }
@@ -396,11 +408,22 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           : h(
               'table',
               { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '用例数'), h('th', null, '用例'), h('th', null, '更新时间'), h('th', null, '操作'))),
+              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '浏览器矩阵'), h('th', null, '用例数'), h('th', null, '用例'), h('th', null, '更新时间'), h('th', null, '操作'))),
               h('tbody', null,
                 paged.items.map((item) => h('tr', { key: item.id },
                   h('td', { className: 'tp-mono' }, item.id),
                   h('td', null, item.name),
+                  h(
+                    'td',
+                    null,
+                    h(
+                      'div',
+                      { className: 'tp-row', style: { gap: 4, flexWrap: 'wrap' } },
+                      (item.browsers && item.browsers.length > 0 ? item.browsers : (['chromium'] as WebBrowserKind[])).map((b) =>
+                        h('span', { key: b, className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[b] ?? b),
+                      ),
+                    ),
+                  ),
                   h('td', { className: 'tp-mono' }, item.webScriptIds.length),
                   h(
                     'td',
@@ -460,6 +483,27 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                 formErrs.name ? h('div', { className: 'tp-field-err' }, formErrs.name) : null,
               ),
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), className: 'tp-textarea', rows: 3 })),
+              h(
+                Field,
+                { label: '浏览器兼容性矩阵（至少选 1 项）' },
+                h(
+                  'div',
+                  { className: 'tp-row', style: { gap: 12, flexWrap: 'wrap' } },
+                  (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) =>
+                    h(
+                      'label',
+                      { key: b, className: 'tp-check' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: browsers.includes(b),
+                        onChange: () => toggleBrowser(b),
+                      }),
+                      WEB_BROWSER_LABELS[b],
+                    ),
+                  ),
+                ),
+                h('div', { className: 'tp-hint' }, '多选时将按浏览器 × 用例矩阵依次执行；使用 Firefox/WebKit 需本机已执行 npx playwright install。'),
+              ),
               h(Field, { label: '选择用例（按顺序执行）' },
                 scriptItems.length === 0
                   ? h('p', { className: 'tp-hint' }, '还没有 Web 自动化用例，请先到「自动化用例」新建。')

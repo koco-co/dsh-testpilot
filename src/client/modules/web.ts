@@ -6,12 +6,14 @@ import type { ClientKit } from "../kit.js"
 import { buildScriptSyncAiTask } from "../prompts.js"
 import { toErrorMessage } from "../../shared/utils.js"
 import {
+  WEB_BROWSER_LABELS,
   WEB_DEFAULT_BASE_URL,
   WEB_DEFAULT_SOURCE,
   webRunMs,
   webRunScriptId,
   type EnvItem,
   type RunRecord,
+  type WebBrowserKind,
   type WebExecuteResult,
   type WebRun,
   type WebRunStep,
@@ -310,6 +312,7 @@ export function createWebModule(kit: ClientKit) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [headless, setHeadless] = useState(true)
+    const [browser, setBrowser] = useState<WebBrowserKind>('chromium')
     const [source, setSource] = useState('')
     const [sourceCaseId, setSourceCaseId] = useState('')
     const [showCodegen, setShowCodegen] = useState(false)
@@ -364,6 +367,7 @@ export function createWebModule(kit: ClientKit) {
       setName(script.name)
       setDescription(script.description)
       setHeadless(script.headless)
+      setBrowser(script.browser ?? 'chromium')
       setSource(script.source)
       setSourceCaseId(script.sourceCaseId ?? '')
       setInitialized(true)
@@ -379,7 +383,7 @@ export function createWebModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const basePayload = { name: name.trim(), description: description.trim(), source, headless, sourceCaseId: sourceCaseId || null }
+        const basePayload = { name: name.trim(), description: description.trim(), source, headless, browser, sourceCaseId: sourceCaseId || null }
         if (isCreate) {
           await call('/tp/api/webscripts', { method: 'POST', body: JSON.stringify(basePayload) })
         } else {
@@ -439,6 +443,21 @@ export function createWebModule(kit: ClientKit) {
             .map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.title}`)),
         ),
         h('div', { className: 'tp-hint' }, '关联后可在功能用例详情直接跳转本脚本，并记录双向来源。'),
+      ),
+      h(
+        Field,
+        { label: '默认浏览器' },
+        h(
+          Select,
+          {
+            className: 'tp-select',
+            value: browser,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setBrowser(event.target.value as WebBrowserKind),
+          },
+          h('option', { value: 'chromium' }, 'Chromium（本机 Chrome）'),
+          h('option', { value: 'firefox' }, 'Firefox'),
+          h('option', { value: 'webkit' }, 'WebKit'),
+        ),
       ),
       h(
         'label',
@@ -617,6 +636,7 @@ export function createWebModule(kit: ClientKit) {
     const token = useArtifactToken()
     const [environmentId, setEnvironmentId] = useState(props.environments[0]?.id ?? '')
     const [baseUrl, setBaseUrl] = useState(props.environments.length === 0 ? WEB_DEFAULT_BASE_URL : '')
+    const [browser, setBrowser] = useState<WebBrowserKind>(props.script.browser ?? 'chromium')
     const [background, setBackground] = useState(false)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -628,7 +648,7 @@ export function createWebModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const body: Record<string, unknown> = { timeoutMs: 60_000 }
+        const body: Record<string, unknown> = { timeoutMs: 60_000, browser }
         if (props.script.status === 'draft') {
           const ok = await confirmDialog(
             `Web 脚本 ${props.script.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
@@ -701,6 +721,21 @@ export function createWebModule(kit: ClientKit) {
             { className: 'tp-hint' },
             `将使用环境 ${selectedEnv ? selectedEnv.name : ''} 的 baseUrl：${selectedEnv ? selectedEnv.baseUrl : ''}`,
           ),
+      h(
+        Field,
+        { label: '执行浏览器' },
+        h(
+          Select,
+          {
+            className: 'tp-select',
+            value: browser,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setBrowser(event.target.value as WebBrowserKind),
+          },
+          (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) =>
+            h('option', { key: b, value: b }, WEB_BROWSER_LABELS[b]),
+          ),
+        ),
+      ),
       h(
         'label',
         { className: 'tp-check' },

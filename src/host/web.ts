@@ -67,6 +67,8 @@ export interface RunWebOptions {
   traceMode?: 'always' | 'on-failure' | 'on-first-retry'
   /** 第几次尝试（0 表示首次，>=1 表示重试）。 */
   attempt?: number
+  /** 目标浏览器内核（#460，默认 chromium）。 */
+  browser?: 'chromium' | 'firefox' | 'webkit'
 }
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
@@ -205,6 +207,7 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
       allowlist: options.allowlist ?? [],
       traceMode: options.traceMode ?? 'always',
       attempt: options.attempt ?? 0,
+      browser: options.browser ?? 'chromium',
     }),
     { encoding: 'utf8', mode: 0o600 },
   )

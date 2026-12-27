@@ -201,7 +201,8 @@ export interface RouteContext {
       variables: Record<string, string> | undefined,
       timeoutMs: number | undefined,
       workspaceId: string,
-    ) => Promise<Array<{ scriptId: string; runId: string; status: string }>>
+      options?: { browser?: 'chromium' | 'firefox' | 'webkit'; traceMode?: 'always' | 'on-failure' | 'on-first-retry' },
+    ) => Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>>
     schedulePlan: (plan: Plan) => void
     clearPlanTimer: (planId: string) => void
     planNextRunAt: (plan: Plan) => Date | null

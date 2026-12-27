@@ -1,10 +1,19 @@
 /** Web 自动化模块共享类型与纯辅助函数。 */
 import type { WebRunAudit } from '../run-types.js'
 
+export type WebBrowserKind = 'chromium' | 'firefox' | 'webkit'
+
+export const WEB_BROWSER_LABELS: Record<WebBrowserKind, string> = {
+  chromium: 'Chromium',
+  firefox: 'Firefox',
+  webkit: 'WebKit',
+}
+
 export interface RunRecord {
   id: string
   kind: string
   status: string
+  browser?: WebBrowserKind
   startedAt: string
   finishedAt?: string | null
   durationMs?: number | null
@@ -28,6 +37,7 @@ export interface SuiteItem {
   kind?: string
   caseIds: string[]
   webScriptIds: string[]
+  browsers?: WebBrowserKind[]
   appScriptIds: string[]
   envId: string | null
   updatedAt?: string
@@ -49,6 +59,7 @@ export interface WebScript {
   source: string
   status?: 'draft' | 'confirmed'
   headless: boolean
+  browser?: WebBrowserKind
   lastRunId: string | null
   sourceCaseId?: string | null
   createdBy?: "human" | "ai"

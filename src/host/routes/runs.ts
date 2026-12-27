@@ -1444,6 +1444,8 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       kind,
       scenarioIds: input.data.scenarioIds ?? [],
       webScriptIds: input.data.webScriptIds ?? [],
+      ...(input.data.traceMode ? { traceMode: input.data.traceMode } : {}),
+      ...(input.data.browsers && input.data.browsers.length > 0 ? { browsers: Array.from(new Set(input.data.browsers)) } : {}),
       appScriptIds: input.data.appScriptIds ?? [],
       retryCount: input.data.retryCount ?? 0,
       createdAt: at,
@@ -1540,6 +1542,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       appiumUrl?: unknown
       appProfileId?: unknown
       credentialId?: unknown
+      browsers?: unknown
     }
     const variables =
       body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
@@ -1673,11 +1676,21 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     if (suite.kind === 'web') {
       if (suite.webScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 Web 用例')
       const envId = body.environmentId
-      const { batchRun, results } = await executeWithRetry(suite.webScriptIds, async (scriptId) => {
-        const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId)
+      const rawBrowsers = Array.isArray(body.browsers) ? body.browsers : suite.browsers
+      const validBrowsers = (Array.isArray(rawBrowsers) ? rawBrowsers : [])
+        .filter((b): b is 'chromium' | 'firefox' | 'webkit' => b === 'chromium' || b === 'firefox' || b === 'webkit')
+      const browsers: Array<'chromium' | 'firefox' | 'webkit'> =
+        validBrowsers.length > 0 ? Array.from(new Set(validBrowsers)) : ['chromium']
+      const matrixTargets = browsers.flatMap((browser) => suite.webScriptIds.map((scriptId) => `${browser}::${scriptId}`))
+      const { batchRun, results } = await executeWithRetry(matrixTargets, async (targetKey) => {
+        const [browser, scriptId] = targetKey.split('::') as ['chromium' | 'firefox' | 'webkit', string]
+        const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId, {
+          browser,
+          traceMode: suite.traceMode,
+        })
         return list[0]
       })
-      send(res, 200, { ok: true, suite, batchRun, results })
+      send(res, 200, { ok: true, suite, browsers, batchRun, results })
       return true
     }
     if (suite.scenarioIds.length === 0) throw new HttpError(422, '该测试套件还没有节点流')
@@ -1893,6 +1906,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       appiumUrl?: unknown
       appProfileId?: unknown
       credentialId?: unknown
+      browsers?: unknown
     }
     const environmentId =
       typeof body.environmentId === 'string' && body.environmentId.length > 0
@@ -2184,6 +2198,7 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
       appiumUrl?: unknown
       appProfileId?: unknown
       credentialId?: unknown
+      browsers?: unknown
     }
     const origRun = d.runId ? ((await runs.get(d.runId)) ?? null) : null
     const envIdArg = typeof body?.environmentId === 'string' && body.environmentId.trim() ? body.environmentId.trim() : ''
