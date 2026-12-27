@@ -2084,6 +2084,94 @@ export async function handleRunsRoutes(rc: RouteContext): Promise<boolean> {
     return true
   }
 
+  if (method === 'GET' && path === '/tp/api/defects/github/status') {
+    const { probeGitHubStatus } = await import('../github-sync.js')
+    const status = await probeGitHubStatus()
+    send(res, 200, { ok: true, ...status })
+    return true
+  }
+
+  if (method === 'POST' && /^\/tp\/api\/defects\/[^/]+\/sync-github$/.test(path)) {
+    const id = decodeURIComponent(path.slice('/tp/api/defects/'.length, -'/sync-github'.length))
+    const d = await defects.get(id)
+    if (!d) throw new HttpError(404, `缺陷不存在：${id}`)
+    const body = (await readJson(req).catch(() => ({}))) as { repo?: unknown; mode?: unknown }
+    const mode = body.mode === 'push' || body.mode === 'pull' ? body.mode : 'auto'
+    const { probeGitHubStatus, createGitHubIssue, fetchGitHubIssueState, isValidGitHubRepo } = await import('../github-sync.js')
+    const ghStatus = await probeGitHubStatus()
+    if (!ghStatus.available || !ghStatus.authenticated) {
+      throw new HttpError(503, ghStatus.error ?? 'GitHub CLI（gh）未就绪，请先安装并执行 gh auth login')
+    }
+    const reqRepo = typeof body.repo === 'string' ? body.repo.trim() : ''
+    const repo = reqRepo || d.externalRepo || ghStatus.defaultRepo || ''
+    if (!repo || !isValidGitHubRepo(repo)) {
+      throw new HttpError(422, '请提供有效的 GitHub 仓库（格式 owner/repo），或在已关联 GitHub 远端的工作区下重试')
+    }
+    const at = nowIso()
+    const shouldPush = mode === 'push' || (mode === 'auto' && !d.externalId)
+    if (shouldPush) {
+      if (d.externalId && mode === 'push') {
+        throw new HttpError(409, `该缺陷已关联 GitHub Issue ${d.externalRepo ?? repo}${d.externalId}，请使用拉取同步`)
+      }
+      let created
+      try {
+        created = await createGitHubIssue(repo, d)
+      } catch (err) {
+        throw new HttpError(502, `推送至 GitHub 失败：${err instanceof Error ? err.message : String(err)}`)
+      }
+      const updated: Defect = {
+        ...d,
+        externalSource: 'github',
+        externalRepo: created.repo,
+        externalId: `#${created.number}`,
+        externalUrl: created.url,
+        externalState: created.state,
+        lastSyncedAt: at,
+        updatedAt: at,
+        version: nextVersion(d),
+      }
+      await defects.put(id, updated)
+      await writeAudit('defect.sync_github', id, `push ${created.repo}#${created.number}`).catch(() => undefined)
+      send(res, 200, { ok: true, action: 'pushed', item: updated, issue: created })
+      return true
+    }
+
+    if (!d.externalId) {
+      throw new HttpError(422, '该缺陷尚未关联 GitHub Issue，请先推送创建')
+    }
+    let remote
+    try {
+      remote = await fetchGitHubIssueState(d.externalRepo || repo, d.externalId)
+    } catch (err) {
+      throw new HttpError(502, `拉取 GitHub Issue 状态失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+    let nextStatus = d.status
+    let nextReopenCount = d.reopenCount
+    if (remote.state === 'closed' && (d.status === 'open' || d.status === 'in_progress' || d.status === 'resolved')) {
+      nextStatus = 'closed'
+    } else if (remote.state === 'open' && d.status === 'closed') {
+      nextStatus = 'open'
+      nextReopenCount = (d.reopenCount ?? 0) + 1
+    }
+    const updated: Defect = {
+      ...d,
+      status: nextStatus,
+      ...(nextReopenCount !== undefined ? { reopenCount: nextReopenCount } : {}),
+      externalSource: 'github',
+      externalRepo: remote.repo,
+      externalId: `#${remote.number}`,
+      externalUrl: remote.url,
+      externalState: remote.state,
+      lastSyncedAt: at,
+      updatedAt: at,
+      version: nextVersion(d),
+    }
+    await defects.put(id, updated)
+    await writeAudit('defect.sync_github', id, `pull ${remote.repo}#${remote.number} state=${remote.state} local=${nextStatus}`).catch(() => undefined)
+    send(res, 200, { ok: true, action: 'pulled', item: updated, issue: remote })
+    return true
+  }
+
   if (method === 'POST' && /^\/tp\/api\/defects\/[^/]+\/retest$/.test(path)) {
     assertHumanUiOrigin(req, '缺陷一键复测')
     const id = decodeURIComponent(path.slice('/tp/api/defects/'.length, -'/retest'.length))

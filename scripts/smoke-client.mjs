@@ -1728,6 +1728,15 @@ assert(
   '#447 app simulator page should include adb port forwarding panel',
 )
 
+// #459：缺陷详情包含 GitHub Issues 双向同步区块与操作入口
+assert(
+  clientBundleText.includes('/tp/api/defects/github/status') &&
+    clientBundleText.includes('GitHub Issues 同步') &&
+    clientBundleText.includes('推送至 GitHub') &&
+    clientBundleText.includes('拉取 GitHub 状态'),
+  '#459 defect drawer should include GitHub Issues sync UI',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)

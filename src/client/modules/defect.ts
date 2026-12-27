@@ -31,6 +31,12 @@ export interface DefectRecord {
   retestRunIds?: string[]
   milestone?: string
   reopenCount?: number
+  externalSource?: 'github'
+  externalRepo?: string
+  externalId?: string
+  externalUrl?: string
+  externalState?: 'open' | 'closed'
+  lastSyncedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -1127,6 +1133,39 @@ export function createDefectModule(kit: DefectModuleKit) {
       suggestClose?: boolean
       suggestExperience?: boolean
     } | null>(null)
+    const [ghRepo, setGhRepo] = useState(defect.externalRepo ?? '')
+    const [ghBusy, setGhBusy] = useState(false)
+    const [ghErr, setGhErr] = useState<string | null>(null)
+    const ghStatus = useLoad<{ available: boolean; authenticated: boolean; defaultRepo: string | null; error?: string }>(
+      () => call('/tp/api/defects/github/status'),
+      [],
+    )
+    useEffect(() => {
+      if (!ghRepo && (defect.externalRepo || ghStatus.data?.defaultRepo)) {
+        setGhRepo(defect.externalRepo || ghStatus.data?.defaultRepo || '')
+      }
+    }, [defect.externalRepo, ghStatus.data?.defaultRepo, ghRepo])
+
+    const triggerGitHubSync = async (mode: 'push' | 'pull'): Promise<void> => {
+      setGhBusy(true)
+      setGhErr(null)
+      try {
+        const res = (await call(`/tp/api/defects/${encodeURIComponent(defect.id)}/sync-github`, {
+          method: 'POST',
+          body: JSON.stringify({ repo: ghRepo.trim() || undefined, mode }),
+        })) as { action?: string; issue?: { repo?: string; number?: string; state?: string } }
+        showToast.success(
+          res.action === 'pushed'
+            ? `已推送至 GitHub Issue ${res.issue?.repo ?? ''}#${res.issue?.number ?? ''}`
+            : `已同步 GitHub Issue 状态：${res.issue?.state === 'closed' ? '已关闭' : '打开'}`,
+        )
+        props.onReload?.()
+      } catch (err) {
+        setGhErr(toErrorMessage(err))
+      } finally {
+        setGhBusy(false)
+      }
+    }
 
     const dedup = useLoad<{
       windowDays: number
@@ -1391,6 +1430,78 @@ export function createDefectModule(kit: DefectModuleKit) {
           ? h('dd', null, h('ol', { className: 'tp-defect-steps' }, defect.steps.map((step, index) => h('li', { key: index }, stripStepNumber(step)))))
           : null,
           ),
+      h(
+        'div',
+        { className: 'tp-panel', style: { marginTop: 12, padding: 12 } },
+        h(
+          'div',
+          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          h(
+            'div',
+            { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+            h('strong', null, 'GitHub Issues 同步'),
+            defect.externalId && defect.externalUrl
+              ? h(
+                  'a',
+                  {
+                    href: defect.externalUrl,
+                    target: '_blank',
+                    rel: 'noreferrer',
+                    className: 'tp-link tp-mono',
+                  },
+                  `${defect.externalRepo ?? ''}${defect.externalId}`,
+                )
+              : h('span', { className: 'tp-hint' }, '未关联外部 Issue'),
+            defect.externalState
+              ? h(
+                  'span',
+                  { className: `tp-pill ${defect.externalState === 'closed' ? 'tp-pill-gray' : 'tp-pill-green'}` },
+                  defect.externalState === 'closed' ? '远端已关闭' : '远端打开',
+                )
+              : null,
+            defect.lastSyncedAt ? h('span', { className: 'tp-hint' }, `上次同步 ${nowText(defect.lastSyncedAt)}`) : null,
+          ),
+          h(
+            'div',
+            { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+            !defect.externalId
+              ? h('input', {
+                  className: 'tp-input',
+                  style: { width: 200 },
+                  value: ghRepo,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setGhRepo(event.target.value),
+                  placeholder: 'owner/repo',
+                  'aria-label': 'GitHub 仓库',
+                })
+              : null,
+            !defect.externalId
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm',
+                    disabled: ghBusy || props.busy || (ghStatus.data ? !ghStatus.data.authenticated : false),
+                    onClick: () => { void triggerGitHubSync('push') },
+                  },
+                  ghBusy ? '推送中…' : '推送至 GitHub',
+                )
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm',
+                    disabled: ghBusy || props.busy || (ghStatus.data ? !ghStatus.data.authenticated : false),
+                    onClick: () => { void triggerGitHubSync('pull') },
+                  },
+                  ghBusy ? '同步中…' : '拉取 GitHub 状态',
+                ),
+          ),
+        ),
+        ghStatus.data && !ghStatus.data.authenticated
+          ? h('div', { className: 'tp-hint', style: { marginTop: 6 } }, ghStatus.data.error ?? '本机 gh CLI 未就绪，请先执行 gh auth login。')
+          : null,
+        ghErr ? h('div', { className: 'tp-field-err', style: { marginTop: 6 } }, ghErr) : null,
+      ),
       h(
         'div',
         { className: 'tp-defect-meta' },

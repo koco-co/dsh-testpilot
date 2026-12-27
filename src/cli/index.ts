@@ -1073,7 +1073,18 @@ async function main(): Promise<void> {
       printJson(await request('POST', '/tp/api/defects/dedup-check', readJsonInput(flags)), flags)
       return
     }
-    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 defect 子命令：${sub ?? ''}`, hint: '支持：list, status, dedup' })
+    if (sub === 'sync') {
+      const id = args[2] ?? flags.id
+      if (!id) {
+        failJson({ code: 'MISSING_ARGS', error: '用法：tp defect sync <defectId> [--repo owner/repo] [--mode auto|push|pull]' })
+      }
+      const body: Record<string, unknown> = {}
+      if (flags.repo) body.repo = flags.repo
+      if (flags.mode) body.mode = flags.mode
+      printJson(await request('POST', `/tp/api/defects/${encodeURIComponent(id)}/sync-github`, body), flags)
+      return
+    }
+    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 defect 子命令：${sub ?? ''}`, hint: '支持：list, status, dedup, sync' })
   }
 
   /* ---------------- 里程碑发版质量门禁 ---------------- */

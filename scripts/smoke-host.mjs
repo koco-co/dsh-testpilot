@@ -8389,6 +8389,68 @@ expect(
   `#454 resolved → open 应自动递增 reopenCount=1，实际 ${JSON.stringify(reopenedDefect.body)}`,
 )
 
+// #459 缺陷管理 GitHub Issues 轻量双向同步（离线 mock 模式：push 建单 → pull closed → pull reopen）
+const prevGhMock = process.env.TP_GH_SYNC_MOCK
+const prevGhState = process.env.TP_GH_SYNC_MOCK_STATE
+process.env.TP_GH_SYNC_MOCK = '1'
+process.env.TP_GH_SYNC_MOCK_REPO = 'demo-org/demo-repo'
+process.env.TP_GH_SYNC_MOCK_ISSUE = '777'
+try {
+  const ghStatusRes = await api('/tp/api/defects/github/status')
+  expect(
+    ghStatusRes.status === 200 &&
+      ghStatusRes.body.available === true &&
+      ghStatusRes.body.authenticated === true &&
+      ghStatusRes.body.defaultRepo === 'demo-org/demo-repo',
+    `#459 gh status 探测异常：${JSON.stringify(ghStatusRes.body)}`,
+  )
+  const pushGhRes = await api(`/tp/api/defects/${msDefect.body.item.id}/sync-github`, {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'push' }),
+  })
+  expect(
+    pushGhRes.status === 200 &&
+      pushGhRes.body.action === 'pushed' &&
+      pushGhRes.body.item.externalSource === 'github' &&
+      pushGhRes.body.item.externalRepo === 'demo-org/demo-repo' &&
+      pushGhRes.body.item.externalId === '#777' &&
+      pushGhRes.body.item.externalState === 'open' &&
+      Boolean(pushGhRes.body.item.lastSyncedAt),
+    `#459 推送 GitHub Issue 失败：${JSON.stringify(pushGhRes.body)}`,
+  )
+  process.env.TP_GH_SYNC_MOCK_STATE = 'closed'
+  const pullClosedRes = await api(`/tp/api/defects/${msDefect.body.item.id}/sync-github`, {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'pull' }),
+  })
+  expect(
+    pullClosedRes.status === 200 &&
+      pullClosedRes.body.action === 'pulled' &&
+      pullClosedRes.body.item.externalState === 'closed' &&
+      pullClosedRes.body.item.status === 'closed',
+    `#459 拉取远端 closed 状态应同步关闭本地缺陷：${JSON.stringify(pullClosedRes.body)}`,
+  )
+  process.env.TP_GH_SYNC_MOCK_STATE = 'open'
+  const pullReopenRes = await api(`/tp/api/defects/${msDefect.body.item.id}/sync-github`, {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'pull' }),
+  })
+  expect(
+    pullReopenRes.status === 200 &&
+      pullReopenRes.body.item.externalState === 'open' &&
+      pullReopenRes.body.item.status === 'open' &&
+      pullReopenRes.body.item.reopenCount === 2,
+    `#459 拉取远端重新打开应自动重开本地缺陷并递增 reopenCount=2：${JSON.stringify(pullReopenRes.body)}`,
+  )
+} finally {
+  if (prevGhMock === undefined) delete process.env.TP_GH_SYNC_MOCK
+  else process.env.TP_GH_SYNC_MOCK = prevGhMock
+  if (prevGhState === undefined) delete process.env.TP_GH_SYNC_MOCK_STATE
+  else process.env.TP_GH_SYNC_MOCK_STATE = prevGhState
+  delete process.env.TP_GH_SYNC_MOCK_REPO
+  delete process.env.TP_GH_SYNC_MOCK_ISSUE
+}
+
 server.close()
 if (ownedTargetProc) {
   try {
