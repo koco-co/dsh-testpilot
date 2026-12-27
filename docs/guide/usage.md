@@ -1,6 +1,6 @@
 # TestPilot 使用说明
 
-> 状态：现行｜更新日期：2026-12-27｜适用版本：v1.21.0
+> 状态：现行｜更新日期：2026-12-27｜适用版本：v1.22.0
 
 > **近期版本新增亮点（v1.19–v1.21）**：全站 7 大业务模块及设置页均已正式转正；新增功能用例共享步骤库与 CSV/Markdown 批量导入、跨模块发版质量评估报告（`READY / CONDITIONAL / BLOCKED`）、接口契约本地轻量 Mock 与 Schema 子路径断言、Web 多浏览器兼容性矩阵（Chromium/Firefox/WebKit）与视觉基线对比/受控巡检、APP `adb reverse/forward` 端口转发、压测双记录同屏对比与趋势图、缺陷里程碑统计条与 GitHub Issues 轻量双向同步，以及 `tp milestone status` / `tp defect sync` CLI 能力。
 

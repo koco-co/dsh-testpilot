@@ -1,10 +1,10 @@
 # 产品路线图与推迟项
 
-> 状态：持续维护｜更新日期：2026-12-27｜适用版本：v1.21.0
+> 状态：持续维护｜更新日期：2026-12-27｜适用版本：v1.22.0
 >
 > 规则：任何当前版本未实现或主动推迟的能力必须登记在本文件，避免需求遗漏。
 
-## 1. 当前版本基线（v1.21.0 已落地）
+## 1. 当前版本基线（v1.22.0 已落地）
 
 | 领域 | 已落地核心能力 |
 |---|---|
@@ -33,7 +33,7 @@
 | **验收与体验** | 分模块正式验收并摘除「实验性」标志 | 已完成（#458）：全部 7 大业务模块及设置页均已纳入 `STABLE_MODULES` 白名单并摘除实验性标识 |
 | | #85 `ci.yml` 绑定分支保护 | 已完成：`main` 分支保护已将 `verify` 设为必过检查 |
 | | 用例节点流分组视图与细节打磨 | 已完成（#452）：支持步骤分组折叠与单步禁用跳过执行 |
-| | 前端 `src/client/client.tsx` 持续按业务域拆分 | 已完成样式/文案/图标/提示词/配置与元素包装器（`ui/element-wrapper.ts`）拆分，并将 `modules/api.ts`、`modules/functional.ts`、`run-detail.ts`、`runs.ts`、`settings.ts`、`guides.ts` 全部独立成模块 |
+| | 前端与共享/宿主核心热点大文件按业务域拆分 | 已完成（#461 / #466 / #469 / #474 / #478）：已拆分 `src/shared/entities.ts`（5 个子域模块）、`src/host/routes/{runs,system}`、`src/client/workbench/{run-polling,page-registry,shell-helpers}` 与 `modules/{api,functional,app}` 热点大文件 |
 | **Web 与 APP** | Playwright 录制器（codegen）与多浏览器矩阵 | 已完成（#435 / #460）：录制器（codegen）已接入脚本编辑抽屉；Web 脚本与套件已支持 Chromium / Firefox / WebKit 多浏览器兼容性矩阵 |
 | | 高帧率 scrcpy 投屏与 iOS 真机执行 | Android 已交付 Appium 托管执行、adb 投屏触控与 `uiautomator dump` 控件树解析；scrcpy 流与 iOS 留待远期评估 |
 | **文档与报告** | 扫描件 PDF OCR 解析 | 当前已支持 Markdown / JSON / HTML / PDF 报告导出与文本层 PDF 解析，图片与扫描件通过 AI 读取本地路径处理 |
@@ -43,6 +43,6 @@
 
 | 编号 | 事项 | 所属 | 现状与原因 | 下一步 |
 |---|---|---|---|---|
-| #85 | self-hosted runner 与窄屏巡检设为 PR 必过 | 工程化 | `.github/workflows/ci.yml` 已覆盖 typecheck / check:skills / build / test；窄屏巡检（`narrow-audit.yml`）依赖真实宿主 runner | 在仓库分支保护中绑定 `ci.yml` 为必过检查，并在 self-hosted runner 就绪后启用窄屏必过 |
+| #85 | self-hosted runner 与窄屏巡检设为 PR 必过 | 工程化 | `.github/workflows/ci.yml` 已覆盖 typecheck / check:skills / build / test（含 `smoke-cli` 与 `smoke-visual-gate`）；已新增 `pnpm qa:runner:check` 预检与渐进启用引导（#477）；窄屏巡检（`narrow-audit.yml`）依赖真实宿主 runner | 在巡检机运行 `pnpm qa:runner:check --print-plan` 登记 `dsh-qa` runner 后启用 `QA_NARROW_AUDIT=true` 并设为 PR 必过 |
 | #88 | 窄屏巡检截图归档与轻量视觉回归 | 工程化 | 已完成脚本、门禁模式切换、Step Summary 与脚本回归测试（#463 / #471 / #473）：`narrow-audit.yml` 支持 `observe`/`enforce`/`update` 与 `QA_VISUAL_BASELINE_ENFORCE` 变量，且 `pnpm test:visual` 纳入常规 CI | 待 self-hosted runner 就绪并固定基线目录后，先观测数轮再将 `QA_VISUAL_BASELINE_ENFORCE` 设为 `true` 开启阻断 |
 | 多宿主并发提示 | 并行宿主启动时避免静默覆盖快照 | 平台底座 | 已完成：`src/host/core/host-lock.ts`（PID 锁检测 + `/tp/api/health` 暴露 `hostConflict`）与前端顶栏告警条（`src/client/client.tsx`）均已落地 | 保持维护，无需额外排期 |
