@@ -81,6 +81,7 @@ export function createAppOverviewSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: suites.error ?? scripts.error ?? devices.error ?? runs.error ?? batchRuns.error }),
       h(PageHead, {
+        moduleId: 'app',
         title: '批量回归',
         subtitle: '按 APP 串行套件汇成回归批次并回传最近一次真实运行状态；执行需 Appium 与在线设备。',
         actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { suites.reload(); scripts.reload(); devices.reload(); runs.reload(); batchRuns.reload() } }, '刷新'), h(NavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件')),
@@ -158,6 +159,7 @@ export function createAppOverviewSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: scripts.error ?? suites.error ?? runs.error }),
       h(PageHead, {
+        moduleId: 'app',
         title: '测试报告',
         subtitle: 'APP 运行记录与报告；每次执行都会保留日志、步骤与证据，便于复盘与导出。',
         actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { scripts.reload(); suites.reload(); runs.reload() } }, '刷新')),
@@ -285,6 +287,7 @@ export function createAppOverviewSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: scripts.error ?? suites.error }),
       h(PageHead, {
+        moduleId: 'app',
         title: '功能覆盖',
         subtitle: '按平台统计 APP 脚本资产与套件编排覆盖，以及最近回放情况。',
         actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { scripts.reload(); suites.reload(); flows.reload() } }, '刷新'), h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例')),
@@ -369,6 +372,7 @@ export function createAppOverviewSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: devices.error ?? scripts.error ?? flows.error ?? suites.error }),
       h(PageHead, {
+        moduleId: 'app',
         title: '快速开始',
         subtitle: '总览 APP 自动化的环境准备、设备调试、脚本编排与回归报告全链路配置。',
         actions: [

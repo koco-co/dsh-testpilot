@@ -150,8 +150,8 @@ export const submenuKey = (moduleId: string, pageId: string): string => `${modul
 export const submenuVisible = (settings: WorkspaceSettingsData, moduleId: string, pageId: string): boolean =>
   settings.submenus[submenuKey(moduleId, pageId)] !== false
 
-/** 已通过用户验收、页头不再展示「实验性」标签的模块（按模块分批摘除）。 */
-export const STABLE_MODULES: ReadonlySet<string> = new Set(['testsuite', 'api', 'web', 'perf', 'db', 'defect'])
+/** 已通过用户验收、页头不再展示「实验性」标签的模块（全站 7 大业务模块及设置页已全部验收转正）。 */
+export const STABLE_MODULES: ReadonlySet<string> = new Set(['testsuite', 'api', 'web', 'app', 'perf', 'db', 'defect', 'settings'])
 
 export const MODULES: WorkbenchModuleDef[] = [
   {
@@ -263,8 +263,8 @@ export const MODULES: WorkbenchModuleDef[] = [
         items: [
           { id: 'quickstart', labelKey: 'pageAppQuickstart', subtitle: 'APP 自动化快速上手与资产概览。', ownHead: true },
           { id: 'devices', labelKey: 'pageAppDevices', subtitle: '登记安卓设备并探测 adb 执行环境，查看设备状态与占用情况。' },
-          { id: 'device-workbench', labelKey: 'pageAppDeviceWorkbench', subtitle: '真机投屏与交互式操作工作台。', ownHead: true, experimental: true },
-          { id: 'env-simulator', labelKey: 'pageAppEnvSimulator', subtitle: '模拟器与移动端运行环境管理。', ownHead: true, experimental: true },
+          { id: 'device-workbench', labelKey: 'pageAppDeviceWorkbench', subtitle: '真机投屏与交互式操作工作台。', ownHead: true },
+          { id: 'env-simulator', labelKey: 'pageAppEnvSimulator', subtitle: '模拟器与移动端运行环境管理。', ownHead: true },
         ],
       },
       {
@@ -273,9 +273,9 @@ export const MODULES: WorkbenchModuleDef[] = [
         items: [
           { id: 'cases', labelKey: 'pageAppCases', subtitle: '维护 Android APP 脚本资产：步骤脚本与说明。' },
           { id: 'flows', labelKey: 'pageAppFlows', subtitle: '沉淀可复用的 Android 步骤片段，供串行套件引用。', ownHead: true },
-          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitle: '仅纳入已确认 APP 脚本按顺序编排串行套件。', ownHead: true, experimental: true },
+          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitle: '仅纳入已确认 APP 脚本按顺序编排串行套件。', ownHead: true },
           { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立维护 APP 套件定时执行计划（生产标签应用永久禁定时）。' },
-          { id: 'reports', labelKey: 'pageAppReports', subtitle: 'APP 运行记录、设备截图证据与测试报告。', ownHead: true, experimental: true },
+          { id: 'reports', labelKey: 'pageAppReports', subtitle: 'APP 运行记录、设备截图证据与测试报告。', ownHead: true },
         ],
       },
     ],

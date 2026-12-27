@@ -923,6 +923,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
       h(PageHead, {
+        moduleId: 'app',
         title: '公共流程',
         subtitle: '统一沉淀可复用的 APP 步骤片段，供用例与串行套件引用。',
         actions: h(
@@ -1002,7 +1003,7 @@ export function createAppAssetsSection(kit: ClientKit) {
             Modal,
             {
               title: editing ? `编辑 ${editing}` : '新建 APP 公共流程',
-              description: '用于沉淀可复用的移动端步骤片段；真机执行目前处于实验阶段。',
+              description: '用于沉淀可复用的移动端步骤片段，供用例与串行套件引用。',
               onClose: () => setFormOpen(false),
               footer: h(
                 'div',
@@ -1243,6 +1244,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: suites.error ?? runs.error ?? batchRuns.error ?? error }),
       h(PageHead, {
+        moduleId: 'app',
         title: '串行套件',
         subtitle: '按顺序编排多个 APP 脚本并支持通过 Appium 顺序执行。',
         actions: h(

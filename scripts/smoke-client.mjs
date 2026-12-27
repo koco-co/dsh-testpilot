@@ -1604,7 +1604,7 @@ assert(
   '#432 resolveReferencedVars should resolve built-in dynamic vars and flag unknown $ vars',
 )
 
-// #430 / #431 / #436 STABLE_MODULES：已验收的 6 大模块各子页（含 ownHead 概览与依赖图谱）不再渲染「实验性」徽标；未验收模块（app）仍保留。
+// #430 / #431 / #436 / #458 STABLE_MODULES：全站 7 大业务模块与设置页均已正式验收，不再渲染「实验性」徽标。
 for (const [moduleId, pageId] of [
   ['testsuite', 'overview'],
   ['testsuite', 'cases'],
@@ -1614,6 +1614,12 @@ for (const [moduleId, pageId] of [
   ['api', 'dependency-graph'],
   ['web', 'overview'],
   ['web', 'cases'],
+  ['app', 'quickstart'],
+  ['app', 'devices'],
+  ['app', 'device-workbench'],
+  ['app', 'env-simulator'],
+  ['app', 'serial-suites'],
+  ['app', 'reports'],
   ['perf', 'overview'],
   ['perf', 'scenarios'],
   ['perf', 'collectors'],
@@ -1625,21 +1631,14 @@ for (const [moduleId, pageId] of [
   ['db', 'sql-query'],
   ['defect', 'quickstart'],
   ['defect', 'defects'],
+  ['settings', 'settings'],
 ]) {
   const html = renderToStaticMarkup(
     React.createElement(mains[0].component, {
       initialView: { moduleId, pageId, settings: { modules: { [moduleId]: true }, submenus: {} } },
     }),
   )
-  assert(!html.includes('tp-exp-badge'), `#436 ${moduleId}:${pageId} should not render experimental badge`)
-}
-for (const [moduleId, pageId] of [['app', 'quickstart'], ['app', 'devices']]) {
-  const html = renderToStaticMarkup(
-    React.createElement(mains[0].component, {
-      initialView: { moduleId, pageId, settings: { modules: { [moduleId]: true }, submenus: {} } },
-    }),
-  )
-  assert(html.includes('tp-exp-badge'), `#436 ${moduleId}:${pageId} should still render experimental badge`)
+  assert(!html.includes('tp-exp-badge'), `#458 ${moduleId}:${pageId} should not render experimental badge`)
 }
 
 // #435：Web 脚本编辑器包含 Playwright 录制器（codegen）入口与接口路径

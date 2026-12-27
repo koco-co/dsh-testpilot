@@ -886,6 +886,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
       { className: 'tp-stack' },
       h(ErrorBanner, { error: devices.error ?? toolchain.error ?? (installError || null) }),
       h(PageHead, {
+        moduleId: 'app',
         title: '环境与模拟',
         subtitle: '管理 Android 运行环境、系统镜像、虚拟设备（AVD）与已登记设备；可一键检测并引导安装官方命令行工具。',
         actions: h(

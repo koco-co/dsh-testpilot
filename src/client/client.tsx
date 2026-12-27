@@ -2341,7 +2341,7 @@ window.__ModuleLoader__.load({
                           'h1',
                           { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
                           t('navSettings'),
-                          h('span', { className: 'tp-exp-badge' }, '实验性'),
+                          STABLE_MODULES.has('settings') ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
                         ),
                       ),
                       h(

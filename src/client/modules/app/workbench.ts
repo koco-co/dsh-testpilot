@@ -965,6 +965,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       h(ErrorBanner, { error: error ?? list.error }),
       notice ? h('div', { className: 'tp-success' }, notice) : null,
       h(PageHead, {
+        moduleId: 'app',
         title: '设备工作台',
         subtitle: '选择已登记设备或运行中的模拟器查看状态；「人工操作」提供 adb 截图轮询的设备画面、点击/滑动/文本输入与截图留证。',
         actions: h(
