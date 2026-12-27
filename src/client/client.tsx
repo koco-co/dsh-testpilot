@@ -18,6 +18,7 @@ import { createDefectModule } from './modules/defect.js'
 import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunPollingPrimitives } from './workbench/run-polling.js'
 import { createWorkbenchPageRegistry } from './workbench/page-registry.js'
+import { createShellHelpers, downloadFile, formatMs } from './workbench/shell-helpers.js'
 import { parseHashRoute, buildHashRoute, createHashEntityHook } from './ui/hash-route.js'
 import { copyText } from './ui/clipboard.js'
 import { createQueryBar } from './ui/query-bar.js'
@@ -30,7 +31,7 @@ import { createElementWrapper } from './ui/element-wrapper.js'
 import { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
 import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
 import { createGlobalControls, recordRecentPage } from './ui/command-palette.js'
-import { toErrorDetail, toErrorMessage, formatDate } from '../shared/utils.js'
+import { toErrorMessage, formatDate } from '../shared/utils.js'
 import type { ImportedWorkspace, PendingRestoreNotice } from './kit.js'
 
 interface ModuleLoader {
@@ -422,54 +423,7 @@ window.__ModuleLoader__.load({
       return data
     }
 
-    interface AsyncState<T> {
-      data: T | null
-      error: string | null
-      errorDetail: string | null
-      loading: boolean
-      reload: () => void
-    }
-
-    const USE_LOAD_TIMEOUT_MS = 30_000
-    function useLoad<T>(loader: () => Promise<T>, deps: unknown[]): AsyncState<T> {
-      const [data, setData] = useState<T | null>(null)
-      const [error, setError] = useState<string | null>(null)
-      const [errorDetail, setErrorDetail] = useState<string | null>(null)
-      const [loading, setLoading] = useState(true)
-      const [tick, setTick] = useState(0)
-      const reload = useCallback(() => setTick((v) => v + 1), [])
-      useEffect(() => {
-        let alive = true
-        setLoading(true)
-        setError(null)
-        setErrorDetail(null)
-        // 接口长时间无响应时转为错误态，避免页面永久停在「加载中…」；用户可点刷新重试
-        let timer: ReturnType<typeof setTimeout> | undefined
-        const timeout = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('请求超时，请检查宿主是否在线后点击「刷新」重试')), USE_LOAD_TIMEOUT_MS)
-        })
-        Promise.race([loader(), timeout])
-          .then((value) => {
-            if (alive) setData(value as T)
-          })
-          .catch((err: unknown) => {
-            if (alive) {
-              setError(toErrorMessage(err))
-              setErrorDetail(toErrorDetail(err))
-            }
-          })
-          .finally(() => {
-            if (timer) clearTimeout(timer)
-            if (alive) setLoading(false)
-          })
-        return () => {
-          alive = false
-          if (timer) clearTimeout(timer)
-        }
-        // 仅按调用方显式传入的 deps 与 tick 触发重新拉取，避免 loader 闭包引用变化导致循环请求
-      }, [tick, ...deps])
-      return { data, error, errorDetail, loading, reload }
-    }
+    const { useLoad, MobileNavModals } = createShellHelpers({ React, h, useState, useEffect, useCallback })
 
     const nowText = (iso: string | undefined): string => formatDate(iso, { withTime: true })
 
@@ -672,24 +626,6 @@ window.__ModuleLoader__.load({
 
 
 
-
-    /** 触发浏览器下载（运行报告导出：Markdown / JSON / HTML）。 */
-    function downloadFile(filename: string, content: string | Blob, mime: string): void {
-      const blob = content instanceof Blob ? content : new Blob([content], { type: mime })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = filename
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      URL.revokeObjectURL(url)
-    }
-
-    const formatMs = (ms: number | null | undefined): string => {
-      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '—'
-      return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`
-    }
 
     const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
     const { DrawerNav, LiveRunsCapsule, CommandPalette } = createGlobalControls({
@@ -1886,109 +1822,26 @@ window.__ModuleLoader__.load({
                     : h(Empty, { text: '该模块下没有可见的子菜单，请在右上角「TestPilot 设置」中开启。' }),
             ),
           ),
-          compactNav && mobileNavOpen === 'module'
-            ? h(
+          compactNav
+            ? h(MobileNavModals, {
                 Modal,
-                {
-                  title: '切换模块',
-                  description: '选择要进入的测试模块；进入后可在「切换子页面」中继续选择子页面。',
-                  onClose: () => setMobileNavOpen(null),
-                  footer: h('button', { type: 'button', className: 'tp-btn', onClick: () => setMobileNavOpen(null) }, '关闭'),
+                mobileNavOpen,
+                setMobileNavOpen,
+                topModules,
+                currentModule: module,
+                currentPage: currentPage ?? null,
+                quickstartPage: quickstartPage ?? null,
+                childGroups,
+                t,
+                renderModuleIcon,
+                renderSubmenuIcon,
+                onSelectModule: (id) => {
+                  setInvalidHashError(null)
+                  setActiveModuleId(id)
+                  setMobileNavOpen(null)
                 },
-                h(
-                  'div',
-                  { className: 'tp-mobile-nav-list', role: 'menu', 'aria-label': '模块列表' },
-                  topModules.map((item) =>
-                    h(
-                      'button',
-                      {
-                        key: item.id,
-                        type: 'button',
-                        role: 'menuitemradio',
-                        'aria-checked': item.id === module.id,
-                        className: `tp-mobile-nav-option${item.id === module.id ? ' tp-mobile-nav-option-active' : ''}`,
-                        onClick: () => {
-                          setInvalidHashError(null)
-                          setActiveModuleId(item.id)
-                          setMobileNavOpen(null)
-                        },
-                      },
-                      h(
-                        'span',
-                        { className: 'tp-mobile-nav-option-main' },
-                        renderModuleIcon(item.id),
-                        h('span', { className: 'tp-mobile-nav-option-label' }, t(item.labelKey)),
-                      ),
-                      item.id === module.id
-                        ? h(
-                            'svg',
-                            { className: 'tp-mobile-nav-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                            h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-                          )
-                        : null,
-                    ),
-                  ),
-                ),
-              )
-            : null,
-          compactNav && mobileNavOpen === 'page'
-            ? h(
-                Modal,
-                {
-                  title: '切换子页面',
-                  description: `当前模块：${t(module.labelKey)}`,
-                  onClose: () => setMobileNavOpen(null),
-                  footer: h('button', { type: 'button', className: 'tp-btn', onClick: () => setMobileNavOpen(null) }, '关闭'),
-                },
-                h(
-                  'div',
-                  { className: 'tp-mobile-nav-list', role: 'menu', 'aria-label': '子页面列表' },
-                  quickstartPage
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          role: 'menuitemradio',
-                          'aria-checked': currentPage ? currentPage.id === quickstartPage.id : false,
-                          className: `tp-mobile-nav-option${currentPage && currentPage.id === quickstartPage.id ? ' tp-mobile-nav-option-active' : ''}`,
-                          onClick: () => goPage(quickstartPage.id),
-                        },
-                          h(
-                            'span',
-                            { className: 'tp-mobile-nav-option-main' },
-                            renderSubmenuIcon(quickstartPage.id),
-                            h('span', { className: 'tp-mobile-nav-option-label' }, t(quickstartPage.labelKey)),
-                          ),
-                        )
-                    : null,
-                  childGroups.map((group, groupIndex) =>
-                    h(
-                      'div',
-                      { key: `${module.id}-${groupIndex}`, className: 'tp-mobile-nav-group' },
-                      group.title ? h('div', { className: 'tp-mobile-nav-group-title' }, group.title) : null,
-                      group.items.map((page) =>
-                        h(
-                          'button',
-                          {
-                            key: page.id,
-                            type: 'button',
-                            role: 'menuitemradio',
-                            'aria-checked': currentPage ? currentPage.id === page.id : false,
-                            className: `tp-mobile-nav-option${currentPage && currentPage.id === page.id ? ' tp-mobile-nav-option-active' : ''}`,
-                            onClick: () => goPage(page.id),
-                          },
-                            h(
-                              'span',
-                              { className: 'tp-mobile-nav-option-main' },
-                              renderSubmenuIcon(page.id),
-                              h('span', { className: 'tp-mobile-nav-option-label' }, t(page.labelKey)),
-                            ),
-                          ),
-                      ),
-                    ),
-                  ),
-                ),
-              )
+                onSelectPage: goPage,
+              })
             : null,
         ),
         cmdOpen

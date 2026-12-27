@@ -6,6 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import {formatBytes as formatByteSize, toErrorMessage } from '../../../shared/utils.js'
 import { copyText as copyToClipboard } from '../../ui/clipboard.js'
 import { createSimulatorModals } from './simulator-modals.js'
+import { createSimulatorApkAppiumPanels } from './simulator-apk-appium.js'
 import { createAppProfilesPanel } from './profiles.js'
 import {
   DEVICE_STATE_CLASS,
@@ -45,7 +46,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
     PageHead,
     ErrorBanner,
     Empty,
-    Field,
     StatCard,
     RowActions,
     Pager,
@@ -57,6 +57,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
    * #108 提供 JDK / cmdline-tools / platform-tools / emulator 探测与 SDK 一键引导安装。
    */
   const { SimulatorModals } = createSimulatorModals(kit)
+  const { ApkInstallPanel, AppiumEnginePanel } = createSimulatorApkAppiumPanels(kit)
   const { AppProfilesPanel } = createAppProfilesPanel(kit)
 
   function AppEnvSimulatorPage(): JSX.Element {
@@ -904,232 +905,37 @@ export function createAppSimulatorSection(kit: ClientKit) {
         h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
         h(StatCard, { label: '运行环境能力', value: capabilityLabel, hint: capabilityHint }),
       ),
-      h(
-        'div',
-        { className: 'tp-panel', 'data-testid': 'apk-install-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, '安装应用（APK）'),
-          h('span', { className: 'tp-hint' }, '支持本地 APK 路径、HTTPS 下载安装与窗口任意位置拖拽安装'),
-        ),
-        h(
-          'div',
-          { className: 'tp-stack', style: { padding: '12px 16px' } },
-          apkError ? h(ErrorBanner, { error: apkError }) : null,
-          apkNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--tp-success-text)' } }, apkNotice) : null,
-          h(
-            'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' } },
-            h(
-              'div',
-              { style: { minWidth: 0, flex: '1 1 200px' } },
-              h(
-                Field,
-                { label: '目标设备', hint: connectedDevices.length === 0 ? '未连接设备时无法安装' : undefined },
-                h(
-                  Select,
-                  {
-                    value: apkSerial,
-                    'aria-label': '选择安装目标设备',
-                    disabled: connectedDevices.length === 0 || apkInstalling,
-                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setApkSerial(event.target.value),
-                  },
-                  connectedDevices.length === 0
-                    ? h('option', { value: '' }, '暂无在线设备（请先启动模拟器或连接真机）')
-                    : connectedDevices.map((d) => h('option', { key: d.serial, value: d.serial }, d.label)),
-                ),
-              ),
-            ),
-            h(Seg, {
-              value: apkMode,
-              items: [
-                { value: 'local', label: '本地 APK 路径' },
-                { value: 'url', label: 'HTTPS 下载安装' },
-              ],
-              onChange: (next: string) => { setApkMode(next as 'local' | 'url'); setApkError('') },
-            }),
-          ),
-          apkMode === 'local'
-            ? h(
-                Field,
-                {
-                  label: 'APK 本地路径',
-                  hint: '请输入完整绝对路径（示例：/Users/you/Projects/my-demo-app/app-debug.apk），或直接把 .apk 文件拖入窗口。',
-                },
-                h('input', {
-                  className: 'tp-input',
-                  value: apkPathInput,
-                  placeholder: '/path/to/app-debug.apk',
-                  disabled: apkInstalling,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setApkPathInput(e.target.value),
-                }),
-              )
-            : h(
-                Field,
-                {
-                  label: 'APK 下载地址（仅支持 https://）',
-                  hint: '下载到 ~/.cache/dsh-testpilot/android/apps/ 后自动安装，支持随时取消并清理临时文件。',
-                },
-                h('input', {
-                  className: 'tp-input',
-                  value: apkUrlInput,
-                  placeholder: 'https://example.com/releases/app-release.apk',
-                  disabled: apkInstalling,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setApkUrlInput(e.target.value),
-                }),
-              ),
-          h(
-            'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'center' } },
-            h(
-              Button,
-              {
-                variant: 'primary',
-                disabled: connectedDevices.length === 0 || apkInstalling || (apkMode === 'local' ? !apkPathInput.trim() : !apkUrlInput.trim()),
-                title: connectedDevices.length === 0
-                  ? '未连接设备，请先启动模拟器或连接真机'
-                  : apkMode === 'local' && !apkPathInput.trim()
-                    ? '请填写本机 APK 路径'
-                    : apkMode === 'url' && !apkUrlInput.trim()
-                      ? '请填写 APK 下载地址'
-                      : '执行 adb install -r',
-                onClick: () => { void runApkInstall() },
-              },
-              apkInstalling ? '安装中…' : '安装应用',
-            ),
-            apkJob && (apkJob.status === 'pending' || apkJob.status === 'running')
-              ? h(Button, { variant: 'danger', size: 'sm', onClick: () => { void cancelApkJob() } }, '取消任务')
-              : null,
-            connectedDevices.length === 0
-              ? h('span', { className: 'tp-hint' }, '未连接设备：请先在下方启动虚拟设备或到「设备管理」连接真机。')
-              : null,
-          ),
-          apkJob
-            ? h(
-                'div',
-                { className: 'tp-panel', style: { padding: '10px 12px', marginTop: 4 } },
-                h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
-                  h('strong', null, apkJob.stage === 'downloading' ? '正在下载 APK' : apkJob.stage === 'installing' ? '正在安装到设备' : apkJob.message),
-                  h('span', { className: 'tp-mono' }, String(apkJob.percent) + '%'),
-                ),
-                h('div', { className: 'tp-hint', style: { marginTop: 4 } }, apkJob.message),
-                apkJob.logs.length > 0
-                  ? h('pre', { className: 'tp-pre', style: { marginTop: 8, maxHeight: 120, overflow: 'auto' } }, apkJob.logs.slice(-10).join('\n'))
-                  : null,
-              )
-            : null,
-          apkResult
-            ? h(
-                'div',
-                { className: 'tp-panel', style: { padding: '10px 12px', marginTop: 4 } },
-                h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
-                  h('strong', null, '安装结果'),
-                  h('span', { className: 'tp-badge tp-badge-confirmed' }, '已安装 · ' + formatMs(apkResult.durationMs)),
-                ),
-                h(
-                  'div',
-                  { className: 'tp-stack', style: { marginTop: 6, gap: 4 } },
-                  h('div', { className: 'tp-hint', style: { wordBreak: 'break-all' } }, '包名：' + (apkResult.packageName ?? '未识别') + (apkResult.versionName ? ' · 版本 ' + apkResult.versionName : '')),
-                  h('div', { className: 'tp-hint', style: { wordBreak: 'break-all' } }, '文件：' + apkResult.apkPath),
-                ),
-              )
-            : null,
-          h(
-            'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 4 } },
-            h('input', {
-              className: 'tp-input',
-              style: { flex: '1 1 200px', minWidth: 0 },
-              value: apkUninstallPkg,
-              placeholder: '输入包名以卸载（如 com.example.app）',
-              disabled: connectedDevices.length === 0 || apkUninstalling,
-              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setApkUninstallPkg(e.target.value),
-            }),
-            h(
-              Button,
-              {
-                size: 'sm',
-                variant: 'danger',
-                disabled: connectedDevices.length === 0 || !apkUninstallPkg.trim() || apkUninstalling,
-                onClick: () => { void uninstallApk() },
-              },
-              apkUninstalling ? '卸载中…' : '卸载应用',
-            ),
-          ),
-        ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel', 'data-testid': 'appium-engine-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, 'Appium 执行引擎'),
-          h('span', { className: 'tp-hint' }, appiumInfo ? `托管目录：${appiumInfo.managedDir} · 服务地址：${appiumInfo.serverUrl}` : '正在探测 Appium 安装与服务状态…'),
-        ),
-        h(
-          'div',
-          { className: 'tp-stack', style: { padding: '12px 16px' } },
-          appiumError ? h(ErrorBanner, { error: appiumError }) : null,
-          appiumInfo?.installJob.status === 'error' && appiumInfo.installJob.error
-            ? h(ErrorBanner, { error: appiumInfo.installJob.error })
-            : null,
-          h(
-            'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'center' } },
-            h(
-              'span',
-              { className: 'tp-badge ' + (appiumInfo?.installed ? 'tp-badge-confirmed' : 'tp-badge-draft') },
-              appiumInfo?.installed ? 'Appium 已安装' : 'Appium 未安装',
-            ),
-            h(
-              'span',
-              { className: 'tp-badge ' + (appiumInfo?.uiautomator2Installed ? 'tp-badge-confirmed' : 'tp-badge-draft') },
-              appiumInfo?.uiautomator2Installed ? 'UiAutomator2 已就绪' : 'UiAutomator2 未安装',
-            ),
-            h(
-              'span',
-              { className: 'tp-badge ' + (appiumInfo?.serverRunning ? 'tp-badge-confirmed' : 'tp-badge-draft') },
-              appiumInfo?.serverRunning ? `服务运行中（${appiumInfo.serverUrl}）` : '服务未启动',
-            ),
-            h(
-              Button,
-              {
-                size: 'sm',
-                variant: appiumInfo?.installed ? 'default' : 'primary',
-                disabled: appiumBusy || appiumInfo?.installJob.status === 'installing',
-                onClick: () => { void installAppium() },
-              },
-              appiumInfo?.installJob.status === 'installing'
-                ? '正在下载安装 Appium…'
-                : appiumInfo?.installed
-                  ? '重新安装 / 更新 Appium'
-                  : '一键安装 Appium',
-            ),
-            h(
-              Button,
-              {
-                size: 'sm',
-                disabled: appiumBusy || !appiumInfo?.installed || appiumInfo?.installJob.status === 'installing',
-                onClick: () => { void toggleAppiumServer() },
-              },
-              appiumInfo?.serverRunning ? '停止服务' : '启动服务',
-            ),
-          ),
-          appiumInfo?.installJob.status === 'installing'
-            ? h(
-                'div',
-                { className: 'tp-hint' },
-                appiumInfo.installJob.message + (appiumInfo.installJob.logs.length > 0 ? `（${appiumInfo.installJob.logs[appiumInfo.installJob.logs.length - 1]}）` : ''),
-              )
-            : null,
-        ),
-      ),
+      h(ApkInstallPanel, {
+        connectedDevices,
+        apkSerial,
+        setApkSerial,
+        apkMode,
+        setApkMode,
+        apkPathInput,
+        setApkPathInput,
+        apkUrlInput,
+        setApkUrlInput,
+        apkInstalling,
+        apkJob,
+        apkResult,
+        apkError,
+        setApkError,
+        apkNotice,
+        apkUninstallPkg,
+        setApkUninstallPkg,
+        apkUninstalling,
+        runApkInstall: () => { void runApkInstall() },
+        cancelApkJob: () => { void cancelApkJob() },
+        uninstallApk: () => { void uninstallApk() },
+        formatMs,
+      }),
+      h(AppiumEnginePanel, {
+        appiumInfo,
+        appiumBusy,
+        appiumError,
+        installAppium: () => { void installAppium() },
+        toggleAppiumServer: () => { void toggleAppiumServer() },
+      }),
       h(AppProfilesPanel),
       h(
         'div',
