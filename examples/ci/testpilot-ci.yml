@@ -1,0 +1,100 @@
+name: TestPilot Quality Gate
+
+# 可复用示例工作流：将 TestPilot CLI (`tp`) 接入业务仓库的 CI/CD 流水线。
+# 使用方式：
+#   1. 复制本文件到业务仓库的 `.github/workflows/testpilot-ci.yml`
+#   2. 在仓库 Settings → Secrets and variables → Actions 中配置：
+#      - Variable `TESTPILOT_BASE_URL`（例如内网/自建 runner 可访问的宿主地址 http://127.0.0.1:7801）
+#      - Secret   `TESTPILOT_TOKEN`（宿主访问 Token，留空且在同机 runner 时可自动读取 runtime.json）
+#      - Variable `TESTPILOT_SUITE_ID`（如 SUT-001）与 `TESTPILOT_ENV_ID`（如 ENV-001）
+#   3. 详细接入说明见 docs/reference/ci-integration.md。
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      suite_id:
+        description: '测试套件 ID（例如 SUT-001）'
+        required: false
+      env_id:
+        description: '运行环境 ID（例如 ENV-001）'
+        required: false
+      browsers:
+        description: 'Web 多浏览器矩阵（逗号分隔，如 chromium,firefox）'
+        required: false
+        default: 'chromium'
+      milestone:
+        description: '里程碑名称（可选，用于发版质量门禁评估）'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  testpilot-gate:
+    name: TestPilot 自动化套件与发版门禁
+    runs-on: [self-hosted, dsh-qa]
+    timeout-minutes: 20
+    env:
+      TP_BASE_URL: ${{ vars.TESTPILOT_BASE_URL }}
+      TP_TOKEN: ${{ secrets.TESTPILOT_TOKEN }}
+      SUITE_ID: ${{ github.event.inputs.suite_id || vars.TESTPILOT_SUITE_ID }}
+      ENV_ID: ${{ github.event.inputs.env_id || vars.TESTPILOT_ENV_ID }}
+      BROWSERS: ${{ github.event.inputs.browsers || 'chromium' }}
+      MILESTONE: ${{ github.event.inputs.milestone || vars.TESTPILOT_MILESTONE }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check TestPilot host connectivity
+        run: |
+          ARGS=()
+          [ -n "$TP_BASE_URL" ] && ARGS+=(--base-url "$TP_BASE_URL")
+          [ -n "$TP_TOKEN" ] && ARGS+=(--token "$TP_TOKEN")
+          tp doctor "${ARGS[@]}"
+
+      - name: Run TestPilot suite with JUnit report
+        if: env.SUITE_ID != ''
+        run: |
+          mkdir -p artifacts/testpilot
+          ARGS=(run suite "$SUITE_ID" --fail-on-error --junit artifacts/testpilot/junit.xml)
+          [ -n "$ENV_ID" ] && ARGS+=(--env "$ENV_ID")
+          [ -n "$BROWSERS" ] && ARGS+=(--browsers "$BROWSERS")
+          [ -n "$TP_BASE_URL" ] && ARGS+=(--base-url "$TP_BASE_URL")
+          [ -n "$TP_TOKEN" ] && ARGS+=(--token "$TP_TOKEN")
+          tp "${ARGS[@]}" > artifacts/testpilot/suite-run.json
+
+      - name: Evaluate release readiness gate
+        if: always()
+        run: |
+          mkdir -p artifacts/testpilot
+          ARGS=(milestone status --markdown artifacts/testpilot/release-readiness.md --fail-on-blocked)
+          [ -n "$MILESTONE" ] && ARGS+=(--milestone "$MILESTONE")
+          [ -n "$TP_BASE_URL" ] && ARGS+=(--base-url "$TP_BASE_URL")
+          [ -n "$TP_TOKEN" ] && ARGS+=(--token "$TP_TOKEN")
+          tp "${ARGS[@]}" > artifacts/testpilot/release-readiness.json
+
+      - name: Query open defects snapshot
+        if: always()
+        run: |
+          mkdir -p artifacts/testpilot
+          ARGS=(defect list --open)
+          [ -n "$MILESTONE" ] && ARGS+=(--milestone "$MILESTONE")
+          [ -n "$TP_BASE_URL" ] && ARGS+=(--base-url "$TP_BASE_URL")
+          [ -n "$TP_TOKEN" ] && ARGS+=(--token "$TP_TOKEN")
+          tp "${ARGS[@]}" > artifacts/testpilot/open-defects.json
+
+      - name: Publish release readiness to Step Summary
+        if: always()
+        run: |
+          if [ -f artifacts/testpilot/release-readiness.md ]; then
+            cat artifacts/testpilot/release-readiness.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload TestPilot CI artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testpilot-ci-reports-${{ github.run_id }}
+          path: artifacts/testpilot
+          if-no-files-found: ignore
+          retention-days: 14
