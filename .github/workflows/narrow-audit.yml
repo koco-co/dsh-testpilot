@@ -88,6 +88,17 @@ jobs:
             --shots /tmp/tp-audit/narrow/ci-shots \
             --json /tmp/tp-audit/narrow/ci-report.json
 
+      - name: Compare visual baselines (optional)
+        if: always()
+        run: |
+          BASELINE_DIR="${{ vars.QA_VISUAL_BASELINE_DIR || '/tmp/tp-audit/narrow/baseline' }}"
+          node scripts/visual-baseline-diff.mjs \
+            --baseline-dir "$BASELINE_DIR" \
+            --current-dir /tmp/tp-audit/narrow/ci-shots \
+            --diff-dir /tmp/tp-audit/narrow/ci-diff \
+            --threshold 0.5 \
+            --json /tmp/tp-audit/narrow/visual-diff-report.json
+
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@v7
@@ -96,6 +107,8 @@ jobs:
           path: |
             /tmp/tp-audit/narrow/ci-report.json
             /tmp/tp-audit/narrow/ci-shots
+            /tmp/tp-audit/narrow/ci-diff
+            /tmp/tp-audit/narrow/visual-diff-report.json
           if-no-files-found: ignore
           retention-days: 7
 

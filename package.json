@@ -27,6 +27,7 @@
     "audit:empty": "node scripts/empty-cta-audit.mjs",
     "audit:narrow": "node scripts/narrow-audit.mjs",
     "audit:narrow:fast": "node scripts/narrow-audit.mjs --widths 1440,1024,900",
+    "audit:visual-diff": "node scripts/visual-baseline-diff.mjs",
     "demo:db": "node scripts/make-demo-db.mjs",
     "audit:keyboard": "node scripts/keyboard-audit.mjs"
   },
