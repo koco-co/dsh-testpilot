@@ -415,9 +415,9 @@ function printHelp(topic?: string): void {
       '  tp run get <runId>                              查看运行详情、请求/响应与步骤日志',
       '  tp run analyze <runId>                          AI 失败归因分析',
       '  tp run scenario <scenarioId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>] 执行接口节点流',
-      '  tp run web <scriptId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]        执行 Web 自动化脚本',
+      '  tp run web <scriptId> [--env <envId>] [--browser chromium|firefox|webkit] [--async] [--fail-on-error] [--junit <path>] 执行 Web 自动化脚本',
       '  tp run app <scriptId> [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>] 执行 APP 自动化脚本',
-      '  tp run suite <suiteId> [--env <envId>] [--vars <json>] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>] 执行测试套件',
+      '  tp run suite <suiteId> [--env <envId>] [--vars <json>] [--browsers chromium,firefox,webkit] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>] 执行测试套件',
       '  tp db connections                               列出已配置的数据库连接',
       '  tp db schema <connId> [--table <name>]          查看数据库表清单或指定表字段结构',
       '  tp db sql <connId> (--sql <text>|--file|--stdin) [--params <json>] [--limit <n>] 执行只读 SQL',
@@ -951,9 +951,10 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'web') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run web <scriptId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]' })
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run web <scriptId> [--env <envId>] [--browser chromium|firefox|webkit] [--async] [--fail-on-error] [--junit <path>]' })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
+      if (flags.browser) body.browser = flags.browser.trim().toLowerCase()
       if (flags.async === 'true') body.async = true
       const res = await request('POST', `/tp/api/webscripts/${encodeURIComponent(targetId)}/execute`, body)
       finalizeRunOutput(`web:${targetId}`, res, flags)
@@ -969,11 +970,15 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'suite') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run suite <suiteId> [--env <envId>] [--vars <json>] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]' })
+      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run suite <suiteId> [--env <envId>] [--vars <json>] [--browsers chromium,firefox,webkit] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]' })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
       const vars = parseOptionalJson(flags.vars, '--vars')
       if (vars && typeof vars === 'object') body.variables = vars
+      if (flags.browsers) {
+        const list = flags.browsers.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+        if (list.length > 0) body.browsers = Array.from(new Set(list))
+      }
       if (flags.device) body.deviceId = flags.device
       if (flags['app-profile']) body.appProfileId = flags['app-profile']
       const res = await request('POST', `/tp/api/suites/${encodeURIComponent(targetId)}/run`, body)

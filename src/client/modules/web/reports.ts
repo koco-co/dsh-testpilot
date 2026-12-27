@@ -3,7 +3,7 @@ import type React from "react"
 import type { ClientKit } from "../../kit.js"
 import { isDefectModuleVisible } from "../../workbench-config.js"
 import { formatPercent, toErrorMessage } from "../../../shared/utils.js"
-import { webRunScriptId, webRunScriptName, type EnvItem, type RunRecord, type WebRun, type WebRunStep, type WebScript } from "./types.js"
+import { WEB_BROWSER_LABELS, webRunScriptId, webRunScriptName, type EnvItem, type RunRecord, type WebBrowserKind, type WebRun, type WebRunStep, type WebScript } from "./types.js"
 
 export function createWebReportsSection(
   kit: ClientKit,
@@ -101,6 +101,7 @@ export function createWebReportsSection(
                 { className: 'tp-kv' },
                 h(Kv, { label: '运行编号' }, h('span', { className: 'tp-mono' }, run.id)),
                 h(Kv, { label: '脚本地址' }, h('span', { className: 'tp-mono' }, run.request.url)),
+                h(Kv, { label: '浏览器' }, WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? run.browser ?? 'Chromium'),
                 h(Kv, { label: '状态' }, webStatusText(run.status)),
                 h(Kv, { label: '耗时' }, webRunDuration(run)),
                 h(Kv, { label: '开始时间' }, nowText(run.startedAt)),
@@ -308,7 +309,12 @@ export function createWebReportsSection(
                         'td',
                         null,
                         h('div', null, h('div', null, webRunScriptName(run, scripts))),
-                        h('div', { className: 'tp-mono' }, webRunScriptId(run)),
+                        h(
+                          'div',
+                          { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+                          h('span', { className: 'tp-mono' }, webRunScriptId(run)),
+                          h('span', { className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? 'Chromium'),
+                        ),
                       ),
                       h('td', null, h(Badge, { status: run.status })),
                       h('td', null, webRunDuration(run)),
@@ -353,6 +359,32 @@ export function createWebReportsSection(
           hint: lastRun ? nowText(lastRun.startedAt) : '暂无运行',
         }),
       ),
+      runs.length > 0
+        ? h(
+            'div',
+            { className: 'tp-panel', style: { padding: '10px 14px' } },
+            h(
+              'div',
+              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+              h('strong', null, '浏览器兼容性矩阵统计'),
+              h(
+                'div',
+                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) => {
+                  const list = runs.filter((r) => (r.browser ?? 'chromium') === b)
+                  const done = list.filter((r) => r.status === 'passed' || r.status === 'failed' || r.status === 'error')
+                  const ok = done.filter((r) => r.status === 'passed').length
+                  const rate = done.length > 0 ? formatPercent(ok, done.length) : '—'
+                  return h(
+                    'span',
+                    { key: b, className: `tp-pill ${list.length === 0 ? 'tp-pill-gray' : ok === done.length && done.length > 0 ? 'tp-pill-green' : 'tp-pill-amber'}` },
+                    `${WEB_BROWSER_LABELS[b]}：${ok}/${done.length}（${rate}）`,
+                  )
+                }),
+              ),
+            ),
+          )
+        : null,
       cancelError ? h(ErrorBanner, { error: cancelError }) : null,
       h(
         'div',
