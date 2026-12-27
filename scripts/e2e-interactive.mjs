@@ -2148,8 +2148,59 @@ try {
   await defectStrip.getByText(/反复重开/).waitFor({ state: 'visible', timeout: 5000 })
   console.log('✓ E2E 36: 缺陷管理质量分布统计条（高危阻断与反复重开统计）通过')
 
+  // E2E 37: 缺陷详情抽屉「GitHub Issues 同步」卡片渲染与控件核验
+  const e2eGhDefect = await api('/tp/api/defects', {
+    method: 'POST',
+    body: JSON.stringify({ title: `E2E-GitHub同步验证-${Date.now()}`, severity: 'normal', description: '用于验证缺陷详情 GitHub Issues 同步卡片' }),
+  })
+  const e2eGhDefectId = e2eGhDefect?.item?.id
+  if (e2eGhDefectId) created.defectIds.push(e2eGhDefectId)
+  await clickSubmenu('快速开始')
+  await clickSubmenu('缺陷列表')
+  const listViewBtn = page.locator('button', { hasText: '列表视图' }).first()
+  if (await listViewBtn.isVisible().catch(() => false)) {
+    await listViewBtn.click()
+  }
+  const resetFilterBtn = page.getByRole('button', { name: /重置|清除/ }).first()
+  if (await resetFilterBtn.isVisible().catch(() => false)) {
+    await resetFilterBtn.click()
+  }
+  const firstDefectRowBtn = page.locator('tbody tr').first().getByRole('button', { name: '查看', exact: true })
+  await firstDefectRowBtn.waitFor({ state: 'visible', timeout: 10000 })
+  await firstDefectRowBtn.click()
+  await page.getByText('GitHub Issues 同步', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  await page.getByLabel('GitHub 仓库').waitFor({ state: 'visible', timeout: 5000 })
+  await page.getByRole('button', { name: '推送至 GitHub', exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  await page.keyboard.press('Escape')
+  console.log('✓ E2E 37: 缺陷详情抽屉「GitHub Issues 同步」卡片与仓库/推送控件通过')
+
+  // E2E 38: Web 套件多浏览器兼容性矩阵（Chromium + Firefox）勾选保存与报告页矩阵统计条
+  await clickTopModule('Web 自动化')
+  await clickSubmenu('测试套件')
+  const e2eMatrixSuiteName = `E2E多浏览器套件-${Date.now()}`
+  await page.getByRole('button', { name: '新建套件', exact: true }).click()
+  const suiteDrawer = page.locator('.tp-drawer').last()
+  await suiteDrawer.waitFor({ state: 'visible', timeout: 5000 })
+  await suiteDrawer.locator('input.tp-input').first().fill(e2eMatrixSuiteName)
+  await suiteDrawer.getByText('Firefox', { exact: true }).click()
+  await suiteDrawer.locator('.tp-check-list input[type="checkbox"]').first().check()
+  await suiteDrawer.getByRole('button', { name: '保存', exact: true }).click()
+  const matrixSuiteRow = page.locator('tr', { hasText: e2eMatrixSuiteName }).first()
+  await matrixSuiteRow.waitFor({ state: 'visible', timeout: 10000 })
+  await matrixSuiteRow.getByText('Chromium', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  await matrixSuiteRow.getByText('Firefox', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  const suitesAfter = await api('/tp/api/suites?kind=web')
+  for (const s of suitesAfter?.items ?? []) {
+    if (s.name === e2eMatrixSuiteName) {
+      await api(`/tp/api/suites/${encodeURIComponent(s.id)}`, { method: 'DELETE' }).catch(() => {})
+    }
+  }
+  await clickSubmenu('测试报告')
+  await page.getByText('浏览器兼容性矩阵统计').waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 38: Web 套件多浏览器兼容性矩阵保存持久化与报告页统计条通过')
+
   assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
-  console.log('ALL E2E PASSED (36/36, 0 console errors)')
+  console.log('ALL E2E PASSED (38/38, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
