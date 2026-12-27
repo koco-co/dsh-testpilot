@@ -205,7 +205,7 @@ pnpm audit:narrow   # 9 档响应式辅助回归，不阻断
 - 本地等价命令：`pnpm audit:narrow:fast`（三档视口，约 1 分钟）。
 - 视觉基线闭环（#463 / #471 / #473）：在真实宿主运行 `pnpm audit:ui` 生成 `/tmp/tp-audit/ui` 截图后，执行 `pnpm audit:visual-baseline:update` 固化基线至 `/tmp/tp-audit/ui-baseline`，后续改动执行 `pnpm audit:visual-baseline:check`（`--threshold 0.5 --fail-on-diff`）即可进行像素级视觉回归比对并在 `/tmp/tp-audit/ui-diff` 输出洋红高亮差异图。在 self-hosted QA runner 上可通过仓库变量 `QA_VISUAL_BASELINE_DIR` 指定持久化基线目录，通过 `QA_VISUAL_BASELINE_ENFORCE=true`（或 `workflow_dispatch` 的 `visual_mode=observe|enforce|update` 与 `visual_threshold`）在观测与阻断模式间切换；每次巡检自动通过 `scripts/visual-audit-summary.mjs` 输出 GitHub Actions Step Summary 并上传 `ci-diff` 与 `visual-diff-report.json`。脚本本身由 `pnpm test:visual`（`scripts/smoke-visual-gate.mjs`）纳入常规 CI 回归。
 
-接入为 PR 必过检查（需要仓库管理员，两步）：
+接入为 PR 必过检查（需要仓库管理员，先运行 `pnpm qa:runner:check --print-plan` 检查本机工具链、已登记 runner 与变量状态，再按两步启用）：
 
 1. 在巡检机器上登记 self-hosted runner（标签 `dsh-qa`），仓库需已安装 DSH 并 `pnpm install` 过：
 

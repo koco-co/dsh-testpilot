@@ -32,6 +32,7 @@
     "audit:visual-diff": "node scripts/visual-baseline-diff.mjs",
     "audit:visual-baseline:update": "node scripts/visual-baseline-diff.mjs --update --baseline-dir /tmp/tp-audit/ui-baseline --current-dir /tmp/tp-audit/ui",
     "audit:visual-baseline:check": "node scripts/visual-baseline-diff.mjs --baseline-dir /tmp/tp-audit/ui-baseline --current-dir /tmp/tp-audit/ui --diff-dir /tmp/tp-audit/ui-diff --threshold 0.5 --json /tmp/tp-audit/visual-diff-report.json --fail-on-diff",
+    "qa:runner:check": "node scripts/qa-runner-setup.mjs",
     "demo:db": "node scripts/make-demo-db.mjs",
     "audit:keyboard": "node scripts/keyboard-audit.mjs"
   },
