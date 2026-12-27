@@ -44,5 +44,5 @@
 | 编号 | 事项 | 所属 | 现状与原因 | 下一步 |
 |---|---|---|---|---|
 | #85 | self-hosted runner 与窄屏巡检设为 PR 必过 | 工程化 | `.github/workflows/ci.yml` 已覆盖 typecheck / check:skills / build / test；窄屏巡检（`narrow-audit.yml`）依赖真实宿主 runner | 在仓库分支保护中绑定 `ci.yml` 为必过检查，并在 self-hosted runner 就绪后启用窄屏必过 |
-| #88 | 窄屏巡检截图归档与轻量视觉回归 | 工程化 | 已完成脚本与 CI 接入（#463）：`scripts/visual-baseline-diff.mjs` 已接入 `narrow-audit.yml` 并自动上传 diff 产物 | 待 self-hosted runner 就绪并固定基线目录后开启阻断 |
+| #88 | 窄屏巡检截图归档与轻量视觉回归 | 工程化 | 已完成脚本、门禁模式切换、Step Summary 与脚本回归测试（#463 / #471 / #473）：`narrow-audit.yml` 支持 `observe`/`enforce`/`update` 与 `QA_VISUAL_BASELINE_ENFORCE` 变量，且 `pnpm test:visual` 纳入常规 CI | 待 self-hosted runner 就绪并固定基线目录后，先观测数轮再将 `QA_VISUAL_BASELINE_ENFORCE` 设为 `true` 开启阻断 |
 | 多宿主并发提示 | 并行宿主启动时避免静默覆盖快照 | 平台底座 | 已完成：`src/host/core/host-lock.ts`（PID 锁检测 + `/tp/api/health` 暴露 `hostConflict`）与前端顶栏告警条（`src/client/client.tsx`）均已落地 | 保持维护，无需额外排期 |

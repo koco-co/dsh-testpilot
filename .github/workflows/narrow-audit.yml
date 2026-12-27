@@ -18,6 +18,19 @@ on:
         description: '视口宽度（逗号分隔）'
         required: false
         default: '1440,1024,900'
+      visual_mode:
+        description: '视觉回归模式（observe=仅上报不阻断 / enforce=超阈值阻断 / update=更新基线）'
+        required: false
+        type: choice
+        default: 'observe'
+        options:
+          - observe
+          - enforce
+          - update
+      visual_threshold:
+        description: '视觉像素差异阈值（百分比，默认 0.5）'
+        required: false
+        default: '0.5'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -88,16 +101,53 @@ jobs:
             --shots /tmp/tp-audit/narrow/ci-shots \
             --json /tmp/tp-audit/narrow/ci-report.json
 
-      - name: Compare visual baselines (optional)
+      - name: Compare visual baselines
+        if: always()
+        env:
+          INPUT_VISUAL_MODE: ${{ github.event.inputs.visual_mode }}
+          VAR_VISUAL_ENFORCE: ${{ vars.QA_VISUAL_BASELINE_ENFORCE }}
+          VISUAL_THRESHOLD: ${{ github.event.inputs.visual_threshold || vars.QA_VISUAL_DIFF_THRESHOLD || '0.5' }}
+          BASELINE_DIR: ${{ vars.QA_VISUAL_BASELINE_DIR || '/tmp/tp-audit/narrow/baseline' }}
+        run: |
+          if [ -n "$INPUT_VISUAL_MODE" ]; then
+            MODE="$INPUT_VISUAL_MODE"
+          elif [ "$VAR_VISUAL_ENFORCE" = "true" ]; then
+            MODE="enforce"
+          else
+            MODE="observe"
+          fi
+          echo "VISUAL_MODE=$MODE" >> "$GITHUB_ENV"
+
+          if [ "$MODE" = "update" ]; then
+            node scripts/visual-baseline-diff.mjs \
+              --update \
+              --baseline-dir "$BASELINE_DIR" \
+              --current-dir /tmp/tp-audit/narrow/ci-shots
+          elif [ "$MODE" = "enforce" ]; then
+            node scripts/visual-baseline-diff.mjs \
+              --baseline-dir "$BASELINE_DIR" \
+              --current-dir /tmp/tp-audit/narrow/ci-shots \
+              --diff-dir /tmp/tp-audit/narrow/ci-diff \
+              --threshold "$VISUAL_THRESHOLD" \
+              --json /tmp/tp-audit/narrow/visual-diff-report.json \
+              --fail-on-diff
+          else
+            node scripts/visual-baseline-diff.mjs \
+              --baseline-dir "$BASELINE_DIR" \
+              --current-dir /tmp/tp-audit/narrow/ci-shots \
+              --diff-dir /tmp/tp-audit/narrow/ci-diff \
+              --threshold "$VISUAL_THRESHOLD" \
+              --json /tmp/tp-audit/narrow/visual-diff-report.json
+          fi
+
+      - name: Publish audit step summary
         if: always()
         run: |
-          BASELINE_DIR="${{ vars.QA_VISUAL_BASELINE_DIR || '/tmp/tp-audit/narrow/baseline' }}"
-          node scripts/visual-baseline-diff.mjs \
-            --baseline-dir "$BASELINE_DIR" \
-            --current-dir /tmp/tp-audit/narrow/ci-shots \
-            --diff-dir /tmp/tp-audit/narrow/ci-diff \
-            --threshold 0.5 \
-            --json /tmp/tp-audit/narrow/visual-diff-report.json
+          node scripts/visual-audit-summary.mjs \
+            --audit-json /tmp/tp-audit/narrow/ci-report.json \
+            --visual-json /tmp/tp-audit/narrow/visual-diff-report.json \
+            --mode "${VISUAL_MODE:-observe}" \
+            --output "$GITHUB_STEP_SUMMARY"
 
       - name: Upload audit report
         if: always()
