@@ -1,0 +1,298 @@
+/**
+ * 接口、环境、节点流、运行步骤与 Web 脚本实体 Schema（由 entities.ts 拆分）。
+ */
+import { z } from 'zod'
+import { ASSERTION_TYPE, EXTRACT_FROM, HTTP_METHOD, INTERFACE_SOURCE, meta, RUN_STATUS, RUN_STEP_KIND } from './base.js'
+
+export const assertionSchema = z.object({
+  type: ASSERTION_TYPE,
+  /** jsonpath 断言的路径（$.data.items[0].id 子集语法） */
+  path: z.string().max(300).optional(),
+  expected: z.unknown(),
+  message: z.string().max(200).optional(),
+})
+
+export const extractRuleSchema = z.object({
+  name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/),
+  from: EXTRACT_FROM,
+  expr: z.string().min(1).max(300),
+})
+
+/** 接口参数位置（依赖图谱的「参数位置」筛选）。 */
+export const PARAM_IN = z.enum(['path', 'query', 'header', 'body'])
+
+export const paramSchema = z.object({
+  name: z.string().min(1).max(160),
+  in: PARAM_IN,
+  /** OpenAPI 导入时解析出的字段类型与必填标记，用于请求体字段提示。 */
+  type: z.enum(['string', 'number', 'integer', 'boolean', 'object', 'array']).optional(),
+  required: z.boolean().optional(),
+})
+
+/** 接口错误码定义：状态码 + 业务错误码 + 说明，来源为 OpenAPI 文档或人工补充。 */
+export const errorCodeSchema = z.object({
+  code: z.string().trim().min(1).max(80),
+  status: z.number().int().min(100).max(599).optional(),
+  description: z.string().max(1000).default(''),
+})
+
+/** 接口定义的来源文档（OpenAPI / Postman 导入时写入，手工接口为空）。 */
+export const docSourceSchema = z.object({
+  title: z.string().max(200),
+  version: z.string().max(80).optional(),
+  fileName: z.string().max(200).optional(),
+  sourceId: z.string().regex(/^CSRC-\d{3,}$/).optional(),
+  definitionHash: z.string().max(128).optional(),
+  lastImportedAt: z.string().optional(),
+  reviewRequired: z.boolean().optional(),
+})
+
+/** 表单字段（multipart / urlencoded 请求体）：文件字段只记录字段名与类型，值在执行时由调试请求体提供。 */
+export const FORM_FIELD_TYPE = z.enum(['text', 'file'])
+export const formFieldSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  type: FORM_FIELD_TYPE.default('text'),
+  required: z.boolean().default(false),
+})
+
+/** 表单字段定义（运行期以本机文件路径填充文件字段）。 */
+export type FormField = z.infer<typeof formFieldSchema>
+
+/** 失败重试策略（#156，默认 maxAttempts=1 即不重试）。 */
+export const retryPolicySchema = z.object({
+  maxAttempts: z.number().int().min(1).max(5).default(1),
+  backoffMs: z.number().int().min(100).max(30_000).default(500),
+  backoffFactor: z.number().min(1).max(4).default(2),
+  maxBackoffMs: z.number().int().min(100).max(60_000).default(10_000),
+  retryOn: z
+    .object({
+      networkError: z.boolean().default(true),
+      status5xx: z.boolean().default(true),
+      statusCodes: z.array(z.number().int().min(100).max(599)).max(10).default([]),
+      assertionFailed: z.boolean().default(false),
+    })
+    .default({ networkError: true, status5xx: true, statusCodes: [], assertionFailed: false }),
+})
+export type RetryPolicy = z.infer<typeof retryPolicySchema>
+
+export const interfaceSchema = z.object({
+  id: z.string().regex(/^API-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().min(1).max(200),
+  method: HTTP_METHOD,
+  path: z.string().min(1).max(500),
+  module: z.string().max(80),
+  summary: z.string().max(2000),
+  headers: z.record(z.string(), z.string()).default({}),
+  /** 接口定义的请求体原文（JSON 或文本，支持 {{变量}} 替换）；空串表示不发送请求体。 */
+  body: z.string().max(200_000).default(''),
+  assertions: z.array(assertionSchema).max(20).default([]),
+  extracts: z.array(extractRuleSchema).max(20).default([]),
+  /** OpenAPI 导入时解析出的请求参数（用于依赖图谱推断；手工接口可为空）。 */
+  params: z.array(paramSchema).max(100).default([]),
+  /** OpenAPI 导入时解析出的响应字段（形如 token、items[].product_id；用于依赖图谱推断）。 */
+  responseFields: z.array(z.string().max(160)).max(100).default([]),
+  /** 来源文档信息（OpenAPI / Postman 导入时写入，用于追溯定义出处）。 */
+  docSource: docSourceSchema.nullable().default(null),
+  /** OpenAPI 2xx 响应示例（已脱敏，最多 3 条；二进制响应以「[二进制响应 media/type]」占位）。 */
+  responseExamples: z.array(z.string().max(2000)).max(5).default([]),
+  /** 错误码定义（OpenAPI 非 2xx 响应解析，手工接口可为空）。 */
+  errorCodes: z.array(errorCodeSchema).max(50).default([]),
+  /** 请求内容类型；默认 JSON，导入 multipart / urlencoded 接口时按文档写入。 */
+  contentType: z.string().max(120).default('application/json'),
+  /** 表单字段（multipart / urlencoded）；JSON 请求体为空。 */
+  formData: z.array(formFieldSchema).max(50).default([]),
+  /** 失败重试策略（#156，默认不重试）。 */
+  retry: retryPolicySchema.nullable().optional(),
+  /** 本机轻量 Mock 自定义 HTTP 状态码覆写（100–599，留空默认 200）。 */
+  mockStatus: z.number().int().min(100).max(599).nullable().optional(),
+  /** 本机轻量 Mock 自定义响应体（留空按 responseFields 自动生成）。 */
+  mockBody: z.string().max(100_000).nullable().optional(),
+  /** 本机轻量 Mock 弱网延迟模拟（毫秒，0–30000）。 */
+  mockDelayMs: z.number().int().min(0).max(30_000).nullable().optional(),
+  source: INTERFACE_SOURCE,
+  status: z.enum(['draft', 'confirmed']),
+  ...meta,
+})
+
+export const ENV_SCOPE = z.enum(['api', 'web', 'perf'])
+
+export const environmentSchema = z.object({
+  id: z.string().regex(/^ENV-\d{3,}$/),
+  projectId: z.string(),
+  scope: ENV_SCOPE.default('api'),
+  name: z.string().min(1).max(80),
+  baseUrl: z.string().url().max(500),
+  variables: z
+    .array(
+      z.object({
+        key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/),
+        value: z.string().max(2000),
+        secret: z.boolean().default(false),
+      }),
+    )
+    .max(50)
+    .default([]),
+  authConfig: z.object({
+    type: z.enum(['none', 'api_key', 'bearer', 'login_fixture']).default('none'),
+    headerName: z.string().max(80).optional(),
+    tokenRef: z.string().max(120).optional(),
+    fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
+  }).optional(),
+  defaultDbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  ...meta,
+})
+
+export const runStepAttemptSchema = z.object({
+  attempt: z.number().int().min(1),
+  status: RUN_STATUS,
+  statusCode: z.number().int().nullable(),
+  ms: z.number(),
+  error: z.string().nullable(),
+  at: z.string(),
+})
+export type RunStepAttempt = z.infer<typeof runStepAttemptSchema>
+
+/** 节点流（用例编排）步骤：request 调接口，wait 等待。 */
+export const SCENARIO_STEP_KIND = z.enum(['request', 'wait', 'condition', 'loop', 'db_assert'])
+
+export const scenarioStepSchema = z.object({
+  nodeId: z.string().regex(/^[NPT]\d{1,3}$/),
+  name: z.string().min(1).max(120),
+  kind: SCENARIO_STEP_KIND,
+  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().default(null),
+  waitMs: z.number().int().min(0).max(10_000).default(0),
+  conditionExpr: z.string().max(500).optional(),
+  loopCount: z.number().int().min(1).max(100).optional(),
+  dbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  sqlSnippetId: z.string().regex(/^SQL-\d{3,}$/).nullable().optional(),
+  expectedRowCount: z.number().int().nonnegative().optional(),
+  /** 步骤级请求头覆盖（与接口定义合并，步骤优先，支持 {{变量}} 替换）。 */
+  headers: z.record(z.string(), z.string()).optional(),
+  /** 步骤级请求体覆盖；为空时沿用接口定义，支持 {{变量}} 替换。 */
+  body: z.string().max(200_000).nullable().default(null),
+  /** 步骤失败后是否继续执行后续步骤（默认 false，失败即停）。 */
+  continueOnError: z.boolean().optional(),
+  /** 步骤所属分组名称（用于长链路折叠展示）。 */
+  group: z.string().max(80).optional(),
+  /** 是否禁用该步骤（执行时跳过不中断流程）。 */
+  disabled: z.boolean().optional(),
+  assertions: z.array(assertionSchema).max(20).default([]),
+  extracts: z.array(extractRuleSchema).max(20).default([]),
+  retry: retryPolicySchema.optional(),
+  /** 步骤级前后置 JS 脚本（#163）。 */
+  preScript: z.string().max(20_000).optional(),
+  postScript: z.string().max(20_000).optional(),
+  postScriptAlways: z.boolean().optional(),
+})
+
+export const SCRIPT_SYNC_STATUS = z.enum(['synced', 'upstream_warning', 'pending_sync', 'upstream_deprecated'])
+export const TRIAGE_CONCLUSION = z.enum(['unassigned', 'env_or_flaky', 'script_or_contract', 'real_defect'])
+
+export const scenarioSchema = z.object({
+  id: z.string().regex(/^SCN-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(2000).default(''),
+  /** 测试夹具（FIX-###）：执行时先跑夹具步骤，再跑本节点流步骤（v1.2.5）。 */
+  fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().default(null),
+  /** 场景级整体超时（ms，#156）。 */
+  timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
+  steps: z.array(scenarioStepSchema).max(30).default([]),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).default('draft'),
+  syncStatus: SCRIPT_SYNC_STATUS.optional(),
+  ...meta,
+})
+
+/** 节点流执行后写入 Run 的单节点结果。 */
+export const runStepSchema = z.object({
+  index: z.number().int().min(0),
+  nodeId: z.string(),
+  name: z.string(),
+  kind: RUN_STEP_KIND,
+  status: RUN_STATUS,
+  /** 步骤是否因禁用或条件不满足而被跳过。 */
+  skipped: z.boolean().optional(),
+  statusCode: z.number().int().nullable(),
+  ms: z.number(),
+  assertions: z
+    .array(
+      z.object({
+        type: ASSERTION_TYPE,
+        ok: z.boolean(),
+        expected: z.unknown(),
+        actual: z.unknown(),
+        message: z.string(),
+      }),
+    )
+    .max(30)
+    .default([]),
+  extracted: z.record(z.string(), z.string()).default({}),
+  request: z
+    .object({
+      method: z.string(),
+      url: z.string(),
+      headers: z.record(z.string(), z.string()).default({}),
+      body: z.string().nullable().default(null),
+    })
+    .nullable()
+    .optional(),
+  response: z
+    .object({
+      status: z.number().int().nullable(),
+      headers: z.record(z.string(), z.string()).default({}),
+      bodyPreview: z.string().default(''),
+    })
+    .nullable()
+    .optional(),
+  attempts: z.array(runStepAttemptSchema).max(10).optional(),
+  scriptLogs: z.array(z.string().max(500)).max(200).optional(),
+  error: z.string().nullable().default(null),
+  /** 中文主文案对应的原始底层错误，供运行详情折叠查看（#133；旧记录可缺省）。 */
+  errorDetail: z.string().max(4000).nullable().optional(),
+})
+
+export const WEB_BROWSER = z.enum(['chromium', 'firefox', 'webkit'])
+export type WebBrowser = z.infer<typeof WEB_BROWSER>
+
+export const webScriptSchema = z.object({
+  id: z.string().regex(/^WEB-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(2000).default(''),
+  source: z.string().min(1).max(200_000),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+  syncStatus: SCRIPT_SYNC_STATUS.optional(),
+  headless: z.boolean().default(true),
+  /** 默认执行浏览器内核（#460，默认 chromium）。 */
+  browser: WEB_BROWSER.optional(),
+  lastRunId: z.string().nullable().default(null),
+  /** 来源功能用例（CASE-###，#187）。 */
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  /** 来源批量生成批次（ABATCH-###，#188）。 */
+  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
+  ...meta,
+})
+
+export const webScriptCreate = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(2000).optional(),
+  source: z.string().min(1).max(200_000),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+  headless: z.boolean().optional(),
+  browser: WEB_BROWSER.optional(),
+  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
+  rebind: z.boolean().optional(),
+})
+
+export const webScriptPatch = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(2000).optional(),
+  source: z.string().min(1).max(200_000).optional(),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+  headless: z.boolean().optional(),
+  browser: WEB_BROWSER.optional(),
+  expectedVersion: z.number().int().min(1).optional(),
+})
+
