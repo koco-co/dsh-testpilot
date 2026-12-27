@@ -203,6 +203,7 @@ pnpm audit:narrow   # 9 档响应式辅助回归，不阻断
 - 拉取请求：仓库变量 `QA_NARROW_AUDIT=true` 时对改动 `src/client/**` 的 PR 强制跑三档；未开启变量时给 PR 打 `narrow-audit` 标签同样会触发（按需门禁，避免未配置 runner 的仓库出现红叉）。
 - 定时巡检：变量启用后每天 03:00（Asia/Taipei）全量 9 档跑完全部页面；`main` 上改动样式 / 表格组件 / 巡检脚本时也会自动触发。
 - 本地等价命令：`pnpm audit:narrow:fast`（三档视口，约 1 分钟）。
+- 视觉基线闭环（#463 / #471）：在真实宿主运行 `pnpm audit:ui` 生成 `/tmp/tp-audit/ui` 截图后，执行 `pnpm audit:visual-baseline:update` 固化基线至 `/tmp/tp-audit/ui-baseline`，后续改动执行 `pnpm audit:visual-baseline:check`（`--threshold 0.5 --fail-on-diff`）即可进行像素级视觉回归比对并在 `/tmp/tp-audit/ui-diff` 输出洋红高亮差异图。在 self-hosted QA runner 上可通过仓库变量 `QA_VISUAL_BASELINE_DIR` 指定持久化基线目录，工作流会在每次巡检后自动上传 `ci-diff` 与 `visual-diff-report.json`。
 
 接入为 PR 必过检查（需要仓库管理员，两步）：
 
