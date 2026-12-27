@@ -1,10 +1,10 @@
 # 产品路线图与推迟项
 
-> 状态：持续维护｜更新日期：2026-12-27｜适用版本：v1.20.0
+> 状态：持续维护｜更新日期：2026-12-27｜适用版本：v1.21.0
 >
 > 规则：任何当前版本未实现或主动推迟的能力必须登记在本文件，避免需求遗漏。
 
-## 1. 当前版本基线（v1.20.0 已落地）
+## 1. 当前版本基线（v1.21.0 已落地）
 
 | 领域 | 已落地核心能力 |
 |---|---|
@@ -12,12 +12,12 @@
 | **Agent 集成** | `cordis.patch.yml` 随 bundle 声明「测试模式」预设；采用 CLI-first 统一主通道（0 个 Host 内置工具，Host 启动时自动把 `~/.cache/dsh-testpilot/bin` 注入 `PATH` 并安全软链全局 `tp` / `testpilot` 短命令；支持 `tp run suite` 套件无头执行、`--fail-on-error` 退出码 `2`、`--junit` XML 报告、`tp milestone status` 发版质量门禁与 `tp defect list` 查询）；8 个测试模式专属技能；规范中文书面语预填提示词 + 本地文档落盘仅传路径；测试模式工作区文件落地规范（五目录按需创建、命名与脱敏、AGENTS.md 优先） |
 | **功能测试** | 项目知识库、项目文档（含 `.docx` 解析、上传格式校验/重复识别/删除与文档规范化）、功能需求、业务规则、测试点、测试用例（结构化字段、AI 三维预评审、CSV/Markdown 表格批量导入、共享步骤库表单绑定与详情自动展开、一对多关联脚本聚合状态与快照管理）、上游变更逐层「待更新」阻断与 L2 确认清除、待澄清、经验沉淀、源码变更影响与合并 L2 精准回归、回归清单与跨模块发版质量评估报告（`READY / CONDITIONAL / BLOCKED`，支持 Markdown/HTML 一键导出）、覆盖审计、追溯矩阵、资产导出与备份恢复 |
 | **接口自动化** | AI 辅助 / OpenAPI（含重新导入变更对比与移除接口影响计算）/ Postman / Newman / cURL 导入、左右分栏请求/响应调试工作台（含响应字段速采筛选、一键生成存在性断言与整包 JSON Schema 契约断言）、`schema` 子路径断言、8 个内置动态变量（`{{$uuid}}` / `{{$timestamp}}` 等）与 `{{` 自动补全/解析预览、基于接口契约的本机轻量 Mock 服务（`/tp/api/mock/*`，支持自定义 `mockStatus` / `mockBody` / `mockDelayMs` 弱网延迟与前端实时预览）、三种统一环境鉴权（Bearer / API-Key / Login Fixture）与默认只读 DB 连接绑定、节点流编排器（支持 `request` / `wait` / `condition` / `loop` / `db_assert`、步骤分组折叠与单步禁用跳过、前置/后置夹具、断点调试与 CSV 数据驱动后台父子批次执行）、草稿 L2 一次性凭证试跑、接口依赖图谱、SSE 实时执行事件流、套件自动重试（0–3 次，重试通过标偶发）与父子批次汇总、归因三分类人工覆写与聚合重算、cron 执行计划、多格式报告导出 |
-| **Web 自动化** | Playwright 脚本编辑与子进程回放、Playwright 录制器（codegen）一键唤起与自动转换回填、受控智能巡检（`POST /tp/api/webscripts/explore`）、草稿 L2 试跑、截图与按需 Trace 录制策略（`always` / `on-failure` / `on-first-retry`）、纯 Node PNG 视觉基线对比、报告失败副本自愈与 L2 确认生效（转「自愈验证」）、公共步骤片段、Web 套件与定时执行计划、覆盖率分析 |
+| **Web 自动化** | Playwright 脚本编辑与多浏览器兼容性矩阵（Chromium / Firefox / WebKit，#460）子进程回放、Playwright 录制器（codegen）一键唤起与自动转换回填、受控智能巡检（`POST /tp/api/webscripts/explore`）、草稿 L2 试跑、截图与按需 Trace 录制策略（`always` / `on-failure` / `on-first-retry`）、纯 Node PNG 视觉基线对比、报告失败副本自愈与 L2 确认生效（转「自愈验证」）、公共步骤片段、Web 套件与定时执行计划、覆盖率分析 |
 | **APP 自动化** | 设备登记与 adb 探测、设备工作台（adb 截图轮询、触控/按键与真实 `adb uiautomator dump` 控件树语义拾取）、Appium 托管安装与服务启停、`adb reverse / forward` 端口转发管理、APP 被测应用档案（L3，生产默认禁执行、定时计划按档案隔离）、APP 脚本执行与草稿 L2 试跑、公共流程资产、串行套件配置与测试报告 |
 | **性能测试** | 内置 HTTP 压测引擎（TPS / P50 / P90 / P95 / P99 / SLA 判定 / 阶梯加压 `rampUpSec` / 有限步接口链路多步压测 `scenarioId` / 自动熔断 / 重定向拦截）、参数化数据集、压测计划、Prometheus 兼容监控采集器与 PromQL 面板、运行记录固化监控快照（`hybrid` / `host` 降级）、双记录并排对比与 P95/TPS SVG 趋势图、一键 AI 瓶颈诊断/起草缺陷 |
 | **数据库配置** | PostgreSQL / MySQL / SQLite 三引擎只读连接与测试、表结构与数据分页筛选、三栏一体只读 SQL 工作台（左侧数据表/列树与公共 SQL 速览、右上带参数绑定与补全的 SQL 编辑器、右下结果网格与 CSV/JSON 导出） |
-| **缺陷管理** | 列表与看板双视图、严重级分布、里程碑关联与质量分布统计条（未关闭高危/阻断与反复重开计数自动递增）、关联运行与失败归因一键提单、新建与详情实时相似缺陷防重提示、已解决缺陷真实脚本重跑一键复测（失败自动重开、通过建议关单）、状态流转、Markdown 台账导出 |
-| **文档与工程化** | P0 安全底座（`uiNonce` 源校验、L2/L3 凭证与防重放、DNS 重绑定与 302 拦截、安全上限配置）、技能/工具/CLI 门禁脚本（`pnpm check:skills`）、窄屏回归巡检（`pnpm audit:ui` / `pnpm audit:narrow`）、多宿主进程并发 PID 锁与冲突检测（`/tp/api/health` 暴露 `hostConflict`）、GitHub Actions CI 质量门禁（`.github/workflows/ci.yml`） |
+| **缺陷管理** | 列表与看板双视图、严重级分布、里程碑关联与质量分布统计条（未关闭高危/阻断与反复重开计数自动递增）、关联运行与失败归因一键提单、新建与详情实时相似缺陷防重提示、已解决缺陷真实脚本重跑一键复测（失败自动重开、通过建议关单）、GitHub Issues 轻量双向同步（推送建单与拉取状态联动，#459）、状态流转、Markdown 台账导出 |
+| **文档与工程化** | P0 安全底座（`uiNonce` 源校验、L2/L3 凭证与防重放、DNS 重绑定与 302 拦截、安全上限配置）、技能/工具/CLI 门禁脚本（`pnpm check:skills`）、窄屏回归巡检与纯 Node 视觉回归基线比对脚本（`pnpm audit:ui` / `pnpm audit:narrow` / `pnpm audit:visual-diff`，#463）、热点路由 `src/host/routes/runs.ts` 按执行域拆分（#461）、多宿主进程并发 PID 锁与冲突检测（`/tp/api/health` 暴露 `hostConflict`）、GitHub Actions CI 质量门禁（`.github/workflows/ci.yml`） |
 
 ## 2. 剩余推迟项清单
 
@@ -34,7 +34,7 @@
 | | #85 `ci.yml` 绑定分支保护 | 已完成：`main` 分支保护已将 `verify` 设为必过检查 |
 | | 用例节点流分组视图与细节打磨 | 已完成（#452）：支持步骤分组折叠与单步禁用跳过执行 |
 | | 前端 `src/client/client.tsx` 持续按业务域拆分 | 已完成样式/文案/图标/提示词/配置与元素包装器（`ui/element-wrapper.ts`）拆分，并将 `modules/api.ts`、`modules/functional.ts`、`run-detail.ts`、`runs.ts`、`settings.ts`、`guides.ts` 全部独立成模块 |
-| **Web 与 APP** | Playwright 录制器（codegen）与多浏览器矩阵 | 录制器（codegen）已接入脚本编辑抽屉并自动回填；多浏览器矩阵继续推迟，优先保障 Chromium 稳定回放 |
+| **Web 与 APP** | Playwright 录制器（codegen）与多浏览器矩阵 | 已完成（#435 / #460）：录制器（codegen）已接入脚本编辑抽屉；Web 脚本与套件已支持 Chromium / Firefox / WebKit 多浏览器兼容性矩阵 |
 | | 高帧率 scrcpy 投屏与 iOS 真机执行 | Android 已交付 Appium 托管执行、adb 投屏触控与 `uiautomator dump` 控件树解析；scrcpy 流与 iOS 留待远期评估 |
 | **文档与报告** | 扫描件 PDF OCR 解析 | 当前已支持 Markdown / JSON / HTML / PDF 报告导出与文本层 PDF 解析，图片与扫描件通过 AI 读取本地路径处理 |
 | **团队协同** | 多角色权限、Git 资产双向同步与外部通知 Webhook | 当前定位单机个人使用，架构预留扩展空间 |
@@ -44,5 +44,5 @@
 | 编号 | 事项 | 所属 | 现状与原因 | 下一步 |
 |---|---|---|---|---|
 | #85 | self-hosted runner 与窄屏巡检设为 PR 必过 | 工程化 | `.github/workflows/ci.yml` 已覆盖 typecheck / check:skills / build / test；窄屏巡检（`narrow-audit.yml`）依赖真实宿主 runner | 在仓库分支保护中绑定 `ci.yml` 为必过检查，并在 self-hosted runner 就绪后启用窄屏必过 |
-| #88 | 窄屏巡检截图归档与轻量视觉回归 | 工程化 | 依赖 CI 运行环境落点 | CI 归档截图并做基线比对 |
+| #88 | 窄屏巡检截图归档与轻量视觉回归 | 工程化 | 已完成脚本与 CI 接入（#463）：`scripts/visual-baseline-diff.mjs` 已接入 `narrow-audit.yml` 并自动上传 diff 产物 | 待 self-hosted runner 就绪并固定基线目录后开启阻断 |
 | 多宿主并发提示 | 并行宿主启动时避免静默覆盖快照 | 平台底座 | 已完成：`src/host/core/host-lock.ts`（PID 锁检测 + `/tp/api/health` 暴露 `hostConflict`）与前端顶栏告警条（`src/client/client.tsx`）均已落地 | 保持维护，无需额外排期 |
