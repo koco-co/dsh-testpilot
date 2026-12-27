@@ -374,7 +374,7 @@ export function createWebReportsSection(
                   const list = runs.filter((r) => (r.browser ?? 'chromium') === b)
                   const done = list.filter((r) => r.status === 'passed' || r.status === 'failed' || r.status === 'error')
                   const ok = done.filter((r) => r.status === 'passed').length
-                  const rate = done.length > 0 ? formatPercent(ok, done.length) : '—'
+                  const rate = done.length > 0 ? formatPercent(ok / done.length) : '—'
                   return h(
                     'span',
                     { key: b, className: `tp-pill ${list.length === 0 ? 'tp-pill-gray' : ok === done.length && done.length > 0 ? 'tp-pill-green' : 'tp-pill-amber'}` },
