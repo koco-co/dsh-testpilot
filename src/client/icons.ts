@@ -93,9 +93,6 @@ export function createIconHelpers(h: typeof React.createElement) {
         // 齿轮设置
         return h('svg', common, h('circle', { cx: 8, cy: 8, r: 2.2, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
       // 项目知识库
-      case 'knowledge':
-        // 翻开的书
-        return h('svg', common, h('path', { d: 'M2.2 3.4h4a2 2 0 011.8 1.2v8.4a1.8 1.8 0 00-1.6-1H2.2V3.4zM13.8 3.4h-4A2 2 0 008 4.6V13a1.8 1.8 0 011.6-1h4.2V3.4z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }))
       case 'docs':
         // 折角文档
         return h('svg', common, h('path', { d: 'M4 2.2h5.2L12.5 5.5v8.3H4V2.2z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }), h('path', { d: 'M9 2.2v3.3h3.5M6 8.2h4M6 10.7h3', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
@@ -121,41 +118,17 @@ export function createIconHelpers(h: typeof React.createElement) {
         return h('svg', common, h('path', { d: 'M3 3.2h10a1.4 1.4 0 011.4 1.4v6a1.4 1.4 0 01-1.4 1.4H7.2L4.2 14v-2H3a1.4 1.4 0 01-1.4-1.4v-6A1.4 1.4 0 013 3.2z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }), h('path', { d: 'M6.8 6.4a1.3 1.3 0 012.4.6c0 .8-1.2 1-1.2 1.8', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }), h('circle', { cx: 8, cy: 10.2, r: 0.65, fill: 'currentColor' }))
 
       // 代码分析
-      case 'source':
-        // Git 分支
-        return h('svg', common, h('circle', { cx: 4.5, cy: 3.8, r: 1.5, stroke: 'currentColor', strokeWidth: 1.25 }), h('circle', { cx: 4.5, cy: 12.2, r: 1.5, stroke: 'currentColor', strokeWidth: 1.25 }), h('circle', { cx: 11.5, cy: 6.2, r: 1.5, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M4.5 5.3v5.4M11.5 7.7c0 2.2-1.8 3-4 3H6', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
-      case 'business-analysis':
-        // 放大镜分析
-        return h('svg', common, h('circle', { cx: 7.2, cy: 7.2, r: 4.5, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M10.6 10.6l3 3M5.4 7.8l1.2-1.4 1.2 1 1.4-1.8', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round' }))
       case 'change-impact':
         // 闪电影响
         return h('svg', common, h('path', { d: 'M9 2L3.8 8.8h4L7 14l5.2-6.8h-4L9 2z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }))
-      case 'regression':
-      case 'regressions':
-        // 循环回归
-        return h('svg', common, h('path', { d: 'M3.2 7.5a4.8 4.8 0 018.4-3M12.8 8.5a4.8 4.8 0 01-8.4 3', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }), h('path', { d: 'M11.8 2.4v2.4H9.4M4.2 13.6v-2.4h2.4', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round' }))
 
       // 质量与覆盖
-      case 'coverage':
-      case 'interface-coverage':
-        // 环形饼图
-        return h('svg', common, h('path', { d: 'M8 2.4A5.6 5.6 0 1013.6 8H8V2.4z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }), h('path', { d: 'M9.8 2.7A5.6 5.6 0 0113.3 6.2H9.8V2.7z', stroke: 'currentColor', strokeWidth: 1.2, strokeLinejoin: 'round' }))
-      case 'requirement-coverage':
-        // 横向进度条
-        return h('svg', common, h('path', { d: 'M2.5 4.2h11M2.5 8h7.8M2.5 11.8h5.2', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round' }), h('circle', { cx: 12.2, cy: 11.2, r: 1.6, stroke: 'currentColor', strokeWidth: 1.2 }))
       case 'traceability':
         // 链路链接
         return h('svg', common, h('path', { d: 'M6.6 9.4l2.8-2.8M6.5 11.5l-1.2 1.2a2.4 2.4 0 01-3.4-3.4l1.2-1.2M9.5 4.5l1.2-1.2a2.4 2.4 0 013.4 3.4l-1.2 1.2', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
-      case 'standards':
-        // 书签规范
-        return h('svg', common, h('path', { d: 'M4.2 2.4h7.6a1 1 0 011 1v10.4L8 10.8l-4.8 3V3.4a1 1 0 011-1z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }))
-      case 'db-design':
       case 'connections':
         // 数据库圆柱
         return h('svg', common, h('ellipse', { cx: 8, cy: 4, rx: 4.8, ry: 1.9, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M3.2 4v8c0 1.1 2.1 1.9 4.8 1.9s4.8-.8 4.8-1.9V4M3.2 8c0 1.1 2.1 1.9 4.8 1.9s4.8-.8 4.8-1.9', stroke: 'currentColor', strokeWidth: 1.25 }))
-      case 'data':
-        // 文件夹检索
-        return h('svg', common, h('path', { d: 'M2.4 4.2a1.2 1.2 0 011.2-1.2h2.8l1.4 1.4h4.6a1.2 1.2 0 011.2 1.2v6.2a1.2 1.2 0 01-1.2 1.2H3.6a1.2 1.2 0 01-1.2-1.2V4.2z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }))
       case 'settings-data':
         // 归档存储箱
         return h('svg', common, h('rect', { x: 2.2, y: 2.8, width: 11.6, height: 3, rx: 0.9, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M3.4 5.8v6.6a1.2 1.2 0 001.2 1.2h6.8a1.2 1.2 0 001.2-1.2V5.8M6.4 9h3.2', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' }))
@@ -167,7 +140,6 @@ export function createIconHelpers(h: typeof React.createElement) {
       case 'dependency-graph':
         // 依赖拓扑节点
         return h('svg', common, h('circle', { cx: 3.8, cy: 8, r: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }), h('circle', { cx: 12.2, cy: 4.2, r: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }), h('circle', { cx: 12.2, cy: 11.8, r: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M5.4 7.3l5.2-2.4M5.4 8.7l5.2 2.4', stroke: 'currentColor', strokeWidth: 1.2 }))
-      case 'business-flows':
       case 'flow':
       case 'flows':
         // 业务流程图
@@ -192,9 +164,6 @@ export function createIconHelpers(h: typeof React.createElement) {
         return h('svg', common, h('path', { d: 'M3.4 12.8V8.8M8 12.8V4.2M12.6 12.8V6.6', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }))
 
       // Web / APP 专属
-      case 'explore':
-        // 指南针智能探索
-        return h('svg', common, h('circle', { cx: 8, cy: 8, r: 5.5, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M10.4 5.6L9 9l-3.4 1.4L7 7l3.4-1.4z', stroke: 'currentColor', strokeWidth: 1.2, strokeLinejoin: 'round' }))
       case 'devices':
         // 手机设备
         return h('svg', common, h('rect', { x: 4.5, y: 2, width: 7, height: 12, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M7.2 11.6h1.6', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }))
@@ -227,9 +196,6 @@ export function createIconHelpers(h: typeof React.createElement) {
       case 'sql-query':
         // 终端命令 >_
         return h('svg', common, h('rect', { x: 2.2, y: 2.8, width: 11.6, height: 10.4, rx: 1.8, stroke: 'currentColor', strokeWidth: 1.25 }), h('path', { d: 'M5 6.4L7.2 8.2 5 10M8.4 10h2.8', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round' }))
-      case 'shared-sql':
-        // 收藏 SQL 模板
-        return h('svg', common, h('path', { d: 'M4.2 2.4h7.6a1 1 0 011 1v10.4L8 10.8l-4.8 3V3.4a1 1 0 011-1z', stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' }), h('path', { d: 'M6.2 6h3.6', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
 
       // 缺陷管理
       case 'defects':

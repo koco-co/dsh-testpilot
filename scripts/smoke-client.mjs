@@ -63,55 +63,42 @@ const EXPECTED_ZH = {
   navSettings: '设置',
   pageDefects: '缺陷列表',
   pageTestsuiteOverview: '快速开始',
-  pageTestsuiteKnowledge: '知识库',
   pageTestsuiteDocs: '项目文档',
-  pageTestsuiteStandards: '公共规范',
-  pageTestsuiteSource: '源码与版本',
   pageTestsuiteExperience: '经验沉淀',
-  pageTestsuiteBusinessAnalysis: '业务分析',
   pageTestsuiteChangeImpact: '变更影响',
-  pageTestsuiteRegression: '回归清单',
-  pageTestsuiteRequirementCoverage: '需求覆盖',
-  pageTestsuiteDbDesign: '数据库设计',
+  pageTestsuiteTraceability: '追溯矩阵',
   pageTestsuiteFunctionModules: '功能模块',
   pageTestsuiteBusinessRules: '业务规则',
   pageTestsuiteTestpoints: '测试点',
+  pageTestsuiteCaseSpecs: '用例规范',
   pageTestsuiteCases: '测试用例',
   pageTestsuiteClarifications: '待澄清事项',
-  pageTestsuiteCoverage: '覆盖审计',
-  pageTestsuiteData: '数据与知识库',
   pageTestsuiteSettingsData: '项目设置与数据',
   pageApiOverview: '快速开始',
-  pageApiInterfaceCoverage: '接口覆盖率',
   pageApiInterfaces: '接口管理',
   pageApiDependencyGraph: '依赖图谱',
-  pageApiStandards: '测试规范',
   pageApiCases: '测试用例',
-  pageApiBusinessFlows: '业务流程',
   pageApiFixtures: '测试夹具',
   pageApiEnvironments: '测试环境',
   pageApiSuites: '测试套件',
   pageApiPlans: '执行计划',
   pageApiReports: '测试报告',
   pageWebOverview: '快速开始',
-  pageWebExplore: '探索测试',
   pageWebEnv: '环境配置',
   pageWebCases: '自动化用例',
   pageWebCasesSub: '使用 Playwright 脚本维护 Web 自动化步骤，执行后自动留存截图与 Trace 追踪文件',
   pageWebSuites: '测试套件',
   pageWebFlows: '公共流程与状态',
-  pageWebCoverage: '覆盖率分析',
   pageWebReports: '测试报告',
   pageWebReportsSub: '汇总 Web 脚本运行结果，查看逐步骤明细、截图与 Trace 证据',
+  pageAppQuickstart: '快速开始',
   pageAppDevices: '设备管理',
   pageAppDeviceWorkbench: '设备工作台',
   pageAppEnvSimulator: '环境与模拟',
   pageAppCases: '自动化用例',
   pageAppFlows: '公共流程',
   pageAppSerialSuites: '串行套件',
-  pageAppRegressions: '批量回归',
   pageAppReports: '测试报告',
-  pageAppCoverage: '功能覆盖',
   pagePerfOverview: '快速开始',
   pagePerfEnvironments: '压测环境',
   pagePerfCollectors: '服务器数据采集',
@@ -119,10 +106,11 @@ const EXPECTED_ZH = {
   pagePerfScenarios: '压测场景',
   pagePerfPlans: '压测计划',
   pagePerfRecords: '压测记录',
+  pageDbQuickstart: '快速开始',
   pageDbConnections: '数据库连接',
   pageDbSchema: '表结构与映射',
   pageDbSqlQuery: 'SQL 查询',
-  pageDbSharedSql: '公共 SQL',
+  pageDefectQuickstart: '快速开始',
 }
 
 let dictionaries
@@ -290,7 +278,6 @@ for (const expected of [
   '新建功能模块',
   '新建业务规则',
   '新建用例',
-  '源码与版本',
   '经验沉淀',
   '需求覆盖',
   '上传图片',
@@ -310,10 +297,6 @@ for (const expected of [
   '审计日志',
   '按指派人筛选',
   '未指派',
-  '模块知识卡片',
-  '梳理范围',
-  '规则与证据',
-  'AI 分析此版本',
   '分析变更影响',
   '可能受影响的模块',
   '回归条目',
@@ -325,7 +308,6 @@ for (const expected of [
   'AI 自动分析测试范围',
   '开始 AI 生成',
   '解析并进入 AI 对话 →',
-  '在会话中分析此版本',
   '文档路径',
   '/tp/api/uploads',
   'test-mode',
@@ -390,8 +372,8 @@ for (const expected of [
   assert(clientBundleText.includes(expected), `workbench bundle is missing ${JSON.stringify(expected)}`)
 }
 
-// #30：业务分析必须展示可选择的源码版本，并将所选版本范围说明清楚，不能再声称总是分析当前分支最近一次提交。
-for (const expected of ['源码版本', '相对其父提交的 diff', '分析范围：', '请分析源码版本 ', '所选源码版本：']) {
+// #30：变更影响页必须展示可选择的源码版本，并将所选版本范围说明清楚，不能再声称总是分析当前分支最近一次提交。
+for (const expected of ['源码版本', '相对其父提交的 diff', '分析范围：']) {
   assert(clientBundleText.includes(expected), `#30 source version selection UI is missing ${JSON.stringify(expected)}`)
 }
 assert(!clientBundleText.includes('会基于当前分支最近一次提交的 diff'), '#30 business analysis still claims to analyze the branch latest commit')
@@ -522,7 +504,7 @@ for (const expected of ['导入需求文档', '识别类型', '确认导入', '�
 }
 
 // 数据库配置（PostgreSQL / MySQL / SQLite 只读客户端）页面与文案。
-for (const expected of ['新建数据库连接', '数据库文件路径', 'PostgreSQL', 'MySQL', 'SQLite', '测试连接', '表结构', 'SQL 查询', '运行查询', 'AI 生成查询 SQL', '另存为公共 SQL', '绑定参数', '新建 SQL', '公共 SQL']) {
+for (const expected of ['新建数据库连接', '数据库文件路径', 'PostgreSQL', 'MySQL', 'SQLite', '测试连接', '表结构', 'SQL 查询', '运行查询', 'AI 生成查询 SQL', '另存为公共 SQL', '绑定参数', '公共 SQL']) {
   assert(clientBundleText.includes(expected), `db UI is missing ${JSON.stringify(expected)}`)
 }
 assert(!clientBundleText.includes('window.confirm('), 'client bundle must not call native window.confirm')
@@ -585,8 +567,8 @@ for (const [pageId, expected] of [['devices', '设备管理'], ['cases', '新建
   assert(!html.includes('这个页面还没有实现'), `app:${pageId} 不应再是占位页`)
 }
 
-// APP 公共流程 / 串行套件 / 批量回归 / 测试报告 / 功能覆盖。
-for (const expected of ['新建公共流程', '新建套件', '实验性', 'APP 尚无执行记录', '平台覆盖', '功能覆盖']) {
+// APP 公共流程 / 串行套件 / 测试报告。
+for (const expected of ['新建公共流程', '新建套件', '实验性', 'APP 尚无执行记录']) {
   assert(clientBundleText.includes(expected), `app v1.14 UI is missing ${JSON.stringify(expected)}`)
 }
 for (const [pageId, expected] of [
@@ -992,10 +974,6 @@ for (const expected of [
   '项目数据库（可选）',
   '执行进度（',
   '环境表现',
-  '接口覆盖率',
-  '覆盖分布',
-  '模块覆盖',
-  '待补接口',
   '最近执行 ',
   '导入接口文档',
   '导入接口文档',

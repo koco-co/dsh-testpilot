@@ -11,7 +11,6 @@ import type {
   DeviceItem,
   SuiteItem,
 } from './types.js'
-import { latestAppSuiteRuns } from './suite-run-status.js'
 
 export function createAppOverviewSection(kit: ClientKit) {
   const {
@@ -19,8 +18,6 @@ export function createAppOverviewSection(kit: ClientKit) {
     useState,
     call,
     useLoad,
-    useAutoRefresh,
-    isRunActive,
     navigateWorkbench,
     startTestModeAiTask,
     nowText,
@@ -39,98 +36,6 @@ export function createAppOverviewSection(kit: ClientKit) {
     Pager,
     usePaged,
   } = kit
-
-  /** APP 批量回归（v1.14）：从串行套件与设备派生只读回归批次，不伪造执行结果。 */
-  function AppRegressionsPage(): JSX.Element {
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
-    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
-    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
-    const runs = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; request?: { url?: string } }> }>(() => call('/tp/api/runs?kind=app&limit=100'), [])
-    const batchRuns = useLoad<{
-      items: Array<{ id: string; kind: string; scope: string; suiteId?: string | null; status: string; createdAt: string }>
-    }>(() => call('/tp/api/batch-runs'), [])
-    const suiteItems = suites.data?.items ?? []
-    const scriptItems = scripts.data?.items ?? []
-    const deviceItems = devices.data?.items ?? []
-    const runItems = runs.data?.items ?? []
-    const batchItems = batchRuns.data?.items ?? []
-    const latestBySuite = latestAppSuiteRuns(suiteItems, runItems, batchItems)
-    const onlineDevices = deviceItems.filter((item) => item.status === 'online').length
-    const batches = suiteItems.map((suite) => {
-      const known = suite.appScriptIds.filter((scriptId) => scriptItems.some((script) => script.id === scriptId))
-      const latest = latestBySuite.get(suite.id)
-      return {
-        suite,
-        total: suite.appScriptIds.length,
-        known: known.length,
-        missing: suite.appScriptIds.length - known.length,
-        latestStatus: latest?.status ?? '',
-        latestId: latest?.id ?? '',
-        latestAt: latest?.at ?? '',
-      }
-    })
-    const ready = batches.filter((item) => item.total > 0 && item.missing === 0).length
-    useAutoRefresh(
-      runItems.some((run) => isRunActive(run.status)) || batchItems.some((batch) => isRunActive(batch.status)),
-      () => { runs.reload(); batchRuns.reload() },
-      3000,
-    )
-
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(ErrorBanner, { error: suites.error ?? scripts.error ?? devices.error ?? runs.error ?? batchRuns.error }),
-      h(PageHead, {
-        moduleId: 'app',
-        title: '批量回归',
-        subtitle: '按 APP 串行套件汇成回归批次并回传最近一次真实运行状态；执行需 Appium 与在线设备。',
-        actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { suites.reload(); scripts.reload(); devices.reload(); runs.reload(); batchRuns.reload() } }, '刷新'), h(NavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'primary' }, '去编排套件')),
-      }),
-      h(
-        'div',
-        { className: 'tp-kpis' },
-        h(StatCard, { label: '回归批次', value: String(batches.length) }),
-        h(StatCard, { label: '可编排批次', value: String(ready) }),
-        h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '回归批次')),
-        batches.length === 0
-          ? h(Empty, {
-              text: '暂无可回归的 APP 批次',
-              hint: '先到「串行套件」编排多个 APP 脚本为批次。',
-              action: h(NavButton, { moduleId: 'app', pageId: 'serial-suites', variant: 'default' }, '去编排套件'),
-            })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '批次'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '在线设备'), h('th', null, '状态', h(InfoTip, { text: '最近一次套件/脚本运行的真实状态（排队中 / 执行中 / 通过 / 失败 / 已取消）；尚无运行记录时显示未执行。' })), h('th', null, '操作'))),
-              h(
-                'tbody',
-                null,
-                batches.map((item) =>
-                  h(
-                    'tr',
-                    { key: item.suite.id },
-                    h('td', { className: 'tp-mono' }, item.suite.id),
-                    h('td', { className: 'tp-ellipsis', title: item.suite.name }, item.suite.name),
-                    h('td', { className: 'tp-mono' }, item.missing > 0 ? `${item.total}（缺失 ${item.missing}）` : String(item.total)),
-                    h('td', { className: 'tp-mono' }, String(onlineDevices)),
-                    h(
-                      'td',
-                      { title: item.latestId ? `${item.latestId} · ${nowText(item.latestAt)}` : '尚无 APP 运行记录' },
-                      item.latestStatus ? h(Badge, { status: item.latestStatus }) : h('span', { className: 'tp-hint' }, '未执行'),
-                    ),
-                    h('td', null, h('div', { className: 'tp-table-actions' }, h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'serial-suites' }, '查看套件'))),
-                  ),
-                ),
-              ),
-            ),
-      ),
-    )
-  }
 
   /** APP 测试报告（v1.14）：诚实空态 + 资产就绪度；无 APP 运行数据时不伪造报告。 */
   function AppReportsPage(): JSX.Element {
@@ -260,67 +165,6 @@ export function createAppOverviewSection(kit: ClientKit) {
                   ),
                 )
               })),
-            ),
-      ),
-    )
-  }
-
-  /** APP 功能覆盖（v1.14）：按平台统计脚本资产覆盖，执行覆盖待 Appium 接入。 */
-  function AppCoveragePage(): JSX.Element {
-    const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
-    const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
-    const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/tp/api/appflows'), [])
-    const devices = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
-    const scriptItems = scripts.data?.items ?? []
-    const suiteItems = suites.data?.items ?? []
-    const flowItems = flows.data?.items ?? []
-    const onlineDevices = (devices.data?.items ?? []).filter((item) => item.status === 'online').length
-    const platforms = ['android', 'ios'].map((platform) => {
-      const platformScripts = scriptItems.filter((script) => script.platform === platform)
-      const referenced = platformScripts.filter((script) => suiteItems.some((suite) => suite.appScriptIds.includes(script.id))).length
-      const percent = platformScripts.length === 0 ? 0 : Math.round((referenced / platformScripts.length) * 100)
-      return { platform, total: platformScripts.length, referenced, percent }
-    })
-
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(ErrorBanner, { error: scripts.error ?? suites.error }),
-      h(PageHead, {
-        moduleId: 'app',
-        title: '功能覆盖',
-        subtitle: '按平台统计 APP 脚本资产与套件编排覆盖，以及最近回放情况。',
-        actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { scripts.reload(); suites.reload(); flows.reload() } }, '刷新'), h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'primary' }, '去自动化用例')),
-      }),
-      h(
-        'div',
-        { className: 'tp-kpis' },
-        h(StatCard, { label: 'APP 脚本', value: String(scriptItems.length) }),
-        h(StatCard, { label: '公共流程', value: String(flowItems.length) }),
-        h(StatCard, { label: '串行套件', value: String(suiteItems.length) }),
-        h(StatCard, { label: '在线设备', value: String(onlineDevices) }),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '平台覆盖')),
-        scriptItems.length === 0
-          ? h(Empty, { text: '暂无 APP 脚本资产', hint: '新建脚本后即可统计平台覆盖情况。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'default' }, '新建脚本') })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '平台'), h('th', null, '脚本'), h('th', null, '已纳入套件'), h('th', null, '覆盖率'), h('th', null, '说明'))),
-              h('tbody', null, platforms.map((row) =>
-                h(
-                  'tr',
-                  { key: row.platform },
-                  h('td', null, row.platform === 'ios' ? 'iOS' : 'Android'),
-                  h('td', { className: 'tp-mono' }, String(row.total)),
-                  h('td', { className: 'tp-mono' }, String(row.referenced)),
-                  h('td', null, h('span', { className: 'tp-badge ' + (row.percent >= 80 ? 'tp-badge-confirmed' : row.percent > 0 ? 'tp-badge-draft' : 'tp-badge-deprecated') }, row.percent + '%')),
-                  h('td', { className: 'tp-hint' }, row.total === 0 ? '平台暂无脚本' : row.percent >= 100 ? '全部脚本已纳入套件' : '仍有脚本未纳入串行套件'),
-                ),
-              )),
             ),
       ),
     )
@@ -462,5 +306,5 @@ export function createAppOverviewSection(kit: ClientKit) {
     )
   }
 
-  return { AppRegressionsPage, AppReportsPage, AppCoveragePage, AppQuickstartPage }
+  return { AppReportsPage, AppQuickstartPage }
 }

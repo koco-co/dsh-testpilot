@@ -11,135 +11,12 @@ export function createGuidesSection(kit: ClientKit) {
     navigateWorkbench,
     startTestModeAiTask,
     buildDbSqlAiTask,
-    InfoTip,
-    NavButton,
     Button,
     PageHead,
     ErrorBanner,
     QuickStartGrid,
     StatCard,
   } = kit
-
-  /** 静态规范页：用于展示测试规范、公共规范与数据库设计约定。 */
-  function StaticGuidePage(props: {
-    title: string
-    subtitle: string
-    sections: Array<{ heading: string; items: string[] }>
-    links?: Array<{ label: string; moduleId: string; pageId: string }>
-  }): JSX.Element {
-    return h(
-      'div',
-      { className: 'tp-stack', style: { gap: 16 } },
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, props.title, h(InfoTip, { text: props.subtitle })),
-          props.links && props.links.length > 0
-            ? h(
-                'div',
-                { className: 'tp-row' },
-                props.links.map((link) => h(NavButton, { key: `${link.moduleId}:${link.pageId}`, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
-              )
-            : null,
-        ),
-        h(
-          'div',
-          { className: 'tp-guide-grid' },
-          props.sections.map((section, idx) =>
-            h(
-              'div',
-              { key: section.heading, className: 'tp-guide-card' },
-              h(
-                'div',
-                { className: 'tp-guide-card-head' },
-                h('span', { className: 'tp-qs-step-badge' }, String(idx + 1)),
-                h('h4', { className: 'tp-guide-card-title' }, section.heading),
-              ),
-              h(
-                'ul',
-                { className: 'tp-guide-card-list' },
-                section.items.map((item, index) => h('li', { key: index }, item)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    )
-  }
-
-  function ApiStandardsPage(): JSX.Element {
-    return h(StaticGuidePage, {
-      title: '测试规范',
-      subtitle: '接口自动化的命名、断言与安全约定',
-      sections: [
-        { heading: '命名与结构', items: ['接口名称用「动词 + 业务对象」，如「创建订单」；', '接口按 tags 归入模块，模块名与功能模块保持一致；', '节点流按业务动作命名，如「下单主流程」「取消订单」。'] },
-        { heading: '断言约定', items: ['成功用例至少断言 HTTP 状态码与一个业务字段；', '失败用例必须断言错误码/错误信息，不依赖纯状态码；', '抽取变量用于后续步骤时，用 JSONPath 从响应读取，禁止硬编码。'] },
-        { heading: '执行与安全', items: ['只允许执行回环地址或白名单环境，默认仅本机；', '环境密钥用凭据引用，执行记录自动脱敏；', '批量与写操作有并发上限（3）与二次确认。'] },
-      ],
-      links: [{ label: '去接口管理', moduleId: 'api', pageId: 'interfaces' }, { label: '去测试用例', moduleId: 'api', pageId: 'cases' }],
-    })
-  }
-
-  function TSuiteStandardsPage(): JSX.Element {
-    return h(StaticGuidePage, {
-      title: '公共规范',
-      subtitle: '测试设计、评审与追溯的统一约定',
-      sections: [
-        { heading: '需求与规则', items: ['每个业务规则必须能追溯到功能模块与测试点；', '规则编号 BR-xxx 与需求段号在描述中互相引用；', '歧义点先登记待澄清事项，澄清后再补用例。'] },
-        { heading: '测试设计', items: ['功能模块 → 业务规则 → 测试点 → 测试用例四级追溯；', '优先级 P0 覆盖主流程，P1 覆盖边界，P2/P3 覆盖异常组合；', 'AI 生成内容一律先草稿，人工评审通过后生效。'] },
-        { heading: '评审与效率', items: ['用例状态：草稿 → 已就绪 → 弃用；评审结论独立记录；', '覆盖审计按模块查看规则/测试点/用例的缺口与草稿比例。'] },
-      ],
-      links: [{ label: '去功能模块', moduleId: 'testsuite', pageId: 'function-modules' }, { label: '去测试点', moduleId: 'testsuite', pageId: 'testpoints' }],
-    })
-  }
-
-  function DbDesignPage(): JSX.Element {
-    return h(StaticGuidePage, {
-      title: '数据库设计',
-      subtitle: '数据库测试的数据准备、字段映射与只读查询约定。',
-      sections: [
-        { heading: '表结构映射', items: ['在「数据库连接」登记测试库后，按表建立字段映射与断言模板；', '表名/字段名变更必须同步更新映射与受影响接口。'] },
-        { heading: '断言约定', items: ['查询默认只读，禁止 UPDATE/DELETE（写操作仅限显式授权）；', '断言结果只保存字段级差异，敏感字段需脱敏；', '批量造数通过夹具登记，不直接写业务库。'] },
-      ],
-      links: [{ label: '去数据库连接', moduleId: 'db', pageId: 'connections' }],
-    })
-  }
-
-  function PlannedPage(props: {
-    title: string
-    reason: string
-    now: string[]
-    links?: Array<{ label: string; moduleId: string; pageId: string }>
-  }): JSX.Element {
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(
-        'div',
-        { className: 'tp-panel tp-planned', 'aria-label': props.title + '（实验性）' },
-        h('div', { className: 'tp-planned-head' }, h('span', { className: 'tp-exp-badge' }, '实验性'), h('span', { className: 'tp-planned-kicker' }, props.title + ' · 实验阶段')),
-        h('p', { className: 'tp-planned-reason' }, props.reason),
-        h(
-          'div',
-          { className: 'tp-planned-now' },
-          h('strong', null, '当前可以直接使用的能力'),
-          h('ul', null, props.now.map((line, index) => h('li', { key: index }, line))),
-        ),
-        props.links && props.links.length > 0
-          ? h(
-              'div',
-              { className: 'tp-planned-links' },
-              props.links.map((link) =>
-                h(NavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label),
-              ),
-            )
-          : null,
-      ),
-    )
-  }
 
   function DbQuickstartPage(): JSX.Element {
     const conns = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/db/connections'), [])
@@ -220,11 +97,6 @@ export function createGuidesSection(kit: ClientKit) {
   }
 
   return {
-    StaticGuidePage,
-    ApiStandardsPage,
-    TSuiteStandardsPage,
-    DbDesignPage,
-    PlannedPage,
     DbQuickstartPage,
     DefectQuickstartPage,
   }

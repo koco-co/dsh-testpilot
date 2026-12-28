@@ -27,7 +27,9 @@ import type {
   Suite,
   TestCase,
   TestPoint,
+  WebBrowser,
   WebScript,
+  WebTraceMode,
   Assertion,
   ExtractRule,
   FormField,
@@ -201,7 +203,7 @@ export interface RouteContext {
       variables: Record<string, string> | undefined,
       timeoutMs: number | undefined,
       workspaceId: string,
-      options?: { browser?: 'chromium' | 'firefox' | 'webkit'; traceMode?: 'always' | 'on-failure' | 'on-first-retry' },
+      options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
     ) => Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>>
     schedulePlan: (plan: Plan) => void
     clearPlanTimer: (planId: string) => void

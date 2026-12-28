@@ -1174,7 +1174,7 @@ export function createWebModule(kit: ClientKit) {
   }
 
 
-  const { WebReportPage, WebOverviewPage, WebCoveragePage } = createWebReportsSection(kit, {
+  const { WebReportPage, WebOverviewPage } = createWebReportsSection(kit, {
     useArtifactToken,
     WebEvidence,
     WebStepsTable,
@@ -1187,7 +1187,6 @@ export function createWebModule(kit: ClientKit) {
     WebCasesPage,
     WebReportPage,
     WebOverviewPage,
-    WebCoveragePage,
     WebFlowsPage,
     WebSuitesPage,
   }

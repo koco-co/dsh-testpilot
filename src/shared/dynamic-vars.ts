@@ -91,10 +91,6 @@ const DYNAMIC_VAR_MAP = new Map<string, BuiltinDynamicVarDef>(
   BUILTIN_DYNAMIC_VARS.map((item) => [item.key, item]),
 )
 
-export function isDynamicVar(name: string): boolean {
-  return DYNAMIC_VAR_MAP.has(name)
-}
-
 export function evaluateDynamicVar(name: string): string | undefined {
   const def = DYNAMIC_VAR_MAP.get(name)
   return def ? def.evaluate() : undefined

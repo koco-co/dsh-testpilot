@@ -1,7 +1,8 @@
 /** Web 自动化模块共享类型与纯辅助函数。 */
 import type { WebRunAudit } from '../run-types.js'
+import type { WebBrowser } from '../../../shared/entities.js'
 
-export type WebBrowserKind = 'chromium' | 'firefox' | 'webkit'
+export type WebBrowserKind = WebBrowser
 
 export const WEB_BROWSER_LABELS: Record<WebBrowserKind, string> = {
   chromium: 'Chromium',

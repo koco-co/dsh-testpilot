@@ -6,11 +6,8 @@ import type { ClientKit } from '../kit.js'
 import { createDbSchemaPage } from './db-schema.js'
 import { createDbQueryPage } from './db-query.js'
 import {
-  sqlParamNames,
   type DbConnectionItem,
   type DbEnvItem,
-  type SqlSnippetItem,
-  type SqlSnippetListData,
 } from './db-shared.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -21,339 +18,26 @@ export function createDbModule(kit: ClientKit) {
     React,
     h,
     useState,
-    useEffect,
     call,
     useLoad,
     requestPageAction,
     confirmDialog,
-    nowText,
-    formatDate,
     Button,
     Select,
     Drawer,
     InfoTip,
     RowActions,
     TableFrame,
-    PageHead,
     ErrorBanner,
     Empty,
-    Field,
-    StatCard,
     EntityRef,
     FilterBar,
     Pager,
     usePaged,
-    showToast,
   } = kit
 
   const { DbSchemaPage } = createDbSchemaPage(kit)
   const { DbQueryPage } = createDbQueryPage(kit)
-
-  function DbSharedSqlPage(): JSX.Element {
-    const snippets = useLoad<SqlSnippetListData>(() => call('/tp/api/sqlsnippets'), [])
-    const connections = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
-    const [query, setQuery] = useState('')
-    const [filterConnection, setFilterConnection] = useState('')
-    const [draft, setDraft] = useState<{ name: string; description: string; connectionId: string; sql: string }>({
-      name: '',
-      description: '',
-      connectionId: '',
-      sql: '',
-    })
-    const [initialDraft, setInitialDraft] = useState<{ name: string; description: string; connectionId: string; sql: string } | null>(null)
-    const [editorOpen, setEditorOpen] = useState(false)
-    const [editingId, setEditingId] = useState<string | null>(null)
-    const [busy, setBusy] = useState(false)
-    const [error, setError] = useState<string | null>(null)
-    const [notice, setNotice] = useState<string | null>(null)
-    useEffect(() => {
-      if (notice) showToast.success(notice)
-    }, [notice])
-    const items = snippets.data?.items ?? []
-    const connectionItems = connections.data?.items ?? []
-    const counts = snippets.data?.counts ?? { total: 0, withConnection: 0, withParams: 0 }
-    const connectionsById = new Map(connectionItems.map((item) => [item.id, item] as const))
-    const keyword = query.trim().toLowerCase()
-    const visible = items.filter((item) => {
-      if (filterConnection && item.connectionId !== filterConnection) return false
-      if (!keyword) return true
-      return `${item.id} ${item.name} ${item.description} ${item.sql}`.toLowerCase().includes(keyword)
-    })
-    const pagedVisible = usePaged(visible)
-    const latest = items.reduce((acc, item) => (item.meta.updatedAt > acc ? item.meta.updatedAt : acc), '')
-
-    /** 按连接方言给出可直接执行的示例 SQL，避免默认示例与数据库类型不符。 */
-    const sampleSql = (connectionId: string): string => {
-      const kind = connectionsById.get(connectionId)?.kind ?? (connectionId ? 'sqlite' : 'sqlite')
-      if (kind === 'mysql') return 'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() LIMIT 20'
-      if (kind === 'postgresql') return "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' LIMIT 20"
-      return "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
-    }
-
-    function openCreate(): void {
-      const next = {
-        name: '',
-        description: '',
-        connectionId: filterConnection,
-        sql: sampleSql(filterConnection),
-      }
-      setEditingId(null)
-      setDraft(next)
-      setInitialDraft(next)
-      setError(null)
-      setNotice(null)
-      setEditorOpen(true)
-    }
-
-    function openEdit(item: SqlSnippetItem): void {
-      const next = { name: item.name, description: item.description, connectionId: item.connectionId ?? '', sql: item.sql }
-      setEditingId(item.id)
-      setDraft(next)
-      setInitialDraft(next)
-      setError(null)
-      setNotice(null)
-      setEditorOpen(true)
-    }
-
-    async function save(): Promise<void> {
-      setBusy(true)
-      setError(null)
-      try {
-        const body = JSON.stringify({
-          name: draft.name.trim(),
-          description: draft.description.trim(),
-          connectionId: draft.connectionId || null,
-          sql: draft.sql.trim(),
-        })
-        if (editingId) await call(`/tp/api/sqlsnippets/${editingId}`, { method: 'PATCH', body })
-        else await call('/tp/api/sqlsnippets', { method: 'POST', body })
-        setEditorOpen(false)
-        setNotice(editingId ? '已保存修改' : '已新建公共 SQL')
-        snippets.reload()
-      } catch (err) {
-        setError(toErrorMessage(err))
-      } finally {
-        setBusy(false)
-      }
-    }
-
-    async function remove(item: SqlSnippetItem): Promise<void> {
-      if (!(await confirmDialog(`删除公共 SQL「${item.name}」？该操作不可撤销。`, { title: '删除公共 SQL' }))) return
-      setError(null)
-      try {
-        await call(`/tp/api/sqlsnippets/${item.id}`, { method: 'DELETE' })
-        setNotice(`已删除 ${item.id}`)
-        snippets.reload()
-      } catch (err) {
-        setError(toErrorMessage(err))
-      }
-    }
-
-    function run(item: SqlSnippetItem): void {
-      if (!item.connectionId) {
-        setError('该公共 SQL 还没有绑定数据库连接：先编辑绑定连接，再到 SQL 查询页执行。')
-        return
-      }
-      requestPageAction('db', 'sql-query', 'db:query-sql', { sql: item.sql, connectionId: item.connectionId, autoRun: true })
-    }
-
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(PageHead, {
-        title: '公共 SQL',
-        moduleId: 'db',
-        subtitle: '保存常用只读 SQL 模板；可绑定数据库连接，一键在「SQL 查询」页带参运行。',
-        actions: h(
-          React.Fragment,
-          null,
-          h(Button, { size: 'sm', onClick: () => { snippets.reload(); connections.reload() } }, '刷新'),
-          h(Button, { size: 'sm', variant: 'primary', onClick: openCreate }, '新建 SQL'),
-        ),
-      }),
-      h(ErrorBanner, { error: snippets.error ?? connections.error ?? error }),
-      notice ? h('div', { className: 'tp-hint' }, notice) : null,
-      h(
-        'div',
-        { className: 'tp-kpis' },
-        h(StatCard, { label: '模板总数', value: counts.total }),
-        h(StatCard, { label: '已绑定连接', value: counts.withConnection }),
-        h(StatCard, { label: '含绑定参数', value: counts.withParams }),
-        h(StatCard, {
-          label: '最近更新',
-          value: latest ? formatDate(latest) : '—',
-          hint: latest ? nowText(latest) : '还没有模板',
-        }),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, `公共 SQL（${visible.length}/${items.length}）`),
-        ),
-        h(
-          FilterBar,
-          { activeCount: [query, filterConnection].filter(Boolean).length, onReset: () => { setQuery(''); setFilterConnection('') } },
-          h('input', {
-            className: 'tp-input',
-            placeholder: '搜索名称、描述或 SQL',
-            value: query,
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-            style: { flex: '1 1 220px', maxWidth: 300 },
-          }),
-          h(
-            Select,
-            {
-              className: 'tp-select',
-              value: filterConnection,
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFilterConnection(event.target.value),
-              'aria-label': '按数据库连接筛选',
-            },
-            h('option', { value: '' }, '全部连接'),
-            connectionItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
-          ),
-        ),
-        visible.length === 0
-          ? h(Empty, {
-              text: items.length === 0 ? '暂无公共 SQL 模板' : '暂无匹配的公共 SQL',
-              hint:
-                items.length === 0
-                  ? '把常用只读查询保存成模板，之后可绑定连接一键复用到 SQL 查询页。'
-                  : '换一个关键词或筛选条件。',
-              action:
-                items.length === 0
-                  ? h(Button, { variant: 'default', onClick: openCreate }, '新建公共 SQL')
-                  : h(Button, { onClick: () => { setQuery(''); setFilterConnection('') } }, '清空筛选'),
-            })
-          : h(
-              TableFrame,
-              {
-                className: 'tp-table tp-table-fixed tp-table-cols-fixed',
-                tableId: 'db-shared-sql',
-                columns: [
-                  { label: '编号', width: '11%', compact: true },
-                  { label: '名称', width: '31%' },
-                  { label: '适用连接', width: '18%', optional: true },
-                  { label: '参数', width: '12%', optional: true },
-                  { label: '更新时间', width: '12%', optional: true, compact: true, align: 'right' },
-                  { label: '操作', width: '16%', align: 'center' },
-                ],
-              },
-              h(
-                'tbody',
-                null,
-                pagedVisible.items.map((item) => {
-                  const paramNames = sqlParamNames(item.sql)
-                  const connection = item.connectionId ? connectionsById.get(item.connectionId) : undefined
-                  return h(
-                    'tr',
-                    { key: item.id },
-                    h('td', { className: 'tp-nowrap tp-mono' }, item.id),
-                    h(
-                      'td',
-                      { className: 'tp-col-title' },
-                      h('div', { className: 'tp-ellipsis', title: item.name }, item.name),
-                      h('div', { className: 'tp-hint tp-ellipsis', title: item.sql }, item.description || item.sql.slice(0, 90)),
-                    ),
-                    h('td', null, connection ? h(EntityRef, { id: connection.id, name: connection.name }) : h('span', { className: 'tp-hint' }, '未绑定')),
-                    h(
-                      'td',
-                      null,
-                      paramNames.length === 0
-                        ? h('span', { className: 'tp-hint' }, '—')
-                        : paramNames.map((name) => h('span', { key: name, className: 'tp-tag' }, `{{${name}}}`)),
-                    ),
-                    h('td', { className: 'tp-nowrap tp-hint' }, nowText(item.meta.updatedAt)),
-                    h(
-                      'td',
-                      { className: 'tp-table-actions' },
-                      h(RowActions, {
-                        direct: [
-                          { label: '运行', onClick: () => run(item), title: item.connectionId ? '在 SQL 查询页带参运行' : '先编辑并绑定数据库连接' },
-                          { label: '编辑', onClick: () => openEdit(item) },
-                        ],
-                        overflow: [
-                          { label: '删除', danger: true, onClick: () => { void remove(item) } },
-                        ],
-                      }),
-                    ),
-                  )
-                }),
-              ),
-            ),
-        h(Pager, { page: pagedVisible.page, total: visible.length, onPage: pagedVisible.setPage }),
-      ),
-      editorOpen
-        ? h(
-            Drawer,
-            {
-              title: editingId ? `编辑公共 SQL · ${editingId}` : '新建公共 SQL',
-              subtitle: '公共 SQL 只保存只读模板；执行仍走「SQL 查询」页的单条只读校验。',
-              wide: true,
-              dirty: initialDraft
-                ? draft.name !== initialDraft.name ||
-                  draft.description !== initialDraft.description ||
-                  draft.connectionId !== initialDraft.connectionId ||
-                  draft.sql !== initialDraft.sql
-                : false,
-              onClose: () => setEditorOpen(false),
-              footer: h(
-                'div',
-                { className: 'tp-drawer-foot-split' },
-                h('span', { className: 'tp-hint' }, editingId ? `模板编号：${editingId}` : '仅支持只读 SQL 语句'),
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
-                  h(Button, { onClick: () => setEditorOpen(false) }, '取消'),
-                  h(
-                    Button,
-                    {
-                      variant: 'primary',
-                      disabled: busy || draft.name.trim() === '' || draft.sql.trim() === '',
-                      onClick: () => { void save() },
-                    },
-                    busy ? '保存中…' : '保存',
-                  ),
-                ),
-              ),
-            },
-            h(
-              'div',
-              { className: 'tp-form' },
-              h(Field, { label: '名称' }, h('input', {
-                className: 'tp-input',
-                value: draft.name,
-                placeholder: '例如：近 7 天订单数',
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, name: event.target.value }),
-              })),
-              h(Field, { label: '适用数据库连接（可选）' }, h(Select, {
-                className: 'tp-input',
-                value: draft.connectionId,
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDraft({ ...draft, connectionId: event.target.value }),
-              },
-                h('option', { value: '' }, '未绑定（运行时选连接）'),
-                connectionItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
-              )),
-              h(Field, { label: '说明（可选）' }, h('input', {
-                className: 'tp-input',
-                value: draft.description,
-                placeholder: '这个 SQL 用来验证什么？',
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, description: event.target.value }),
-              })),
-              h(Field, { label: 'SQL' }, h('textarea', {
-                style: { minHeight: 180 },
-                value: draft.sql,
-                placeholder: "SELECT COUNT(*) AS total FROM orders WHERE created_at >= '{{since}}'",
-                onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDraft({ ...draft, sql: event.target.value }),
-              })),
-              h('div', { className: 'tp-hint' }, "绑定参数用 {{name}} 占位；字符串参数请写在单引号里（如 '{{since}}'），运行时在 SQL 查询页填写 JSON 参数。"),
-            ),
-          )
-        : null,
-    )
-  }
 
   function DbConnectionsPage(): JSX.Element {
     const list = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
@@ -852,6 +536,5 @@ export function createDbModule(kit: ClientKit) {
     DbConnectionsPage,
     DbSchemaPage,
     DbQueryPage,
-    DbSharedSqlPage,
   }
 }

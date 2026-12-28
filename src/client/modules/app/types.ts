@@ -77,14 +77,6 @@ export interface DeviceDetectResult {
   error: string | null
 }
 
-export interface EnvironmentItem {
-  id: string
-  name: string
-  baseUrl: string
-  variables: Array<{ key: string; value: string; secret: boolean; masked?: string | null }>
-  updatedAt: string
-}
-
 export type AndroidScreenSource = 'emulator' | 'physical'
 
 export interface AndroidScreenFrameView {

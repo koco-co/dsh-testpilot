@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import type { ApiItem, EnvItem, CaseItem, RunItem, TrendDay, OverviewData } from './types.js'
+import type { ApiItem, EnvItem, RunItem, TrendDay, OverviewData } from './types.js'
 import { formatPercent } from '../../../shared/utils.js'
 
 export function createOverviewSection(kit: ClientKit) {
@@ -16,7 +16,6 @@ export function createOverviewSection(kit: ClientKit) {
     requestPageAction,
     navigateWorkbench,
     nowText,
-    methodClass,
     isRunActive,
     dayKey,
     buildWeekTrend,
@@ -25,7 +24,6 @@ export function createOverviewSection(kit: ClientKit) {
     Select,
     Seg,
     NavButton,
-    QuickLinks,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -384,168 +382,5 @@ export function createOverviewSection(kit: ClientKit) {
     )
   }
 
-  /** 接口覆盖率：按「已执行接口 / 接口总数」统计，附模块明细与待补清单（只读派生指标）。 */
-  function CoveragePage(): JSX.Element {
-    const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
-    const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100&excludeKind=web,app,perf'), [])
-    const cases = useLoad<{ items: CaseItem[] }>(() => call('/tp/api/cases'), [])
-    const apiItems = apis.data?.items ?? []
-    const runItems = (runs.data?.items ?? []).filter((item) => !isRunActive(item.status))
-    const caseItems = cases.data?.items ?? []
-    const executed = new Set(runItems.map((item) => item.interfaceId).filter((id): id is string => Boolean(id)))
-    const caseCount = new Map<string, number>()
-    for (const item of caseItems) {
-      if (!item.interfaceId) continue
-      caseCount.set(item.interfaceId, (caseCount.get(item.interfaceId) ?? 0) + 1)
-    }
-    const covered = apiItems.filter((item) => executed.has(item.id))
-    const total = apiItems.length
-    const rate = total > 0 ? covered.length / total : 0
-    const moduleRows = [...new Set(apiItems.map((item) => item.module || '默认'))]
-      .map((module) => {
-        const list = apiItems.filter((item) => (item.module || '默认') === module)
-        const hit = list.filter((item) => executed.has(item.id))
-        return {
-          module,
-          total: list.length,
-          covered: hit.length,
-          rate: list.length > 0 ? hit.length / list.length : 0,
-          cases: list.reduce((sum, item) => sum + (caseCount.get(item.id) ?? 0), 0),
-        }
-      })
-      .sort((a, b) => b.total - a.total)
-    const uncovered = apiItems.filter((item) => !executed.has(item.id)).slice(0, 20)
-    const donutRadius = 44
-    const donutCircumference = 2 * Math.PI * donutRadius
-    const pagedModuleRows = usePaged(moduleRows)
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(ErrorBanner, { error: apis.error ?? runs.error ?? cases.error }),
-      h(
-        'div',
-        { className: 'tp-grid' },
-        h(StatCard, { label: '接口总数', value: total }),
-        h(StatCard, { label: '已执行接口', value: covered.length }),
-        h(StatCard, { label: '接口覆盖率', value: formatPercent(total > 0 ? rate : null) }),
-        h(StatCard, { label: '待补接口', value: total - covered.length }),
-      ),
-      h(QuickLinks, {
-        hint: '覆盖率靠执行记录累积：导入接口后先在「接口管理」调试一次，或生成用例后批量回放。',
-        links: [
-          { label: '去接口管理', moduleId: 'api', pageId: 'interfaces' },
-          { label: '去测试用例', moduleId: 'api', pageId: 'cases' },
-          { label: '看测试报告', moduleId: 'api', pageId: 'reports' },
-        ],
-      }),
-      h(
-        'div',
-        { className: 'tp-chart-grid' },
-        h(
-          'div',
-          { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '覆盖分布')),
-          apis.loading
-            ? h(Empty, { text: '加载中…' })
-            : total === 0
-              ? h(Empty, { text: '暂无接口资产', hint: '先在「接口管理」导入 OpenAPI 文档或新建接口。' })
-              : h(
-                  'div',
-                  { className: 'tp-chart-body' },
-                  h(
-                    'div',
-                    { className: 'tp-donut-body' },
-                    h(
-                      'svg',
-                      { width: 140, height: 140, viewBox: '0 0 120 120', role: 'img', 'aria-label': '接口覆盖率' },
-                      h('circle', { cx: 60, cy: 60, r: donutRadius, fill: 'none', strokeWidth: 14, style: { stroke: 'var(--tp-border-1)' } }),
-                      h('circle', {
-                        cx: 60,
-                        cy: 60,
-                        r: donutRadius,
-                        fill: 'none',
-                        style: { stroke: 'var(--tp-success-text)' },
-                        strokeWidth: 14,
-                        strokeLinecap: 'round',
-                        strokeDasharray: `${(rate * donutCircumference).toFixed(2)} ${(donutCircumference * (1 - rate)).toFixed(2)}`,
-                        transform: 'rotate(-90 60 60)',
-                      }),
-                      h('text', { x: 60, y: 57, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, style: { fill: 'var(--tp-text-primary)' } }, formatPercent(total > 0 ? rate : null)),
-                      h('text', { x: 60, y: 76, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', style: { fill: 'var(--tp-text-secondary)' } }, `${covered.length} / ${total}`),
-                    ),
-                    h(
-                      'div',
-                      { className: 'tp-donut-legend' },
-                      h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `已覆盖 ${covered.length}`),
-                      h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-idle' }), `未覆盖 ${total - covered.length}`),
-                    ),
-                  ),
-                  h('div', { className: 'tp-hint' }, '覆盖口径：至少一次已结束运行（调试/节点流/Web）关联到该接口；只读推断，不写数据。'),
-                ),
-        ),
-        h(
-          'div',
-          { className: 'tp-panel', style: { gridColumn: '1 / -1' } },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '模块覆盖')),
-          moduleRows.length === 0
-            ? h(Empty, { text: '暂无模块数据。' })
-            : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '模块'), h('th', null, '接口数'), h('th', null, '已覆盖'), h('th', null, '覆盖率'), h('th', null, '接口用例数'))),
-                h(
-                  'tbody',
-                  null,
-                  pagedModuleRows.items.map((row) =>
-                    h(
-                      'tr',
-                      { key: row.module },
-                      h('td', null, row.module),
-                      h('td', { className: 'tp-mono' }, row.total),
-                      h('td', { className: 'tp-mono' }, row.covered),
-                      h('td', { className: 'tp-mono' }, formatPercent(row.rate)),
-                      h('td', { className: 'tp-mono' }, row.cases),
-                    ),
-                  ),
-                ),
-              ),
-          h(Pager, { page: pagedModuleRows.page, total: moduleRows.length, onPage: pagedModuleRows.setPage }),
-        ),
-      ),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, `待补接口（${Math.max(0, total - covered.length)}）`),
-          h('span', { className: 'tp-hint' }, '还没有执行记录的接口，按登记顺序展示前 20 条'),
-        ),
-        uncovered.length === 0
-          ? h(Empty, { text: total === 0 ? '先登记接口。' : '所有接口都已有执行记录。' })
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '接口'), h('th', null, '方法'), h('th', null, '路径'), h('th', null, '模块'), h('th', null, '状态'))),
-              h(
-                'tbody',
-                null,
-                uncovered.map((item) =>
-                  h(
-                    'tr',
-                    { key: item.id },
-                    h('td', null, h('span', { className: 'tp-mono' }, item.id), h('span', { className: 'tp-hint', style: { display: 'block', marginTop: 2, wordBreak: 'break-all' } }, item.name)),
-                    h('td', null, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method)),
-                    h('td', { className: 'tp-hint' }, item.path),
-                    h('td', { className: 'tp-hint' }, item.module),
-                    h('td', null, h(Badge, { status: item.status })),
-                  ),
-                ),
-              ),
-            ),
-      ),
-    )
-  }
-
-  return { ApiOverviewPage, CoveragePage }
+  return { ApiOverviewPage }
 }

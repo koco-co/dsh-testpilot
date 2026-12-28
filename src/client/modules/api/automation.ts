@@ -16,11 +16,8 @@ export function createAutomationSection(kit: ClientKit) {
     useLoad,
     usePageMemory,
     nowText,
-    Badge,
     Select,
     TableFrame,
-    NavButton,
-    QuickLinks,
     ErrorBanner,
     Drawer,
     Empty,
@@ -32,60 +29,6 @@ export function createAutomationSection(kit: ClientKit) {
     Pager,
     usePaged,
   } = kit
-
-  function BusinessFlowsPage(): JSX.Element {
-    const list = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
-    const items = list.data?.items ?? []
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(ErrorBanner, { error: list.error }),
-      h(QuickLinks, {
-        hint: '业务流程由节点流派生：在「测试用例」页新建节点流后自动出现在这里。',
-        links: [{ label: '去测试用例', moduleId: 'api', pageId: 'cases' }],
-      }),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, `业务流程（${items.length}）`, h(InfoTip, { text: '由「测试用例 → 节点流」自动汇总，编辑请前往节点流页面。' })),
-        ),
-        items.length === 0
-          ? h(Empty, { text: '暂无业务流程', hint: '在「测试用例」页新建节点流并保存后，将自动汇总展示。', action: h(NavButton, { moduleId: 'api', pageId: 'cases', variant: 'default' }, '新建节点流') })
-          : h(
-              TableFrame,
-              {
-                tableId: 'api-business-flows',
-                className: 'tp-table',
-                columns: [
-                  { label: '编号', compact: true },
-                  { label: '名称' },
-                  { label: '步骤' },
-                  { label: '状态', compact: true },
-                  { label: '更新时间', optional: true },
-                ],
-              },
-              h(
-                'tbody',
-                null,
-                items.map((item) =>
-                  h(
-                    'tr',
-                    { key: item.id },
-                    h('td', { className: 'tp-mono' }, item.id),
-                    h('td', null, item.name),
-                    h('td', { className: 'tp-hint' }, item.steps.map((step) => step.name).join(' → ')),
-                    h('td', null, h(Badge, { status: item.status })),
-                    h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
-                  ),
-                ),
-              ),
-            ),
-      ),
-    )
-  }
 
   function FixturesPage(): JSX.Element {
     const list = useLoad<{ items: FixtureItem[] }>(() => call('/tp/api/fixtures'), [])
@@ -1072,5 +1015,7 @@ export function createAutomationSection(kit: ClientKit) {
   }
 
 
-  return { BusinessFlowsPage, FixturesPage, SuitesPage, PlansPage }
+  return {
+    FixturesPage, SuitesPage, PlansPage,
+  }
 }

@@ -41,7 +41,6 @@ export function createWebReportsSection(
     Select,
     Seg,
     Modal,
-    QuickLinks,
     QuickStartGrid,
     PageHead,
     ErrorBanner,
@@ -650,100 +649,5 @@ export function createWebReportsSection(
     )
   }
 
-  function WebCoveragePage(): JSX.Element {
-    const scripts = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts'), [])
-    const runs = useLoad<{ items: WebRun[] }>(() => call('/tp/api/runs?kind=web&limit=200'), [])
-    const scriptItems = scripts.data?.items ?? []
-    const executedIds = new Set((runs.data?.items ?? []).map((run) => webRunScriptId(run)).filter(Boolean))
-    const covered = scriptItems.filter((script) => executedIds.has(script.id) || script.lastRunId !== null)
-    const uncovered = scriptItems.filter((script) => !covered.includes(script))
-    const rate = formatPercent(scriptItems.length > 0 ? covered.length / scriptItems.length : null)
-    // 最近一次执行：用于统计步骤与断言维度的覆盖（页面元素级覆盖率仍在评估中）。
-    const latestByScript = new Map<string, WebRun>()
-    for (const run of runs.data?.items ?? []) {
-      const scriptId = webRunScriptId(run)
-      if (!scriptId) continue
-      const prev = latestByScript.get(scriptId)
-      if (!prev || Date.parse(run.startedAt) > Date.parse(prev.startedAt)) latestByScript.set(scriptId, run)
-    }
-    const rows = scriptItems.map((script) => {
-      const latest = latestByScript.get(script.id) ?? null
-      const steps = latest?.steps ?? []
-      const stepTotal = steps.length
-      const stepPassed = steps.filter((step) => step.status === 'passed').length
-      const assertions = steps.reduce((count, step) => count + (step.assertions?.length ?? 0), 0)
-      const assertionPassed = steps.reduce(
-        (count, step) => count + (step.assertions ?? []).filter((item) => item.status === 'passed' || item.passed === true).length,
-        0,
-      )
-      return { script, latest, stepTotal, stepPassed, stepFailed: stepTotal - stepPassed, assertions, assertionPassed }
-    })
-    const stepTotal = rows.reduce((count, item) => count + item.stepTotal, 0)
-    const stepPassed = rows.reduce((count, item) => count + item.stepPassed, 0)
-    const stepRate = formatPercent(stepTotal > 0 ? stepPassed / stepTotal : null)
-    return h(
-      'div',
-      { className: 'tp-stack' },
-      h(ErrorBanner, { error: scripts.error ?? runs.error, detail: scripts.error ? scripts.errorDetail : runs.errorDetail }),
-      h(
-        'div',
-        { className: 'tp-kpis' },
-        h('div', { className: 'tp-card' }, h('h3', null, '自动化用例'), h('div', { className: 'tp-num' }, scriptItems.length)),
-        h('div', { className: 'tp-card' }, h('h3', null, '已执行'), h('div', { className: 'tp-num' }, covered.length)),
-        h('div', { className: 'tp-card' }, h('h3', null, '脚本覆盖率'), h('div', { className: 'tp-num' }, rate)),
-        h('div', { className: 'tp-card' }, h('h3', null, '未覆盖'), h('div', { className: 'tp-num' }, uncovered.length)),
-      ),
-      h(
-        'div',
-        { className: 'tp-kpis' },
-        h('div', { className: 'tp-card' }, h('h3', null, '已采集步骤'), h('div', { className: 'tp-num' }, stepTotal)),
-        h('div', { className: 'tp-card' }, h('h3', null, '通过步骤'), h('div', { className: 'tp-num' }, stepPassed)),
-        h('div', { className: 'tp-card' }, h('h3', null, '失败步骤'), h('div', { className: 'tp-num' }, stepTotal - stepPassed)),
-        h('div', { className: 'tp-card' }, h('h3', null, '步骤通过率'), h('div', { className: 'tp-num' }, stepRate)),
-      ),
-      h(QuickLinks, {
-        hint: '覆盖率靠回放累积：先到「自动化用例」创建脚本并执行；步骤与断言维度按最近一次回放结果统计。',
-        links: [
-          { label: '去自动化用例', moduleId: 'web', pageId: 'cases' },
-          { label: '看测试报告', moduleId: 'web', pageId: 'report' },
-        ],
-      }),
-      h('div', { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('strong', null, '按脚本覆盖')),
-        rows.length === 0
-          ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-hint' }, '还没有 Web 自动化用例，新增并执行后这里会按脚本展示步骤与断言覆盖。'))
-          : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '脚本'), h('th', null, '最近运行'), h('th', null, '结果'), h('th', null, '步骤数'), h('th', null, '通过步骤'), h('th', null, '失败步骤'), h('th', null, '断言数'), h('th', null, '通过断言'))),
-              h(
-                'tbody',
-                null,
-                rows.map((item) =>
-                  h(
-                    'tr',
-                    { key: item.script.id },
-                    h('td', null, h('div', null, item.script.name), h('div', { className: 'tp-mono tp-hint' }, item.script.id)),
-                    h('td', { className: 'tp-mono' }, item.latest ? nowText(item.latest.startedAt) : '未执行'),
-                    h('td', null, item.latest ? h('span', { className: statusMeta(item.latest.status).className }, statusMeta(item.latest.status).label) : '—'),
-                    h('td', { className: 'tp-mono' }, item.latest ? item.stepTotal : '—'),
-                    h('td', { className: 'tp-mono' }, item.latest ? item.stepPassed : '—'),
-                    h('td', { className: 'tp-mono' }, item.latest ? item.stepFailed : '—'),
-                    h('td', { className: 'tp-mono' }, item.latest ? (item.assertions > 0 ? item.assertions : '—') : '—'),
-                    h('td', { className: 'tp-mono' }, item.latest ? (item.assertions > 0 ? item.assertionPassed : '—') : '—'),
-                  ),
-                ),
-              ),
-            ),
-      ),
-      h('div', { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('strong', null, '未覆盖用例')),
-        uncovered.length === 0
-          ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '已全部覆盖'), h('span', { className: 'tp-hint' }, '所有 Web 用例都至少执行过一次；新增脚本后这里会自动列出未覆盖项。'))
-          : h('ul', { className: 'tp-gap-list' }, uncovered.map((script) => h('li', { key: script.id }, `${script.id} · ${script.name}（最近更新 ${nowText(script.updatedAt)}）`))),
-      ),
-    )
-  }
-
-  return { WebRunDrawer, WebReportPage, WebOverviewPage, WebCoveragePage }
+  return { WebRunDrawer, WebReportPage, WebOverviewPage }
 }
