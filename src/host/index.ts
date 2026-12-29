@@ -358,7 +358,8 @@ export function apply(ctx: {
 
 export { isResolvedIpAllowed } from '../shared/target-url.js'
 export { parseAndroidUiHierarchyXml } from './android/ui-tree.js'
-export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory } from './core/http.js'
+export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory, setActiveUiNonce } from './core/http.js'
+export { createRouter, defineRoute } from './core/router.js'
 export { ensureCliShims } from './core/cli-runtime.js'
 export { migrateLegacyDefaultWorkspaceMap, wrapValidatedDomain } from './core/storage.js'
 export {
