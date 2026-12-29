@@ -40,3 +40,6 @@ jobs:
 
       # host 集成测试与 node:test 均内置靶场自动启停与环境隔离，无需手动启动 4173。
       - run: pnpm test
+
+      - name: Verify packed bundle integrity
+        run: pnpm verify:pack

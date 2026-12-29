@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import YAML from 'yaml'
 
 const root = process.cwd()
@@ -7,25 +8,53 @@ const skillsDir = path.join(root, 'skills')
 const cliFile = fs.readFileSync(path.join(root, 'src/cli/index.ts'), 'utf8')
 const wbConfigFile = fs.readFileSync(path.join(root, 'src/client/workbench-config.ts'), 'utf8')
 
-// 1. 解析 CLI 真实命令、二级子命令与资源别名
-const cliResMatch = cliFile.match(/const RESOURCE_PATH:\s*Record<string,\s*string>\s*=\s*\{([\s\S]*?)\}/)
-if (!cliResMatch) {
-  console.error('无法从 src/cli/index.ts 解析 RESOURCE_PATH')
+function findConstInitializer(sourceText, fileName, constName) {
+  const sf = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true)
+  let found = null
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === constName && node.initializer) {
+      found = node.initializer
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return found
+}
+
+function propKeyName(nameNode) {
+  if (ts.isIdentifier(nameNode) || ts.isStringLiteral(nameNode) || ts.isNoSubstitutionTemplateLiteral(nameNode)) {
+    return nameNode.text
+  }
+  return null
+}
+
+// 1. 通过 TypeScript AST 解析 CLI 真实命令、二级子命令与资源别名（替代正则解析）
+const resourceInit = findConstInitializer(cliFile, 'src/cli/index.ts', 'RESOURCE_PATH')
+if (!resourceInit || !ts.isObjectLiteralExpression(resourceInit)) {
+  console.error('无法从 src/cli/index.ts AST 解析 RESOURCE_PATH')
   process.exit(1)
 }
-const validCliResources = new Set(
-  [...cliResMatch[1].matchAll(/(?:'([a-z0-9-]+)'|([a-z0-9-]+))\s*:/g)].map((m) => m[1] || m[2]),
-)
+const validCliResources = new Set()
+for (const prop of resourceInit.properties) {
+  if (ts.isPropertyAssignment(prop)) {
+    const key = propKeyName(prop.name)
+    if (key) validCliResources.add(key)
+  }
+}
 
-const cliSubMatch = cliFile.match(/const CLI_SUBCOMMANDS:\s*Record<string,\s*string\[\]>\s*=\s*\{([\s\S]*?)\}/)
-if (!cliSubMatch) {
-  console.error('无法从 src/cli/index.ts 解析 CLI_SUBCOMMANDS')
+const subInit = findConstInitializer(cliFile, 'src/cli/index.ts', 'CLI_SUBCOMMANDS')
+if (!subInit || !ts.isObjectLiteralExpression(subInit)) {
+  console.error('无法从 src/cli/index.ts AST 解析 CLI_SUBCOMMANDS')
   process.exit(1)
 }
 const validSubcommands = new Map()
-for (const m of cliSubMatch[1].matchAll(/(?:'([a-z0-9-]+)'|([a-z0-9-]+))\s*:\s*\[([^\]]*)\]/g)) {
-  const cmd = m[1] || m[2]
-  const subs = [...m[3].matchAll(/'([a-z0-9-]+)'/g)].map((s) => s[1])
+for (const prop of subInit.properties) {
+  if (!ts.isPropertyAssignment(prop) || !ts.isArrayLiteralExpression(prop.initializer)) continue
+  const cmd = propKeyName(prop.name)
+  if (!cmd) continue
+  const subs = prop.initializer.elements
+    .filter((el) => ts.isStringLiteral(el) || ts.isNoSubstitutionTemplateLiteral(el))
+    .map((el) => el.text)
   validSubcommands.set(cmd, new Set(subs))
 }
 
@@ -79,20 +108,45 @@ const RETIRED_TOOL_NAMES = new Set([
 ])
 const RETIRED_TOOL_REGEX = new RegExp(`\\b(${[...RETIRED_TOOL_NAMES].join('|')})\\b`, 'g')
 
-// 3. 精确解析 MODULES 中的完整 moduleId:pageId 合法页面入口（杜绝如 app:report 错链漏检）
+// 3. 通过 TypeScript AST 精确解析 MODULES 中的完整 moduleId:pageId 合法页面入口
 const validEntryPoints = new Set()
-const modulesBlockMatch = wbConfigFile.match(/export const MODULES:\s*WorkbenchModuleDef\[\]\s*=\s*\[([\s\S]*)\]\s*$/)
-if (!modulesBlockMatch) {
-  console.error('无法从 src/client/workbench-config.ts 解析 MODULES')
+const modulesInit = findConstInitializer(wbConfigFile, 'src/client/workbench-config.ts', 'MODULES')
+if (!modulesInit || !ts.isArrayLiteralExpression(modulesInit)) {
+  console.error('无法从 src/client/workbench-config.ts AST 解析 MODULES')
   process.exit(1)
 }
-const moduleChunks = modulesBlockMatch[1].split(/\n  \{\n    id:\s*'/).slice(1)
-for (const chunk of moduleChunks) {
-  const modIdMatch = chunk.match(/^([a-z0-9-]+)'/)
-  if (!modIdMatch) continue
-  const modId = modIdMatch[1]
-  for (const pm of chunk.matchAll(/\{\s*id:\s*'([a-z0-9-]+)'\s*,\s*labelKey:/g)) {
-    validEntryPoints.add(`${modId}:${pm[1]}`)
+const getStringProp = (obj, propName) => {
+  for (const prop of obj.properties) {
+    if (ts.isPropertyAssignment(prop) && propKeyName(prop.name) === propName) {
+      if (ts.isStringLiteral(prop.initializer) || ts.isNoSubstitutionTemplateLiteral(prop.initializer)) {
+        return prop.initializer.text
+      }
+    }
+  }
+  return null
+}
+const getArrayProp = (obj, propName) => {
+  for (const prop of obj.properties) {
+    if (ts.isPropertyAssignment(prop) && propKeyName(prop.name) === propName && ts.isArrayLiteralExpression(prop.initializer)) {
+      return prop.initializer
+    }
+  }
+  return null
+}
+for (const modEl of modulesInit.elements) {
+  if (!ts.isObjectLiteralExpression(modEl)) continue
+  const modId = getStringProp(modEl, 'id')
+  const groups = getArrayProp(modEl, 'groups')
+  if (!modId || !groups) continue
+  for (const groupEl of groups.elements) {
+    if (!ts.isObjectLiteralExpression(groupEl)) continue
+    const pages = getArrayProp(groupEl, 'items')
+    if (!pages) continue
+    for (const pageEl of pages.elements) {
+      if (!ts.isObjectLiteralExpression(pageEl)) continue
+      const pageId = getStringProp(pageEl, 'id')
+      if (pageId) validEntryPoints.add(`${modId}:${pageId}`)
+    }
   }
 }
 if (validEntryPoints.size === 0) {
@@ -389,18 +443,28 @@ for (const [extraRel, forbidVerbosePath] of [
   }
 }
 
-// 8. 静态孤儿检查：防止 src/client/prompts.ts 出现未被任何模块调用的 build* 提示词构建器
+// 8. 静态孤儿检查：通过 TypeScript AST 解析 prompts.ts 中的全部 build* 提示词构建器
 const promptsFile = fs.readFileSync(path.join(root, 'src/client/prompts.ts'), 'utf8')
+const promptsSf = ts.createSourceFile('src/client/prompts.ts', promptsFile, ts.ScriptTarget.Latest, true)
 const promptBuilders = new Set()
-const returnBlockMatch = promptsFile.match(/return\s*\{([^}]*)\}\s*\n\}/)
-if (returnBlockMatch) {
-  for (const m of returnBlockMatch[1].matchAll(/\b(build[A-Za-z0-9_]+)\b/g)) {
-    promptBuilders.add(m[1])
+const collectPrompts = (node) => {
+  if (ts.isFunctionDeclaration(node) && node.name && /^build[A-Za-z0-9_]+$/.test(node.name.text)) {
+    const isExported = Boolean(node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+    if (isExported) promptBuilders.add(node.name.text)
   }
+  if (ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression)) {
+    for (const prop of node.expression.properties) {
+      if (ts.isShorthandPropertyAssignment(prop) && /^build[A-Za-z0-9_]+$/.test(prop.name.text)) {
+        promptBuilders.add(prop.name.text)
+      } else if (ts.isPropertyAssignment(prop)) {
+        const key = propKeyName(prop.name)
+        if (key && /^build[A-Za-z0-9_]+$/.test(key)) promptBuilders.add(key)
+      }
+    }
+  }
+  ts.forEachChild(node, collectPrompts)
 }
-for (const m of promptsFile.matchAll(/^export\s+(?:async\s+)?function\s+(build[A-Za-z0-9_]+)\s*\(/gm)) {
-  promptBuilders.add(m[1])
-}
+collectPrompts(promptsSf)
 if (promptBuilders.size === 0) {
   fail('prompts.ts', '未能解析出任何 build* 提示词构建器')
 } else {

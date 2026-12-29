@@ -5,6 +5,8 @@
   "description": "TestPilot — AI test copilot as a DeepSeek Harness plugin (host + web client bundle).",
   "type": "module",
   "scripts": {
+    "prepare": "node scripts/prepare.mjs",
+    "verify:pack": "node scripts/verify-pack.mjs",
     "build": "node scripts/build.mjs",
     "check": "pnpm build && node --check dist/host/index.js && node --check dist/client/client.js",
     "typecheck": "tsc -p tsconfig.json",
@@ -44,7 +46,16 @@
     "testpilot": "./dist/cli/tp.cjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "packageManager": "pnpm@10.33.0",
   "exports": {
