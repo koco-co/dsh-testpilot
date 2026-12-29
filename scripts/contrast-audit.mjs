@@ -295,6 +295,50 @@ try {
   await sleep(300)
   const hovered = (await measure('.tp-content', PRIMARY_SELECTOR)).find((r) => r.text === normal.text) || (await measure('.tp-content', PRIMARY_SELECTOR))[0]
   assert(hovered && hovered.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST, `主按钮悬停态对比度低于兜底阈值：${hovered ? percent(hovered.ratio) : '未测得'}`)
+  // 多主题矩阵快扫：覆盖 dsh-claude-style 全部色卡（claude / deepseek / parchment / forest / dusk / rose）及原生 host × 浅/深色。
+  const MATRIX_PALETTES = ['claude', 'deepseek', 'parchment', 'forest', 'dusk', 'rose', 'host']
+  const matrixFailures = []
+  for (const pal of MATRIX_PALETTES) {
+    for (const dark of [false, true]) {
+      await page.evaluate(({ pal, dark }) => {
+        if (pal === 'host') {
+          document.documentElement.setAttribute('data-dsh-claude-palette', 'host')
+          document.body.setAttribute('data-dsh-claude-palette', 'host')
+          document.documentElement.removeAttribute('data-dsh-claude-palette-card')
+          document.body.removeAttribute('data-dsh-claude-palette-card')
+        } else {
+          document.documentElement.setAttribute('data-dsh-claude-palette', 'claude')
+          document.body.setAttribute('data-dsh-claude-palette', 'claude')
+          document.documentElement.setAttribute('data-dsh-claude-palette-card', pal)
+          document.body.setAttribute('data-dsh-claude-palette-card', pal)
+        }
+        if (dark) {
+          document.documentElement.setAttribute('data-ds-dark-theme', '')
+          document.body.setAttribute('data-ds-dark-theme', '')
+          document.documentElement.style.colorScheme = 'dark'
+        } else {
+          document.documentElement.removeAttribute('data-ds-dark-theme')
+          document.body.removeAttribute('data-ds-dark-theme')
+          document.documentElement.style.colorScheme = 'light'
+        }
+      }, { pal, dark })
+      await sleep(220)
+      const label = `${pal}/${dark ? 'dark' : 'light'}`
+      const mBody = await measure('.tp-content', '.tp-panel-head h3, .tp-table td, .tp-hint')
+      const mStatus = await measure('.tp-content', '.tp-pill, .tp-badge, .tp-defect-status, .tp-sev')
+      const mDisabled = await measure('.tp-content', DISABLED_SELECTOR)
+      const mNonBtn = await measure('.tp-content', NON_BUTTON_TEXT_SELECTOR)
+      const mPrimary = await measure('.tp-content', PRIMARY_SELECTOR)
+      for (const [k, rows] of [['body', mBody], ['status', mStatus], ['disabled', mDisabled], ['nonBtn', mNonBtn]]) {
+        const bad = rows.filter((r) => r.ratio < MIN_CONTRAST)
+        if (bad.length) matrixFailures.push(`${label} ${k}: ${bad[0].text} (${percent(bad[0].ratio)})`)
+      }
+      const badP = mPrimary.filter((r) => r.ratio < MIN_PRIMARY_EXEMPT_CONTRAST)
+      if (badP.length) matrixFailures.push(`${label} primary: ${badP[0].text} (${percent(badP[0].ratio)})`)
+    }
+  }
+  assert(matrixFailures.length === 0, `多主题矩阵对比度失败：${matrixFailures.join('；')}`)
+
   assert(pageErrors.length === 0, `未预期页面异常: ${pageErrors.join(' | ')}`)
 
   const minDisabled = disabledControls.reduce((a, r) => (r.ratio < a.ratio ? r : a))
@@ -303,7 +347,8 @@ try {
   console.log(
     `✓ 对比度审计通过：${pageCount} 页 / ${disabledControls.length} 个可见禁用控件，最低 ${percent(minDisabled.ratio)}（${minDisabled.text}）；` +
       `弹窗禁用保存 ${percent(save.ratio)}；非按钮强调/空态文字 ${nonButtonTexts.length} 个，最低 ${minNonBtn ? percent(minNonBtn.ratio) : 'n/a'}；` +
-      `可用主按钮 ${activePrimaries.length} 个（宿主对齐豁免 ${exemptPrimaries.length} 个），普通最低 ${percent(minPrimary.ratio)}，悬停 ${percent(hovered.ratio)}`,
+      `可用主按钮 ${activePrimaries.length} 个（宿主对齐豁免 ${exemptPrimaries.length} 个），普通最低 ${percent(minPrimary.ratio)}，悬停 ${percent(hovered.ratio)}；` +
+      `多主题矩阵 ${MATRIX_PALETTES.length * 2}/${MATRIX_PALETTES.length * 2} 通过`,
   )
   console.log(`  豁免记录：${HOST_ALIGNED_PRIMARY_EXEMPTION}`)
   console.log(`  #225 接口自动化→测试报告禁用主按钮「执行」：${percent(apiReportDisabled.ratio)}`)

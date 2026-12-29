@@ -114,6 +114,17 @@
 body[data-dsh-claude-style]:not([data-dsh-claude-palette="host"]) {
   --tp-action-fg: var(--dsw-alias-brand-text, #ffffff);
 }
+/* host 原生模式下跳过 dsh-claude-style 的 --dsh-claude-card（暗色下为 #61666b 灰底导致文本/徽标对比度失衡），直接回落宿主 --dsw-alias-bg-layer-*。 */
+body[data-dsh-claude-palette="host"] {
+  --tp-bg-card: var(--dsw-alias-bg-layer-2, #ffffff);
+  --tp-bg-table-head: var(--dsw-alias-bg-layer-1, #f4f4f4);
+  --tp-info-text: color-mix(in srgb, var(--dsw-alias-state-info-primary, var(--dsh-claude-data-ink, #3b6ecf)) 76%, var(--tp-text-primary));
+}
+body[data-dsh-claude-palette="host"][data-ds-dark-theme] {
+  --tp-bg-card: var(--dsw-alias-bg-layer-2, #2c2c2e);
+  --tp-bg-table-head: var(--dsw-alias-bg-layer-1, #232324);
+  --tp-info-text: var(--dsw-alias-state-info-primary, var(--dsh-claude-data-ink, #7aaaff));
+}
 
 body[data-ds-dark-theme] {
   --tp-text-tertiary: var(--dsw-alias-label-tertiary, #9c9395);
