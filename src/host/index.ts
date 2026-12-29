@@ -361,3 +361,10 @@ export { parseAndroidUiHierarchyXml } from './android/ui-tree.js'
 export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory } from './core/http.js'
 export { ensureCliShims } from './core/cli-runtime.js'
 export { migrateLegacyDefaultWorkspaceMap, wrapValidatedDomain } from './core/storage.js'
+export {
+  DOMAIN_SPEC_TABLES,
+  ENTITY_PREFIX_MAP,
+  GLOBAL_UNSCOPED_TABLES,
+  LOOSE_BACKUP_PREFIX_BY_TABLE,
+  STRICT_BACKUP_PREFIX_BY_TABLE,
+} from './core/entity-registry.js'

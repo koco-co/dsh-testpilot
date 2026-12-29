@@ -35,6 +35,11 @@ import { createHash, randomBytes } from "node:crypto"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import {   join } from "node:path"
 import { domainSpec } from "../../domain.js"
+import {
+  GLOBAL_BACKUP_TABLES,
+  LOOSE_BACKUP_PREFIX_BY_TABLE,
+  STRICT_BACKUP_PREFIX_BY_TABLE,
+} from "../../core/entity-registry.js"
 import { redactSessionId } from "../../../shared/redact.js"
 import {  sanitizeRun } from "../../redact.js"
 import { artifactsRoot } from "../../web.js"
@@ -56,8 +61,7 @@ export async function handleBackupRoutes(rc: RouteContext): Promise<boolean> {
 
   /* ---------------- 项目设置与数据（v1.3）：备份 / 恢复（#153 原子化、Zod 校验、恢复前快照） ---------------- */
 
-  // smoke 为全局未分工作区表，绝不能被某工作区恢复时清空或覆盖。
-  const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings', 'smoke'])
+  // smoke/projects/settings 为全局未分工作区表，由 entity-registry 派生。
   const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits', 'legacy-default-workspace-map'])
   const isExcludedSecuritySettingKey = (key: string): boolean =>
     key.startsWith('security:') ||
@@ -308,51 +312,8 @@ export async function handleBackupRoutes(rc: RouteContext): Promise<boolean> {
     // 4. 新建工作区导入：确定性重映射实体主键及全部引用，避免与源/其它工作区已有编号冲突。
     let tableRowsByName: Record<string, Record<string, unknown>> = normalizedTables
     if (newWorkspace) {
-      const strictPrefixByTable: Record<string, string> = {
-        docs: 'DOC',
-        testpoints: 'TP',
-        cases: 'CASE',
-        functionmodules: 'MOD',
-        businessrules: 'BR',
-        interfaces: 'API',
-        environments: 'ENV',
-        defects: 'BUG',
-        casespecs: 'CSPEC',
-        casespecsuggestions: 'CSUG',
-        webscripts: 'WEB',
-        scenarios: 'SCN',
-        fixtures: 'FIX',
-        dbconnections: 'DB',
-        sqlsnippets: 'SQL',
-        webflows: 'FLOW',
-        perfscenarios: 'PERF',
-        perfdatasets: 'PDATA',
-        perfplans: 'PPLAN',
-        perfcollectors: 'PCOLL',
-        devices: 'DEV',
-        appscripts: 'APP',
-        appflows: 'AFLOW',
-        suites: 'SUITE',
-        plans: 'PLAN',
-        clarifications: 'CLAR',
-        experiences: 'EXP',
-        listviews: 'VIEW',
-        automationbatches: 'ABATCH',
-        perfbaselines: 'PBASE',
-        contractsources: 'CSRC',
-        contractimportsessions: 'CIMP',
-        runs: 'RUN',
-      }
-      const loosePrefixByTable: Record<string, string> = {
-        auditlogs: 'AUD',
-        importrecords: 'IMP',
-        generationrecords: 'GEN',
-        aigenerations: 'AIGEN',
-        aiinvocations: 'AICALL',
-        aiwritebatches: 'AIWB',
-        batchruns: 'BRUN',
-        dependencymaps: 'MAP',
-      }
+      const strictPrefixByTable: Record<string, string> = STRICT_BACKUP_PREFIX_BY_TABLE
+      const loosePrefixByTable: Record<string, string> = LOOSE_BACKUP_PREFIX_BY_TABLE
       const strictPrefixes = new Set(Object.values(strictPrefixByTable))
       const rawKeys = new Set<string>()
       const maxByPrefix = new Map<string, number>()

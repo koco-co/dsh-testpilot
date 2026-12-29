@@ -27,7 +27,16 @@ import {
   structuredStepsFromLegacySteps,
 } from '../../shared/entities.js'
 import { domainSpec } from '../domain.js'
+import {
+  ENTITY_PREFIX_MAP,
+  GLOBAL_UNSCOPED_TABLES,
+  type CounterKind,
+} from './entity-registry.js'
 import { DEFAULT_PROJECT_ID, HttpError, nowIso, type WorkspaceRegistryLike } from './http.js'
+
+export type { CounterKind }
+export { GLOBAL_UNSCOPED_TABLES }
+export const PREFIX = ENTITY_PREFIX_MAP
 
 export interface KvTable<T> {
   get(key: string): Promise<T | undefined>
@@ -53,60 +62,11 @@ export interface CredentialFacility {
   unset(ref: string): Promise<void>
 }
 
-export type CounterKind =
-  | 'doc' | 'tp' | 'case' | 'mod' | 'br' | 'api' | 'env' | 'scenario' | 'run'
-  | 'bug' | 'web' | 'fixture' | 'suite' | 'plan' | 'clar' | 'db' | 'flow' | 'perf' | 'device' | 'app' | 'exp' | 'sql'
-  | 'pdata' | 'pplan' | 'pcoll' | 'aflow' | 'cspec' | 'csug' | 'aigen' | 'aicall' | 'view' | 'abatch' | 'pbase' | 'csrc' | 'cimp'
-
-export const PREFIX: Record<
-  CounterKind,
-  'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN' | 'RUN' | 'BUG' | 'WEB'
-  | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW' | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH' | 'PBASE' | 'CSRC' | 'CIMP'
-> = {
-  doc: 'DOC',
-  tp: 'TP',
-  case: 'CASE',
-  mod: 'MOD',
-  br: 'BR',
-  api: 'API',
-  env: 'ENV',
-  scenario: 'SCN',
-  run: 'RUN',
-  bug: 'BUG',
-  web: 'WEB',
-  fixture: 'FIX',
-  suite: 'SUITE',
-  plan: 'PLAN',
-  clar: 'CLAR',
-  db: 'DB',
-  flow: 'FLOW',
-  perf: 'PERF',
-  device: 'DEV',
-  app: 'APP',
-  exp: 'EXP',
-  sql: 'SQL',
-  pdata: 'PDATA',
-  pplan: 'PPLAN',
-  pcoll: 'PCOLL',
-  aflow: 'AFLOW',
-  cspec: 'CSPEC',
-  csug: 'CSUG',
-  aigen: 'AIGEN',
-  aicall: 'AICALL',
-  view: 'VIEW',
-  abatch: 'ABATCH',
-  pbase: 'PBASE',
-  csrc: 'CSRC',
-  cimp: 'CIMP',
-}
-
 export async function collect<T>(table: KvTable<T>): Promise<T[]> {
   const out: T[] = []
   for await (const [, value] of table.entries()) out.push(value)
   return out
 }
-
-export const GLOBAL_UNSCOPED_TABLES = new Set(['projects', 'settings', 'smoke'])
 
 /** 用例规范字段级合并：只覆盖请求里显式出现的子项，避免 zod 默认值把未修改字段清空（#100）。 */
 export function applyCaseSpecFieldPatch(fields: CaseSpec['fields'], raw: unknown): void {
