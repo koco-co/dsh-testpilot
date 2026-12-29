@@ -90,6 +90,16 @@ jobs:
           done
           grep 'dsh web:' /tmp/tp-audit/host-7801.log | tail -1
 
+      - name: Seed audit workspace (optional)
+        if: vars.QA_AUDIT_WORKSPACE_ID != ''
+        env:
+          AUDIT_WS_ID: ${{ vars.QA_AUDIT_WORKSPACE_ID }}
+        run: |
+          node scripts/seed-audit-workspace.mjs \
+            --workspace "$AUDIT_WS_ID" \
+            --host-log /tmp/tp-audit/host-7801.log \
+            --apply
+
       - name: Audit narrow layouts
         env:
           # 定时/推送触发跑全量九档；其余（手动默认值、PR 快速档）按输入或三档执行。

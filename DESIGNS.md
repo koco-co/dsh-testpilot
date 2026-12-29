@@ -182,7 +182,7 @@ UI 走查与验收以**收起 DSH 宿主侧边栏后的可用内容区**为准�
 | `pnpm audit:narrow` | 9 档视口（1440–700）响应式辅助巡检 |
 | `pnpm test:visual` / `audit:visual-baseline:check` | 视觉像素差异基线比对（阈值 `0.5%`） |
 
-CI 入口 `.github/workflows/narrow-audit.yml` 在仓库变量 `QA_NARROW_AUDIT` 未启用时安全跳过；管理员登记 `dsh-qa` self-hosted runner 后（`pnpm qa:runner:check --print-plan`）即可开启。
+CI 入口 `.github/workflows/narrow-audit.yml` 在仓库变量 `QA_NARROW_AUDIT` 未启用时安全跳过；管理员登记 `dsh-qa` self-hosted runner 后（`pnpm qa:runner:check --print-plan`）即可开启。新环境或空白审计工作区执行 `pnpm audit:ui` / `pnpm test:e2e` 前，可先运行 `pnpm seed:audit --workspace <workspaceId> --apply` 幂等预置最小回归样本（默认 dry-run，`--cleanup` 可清理）。
 
 ### 7.2 新建/改造页面自检
 

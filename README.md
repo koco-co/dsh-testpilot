@@ -137,6 +137,7 @@ pnpm test
 | `pnpm test:app:emulator` | APP 自动化真实 Android 模拟器 + Appium 全链路冒烟（需已就绪 Android SDK/AVD/Appium） |
 | `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |
 | `pnpm demo:db` | 生成示例 SQLite 数据库（`examples/target/demo.sqlite`） |
+| `pnpm seed:audit` | 为指定审计工作区幂等预置确定性回归样本（必填 `--workspace`；默认 dry-run，`--apply` 写入，`--cleanup` 清理） |
 | `pnpm cleanup:artifacts` | 清理本地测试生成的临时资产与磁盘运行产物（默认 dry-run，加 `--apply` 执行） |
 | `pnpm audit:ui` | 在审计宿主启动后执行桌面 1600×944、移动 402×874、移动 350×874 三档布局与主按钮层级巡检（带截图），并跑键盘焦点、错误边界、文字对比度与空态 CTA 回归 |
 | `pnpm audit:keyboard` / `pnpm audit:error-boundary` / `pnpm audit:contrast` / `pnpm audit:empty` | 分别单独运行弹层键盘焦点、错误边界降级、全站文字对比度（WCAG AA）、空态 CTA 静态/动态回归 |
