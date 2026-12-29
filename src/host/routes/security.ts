@@ -1,4 +1,4 @@
-/** 全局与工作区级 L3 安全配置路由（安全限流、白名单、AI 外发开关、自定义脱敏规则）。 */
+/** 全局与工作区级 L3 安全配置路由（声明式路由 + human-ui L3 守卫，P1-1）。 */
 
 import { z } from 'zod'
 import {
@@ -18,7 +18,6 @@ import {
 import { checkTargetUrl, validateAllowlistPattern } from '../../shared/target-url.js'
 import {
   HttpError,
-  assertHumanUiOrigin,
   formatZodIssue,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
@@ -32,8 +31,9 @@ import {
 } from '../core/http.js'
 import { buildPerfPlanBindingPayload, buildPlanBindingPayload, consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
 import { assertCanDeleteAutomationAsset, assertCanDeleteFunctionalAsset } from '../core/references.js'
-import { collect } from '../core/storage.js'
+import { createRouter, defineRoute } from '../core/router.js'
 import type { RouteContext } from '../core/route-context.js'
+import { collect } from '../core/storage.js'
 
 const allowlistCreateSchema = z.object({
   kind: ALLOWLIST_KIND,
@@ -59,253 +59,256 @@ const aiBatchCreateSchema = z.object({
   credentialId: z.string().optional(),
 })
 
-export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
-  const { req, res, url, path, method, domain, activeProjectId, idMatch, tableOf, services } = rc
-
-  if (method === 'GET' && path === '/tp/api/security/config') {
-    const [globalLimits, workspaceSecurity] = await Promise.all([
-      getGlobalSecurityLimits(domain),
-      getWorkspaceSecurityConfig(domain, activeProjectId),
-    ])
-    send(res, 200, { ok: true, globalLimits, workspaceSecurity, projectId: activeProjectId })
-    return true
-  }
-
-  if (method === 'PATCH' && path === '/tp/api/security/limits') {
-    assertHumanUiOrigin(req, '全局安全限流与 APP 生产开关')
-    const raw = (await readJson(req)) as Record<string, unknown>
-    const current = await getGlobalSecurityLimits(domain)
-    const parsed = globalSecurityLimitsSchema.safeParse({ ...current, ...raw })
-    if (!parsed.success) {
-      throw new HttpError(422, formatZodIssue(parsed.error.issues, '安全限流参数超出合法范围'))
-    }
-    const saved = await saveGlobalSecurityLimits(domain, parsed.data)
-    await services.writeAudit('security.limits.update', 'global-security-limits', JSON.stringify(raw))
-    send(res, 200, { ok: true, globalLimits: saved })
-    return true
-  }
-
-  if (method === 'PATCH' && path === '/tp/api/security/egress') {
-    assertHumanUiOrigin(req, 'AI 外发数据开关')
-    const raw = (await readJson(req)) as Record<string, unknown>
-    const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
-    const parsed = aiEgressSwitchSchema.safeParse({ ...current.aiEgress, ...raw })
-    if (!parsed.success) {
-      throw new HttpError(422, formatZodIssue(parsed.error.issues, 'AI 外发开关参数不合法'))
-    }
-    const saved = await saveWorkspaceSecurityConfig(domain, activeProjectId, {
-      ...current,
-      aiEgress: parsed.data,
-    })
-    await services.writeAudit('security.egress.update', activeProjectId, JSON.stringify(parsed.data))
-    send(res, 200, { ok: true, workspaceSecurity: saved })
-    return true
-  }
-
-  if (method === 'POST' && path === '/tp/api/security/allowlist') {
-    assertHumanUiOrigin(req, '工作区安全白名单')
-    const parsed = allowlistCreateSchema.safeParse(await readJson(req))
-    if (!parsed.success) {
-      throw new HttpError(422, formatZodIssue(parsed.error.issues, '白名单参数不合法'))
-    }
-    const check = validateAllowlistPattern(parsed.data.kind, parsed.data.pattern, parsed.data.allowSlash16Confirmed)
-    if (!check.ok) {
-      throw new HttpError(422, check.message, check.requireStrongConfirm ? 'REQUIRE_STRONG_CONFIRM' : 'INVALID_ALLOWLIST')
-    }
-    const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
-    const normalizedPattern = parsed.data.pattern.trim().toLowerCase()
-    if (current.allowlist.some((item) => item.kind === parsed.data.kind && item.pattern === normalizedPattern)) {
-      throw new HttpError(422, `白名单已存在相同规则：${normalizedPattern}`)
-    }
-    const now = nowIso()
-    const entry = {
-      id: `WL-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      projectId: activeProjectId,
-      kind: parsed.data.kind,
-      pattern: normalizedPattern,
-      note: parsed.data.note,
-      allowSlash16Confirmed: parsed.data.allowSlash16Confirmed,
-      createdAt: now,
-      updatedAt: now,
-    }
-    const saved = await saveWorkspaceSecurityConfig(domain, activeProjectId, {
-      ...current,
-      allowlist: [...current.allowlist, entry],
-    })
-    await services.writeAudit('security.allowlist.add', entry.id, `${entry.kind}:${entry.pattern}`)
-    send(res, 201, { ok: true, entry, workspaceSecurity: saved })
-    return true
-  }
-
-  const allowlistId = idMatch('/tp/api/security/allowlist')
-  if (allowlistId && method === 'DELETE') {
-    assertHumanUiOrigin(req, '工作区安全白名单')
-    const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
-    const target = current.allowlist.find((item) => item.id === allowlistId)
-    if (!target) throw new HttpError(404, `白名单条目 ${allowlistId} 不存在`)
-    const saved = await saveWorkspaceSecurityConfig(domain, activeProjectId, {
-      ...current,
-      allowlist: current.allowlist.filter((item) => item.id !== allowlistId),
-    })
-    // 白名单收紧时，主动扫描并立即暂停不再满足白名单的已启用执行计划与压测计划
-    const pausedPlanIds: string[] = []
-    for (const plan of await collect(rc.tables.plans)) {
-      if (!plan.enabled) continue
-      const urlsToCheck: string[] = []
-      if (plan.environmentId) {
-        const env = (await rc.tables.environments.get(plan.environmentId)) ?? null
-        if (env?.baseUrl) urlsToCheck.push(env.baseUrl)
+const securityRouter = createRouter([
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/security/config',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const [globalLimits, workspaceSecurity] = await Promise.all([
+        getGlobalSecurityLimits(rc.domain),
+        getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId),
+      ])
+      send(rc.res, 200, { ok: true, globalLimits, workspaceSecurity, projectId: rc.activeProjectId })
+    },
+  }),
+  defineRoute({
+    method: 'PATCH',
+    pattern: '/tp/api/security/limits',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '全局安全限流与 APP 生产开关',
+    handler: async ({ rc }) => {
+      const raw = (await readJson(rc.req)) as Record<string, unknown>
+      const current = await getGlobalSecurityLimits(rc.domain)
+      const parsed = globalSecurityLimitsSchema.safeParse({ ...current, ...raw })
+      if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '安全限流参数超出合法范围'))
+      const saved = await saveGlobalSecurityLimits(rc.domain, parsed.data)
+      await rc.services.writeAudit('security.limits.update', 'global-security-limits', JSON.stringify(raw))
+      send(rc.res, 200, { ok: true, globalLimits: saved })
+    },
+  }),
+  defineRoute({
+    method: 'PATCH',
+    pattern: '/tp/api/security/egress',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: 'AI 外发数据开关',
+    handler: async ({ rc }) => {
+      const raw = (await readJson(rc.req)) as Record<string, unknown>
+      const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+      const parsed = aiEgressSwitchSchema.safeParse({ ...current.aiEgress, ...raw })
+      if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, 'AI 外发开关参数不合法'))
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, { ...current, aiEgress: parsed.data })
+      await rc.services.writeAudit('security.egress.update', rc.activeProjectId, JSON.stringify(parsed.data))
+      send(rc.res, 200, { ok: true, workspaceSecurity: saved })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/security/allowlist',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '工作区安全白名单',
+    schema: allowlistCreateSchema,
+    handler: async ({ rc, body }) => {
+      const check = validateAllowlistPattern(body.kind, body.pattern, body.allowSlash16Confirmed)
+      if (!check.ok) {
+        throw new HttpError(422, check.message, check.requireStrongConfirm ? 'REQUIRE_STRONG_CONFIRM' : 'INVALID_ALLOWLIST')
       }
-      if (plan.suiteId) {
-        const suite = (await rc.tables.suites.get(plan.suiteId)) ?? null
-        if (suite?.kind === 'scenario') {
-          for (const sid of suite.scenarioIds) {
-            const scn = (await tableOf<Scenario>('scenarios').get(sid)) ?? null
-            for (const step of scn?.steps ?? []) {
-              const rawUrl = (step as { request?: { url?: string }; url?: string }).request?.url ?? (step as { url?: string }).url
-              if (rawUrl && /^https?:/i.test(rawUrl)) urlsToCheck.push(rawUrl)
+      const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+      const normalizedPattern = body.pattern.trim().toLowerCase()
+      if (current.allowlist.some((item) => item.kind === body.kind && item.pattern === normalizedPattern)) {
+        throw new HttpError(422, `白名单已存在相同规则：${normalizedPattern}`)
+      }
+      const now = nowIso()
+      const entry = {
+        id: `WL-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        projectId: rc.activeProjectId,
+        kind: body.kind,
+        pattern: normalizedPattern,
+        note: body.note,
+        allowSlash16Confirmed: body.allowSlash16Confirmed,
+        createdAt: now,
+        updatedAt: now,
+      }
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, { ...current, allowlist: [...current.allowlist, entry] })
+      await rc.services.writeAudit('security.allowlist.add', entry.id, `${entry.kind}:${entry.pattern}`)
+      send(rc.res, 201, { ok: true, entry, workspaceSecurity: saved })
+    },
+  }),
+  defineRoute({
+    method: 'DELETE',
+    pattern: '/tp/api/security/allowlist/:id',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '工作区安全白名单',
+    handler: async ({ rc, params }) => {
+      const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+      const target = current.allowlist.find((item) => item.id === params.id)
+      if (!target) throw new HttpError(404, `白名单条目 ${params.id} 不存在`)
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, {
+        ...current,
+        allowlist: current.allowlist.filter((item) => item.id !== params.id),
+      })
+      const pausedPlanIds: string[] = []
+      for (const plan of await collect(rc.tables.plans)) {
+        if (!plan.enabled) continue
+        const urlsToCheck: string[] = []
+        if (plan.environmentId) {
+          const env = (await rc.tables.environments.get(plan.environmentId)) ?? null
+          if (env?.baseUrl) urlsToCheck.push(env.baseUrl)
+        }
+        if (plan.suiteId) {
+          const suite = (await rc.tables.suites.get(plan.suiteId)) ?? null
+          if (suite?.kind === 'scenario') {
+            for (const sid of suite.scenarioIds) {
+              const scn = (await rc.tableOf<Scenario>('scenarios').get(sid)) ?? null
+              for (const step of scn?.steps ?? []) {
+                const rawUrl = (step as { request?: { url?: string }; url?: string }).request?.url ?? (step as { url?: string }).url
+                if (rawUrl && /^https?:/i.test(rawUrl)) urlsToCheck.push(rawUrl)
+              }
             }
           }
         }
+        if (urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)) {
+          await rc.tables.plans.put(plan.id, {
+            ...plan, enabled: false, paused: true,
+            lastError: '工作区安全白名单已收紧，目标地址不再满足白名单要求，计划已自动暂停',
+            updatedAt: nowIso(),
+          })
+          rc.services.clearPlanTimer(plan.id)
+          pausedPlanIds.push(plan.id)
+        }
       }
-      const violated = urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)
-      if (violated) {
-        await rc.tables.plans.put(plan.id, {
-          ...plan,
-          enabled: false,
-          paused: true,
-          lastError: '工作区安全白名单已收紧，目标地址不再满足白名单要求，计划已自动暂停',
-          updatedAt: nowIso(),
-        })
-        services.clearPlanTimer(plan.id)
-        pausedPlanIds.push(plan.id)
+      for (const pplan of await collect(rc.tableOf<PerfPlan>('perfplans'))) {
+        if (!pplan.enabled) continue
+        const scn = (await rc.tableOf<PerfScenario>('perfscenarios').get(pplan.scenarioId)) ?? null
+        const env = scn?.environmentId ? (await rc.tableOf<Environment>('environments').get(scn.environmentId)) ?? null : null
+        const urlsToCheck = [scn?.url, env?.baseUrl].filter((u): u is string => Boolean(u && /^https?:/i.test(u)))
+        if (urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)) {
+          await rc.tableOf<PerfPlan>('perfplans').put(pplan.id, {
+            ...pplan, enabled: false, paused: true,
+            lastError: '工作区安全白名单已收紧，压测目标不再满足白名单要求，计划已自动暂停',
+            updatedAt: nowIso(),
+          })
+          rc.services.clearPerfPlanTimer(pplan.id)
+          pausedPlanIds.push(pplan.id)
+        }
       }
-    }
-    for (const pplan of await collect(tableOf<PerfPlan>('perfplans'))) {
-      if (!pplan.enabled) continue
-      const scn = (await tableOf<PerfScenario>('perfscenarios').get(pplan.scenarioId)) ?? null
-      const env = scn?.environmentId ? (await tableOf<Environment>('environments').get(scn.environmentId)) ?? null : null
-      const urlsToCheck = [scn?.url, env?.baseUrl].filter((u): u is string => Boolean(u && /^https?:/i.test(u)))
-      if (urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)) {
-        await tableOf<PerfPlan>('perfplans').put(pplan.id, {
-          ...pplan,
-          enabled: false,
-          paused: true,
-          lastError: '工作区安全白名单已收紧，压测目标不再满足白名单要求，计划已自动暂停',
-          updatedAt: nowIso(),
-        })
-        services.clearPerfPlanTimer(pplan.id)
-        pausedPlanIds.push(pplan.id)
+      await rc.services.writeAudit('security.allowlist.delete', params.id, `${target.kind}:${target.pattern}${pausedPlanIds.length > 0 ? `,paused=${pausedPlanIds.join('|')}` : ''}`)
+      send(rc.res, 200, { ok: true, workspaceSecurity: saved, pausedPlanIds })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/security/redact-rules',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '自定义脱敏规则',
+    schema: redactRuleCreateSchema,
+    handler: async ({ rc, body }) => {
+      if (body.pattern) {
+        try { new RegExp(body.pattern) } catch { throw new HttpError(422, '脱敏正则格式不合法') }
       }
-    }
-    await services.writeAudit('security.allowlist.delete', allowlistId, `${target.kind}:${target.pattern}${pausedPlanIds.length > 0 ? `,paused=${pausedPlanIds.join('|')}` : ''}`)
-    send(res, 200, { ok: true, workspaceSecurity: saved, pausedPlanIds })
-    return true
-  }
-
-  if (method === 'POST' && path === '/tp/api/security/redact-rules') {
-    assertHumanUiOrigin(req, '自定义脱敏规则')
-    const parsed = redactRuleCreateSchema.safeParse(await readJson(req))
-    if (!parsed.success) {
-      throw new HttpError(422, formatZodIssue(parsed.error.issues, '脱敏规则参数不合法'))
-    }
-    if (parsed.data.pattern) {
-      try {
-        new RegExp(parsed.data.pattern)
-      } catch {
-        throw new HttpError(422, '脱敏正则格式不合法')
+      const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+      const rule = { id: `RED-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, ...body }
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, {
+        ...current,
+        customRedactRules: [...current.customRedactRules, rule],
+      })
+      await rc.services.writeAudit('security.redact.add', rule.id, rule.fieldName)
+      send(rc.res, 201, { ok: true, rule, workspaceSecurity: saved })
+    },
+  }),
+  defineRoute({
+    method: 'DELETE',
+    pattern: '/tp/api/security/redact-rules/:id',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '自定义脱敏规则',
+    handler: async ({ rc, params }) => {
+      const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+      if (!current.customRedactRules.some((r) => r.id === params.id)) {
+        throw new HttpError(404, `脱敏规则 ${params.id} 不存在`)
       }
-    }
-    const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
-    const rule = {
-      id: `RED-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      ...parsed.data,
-    }
-    const saved = await saveWorkspaceSecurityConfig(domain, activeProjectId, {
-      ...current,
-      customRedactRules: [...current.customRedactRules, rule],
-    })
-    await services.writeAudit('security.redact.add', rule.id, rule.fieldName)
-    send(res, 201, { ok: true, rule, workspaceSecurity: saved })
-    return true
-  }
-
-  const redactId = idMatch('/tp/api/security/redact-rules')
-  if (redactId && method === 'DELETE') {
-    assertHumanUiOrigin(req, '自定义脱敏规则')
-    const current = await getWorkspaceSecurityConfig(domain, activeProjectId)
-    if (!current.customRedactRules.some((r) => r.id === redactId)) {
-      throw new HttpError(404, `脱敏规则 ${redactId} 不存在`)
-    }
-    const saved = await saveWorkspaceSecurityConfig(domain, activeProjectId, {
-      ...current,
-      customRedactRules: current.customRedactRules.filter((r) => r.id !== redactId),
-    })
-    await services.writeAudit('security.redact.delete', redactId)
-    send(res, 200, { ok: true, workspaceSecurity: saved })
-    return true
-  }
-
-  /* ---------------- L2 / L1 硬凭证签发与管理 ---------------- */
-
-  if (method === 'POST' && path === '/tp/api/credentials/issue') {
-    assertHumanUiOrigin(req, '确认凭证签发')
-    const parsed = credentialIssueSchema.safeParse(await readJson(req))
-    if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '凭证参数不合法'))
-    let bindingPayload = parsed.data.bindingPayload
-    if (parsed.data.kind === 'l2_plan_auth' && bindingPayload === undefined) {
-      if (parsed.data.targetId.startsWith('PPLAN-')) {
-        const pplan = await tableOf<PerfPlan>('perfplans').get(parsed.data.targetId)
-        if (!pplan) throw new HttpError(404, `压测计划不存在：${parsed.data.targetId}`)
-        bindingPayload = await buildPerfPlanBindingPayload(domain, rc.tableOf, activeProjectId, pplan)
-      } else {
-        const plan = await rc.tables.plans.get(parsed.data.targetId)
-        if (!plan) throw new HttpError(404, `执行计划不存在：${parsed.data.targetId}`)
-        bindingPayload = await buildPlanBindingPayload(domain, rc.tableOf, activeProjectId, plan)
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, {
+        ...current,
+        customRedactRules: current.customRedactRules.filter((r) => r.id !== params.id),
+      })
+      await rc.services.writeAudit('security.redact.delete', params.id)
+      send(rc.res, 200, { ok: true, workspaceSecurity: saved })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/credentials/issue',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '确认凭证签发',
+    schema: credentialIssueSchema,
+    handler: async ({ rc, body }) => {
+      let bindingPayload = body.bindingPayload
+      if (body.kind === 'l2_plan_auth' && bindingPayload === undefined) {
+        if (body.targetId.startsWith('PPLAN-')) {
+          const pplan = await rc.tableOf<PerfPlan>('perfplans').get(body.targetId)
+          if (!pplan) throw new HttpError(404, `压测计划不存在：${body.targetId}`)
+          bindingPayload = await buildPerfPlanBindingPayload(rc.domain, rc.tableOf, rc.activeProjectId, pplan)
+        } else {
+          const plan = await rc.tables.plans.get(body.targetId)
+          if (!plan) throw new HttpError(404, `执行计划不存在：${body.targetId}`)
+          bindingPayload = await buildPlanBindingPayload(rc.domain, rc.tableOf, rc.activeProjectId, plan)
+        }
       }
-    }
-    const credential = await issueHardCredential(domain, {
-      projectId: activeProjectId,
-      kind: parsed.data.kind,
-      action: parsed.data.action,
-      targetId: parsed.data.targetId,
-      bindingPayload,
-    })
-    await services.writeAudit('credential.issue', credential.id, `${credential.kind}:${credential.action}:${credential.targetId}`)
-    send(res, 201, { ok: true, credential })
-    return true
-  }
-
-  if (method === 'GET' && path === '/tp/api/credentials') {
-    const items: CredentialRecord[] = []
-    for await (const [k, raw] of domain.table<unknown>('settings').entries()) {
-      const v = unwrapSettingValue<CredentialRecord>(raw)
-      if ((k.startsWith('cred-') || k.startsWith('cred:')) && v && typeof v === 'object') {
-        if (!v.projectId || v.projectId === activeProjectId) items.push(v)
+      const credential = await issueHardCredential(rc.domain, {
+        projectId: rc.activeProjectId,
+        kind: body.kind,
+        action: body.action,
+        targetId: body.targetId,
+        bindingPayload,
+      })
+      await rc.services.writeAudit('credential.issue', credential.id, `${credential.kind}:${credential.action}:${credential.targetId}`)
+      send(rc.res, 201, { ok: true, credential })
+    },
+  }),
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/credentials',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const items: CredentialRecord[] = []
+      for await (const [k, raw] of rc.domain.table<unknown>('settings').entries()) {
+        const v = unwrapSettingValue<CredentialRecord>(raw)
+        if ((k.startsWith('cred-') || k.startsWith('cred:')) && v && typeof v === 'object') {
+          if (!v.projectId || v.projectId === rc.activeProjectId) items.push(v)
+        }
       }
-    }
-    items.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
-    send(res, 200, { ok: true, items })
-    return true
-  }
-
-  if (method === 'POST' && path.startsWith('/tp/api/credentials/') && path.endsWith('/revoke')) {
-    assertHumanUiOrigin(req, '作废确认凭证')
-    const id = decodeURIComponent(path.slice('/tp/api/credentials/'.length, -'/revoke'.length))
-    await revokeCredential(domain, id)
-    await services.writeAudit('credential.revoke', id)
-    send(res, 200, { ok: true })
-    return true
-  }
-
-  /* ---------------- 防篡改操作审计日志（仅系统按保留期整段过期清理） ---------------- */
-
-  if (path === '/tp/api/audit-logs' || path.startsWith('/tp/api/audit-logs/')) {
-    if (method === 'POST' && path === '/tp/api/audit-logs/cleanup') {
-      assertHumanUiOrigin(req, '审计日志过期清理')
-      const limits = await getGlobalSecurityLimits(domain)
+      items.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
+      send(rc.res, 200, { ok: true, items })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/credentials/:id/revoke',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '作废确认凭证',
+    handler: async ({ rc, params }) => {
+      await revokeCredential(rc.domain, params.id)
+      await rc.services.writeAudit('credential.revoke', params.id)
+      send(rc.res, 200, { ok: true })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/audit-logs/cleanup',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '审计日志过期清理',
+    handler: async ({ rc }) => {
+      const limits = await getGlobalSecurityLimits(rc.domain)
       const cutoff = new Date(Date.now() - limits.auditRetentionDays * 24 * 60 * 60 * 1000).toISOString()
-      const table = tableOf<AuditLogRecord>('auditlogs')
+      const table = rc.tableOf<AuditLogRecord>('auditlogs')
       let removed = 0
       for (const row of await collect(table)) {
         if (row.at < cutoff) {
@@ -313,135 +316,142 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
           removed += 1
         }
       }
-      send(res, 200, { ok: true, removed, retentionDays: limits.auditRetentionDays })
-      return true
-    }
-    if (method !== 'GET') {
+      send(rc.res, 200, { ok: true, removed, retentionDays: limits.auditRetentionDays })
+    },
+  }),
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/audit-logs',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const actorFilter = rc.url.searchParams.get('actor')?.trim() ?? ''
+      const batchFilter = rc.url.searchParams.get('batchId')?.trim() ?? ''
+      const q = rc.url.searchParams.get('q')?.trim().toLowerCase() ?? ''
+      const rows = (await collect(rc.tableOf<AuditLogRecord>('auditlogs')))
+        .filter((row) => {
+          if (actorFilter && (row.actor ?? 'human') !== actorFilter) return false
+          if (batchFilter && row.batchId !== batchFilter) return false
+          if (q && !`${row.action} ${row.target} ${row.detail}`.toLowerCase().includes(q)) return false
+          return true
+        })
+        .sort((a, b) => b.at.localeCompare(a.at))
+      send(rc.res, 200, { ok: true, ...paginateItems(rows, rc.url.searchParams, 50, 200) })
+    },
+  }),
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/ai-batches',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const items = (await collect(rc.tableOf<AiWriteBatch>('aiwritebatches')))
+        .filter((b) => !b.projectId || b.projectId === rc.activeProjectId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      send(rc.res, 200, { ok: true, items })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/ai-batches',
+    guard: 'write',
+    schema: aiBatchCreateSchema,
+    handler: async ({ rc, body }) => {
+      const limits = await getGlobalSecurityLimits(rc.domain)
+      if (body.totalCount > limits.l1BatchConfirmThreshold) {
+        await consumeOneTimeCredential(rc.domain, body.credentialId, 'l1_batch_confirm', 'ai_batch_write', body.skill)
+      }
+      const at = nowIso()
+      const batch: AiWriteBatch = {
+        id: `AIB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        projectId: rc.activeProjectId,
+        skill: body.skill,
+        objectType: body.objectType,
+        totalCount: body.totalCount,
+        targetIds: body.targetIds,
+        status: body.targetIds.length > 0 ? 'completed' : 'in_progress',
+        skippedItems: [],
+        createdAt: at,
+        updatedAt: at,
+        revertedAt: null,
+      }
+      await rc.tableOf<AiWriteBatch>('aiwritebatches').put(batch.id, batch)
+      await rc.services.writeAudit('ai.batch.create', batch.id, `${batch.skill}:${batch.objectType}:${batch.totalCount}`)
+      send(rc.res, 201, { ok: true, batch })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/ai-batches/:id/revert',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: 'AI 写入批次整批撤销',
+    handler: async ({ rc, params }) => {
+      const body = (await readJson(rc.req).catch(() => ({}))) as { credentialId?: string }
+      const cred = await consumeOneTimeCredential(rc.domain, body?.credentialId, 'l2_onetime', 'ai_batch_revert', params.id)
+      const batchTable = rc.tableOf<AiWriteBatch>('aiwritebatches')
+      const batch = await batchTable.get(params.id)
+      if (!batch) throw new HttpError(404, `AI 写入批次不存在：${params.id}`)
+      if (batch.status === 'reverted') throw new HttpError(409, `批次 ${params.id} 已撤销`)
+
+      const candidateTables = ['cases', 'businessrules', 'testpoints', 'clarifications', 'docs', 'scenarios', 'webscripts', 'appscripts']
+      const skippedItems: Array<{ id: string; reason: string }> = []
+      let revertedCount = 0
+
+      for (const targetId of batch.targetIds) {
+        let handled = false
+        for (const tblName of candidateTables) {
+          const tbl = rc.tableOf<Record<string, unknown>>(tblName)
+          const rec = await tbl.get(targetId)
+          if (!rec) continue
+          handled = true
+          if (rec.status && rec.status !== 'draft') {
+            skippedItems.push({ id: targetId, reason: `状态为 ${String(rec.status)}（非草稿）` })
+          } else if (rec.humanEdited === true || rec.updatedBy === 'human') {
+            skippedItems.push({ id: targetId, reason: '已被人工编辑' })
+          } else {
+            let refBlockedReason: string | null = null
+            if (tblName === 'scenarios' || tblName === 'webscripts' || tblName === 'appscripts') {
+              const refKind = tblName === 'scenarios' ? 'scenario' : tblName === 'webscripts' ? 'web' : 'app'
+              try {
+                await assertCanDeleteAutomationAsset(rc.tableOf, refKind, targetId)
+              } catch (refErr) {
+                refBlockedReason = refErr instanceof Error ? refErr.message : '存在强引用禁止撤销删除'
+              }
+            } else if (tblName === 'docs' || tblName === 'businessrules' || tblName === 'testpoints' || tblName === 'cases') {
+              const refKind =
+                tblName === 'docs' ? 'doc' : tblName === 'businessrules' ? 'rule' : tblName === 'testpoints' ? 'testpoint' : 'case'
+              try {
+                await assertCanDeleteFunctionalAsset(rc.tableOf, refKind, targetId)
+              } catch (refErr) {
+                refBlockedReason = refErr instanceof Error ? refErr.message : '存在下游强引用禁止撤销删除'
+              }
+            }
+            if (refBlockedReason) skippedItems.push({ id: targetId, reason: refBlockedReason })
+            else {
+              await tbl.delete?.(targetId)
+              revertedCount += 1
+            }
+          }
+          break
+        }
+        if (!handled) skippedItems.push({ id: targetId, reason: '对象已不存在' })
+      }
+
+      const at = nowIso()
+      const nextStatus: AiWriteBatch['status'] = skippedItems.length > 0 ? 'partial_reverted' : 'reverted'
+      const updated: AiWriteBatch = { ...batch, status: nextStatus, skippedItems, updatedAt: at, revertedAt: at }
+      await batchTable.put(params.id, updated)
+      await rc.services.writeAudit('ai.batch.revert', params.id, `status=${nextStatus},reverted=${revertedCount},skipped=${skippedItems.length},cred=${cred.id}`)
+      send(rc.res, 200, { ok: true, batch: updated, revertedCount, skippedItems })
+    },
+  }),
+])
+
+export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
+  if (await securityRouter(rc)) return true
+  if (rc.path === '/tp/api/audit-logs' || rc.path.startsWith('/tp/api/audit-logs/')) {
+    if (rc.method !== 'GET') {
       throw new HttpError(403, 'L3 安全红线：操作审计日志防篡改，禁止任何角色或命令行新增、修改或单条删除', 'L3_FORBIDDEN')
     }
-    const actorFilter = url.searchParams.get('actor')?.trim() ?? ''
-    const batchFilter = url.searchParams.get('batchId')?.trim() ?? ''
-    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
-    const rows = (await collect(tableOf<AuditLogRecord>('auditlogs')))
-      .filter((row) => {
-        if (actorFilter && (row.actor ?? 'human') !== actorFilter) return false
-        if (batchFilter && row.batchId !== batchFilter) return false
-        if (q && !`${row.action} ${row.target} ${row.detail}`.toLowerCase().includes(q)) return false
-        return true
-      })
-      .sort((a, b) => b.at.localeCompare(a.at))
-    send(res, 200, { ok: true, ...paginateItems(rows, url.searchParams, 50, 200) })
-    return true
   }
-
-  /* ---------------- AI 写入批次与界面 L2 整批/部分撤销 ---------------- */
-
-  if (method === 'GET' && path === '/tp/api/ai-batches') {
-    const items = (await collect(tableOf<AiWriteBatch>('aiwritebatches')))
-      .filter((b) => !b.projectId || b.projectId === activeProjectId)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    send(res, 200, { ok: true, items })
-    return true
-  }
-
-  if (method === 'POST' && path === '/tp/api/ai-batches') {
-    const parsed = aiBatchCreateSchema.safeParse(await readJson(req))
-    if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '批次参数不合法'))
-    const limits = await getGlobalSecurityLimits(domain)
-    if (parsed.data.totalCount > limits.l1BatchConfirmThreshold) {
-      await consumeOneTimeCredential(domain, parsed.data.credentialId, 'l1_batch_confirm', 'ai_batch_write', parsed.data.skill)
-    }
-    const at = nowIso()
-    const batch: AiWriteBatch = {
-      id: `AIB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      projectId: activeProjectId,
-      skill: parsed.data.skill,
-      objectType: parsed.data.objectType,
-      totalCount: parsed.data.totalCount,
-      targetIds: parsed.data.targetIds,
-      status: parsed.data.targetIds.length > 0 ? 'completed' : 'in_progress',
-      skippedItems: [],
-      createdAt: at,
-      updatedAt: at,
-      revertedAt: null,
-    }
-    await tableOf<AiWriteBatch>('aiwritebatches').put(batch.id, batch)
-    await services.writeAudit('ai.batch.create', batch.id, `${batch.skill}:${batch.objectType}:${batch.totalCount}`)
-    send(res, 201, { ok: true, batch })
-    return true
-  }
-
-  if (method === 'POST' && path.startsWith('/tp/api/ai-batches/') && path.endsWith('/revert')) {
-    assertHumanUiOrigin(req, 'AI 写入批次整批撤销')
-    const id = decodeURIComponent(path.slice('/tp/api/ai-batches/'.length, -'/revert'.length))
-    const body = (await readJson(req).catch(() => ({}))) as { credentialId?: string }
-    const cred = await consumeOneTimeCredential(domain, body?.credentialId, 'l2_onetime', 'ai_batch_revert', id)
-    const batchTable = tableOf<AiWriteBatch>('aiwritebatches')
-    const batch = await batchTable.get(id)
-    if (!batch) throw new HttpError(404, `AI 写入批次不存在：${id}`)
-    if (batch.status === 'reverted') throw new HttpError(409, `批次 ${id} 已撤销`)
-
-    const candidateTables = ['cases', 'businessrules', 'testpoints', 'clarifications', 'docs', 'scenarios', 'webscripts', 'appscripts']
-    const skippedItems: Array<{ id: string; reason: string }> = []
-    let revertedCount = 0
-
-    for (const targetId of batch.targetIds) {
-      let handled = false
-      for (const tblName of candidateTables) {
-        const tbl = tableOf<Record<string, unknown>>(tblName)
-        const rec = await tbl.get(targetId)
-        if (!rec) continue
-        handled = true
-        if (rec.status && rec.status !== 'draft') {
-          skippedItems.push({ id: targetId, reason: `状态为 ${String(rec.status)}（非草稿）` })
-        } else if (rec.humanEdited === true || rec.updatedBy === 'human') {
-          skippedItems.push({ id: targetId, reason: '已被人工编辑' })
-        } else {
-          let refBlockedReason: string | null = null
-          if (tblName === 'scenarios' || tblName === 'webscripts' || tblName === 'appscripts') {
-            const refKind = tblName === 'scenarios' ? 'scenario' : tblName === 'webscripts' ? 'web' : 'app'
-            try {
-              await assertCanDeleteAutomationAsset(rc.tableOf, refKind, targetId)
-            } catch (refErr) {
-              refBlockedReason = refErr instanceof Error ? refErr.message : '存在强引用禁止撤销删除'
-            }
-          } else if (tblName === 'docs' || tblName === 'businessrules' || tblName === 'testpoints' || tblName === 'cases') {
-            const refKind =
-              tblName === 'docs' ? 'doc' : tblName === 'businessrules' ? 'rule' : tblName === 'testpoints' ? 'testpoint' : 'case'
-            try {
-              await assertCanDeleteFunctionalAsset(rc.tableOf, refKind, targetId)
-            } catch (refErr) {
-              refBlockedReason = refErr instanceof Error ? refErr.message : '存在下游强引用禁止撤销删除'
-            }
-          }
-          if (refBlockedReason) {
-            skippedItems.push({ id: targetId, reason: refBlockedReason })
-          } else {
-            await tbl.delete?.(targetId)
-            revertedCount += 1
-          }
-        }
-        break
-      }
-      if (!handled) {
-        skippedItems.push({ id: targetId, reason: '对象已不存在' })
-      }
-    }
-
-    const at = nowIso()
-    const nextStatus: AiWriteBatch['status'] = skippedItems.length > 0 ? 'partial_reverted' : 'reverted'
-    const updated: AiWriteBatch = {
-      ...batch,
-      status: nextStatus,
-      skippedItems,
-      updatedAt: at,
-      revertedAt: at,
-    }
-    await batchTable.put(id, updated)
-    await services.writeAudit('ai.batch.revert', id, `status=${nextStatus},reverted=${revertedCount},skipped=${skippedItems.length},cred=${cred.id}`)
-    send(res, 200, { ok: true, batch: updated, revertedCount, skippedItems })
-    return true
-  }
-
   return false
 }
