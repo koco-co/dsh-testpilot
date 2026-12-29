@@ -1647,10 +1647,11 @@ window.__ModuleLoader__.load({
                 childGroups.map((group, groupIndex) => {
                   const groupKey = `${module.id}-${groupIndex}`
                   const isCollapsed = Boolean(collapsedGroups[groupKey])
+                  const groupTitle = group.titleKey ? t(group.titleKey) : group.title
                   return h(
                     'div',
                     { key: groupKey, className: 'tp-subnav-group' },
-                    group.title
+                    groupTitle
                       ? h(
                           'button',
                           {
@@ -1659,7 +1660,7 @@ window.__ModuleLoader__.load({
                             onClick: () => toggleGroupCollapse(groupKey),
                             'aria-expanded': !isCollapsed,
                           },
-                          h('span', null, group.title),
+                          h('span', null, groupTitle),
                           h(
                             'svg',
                             { className: 'tp-subnav-title-chevron', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },

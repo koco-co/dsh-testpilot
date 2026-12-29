@@ -88,7 +88,7 @@ export function createShellHelpers(deps: {
     currentModule: { id: string; labelKey: string }
     currentPage: { id: string; labelKey: string } | null
     quickstartPage: { id: string; labelKey: string } | null
-    childGroups: Array<{ title?: string; items: Array<{ id: string; labelKey: string }> }>
+    childGroups: Array<{ title?: string; titleKey?: string; items: Array<{ id: string; labelKey: string }> }>
     t: (key: string) => string
     renderModuleIcon: (id: string) => React.ReactNode
     renderSubmenuIcon: (id: string) => React.ReactNode
@@ -171,7 +171,7 @@ export function createShellHelpers(deps: {
             h(
               'div',
               { key: `${currentModule.id}-${groupIndex}`, className: 'tp-mobile-nav-group' },
-              group.title ? h('div', { className: 'tp-mobile-nav-group-title' }, group.title) : null,
+              group.titleKey ? h('div', { className: 'tp-mobile-nav-group-title' }, t(group.titleKey)) : group.title ? h('div', { className: 'tp-mobile-nav-group-title' }, group.title) : null,
               group.items.map((page) =>
                 h(
                   'button',

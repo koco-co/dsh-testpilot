@@ -103,6 +103,7 @@ export interface WorkbenchInitialView {
 export interface WorkbenchGroupDef {
   eyebrow?: string
   title?: string
+  titleKey?: string
   items: WorkbenchPageDef[]
 }
 
@@ -160,32 +161,32 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'PROJECT',
-        title: '项目与概览',
+        titleKey: 'groupTestsuiteProject',
         items: [
-          { id: 'overview', labelKey: 'pageTestsuiteOverview', subtitle: '项目测试资产总览、近期 AI 写入批次快捷入口与隐藏模块后台计划异常提醒。', ownHead: true },
-          { id: 'docs', labelKey: 'pageTestsuiteDocs', subtitle: '上传或粘贴需求文档，确认后作为测试点与用例的来源依据。' },
-          { id: 'experience', labelKey: 'pageTestsuiteExperience', subtitle: '记录可复用的测试经验与踩坑结论，供后续用例设计参考。' },
+          { id: 'overview', labelKey: 'pageTestsuiteOverview', subtitleKey: 'pageTestsuiteOverviewSub', ownHead: true },
+          { id: 'docs', labelKey: 'pageTestsuiteDocs', subtitleKey: 'pageTestsuiteDocsSub' },
+          { id: 'experience', labelKey: 'pageTestsuiteExperience', subtitleKey: 'pageTestsuiteExperienceSub' },
         ],
       },
       {
         eyebrow: 'DESIGN',
-        title: '测试设计',
+        titleKey: 'groupTestsuiteDesign',
         items: [
-          { id: 'function-modules', labelKey: 'pageTestsuiteFunctionModules', subtitle: '从需求拆出的功能模块清单，详情内只读聚合规则、测试点与用例并支持跳转编辑。' },
-          { id: 'business-rules', labelKey: 'pageTestsuiteBusinessRules', subtitle: '业务规则唯一主维护入口，按模块沉淀并作为测试点设计与覆盖审计依据。' },
-          { id: 'testpoints', labelKey: 'pageTestsuiteTestpoints', subtitle: '测试点唯一主维护入口，标注验证维度、优先级与所属模块。' },
-          { id: 'case-specs', labelKey: 'pageTestsuiteCaseSpecs', subtitle: '上传团队样例用例，由 AI 提炼用例规范草案，人工确认后按规范族递增版本。' },
-          { id: 'cases', labelKey: 'pageTestsuiteCases', subtitle: '按模块维护结构化功能用例，支持 AI 预评审、L2 批量通过与打回修订。' },
-          { id: 'clarifications', labelKey: 'pageTestsuiteClarifications', subtitle: '记录需求中的待澄清问题，跟踪处理状态避免遗漏。' },
+          { id: 'function-modules', labelKey: 'pageTestsuiteFunctionModules', subtitleKey: 'pageTestsuiteFunctionModulesSub' },
+          { id: 'business-rules', labelKey: 'pageTestsuiteBusinessRules', subtitleKey: 'pageTestsuiteBusinessRulesSub' },
+          { id: 'testpoints', labelKey: 'pageTestsuiteTestpoints', subtitleKey: 'pageTestsuiteTestpointsSub' },
+          { id: 'case-specs', labelKey: 'pageTestsuiteCaseSpecs', subtitleKey: 'pageTestsuiteCaseSpecsSub' },
+          { id: 'cases', labelKey: 'pageTestsuiteCases', subtitleKey: 'pageTestsuiteCasesSub' },
+          { id: 'clarifications', labelKey: 'pageTestsuiteClarifications', subtitleKey: 'pageTestsuiteClarificationsSub' },
         ],
       },
       {
         eyebrow: 'QUALITY',
-        title: '变更与质量',
+        titleKey: 'groupTestsuiteQuality',
         items: [
-          { id: 'change-impact', labelKey: 'pageTestsuiteChangeImpact', subtitle: '源码仓库配置、AI 变更影响分析、回归清单与多端批次汇总视图。' },
-          { id: 'traceability', labelKey: 'pageTestsuiteTraceability', subtitle: '多标签页承载模块覆盖审计、需求覆盖率与端到端追溯矩阵。' },
-          { id: 'settings-data', labelKey: 'pageTestsuiteSettingsData', subtitle: '项目数据表统计、备份恢复及全局「AI 写入批次与操作审计」。' },
+          { id: 'change-impact', labelKey: 'pageTestsuiteChangeImpact', subtitleKey: 'pageTestsuiteChangeImpactSub' },
+          { id: 'traceability', labelKey: 'pageTestsuiteTraceability', subtitleKey: 'pageTestsuiteTraceabilitySub' },
+          { id: 'settings-data', labelKey: 'pageTestsuiteSettingsData', subtitleKey: 'pageTestsuiteSettingsDataSub' },
         ],
       },
     ],
@@ -196,34 +197,34 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'WORKSPACE',
-        title: '概览与资产',
+        titleKey: 'groupApiWorkspace',
         items: [
-          { id: 'overview', labelKey: 'pageApiOverview', subtitle: '查看接口用例执行趋势、接口覆盖率与近期批次快捷入口', ownHead: true },
-          { id: 'interfaces', labelKey: 'pageApiInterfaces', subtitle: '全格式接口资产维护、导入记录与左右分栏单接口调试。' },
+          { id: 'overview', labelKey: 'pageApiOverview', subtitleKey: 'pageApiOverviewSub', ownHead: true },
+          { id: 'interfaces', labelKey: 'pageApiInterfaces', subtitleKey: 'pageApiInterfacesSub' },
           {
             id: 'dependency-graph',
             labelKey: 'pageApiDependencyGraph',
-            subtitle: '从响应字段到请求参数，查看每一条数据传递关系',
+            subtitleKey: 'pageApiDependencyGraphSub',
             ownHead: true,
           },
         ],
       },
       {
         eyebrow: 'COMPOSE',
-        title: '编排与夹具',
+        titleKey: 'groupApiCompose',
         items: [
-          { id: 'cases', labelKey: 'pageApiCases', subtitle: '统一承载单接口校验与多接口业务链路场景编排。' },
-          { id: 'fixtures', labelKey: 'pageApiFixtures', subtitle: '维护场景编排的前置造数与后置清理夹具。' },
+          { id: 'cases', labelKey: 'pageApiCases', subtitleKey: 'pageApiCasesSub' },
+          { id: 'fixtures', labelKey: 'pageApiFixtures', subtitleKey: 'pageApiFixturesSub' },
         ],
       },
       {
         eyebrow: 'EXECUTE',
-        title: '执行与分析',
+        titleKey: 'groupApiExecute',
         items: [
-          { id: 'environments', labelKey: 'pageApiEnvironments', subtitle: '独立维护后端服务地址、变量、统一鉴权与默认只读 DB 绑定。' },
-          { id: 'suites', labelKey: 'pageApiSuites', subtitle: '仅纳入已确认场景编排组成测试套件，支持失败自动重试。' },
-          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立定时执行计划（须界面 L2 签发计划授权凭证）。' },
-          { id: 'reports', labelKey: 'pageApiReports', subtitle: '查看接口域运行记录、导出多格式报告并做归因自愈。' },
+          { id: 'environments', labelKey: 'pageApiEnvironments', subtitleKey: 'pageApiEnvironmentsSub' },
+          { id: 'suites', labelKey: 'pageApiSuites', subtitleKey: 'pageApiSuitesSub' },
+          { id: 'plans', labelKey: 'pageApiPlans', subtitleKey: 'pageApiPlansSub' },
+          { id: 'reports', labelKey: 'pageApiReports', subtitleKey: 'pageApiReportsSub' },
         ],
       },
     ],
@@ -234,20 +235,20 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'WORKSPACE',
-        title: '概览与环境',
+        titleKey: 'groupWebWorkspace',
         items: [
-          { id: 'overview', labelKey: 'pageWebOverview', subtitle: 'Web 自动化执行总览、脚本覆盖率与近期批次快捷入口。', ownHead: true },
-          { id: 'env', labelKey: 'pageWebEnv', subtitle: '独立维护前端入口域名与页面变量。' },
+          { id: 'overview', labelKey: 'pageWebOverview', subtitleKey: 'pageWebOverviewSub', ownHead: true },
+          { id: 'env', labelKey: 'pageWebEnv', subtitleKey: 'pageWebEnvSub' },
         ],
       },
       {
         eyebrow: 'LIBRARY',
-        title: '资产与执行',
+        titleKey: 'groupWebLibrary',
         items: [
           { id: 'cases', labelKey: 'pageWebCases', subtitleKey: 'pageWebCasesSub' },
-          { id: 'flow', labelKey: 'pageWebFlows', subtitle: '沉淀可复用的公共页面步骤片段。' },
-          { id: 'suite', labelKey: 'pageWebSuites', subtitle: '仅纳入已确认 Web 脚本编排套件，支持顺序回放与自动重试。' },
-          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立维护 Web 套件定时执行计划（须签发计划授权凭证）。' },
+          { id: 'flow', labelKey: 'pageWebFlows', subtitleKey: 'pageWebFlowsSub' },
+          { id: 'suite', labelKey: 'pageWebSuites', subtitleKey: 'pageWebSuitesSub' },
+          { id: 'plans', labelKey: 'pageApiPlans', subtitleKey: 'pageWebPlansSub' },
           { id: 'report', labelKey: 'pageWebReports', subtitleKey: 'pageWebReportsSub' },
         ],
       },
@@ -259,23 +260,23 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'DEVICES',
-        title: '设备与环境',
+        titleKey: 'groupAppDevices',
         items: [
-          { id: 'quickstart', labelKey: 'pageAppQuickstart', subtitle: 'APP 自动化快速上手与资产概览。', ownHead: true },
-          { id: 'devices', labelKey: 'pageAppDevices', subtitle: '登记安卓设备并探测 adb 执行环境，查看设备状态与占用情况。' },
-          { id: 'device-workbench', labelKey: 'pageAppDeviceWorkbench', subtitle: '真机投屏与交互式操作工作台。', ownHead: true },
-          { id: 'env-simulator', labelKey: 'pageAppEnvSimulator', subtitle: '模拟器与移动端运行环境管理。', ownHead: true },
+          { id: 'quickstart', labelKey: 'pageAppQuickstart', subtitleKey: 'pageAppQuickstartSub', ownHead: true },
+          { id: 'devices', labelKey: 'pageAppDevices', subtitleKey: 'pageAppDevicesSub' },
+          { id: 'device-workbench', labelKey: 'pageAppDeviceWorkbench', subtitleKey: 'pageAppDeviceWorkbenchSub', ownHead: true },
+          { id: 'env-simulator', labelKey: 'pageAppEnvSimulator', subtitleKey: 'pageAppEnvSimulatorSub', ownHead: true },
         ],
       },
       {
         eyebrow: 'ASSETS',
-        title: '资产与执行',
+        titleKey: 'groupAppAssets',
         items: [
-          { id: 'cases', labelKey: 'pageAppCases', subtitle: '维护 Android APP 脚本资产：步骤脚本与说明。' },
-          { id: 'flows', labelKey: 'pageAppFlows', subtitle: '沉淀可复用的 Android 步骤片段，供串行套件引用。', ownHead: true },
-          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitle: '仅纳入已确认 APP 脚本按顺序编排串行套件。', ownHead: true },
-          { id: 'plans', labelKey: 'pageApiPlans', subtitle: '本域独立维护 APP 套件定时执行计划（生产标签应用永久禁定时）。' },
-          { id: 'reports', labelKey: 'pageAppReports', subtitle: 'APP 运行记录、设备截图证据与测试报告。', ownHead: true },
+          { id: 'cases', labelKey: 'pageAppCases', subtitleKey: 'pageAppCasesSub' },
+          { id: 'flows', labelKey: 'pageAppFlows', subtitleKey: 'pageAppFlowsSub', ownHead: true },
+          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitleKey: 'pageAppSerialSuitesSub', ownHead: true },
+          { id: 'plans', labelKey: 'pageApiPlans', subtitleKey: 'pageAppPlansSub' },
+          { id: 'reports', labelKey: 'pageAppReports', subtitleKey: 'pageAppReportsSub', ownHead: true },
         ],
       },
     ],
@@ -286,24 +287,24 @@ export const MODULES: WorkbenchModuleDef[] = [
     groups: [
       {
         eyebrow: 'WORKSPACE',
-        title: '测试概览',
-        items: [{ id: 'overview', labelKey: 'pagePerfOverview', subtitle: '压测快速上手与近期执行、监控趋势概览。', ownHead: true }],
+        titleKey: 'groupPerfWorkspace',
+        items: [{ id: 'overview', labelKey: 'pagePerfOverview', subtitleKey: 'pagePerfOverviewSub', ownHead: true }],
       },
       {
         eyebrow: 'CONFIG',
-        title: '测试配置',
+        titleKey: 'groupPerfConfig',
         items: [
-          { id: 'environments', labelKey: 'pagePerfEnvironments', subtitle: '复用接口测试环境作为压测目标。' },
-          { id: 'collectors', labelKey: 'pagePerfCollectors', subtitle: 'Prometheus 兼容数据源：配置采集器、运行 PromQL、保存面板，压测期间观察服务器指标。', ownHead: true },
-          { id: 'datasets', labelKey: 'pagePerfDatasets', subtitle: '压测数据集：按行轮换用户名/密码/关键词等参数，让压测覆盖多组数据。', ownHead: true },
-          { id: 'scenarios', labelKey: 'pagePerfScenarios', subtitle: '内置 HTTP 压测场景：目标接口、并发与持续时间。', ownHead: true },
-          { id: 'plans', labelKey: 'pagePerfPlans', subtitle: '压测计划：按 cron 定时执行压测场景，也可立即执行一次并查看报告。', ownHead: true },
+          { id: 'environments', labelKey: 'pagePerfEnvironments', subtitleKey: 'pagePerfEnvironmentsSub' },
+          { id: 'collectors', labelKey: 'pagePerfCollectors', subtitleKey: 'pagePerfCollectorsSub', ownHead: true },
+          { id: 'datasets', labelKey: 'pagePerfDatasets', subtitleKey: 'pagePerfDatasetsSub', ownHead: true },
+          { id: 'scenarios', labelKey: 'pagePerfScenarios', subtitleKey: 'pagePerfScenariosSub', ownHead: true },
+          { id: 'plans', labelKey: 'pagePerfPlans', subtitleKey: 'pagePerfPlansSub', ownHead: true },
         ],
       },
       {
         eyebrow: 'EXECUTE',
-        title: '执行与分析',
-        items: [{ id: 'records', labelKey: 'pagePerfRecords', subtitle: '压测记录与报告：TPS、P95/P99、SLA 判定与逐秒吞吐。', ownHead: true }],
+        titleKey: 'groupPerfExecute',
+        items: [{ id: 'records', labelKey: 'pagePerfRecords', subtitleKey: 'pagePerfRecordsSub', ownHead: true }],
       },
     ],
   },
@@ -312,12 +313,12 @@ export const MODULES: WorkbenchModuleDef[] = [
     labelKey: 'navDb',
     groups: [
       {
-        title: '数据库工作台',
+        titleKey: 'groupDbWorkbench',
         items: [
-          { id: 'quickstart', labelKey: 'pageDbQuickstart', subtitle: '数据库配置快速上手与连接概览。', ownHead: true },
-          { id: 'connections', labelKey: 'pageDbConnections', subtitle: '管理 PostgreSQL、MySQL 与 SQLite 只读数据库连接。' },
-          { id: 'schema', labelKey: 'pageDbSchema', subtitle: '查看表结构与字段，维护字段映射约定。' },
-          { id: 'sql-query', labelKey: 'pageDbSqlQuery', subtitle: '三栏一体 SQL 工作台，内嵌公共 SQL 模板管理与只读查询执行。' },
+          { id: 'quickstart', labelKey: 'pageDbQuickstart', subtitleKey: 'pageDbQuickstartSub', ownHead: true },
+          { id: 'connections', labelKey: 'pageDbConnections', subtitleKey: 'pageDbConnectionsSub' },
+          { id: 'schema', labelKey: 'pageDbSchema', subtitleKey: 'pageDbSchemaSub' },
+          { id: 'sql-query', labelKey: 'pageDbSqlQuery', subtitleKey: 'pageDbSqlQuerySub' },
         ],
       },
     ],
@@ -327,10 +328,10 @@ export const MODULES: WorkbenchModuleDef[] = [
     labelKey: 'navDefect',
     groups: [
       {
-        title: '缺陷工作台',
+        titleKey: 'groupDefectWorkbench',
         items: [
-          { id: 'quickstart', labelKey: 'pageDefectQuickstart', subtitle: '缺陷管理快速上手与状态统计。', ownHead: true },
-          { id: 'defects', labelKey: 'pageDefects', subtitle: '集中跟踪缺陷状态流转，支持列表与看板视图。' },
+          { id: 'quickstart', labelKey: 'pageDefectQuickstart', subtitleKey: 'pageDefectQuickstartSub', ownHead: true },
+          { id: 'defects', labelKey: 'pageDefects', subtitleKey: 'pageDefectsSub' },
         ],
       },
     ],

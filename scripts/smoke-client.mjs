@@ -1725,6 +1725,31 @@ assert(
   '#460/#465 web module should include multi-browser compatibility matrix UI and report summary',
 )
 
+// #489：workbench-config.ts 中所有页面副标题与导航分组标题必须走 locale.ts 双语键，且 en 无中文残留
+const wbConfigSrc = await readFile(new URL('../src/client/workbench-config.ts', import.meta.url), 'utf8')
+const modulesSection = wbConfigSrc.slice(wbConfigSrc.indexOf('export const MODULES:'))
+assert(!/subtitle:\s*'/.test(modulesSection), '#489 MODULES 不应再包含硬编码 subtitle')
+assert(!/\btitle:\s*'/.test(modulesSection), '#489 MODULES 不应再包含硬编码 group title')
+const localeSrc = await readFile(new URL('../src/client/locale.ts', import.meta.url), 'utf8')
+const zhBlock = localeSrc.slice(localeSrc.indexOf('zh: {'), localeSrc.indexOf('en: {'))
+const enBlock = localeSrc.slice(localeSrc.indexOf('en: {'))
+const extractEntries = (block) => {
+  const map = new Map()
+  for (const m of block.matchAll(/^\s{4}(\w+):\s*'((?:\\'|[^'])*)'/gm)) map.set(m[1], m[2])
+  return map
+}
+const zhMap = extractEntries(zhBlock)
+const enMap = extractEntries(enBlock)
+assert(zhMap.size === enMap.size, `#489 locale.ts 中 zh(${zhMap.size}) 与 en(${enMap.size}) 键数量不一致`)
+for (const [k, v] of zhMap) {
+  assert(enMap.has(k), `#489 locale.ts 英文缺失键：${k}`)
+  assert(!/[\u4e00-\u9fff]/.test(enMap.get(k)), `#489 locale.ts 英文键包含中文：${k} = ${enMap.get(k)}`)
+  assert(typeof v === 'string' && v.length > 0, `#489 locale.ts 中文键为空：${k}`)
+}
+for (const m of modulesSection.matchAll(/(?:subtitleKey|titleKey|labelKey):\s*'(\w+)'/g)) {
+  assert(zhMap.has(m[1]) && enMap.has(m[1]), `#489 workbench-config.ts 引用了未定义的 locale 键：${m[1]}`)
+}
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
