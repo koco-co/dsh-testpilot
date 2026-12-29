@@ -142,7 +142,7 @@ export function createOverviewSection(kit: ClientKit) {
           { title: '导入接口文档', desc: '上传本地文件或粘贴在线文档地址，由 AI 解析登记。', cta: '导入文档', onClick: () => requestPageAction('api', 'interfaces', 'api:import') },
           { title: '配置测试环境', desc: '维护请求基础地址 baseUrl、环境变量与密钥。', cta: '配置测试环境', onClick: () => navigateWorkbench('api', 'environments') },
           { title: '分析接口依赖', desc: '查看接口间的响应字段到请求参数传递关系。', cta: '解析依赖图谱', onClick: () => navigateWorkbench('api', 'dependency-graph') },
-          { title: '生成测试用例', desc: '选择单个接口或跨接口业务流程生成自动化用例。', cta: '生成单接口用例', extraAction: { label: '盘点业务流', onClick: () => navigateWorkbench('api', 'business-flows') }, onClick: () => navigateWorkbench('api', 'interfaces') },
+          { title: '生成测试用例', desc: '选择单个接口或跨接口业务流程生成自动化用例。', cta: '生成单接口用例', extraAction: { label: '场景编排', onClick: () => navigateWorkbench('api', 'cases') }, onClick: () => navigateWorkbench('api', 'interfaces') },
           { title: '查看结果报告', desc: '选择环境运行用例，逐步核对断言结果与趋势报告。', cta: '运行用例', extraAction: { label: '查看测试报告', onClick: () => navigateWorkbench('api', 'reports') }, onClick: () => navigateWorkbench('api', 'cases') },
         ],
       }),

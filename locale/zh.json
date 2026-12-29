@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "TestPilot",
-    "description": "一体化 AI 测试工作台：覆盖功能测试、接口 / Web / APP 自动化、性能测试、只读数据库核验与缺陷闭环；AI 辅助生成草稿与失败归因，关键节点由人工确认。",
+    "description": "一体化 AI 测试工作台：覆盖需求分析、功能测试、接口 / Web / APP 自动化、性能测试、只读数据库核验与缺陷闭环；AI 辅助生成草稿与失败归因，关键节点由人工确认。",
     "detail": "docs/DETAIL.md"
   }
 }

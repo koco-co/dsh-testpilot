@@ -404,7 +404,7 @@ export function createScenarioModule(kit: ClientKit) {
     const scenarioNameMap = new Map(items.map((item) => [item.id, item.name]))
     const caseSourceLabel = (item: Record<string, any>): string =>
       item.scenarioId
-        ? `场景用例 · ${item.scenarioId} · ${scenarioNameMap.get(item.scenarioId) ?? item.scenarioId}`
+        ? `节点流用例 · ${item.scenarioId} · ${scenarioNameMap.get(item.scenarioId) ?? item.scenarioId}`
         : item.interfaceId
           ? `接口用例 · ${item.interfaceId} · ${apiMap.get(item.interfaceId)?.name ?? item.interfaceId}`
           : '手工用例'
@@ -633,7 +633,7 @@ export function createScenarioModule(kit: ClientKit) {
             'div',
             null,
             h('h3', null, `用例库（${filteredCases.length}${filteredCases.length !== caseItems.length ? ` / ${caseItems.length}` : ''}）`),
-            h('div', { className: 'tp-hint', style: { marginTop: 2 } }, '统一查看单接口用例、场景用例与手工用例；支持搜索、来源/类型/验证状态筛选与评审。'),
+            h('div', { className: 'tp-hint', style: { marginTop: 2 } }, '统一查看单接口用例、节点流用例与手工用例；支持搜索、来源/类型/验证状态筛选与评审。'),
             h(
               'div',
               { className: 'tp-row', style: { gap: 8, alignItems: 'center', marginTop: 4 } },
@@ -703,7 +703,7 @@ export function createScenarioModule(kit: ClientKit) {
             Select,
             { className: 'tp-select', value: caseSource, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseSource(event.target.value as 'all' | 'scenario' | 'interface' | 'manual'), 'aria-label': '按用例来源筛选' },
             h('option', { value: 'all' }, '全部来源'),
-            h('option', { value: 'scenario' }, '场景用例'),
+            h('option', { value: 'scenario' }, '节点流用例'),
             h('option', { value: 'interface' }, '接口用例'),
             h('option', { value: 'manual' }, '手工用例'),
           ),

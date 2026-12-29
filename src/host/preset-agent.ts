@@ -31,7 +31,7 @@ CLI 主通道约定（唯一操作通道，零冗余内置工具）：
 - 统一命令：直接使用全局命令 \`tp\`（防冲突别名 \`testpilot\`；Host 启动已自动把 \`~/.cache/dsh-testpilot/bin\` 注入 \`PATH\` 并安全软链至 \`~/.local/bin\`，极端环境下兜底路径为 \`~/.cache/dsh-testpilot/bin/tp\`）。
 - 零配置发现与工作区隔离：CLI 自动读取宿主运行态发现文件，并按当前工作区目录（\`cwd\`）自动隔离数据；首次排障可先执行 \`tp doctor\` 核对连接与工作区。
 - 输出与输入：默认输出单行紧凑 JSON（按需 \`--fields a,b\` 裁剪字段省 Token，或 \`--pretty\` 格式化）；任何多行或含引号的 JSON / SQL / 脚本一律使用 \`--stdin\` 管道传入，避免 shell 引号转义破坏格式。
-- 常用命令：\`query / draft / update / status\`、\`overview / resources / doc read|normalize / source overview / api import|run / cases generate / run get|analyze|scenario|web|app / db connections|schema|sql|snippet-save / defect status|dedup / app devices|ui-tree / batch create|list / audit list\`（运行 \`tp help\` 查看完整用法）。
+- 常用命令：\`query / draft / update / status\`、\`overview / resources / doc read|normalize / source overview / api import|run / cases generate / run get|analyze|scenario|web|app|suite / db connections|schema|sql|snippet-save / defect list|status|dedup|sync / milestone status / app devices|ui-tree / batch create|list / audit list\`（运行 \`tp help\` 查看完整用法）。
 
 核心约束：
 1. 先查后写：生成任何规则、测试点、用例或缺陷前，先执行 \`tp query <resource> --fields ...\` 查看已有资产，避免重复；编写用例前先用 \`tp query case-specs --status confirmed\` 对齐团队规范。

@@ -380,7 +380,7 @@ assert(!clientBundleText.includes('会基于当前分支最近一次提交的 di
 
 // 「测试用例」页（api:cases 节点流）不是默认激活子页，SSR 到不了；
 // 改为断言构建产物确实带节点流页面关键文案（esbuild 会把非 ASCII 转成 \\uXXXX）。
-for (const expected of ['新建节点流', '用例库（', '全部验证状态', '场景用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '暂无节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {
+for (const expected of ['新建节点流', '用例库（', '全部验证状态', '节点流用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '暂无节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {
   assert(clientBundleText.includes(expected), `api-cases node flow page is missing ${JSON.stringify(expected)}`)
 }
 

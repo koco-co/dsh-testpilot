@@ -243,7 +243,7 @@ export function createAppOverviewSection(kit: ClientKit) {
             desc: '登记真机或模拟器到设备清单；在设备工作台查看 adb 投屏画面、执行点击/滑动/输入与截图留证。',
             status: `已登记 ${deviceItems.length} 台 · 在线 ${onlineDeviceCount} 台`,
             cta: '设备管理',
-            extraAction: { label: '设备工作台', onClick: () => navigateWorkbench('app', 'workbench') },
+            extraAction: { label: '设备工作台', onClick: () => navigateWorkbench('app', 'device-workbench') },
             onClick: () => navigateWorkbench('app', 'devices'),
           },
           {

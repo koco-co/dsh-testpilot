@@ -265,7 +265,7 @@ export function createKnowledgeSection(kit: ClientKit) {
     }
     const jumpToDomainReport = (kind: string, runId: string): void => {
       if (kind === 'web') {
-        navigateWorkbench('web', 'reports')
+        navigateWorkbench('web', 'report')
       } else if (kind === 'app') {
         navigateWorkbench('app', 'reports')
       } else if (typeof window !== 'undefined') {

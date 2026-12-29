@@ -50,6 +50,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     RowActions,
     Pager,
     usePaged,
+    showToast,
   } = kit
 
   /**
@@ -160,7 +161,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const capabilityHint = ready ? 'cmdline-tools、platform-tools 与 emulator 均已可用' : javaReady ? 'JDK 已就绪，待安装 Android 命令行工具与模拟器' : '需要 JDK 17 及以上版本才能安装 Android 工具链'
 
     const copyText = (text: string): void => {
-      void copyToClipboard(text)
+      void copyToClipboard(text).then((ok) => {
+        if (ok) showToast.success('已复制路径')
+      })
     }
 
     const openInstall = (): void => {
@@ -981,7 +984,27 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           'tr',
                           { key: row.key },
                           h('td', null, row.label),
-                          h('td', { className: 'tp-mono', title: row.copy ? '点击复制路径' : undefined, style: { wordBreak: 'break-all', cursor: row.copy ? 'pointer' : undefined }, onClick: row.copy ? () => copyText(row.copy as string) : undefined }, row.value),
+                          h(
+                            'td',
+                            {
+                              className: 'tp-mono',
+                              title: row.copy ? '点击或按回车复制路径' : undefined,
+                              role: row.copy ? 'button' : undefined,
+                              tabIndex: row.copy ? 0 : undefined,
+                              'aria-label': row.copy ? `复制${row.label}路径` : undefined,
+                              style: { wordBreak: 'break-all', cursor: row.copy ? 'pointer' : undefined },
+                              onClick: row.copy ? () => copyText(row.copy as string) : undefined,
+                              onKeyDown: row.copy
+                                ? (event: React.KeyboardEvent<HTMLTableCellElement>) => {
+                                    if (event.key === 'Enter' || event.key === ' ') {
+                                      event.preventDefault()
+                                      copyText(row.copy as string)
+                                    }
+                                  }
+                                : undefined,
+                            },
+                            row.value,
+                          ),
                           h('td', null, h('span', { className: 'tp-badge ' + row.tone }, row.status)),
                         ),
                       ),
