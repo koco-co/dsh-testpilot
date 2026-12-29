@@ -19,6 +19,9 @@ import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunPollingPrimitives } from './workbench/run-polling.js'
 import { createWorkbenchPageRegistry } from './workbench/page-registry.js'
 import { createShellHelpers, downloadFile, formatMs } from './workbench/shell-helpers.js'
+import { createApkDragHandlers, renderWorkbenchHeader, renderWorkbenchSubnav } from './workbench/chrome.js'
+import { bindHostBridge } from './workbench/host-bridge.js'
+import { createWorkspaceState } from './workbench/workspace-state.js'
 import { parseHashRoute, buildHashRoute, createHashEntityHook } from './ui/hash-route.js'
 import { copyText } from './ui/clipboard.js'
 import { createQueryBar } from './ui/query-bar.js'
@@ -29,10 +32,9 @@ import { createUiPrimitives } from './ui/primitives.js'
 import { createCommonComponents, jsonText, methodClass, shortRepoPath } from './ui/components.js'
 import { createElementWrapper } from './ui/element-wrapper.js'
 import { buildWeekTrend, createChartComponents, dayKey } from './ui/charts.js'
-import { createWorkspaceSwitcher, type WorkspaceOption } from './ui/workspace-switcher.js'
+import { createWorkspaceSwitcher } from './ui/workspace-switcher.js'
 import { createGlobalControls, recordRecentPage } from './ui/command-palette.js'
 import { toErrorMessage, formatDate } from '../shared/utils.js'
-import type { ImportedWorkspace, PendingRestoreNotice } from './kit.js'
 
 interface ModuleLoader {
   load(mod: { id: string; factory: (req: (id: string) => unknown) => unknown }): void
@@ -107,168 +109,8 @@ window.__ModuleLoader__.load({
     // AI 会话联动：apply 阶段从宿主 ctx（sessions / uiWorkspace）装配；面板里的 AI 按钮
     // 调用 startTestModeAiTask 即可“新开测试模式会话 + 预填上下文提示词草稿（不自动发送）”。
     let aiSessionBridge: ((task: AiSessionTask) => Promise<string>) | null = null
-    /** 全局工作区切换桥：同步 DSH 宿主的工作区列表与当前选中工作区，供顶部右上角下拉框与测试模式会话联动。 */
-    /** items 为 DSH 全部工作区；registered 为已登记的测试工作区 ID（null = 尚未加载）；registryState 标记清单是否已在宿主初始化。 */
-    let workspaceSnapshot: { items: WorkspaceOption[]; activeId: string; registered: string[] | null } = {
-      items: [],
-      activeId: '',
-      registered: null,
-    }
-    let workspaceRegistryState: 'unloaded' | 'uninitialized' | 'ready' = 'unloaded'
-    const workspaceListeners = new Set<() => void>()
-    const notifyWorkspaceListeners = (): void => {
-      for (const listener of workspaceListeners) listener()
-    }
-    function visibleWorkspaces(snap: typeof workspaceSnapshot): WorkspaceOption[] {
-      if (!snap.registered) return []
-      const registered = new Set(snap.registered)
-      return snap.items.filter((item) => registered.has(item.workspaceId))
-    }
-    /** 保证当前选中项始终落在已登记清单内。 */
-    function reconcileWorkspaceSnapshot(next: typeof workspaceSnapshot): typeof workspaceSnapshot {
-      const visible = visibleWorkspaces(next)
-      const activeId = visible.some((item) => item.workspaceId === next.activeId) ? next.activeId : visible[0]?.workspaceId ?? ''
-      return { ...next, activeId }
-    }
-    function setActiveWorkspaceId(workspaceId: string): void {
-      if (workspaceSnapshot.activeId === workspaceId) return
-      workspaceSnapshot = { ...workspaceSnapshot, activeId: workspaceId }
-      notifyWorkspaceListeners()
-    }
-    async function saveWorkspaceRegistry(workspaceIds: string[]): Promise<void> {
-      const data = await call('/tp/api/workspace-registry', { method: 'PUT', body: JSON.stringify({ workspaceIds }) })
-      workspaceRegistryState = 'ready'
-      workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, registered: data.workspaceIds as string[] })
-      notifyWorkspaceListeners()
-    }
-    /** 首次升级时清单为空：自动迁入 dsh-testpilot（找不到则取第一个），避免页面空白。 */
-    async function seedWorkspaceRegistryIfNeeded(): Promise<void> {
-      if (workspaceRegistryState !== 'uninitialized' || workspaceSnapshot.items.length === 0) return
-      const preferred = workspaceSnapshot.items.find((item) => item.title === 'dsh-testpilot') ?? workspaceSnapshot.items[0]
-      workspaceRegistryState = 'ready'
-      try {
-        await saveWorkspaceRegistry([preferred.workspaceId])
-      } catch {
-        workspaceRegistryState = 'uninitialized'
-      }
-    }
-    async function loadWorkspaceRegistry(): Promise<void> {
-      try {
-        const data = await call('/tp/api/workspace-registry')
-        if (data.initialized) {
-          workspaceRegistryState = 'ready'
-          workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, registered: data.workspaceIds as string[] })
-          notifyWorkspaceListeners()
-        } else {
-          workspaceRegistryState = 'uninitialized'
-          await seedWorkspaceRegistryIfNeeded()
-        }
-      } catch (error) {
-        console.error('[dsh-testpilot] workspace registry unavailable:', error)
-      }
-    }
-    /** 由「导入到新建空白工作区」产生、但 DSH workspaces 列表快照尚未同步到的新工作区（按 id 覆盖合并，直到 DSH 快照包含它）。 */
-    const locallyAddedWorkspaces = new Map<string, WorkspaceOption>()
-    /** 恢复成功提示的模块级暂存：跨工作区切换（页面按 workspaceId 重挂载）后由目标工作区消费一次。 */
-    let pendingRestoreNotice: PendingRestoreNotice | null = null
-    function queueRestoreNotice(notice: PendingRestoreNotice): void {
-      const workspaceId = String(notice?.workspaceId ?? '').trim()
-      if (!workspaceId) return
-      pendingRestoreNotice = {
-        workspaceId,
-        message: String(notice?.message ?? ''),
-        missingCredentials: Array.isArray(notice?.missingCredentials) ? notice.missingCredentials : [],
-        newWorkspace: Boolean(notice?.newWorkspace),
-      }
-    }
-    /** 仅当当前工作区与暂存提示绑定的 workspaceId 一致时才返回并清空，避免把上一个工作区的提示带到别处。 */
-    function consumeRestoreNotice(workspaceId: string): PendingRestoreNotice | null {
-      const pending = pendingRestoreNotice
-      if (!pending || pending.workspaceId !== String(workspaceId ?? '')) return null
-      pendingRestoreNotice = null
-      return pending
-    }
-    /**
-     * 「导入到新建空白工作区」后的前端闭环：
-     * 1) 立即把新工作区并入本地快照（DSH workspaces 列表订阅可能晚一拍，避免 activeId 被 reconcile 回退）；
-     * 2) 以最新登记清单为基线做 union 再 PUT workspace-registry（服务端已追加新 id，这里只做防御，避免陈旧快照覆盖）；
-     * 3) 切到新工作区并通知订阅者，触发页面按 workspaceId 重挂载（恢复提示由 pending notice 保留）。
-     */
-    async function activateImportedWorkspace(workspace: ImportedWorkspace): Promise<void> {
-      const workspaceId = String(workspace?.workspaceId ?? '').trim()
-      if (!workspaceId) return
-      const option: WorkspaceOption = {
-        workspaceId,
-        title: String(workspace?.title || workspaceId),
-        path: workspace?.path,
-      }
-      locallyAddedWorkspaces.set(workspaceId, option)
-      if (!workspaceSnapshot.items.some((item) => item.workspaceId === workspaceId)) {
-        workspaceSnapshot = { ...workspaceSnapshot, items: [...workspaceSnapshot.items, option] }
-      }
-      // 登记清单以本地已知清单为基线；未知时先读服务端最新清单，避免用空/陈旧清单覆盖后端刚追加的 id。
-      let baseline: string[] = Array.isArray(workspaceSnapshot.registered) ? workspaceSnapshot.registered : []
-      if (workspaceSnapshot.registered === null) {
-        try {
-          const data = await call('/tp/api/workspace-registry')
-          baseline = data?.initialized && Array.isArray(data.workspaceIds) ? (data.workspaceIds as string[]) : []
-        } catch (error) {
-          console.warn('[dsh-testpilot] read workspace registry before activation failed:', error)
-          baseline = workspaceSnapshot.items.filter((item) => item.workspaceId !== workspaceId).map((item) => item.workspaceId)
-        }
-      }
-      const registered = Array.from(new Set([...baseline, workspaceId]))
-      workspaceSnapshot = { ...workspaceSnapshot, registered, activeId: workspaceId }
-      notifyWorkspaceListeners()
-      try {
-        await saveWorkspaceRegistry(registered)
-        // 极端情况下服务端回包未包含新 id：本地补登记，保证新工作区在下拉列表中可见。
-        if (!(workspaceSnapshot.registered ?? []).includes(workspaceId)) {
-          workspaceSnapshot = { ...workspaceSnapshot, registered: [...(workspaceSnapshot.registered ?? []), workspaceId] }
-        }
-        workspaceRegistryState = 'ready'
-      } catch (error) {
-        // 登记失败不阻断本次切换：本地快照仍可见；下次刷新是否可见取决于后端是否已落库。
-        console.warn('[dsh-testpilot] register imported workspace failed:', error)
-      }
-      workspaceSnapshot = { ...workspaceSnapshot, activeId: workspaceId }
-      notifyWorkspaceListeners()
-    }
-    function useHostWorkspaces(): {
-      items: WorkspaceOption[]
-      allItems: WorkspaceOption[]
-      /** 已登记但 DSH 中已不存在的工作区 ID（可手动清理）。 */
-      staleIds: string[]
-      activeId: string
-      setActiveId: (id: string) => void
-      addWorkspaces: (ids: string[]) => Promise<void>
-      removeWorkspace: (id: string) => Promise<void>
-    } {
-      const [snap, setSnap] = useState(workspaceSnapshot)
-      useEffect(() => {
-        setSnap(workspaceSnapshot)
-        const onUpdate = (): void => setSnap(workspaceSnapshot)
-        workspaceListeners.add(onUpdate)
-        return () => {
-          workspaceListeners.delete(onUpdate)
-        }
-      }, [])
-      return {
-        items: visibleWorkspaces(snap),
-        allItems: snap.items,
-        staleIds: snap.items.length > 0 ? (snap.registered ?? []).filter((id) => !snap.items.some((item) => item.workspaceId === id)) : [],
-        activeId: snap.activeId,
-        setActiveId: setActiveWorkspaceId,
-        addWorkspaces: async (ids: string[]) => {
-          const current = workspaceSnapshot.registered ?? []
-          await saveWorkspaceRegistry([...current, ...ids.filter((id) => !current.includes(id))])
-        },
-        removeWorkspace: async (id: string) => {
-          const current = workspaceSnapshot.registered ?? []
-          await saveWorkspaceRegistry(current.filter((item) => item !== id))
-        },
-      }
-    }
+    const workspaceState = createWorkspaceState({ useState, useEffect, call: (path, init) => call(path, init) })
+    const { loadWorkspaceRegistry, queueRestoreNotice, consumeRestoreNotice, activateImportedWorkspace, useHostWorkspaces } = workspaceState
     /** 跨面板共享的平台菜单开关状态：TestPilot 右上角全页设置与主面板实时同步。 */
     let sharedSettingsSnap: { data: WorkspaceSettingsData | null; flash: string | null; error: string | null } = {
       data: null,
@@ -334,7 +176,7 @@ window.__ModuleLoader__.load({
     /** 页面级轻量状态记忆（按当前工作区隔离，切页保留筛选条件与标签页，切工作区自动隔离）。 */
     const pageMemoryStore = new Map<string, unknown>()
     function usePageMemory<T>(key: string, initialValue: T): [T, React.Dispatch<React.SetStateAction<T>>] {
-      const scopedKey = `${workspaceSnapshot.activeId || '__default__'}:${key}`
+      const scopedKey = `${workspaceState.getSnapshot().activeId || '__default__'}:${key}`
       const [value, setValue] = useState<T>(() =>
         pageMemoryStore.has(scopedKey) ? (pageMemoryStore.get(scopedKey) as T) : initialValue,
       )
@@ -377,8 +219,9 @@ window.__ModuleLoader__.load({
       if (!cachedToken || cachedUiNonce === null) {
         await refreshBootstrapToken()
       }
-      const activeWsId = workspaceSnapshot.activeId || ''
-      const activeWsName = workspaceSnapshot.items.find((w) => w.workspaceId === activeWsId)?.title ?? ''
+      const snapWs = workspaceState.getSnapshot()
+      const activeWsId = snapWs.activeId || ''
+      const activeWsName = snapWs.items.find((w) => w.workspaceId === activeWsId)?.title ?? ''
       const res = await fetch(path, {
         ...init,
         headers: {
@@ -438,7 +281,7 @@ window.__ModuleLoader__.load({
         if (!cachedToken) await refreshBootstrapToken()
         return cachedToken ?? ""
       },
-      getActiveWorkspaceId: () => workspaceSnapshot.activeId || "",
+      getActiveWorkspaceId: () => workspaceState.getSnapshot().activeId || "",
     })
 
     /** 按钮前缀图标：对齐 DSH 原生（刷新 ↻ / 新建 + / 查询 🔍 / 导入 / 导出 / AI）。 */
@@ -559,8 +402,8 @@ window.__ModuleLoader__.load({
       if (!aiSessionBridge) {
         throw new Error('当前页面未检测到 DSH 会话服务，请直接在左侧新建「测试模式」会话继续操作。')
       }
-      if (!workspaceSnapshot.activeId) {
-        const hasRegistered = visibleWorkspaces(workspaceSnapshot).length > 0
+      if (!workspaceState.getSnapshot().activeId) {
+        const hasRegistered = workspaceState.hasVisibleWorkspaces()
         const ok = await confirmDialog(
           hasRegistered
             ? '使用 AI 助手需要先选择一个测试工作区（用于隔离测试数据并开启测试模式会话）。是否现在打开顶栏工作区选择器？'
@@ -732,7 +575,7 @@ window.__ModuleLoader__.load({
       buildDependencyToScenarioAiTask,
       buildDefectTriageAiTask,
       getCachedToken: () => cachedToken,
-      activeWorkspaceId: () => workspaceSnapshot.activeId,
+      activeWorkspaceId: () => workspaceState.getSnapshot().activeId,
       useActiveWorkspaceId: () => useHostWorkspaces().activeId,
       getSharedSettingsSnap: () => sharedSettingsSnap,
       publishSharedSettings,
@@ -1213,90 +1056,13 @@ window.__ModuleLoader__.load({
       }, [])
       const apkDragDepthRef = React.useRef(0)
 
-      const resolveDragOverlay = (dt: DataTransfer | null): { title: string; desc: string; reject: boolean } => {
-        const files = dt?.files
-        if (files && files.length > 0) {
-          const name = files[0].name || ''
-          if (!name.toLowerCase().endsWith('.apk')) {
-            return { title: '仅支持 .apk', desc: `文件「${name}」不是 Android 安装包，松手不会发起安装。`, reject: true }
-          }
-        } else if (dt?.items && dt.items.length > 0) {
-          const item = dt.items[0]
-          if (item.kind === 'file' && item.type && item.type !== 'application/vnd.android.package-archive' && item.type !== 'application/octet-stream') {
-            return { title: '仅支持 .apk', desc: '当前拖入的文件类型不受支持，松手不会发起安装。', reject: true }
-          }
-        }
-        const selected = (window as unknown as { __tpSelectedAndroidDevice?: { serial: string; label: string } | null }).__tpSelectedAndroidDevice
-        if (selected?.label) {
-          return { title: `松手安装到 ${selected.label}`, desc: '将自动切换到「环境与模拟」并执行 adb install -r。', reject: false }
-        }
-        return { title: '请先选择目标设备', desc: '当前未连接或未选择可用设备，请先在「环境与模拟」启动模拟器或连接真机。', reject: true }
-      }
-
-      const fileToBase64 = async (file: File): Promise<string> => {
-        const buf = new Uint8Array(await file.arrayBuffer())
-        let binary = ''
-        const chunk = 0x8000
-        for (let i = 0; i < buf.length; i += chunk) {
-          binary += String.fromCharCode(...buf.subarray(i, i + chunk))
-        }
-        return btoa(binary)
-      }
-
-      const handlePanelDragEnter = (e: React.DragEvent<HTMLDivElement>): void => {
-        if (!e.dataTransfer?.types?.includes('Files')) return
-        e.preventDefault()
-        apkDragDepthRef.current += 1
-        setApkDragOverlay(resolveDragOverlay(e.dataTransfer))
-      }
-
-      const handlePanelDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
-        if (!e.dataTransfer?.types?.includes('Files')) return
-        e.preventDefault()
-        e.dataTransfer.dropEffect = 'copy'
-        if (!apkDragOverlay) setApkDragOverlay(resolveDragOverlay(e.dataTransfer))
-      }
-
-      const handlePanelDragLeave = (e: React.DragEvent<HTMLDivElement>): void => {
-        if (!e.dataTransfer?.types?.includes('Files')) return
-        apkDragDepthRef.current = Math.max(0, apkDragDepthRef.current - 1)
-        if (apkDragDepthRef.current === 0) setApkDragOverlay(null)
-      }
-
-      const handlePanelDrop = (e: React.DragEvent<HTMLDivElement>): void => {
-        if (!e.dataTransfer?.files?.length) {
-          apkDragDepthRef.current = 0
-          setApkDragOverlay(null)
-          return
-        }
-        e.preventDefault()
-        e.stopPropagation()
-        apkDragDepthRef.current = 0
-        setApkDragOverlay(null)
-        const file = e.dataTransfer.files[0]
-        if (!file) return
-        if (!file.name.toLowerCase().endsWith('.apk')) {
-          showToast.error('仅支持 .apk')
-          return
-        }
-        const win = window as unknown as { electron?: { webUtils?: { getPathForFile?: (f: File) => string } } }
-        const rawPath = win.electron?.webUtils?.getPathForFile?.(file) ?? (file as File & { path?: string }).path ?? ''
-        if (rawPath && rawPath.startsWith('/')) {
-          requestPageAction('app', 'env-simulator', 'apk-drop', { fileName: file.name, apkPath: rawPath })
-          return
-        }
-        if (file.size > 160 * 1024 * 1024) {
-          showToast.error('拖拽的 APK 超过 160 MB，请在「环境与模拟」中填写本地绝对路径或 HTTPS 地址。')
-          return
-        }
-        void fileToBase64(file)
-          .then((base64) => {
-            requestPageAction('app', 'env-simulator', 'apk-drop', { fileName: file.name, base64 })
-          })
-          .catch(() => {
-            showToast.error('读取拖入的 APK 文件失败')
-          })
-      }
+      const { handlePanelDragEnter, handlePanelDragOver, handlePanelDragLeave, handlePanelDrop } = createApkDragHandlers({
+        apkDragDepthRef,
+        apkDragOverlay,
+        setApkDragOverlay,
+        showToast,
+        requestPageAction,
+      })
 
       const mobilePageLabel = currentPage ? t(currentPage.labelKey) : hasSubnav ? '选择子页面' : ''
       const mobileNavCaret = h(
@@ -1338,359 +1104,57 @@ window.__ModuleLoader__.load({
               ),
             )
           : null,
-        h(
-          'header',
-          {
-            ref: topRef,
-            className: `tp-workbench-top${compactNav ? ' tp-workbench-top-compact' : ''}${tightTop ? ' tp-workbench-top-tight' : ''}${trafficInset > 0 ? ' tp-workbench-top-inset' : ''}`,
-            style: trafficInset > 0 ? ({ '--tp-traffic-inset': `${trafficInset}px` } as React.CSSProperties) : undefined,
-          },
-          h(
-            'div',
-            { className: 'tp-workbench-top-left' },
-            compactNav
-              ? h(
-                  React.Fragment,
-                  null,
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-mobile-nav-btn tp-mobile-module-picker',
-                      'data-tp-mobile-picker': 'module',
-                      title: `切换模块（当前：${t(module.labelKey)}）`,
-                      'aria-label': `切换模块（当前：${t(module.labelKey)}）`,
-                      'aria-haspopup': 'dialog',
-                      'aria-expanded': mobileNavOpen === 'module',
-                      onClick: () => setMobileNavOpen('module'),
-                    },
-                    renderModuleIcon(module.id),
-                    h('span', { className: 'tp-mobile-nav-btn-label' }, t(module.labelKey)),
-                    mobileNavCaret,
-                  ),
-                  hasSubnav
-                    ? h(
-                        React.Fragment,
-                        null,
-                        h('span', { className: 'tp-mobile-nav-sep', 'aria-hidden': 'true' }, '/'),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tp-mobile-nav-btn tp-mobile-page-picker',
-                            'data-tp-mobile-picker': 'page',
-                            title: `切换子页面（当前：${mobilePageLabel}）`,
-                            'aria-label': `切换子页面（当前：${mobilePageLabel}）`,
-                            'aria-haspopup': 'dialog',
-                            'aria-expanded': mobileNavOpen === 'page',
-                            onClick: () => setMobileNavOpen('page'),
-                          },
-                          h('span', { className: 'tp-mobile-nav-btn-label' }, mobilePageLabel),
-                          mobileNavCaret,
-                        ),
-                      )
-                    : null,
-                )
-              : [
-                  h(
-                    'nav',
-                    { key: 'topnav', className: 'tp-topnav', role: 'tablist', 'aria-label': t('navWorkbench') },
-                    topModules.map((item) =>
-                      h(
-                        'button',
-                        {
-                          key: item.id,
-                          type: 'button',
-                          role: 'tab',
-                          'aria-selected': item.id === module.id,
-                          'aria-label': t(item.labelKey),
-                          className: `tp-topnav-item${item.id === module.id ? ' tp-topnav-item-active' : ''}`,
-                          title: t(item.labelKey),
-                          onClick: () => {
-                            setReturnCrumb(null)
-                            setInvalidHashError(null)
-                            setActiveModuleId(item.id)
-                          },
-                        },
-                        renderModuleIcon(item.id),
-                        h('span', { className: 'tp-topnav-label' }, t(item.labelKey)),
-                      ),
-                    ),
-                  ),
-                ],
-          ),
-          h(
-            'div',
-            { className: 'tp-workbench-top-right' },
-            h(LiveRunsCapsule, {
-              workspaceId: hostWorkspaces.activeId,
-              onOpenRun: (runId: string) => setGlobalRunId(runId),
-            }),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: `tp-cmd-trigger${compactNav || tightTop ? ' tp-cmd-trigger-icon' : ''}`,
-                'data-testid': 'command-palette-trigger',
-                title: '全局命令与资产搜索（⌘K / Ctrl+K）',
-                'aria-label': '打开全局命令面板',
-                onClick: () => setCmdOpen(true),
-              },
-              h(
-                'svg',
-                { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                h('circle', { cx: 7, cy: 7, r: 4.5, stroke: 'currentColor', strokeWidth: 1.4 }),
-                h('path', { d: 'M10.5 10.5L13.5 13.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
-              ),
-              compactNav || tightTop
-                ? null
-                : h(
-                    React.Fragment,
-                    null,
-                    h('span', { className: 'tp-cmd-trigger-label' }, '搜索 / 命令'),
-                    h('kbd', { className: 'tp-cmd-kbd' }, '⌘K'),
-                  ),
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'tp-help-link tp-copy-link',
-                title: '复制当前页面直达链接',
-                'aria-label': '复制当前页面直达链接',
-                'data-testid': 'copy-page-link',
-                onClick: () => {
-                  if (typeof window === 'undefined' || !currentPage) return
-                  const parsed = parseHashRoute(window.location.hash)
-                  const hash =
-                    parsed && parsed.moduleId === module.id && parsed.pageId === currentPage.id
-                      ? buildHashRoute(module.id, currentPage.id, parsed.entityId)
-                      : buildHashRoute(module.id, currentPage.id)
-                  const url = `${window.location.origin}${window.location.pathname}${hash}`
-                  void copyText(url).then((ok) => {
-                    if (ok) showToast.success('已复制当前页面链接')
-                    else showToast.error('复制链接失败，请检查浏览器剪贴板权限')
-                  })
-                },
-              },
-              h(
-                'svg',
-                { width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
-                h('path', {
-                  d: 'M8.2 11.8l3.6-3.6M7.2 8.8l-1.4 1.4a3 3 0 104.2 4.2l1.4-1.4M12.8 11.2l1.4-1.4a3 3 0 10-4.2-4.2l-1.4 1.4',
-                  stroke: 'currentColor',
-                  strokeWidth: 1.5,
-                  strokeLinecap: 'round',
-                }),
-              ),
-            ),
-            compactNav
-              ? null
-              : h(
-                  'a',
-                  {
-                    className: 'tp-help-link',
-                    href: 'https://github.com/koco-co/dsh-testpilot/blob/main/docs/guide/usage.md',
-                    target: '_blank',
-                    rel: 'noreferrer',
-                    title: '使用说明',
-                    'aria-label': '使用说明',
-                  },
-                  h(
-                    'svg',
-                    { width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
-                    h('path', {
-                      d: 'M10 5.1C8.5 4.2 6.7 3.8 4 4v11.1c2.7-.2 4.5.2 6 1.1 1.5-.9 3.3-1.3 6-1.1V4c-2.7-.2-4.5.2-6 1.1z',
-                      stroke: 'currentColor',
-                      strokeWidth: 1.35,
-                      strokeLinejoin: 'round',
-                    }),
-                    h('path', { d: 'M10 5.1v11.1', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
-                  ),
-                ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: `tp-help-link tp-copy-link tp-settings-trigger${module.settings ? ' tp-help-link-active' : ''}`,
-                'data-testid': 'tp-settings-trigger',
-                title: module.settings ? '返回上一页面' : 'TestPilot 设置',
-                'aria-label': module.settings ? '返回上一页面' : 'TestPilot 设置',
-                'aria-pressed': module.settings,
-                onClick: () => {
-                  if (module.settings) {
-                    const target = lastModuleBeforeSettingsRef.current || 'testsuite'
-                    setActiveModuleId(target === 'settings' ? 'testsuite' : target)
-                  } else {
-                    lastModuleBeforeSettingsRef.current = module.id
-                    setActiveModuleId('settings')
-                  }
-                },
-              },
-              h(
-                'svg',
-                { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
-                h('path', {
-                  d: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
-                  stroke: 'currentColor',
-                  strokeWidth: 1.75,
-                  strokeLinecap: 'round',
-                  strokeLinejoin: 'round',
-                }),
-                h('circle', { cx: 12, cy: 12, r: 3, stroke: 'currentColor', strokeWidth: 1.75 }),
-              ),
-            ),
-            h(WorkspaceSwitcher, { workspaces: hostWorkspaces, compact: compactNav || tightTop }),
-          ),
-        ),
+        renderWorkbenchHeader({
+          React,
+          h,
+          t,
+          topRef,
+          compactNav,
+          tightTop,
+          trafficInset,
+          module,
+          topModules,
+          hasSubnav: Boolean(hasSubnav),
+          mobileNavOpen,
+          setMobileNavOpen,
+          mobilePageLabel,
+          mobileNavCaret,
+          renderModuleIcon,
+          setReturnCrumb,
+          setInvalidHashError,
+          setActiveModuleId,
+          lastModuleBeforeSettingsRef,
+          currentPage,
+          setCmdOpen,
+          showToast,
+          LiveRunsCapsule,
+          WorkspaceSwitcher,
+          hostWorkspaces,
+          setGlobalRunId,
+        }),
         // 宿主冲突告警：紧贴顶栏下方、不随页面切换卸载；无冲突或 health 失败时渲染为 null。
         h(HostConflictBanner),
         h(
           'div',
           { className: 'tp-module-body' },
           hasSubnav && !compactNav
-            ? railActive || subnavCollapsed
-              ? h(
-                  'nav',
-                  { className: 'tp-subnav tp-subnav-rail', 'aria-label': `${t(module.labelKey)}导航（图标）` },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-subnav-rail-btn',
-                      onClick: subnavCollapsed ? toggleSubnav : () => setSubnavRailOverride(true),
-                      title: subnavCollapsed ? '展开侧边栏' : '展开完整导航',
-                      'aria-label': subnavCollapsed ? '展开侧边栏' : '展开完整导航',
-                    },
-                    SidebarToggleIcon(true),
-                  ),
-                  quickstartPage
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: `tp-subnav-rail-item${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-item-active' : ''}`,
-                          title: t(quickstartPage.labelKey),
-                          'aria-label': t(quickstartPage.labelKey),
-                          'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
-                          onClick: () => selectPageManually(quickstartPage.id),
-                        },
-                        renderSubmenuIcon(quickstartPage.id),
-                      )
-                    : null,
-                  childGroups.map((group, groupIndex) =>
-                    h(
-                      'div',
-                      { key: `${module.id}-${groupIndex}`, className: 'tp-subnav-rail-group' },
-                      group.items.map((page) =>
-                        h(
-                          'button',
-                          {
-                            key: page.id,
-                            type: 'button',
-                            className: `tp-subnav-rail-item${currentPage && page.id === currentPage.id ? ' tp-subnav-item-active' : ''}`,
-                            title: t(page.labelKey),
-                            'aria-label': t(page.labelKey),
-                            'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
-                            onClick: () => selectPageManually(page.id),
-                          },
-                          renderSubmenuIcon(page.id),
-                        ),
-                      ),
-                    ),
-                  ),
-                  subnavCollapsed
-                    ? null
-                    : h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-subnav-rail-btn',
-                      onClick: toggleSubnav,
-                      title: '收起导航',
-                      'aria-label': '收起导航',
-                    },
-                    SidebarToggleIcon(false),
-                  ),
-                )
-              : h(
-                'nav',
-                { className: 'tp-subnav', 'aria-label': `${t(module.labelKey)}导航` },
-                h(
-                  'div',
-                  { className: 'tp-subnav-head' },
-                  h('span', { className: 'tp-subnav-head-title' }, t(module.labelKey)),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-subnav-toggle',
-                      onClick: toggleSubnav,
-                      title: '收起侧边栏',
-                      'aria-label': '收起侧边栏',
-                    },
-                    SidebarToggleIcon(false),
-                  ),
-                ),
-                    quickstartPage
-                      ? h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: `tp-subnav-parent-link${currentPage && currentPage.id === quickstartPage.id ? ' tp-subnav-parent-link-active' : ''}`,
-                            'aria-current': currentPage && currentPage.id === quickstartPage.id ? 'page' : undefined,
-                            onClick: () => selectPageManually(quickstartPage.id),
-                          },
-                          h('span', { className: 'tp-subnav-item-label' }, t(quickstartPage.labelKey)),
-                        )
-                      : null,
-                childGroups.map((group, groupIndex) => {
-                  const groupKey = `${module.id}-${groupIndex}`
-                  const isCollapsed = Boolean(collapsedGroups[groupKey])
-                  const groupTitle = group.titleKey ? t(group.titleKey) : group.title
-                  return h(
-                    'div',
-                    { key: groupKey, className: 'tp-subnav-group' },
-                    groupTitle
-                      ? h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: `tp-subnav-title${isCollapsed ? ' tp-subnav-title-collapsed' : ''}`,
-                            onClick: () => toggleGroupCollapse(groupKey),
-                            'aria-expanded': !isCollapsed,
-                          },
-                          h('span', null, groupTitle),
-                          h(
-                            'svg',
-                            { className: 'tp-subnav-title-chevron', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                            h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-                          ),
-                        )
-                      : null,
-                    !isCollapsed
-                      ? group.items.map((page) =>
-                          h(
-                            'button',
-                            {
-                              key: page.id,
-                              type: 'button',
-                              className: `tp-subnav-item${currentPage && page.id === currentPage.id ? ' tp-subnav-item-active' : ''}`,
-                              'aria-current': currentPage && page.id === currentPage.id ? 'page' : undefined,
-                              onClick: () => selectPageManually(page.id),
-                            },
-                                h(
-                                  'span',
-                                  { className: 'tp-subnav-item-main' },
-                                  renderSubmenuIcon(page.id),
-                                  h('span', { className: 'tp-subnav-item-label' }, t(page.labelKey)),
-                                ),
-                              ),
-                        )
-                      : null,
-                  )
-                }),
-              )
+            ? renderWorkbenchSubnav({
+                h,
+                t,
+                module,
+                currentPage,
+                quickstartPage,
+                childGroups,
+                railActive: Boolean(railActive),
+                subnavCollapsed,
+                toggleSubnav,
+                setSubnavRailOverride,
+                collapsedGroups,
+                toggleGroupCollapse,
+                selectPageManually,
+                renderSubmenuIcon,
+                SidebarToggleIcon,
+              })
             : null,
           h(
             'section',
@@ -1908,93 +1372,15 @@ window.__ModuleLoader__.load({
           const t = ctx.locale.bind('testpilot')
           // AI 会话联动：宿主提供 uiWorkspace / sessions 时，点击 AI 按钮可新开「测试模式」会话
           // 并自动预填提示词草稿（不自动发送，由用户确认或补充后再发送）。
-          const ctxBridge = ctx as unknown as {
-            inject?: (deps: string[], callback: (scope: {
-              sessions?: { create?: (opts?: Record<string, unknown>) => Promise<string> }
-              uiWorkspace?: {
-                startSession?: (workspaceId: string | undefined, opts: Record<string, unknown>) => Promise<unknown> | unknown
-                openSession?: (id: string) => Promise<unknown> | unknown
-                selectSession?: (id: string) => void
-                setDraft?: (id: string, text: string) => void
-              }
-              workspaces?: {
-                list?: { getSnapshot?: () => { items?: Array<Record<string, unknown>> }; subscribe?: (fn: () => void) => () => void }
-              }
-            }) => unknown) => void
-          }
-          if (typeof ctxBridge.inject === 'function') {
-            ctxBridge.inject(['sessions', 'uiWorkspace'], (scope) => {
-              try {
-                const sessions = scope.sessions
-                const uiWorkspace = scope.uiWorkspace
-                aiSessionBridge = async (task: AiSessionTask): Promise<string> => {
-                  const text = aiTaskPrompt(task)
-                  const targetWorkspaceId = workspaceSnapshot.activeId || undefined
-                  if (typeof uiWorkspace?.startSession === 'function') {
-                    try {
-                      // DSH 的 startSession 会在目标工作区创建并打开带预设的会话，同时预填草稿。
-                      // 若宿主版本不支持该预设或创建失败，则回退到显式 create，避免落到标准模式。
-                      await Promise.resolve(uiWorkspace.startSession(targetWorkspaceId, {
-                        agentPreset: 'test-mode',
-                        prompt: text,
-                        whenDraftExists: 'replace',
-                      }))
-                      return 'test-mode-draft'
-                    } catch (error) {
-                      console.warn('[dsh-testpilot] startSession failed, fallback to explicit create:', error)
-                    }
-                  }
-                  const sessionId = await sessions?.create?.({
-                    agentPreset: 'test-mode',
-                    ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
-                  })
-                  if (sessionId) await uiWorkspace?.openSession?.(sessionId)
-                  return String(sessionId ?? '')
-                }
-              } catch (error) {
-                aiSessionBridge = null
-                console.error('[dsh-testpilot] ai session bridge unavailable:', error)
-              }
-              return () => {
-                aiSessionBridge = null
-              }
-            })
-            ctxBridge.inject(['workspaces'], (scope) => {
-              const workspaces = scope.workspaces
-              const syncWorkspaces = (): void => {
-                try {
-                  const snap = workspaces?.list?.getSnapshot?.()
-                  const rawItems = Array.isArray(snap?.items) ? snap.items : []
-                  const items: WorkspaceOption[] = rawItems.map((row: any) => ({
-                    workspaceId: String(row.workspaceId ?? ''),
-                    title: String(row.title || row.name || row.path || row.workspaceId || '未命名工作区'),
-                    path: typeof row.path === 'string' ? row.path : undefined,
-                  })).filter((row: WorkspaceOption) => row.workspaceId.length > 0)
-                  // 合并本地 overlay：DSH workspaces 列表快照可能晚于恢复响应，未同步前不得丢掉刚导入的新工作区。
-                  const rawIds = new Set(items.map((item) => item.workspaceId))
-                  const withLocal: WorkspaceOption[] = items.slice()
-                  for (const [id, option] of locallyAddedWorkspaces) {
-                    if (rawIds.has(id)) {
-                      locallyAddedWorkspaces.delete(id)
-                      continue
-                    }
-                    withLocal.push(option)
-                  }
-                  workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, items: withLocal })
-                  notifyWorkspaceListeners()
-                  void seedWorkspaceRegistryIfNeeded()
-                } catch {
-                  // 宿主工作区快照瞬时不可读时保持当前列表，等待下次订阅推送
-                }
-              }
-              syncWorkspaces()
-              void loadWorkspaceRegistry()
-              const unsub = typeof workspaces?.list?.subscribe === 'function' ? workspaces.list.subscribe(syncWorkspaces) : null
-              return () => {
-                if (typeof unsub === 'function') unsub()
-              }
-            })
-          }
+          bindHostBridge(ctx, {
+            aiTaskPrompt,
+            setAiSessionBridge: (bridge) => {
+              aiSessionBridge = bridge
+            },
+            getActiveWorkspaceId: () => workspaceState.getSnapshot().activeId,
+            syncWorkspaceItems: workspaceState.syncWorkspaceItems,
+            loadWorkspaceRegistry,
+          })
           ctx.effect(() => {
             const disposers: Array<() => void> = []
             const track = (value: unknown): void => {

@@ -1132,7 +1132,10 @@ assert(
 )
 
 // #42：节点流 / 接口详情跨页进入 API 用例库时必须携带上下文，不能跳去功能测试用例页。
-const interfaceWorkbenchSource = await readFile(new URL('../src/client/modules/api/interfaces-workbench.ts', import.meta.url), 'utf8')
+const interfaceWorkbenchSource =
+  (await readFile(new URL('../src/client/modules/api/interfaces-workbench.ts', import.meta.url), 'utf8')) +
+  '\n' +
+  (await readFile(new URL('../src/client/modules/api/interfaces-workbench-tabs.ts', import.meta.url), 'utf8'))
 assert(
   !interfaceWorkbenchSource.includes("navigateWorkbench('testsuite', 'cases')"),
   'API interface detail must no longer navigate to the functional cases page',
@@ -1270,7 +1273,10 @@ assert(
 )
 
 // #80：功能用例详情底部只保留删除/编辑；评审工作流收进头部操作菜单，Esc 先关菜单而不关父抽屉。
-const functionalModulesSource = await readFile(new URL('../src/client/modules/functional/cases.ts', import.meta.url), 'utf8')
+const functionalModulesSource =
+  (await readFile(new URL('../src/client/modules/functional/cases.ts', import.meta.url), 'utf8')) +
+  '\n' +
+  (await readFile(new URL('../src/client/modules/functional/cases-drawers.ts', import.meta.url), 'utf8'))
 const uiPrimitivesSource = await readFile(new URL('../src/client/ui/primitives.ts', import.meta.url), 'utf8')
 assert(
   functionalModulesSource.includes('ActionMenu,') &&
@@ -1284,10 +1290,10 @@ assert(
 )
 assert(
   functionalModulesSource.includes(
-      "className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeCase(detail) } }, '删除'",
+      "className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: p.busy, onClick: () => { void p.removeCase(detail) } }, '删除'",
     ) &&
     functionalModulesSource.includes(
-      "className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => openEdit(detail) }, '编辑'",
+      "className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => p.openEdit(detail) }, '编辑'",
     ),
   '#80 drawer footer should keep only danger-outline delete and primary edit',
 )

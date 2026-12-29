@@ -4,9 +4,8 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
-import { API_ACTIONS } from './types.js'
-import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import { SOURCE_LABEL } from '../../workbench-config.js'
+import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import {
   assertionDraftsOf,
   createRulesEditor,
@@ -18,13 +17,12 @@ import {
 } from '../../rules-editor.js'
 import { bodyFieldWarnings, topLevelBodyFields } from './interfaces-form.js'
 import { toErrorMessage } from '../../../shared/utils.js'
-import { buildCurlCommand } from '../../../shared/curl.js'
 import {
   collectEnvVarSuggestions,
   createVarAutocomplete,
 } from './env-var-autocomplete.js'
 import { createInterfacesWorkbenchParts, type MockPreviewData } from './interfaces-workbench-parts.js'
-import { extractJsonLeaves, filterJsonLeaves } from './response-json-picker.js'
+import { createInterfaceWorkbenchTabs } from './interfaces-workbench-tabs.js'
 import { inferJsonSchema } from '../../../shared/json-schema.js'
 
 export function createInterfacesWorkbenchSection(
@@ -42,23 +40,15 @@ export function createInterfacesWorkbenchSection(
     call,
     useLoad,
     confirmDialog,
-    requestPageAction,
     nowText,
     methodClass,
     Badge,
     Button,
     Select,
     showToast,
-    Modal,
     ErrorBanner,
     Drawer,
-    DrawerSection,
-    Kv,
     Empty,
-    Field,
-    AssertionsTable,
-    CsvImportButton,
-    Pager,
     usePaged,
     DrawerNav,
   } = kit
@@ -66,6 +56,12 @@ export function createInterfacesWorkbenchSection(
   const rulesEditor = createRulesEditor(kit)
   const { VarAutocompleteField, VarPreviewStrip } = createVarAutocomplete(kit)
   const { KvJsonEditor, MockPreviewPanel, ScenarioPickerModal, CurlImportModal } = createInterfacesWorkbenchParts(kit)
+  const { renderDocTab, renderDebugTab, renderCasesTab } = createInterfaceWorkbenchTabs(kit, {
+    rulesEditor,
+    VarAutocompleteField,
+    VarPreviewStrip,
+    KvJsonEditor,
+  })
 
   /** 接口详情抽屉：只读信息 + 草稿确认 + 调试执行。 */
   function InterfaceDrawer(props: {
@@ -959,717 +955,102 @@ export function createInterfacesWorkbenchSection(
               h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'debug', className: `tp-seg-item${tab === 'debug' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('debug') }, '调试'),
               h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'cases', className: `tp-seg-item${tab === 'cases' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('cases') }, `用例（${linkedCases.length}）`),
             ),
-            h(
-              'div',
-              { style: { display: tab === 'doc' ? undefined : 'none' } },
-              h(
-                DrawerSection,
-                { title: '基本信息' },
-              h(
-                'dl',
-                { className: 'tp-kv' },
-                h(Kv, { label: '编号' }, h('span', { className: 'tp-mono' }, item.id)),
-                h(Kv, { label: '名称' }, item.name),
-                h(Kv, { label: '方法 / 路径' }, h('span', { className: 'tp-mono' }, `${item.method} ${item.path}`)),
-                h(Kv, { label: '模块' }, item.module || '—'),
-                h(Kv, { label: '来源' }, item.source ? (SOURCE_LABEL[item.source] ?? item.source) : '—'),
-                h(Kv, { label: '状态' }, h(Badge, { status: item.status })),
-                h(Kv, { label: '说明' }, item.summary || '—'),
-                h(Kv, { label: '更新时间' }, nowText(item.updatedAt)),
-              ),
-            ),
-            h(
-              DrawerSection,
-              { title: '请求定义' },
-              h(
-                Field,
-                { label: '请求头（JSON 对象）' },
-                h('textarea', {
-                  value: headersText,
-                  rows: 3,
-                  className: headersError ? 'tp-input-err' : undefined,
-                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-                    setHeadersText(event.target.value)
-                    setHeadersError(null)
-                    setHeadersMessage(null)
-                  },
-                  placeholder: '{"Authorization":"Bearer {{token}}"}',
-                }),
-                headersError ? h('div', { className: 'tp-field-err' }, headersError) : null,
-                h(
-                  'div',
-                  { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: headersSaving, onClick: () => { void saveHeaders() } }, headersSaving ? '保存中…' : '保存请求头'),
-                  h('span', { className: 'tp-hint' }, '支持 {{变量}}，如 Authorization: Bearer {{token}}。'),
-                  headersMessage ? h('span', { className: 'tp-success' }, headersMessage) : null,
-                ),
-              ),
-              h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '请求体'),
-              h(
-                'dl',
-                { className: 'tp-kv', style: { marginTop: 4 } },
-                h(Kv, { label: '内容类型' }, h('span', { className: 'tp-mono' }, item.contentType ?? 'application/json')),
-              ),
-              (item.formData ?? []).length > 0
-                ? h(
-                    'div',
-                    { style: { marginTop: 6 } },
-                    h('div', { className: 'tp-hint' }, '表单字段'),
-                    h(
-                      'ul',
-                      { style: { margin: '4px 0 0 18px', padding: 0 } },
-                      (item.formData ?? []).slice(0, 30).map((field) =>
-                        h(
-                          'li',
-                          { key: field.name },
-                          h('span', { className: 'tp-mono' }, field.name),
-                          field.type === 'file' ? '（文件）' : '（文本）',
-                          field.required ? '必填' : '可选',
-                        ),
-                      ),
-                    ),
-                  )
-                : null,
-              item.body && item.body.trim()
-                ? h('pre', { className: 'tp-code' }, item.body)
-                : h('div', { className: 'tp-hint' }, '该接口未配置请求体；可在「调试」标签编辑后保存为接口请求体，节点流执行时会自动发送。'),
-              (item.contentType ?? '').includes('multipart/form-data')
-                ? h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '文件字段的值在调试请求体中填写本机绝对路径（单个文件不超过 5 MB），例如 {"file":"/tmp/avatar.png"}；执行时按 multipart/form-data 上传，路径不会入库。')
-                : null,
-              (item.contentType ?? '').includes('x-www-form-urlencoded')
-                ? h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '表单字段在调试请求体中按 JSON 对象填写，例如 {"username":"demo","password":"pass"}，执行时按 application/x-www-form-urlencoded 发送。')
-                : null,
-              h(
-                'div',
-                { style: { marginTop: 14 } },
-                rulesEditor.renderRules({
-                  drafts: { assertions: assertionDrafts, extracts: extractDrafts },
-                  errors: rulesErrors,
-                  onChange: (next) => {
-                    setAssertionDrafts(next.assertions)
-                    setExtractDrafts(next.extracts)
-                    setRulesErrors(null)
-                    setRulesMessage(null)
-                  },
-                }),
-              ),
-              h(
-                'div',
-                { className: 'tp-row', style: { marginTop: 10, alignItems: 'center' } },
-                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: rulesSaving, onClick: () => { void saveRules() } }, rulesSaving ? '保存中…' : '保存断言与提取'),
-                rulesMessage ? h('span', { className: 'tp-success' }, rulesMessage) : null,
-              ),
-              h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '保存后对接口调试、批量执行与节点流执行生效；节点流步骤未单独配置时沿用此处的断言与提取规则。'),
-            ),
-            ),
-            h(
-              'div',
-              { style: { display: tab === 'doc' ? undefined : 'none' } },
-              h(
-                DrawerSection,
-                { title: '响应说明' },
-                item.docSource
-                  ? h(
-                      'dl',
-                      { className: 'tp-kv' },
-                      h(Kv, { label: '来源文档' }, item.docSource.title),
-                      item.docSource.version ? h(Kv, { label: '文档版本' }, item.docSource.version) : null,
-                      item.docSource.fileName ? h(Kv, { label: '文件名' }, h('span', { className: 'tp-mono' }, item.docSource.fileName)) : null,
-                      item.docSource.sourceId ? h(Kv, { label: '契约来源' }, h('span', { className: 'tp-mono' }, item.docSource.sourceId)) : null,
-                      item.docSource.lastImportedAt ? h(Kv, { label: '上次同步' }, nowText(item.docSource.lastImportedAt)) : null,
-                      item.docSource.reviewRequired ? h(Kv, { label: '契约状态' }, h('span', { className: 'tp-badge tp-badge-draft' }, '契约已变更，相关用例待复核')) : null,
-                    )
-                  : h('div', { className: 'tp-hint' }, '手工登记的接口没有来源文档信息。'),
-                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '请求参数（路径 / 查询 / 请求头）'),
-                requestParams.length > 0
-                  ? h(
-                      'ul',
-                      { style: { margin: '4px 0 0 18px', padding: 0 } },
-                      requestParams.slice(0, 30).map((param) =>
-                        h(
-                          'li',
-                          { key: `${param.in}:${param.name}` },
-                          h('span', { className: 'tp-mono' }, param.name),
-                          `（${param.in === 'path' ? '路径' : param.in === 'query' ? '查询' : '请求头'}）`,
-                          param.required ? '必填' : '可选',
-                          param.type ? `，类型 ${param.type}` : '',
-                        ),
-                      ),
-                    )
-                  : h('div', { className: 'tp-hint' }, item.source === 'manual' ? '手工接口未登记参数。' : '文档未解析到路径 / 查询 / 请求头参数。'),
-                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '响应字段'),
-                responseFields.length > 0
-                  ? h('div', { className: 'tp-hint' }, responseFields.slice(0, 40).join('、') + (responseFields.length > 40 ? ' 等' : ''))
-                  : h('div', { className: 'tp-hint' }, '文档未解析到响应字段。'),
-                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '响应示例'),
-                responseExamples.length > 0
-                  ? responseExamples.map((example, index) =>
-                      h(
-                        'div',
-                        { key: `example-${index}`, style: { marginTop: 6 } },
-                        h('div', { className: 'tp-hint' }, `示例 ${index + 1}`),
-                        h('pre', { className: 'tp-code' }, example),
-                      ),
-                    )
-                  : h('div', { className: 'tp-hint' }, '文档未提供 2xx 响应示例；可切到「调试」查看真实响应。'),
-                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, '错误码'),
-                errorCodes.length > 0
-                  ? h(
-                      'ul',
-                      { style: { margin: '4px 0 0 18px', padding: 0 } },
-                      errorCodes.map((entry, index) =>
-                        h(
-                          'li',
-                          { key: `${entry.code ?? entry.status ?? index}` },
-                          h('span', { className: 'tp-mono' }, entry.status && entry.code && String(entry.code) !== String(entry.status) ? `${entry.status} · ${entry.code}` : String(entry.status ?? entry.code ?? '—')),
-                          entry.description || entry.message || entry.reason ? `：${entry.description ?? entry.message ?? entry.reason}` : '',
-                        ),
-                      ),
-                    )
-                  : h(
-                      'div',
-                      { className: 'tp-hint' },
-                      item.source === 'manual'
-                        ? '手工登记的接口暂未提供错误码定义；可在「调试」中执行异常用例后查看真实状态码。'
-                        : '接口文档未解析到错误码定义；可参考响应示例与「调试」返回的状态码。',
-                    ),
-                h('div', { className: 'tp-hint', style: { marginTop: 10 } }, `当前配置：断言 ${assertions.length} 条，变量提取 ${extracts.length} 条。`),
-                h('div', { className: 'tp-hint' }, '断言与变量提取在上方「请求定义」中配置并保存；运行详情会展示每条断言的预期值与实际值，以及本次提取到的变量。'),
-              ),
-            ),
-            h(
-              'div',
-              { style: { display: tab === 'debug' ? undefined : 'none' } },
-              h(
-                DrawerSection,
-                { title: '调试工作台' },
-              h(
-                'div',
-                { className: 'tp-split-workbench' },
-                h(
-                  'div',
-                  { className: 'tp-split-pane' },
-              h(
-                'div',
-                { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-                h(
-                  'span',
-                  { className: 'tp-hint', style: { margin: 0 } },
-                  `运行环境：${environmentId ? (envs.data?.items ?? []).find((env) => env.id === environmentId)?.name ?? environmentId : '未选择（使用接口相对路径）'}`,
-                ),
-                h(
-                  'div',
-                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-btn tp-btn-sm',
-                      onClick: () => {
-                        setCurlPasteText('')
-                        setCurlPasteError(null)
-                        setCurlModalOpen(true)
-                      },
-                    },
-                    '粘贴 cURL',
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-btn tp-btn-sm',
-                      onClick: () => {
-                        const selectedEnv = (envs.data?.items ?? []).find((env) => env.id === environmentId)
-                        const baseUrl = (selectedEnv?.baseUrl ?? '').replace(/\/$/, '')
-                        const fullUrl = baseUrl ? `${baseUrl}${item.path.startsWith('/') ? '' : '/'}${item.path}` : item.path
-                        let parsedHeaders: Record<string, string> = {}
-                        try {
-                          parsedHeaders = JSON.parse(headersText || '{}')
-                        } catch {
-                          parsedHeaders = {}
-                        }
-                        const cmd = buildCurlCommand({ method: item.method, url: fullUrl, headers: parsedHeaders, body: bodyText })
-                        void copyText(cmd).then((ok) => {
-                          if (ok) showToast.success('已复制为 cURL 命令')
-                          else showToast.error('复制 cURL 失败，请检查剪贴板权限')
-                        })
-                      },
-                    },
-                    '复制 cURL',
-                  ),
-                  h('button', { className: 'tp-btn tp-btn-primary', disabled: running || Boolean(bodyError), onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
-                ),
-              ),
-              execFieldError && execFieldError.field !== 'env' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
-              running ? h('div', { className: 'tp-hint', style: { margin: 0 } }, '正在发送请求，完成后会自动定位到结果区…') : null,
-              h('div', { className: 'tp-hint' }, '运行环境在详情顶部统一选择；切换后调试与数据驱动执行都会使用该环境。'),
-              h('div', { className: 'tp-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；路径参数 {name} 可用同名变量填充；执行结果写入运行记录。'),
-              h(
-                Field,
-                { label: '请求头（覆盖接口定义）' },
-                h(KvJsonEditor, {
-                  value: headersText,
-                  rows: 3,
-                  textareaRef: headersAreaRef,
-                  hasError: execFieldError?.field === 'headers',
-                  placeholder: '{"token":"demo"}',
-                  keyPlaceholder: 'Header 名称',
-                  valuePlaceholder: 'Header 值（输入 {{ 补全变量）',
-                  suggestions: envVarSuggestions,
-                  onChange: (next) => {
-                    setHeadersText(next)
-                    if (execFieldError?.field === 'headers') setExecFieldError(null)
-                  },
-                }),
-                h(VarPreviewStrip, { text: headersText, suggestions: envVarSuggestions, onQuickAddMissing: quickAddDebugVariable }),
-                execFieldError?.field === 'headers' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
-                h('div', { className: 'tp-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
-              ),
-              h(
-                Field,
-                { label: '请求体（JSON / 文本，可空）' },
-                h(VarAutocompleteField, {
-                  as: 'textarea',
-                  value: bodyText,
-                  rows: 4,
-                  textareaRef: bodyAreaRef,
-                  className: bodyError ? 'tp-input-err' : undefined,
-                  suggestions: envVarSuggestions,
-                  onChange: (nextValue: string) => {
-                    setBodyText(nextValue)
-                    setBodyError(validateBodyText(nextValue))
-                  },
-                  placeholder: '{"product_id":"P-1001","quantity":1}（输入 {{ 补全变量）',
-                }),
-                h(VarPreviewStrip, { text: bodyText, suggestions: envVarSuggestions, onQuickAddMissing: quickAddDebugVariable }),
-                bodyError ? h('div', { className: 'tp-field-err' }, bodyError) : null,
-                bodyFields.length > 0
-                  ? h(
-                      'div',
-                      { className: 'tp-hint' },
-                      `接口字段：${bodyFields
-                        .slice(0, 12)
-                        .map((param) => `${param.name}${param.required ? '（必填）' : ''}${param.type ? `：${param.type}` : ''}`)
-                        .join('、')}${bodyFields.length > 12 ? ' 等' : ''}`,
-                    )
-                  : null,
-                bodyWarnings.length > 0 ? h('div', { className: 'tp-field-warn' }, bodyWarnings.join('；')) : null,
-              ),
-              h(
-                'div',
-                { ref: variablesFieldRef },
-                h(
-                  Field,
-                  { label: '变量（可选）' },
-                  h(KvJsonEditor, {
-                    value: variablesText,
-                    rows: 2,
-                    textareaRef: variablesAreaRef,
-                    hasError: execFieldError?.field === 'variables',
-                    placeholder: '{"username":"demo"}',
-                    keyPlaceholder: '变量名',
-                    valuePlaceholder: '变量值（输入 {{ 补全变量）',
-                    suggestions: envOnlySuggestions,
-                    onChange: (next) => {
-                      setVariablesText(next)
-                      if (execFieldError?.field === 'variables') setExecFieldError(null)
-                    },
-                  }),
-                  execFieldError?.field === 'variables' ? h('div', { className: 'tp-field-err' }, execFieldError.message) : null,
-                ),
-              ),
-              h(
-                'div',
-                { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                h('span', { className: 'tp-hint' }, '调试请求体默认带出接口定义；修改后可保存回接口，批量运行与节点流执行都会复用。'),
-                h(
-                  'div',
-                  { className: 'tp-row', style: { gap: 8 } },
-                  h(
-                    'button',
-                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !bodyText.trim(), onClick: formatBodyText },
-                    '格式化 JSON',
-                  ),
-                  h(
-                    'button',
-                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled: savingBody || Boolean(bodyError), onClick: () => { void saveInterfaceBody() } },
-                    savingBody ? '保存中…' : '保存为接口请求体',
-                  ),
-                ),
-              ),
-              requestError ? h('div', { className: 'tp-error' }, requestError) : null,
-              h('div', { className: 'tp-hint' }, '请求体按原始文本发送（JSON 建议格式化）；请求头 / 变量为空时沿用接口定义与环境变量。'),
-              (item?.contentType ?? '').includes('multipart/form-data')
-                ? h('div', { className: 'tp-hint' }, '当前接口为 multipart/form-data：请求体填 JSON 对象，文件字段值为本机绝对路径（≤ 5 MB），例如 {"file":"/tmp/a.png","note":"hello"}。')
-                : null,
-              (item?.contentType ?? '').includes('x-www-form-urlencoded')
-                ? h('div', { className: 'tp-hint' }, '当前接口为 x-www-form-urlencoded：请求体填 JSON 对象，执行时按表单字段发送。')
-                : null,
-              h('div', { className: 'tp-hint' }, '数据驱动：每行对象的键名作为 {{变量}} 值，逐行执行同一接口，每行各记一条运行记录。'),
-              h(
-                Field,
-                { label: '数据行（JSON 数组，可导入 CSV）' },
-                h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                  h('span', { className: 'tp-hint' }, 'CSV 第一行是表头，每行生成一组 {{变量}}；导入后可继续手工编辑 JSON。'),
-                  h(CsvImportButton, {
-                    disabled: dataBusy,
-                    onRows: (rows: Array<Record<string, string>>) => setDataRowsText(JSON.stringify(rows, null, 2)),
-                    onError: setActionError,
-                  }),
-                ),
-                h('textarea', {
-                  value: dataRowsText,
-                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDataRowsText(event.target.value),
-                  placeholder: '[{"username":"demo","password":"demo123"},{"username":"bad","password":"x"}]',
-                }),
-              ),
-              h(
-                'div',
-                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
-                h(
-                  'button',
-                  { type: 'button', className: 'tp-btn', disabled: dataBusy || environmentId === '', onClick: () => { void executeDataDriven() } },
-                  dataBusy ? '异步执行中…' : '数据驱动执行',
-                ),
-                dataBusy && dataRunId
-                  ? h(
-                      'button',
-                      { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => setDataConfirmStop(true) },
-                      '停止',
-                    )
-                  : null,
-              ),
-              dataConfirmStop
-                ? h(
-                    Modal,
-                    {
-                      title: '停止数据驱动执行',
-                      description: '将在当前行完成后终止后续行，已执行的结果会保留。',
-                      onClose: () => setDataConfirmStop(false),
-                      footer: h(
-                        React.Fragment,
-                        null,
-                        h('button', { type: 'button', className: 'tp-btn', onClick: () => setDataConfirmStop(false) }, '继续执行'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => { void stopDataDriven() } }, '确认停止'),
-                      ),
-                    },
-                  )
-                : null,
-              dataResult
-                ? h(
-                    'div',
-                    { className: 'tp-exec-box' },
-                    h(
-                      'div',
-                      { className: 'tp-hint' },
-                      `进度 ${dataResult.rows.length}/${dataResult.summary.total} 行 · 通过 ${dataResult.summary.passed} · 失败 ${dataResult.summary.failed}${dataResult.summary.skipped ? ` · 跳过 ${dataResult.summary.skipped}` : ''}`,
-                    ),
-                    h(
-                      'div',
-                      { className: 'tp-table-scroll' },
-                      h(
-                        'table',
-                        { className: 'tp-table' },
-                        h('thead', null, h('tr', null, h('th', null, '行'), h('th', null, '数据'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '步骤'))),
-                        h(
-                          'tbody',
-                          null,
-                          pagedDataRows.items.map((row) =>
-                            h(
-                              'tr',
-                              { key: row.runId },
-                              h('td', null, String(row.index)),
-                              h('td', null, row.name),
-                              h('td', null, h(Badge, { status: row.status })),
-                              h('td', { className: 'tp-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
-                              h('td', { className: 'tp-mono' }, `${row.ms}ms`),
-                              h('td', { className: 'tp-mono' }, row.runId),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    h(Pager, { page: pagedDataRows.page, total: dataResult.rows.length, onPage: pagedDataRows.setPage }),
-                  )
-                : null,
-                ),
-                h(
-                  'div',
-                  { className: 'tp-split-pane tp-split-pane-resp' },
-              running
-                ? h('div', { className: 'tp-exec-box tp-exec-running', ref: resultAnchorRef }, h('span', { className: 'tp-hint', style: { margin: 0 } }, '正在执行请求…'))
-                : null,
-              requestError
-                ? h(
-                    'div',
-                    { className: `tp-exec-box tp-exec-failed${execFlash ? ' tp-exec-flash' : ''}`, ref: resultAnchorRef },
-                    h(
-                      'div',
-                      { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
-                      h('span', null, '执行失败'),
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
-                    ),
-                    h('div', { className: 'tp-error' }, requestError),
-                    h('div', { className: 'tp-hint' }, '可先确认运行环境地址与请求头 / 变量是否符合接口要求，再重新执行。'),
-                  )
-                : null,
-              !running && execResult
-                ? (() => {
-                    const leaves = extractJsonLeaves(execResult.response?.bodyPreview)
-                    return h(
-                      'div',
-                      { className: `tp-exec-box${execResult.status === 'passed' ? ' tp-exec-passed' : ' tp-exec-failed'}${execFlash ? ' tp-exec-flash' : ''}`, ref: resultAnchorRef },
-                      h(
-                        'div',
-                        { className: 'tp-row', style: { alignItems: 'center', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' } },
-                        h(
-                          'div',
-                          { className: 'tp-resp-pills' },
-                          h('span', { className: 'tp-mono' }, `${execResult.request.method} ${execResult.request.url}`),
-                          h(
-                            'span',
-                            {
-                              className: `tp-pill ${(execResult.response?.status ?? 0) >= 200 && (execResult.response?.status ?? 0) < 400 ? 'tp-pill-green' : 'tp-pill-red'} tp-mono`,
-                            },
-                            `HTTP ${execResult.response?.status ?? '—'}`,
-                          ),
-                          h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, `${execResult.response?.ms ?? 0}ms`),
-                          execResult.response?.bodyPreview
-                            ? h(
-                                'span',
-                                { className: 'tp-pill tp-pill-gray tp-mono' },
-                                execResult.response.bodyPreview.length >= 1024
-                                  ? `${(execResult.response.bodyPreview.length / 1024).toFixed(1)} KB`
-                                  : `${execResult.response.bodyPreview.length} B`,
-                              )
-                            : null,
-                          h(Badge, { status: execResult.status }),
-                        ),
-                        h(
-                          'div',
-                          { className: 'tp-row', style: { gap: 6 } },
-                          execResult.response?.bodyPreview
-                            ? h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'tp-btn tp-btn-sm',
-                                  onClick: () => {
-                                    void copyText(execResult.response?.bodyPreview ?? '').then((ok) => {
-                                      if (ok) showToast.success('已复制响应体')
-                                    })
-                                  },
-                                },
-                                '复制响应体',
-                              )
-                            : null,
-                          execResult.status === 'passed'
-                            ? null
-                            : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void copyExecError() } }, execCopied ? '已复制' : '复制错误'),
-                        ),
-                      ),
-                      execResult.error ? h('div', { className: 'tp-error' }, execResult.error) : null,
-                      adoptNotice ? h('div', { className: 'tp-hint tp-text-success' }, adoptNotice) : null,
-                      h(AssertionsTable, { items: execResult.assertions ?? [] }),
-                      h(
-                        'div',
-                        { className: 'tp-hint' },
-                        `提取变量：${Object.keys(execResult.extracted ?? {}).length > 0 ? Object.entries(execResult.extracted ?? {}).map(([key, value]) => `${key}=${value}`).join('，') : '无'}`,
-                      ),
-                      leaves.length > 0
-                        ? (() => {
-                            const visibleLeaves = filterJsonLeaves(leaves, leafFilter)
-                            return h(
-                              'div',
-                              { className: 'tp-resp-picks' },
-                              h(
-                                'div',
-                                { className: 'tp-resp-picks-head', style: { gap: 8, flexWrap: 'wrap' } },
-                                h('span', null, `响应字段速采（${visibleLeaves.length}/${leaves.length}）`),
-                                h('input', {
-                                  className: 'tp-input',
-                                  style: { width: 180, height: 24, fontSize: 'var(--tp-fs-sm)', padding: '2px 8px' },
-                                  value: leafFilter,
-                                  placeholder: '筛选字段路径或值…',
-                                  'aria-label': '筛选响应字段',
-                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setLeafFilter(event.target.value),
-                                }),
-                                h(
-                                  'button',
-                                  {
-                                    type: 'button',
-                                    className: 'tp-btn tp-btn-sm',
-                                    disabled: adoptingKey !== null,
-                                    title: '根据当前 JSON 响应自动推断并添加整包 JSON Schema 契约断言',
-                                    onClick: () => { void adoptSchemaAssertionFromResponse() },
-                                  },
-                                  adoptingKey === 'schema:$' ? '生成中…' : '+ 生成 Schema 断言',
-                                ),
-                                h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '一键写入接口断言、存在性校验或变量提取'),
-                              ),
-                              h(
-                                'div',
-                                { className: 'tp-resp-picks-list' },
-                                visibleLeaves.map((leaf) =>
-                                  h(
-                                    'div',
-                                    { key: leaf.path, className: 'tp-resp-pick-row' },
-                                    h(
-                                      'div',
-                                      { className: 'tp-resp-pick-meta', title: `${leaf.path} = ${leaf.display}` },
-                                      h('span', { className: 'tp-resp-pick-path' }, leaf.path),
-                                      h('span', { className: 'tp-resp-pick-val' }, leaf.display),
-                                    ),
-                                    h(
-                                      'div',
-                                      { className: 'tp-resp-pick-actions' },
-                                      h(
-                                        'button',
-                                        {
-                                          type: 'button',
-                                          className: 'tp-btn tp-btn-sm',
-                                          disabled: adoptingKey !== null,
-                                          title: `添加断言 ${leaf.path} == ${leaf.display}`,
-                                          onClick: () => { void adoptAssertionFromResponse(leaf.path, leaf.value) },
-                                        },
-                                        adoptingKey === `assert:${leaf.path}` ? '保存…' : '+ 断言',
-                                      ),
-                                      h(
-                                        'button',
-                                        {
-                                          type: 'button',
-                                          className: 'tp-btn tp-btn-sm',
-                                          disabled: adoptingKey !== null,
-                                          title: `添加存在性断言 ${leaf.path} 存在且非空`,
-                                          onClick: () => { void adoptExistsAssertionFromResponse(leaf.path) },
-                                        },
-                                        adoptingKey === `exists:${leaf.path}` ? '保存…' : '+ 存在',
-                                      ),
-                                      h(
-                                        'button',
-                                        {
-                                          type: 'button',
-                                          className: 'tp-btn tp-btn-sm',
-                                          disabled: adoptingKey !== null,
-                                          title: `提取为变量 {{${leaf.varName}}}`,
-                                          onClick: () => { void adoptExtractFromResponse(leaf.path, leaf.varName) },
-                                        },
-                                        adoptingKey === `extract:${leaf.path}` ? '保存…' : '+ 提取',
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          })()
-                        : null,
-                      h('pre', { className: 'tp-code' }, (() => {
-                        const raw = execResult.response?.bodyPreview
-                        if (!raw) return '（空响应体）'
-                        const trimmed = raw.trim()
-                        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-                          try {
-                            return JSON.stringify(JSON.parse(trimmed), null, 2).slice(0, 6000)
-                          } catch {
-                            // 非完整或非标准 JSON 时保留原文展示
-                          }
-                        }
-                        return raw.slice(0, 4000)
-                      })()),
-                    )
-                  })()
-                : null,
-              !running && !execResult && !requestError
-                ? h('div', { className: 'tp-exec-box', ref: resultAnchorRef }, h('div', { className: 'tp-hint', style: { margin: 0 } }, '在左侧配置请求并点击「执行」，响应体、断言结果与一键字段采纳会实时显示在这里。'))
-                : null,
-                ),
-              ),
-              ),
-            ),
-            h(
-              'div',
-              { style: { display: tab === 'cases' ? undefined : 'none' } },
-              h(
-                DrawerSection,
-                { title: `关联用例（${linkedCases.length}）` },
-                h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' } },
-                  h('span', { className: 'tp-hint', style: { margin: 0 } }, '用例由 AI 生成或手工新建后与本接口关联，可在「测试用例」页统一维护。'),
-                  h(
-                    'div',
-                    { className: 'tp-row', style: { gap: 8 } },
-                    h(Button, { size: 'sm', variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
-                    h(
-                      Button,
-                      {
-                        size: 'sm',
-                        onClick: () => {
-                          props.onClose()
-                          requestPageAction('api', 'cases', API_ACTIONS.filterCases, {
-                            interfaceId: props.apiId,
-                            label: `接口：${item.name}`,
-                          })
-                        },
-                      },
-                      '在测试用例页查看',
-                    ),
-                  ),
-                ),
-                linkedCases.length === 0
-                  ? h(Empty, {
-                      text: '暂无关联用例',
-                      hint: '可点击下方「生成用例」，或在「测试用例」页新建用例后关联本接口。',
-                      action: h(Button, { size: 'sm', variant: 'default', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
-                    })
-                  : h(
-                      'div',
-                      null,
-                      h(
-                      'table',
-                      { className: 'tp-table' },
-                      h('thead', null, h('tr', null, h('th', null, '用例编号'), h('th', null, '标题'), h('th', null, '优先级'), h('th', null, '状态'), h('th', null, '操作'))),
-                      h(
-                        'tbody',
-                        null,
-                        pagedLinkedCases.items.map((entry) =>
-                          h(
-                            'tr',
-                            { key: entry.id },
-                            h('td', { className: 'tp-mono' }, entry.id),
-                            h('td', null, entry.title),
-                            h('td', { className: 'tp-mono' }, entry.priority),
-                            h('td', null, h(Badge, { status: entry.status })),
-                            h(
-                              'td',
-                              null,
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'tp-btn tp-btn-sm',
-                                  onClick: () => {
-                                    props.onClose()
-                                    requestPageAction('api', 'cases', API_ACTIONS.filterCases, {
-                                      interfaceId: props.apiId,
-                                      openId: entry.id,
-                                      label: `接口：${item.name}`,
-                                    })
-                                  },
-                                },
-                                '查看',
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                      h(Pager, { page: pagedLinkedCases.page, total: linkedCases.length, onPage: pagedLinkedCases.setPage }),
-                    ),
-              ),
-            ),
+            renderDocTab({
+              visible: tab === 'doc',
+              item,
+              headersText,
+              setHeadersText,
+              headersError,
+              setHeadersError,
+              headersMessage,
+              setHeadersMessage,
+              headersSaving,
+              saveHeaders,
+              assertionDrafts,
+              extractDrafts,
+              rulesErrors,
+              rulesSaving,
+              rulesMessage,
+              setAssertionDrafts,
+              setExtractDrafts,
+              setRulesErrors,
+              setRulesMessage,
+              saveRules,
+              requestParams,
+              responseFields,
+              responseExamples,
+              errorCodes,
+              assertions,
+              extracts,
+            }),
+            renderDebugTab({
+              visible: tab === 'debug',
+              item,
+              envs: envs.data?.items ?? [],
+              environmentId,
+              headersText,
+              setHeadersText,
+              bodyText,
+              setBodyText,
+              bodyError,
+              setBodyError,
+              validateBodyText,
+              bodyFields,
+              bodyWarnings,
+              variablesText,
+              setVariablesText,
+              headersAreaRef,
+              bodyAreaRef,
+              variablesAreaRef,
+              variablesFieldRef,
+              resultAnchorRef,
+              envVarSuggestions,
+              envOnlySuggestions,
+              quickAddDebugVariable,
+              execFieldError,
+              setExecFieldError,
+              running,
+              execute,
+              formatBodyText,
+              savingBody,
+              saveInterfaceBody,
+              requestError,
+              setActionError,
+              setCurlPasteText,
+              setCurlPasteError,
+              setCurlModalOpen,
+              dataRowsText,
+              setDataRowsText,
+              dataBusy,
+              dataRunId,
+              dataConfirmStop,
+              setDataConfirmStop,
+              executeDataDriven,
+              stopDataDriven,
+              dataResult,
+              pagedDataRows,
+              execResult,
+              execFlash,
+              execCopied,
+              copyExecError,
+              adoptNotice,
+              leafFilter,
+              setLeafFilter,
+              adoptingKey,
+              adoptSchemaAssertionFromResponse,
+              adoptAssertionFromResponse,
+              adoptExistsAssertionFromResponse,
+              adoptExtractFromResponse,
+            }),
+            renderCasesTab({
+              visible: tab === 'cases',
+              apiId: props.apiId,
+              item,
+              linkedCases,
+              pagedLinkedCases,
+              onClose: props.onClose,
+              onOpenGenerate: () => setGenerateInterfaceOpen(true),
+            }),
           )
         : h(Empty, { text: detail.loading ? '加载中…' : '加载不到接口详情。' }),
       ),
