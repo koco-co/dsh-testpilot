@@ -235,7 +235,7 @@ export function createAppAssetsSection(kit: ClientKit) {
               h('h3', null, '执行环境检查'),
               h('span', { className: 'tp-hint' }, detect.adb.available ? 'adb：' + (detect.adb.path ?? '已找到') : '未找到 adb'),
             ),
-            h('p', { className: 'tp-hint', style: { padding: '0 16px' } }, detect.adb.available
+            h('p', { className: 'tp-hint', style: { padding: '12px 18px' } }, detect.adb.available
               ? (detected.length === 0 ? '已找到 adb，但没有已连接且授权调试的设备。连接设备、开启 USB 调试或启动本机模拟器后可再次检查。' : '检测到 ' + detected.length + ' 台设备' + (detectedEmulatorCount > 0 ? '，其中 ' + detectedEmulatorCount + ' 台来自本机模拟器' : '') + '；点「登记为资产」可把设备写入平台。')
               : (detect.hint ?? '未检测到本机 adb，请到「环境与模拟」点「安装运行环境」完成一键安装。')),
             detect.error ? h('p', { className: 'tp-error', style: { padding: '0 16px' } }, detect.error) : null,
@@ -738,7 +738,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                 ),
               ),
             },
-            h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
+            h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-lg)', padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.source || '（空脚本）')),
           )
         : null,
       runningTarget
@@ -826,7 +826,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-stack' },
                     runResult.artifacts.map((file) =>
-                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`, alt: file, style: { maxWidth: '100%', borderRadius: 8, border: '0.5px solid var(--tp-border-2)' } }),
+                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`, alt: file, style: { maxWidth: '100%', borderRadius: 'var(--tp-radius-md)', border: '0.5px solid var(--tp-border-2)' } }),
                     ),
                   ),
                 )

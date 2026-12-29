@@ -552,7 +552,7 @@ export function createSettingsSection(kit: ClientKit) {
                       hideConfirm.plans.map((plan) =>
                         h(
                           'div',
-                          { key: plan.key, 'data-tp-hide-plan': plan.planId, style: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px', border: '1px solid var(--tp-border-2)', borderRadius: 8 } },
+                          { key: plan.key, 'data-tp-hide-plan': plan.planId, style: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px', border: '1px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-md)' } },
                           h(
                             'div',
                             { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },

@@ -571,7 +571,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 { className: 'tp-progress', style: { height: 8 } },
                 h('div', {
                   className: 'tp-progress-fill',
-                  style: { width: `${Math.round((batchProgress.completed / Math.max(1, batchProgress.total)) * 100)}%`, height: '100%', borderRadius: 999, transition: 'width .2s ease' },
+                  style: { width: `${Math.round((batchProgress.completed / Math.max(1, batchProgress.total)) * 100)}%`, height: '100%', borderRadius: 'var(--tp-radius-pill)', transition: 'width .2s ease' },
                 }),
               ),
               h('div', { className: 'tp-hint' }, `正在执行用例：${batchProgress.currentTitle}`),
@@ -635,7 +635,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           key: res.id,
                           style: {
                             border: '.5px solid var(--tp-border-2)',
-                            borderRadius: 12,
+                            borderRadius: 'var(--tp-radius-lg)',
                             background: 'var(--tp-bg-layer-1)',
                             overflow: 'hidden',
                           },
@@ -687,7 +687,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                             justifyContent: 'space-between',
                                             gap: 10,
                                             padding: '8px 10px',
-                                            borderRadius: 8,
+                                            borderRadius: 'var(--tp-radius-md)',
                                             background: 'var(--tp-bg-base)',
                                             border: '.5px solid var(--tp-border-1)',
                                             fontSize: 'var(--tp-fs-sm)',

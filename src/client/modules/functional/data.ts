@@ -335,15 +335,15 @@ export function createDataSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { padding: '0 16px 12px', flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row', style: { padding: '14px 18px 12px', flexWrap: 'wrap', gap: 8 } },
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
               ),
-              h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。'),
+              h('div', { className: 'tp-hint', style: { padding: '0 18px 12px' } }, '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。'),
               h(
                 'div',
-                { className: 'tp-stack', style: { padding: '0 16px 14px' } },
+                { className: 'tp-stack', style: { padding: '0 18px 16px' } },
                 h(
                   'label',
                   { className: 'tp-check-inline' },
@@ -355,7 +355,7 @@ export function createDataSection(kit: ClientKit) {
                   : h(
                       'table',
                       { className: 'tp-table' },
-                      h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '内部键'), h('th', { style: { width: 96 } }, '记录数'))),
+                      h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '内部键'), h('th', { style: { width: 96, textAlign: 'right' } }, '记录数'))),
                       h(
                         'tbody',
                         null,
@@ -365,7 +365,7 @@ export function createDataSection(kit: ClientKit) {
                             { key: name },
                             h('td', null, TABLE_DISPLAY_NAMES[name.toLowerCase()] ?? name),
                             h('td', { className: 'tp-mono tp-hint' }, name),
-                            h('td', { className: 'tp-mono' }, String(Object.keys(tables[name] ?? {}).length)),
+                            h('td', { className: 'tp-mono', style: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } }, String(Object.keys(tables[name] ?? {}).length)),
                           ),
                         ),
                       ),
@@ -840,7 +840,7 @@ export function createDataSection(kit: ClientKit) {
                     item.content ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, markdownToPlainText(item.content)) : null,
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 12, fontSize: 'var(--tp-fs-xs)', color: 'var(--tp-text-tertiary)' } },
+                      { className: 'tp-row', style: { gap: 12, fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-tertiary)' } },
                       h('span', null, '更新于 ' + nowText(item.meta.updatedAt)),
                       typeof item.citeCount === 'number' && item.citeCount > 0 ? h('span', null, `已引用 ${item.citeCount} 次`) : null,
                     ),

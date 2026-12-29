@@ -96,7 +96,7 @@ export function createPortForwardingPanel(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8, padding: '0 16px 12px', flexWrap: 'wrap', alignItems: 'center' } },
+        { className: 'tp-row', style: { gap: 8, padding: '14px 18px 12px', flexWrap: 'wrap', alignItems: 'center' } },
         h('input', {
           className: 'tp-input',
           style: { width: 170 },

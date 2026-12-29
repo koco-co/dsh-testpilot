@@ -376,7 +376,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         return h(
           'div',
           { className: 'tp-surface-box', 'data-testid': 'defect-quality-strip', style: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' } },
-          h('strong', { style: { fontSize: 13 } }, '质量分布'),
+          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '质量分布'),
           h('span', { className: openBlocking.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-green' }, `未关闭高危/阻断 ${openBlocking.length}`),
           h('span', { className: reopenedItems.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-gray' }, `反复重开 ${reopenedItems.length}`),
           milestoneOptions.length > 0

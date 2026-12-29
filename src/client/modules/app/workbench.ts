@@ -535,7 +535,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           ),
           h(
             'p',
-            { className: 'tp-hint', style: { padding: '0 16px' } },
+            { className: 'tp-hint', style: { padding: '12px 18px' } },
             detect.adb.available
               ? detected.length === 0
                 ? '已找到 adb，但当前没有已连接且授权调试的设备。连接设备、开启 USB 调试或先启动本机模拟器后可再次检测。'
@@ -804,7 +804,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 {
                   key: step.id,
                   className: 'tp-row',
-                  style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 8, background: 'var(--tp-bg-layer-1)' },
+                  style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 'var(--tp-radius-md)', background: 'var(--tp-bg-layer-1)' },
                 },
                 h('span', { className: 'tp-hint', style: { minWidth: 0, wordBreak: 'break-word' } }, `${index + 1}. ${step.label}`),
                 h(
@@ -1067,7 +1067,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 ),
                 h(
                   'div',
-                  { className: 'tp-stack', style: { padding: '0 16px 14px', gap: 8 } },
+                  { className: 'tp-stack', style: { padding: '12px 18px 14px', gap: 8 } },
                   h(
                     'div',
                     { className: 'tp-hint' },
@@ -1096,7 +1096,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                                 padding: '6px 10px',
                                 marginLeft: indentPx,
                                 border: '1px solid var(--tp-border-2)',
-                                borderRadius: 6,
+                                borderRadius: 'var(--tp-radius-sm)',
                               },
                             },
                             h(
@@ -1170,7 +1170,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                     wordBreak: 'break-all',
                     background: 'var(--tp-bg-layer-1)',
                     border: '0.5px solid var(--tp-border-2)',
-                    borderRadius: 10,
+                    borderRadius: 'var(--tp-radius-md)',
                     padding: 10,
                     maxHeight: 220,
                     overflow: 'auto',

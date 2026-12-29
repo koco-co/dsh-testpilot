@@ -454,7 +454,7 @@ export function createPerfCollectorsSection(kit: ClientKit) {
               : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '填写表达式后点「运行查询」；查询经宿主代理到采集器，只允许本机/白名单地址。'),
             h('div', { className: 'tp-panel-head' }, h('h3', null, '已保存面板'), h('span', { className: 'tp-hint' }, selected.panels.length + ' 个')),
             selected.panels.length === 0
-              ? h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '还没有保存面板。运行查询后点「保存为面板」，性能概览会展示迷你曲线。')
+              ? h('div', { className: 'tp-hint', style: { padding: '12px 18px' } }, '还没有保存面板。运行查询后点「保存为面板」，性能概览会展示迷你曲线。')
               : h(TableFrame, {
                   tableId: 'perf-panels',
                   className: 'tp-table',

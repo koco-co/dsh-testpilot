@@ -406,7 +406,7 @@ export function createDependencySection(kit: ClientKit) {
               ),
               h(
                 'text',
-                { x: 74, y: 21, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-primary)' },
+                { x: 74, y: 21, fontFamily: 'var(--tp-font-mono)', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-primary)' },
                 clipText(node.path, 18),
               ),
               h('text', { x: 10, y: 41, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' }, clipText(node.name || node.id, 16)),
@@ -415,7 +415,9 @@ export function createDependencySection(kit: ClientKit) {
           }),
         ),
       ),
-      props.mappings.length === 0 ? h('div', { className: 'tp-deps-graph-empty' }, '暂无匹配的参数映射') : null,
+      props.mappings.length === 0
+        ? h('div', { className: props.nodes.length === 0 ? 'tp-deps-graph-empty' : 'tp-deps-graph-empty-banner' }, '暂无匹配的参数映射')
+        : null,
       h('div', { className: 'tp-deps-graph-count' }, `当前显示 ${props.mappings.length} / ${props.totalMappings} 参数映射`),
     )
   }

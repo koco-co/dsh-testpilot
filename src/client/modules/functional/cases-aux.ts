@@ -464,7 +464,7 @@ export function createCasesAuxComponents(kit: ClientKit) {
                     ),
                   ),
                   ss.description ? h('div', { className: 'tp-hint', style: { marginTop: 4 } }, ss.description) : null,
-                  h('ol', { style: { margin: '6px 0 0 18px', fontSize: 13 } }, ss.steps.map((line, i) => h('li', { key: i }, line))),
+                  h('ol', { style: { margin: '6px 0 0 18px', fontSize: 'var(--tp-fs-base)' } }, ss.steps.map((line, i) => h('li', { key: i }, line))),
                 ),
               ),
             ),

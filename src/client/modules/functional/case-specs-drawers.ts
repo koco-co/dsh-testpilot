@@ -293,7 +293,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                   { label: regenKind === 'module' ? '选择模块' : '选择测试点' },
                   h(
                     'div',
-                    { style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--tp-border-2)', borderRadius: 8, padding: 8 } },
+                    { style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-md)', padding: 8 } },
                     (regenKind === 'module' ? modulesLoad.data?.items ?? [] : testPointsLoad.data?.items ?? []).map((item) =>
                       h(
                         'label',

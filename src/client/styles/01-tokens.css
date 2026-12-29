@@ -1,55 +1,76 @@
 
 :root, body {
+  /* 字体家族（全部继承宿主变量，不硬编码字体名） */
+  --tp-font-sans: var(--dsw-font-family, var(--dsh-font-family-text-default, sans-serif));
+  --tp-font-heading: var(--dsh-claude-font-serif, var(--tp-font-sans));
+  --tp-font-mono: var(--dsh-claude-font-code, var(--ds-font-family-code, var(--dsw-font-mono, monospace)));
+
   /* 文本语义色（声明在 body 上以便继承 DSH 挂在 body / body[data-ds-dark-theme] 的 --dsw-alias-* 变量） */
   --tp-text-primary: var(--dsh-color-text, var(--dsw-alias-label-primary, #161616));
-  --tp-text-secondary: var(--dsh-color-text-secondary, var(--dsw-alias-label-secondary, #70696b));
-  --tp-text-tertiary: var(--dsw-alias-label-tertiary, #91888b);
+  --tp-text-secondary: var(--dsh-color-text-secondary, var(--dsw-alias-label-secondary, #5f595b));
+  /* 宿主 Claude 亮色 tertiary (#91888b) 在白底上约 3.44:1，按主文本压深保证 ≥ 4.5:1。 */
+  --tp-text-tertiary: color-mix(in srgb, var(--dsw-alias-label-tertiary, #736b6e) 70%, var(--tp-text-primary));
   --tp-text-inverse: var(--dsw-alias-label-primary-foreground, #ffffff);
-  --tp-link: var(--dsw-alias-link, #bf6446);
+  /* 宿主 Claude 亮色 link (#bf6446) 在白底上约 4.10:1，压深后兼具暖陶土气质与 ≥ 4.5:1 可读性。 */
+  --tp-link: color-mix(in srgb, var(--dsw-alias-link, #bf6446) 76%, var(--tp-text-primary));
+  /* 非按钮强调文字/链接统一消费此 Token，严禁将 #d97757 填充色直接用于小字正文。 */
+  --tp-accent-text: var(--tp-link);
 
-  /* 填充与背景层级 */
+  /* 填充与背景层级（暖调纸感浅底 + 干净分层卡片，继承宿主主题） */
   --tp-fill-primary: var(--dsw-alias-button-primary-fill, var(--dsw-alias-state-business-primary, #d97757));
   --tp-fill-primary-hover: var(--dsw-alias-button-primary-hover, #c46343);
-  /* DSH 的主色按钮填充上白字对比度仅 3.12:1；带文字的主操作单独使用经 WCAG AA 验证的深橙填充。 */
-  --tp-action-fill: #b4532a;
-  --tp-action-fill-hover: #963f24;
-  --tp-fill-hover: var(--dsw-alias-interactive-bg-hover, rgba(6, 6, 6, 0.06));
-  --tp-fill-active: var(--dsw-specific-sidebar-nav-item-active, #ebeef2);
+  /* 主操作按钮完全对齐宿主 --dsw-alias-button-primary-fill（Claude #d97757 白字 3.12:1，已确认豁免；DeepSeek 自动切为蓝色）。 */
+  --tp-action-fill: var(--tp-fill-primary);
+  --tp-action-fill-hover: var(--tp-fill-primary-hover);
+  /* 原生 DSH 暗色下主按钮为浅底，默认使用宿主 foreground（深字）；dsh-claude-style 下由下方选择器切为 brand-text（白字）。 */
+  --tp-action-fg: var(--dsw-alias-label-primary-foreground, #ffffff);
+  --tp-fill-hover: var(--dsw-alias-interactive-bg-hover, rgba(22, 22, 22, 0.06));
+  --tp-fill-active: var(--dsw-specific-sidebar-nav-item-active, #ebe9e4);
   --tp-fill-subtle: var(--dsw-alias-state-business-tertiary, #f6ded7);
-  --tp-bg-base: var(--dsw-alias-bg-base, #ffffff);
-  --tp-bg-layer-1: var(--dsw-alias-bg-layer-1, #fafafa);
+  --tp-bg-base: var(--dsw-alias-bg-base, #faf9f5);
+  --tp-bg-sidebar: var(--dsw-specific-sidebar-fill, #f5f4f0);
+  --tp-bg-canvas: color-mix(in srgb, var(--tp-fill-primary) 2.2%, var(--tp-bg-sidebar));
+  --tp-bg-layer-1: var(--dsw-alias-bg-layer-1, #f6f4ef);
   --tp-bg-layer-2: var(--dsw-alias-bg-layer-2, #ffffff);
   --tp-bg-layer-3: var(--dsw-alias-bg-layer-3, #ffffff);
-  --tp-toast-bg: var(--dsw-alias-toast-bg, #353638);
+  --tp-bg-subtle: var(--dsh-claude-chip, var(--tp-bg-sidebar));
+  --tp-bg-overlay: var(--dsw-alias-bg-overlay, var(--tp-bg-layer-2));
+  --tp-toast-bg: var(--dsw-alias-toast-bg, #2e2c2b);
   --tp-toast-text: var(--dsw-alias-toast-label, #ffffff);
-  --tp-scrim: rgba(15, 17, 21, 0.30);
+  --tp-scrim: rgba(22, 20, 18, 0.28);
+  --tp-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l1, color-mix(in srgb, var(--tp-text-primary) 18%, transparent));
 
-  /* 边框刻度 */
+  /* 边框刻度（0.5px–1px 纤细描边） */
+  --tp-hairline: var(--dsh-hairline-width, 1px);
   --tp-border-1: var(--dsw-alias-border-l1, #e9e9e9);
-  --tp-border-2: var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, #dedede));
+  --tp-border-2: var(--dsw-alias-border-l2, var(--dsw-alias-settings-card-stroke, #dedede));
   --tp-border-3: var(--dsw-alias-border-l3, #cfcfcf);
 
-  /* 状态色（文字 / 填充 / 边框分层，基于 color-mix 自适应亮暗主题） */
-  --tp-success-text: var(--dsw-alias-state-success-primary, #047857);
-  --tp-success-fill: color-mix(in srgb, var(--tp-success-text) 10%, var(--tp-bg-base));
-  --tp-success-border: color-mix(in srgb, var(--tp-success-text) 28%, transparent);
-  --tp-warning-text: var(--dsw-alias-state-warning-primary, #b45309);
-  --tp-warning-fill: color-mix(in srgb, var(--tp-warning-text) 10%, var(--tp-bg-base));
-  --tp-warning-border: color-mix(in srgb, var(--tp-warning-text) 28%, transparent);
-  --tp-danger-text: var(--dsw-alias-state-error-primary, #dc2626);
-  --tp-danger-fill: color-mix(in srgb, var(--tp-danger-text) 10%, var(--tp-bg-base));
-  --tp-danger-border: color-mix(in srgb, var(--tp-danger-text) 28%, transparent);
+  /* 状态色（文字 / 填充 / 边框分层，亮色压深宿主语义色确保 ≥ 4.5:1 且与暖陶土风格协调） */
+  --tp-success-text: color-mix(in srgb, var(--dsw-alias-state-success-primary, #047857) 45%, var(--tp-text-primary));
+  --tp-success-fill: color-mix(in srgb, var(--tp-success-text) 9%, var(--tp-bg-layer-2));
+  --tp-success-border: color-mix(in srgb, var(--tp-success-text) 26%, transparent);
+  --tp-warning-text: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #b45309) 48%, var(--tp-text-primary));
+  --tp-warning-fill: color-mix(in srgb, var(--tp-warning-text) 9%, var(--tp-bg-layer-2));
+  --tp-warning-border: color-mix(in srgb, var(--tp-warning-text) 26%, transparent);
+  --tp-danger-text: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 76%, var(--tp-text-primary));
+  --tp-danger-fill: color-mix(in srgb, var(--tp-danger-text) 8%, var(--tp-bg-layer-2));
+  --tp-danger-border: color-mix(in srgb, var(--tp-danger-text) 26%, transparent);
   --tp-info-text: var(--dsw-alias-state-info-primary, #1d4ed8);
-  --tp-info-fill: color-mix(in srgb, var(--tp-info-text) 10%, var(--tp-bg-base));
-  --tp-info-border: color-mix(in srgb, var(--tp-info-text) 28%, transparent);
-  --tp-purple-text: #7c3aed;
-  --tp-purple-fill: color-mix(in srgb, var(--tp-purple-text) 10%, var(--tp-bg-base));
-  --tp-purple-border: color-mix(in srgb, var(--tp-purple-text) 28%, transparent);
+  --tp-info-fill: color-mix(in srgb, var(--tp-info-text) 9%, var(--tp-bg-layer-2));
+  --tp-info-border: color-mix(in srgb, var(--tp-info-text) 26%, transparent);
+  --tp-purple-text: #6d28d9;
+  --tp-purple-fill: color-mix(in srgb, var(--tp-purple-text) 9%, var(--tp-bg-layer-2));
+  --tp-purple-border: color-mix(in srgb, var(--tp-purple-text) 26%, transparent);
 
   /* 设备外壳与焦点环 */
   --tp-device-frame: #1c1d20;
   --tp-device-screen: #111214;
-  --tp-focus-ring: 0 0 0 3px color-mix(in srgb, var(--tp-fill-primary) 18%, transparent);
+  --tp-device-border: rgba(255, 255, 255, 0.12);
+  --tp-device-chrome: rgba(255, 255, 255, 0.22);
+  --tp-device-muted: rgba(255, 255, 255, 0.72);
+  --tp-sticky-shadow-right: inset 1px 0 0 var(--tp-border-1), -4px 0 8px -6px rgba(22, 22, 22, 0.08);
+  --tp-focus-ring: 0 0 0 2.5px color-mix(in srgb, var(--tp-fill-primary) 42%, transparent);
 
   /* 字号阶（6 档，最小 12px） */
   --tp-fs-sm: 12px;
@@ -65,10 +86,10 @@
   --tp-radius-lg: 12px;
   --tp-radius-pill: 999px;
 
-  /* 阴影（3 档） */
-  --tp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
-  --tp-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --tp-shadow-lg: 0 22px 56px rgba(15, 23, 42, 0.16), 0 8px 20px rgba(15, 23, 42, 0.06);
+  /* 阴影（3 档，极轻层次，避免浮夸抬升） */
+  --tp-shadow-sm: 0 1px 2px rgba(22, 22, 22, 0.03);
+  --tp-shadow-md: 0 4px 16px rgba(22, 22, 22, 0.06);
+  --tp-shadow-lg: 0 16px 44px rgba(22, 22, 22, 0.12);
 
   /* 间距（4px 基数） */
   --tp-space-1: 4px;
@@ -78,36 +99,46 @@
   --tp-space-6: 24px;
   --tp-space-8: 32px;
 }
-body[data-ds-dark-theme] {
-  /* 暗色模式下主按钮/开关圆点保持高对比白色前景，避免继承 DSH 浅色容器用的深色 foreground */
-  --tp-text-inverse: #ffffff;
-  --tp-scrim: rgba(0, 0, 0, 0.62);
-  --tp-focus-ring: 0 0 0 3px color-mix(in srgb, var(--tp-fill-primary) 32%, transparent);
 
-  /* 暗底高可读语义状态色（DSH 暗色未定义 warning/info 时给出亮阶回退） */
-  --tp-success-text: var(--dsw-alias-state-success-primary, #4ade80);
-  --tp-success-fill: color-mix(in srgb, var(--tp-success-text) 16%, var(--tp-bg-layer-2));
-  --tp-success-border: color-mix(in srgb, var(--tp-success-text) 36%, transparent);
-  --tp-warning-text: var(--dsw-alias-state-warning-primary, #fbbf24);
-  --tp-warning-fill: color-mix(in srgb, var(--tp-warning-text) 16%, var(--tp-bg-layer-2));
-  --tp-warning-border: color-mix(in srgb, var(--tp-warning-text) 36%, transparent);
-  --tp-danger-text: var(--dsw-alias-state-error-primary, #f87171);
-  --tp-danger-fill: color-mix(in srgb, var(--tp-danger-text) 16%, var(--tp-bg-layer-2));
-  --tp-danger-border: color-mix(in srgb, var(--tp-danger-text) 36%, transparent);
-  --tp-info-text: var(--dsw-alias-state-info-primary, #60a5fa);
-  --tp-info-fill: color-mix(in srgb, var(--tp-info-text) 16%, var(--tp-bg-layer-2));
-  --tp-info-border: color-mix(in srgb, var(--tp-info-text) 36%, transparent);
-  --tp-purple-text: #c084fc;
-  --tp-purple-fill: color-mix(in srgb, var(--tp-purple-text) 16%, var(--tp-bg-layer-2));
-  --tp-purple-border: color-mix(in srgb, var(--tp-purple-text) 36%, transparent);
-
-  /* 暗色层级阴影加深，保证浮层/下拉/抽屉边界清晰 */
-  --tp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
-  --tp-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.46);
-  --tp-shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.64);
+/* dsh-claude-style 主题（含 Claude 与 DeepSeek 色卡）的主按钮前景使用宿主 --dsw-alias-brand-text（高对比白字），覆盖暗色下宿主通用 foreground 的深色值。 */
+body[data-dsh-claude-style][data-dsh-claude-palette="claude"] {
+  --tp-action-fg: var(--dsw-alias-brand-text, #ffffff);
 }
-body[data-ds-dark-theme] .tp-tabs, body[data-ds-dark-theme] .tp-seg { background: color-mix(in srgb, var(--tp-bg-base) 75%, var(--tp-bg-layer-1)); border: .5px solid var(--tp-border-1); }
+
+body[data-ds-dark-theme] {
+  --tp-text-tertiary: var(--dsw-alias-label-tertiary, #9c9395);
+  --tp-link: var(--dsw-alias-link, #eaa088);
+  --tp-accent-text: var(--tp-link);
+  --tp-bg-canvas: var(--dsw-alias-bg-base, #191919);
+  --tp-bg-subtle: var(--dsw-alias-bg-layer-1, #212121);
+  --tp-scrim: rgba(0, 0, 0, 0.62);
+  --tp-sticky-shadow-right: inset 1px 0 0 var(--tp-border-1), -6px 0 10px -8px rgba(0, 0, 0, 0.45);
+  --tp-focus-ring: 0 0 0 2.5px color-mix(in srgb, var(--tp-fill-primary) 52%, transparent);
+
+  /* 暗底高可读语义状态色 */
+  --tp-success-text: var(--dsw-alias-state-success-secondary, #4ade80);
+  --tp-success-fill: color-mix(in srgb, var(--tp-success-text) 14%, var(--tp-bg-layer-2));
+  --tp-success-border: color-mix(in srgb, var(--tp-success-text) 34%, transparent);
+  --tp-warning-text: var(--dsw-alias-state-warn-secondary, #fbbf24);
+  --tp-warning-fill: color-mix(in srgb, var(--tp-warning-text) 14%, var(--tp-bg-layer-2));
+  --tp-warning-border: color-mix(in srgb, var(--tp-warning-text) 34%, transparent);
+  --tp-danger-text: var(--dsw-alias-state-error-primary, #f87171);
+  --tp-danger-fill: color-mix(in srgb, var(--tp-danger-text) 14%, var(--tp-bg-layer-2));
+  --tp-danger-border: color-mix(in srgb, var(--tp-danger-text) 34%, transparent);
+  --tp-info-text: var(--dsw-alias-state-info-primary, #60a5fa);
+  --tp-info-fill: color-mix(in srgb, var(--tp-info-text) 14%, var(--tp-bg-layer-2));
+  --tp-info-border: color-mix(in srgb, var(--tp-info-text) 34%, transparent);
+  --tp-purple-text: #c084fc;
+  --tp-purple-fill: color-mix(in srgb, var(--tp-purple-text) 14%, var(--tp-bg-layer-2));
+  --tp-purple-border: color-mix(in srgb, var(--tp-purple-text) 34%, transparent);
+
+  /* 暗色层级阴影克制加深，保证浮层/下拉/抽屉边界清晰 */
+  --tp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --tp-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.40);
+  --tp-shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.56);
+}
+body[data-ds-dark-theme] .tp-tabs, body[data-ds-dark-theme] .tp-seg { background: color-mix(in srgb, var(--tp-bg-base) 72%, var(--tp-bg-layer-1)); border: .5px solid var(--tp-border-1); }
 body[data-ds-dark-theme] .tp-tab-active, body[data-ds-dark-theme] .tp-seg-item-active { background: var(--tp-bg-layer-3); color: var(--tp-text-primary); box-shadow: var(--tp-shadow-sm); }
-body[data-ds-dark-theme] .tp-table tbody tr:hover td { background: color-mix(in srgb, var(--tp-text-primary) 5%, transparent); }
-body[data-ds-dark-theme] .tp-table-frame-actions .tp-table tbody tr:hover td:last-child, body[data-ds-dark-theme] .tp-content .tp-table tbody tr:hover td[data-tp-actions="1"] { background: color-mix(in srgb, var(--tp-text-primary) 5%, var(--tp-bg-layer-2)); }
-body[data-ds-dark-theme] .tp-filter-bar-count { background: color-mix(in srgb, var(--tp-fill-primary) 18%, transparent); color: var(--tp-link); }
+body[data-ds-dark-theme] .tp-table tbody tr:hover td { background: color-mix(in srgb, var(--tp-text-primary) 4.5%, transparent); }
+body[data-ds-dark-theme] .tp-table-frame-actions .tp-table tbody tr:hover td:last-child, body[data-ds-dark-theme] .tp-content .tp-table tbody tr:hover td[data-tp-actions="1"] { background: color-mix(in srgb, var(--tp-text-primary) 4.5%, var(--tp-bg-layer-2)); }
+body[data-ds-dark-theme] .tp-filter-bar-count { background: color-mix(in srgb, var(--tp-fill-primary) 16%, transparent); color: var(--tp-accent-text); }

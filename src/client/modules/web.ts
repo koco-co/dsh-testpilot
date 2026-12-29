@@ -214,7 +214,7 @@ export function createWebModule(kit: ClientKit) {
                         'div',
                         { className: 'tp-row', style: { gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' } },
                         h('span', { className: `tp-pill ${diff.matched ? 'tp-pill-green' : 'tp-pill-red'}` }, diff.matched ? '视觉匹配' : '存在视觉差异'),
-                        h('span', { className: 'tp-mono', style: { fontSize: 12 } }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
+                        h('span', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
                         diff.sizeMismatch ? h('span', { className: 'tp-pill tp-pill-amber' }, '尺寸不一致') : null,
                       ),
                       h('img', {
@@ -1053,7 +1053,7 @@ export function createWebModule(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-              h('strong', { style: { fontSize: 13 } }, '受控智能探索巡检'),
+              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '受控智能探索巡检'),
               h('input', {
                 className: 'tp-input',
                 style: { flex: 1, minWidth: 220 },

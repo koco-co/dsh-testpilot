@@ -217,13 +217,13 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-          h('strong', { style: { fontSize: 13 } }, '本机轻量 Mock'),
+          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '本机轻量 Mock'),
           h(
             'span',
             { className: `tp-pill ${props.mockPreview?.custom ? 'tp-pill-amber' : 'tp-pill-green'}` },
             `HTTP ${props.mockPreview?.status ?? 200}${props.mockPreview?.delayMs ? ` · 延迟 ${props.mockPreview.delayMs}ms` : ''}${props.mockPreview?.custom ? ' · 自定义规则' : ' · 契约自动生成'}`,
           ),
-          h('code', { className: 'tp-mono', style: { fontSize: 12 } }, fullUrl),
+          h('code', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, fullUrl),
         ),
         h(
           'div',

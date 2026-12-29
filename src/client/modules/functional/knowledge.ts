@@ -403,7 +403,7 @@ export function createKnowledgeSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', padding: '0 16px 12px', gap: 10 } },
+                { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', padding: '14px 18px 12px', gap: 10 } },
                 h(
                   'div',
                   { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, flex: '1 1 100%', minWidth: 0, width: '100%' } },
@@ -620,7 +620,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                       h(
                         'div',
                         { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-                        h('strong', { style: { fontSize: 13 } }, `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`),
+                        h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`),
                         h(
                           'span',
                           {
@@ -648,7 +648,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                     ),
                     h(
                       'ul',
-                      { style: { margin: '4px 0 0 18px', fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-muted)' } },
+                      { style: { margin: '4px 0 0 18px', fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-tertiary)' } },
                       readiness.reasons.map((r, idx) => h('li', { key: idx }, r)),
                     ),
                   )
@@ -660,7 +660,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-                      h('strong', { style: { fontSize: 13 } }, '版本 / 里程碑放行概览'),
+                      h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '版本 / 里程碑放行概览'),
                       h(
                         'button',
                         {
@@ -808,7 +808,7 @@ export function createKnowledgeSection(kit: ClientKit) {
             h('div', { className: 'tp-panel-head' }, h('h3', null, '源码仓库与基线配置')),
             h(
               'div',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', padding: '0 16px 12px', flexWrap: 'wrap' } },
+              { className: 'tp-row', style: { gap: 8, alignItems: 'center', padding: '14px 18px 12px', flexWrap: 'wrap' } },
               h('input', {
                 className: 'tp-input',
                 style: { flex: '1 1 320px' },

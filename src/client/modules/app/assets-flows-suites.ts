@@ -224,7 +224,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                 ),
               ),
             },
-            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 12, padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.content || '（空流程）')),
+            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-lg)', padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.content || '（空流程）')),
           )
         : null,
     )

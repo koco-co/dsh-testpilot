@@ -666,7 +666,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { className: 'tp-stack', style: { padding: '0 16px 14px', gap: 6 } },
+                    { className: 'tp-stack', style: { padding: '12px 18px 14px', gap: 6 } },
                     files.map((file) =>
                       h(
                         'div',
@@ -724,7 +724,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, padding: '0 16px 16px' } },
+                    { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, padding: '14px 18px 16px' } },
                     CASE_SPEC_FIELD_KEYS.filter((key) => (current.fields[key]?.rule ?? '') !== '' || current.fields[key]?.required).map((key) =>
                       h(
                         'div',

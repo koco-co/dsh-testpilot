@@ -22,8 +22,16 @@ const HOST_LOG = getArg('host-log', '/tmp/tp-audit/host-7801.log')
 const SHOT_DIR = getArg('screenshot-dir', '/tmp/tp-issue-audit')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const MIN_CONTRAST = 4.5
+/**
+ * 宿主对齐豁免：主按钮填充直接继承宿主 --dsw-alias-button-primary-fill
+ * （Claude 主题下 #d97757 陶土橙 + 白字约 3.12:1；仅限主按钮与当前页码按钮，
+ * 严禁用于正文或非按钮元素）。此处仍保留 2.0:1 兜底阈值防止白字白底回退。
+ */
+const MIN_PRIMARY_EXEMPT_CONTRAST = 2.0
+const HOST_ALIGNED_PRIMARY_EXEMPTION = 'Claude 宿主 --dsw-alias-button-primary-fill (#d97757 + 白字 3.12:1，仅限主按钮)'
 const DISABLED_SELECTOR = 'button:disabled, [aria-disabled="true"]'
 const PRIMARY_SELECTOR = 'button.tp-btn-primary:not(:disabled):not([aria-disabled="true"]), button.tp-pager-btn-active:not(:disabled)'
+const NON_BUTTON_TEXT_SELECTOR = 'button.tp-link, .tp-qs-box-toggle, .tp-qs-aux-link, .tp-tab-active, .tp-seg-item-active, .tp-empty-title, .tp-empty-desc'
 
 function resolveToken() {
   const explicit = getArg('token', process.env.TP_AUDIT_TOKEN || '')
@@ -200,6 +208,7 @@ try {
 
   const disabledControls = []
   const activePrimaries = []
+  const nonButtonTexts = []
   let pageCount = 0
   for (let m = 0; m < modules.length; m += 1) {
     await page.locator('button.tp-topnav-item').nth(m).click()
@@ -210,9 +219,11 @@ try {
       pageCount += 1
       const disabled = await measure('.tp-content', DISABLED_SELECTOR)
       const active = await measure('.tp-content', PRIMARY_SELECTOR)
+      const nonBtn = await measure('.tp-content', NON_BUTTON_TEXT_SELECTOR)
       const route = `${modules[m].label}/${modules[m].pages[p].text}`
       for (const row of disabled) disabledControls.push({ route, ...row })
       for (const row of active) activePrimaries.push({ route, ...row })
+      for (const row of nonBtn) nonButtonTexts.push({ route, ...row })
     }
   }
 
@@ -231,13 +242,21 @@ try {
   assert(Boolean(apiReportDisabled), '未定位到接口自动化→测试报告的禁用主按钮「执行」')
   assert(apiReportDisabled.ratio >= MIN_CONTRAST, `禁用主按钮「执行」对比度不足：${percent(apiReportDisabled.ratio)}`)
 
-  const failedActive = activePrimaries.filter((r) => r.ratio < MIN_CONTRAST)
+  const failedActive = activePrimaries.filter((r) => r.ratio < MIN_PRIMARY_EXEMPT_CONTRAST)
   if (failedActive.length) {
-    console.error('可用主按钮对比度不足：')
+    console.error('可用主按钮对比度低于宿主豁免兜底值：')
     for (const r of failedActive) console.error(`  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`)
   }
-  assert(failedActive.length === 0, `有 ${failedActive.length} 个可用主按钮对比度低于 ${MIN_CONTRAST}:1`)
+  assert(failedActive.length === 0, `有 ${failedActive.length} 个可用主按钮对比度低于兜底阈值 ${MIN_PRIMARY_EXEMPT_CONTRAST}:1`)
   assert(activePrimaries.length > 0, '没有测到可用主按钮')
+  const exemptPrimaries = activePrimaries.filter((r) => r.ratio < MIN_CONTRAST)
+
+  const failedNonBtn = nonButtonTexts.filter((r) => r.ratio < MIN_CONTRAST)
+  if (failedNonBtn.length) {
+    console.error('非按钮强调文字/空态文案对比度不足：')
+    for (const r of failedNonBtn) console.error(`  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`)
+  }
+  assert(failedNonBtn.length === 0, `有 ${failedNonBtn.length} 个非按钮强调文字/空态文案对比度低于 ${MIN_CONTRAST}:1`)
 
   // 动态状态：真实打开“另存为公共 SQL”，让“保存”按钮处于名称未填的禁用态。
   await page.locator('.tp-topnav-item').filter({ hasText: '数据库配置' }).first().click()
@@ -271,19 +290,22 @@ try {
   await primary.waitFor({ state: 'visible', timeout: 8000 })
   await primary.scrollIntoViewIfNeeded()
   const normal = (await measure('.tp-content', PRIMARY_SELECTOR))[0]
-  assert(normal && normal.ratio >= MIN_CONTRAST, `主按钮普通态对比度不足：${normal ? percent(normal.ratio) : '未测得'}`)
+  assert(normal && normal.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST, `主按钮普通态对比度低于兜底阈值：${normal ? percent(normal.ratio) : '未测得'}`)
   await primary.hover()
   await sleep(300)
   const hovered = (await measure('.tp-content', PRIMARY_SELECTOR)).find((r) => r.text === normal.text) || (await measure('.tp-content', PRIMARY_SELECTOR))[0]
-  assert(hovered && hovered.ratio >= MIN_CONTRAST, `主按钮悬停态对比度不足：${hovered ? percent(hovered.ratio) : '未测得'}`)
+  assert(hovered && hovered.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST, `主按钮悬停态对比度低于兜底阈值：${hovered ? percent(hovered.ratio) : '未测得'}`)
   assert(pageErrors.length === 0, `未预期页面异常: ${pageErrors.join(' | ')}`)
 
   const minDisabled = disabledControls.reduce((a, r) => (r.ratio < a.ratio ? r : a))
   const minPrimary = activePrimaries.reduce((a, r) => (r.ratio < a.ratio ? r : a))
+  const minNonBtn = nonButtonTexts.length ? nonButtonTexts.reduce((a, r) => (r.ratio < a.ratio ? r : a)) : null
   console.log(
     `✓ 对比度审计通过：${pageCount} 页 / ${disabledControls.length} 个可见禁用控件，最低 ${percent(minDisabled.ratio)}（${minDisabled.text}）；` +
-      `弹窗禁用保存 ${percent(save.ratio)}；可用主按钮 ${activePrimaries.length} 个，普通最低 ${percent(minPrimary.ratio)}，悬停 ${percent(hovered.ratio)}`,
+      `弹窗禁用保存 ${percent(save.ratio)}；非按钮强调/空态文字 ${nonButtonTexts.length} 个，最低 ${minNonBtn ? percent(minNonBtn.ratio) : 'n/a'}；` +
+      `可用主按钮 ${activePrimaries.length} 个（宿主对齐豁免 ${exemptPrimaries.length} 个），普通最低 ${percent(minPrimary.ratio)}，悬停 ${percent(hovered.ratio)}`,
   )
+  console.log(`  豁免记录：${HOST_ALIGNED_PRIMARY_EXEMPTION}`)
   console.log(`  #225 接口自动化→测试报告禁用主按钮「执行」：${percent(apiReportDisabled.ratio)}`)
   console.log(`  #225 另存为公共 SQL 禁用「保存」：${percent(save.ratio)}；可用主按钮普通 ${percent(normal.ratio)} / hover ${percent(hovered.ratio)}`)
 } finally {
