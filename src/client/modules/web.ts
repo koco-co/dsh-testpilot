@@ -213,9 +213,9 @@ export function createWebModule(kit: ClientKit) {
                       { className: 'tp-surface-box', style: { margin: '4px 8px 8px' } },
                       h(
                         'div',
-                        { className: 'tp-flex-row tp-gap-2 tp-flex-wrap', style: { marginBottom: 6 } },
+                        { className: 'tp-flex-row tp-gap-2 tp-flex-wrap tp-mb-1' },
                         h('span', { className: `tp-pill ${diff.matched ? 'tp-pill-green' : 'tp-pill-red'}` }, diff.matched ? '视觉匹配' : '存在视觉差异'),
-                        h('span', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
+                        h('span', { className: 'tp-mono tp-text-sm' }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
                         diff.sizeMismatch ? h('span', { className: 'tp-pill tp-pill-amber' }, '尺寸不一致') : null,
                       ),
                       h('img', {
@@ -499,13 +499,13 @@ export function createWebModule(kit: ClientKit) {
         showCodegen
           ? h(
               'div',
-              { className: 'tp-panel tp-p-3', style: { marginBottom: 8 } },
+              { className: 'tp-panel tp-p-3 tp-mb-2' },
               h(
                 'div',
                 { className: 'tp-flex-row tp-gap-2' },
                 h('input', {
-                  className: 'tp-input',
-                  style: { flex: 1 },
+                  className: 'tp-input tp-flex-1',
+
                   value: codegenUrl,
                   placeholder: '输入录制目标地址（如 http://127.0.0.1:18082）',
                   'aria-label': '录制目标地址',
@@ -1056,14 +1056,14 @@ export function createWebModule(kit: ClientKit) {
       exploreOpen
         ? h(
             'div',
-            { className: 'tp-panel tp-px-4 tp-py-3', 'data-testid': 'web-explore-panel', style: { marginBottom: 12 } },
+            { className: 'tp-panel tp-px-4 tp-py-3 tp-mb-3', 'data-testid': 'web-explore-panel' },
             h(
               'div',
               { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
-              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '受控智能探索巡检'),
+              h('strong', { className: 'tp-text-base' }, '受控智能探索巡检'),
               h('input', {
-                className: 'tp-input',
-                style: { flex: 1, minWidth: 220 },
+                className: 'tp-input tp-flex-1',
+                style: { minWidth: 220 },
                 value: exploreUrl,
                 placeholder: '目标站点（仅回环/白名单，如 http://127.0.0.1:18082）',
                 'aria-label': '受控巡检目标地址',
@@ -1134,8 +1134,8 @@ export function createWebModule(kit: ClientKit) {
           FilterBar,
           { activeCount: [query, modeFilter].filter(Boolean).length, onReset: () => { setQuery(''); setModeFilter('') } },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索脚本编号、名称、说明或来源用例…',

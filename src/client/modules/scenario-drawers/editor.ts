@@ -563,16 +563,8 @@ export function createScenarioEditorDrawer(
                                   'div',
                                   {
                                     key: index,
-                                    className: 'tp-row',
-                                    style: {
-                                      gap: 8,
-                                      padding: '4px 10px',
-                                      marginBottom: 4,
-                                      fontSize: 'var(--tp-fs-sm)',
-                                      opacity: step.disabled ? 0.55 : 0.85,
-                                      background: 'var(--tp-bg-subtle)',
-                                      borderRadius: 'var(--tp-radius-sm)',
-                                    },
+                                    className: 'tp-row tp-gap-2 tp-mb-1 tp-text-sm',
+                                    style: { padding: '4px 10px', opacity: step.disabled ? 0.55 : 0.85, background: 'var(--tp-bg-subtle)', borderRadius: 'var(--tp-radius-sm)' },
                                   },
                                   h('span', { className: 'tp-mono' }, `N${index + 1}`),
                                   h('span', { className: 'tp-pill tp-pill-gray' }, groupKey),
@@ -621,8 +613,8 @@ export function createScenarioEditorDrawer(
                                       h('option', { value: 'db_assert' }, '只读 DB 断言'),
                                     ),
                                     h('input', {
-                                      className: 'tp-input',
-                                      style: { width: 120, height: 26, fontSize: 'var(--tp-fs-sm)', padding: '2px 8px' },
+                                      className: 'tp-input tp-text-sm',
+                                      style: { width: 120, height: 26, padding: '2px 8px' },
                                       value: step.group ?? '',
                                       maxLength: 80,
                                       placeholder: '分组（可选）',
@@ -680,7 +672,7 @@ export function createScenarioEditorDrawer(
                                   : step.kind === 'condition'
                                     ? h(
                                         'div',
-                                        { className: 'tp-stack', style: { gap: 8 } },
+                                        { className: 'tp-stack tp-gap-2' },
                                         h(
                                           'div',
                                           { className: 'tp-step-grid' },
@@ -749,7 +741,7 @@ export function createScenarioEditorDrawer(
                                       : step.kind === 'db_assert'
                                         ? h(
                                             'div',
-                                            { className: 'tp-stack', style: { gap: 8 } },
+                                            { className: 'tp-stack tp-gap-2' },
                                             h(
                                               'div',
                                               { className: 'tp-step-grid' },

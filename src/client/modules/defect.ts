@@ -378,7 +378,7 @@ export function createDefectModule(kit: DefectModuleKit) {
         return h(
           'div',
           { className: 'tp-surface-box tp-flex-row tp-flex-wrap tp-gap-2', 'data-testid': 'defect-quality-strip' },
-          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '质量分布'),
+          h('strong', { className: 'tp-text-base' }, '质量分布'),
           h('span', { className: openBlocking.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-green' }, `未关闭高危/阻断 ${openBlocking.length}`),
           h('span', { className: reopenedItems.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-gray' }, `反复重开 ${reopenedItems.length}`),
           milestoneOptions.length > 0
@@ -403,7 +403,7 @@ export function createDefectModule(kit: DefectModuleKit) {
             : h('span', { className: 'tp-hint tp-m-0' }, '新建或编辑缺陷时可关联版本/里程碑，自动反哺发版质量评估。'),
           h(
             'details',
-            { className: 'tp-defect-more-stats', style: { marginLeft: 'auto' } },
+            { className: 'tp-defect-more-stats tp-ml-auto' },
             h('summary', null, `更多状态（${secondaryTotal}）▾`),
             h(
               'div',
@@ -647,7 +647,7 @@ export function createDefectModule(kit: DefectModuleKit) {
                         h('td', null, h(DefectSeverityBadge, { severity: item.severity })),
                         h('td', null, h(DefectStatusBadge, { status: item.status })),
                         h('td', null, item.assignee
-                          ? h('span', { className: 'tp-ellipsis', title: item.assignee, style: { display: 'block' } }, item.assignee)
+                          ? h('span', { className: 'tp-ellipsis tp-block', title: item.assignee }, item.assignee)
                           : h('span', { className: 'tp-hint tp-nowrap' }, '未指派')),
                         h('td', { className: 'tp-mono' }, item.runId ? h('button', { className: 'tp-link', onClick: () => setOpenRunId(item.runId as string), title: '查看运行 ' + item.runId }, item.runId) : '—'),
                         h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),

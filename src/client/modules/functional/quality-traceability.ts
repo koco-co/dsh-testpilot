@@ -104,7 +104,7 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                   return h(
                     'tr',
                     { key: mod.id },
-                    h('td', null, h('span', { className: 'tp-mono' }, mod.id), h('span', { className: 'tp-hint', style: { marginLeft: 6 } }, mod.name)),
+                    h('td', null, h('span', { className: 'tp-mono' }, mod.id), h('span', { className: 'tp-hint tp-ml-1' }, mod.name)),
                     h('td', { className: 'tp-mono' }, ruleCount),
                     h('td', { className: 'tp-mono' }, moduleCases.length),
                     h('td', null, h('span', { className: state === '已覆盖' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber' }, state)),
@@ -140,7 +140,7 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: rule.id },
-                    h('td', null, h('span', { className: 'tp-mono' }, rule.id), h('span', { className: 'tp-hint', style: { marginLeft: 6 } }, rule.title)),
+                    h('td', null, h('span', { className: 'tp-mono' }, rule.id), h('span', { className: 'tp-hint tp-ml-1' }, rule.title)),
                     h('td', { className: 'tp-mono' }, rule.moduleId ?? '—'),
                     h('td', null, h(Badge, { status: rule.status })),
                   ),
@@ -235,11 +235,11 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                     'tr',
                     { key: mod.moduleId },
                     h('td', null, h(EntityRef, { id: mod.moduleId, name: mod.name })),
-                    h('td', { style: { textAlign: 'center' } }, mod.rules),
-                    h('td', { style: { textAlign: 'center' } }, mod.testPoints),
-                    h('td', { style: { textAlign: 'center' } }, mod.coveredTestPoints),
-                    h('td', { style: { textAlign: 'center' } }, percent(mod.coveredTestPoints, mod.testPoints)),
-                    h('td', { style: { textAlign: 'right' } }, `${mod.cases}（已就绪 ${mod.confirmedCases}）`),
+                    h('td', { className: 'tp-text-center' }, mod.rules),
+                    h('td', { className: 'tp-text-center' }, mod.testPoints),
+                    h('td', { className: 'tp-text-center' }, mod.coveredTestPoints),
+                    h('td', { className: 'tp-text-center' }, percent(mod.coveredTestPoints, mod.testPoints)),
+                    h('td', { className: 'tp-text-right' }, `${mod.cases}（已就绪 ${mod.confirmedCases}）`),
                   ),
                 ),
               ),
@@ -613,7 +613,7 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                 item.linkedScriptSummaries && item.linkedScriptSummaries.length > 0
                                   ? h(
                                       'div',
-                                      { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
+                                      { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                                       ...item.linkedScriptSummaries.map((s) =>
                                         h(
                                           'span',
@@ -634,7 +634,7 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                 null,
                                 h(
                                   'div',
-                                  { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                                  { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                                   h(Badge, { status: item.status }),
                                   item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
                                   item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'

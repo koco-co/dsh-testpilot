@@ -674,7 +674,7 @@ export function createTestpointsSection(kit: ClientKit) {
                       null,
                       h(
                         'div',
-                        { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                        { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                         h(Badge, { status: tp.status }),
                         tp.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游需求已修订，编辑说明或确认无需修订后解除' }, '待更新') : null,
                       ),

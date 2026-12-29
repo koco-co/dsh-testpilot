@@ -880,7 +880,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 h('input', {
                   value: inputText,
                   placeholder: '输入 ASCII 文本，回车发送（中文需设备安装 ADBKeyboard）',
-                  style: { flex: '1 1 260px' },
+                  className: 'tp-field-flex-lg',
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setInputText(event.target.value),
                   onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing) void sendText()
@@ -1160,8 +1160,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h('label', null, `生成的脚本预览（${recordedSteps.length} 步）`,
                 h('pre', {
-                  className: 'tp-mono tp-code-box',
-                  style: { maxHeight: 220, fontSize: 'var(--tp-fs-sm)' },
+                  className: 'tp-mono tp-code-box tp-text-sm',
+                  style: { maxHeight: 220 },
                 }, generatedSource),
               ),
               h(

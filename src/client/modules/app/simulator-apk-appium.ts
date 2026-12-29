@@ -46,7 +46,7 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
         'div',
         { className: 'tp-stack tp-px-4 tp-py-3' },
         props.apkError ? h(ErrorBanner, { error: props.apkError }) : null,
-        props.apkNotice ? h('div', { className: 'tp-hint', style: { color: 'var(--tp-success-text)' } }, props.apkNotice) : null,
+        props.apkNotice ? h('div', { className: 'tp-hint tp-text-success' }, props.apkNotice) : null,
         h(
           Field,
           { label: '目标设备', hint: connectedDevices.length === 0 ? '未连接设备时无法安装' : undefined },
@@ -167,8 +167,8 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-stack tp-mt-1 tp-gap-1' },
-                h('div', { className: 'tp-hint', style: { wordBreak: 'break-all' } }, '包名：' + (props.apkResult.packageName ?? '未识别') + (props.apkResult.versionName ? ' · 版本 ' + props.apkResult.versionName : '')),
-                h('div', { className: 'tp-hint', style: { wordBreak: 'break-all' } }, '文件：' + props.apkResult.apkPath),
+                h('div', { className: 'tp-hint tp-break-all' }, '包名：' + (props.apkResult.packageName ?? '未识别') + (props.apkResult.versionName ? ' · 版本 ' + props.apkResult.versionName : '')),
+                h('div', { className: 'tp-hint tp-break-all' }, '文件：' + props.apkResult.apkPath),
               ),
             )
           : null,
@@ -182,8 +182,8 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
               'div',
               { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
               h('input', {
-                className: 'tp-input',
-                style: { flex: '1 1 200px', minWidth: 0 },
+                className: 'tp-input tp-min-w-0',
+                style: { flex: '1 1 200px' },
                 value: props.apkUninstallPkg,
                 placeholder: '如 com.example.app',
                 disabled: connectedDevices.length === 0 || props.apkUninstalling,

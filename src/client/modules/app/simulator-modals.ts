@@ -484,7 +484,7 @@ export function createSimulatorModals(kit: ClientKit) {
                         h(
                           'div',
                           { key: candidate.path, className: 'tp-row tp-flex-between tp-gap-3 tp-flex-wrap' },
-                          h('span', { className: 'tp-mono tp-break-all', style: { flex: '1 1 320px' } }, (candidate.compatible ? '可用' : '版本过低') + ' · ' + candidate.version + ' · ' + candidate.path),
+                          h('span', { className: 'tp-mono tp-break-all tp-field-flex-lg' }, (candidate.compatible ? '可用' : '版本过低') + ' · ' + candidate.version + ' · ' + candidate.path),
                           h(Button, { size: 'sm', disabled: !candidate.compatible || prefBusy === candidate.path, onClick: () => { void useJava(candidate) } }, prefBusy === candidate.path ? '保存中…' : candidate.compatible ? '使用该 JDK' : '版本过低'),
                         ),
                       ),

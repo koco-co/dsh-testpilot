@@ -265,7 +265,7 @@ export function createOverviewSection(kit: ClientKit) {
         { className: 'tp-grid' },
         h(
           'div',
-          { className: 'tp-panel', style: { gridColumn: '1 / -1' } },
+          { className: 'tp-panel tp-col-span-full' },
           h(
             'div',
             { className: 'tp-panel-head' },
@@ -306,7 +306,7 @@ export function createOverviewSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'tp-panel', style: { gridColumn: '1 / -1' } },
+          { className: 'tp-panel tp-col-span-full' },
           h(
             'div',
             { className: 'tp-panel-head' },

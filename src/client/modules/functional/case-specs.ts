@@ -569,7 +569,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
       if (matched.length === 0) return null
       return h(
         'div',
-        { className: 'tp-hint', style: { marginTop: 4 } },
+        { className: 'tp-hint tp-mt-1' },
         matched.map((row, idx) => h('div', { key: idx }, `证据（${row.file}）：${row.excerpt}`)),
       )
     }
@@ -597,12 +597,12 @@ export function createCaseSpecsSection(kit: ClientKit) {
             { className: 'tp-callout tp-callout-warn' },
             h(
               'div',
-              { className: 'tp-stack', style: { gap: 6, flex: '1 1 auto' } },
+              { className: 'tp-stack tp-flex-1 tp-gap-1' },
               h('strong', null, `${formatHint.label}：请先导出为 Markdown 或 CSV`),
               h('span', null, formatHint.hint),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 6 } },
+                { className: 'tp-row tp-gap-1' },
                 h(Button, { size: 'sm', onClick: () => setFormatHint(null) }, '知道了'),
                 h(Button, { size: 'sm', onClick: openAiSession }, '在测试模式中继续完善'),
               ),
@@ -667,11 +667,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { className: 'tp-stack', style: { padding: '12px 18px 14px', gap: 6 } },
+                    { className: 'tp-stack tp-gap-1', style: { padding: '12px 18px 14px' } },
                     files.map((file) =>
                       h(
                         'div',
-                        { key: file.name, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                        { key: file.name, className: 'tp-row tp-flex-between' },
                         h('span', null, file.name, ' ', h('span', { className: 'tp-hint' }, `(${fileSizeText(file.size)})`)),
                         h(Button, { size: 'sm', onClick: () => removeFile(file.name) }, '移除'),
                       ),
@@ -691,7 +691,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { className: 'tp-row', style: { gap: 6 } },
+                    { className: 'tp-row tp-gap-1' },
                     h(Button, { size: 'sm', onClick: () => openManualDraft(pendingDraft, true) }, '编辑草稿'),
                     h(Button, { size: 'sm', variant: 'primary', onClick: () => void confirmSpecItem(pendingDraft) }, '确认生效'),
                   ),
@@ -710,7 +710,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                       h('h3', null, `${current.title}（v${current.version}）`),
                       h(
                         'div',
-                        { className: 'tp-row', style: { gap: 6, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' } },
+                        { className: 'tp-row tp-gap-1 tp-mt-1 tp-flex-wrap tp-items-center' },
                         h('span', { className: 'tp-code' }, current.id),
                         h(Badge, { status: 'confirmed' }),
                         h('span', { className: 'tp-hint' }, `置信度 ${confidenceText(current.confidence)} · 更新于 ${formatDate(current.updatedAt)}`),
@@ -729,15 +729,15 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     CASE_SPEC_FIELD_KEYS.filter((key) => (current.fields[key]?.rule ?? '') !== '' || current.fields[key]?.required).map((key) =>
                       h(
                         'div',
-                        { key, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
+                        { key, className: 'tp-drawer-section tp-p-3' },
                         h(
                           'div',
-                          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, fieldLabel(key)),
+                          { className: 'tp-row tp-flex-between' },
+                          h('strong', { className: 'tp-text-base' }, fieldLabel(key)),
                           current.fields[key]?.required ? h('span', { className: 'tp-pill tp-pill-amber' }, '必填') : null,
                         ),
-                        h('div', { style: { fontSize: 'var(--tp-fs-base)', lineHeight: 1.5 } }, current.fields[key]?.rule || '—'),
-                        current.fields[key]?.sample ? h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)' } }, `样例：${current.fields[key]?.sample}`) : null,
+                        h('div', { className: 'tp-text-base', style: { lineHeight: 1.5 } }, current.fields[key]?.rule || '—'),
+                        current.fields[key]?.sample ? h('div', { className: 'tp-hint tp-text-sm' }, `样例：${current.fields[key]?.sample}`) : null,
                       ),
                     ),
                   ),
@@ -748,7 +748,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     hint: '可上传团队高质量样例用例由 AI 提炼规范草案，或直接点击「新建规范」手工配置。',
                     action: h(
                       'div',
-                      { className: 'tp-row', style: { justifyContent: 'center', gap: 8 } },
+                      { className: 'tp-row tp-justify-center tp-gap-2' },
                       h(Button, { variant: 'default', onClick: () => inputRef.current?.click() }, '上传样例用例'),
                       h(Button, { onClick: () => openManualDraft(null, false) }, '手工新建规范'),
                       usingBuiltin ? null : h(Button, { onClick: () => setUsingBuiltin(true) }, '查看内置规范'),
@@ -834,7 +834,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     { className: 'tp-stack', style: { padding: '0 16px 16px' } },
                     h(
                       'div',
-                      { className: 'tp-row', style: { flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' } },
+                      { className: 'tp-row tp-flex-wrap tp-gap-2 tp-items-end' },
                       h(
                         Field,
                         { label: '基准版本' },
@@ -859,12 +859,12 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     diffRows.length > 0
                       ? h(
                           'div',
-                          { className: 'tp-stack', style: { gap: 8 } },
+                          { className: 'tp-stack tp-gap-2' },
                           h('div', { className: 'tp-hint' }, `共 ${diffRows.length} 项字段差异（${diffBase} → ${diffTarget}）`),
                           diffRows.map((row) =>
                             h(
                               'div',
-                              { key: row.key, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
+                              { key: row.key, className: 'tp-drawer-section tp-p-3' },
                               h('strong', null, `${row.label}（${row.key}）`),
                               h('div', { className: 'tp-hint' }, `基准：${row.before}`),
                               h('div', null, `目标：${row.after}`),

@@ -279,8 +279,8 @@ export function createAppAssetsSection(kit: ClientKit) {
           FilterBar,
           { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索设备名称、编号、序列号或备注…',
@@ -547,7 +547,7 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(ErrorBanner, { error: list.error ?? error }),
       h(
         'div',
-        { className: 'tp-row', style: { justifyContent: 'space-between' } },
+        { className: 'tp-row tp-flex-between' },
         h(
           'div',
           { className: 'tp-table-actions' },
@@ -563,8 +563,8 @@ export function createAppAssetsSection(kit: ClientKit) {
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索脚本编号、名称、说明或来源用例…',
@@ -604,7 +604,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                       h('td', { className: 'tp-mono tp-nowrap' }, item.id),
                       h('td', { className: 'tp-ellipsis', title: item.name }, item.name),
                       h('td', { className: 'tp-nowrap' },
-                        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                        h('div', { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                           h('span', { className: 'tp-badge tp-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android'),
                           (item as AppScriptItem & { syncStatus?: string }).syncStatus &&
                           (item as AppScriptItem & { syncStatus?: string }).syncStatus !== 'synced'
@@ -785,7 +785,7 @@ export function createAppAssetsSection(kit: ClientKit) {
                 ),
               ),
               (appProfiles.data?.items ?? []).length === 0
-                ? h('p', { className: 'tp-hint', style: { margin: 0 } }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
+                ? h('p', { className: 'tp-hint tp-m-0' }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
                 : null,
               h(
                 'label',

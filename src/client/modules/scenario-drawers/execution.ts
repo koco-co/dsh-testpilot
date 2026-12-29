@@ -536,7 +536,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
         envList.length === 0 ? h('div', { className: 'tp-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
         h(
           'div',
-          { className: 'tp-row', style: { alignItems: 'flex-end' } },
+          { className: 'tp-row tp-items-end' },
           h(
             Field,
             { label: '执行环境' },
@@ -579,7 +579,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
           { label: '数据行（JSON 数组，可选；可导入 CSV）' },
           h(
             'div',
-            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+            { className: 'tp-row tp-flex-between' },
             h('span', { className: 'tp-hint' }, 'CSV 第一行是表头，每行转成一组 variables；name 取同名列，没有则按行号命名。'),
             h(CsvImportButton, {
               onRows: (rows: Array<Record<string, string>>) => {
@@ -620,13 +620,13 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
               { title: `后台数据驱动批次 · ${batchOutcome.id}` },
               h(
                 'div',
-                { className: 'tp-stack', style: { gap: 8 } },
+                { className: 'tp-stack tp-gap-2' },
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 8, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' } },
+                  { className: 'tp-row tp-flex-between tp-gap-2 tp-flex-wrap' },
                   h(
                     'div',
-                    { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                    { className: 'tp-row tp-gap-2 tp-items-center' },
                     h(Badge, { status: batchOutcome.status }),
                     h('span', { className: 'tp-mono' }, `已完成 ${done}/${batchOutcome.counts?.total ?? 0}（通过 ${batchOutcome.counts?.passed ?? 0} / 失败 ${batchOutcome.counts?.failed ?? 0}）`),
                   ),

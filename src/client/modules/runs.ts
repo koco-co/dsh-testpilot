@@ -366,7 +366,7 @@ export function createRunsSection(kit: ClientKit) {
               h('div', { className: 'tp-hint' }, `${result.run.request.method} ${result.run.request.url} → ${result.run.response?.status ?? '—'}，${result.run.response?.ms ?? 0}ms`),
               result.run.error ? h('div', { className: 'tp-error' }, result.run.error) : null,
               result.run.assertions.length > 0
-                ? h('ul', { style: { margin: 0, paddingLeft: 18 } }, result.run.assertions.map((item, index) => h('li', { key: index, className: item.ok ? 'tp-hint' : 'tp-error' }, `${item.type}: ${item.message}`)))
+                ? h('ul', { className: 'tp-m-0', style: { paddingLeft: 18 } }, result.run.assertions.map((item, index) => h('li', { key: index, className: item.ok ? 'tp-hint' : 'tp-error' }, `${item.type}: ${item.message}`)))
                 : h('div', { className: 'tp-hint' }, '该接口暂无断言（接口编辑后补）。'),
               result.run.response ? h('pre', { className: 'tp-code', style: { maxHeight: 220 } }, result.run.response.bodyPreview.slice(0, 4000)) : null,
             ),
@@ -433,7 +433,7 @@ export function createRunsSection(kit: ClientKit) {
               ref: newmanRef,
               type: 'file',
               accept: '.json,application/json',
-              style: { display: 'none' },
+              className: 'tp-hidden',
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                 const file = event.target.files?.[0]
                 if (file) void importNewman(file)
@@ -455,7 +455,7 @@ export function createRunsSection(kit: ClientKit) {
         batchItems.length > 0
           ? h(
               'div',
-              { className: 'tp-stack', style: { marginBottom: 12 } },
+              { className: 'tp-stack tp-mb-3' },
               h('div', { className: 'tp-hint' }, `批次运行（${batchItems.length} 个父批次，点击展开子运行）`),
               ...batchItems.slice(0, 10).map((batch) => {
                 const expanded = expandedBatches[batch.id] === true
@@ -686,7 +686,7 @@ export function createRunsSection(kit: ClientKit) {
               : null,
             h(
               'label',
-              { className: 'tp-flex-row tp-gap-2', style: { cursor: 'pointer' } },
+              { className: 'tp-flex-row tp-gap-2 tp-cursor-pointer' },
               h('input', {
                 type: 'checkbox',
                 checked: deleteArtifacts,
@@ -710,7 +710,7 @@ export function createRunsSection(kit: ClientKit) {
               ? h(Empty, { text: '暂无可聚类的失败运行' })
               : h(
                   'div',
-                  { className: 'tp-stack', style: { gap: 10 } },
+                  { className: 'tp-stack tp-gap-2' },
                   batchTriageData.clusters.map((cluster) => {
                     const rec = cluster.dedup?.recommendation
                     const recText =

@@ -78,7 +78,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
         DrawerSection,
         { title: 'AI 失败归因与自愈' },
         h('div', { className: 'tp-analysis-muted' }, runExt.selfHealVerified ? '该记录为 L2 确认生效后的「自愈验证」正式运行，已通过' : '通过的运行无需归因'),
-        healNotice ? h('div', { className: 'tp-success', style: { marginTop: 8 } }, healNotice) : null,
+        healNotice ? h('div', { className: 'tp-success tp-mt-2' }, healNotice) : null,
         h(ErrorBanner, { error }),
       )
     }
@@ -221,7 +221,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
         ),
         h('span', { className: 'tp-hint' }, '只读执行证据，不改动用例与断言；副本自愈不覆盖已确认原版'),
       ),
-      healNotice ? h('div', { className: 'tp-success', style: { marginTop: 8 } }, healNotice) : null,
+      healNotice ? h('div', { className: 'tp-success tp-mt-2' }, healNotice) : null,
       h(ErrorBanner, { error }),
       analysis
         ? h(AnalysisPanel, { analysis })
@@ -263,7 +263,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
       { title: '导出报告' },
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+        { className: 'tp-row tp-gap-2 tp-flex-wrap' },
         formats.map((item) =>
           h(
             'button',

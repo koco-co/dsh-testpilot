@@ -691,32 +691,32 @@ export function createDbQueryPage(kit: ClientKit) {
                 React.Fragment,
                 null,
                 h('input', {
-                  className: 'tp-input',
+                  className: 'tp-input tp-text-sm',
                   value: tableFilter,
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableFilter(event.target.value),
                   placeholder: '筛选表名…',
-                  style: { height: 30, fontSize: 'var(--tp-fs-sm)' },
+                  style: { height: 30 },
                 }),
                 sidebarLoading
-                  ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, '正在读取表结构…')
+                  ? h('div', { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } }, '正在读取表结构…')
                   : sidebarError
                     ? h(
                         'div',
-                        { className: 'tp-error', role: 'alert', style: { padding: '6px 8px', fontSize: 'var(--tp-fs-sm)', wordBreak: 'break-word' } },
+                        { className: 'tp-error tp-text-sm tp-break-word', role: 'alert', style: { padding: '6px 8px' } },
                         h('div', null, `数据表读取失败：${sidebarError}`),
                         h(
                           'button',
                           {
                             type: 'button',
-                            className: 'tp-btn tp-btn-sm',
-                            style: { marginTop: 6 },
+                            className: 'tp-btn tp-btn-sm tp-mt-1',
+
                             onClick: () => setSidebarReload((n) => n + 1),
                           },
                           '重试',
                         ),
                       )
                     : filteredSidebarTables.length === 0
-                      ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
+                      ? h('div', { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
                       : h(
                         'div',
                         { className: 'tp-sql-tree-list' },
@@ -729,7 +729,7 @@ export function createDbQueryPage(kit: ClientKit) {
                             { key },
                             h(
                               'div',
-                              { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+                              { className: 'tp-flex-row tp-gap-1' },
                               h(
                                 'button',
                                 {
@@ -744,8 +744,8 @@ export function createDbQueryPage(kit: ClientKit) {
                                 'button',
                                 {
                                   type: 'button',
-                                  className: 'tp-btn tp-btn-sm',
-                                  style: { padding: '2px 6px', fontSize: 'var(--tp-fs-sm)', flexShrink: 0 },
+                                  className: 'tp-btn tp-btn-sm tp-text-sm tp-shrink-0',
+                                  style: { padding: '2px 6px' },
                                   title: `填入 SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`,
                                   onClick: () => {
                                     setSql(`SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`)
@@ -760,9 +760,9 @@ export function createDbQueryPage(kit: ClientKit) {
                                   'div',
                                   { className: 'tp-sql-tree-cols' },
                                   !cols
-                                    ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '加载列…')
+                                    ? h('span', { className: 'tp-hint tp-m-0 tp-text-sm' }, '加载列…')
                                     : cols.length === 0
-                                      ? h('span', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, '无列信息')
+                                      ? h('span', { className: 'tp-hint tp-m-0 tp-text-sm' }, '无列信息')
                                       : cols.map((col) =>
                                           h(
                                             'button',
@@ -774,7 +774,7 @@ export function createDbQueryPage(kit: ClientKit) {
                                               onClick: () => insertAtCursor(sqlIdentifierText(col.name, activeConn?.kind)),
                                             },
                                             h('span', { className: 'tp-sql-tree-name' }, col.name),
-                                            col.type ? h('span', { style: { fontSize: 'var(--tp-fs-sm)', opacity: 0.6, flexShrink: 0 } }, col.type) : null,
+                                            col.type ? h('span', { className: 'tp-text-sm tp-shrink-0', style: { opacity: 0.6 } }, col.type) : null,
                                           ),
                                         ),
                                 )
@@ -784,7 +784,7 @@ export function createDbQueryPage(kit: ClientKit) {
                       ),
               )
             : (snippets.data?.items ?? []).length === 0
-              ? h('div', { className: 'tp-hint', style: { padding: '6px 4px', margin: 0 } }, '暂无公共 SQL，可在右侧保存常用查询。')
+              ? h('div', { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } }, '暂无公共 SQL，可在右侧保存常用查询。')
               : h(
                   'div',
                   { className: 'tp-sql-tree-list' },
@@ -855,7 +855,7 @@ export function createDbQueryPage(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 } },
+            { className: 'tp-flex-row tp-ml-auto' },
             h(Button, {
               variant: 'primary',
               disabled: busy,
@@ -906,7 +906,7 @@ export function createDbQueryPage(kit: ClientKit) {
                   },
                 },
                 completion.loadingTables && completion.matches.length === 0
-                  ? h('div', { className: 'tp-text-sm tp-text-muted', style: { padding: '8px 10px' } }, '正在加载当前连接的表名…')
+                  ? h('div', { className: 'tp-text-sm tp-text-muted tp-px-3 tp-py-2' }, '正在加载当前连接的表名…')
                   : null,
                 completion.matches.map((item, index) =>
                   h(
@@ -929,7 +929,7 @@ export function createDbQueryPage(kit: ClientKit) {
                       { className: 'tp-mono', style: { whiteSpace: 'pre', color: 'var(--tp-text-primary)' } },
                       item.label,
                     ),
-                    h('span', { className: 'tp-text-xs tp-text-muted', style: { flexShrink: 0 } }, item.kind === 'table' ? '表' : '关键字'),
+                    h('span', { className: 'tp-text-xs tp-text-muted tp-shrink-0' }, item.kind === 'table' ? '表' : '关键字'),
                   ),
                 ),
                 h(

@@ -119,8 +119,8 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索公共流程编号、名称或说明…',
@@ -189,7 +189,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
               onClose: () => setFormOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { onClick: () => setFormOpen(false) }, '取消'),
                 h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-appflow-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editing ? '保存修改' : '创建流程'),
               ),
@@ -234,7 +234,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                 ),
               ),
             },
-            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-lg)', padding: 12, maxHeight: 520, overflow: 'auto', margin: 0 } }, viewing.content || '（空流程）')),
+            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono tp-pre-wrap tp-break-all tp-p-3 tp-m-0', style: { background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-lg)', maxHeight: 520, overflow: 'auto' } }, viewing.content || '（空流程）')),
           )
         : null,
     )
@@ -451,8 +451,8 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索套件编号、名称或说明…',
@@ -502,7 +502,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                             ? '—'
                             : h(
                                 'div',
-                                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                                { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                                 item.appScriptIds.slice(0, 3).map((sid) =>
                                   h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid) ?? sid }),
                                 ),
@@ -544,7 +544,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
               onClose: () => setFormOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { onClick: () => setFormOpen(false) }, '取消'),
                 h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-appsuite-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editing ? '保存修改' : '创建套件'),
               ),
@@ -572,7 +572,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                   : scriptItems.map((script) =>
                       h(
                         'label',
-                        { key: script.id, className: 'tp-row', style: { gap: 8 } },
+                        { key: script.id, className: 'tp-row tp-gap-2' },
                         h('input', { type: 'checkbox', checked: selected.includes(script.id), onChange: () => toggle(script.id) }),
                         h('span', null, `${script.id} · ${script.name}`),
                       ),
@@ -592,7 +592,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
               onClose: () => setViewing(null),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { onClick: () => setViewing(null) }, '关闭'),
                 h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑'),
               ),
@@ -617,7 +617,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
               onClose: () => { if (!suiteRunBusy) setRunningSuite(null) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { disabled: suiteRunBusy, onClick: () => setRunningSuite(null) }, '取消'),
                 h('button', { type: 'submit', form: 'tp-appsuite-run-form', className: 'tp-btn tp-btn-primary', disabled: suiteRunBusy }, suiteRunBusy ? '串行执行中…' : '开始执行'),
               ),
@@ -643,7 +643,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                 ),
               ),
               (appProfiles.data?.items ?? []).length === 0
-                ? h('p', { className: 'tp-hint', style: { margin: 0 } }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
+                ? h('p', { className: 'tp-hint tp-m-0' }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
                 : null,
               h('label', null, 'Appium 服务地址', h('input', { value: suiteAppiumUrl, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteAppiumUrl(e.target.value), placeholder: 'http://127.0.0.1:4723' })),
             ),
@@ -666,7 +666,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                     h('span', null, `${idx + 1}. ${r.scriptId} · ${r.runId}`),
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                      { className: 'tp-row tp-gap-2 tp-items-center' },
                       h('span', { className: 'tp-badge ' + (r.status === 'passed' ? 'tp-badge-confirmed' : 'tp-badge-draft') }, r.status),
                       r.status !== 'passed'
                         ? h(Button, { size: 'sm', disabled: suiteRunBusy, onClick: () => { void retryFailedScript(r.scriptId) } }, '重试')

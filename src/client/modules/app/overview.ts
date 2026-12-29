@@ -85,8 +85,8 @@ export function createAppOverviewSection(kit: ClientKit) {
           FilterBar,
           { activeCount: runQuery ? 1 : 0, onReset: () => setRunQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: runQuery,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setRunQuery(event.target.value),
             placeholder: '搜索运行编号、脚本或状态…',

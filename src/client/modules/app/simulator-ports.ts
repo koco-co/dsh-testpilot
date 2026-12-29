@@ -96,7 +96,7 @@ export function createPortForwardingPanel(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8, padding: '14px 18px 12px', flexWrap: 'wrap', alignItems: 'center' } },
+        { className: 'tp-row tp-gap-2 tp-flex-wrap tp-items-center', style: { padding: '14px 18px 12px' } },
         h('input', {
           className: 'tp-input',
           style: { width: 170 },
@@ -134,9 +134,9 @@ export function createPortForwardingPanel(kit: ClientKit) {
         }),
         h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: portBusy, onClick: () => { void addPortRule() } }, '添加转发'),
       ),
-      portMsg ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, portMsg) : null,
+      portMsg ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, portMsg) : null,
       portRules.reverse.length === 0 && portRules.forward.length === 0
-        ? h('div', { className: 'tp-hint', style: { padding: '0 16px 14px' } }, '暂无活动端口转发规则；可将宿主机 7801 或后端端口 reverse 到设备，方便移动端直连本机服务与 Mock。')
+        ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '暂无活动端口转发规则；可将宿主机 7801 或后端端口 reverse 到设备，方便移动端直连本机服务与 Mock。')
         : h(
             TableFrame,
             {

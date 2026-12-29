@@ -414,7 +414,7 @@ export function createWorkspaceSwitcher(deps: {
             },
             h(
               'p',
-              { style: { margin: 0, fontSize: 'var(--tp-fs-base)', lineHeight: 1.7 } },
+              { className: 'tp-m-0 tp-text-base', style: { lineHeight: 1.7 } },
               pending.stale
                 ? `该工作区（${pending.title}）在 DSH 中已不存在，确认从测试工作区列表中清理？`
                 : `将「${pending.title}」移出测试工作区列表？不会删除该工作区已有的测试数据，之后可重新添加。`,

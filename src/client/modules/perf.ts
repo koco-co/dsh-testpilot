@@ -224,7 +224,7 @@ export function createPerfModule(kit: ClientKit) {
                 'svg',
                 {
                   viewBox: `0 0 ${w} ${ht}`,
-                  style: { width: '100%', height: 'auto', display: 'block', maxHeight: 170 },
+                  className: 'tp-w-full tp-block', style: { height: 'auto', maxHeight: 170 },
                   role: 'img',
                   'aria-label': '逐秒分位延迟曲线图',
                 },
@@ -672,8 +672,8 @@ export function createPerfModule(kit: ClientKit) {
           FilterBar,
           { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索场景名称、编号、URL 或说明…',
@@ -796,7 +796,7 @@ export function createPerfModule(kit: ClientKit) {
                   ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((item) => h('option', { key: item, value: item }, item)),
                 ),
               ),
-              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '目标 URL（可用 {{变量}}）',
+              h('label', { className: 'tp-field-flex' }, '目标 URL（可用 {{变量}}）',
                 h(VarAutocompleteField, {
                   as: 'input',
                   value: url,
@@ -886,7 +886,7 @@ export function createPerfModule(kit: ClientKit) {
               h('p', { className: 'tp-hint' }, '仅列出不含条件分支与循环的线性接口场景，可用于有限步链路压测。'),
             ),
             h('div', { className: 'tp-row tp-gap-3' },
-              h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '并发',
+              h('label', { className: 'tp-field-flex-sm' }, '并发',
                 h('input', {
                   type: 'number',
                   min: 1,
@@ -897,7 +897,7 @@ export function createPerfModule(kit: ClientKit) {
                 }),
                 fieldErrors.vus ? h('div', { className: 'tp-field-err' }, fieldErrors.vus) : null,
               ),
-              h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '阶梯加压（秒）',
+              h('label', { className: 'tp-field-flex-sm' }, '阶梯加压（秒）',
                 h('input', {
                   type: 'number',
                   min: 0,
@@ -908,7 +908,7 @@ export function createPerfModule(kit: ClientKit) {
                 }),
                 fieldErrors.rampUpSec ? h('div', { className: 'tp-field-err' }, fieldErrors.rampUpSec) : null,
               ),
-              h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '时长（秒）',
+              h('label', { className: 'tp-field-flex-sm' }, '时长（秒）',
                 h('input', {
                   type: 'number',
                   min: 1,
@@ -923,9 +923,9 @@ export function createPerfModule(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-row' },
-              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, 'P95 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 60000, value: slaP95, placeholder: '默认 2000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP95(e.target.value) })),
-              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, 'P99 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 120000, value: slaP99, placeholder: '默认 5000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP99(e.target.value) })),
-              h('label', { style: { flex: '1 1 150px', minWidth: 0 } }, '错误率上限（%，可选）', h('input', { type: 'number', min: 0, max: 100, step: '0.1', value: slaErrPct, placeholder: '默认 1', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaErrPct(e.target.value) })),
+              h('label', { className: 'tp-field-flex' }, 'P95 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 60000, value: slaP95, placeholder: '默认 2000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP95(e.target.value) })),
+              h('label', { className: 'tp-field-flex' }, 'P99 上限（ms，可选）', h('input', { type: 'number', min: 1, max: 120000, value: slaP99, placeholder: '默认 5000', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaP99(e.target.value) })),
+              h('label', { className: 'tp-field-flex' }, '错误率上限（%，可选）', h('input', { type: 'number', min: 0, max: 100, step: '0.1', value: slaErrPct, placeholder: '默认 1', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSlaErrPct(e.target.value) })),
             ),
             h('label', null, '说明', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '可选' })),
           ),

@@ -318,18 +318,18 @@ export function createRunDrawerSection(kit: ClientKit) {
     const pinned = Boolean(info.data?.pinned)
     return h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+      { className: 'tp-flex-col tp-gap-1' },
       dir
         ? h(
             'div',
-            { className: 'tp-hint', style: { margin: 0, wordBreak: 'break-all' } },
+            { className: 'tp-hint tp-m-0 tp-break-all' },
             `产物目录：${dir}`,
             legacy ? '（旧版缓存目录，只读兼容）' : pinned ? '（运行记录中固化的目录）' : '',
           )
         : null,
       h(
         'div',
-        { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+        { className: 'tp-flex-row tp-flex-wrap' },
         h(
           Button,
           {
@@ -342,10 +342,10 @@ export function createRunDrawerSection(kit: ClientKit) {
           busy ? '打开中…' : '打开产物目录',
         ),
         info.data && info.data.exists === false
-          ? h('span', { className: 'tp-hint', style: { margin: 0 } }, '该运行还没有产物目录（旧记录未落盘）。')
+          ? h('span', { className: 'tp-hint tp-m-0' }, '该运行还没有产物目录（旧记录未落盘）。')
           : null,
       ),
-      message ? h('div', { className: 'tp-hint', style: { margin: 0 } }, message) : null,
+      message ? h('div', { className: 'tp-hint tp-m-0' }, message) : null,
     )
   }
 
@@ -436,7 +436,7 @@ export function createRunDrawerSection(kit: ClientKit) {
         headerExtra: run
           ? h(
               'div',
-              { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+              { className: 'tp-row tp-gap-1 tp-items-center' },
               props.nav ? h(DrawerNav, { ...props.nav, label: '切换运行记录' }) : null,
               run.status === 'failed' || run.status === 'error'
                 ? h(
@@ -543,7 +543,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                           ),
                           h(
                             'td',
-                            { style: { maxWidth: 280, whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' } },
+                            { className: 'tp-pre-wrap tp-break-word tp-overflow-anywhere', style: { maxWidth: 280 } },
                             step.error ?? '—',
                             step.errorDetail
                               ? h(
@@ -556,7 +556,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                             step.attempts && step.attempts.length > 1
                               ? h(
                                   'div',
-                                  { className: 'tp-hint', style: { marginTop: 4 } },
+                                  { className: 'tp-hint tp-mt-1' },
                                   `共尝试 ${step.attempts.length} 次：${step.attempts.map((a) => `#${a.attempt}(${a.statusCode ?? a.status}/${a.ms}ms)`).join(' → ')}`,
                                 )
                               : null,
@@ -575,7 +575,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                         null,
                         h(
                           'div',
-                          { className: 'tp-row', style: { gap: 18, alignItems: 'center' } },
+                          { className: 'tp-row tp-items-center', style: { gap: 18 } },
                           h('span', { className: 'tp-hint' }, '状态码 ', h('span', { className: 'tp-mono' }, run.response.status ?? '—')),
                           h('span', { className: 'tp-hint' }, '耗时 ', h('span', { className: 'tp-mono' }, `${run.response.ms}ms`)),
                         ),
@@ -591,7 +591,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                 ? run.artifacts.map((artifact) =>
                     h(
                       'div',
-                      { key: artifact, className: 'tp-row', style: { gap: 10, alignItems: 'center' } },
+                      { key: artifact, className: 'tp-row tp-gap-2 tp-items-center' },
                       h('span', { className: 'tp-mono' }, artifact),
                       h(
                         'a',
@@ -608,9 +608,9 @@ export function createRunDrawerSection(kit: ClientKit) {
                       ),
                     ),
                   )
-                : h('div', { className: 'tp-hint', style: { margin: 0 } }, '暂无截图或响应产物，运行日志见上方目录。'),
+                : h('div', { className: 'tp-hint tp-m-0' }, '暂无截图或响应产物，运行日志见上方目录。'),
               run.artifacts?.some((a) => a.endsWith('trace.zip'))
-                ? h('div', { className: 'tp-hint', style: { margin: 0 } }, 'trace.zip 已对 Authorization/Cookie/JWT 等凭据脱敏，但仍可能含被测系统响应数据，请妥善保管。')
+                ? h('div', { className: 'tp-hint tp-m-0' }, 'trace.zip 已对 Authorization/Cookie/JWT 等凭据脱敏，但仍可能含被测系统响应数据，请妥善保管。')
                 : null,
             ),
             run.perf
@@ -649,7 +649,7 @@ export function createRunDrawerSection(kit: ClientKit) {
               { title: '记录维护' },
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
+                { className: 'tp-row tp-gap-2 tp-items-center tp-flex-wrap' },
                 h(
                   'button',
                   {
@@ -720,7 +720,7 @@ export function createRunDrawerSection(kit: ClientKit) {
                   h(ErrorBanner, { error: deleteError }),
                   h(
                     'label',
-                    { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+                    { className: 'tp-row tp-gap-2 tp-items-center tp-cursor-pointer' },
                     h('input', {
                       type: 'checkbox',
                       checked: deleteArtifacts,

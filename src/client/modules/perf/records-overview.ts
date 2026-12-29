@@ -379,8 +379,8 @@ export function createPerfRecordsOverviewSection(
           FilterBar,
           { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索运行编号、URL 或场景编号…',
@@ -415,7 +415,7 @@ export function createPerfRecordsOverviewSection(
                 { className: 'tp-surface-box', 'data-testid': 'perf-record-compare', style: { margin: '0 16px 12px' } },
                 h(
                   'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 } },
+                  { className: 'tp-row tp-flex-between tp-mb-2 tp-flex-wrap tp-gap-2' },
                   h('strong', null, `双次压测同屏对比：${baseRun.id}（基准）→ ${targetRun.id}（目标）`),
                   h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedIds([]) }, '关闭对比'),
                 ),
@@ -473,19 +473,19 @@ export function createPerfRecordsOverviewSection(
             { className: 'tp-surface-box', 'data-testid': 'perf-record-trend', style: { margin: '0 16px 12px' } },
             h(
               'div',
-              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 8 } },
-              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `近期压测趋势（最近 ${trendRuns.length} 次）`),
-              h('span', { className: 'tp-hint', style: { margin: 0 } }, `P95 峰值 ${formatLatency(maxP95)} · TPS 峰值 ${maxTps.toFixed(1)}（勾选 2 条记录可同屏对比）`),
+              { className: 'tp-row tp-flex-between tp-mb-1 tp-flex-wrap tp-gap-2' },
+              h('strong', { className: 'tp-text-base' }, `近期压测趋势（最近 ${trendRuns.length} 次）`),
+              h('span', { className: 'tp-hint tp-m-0' }, `P95 峰值 ${formatLatency(maxP95)} · TPS 峰值 ${maxTps.toFixed(1)}（勾选 2 条记录可同屏对比）`),
             ),
             h(
               'svg',
-              { viewBox: `0 0 ${w} ${hSvg}`, style: { width: '100%', maxWidth: 460, height: 64, display: 'block' }, role: 'img', 'aria-label': '近期压测 P95 与 TPS 趋势图' },
+              { viewBox: `0 0 ${w} ${hSvg}`, className: 'tp-w-full tp-block', style: { maxWidth: 460, height: 64 }, role: 'img', 'aria-label': '近期压测 P95 与 TPS 趋势图' },
               h('polyline', { fill: 'none', stroke: 'var(--tp-warning-text)', strokeWidth: 2, points: p95Points }),
               h('polyline', { fill: 'none', stroke: 'var(--tp-success-text)', strokeWidth: 1.5, strokeDasharray: '4 3', points: tpsPoints }),
             ),
           )
         })(),
-        deleteMessage ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, deleteMessage) : null,
+        deleteMessage ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, deleteMessage) : null,
         list.loading
           ? h(Empty, { text: '加载中…' })
           : runs.length === 0
@@ -587,7 +587,7 @@ export function createPerfRecordsOverviewSection(
               : null,
             h(
               'label',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+              { className: 'tp-row tp-gap-2 tp-items-center tp-cursor-pointer' },
               h('input', {
                 type: 'checkbox',
                 checked: deleteArtifacts,
@@ -770,7 +770,7 @@ export function createPerfRecordsOverviewSection(
             ),
           },
             deleteError ? h(ErrorBanner, { error: deleteError }) : null,
-            deleteMessage ? h('div', { className: 'tp-alert-bar', role: 'status', style: { marginBottom: 12 } }, deleteMessage) : null,
+            deleteMessage ? h('div', { className: 'tp-alert-bar tp-mb-3', role: 'status' }, deleteMessage) : null,
             opened.perf
               ? h(PerfResultPanel, { result: opened.perf as PerfResultData, runId: opened.id })
               : h(Empty, { text: '这条运行没有压测数据（可能执行失败或运行记录来自旧版本）。' }),
@@ -905,7 +905,7 @@ export function createPerfRecordsOverviewSection(
                   h('span', { className: 'tp-perf-metric-val' }, (last.perf.errorRate * 100).toFixed(2) + '%'),
                 ),
               ),
-              h('div', { className: 'tp-flex-row tp-flex-end tp-px-4', style: { paddingBottom: 14 } }, h(Button, { size: 'sm', onClick: () => setReportId(last.id) }, '查看报告')),
+              h('div', { className: 'tp-flex-row tp-flex-end tp-px-4 tp-pb-3' }, h(Button, { size: 'sm', onClick: () => setReportId(last.id) }, '查看报告')),
             )
           : h(Empty, { text: '暂无已完成的压测' }),
       ),

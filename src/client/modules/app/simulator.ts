@@ -928,12 +928,12 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           h(
                             'td',
                             {
-                              className: 'tp-mono',
+                              className: 'tp-mono tp-break-all',
                               title: row.copy ? `${row.fullPath ?? row.value}（点击或按回车复制完整路径）` : row.fullPath,
                               role: row.copy ? 'button' : undefined,
                               tabIndex: row.copy ? 0 : undefined,
                               'aria-label': row.copy ? `复制${row.label}路径` : undefined,
-                              style: { wordBreak: 'break-all', cursor: row.copy ? 'pointer' : undefined },
+                              style: { cursor: row.copy ? 'pointer' : undefined },
                               onClick: row.copy ? () => copyText(row.copy as string) : undefined,
                               onKeyDown: row.copy
                                 ? (event: React.KeyboardEvent<HTMLTableCellElement>) => {
@@ -966,10 +966,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'tp-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack tp-px-4 tp-py-3' },
           h(
             'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap' } },
+            { className: 'tp-row tp-flex-wrap' },
             h(Seg, {
               value: imageTab,
               items: [
@@ -1112,8 +1112,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
               onClick: openAvdCreate,
             }, '新建虚拟设备'),
             h('label', {
-              className: 'tp-row',
-              style: { gap: 6, fontSize: 'var(--tp-fs-sm)', cursor: 'pointer', userSelect: 'none' },
+              className: 'tp-row tp-gap-1 tp-text-sm tp-cursor-pointer',
+              style: { userSelect: 'none' },
               title: '开启后使用 -no-window 启动模拟器，不在桌面弹出独立窗口，直接在「设备管理」与「设备工作台」内嵌显示',
             },
               h('input', {
@@ -1178,7 +1178,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                     'td',
                                     null,
                                     h('div', { className: 'tp-row-title-wrap' },
-                                      h('div', { className: 'tp-row', style: { flexWrap: 'nowrap' } },
+                                      h('div', { className: 'tp-row tp-flex-nowrap' },
                                         h('span', { className: 'tp-mono tp-row-title-text', title: avd.name }, avd.name),
                                         avd.isDefault ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '默认') : null,
                                       ),
@@ -1305,7 +1305,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       'tr',
                       { key: 'session:' + session.name },
                       h('td', null,
-                        h('div', { className: 'tp-row', style: { flexWrap: 'wrap' } },
+                        h('div', { className: 'tp-row tp-flex-wrap' },
                           h('span', null, session.name),
                           h('span', { className: 'tp-badge tp-badge-draft' }, '模拟器'),
                         ),

@@ -667,7 +667,7 @@ export function createDependencySection(kit: ClientKit) {
         null,
         h(
           'h2',
-          { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+          { className: 'tp-content-title tp-flex-row' },
           '接口依赖图谱',
           STABLE_MODULES.has('api') ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
           h(InfoTip, { text: '从响应字段到请求参数，查看每一条数据传递关系' }),
@@ -832,7 +832,7 @@ export function createDependencySection(kit: ClientKit) {
             },
             h(
               'div',
-              { className: 'tp-stack', style: { gap: 12 } },
+              { className: 'tp-stack tp-gap-3' },
               mapError ? h('div', { className: 'tp-field-err', role: 'alert' }, mapError) : null,
               h(
                 Field,

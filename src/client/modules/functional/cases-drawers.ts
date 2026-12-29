@@ -266,7 +266,7 @@ export function createCasesDrawers(
               h(
                 'details',
                 { className: 'tp-stack tp-more-fields' },
-                h('summary', { className: 'tp-hint', style: { cursor: 'pointer' } }, '更多信息（前置条件 / 测试数据 / 标签，可选）'),
+                h('summary', { className: 'tp-hint tp-cursor-pointer' }, '更多信息（前置条件 / 测试数据 / 标签，可选）'),
                 h(Field, { label: '前置条件（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: p.preconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setPreconditions(e.target.value), placeholder: '例如：已存在已激活测试账号，未处于锁定态' })),
                 h(Field, { label: '测试数据（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: p.testData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setTestData(e.target.value), placeholder: '例如：username=demo_user，password=Wrong#123' })),
                 h(Field, { label: '标签（可选）' }, h(TagInput, { value: p.tags, onChange: p.setTags, placeholder: '输入标签后按回车（如 冒烟 / 鉴权 / 边界）', allowComma: true })),
@@ -285,7 +285,7 @@ export function createCasesDrawers(
               onClose: () => p.setDetailId(null),
               headerExtra: h(
                 'div',
-                { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+                { className: 'tp-row tp-gap-1 tp-items-center' },
                 (() => {
                   const idx = p.filtered.findIndex((c) => c.id === detail.id)
                   return idx >= 0
@@ -341,7 +341,7 @@ export function createCasesDrawers(
               h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? p.moduleMap.get(detail.moduleId) : null, fallback: '未归类' }),
               h(
                 'div',
-                { className: 'tp-row', style: { marginLeft: 'auto', gap: 6, flexWrap: 'wrap' } },
+                { className: 'tp-row tp-ml-auto tp-gap-1 tp-flex-wrap' },
                 h(
                   'button',
                   {
@@ -377,7 +377,7 @@ export function createCasesDrawers(
                   { title: 'AI 预评审结果' },
                   h(
                     'div',
-                    { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                    { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                     h('span', { className: detail.aiPreReview.coverageOk ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.coverageOk ? '✓ 覆盖度达标' : '✗ 未关联模块/测试点'),
                     h('span', { className: detail.aiPreReview.noDuplicate ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.noDuplicate ? '✓ 无重复标题' : '✗ 存在重复标题'),
                     h('span', { className: detail.aiPreReview.specCompliant ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.specCompliant ? '✓ 步骤完整' : '✗ 步骤缺失'),
@@ -470,11 +470,11 @@ export function createCasesDrawers(
               detail.linkedScriptSummaries && detail.linkedScriptSummaries.length > 0
                 ? h(
                     'div',
-                    { className: 'tp-stack', style: { marginBottom: 8 } },
+                    { className: 'tp-stack tp-mb-2' },
                     ...detail.linkedScriptSummaries.map((s) =>
                       h(
                         'div',
-                        { key: `${s.kind}-${s.id}`, className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                        { key: `${s.kind}-${s.id}`, className: 'tp-row tp-gap-1 tp-flex-wrap tp-items-center' },
                         h('span', { className: 'tp-mono' }, `${s.id}（${s.kind === 'web' ? 'Web' : s.kind === 'app' ? 'APP' : '节点流'}）`),
                         h(
                           'span',
@@ -622,7 +622,7 @@ export function createCasesDrawers(
             p.batchMode === 'doc'
               ? h(
                   'div',
-                  { className: 'tp-stack', style: { marginTop: 10 } },
+                  { className: 'tp-stack tp-mt-2' },
                   h(
                     Select,
                     {
@@ -644,7 +644,7 @@ export function createCasesDrawers(
                           p.docMatchedCases.map((c) =>
                             h(
                               'label',
-                              { key: c.id, className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                              { key: c.id, className: 'tp-row tp-gap-1 tp-items-center tp-cursor-pointer' },
                               h('input', {
                                 type: 'checkbox',
                                 checked: !p.batchExcluded[c.id],
@@ -657,7 +657,7 @@ export function createCasesDrawers(
                         )
                     : null,
                 )
-              : h('div', { className: 'tp-hint', style: { marginTop: 10 } }, p.batchTargetCases.length > 0 ? `已选 ${p.batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
+              : h('div', { className: 'tp-hint tp-mt-2' }, p.batchTargetCases.length > 0 ? `已选 ${p.batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
           )
         : null,
       p.importDrawerOpen
@@ -700,7 +700,7 @@ export function createCasesDrawers(
                       h('div', { className: 'tp-hint' }, `已生成 ${b.counts.generated} / 待生成 ${b.counts.pending} / 未生成 ${b.counts.unlinked}（共 ${b.counts.total} 条）`),
                       h(
                         'div',
-                        { className: 'tp-row', style: { gap: 6, marginTop: 6 } },
+                        { className: 'tp-row tp-gap-1 tp-mt-1' },
                         b.status === 'active'
                           ? h(Button, { size: 'sm', onClick: () => { void p.finishBatch(b.id) } }, '结束批次')
                           : null,
@@ -722,14 +722,14 @@ export function createCasesDrawers(
                       ),
                       h(
                         'div',
-                        { className: 'tp-stack', style: { marginTop: 8, maxHeight: 200, overflowY: 'auto' } },
+                        { className: 'tp-stack tp-mt-2', style: { maxHeight: 200, overflowY: 'auto' } },
                         b.entries.map((entry) =>
                           h(
                             'div',
-                            { key: entry.caseId, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            { key: entry.caseId, className: 'tp-row tp-flex-between' },
                             h(
                               'label',
-                              { className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: entry.state !== 'generated' ? 'pointer' : 'default' } },
+                              { className: 'tp-row tp-gap-1 tp-items-center', style: { cursor: entry.state !== 'generated' ? 'pointer' : 'default' } },
                               entry.state !== 'generated'
                                 ? h('input', {
                                     type: 'checkbox',

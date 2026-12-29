@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
             ),
           ),
         },
-        h('p', { style: { margin: '4px 0 0', fontSize: 'var(--tp-fs-base)', lineHeight: 1.65, color: 'var(--tp-text-secondary)' } }, req.message),
+        h('p', { className: 'tp-text-base tp-text-secondary', style: { margin: '4px 0 0', lineHeight: 1.65 } }, req.message),
       )
     }
 
@@ -1140,7 +1140,7 @@ window.__ModuleLoader__.load({
                         null,
                         h(
                           'h1',
-                          { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                          { className: 'tp-content-title tp-flex-row' },
                           t('navSettings'),
                           STABLE_MODULES.has('settings') ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
                         ),
@@ -1216,7 +1216,7 @@ window.__ModuleLoader__.load({
                                 null,
                                 h(
                                   'h1',
-                                  { className: 'tp-content-title', style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                                  { className: 'tp-content-title tp-flex-row' },
                                   t(currentPage.labelKey),
                                   STABLE_MODULES.has(effectiveModuleId) ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
                                 ),
