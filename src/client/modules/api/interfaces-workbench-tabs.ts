@@ -150,6 +150,7 @@ export function createInterfaceWorkbenchTabs(
     Field,
     AssertionsTable,
     CsvImportButton,
+    TableFrame,
     Pager,
   } = kit
   const { rulesEditor, VarAutocompleteField, VarPreviewStrip, KvJsonEditor } = helpers
@@ -569,26 +570,32 @@ export function createInterfaceWorkbenchTabs(
                     `进度 ${p.dataResult.rows.length}/${p.dataResult.summary.total} 行 · 通过 ${p.dataResult.summary.passed} · 失败 ${p.dataResult.summary.failed}${p.dataResult.summary.skipped ? ` · 跳过 ${p.dataResult.summary.skipped}` : ''}`,
                   ),
                   h(
-                    'div',
-                    { className: 'tp-table-scroll' },
+                    TableFrame,
+                    {
+                      className: 'tp-table',
+                      tableId: 'api-interface-data-rows',
+                      columns: [
+                        { label: '行', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
+                        { label: '数据', width: '28%', align: 'left', narrow: 'primary' },
+                        { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
+                        { label: '状态码', width: '12%', align: 'right', compact: true, narrow: 'secondary' },
+                        { label: '耗时', width: '14%', align: 'right', compact: true, narrow: 'hidden' },
+                        { label: '步骤', width: '24%', align: 'left', narrow: 'hidden' },
+                      ],
+                    },
                     h(
-                      'table',
-                      { className: 'tp-table' },
-                      h('thead', null, h('tr', null, h('th', null, '行'), h('th', null, '数据'), h('th', null, '状态'), h('th', null, '状态码'), h('th', null, '耗时'), h('th', null, '步骤'))),
-                      h(
-                        'tbody',
-                        null,
-                        p.pagedDataRows.items.map((row) =>
-                          h(
-                            'tr',
-                            { key: row.runId },
-                            h('td', null, String(row.index)),
-                            h('td', null, row.name),
-                            h('td', null, h(Badge, { status: row.status })),
-                            h('td', { className: 'tp-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
-                            h('td', { className: 'tp-mono' }, `${row.ms}ms`),
-                            h('td', { className: 'tp-mono' }, row.runId),
-                          ),
+                      'tbody',
+                      null,
+                      p.pagedDataRows.items.map((row) =>
+                        h(
+                          'tr',
+                          { key: row.runId },
+                          h('td', null, String(row.index)),
+                          h('td', null, row.name),
+                          h('td', null, h(Badge, { status: row.status })),
+                          h('td', { className: 'tp-mono' }, row.statusCode === null ? '—' : String(row.statusCode)),
+                          h('td', { className: 'tp-mono' }, `${row.ms}ms`),
+                          h('td', { className: 'tp-mono' }, row.runId),
                         ),
                       ),
                     ),
@@ -834,9 +841,18 @@ export function createInterfaceWorkbenchTabs(
               'div',
               null,
               h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '用例编号'), h('th', null, '标题'), h('th', null, '优先级'), h('th', null, '状态'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'api-interface-linked-cases',
+                  columns: [
+                    { label: '用例编号', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                    { label: '标题', width: '40%', align: 'left', narrow: 'primary' },
+                    { label: '优先级', width: '12%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '操作', width: '18%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,

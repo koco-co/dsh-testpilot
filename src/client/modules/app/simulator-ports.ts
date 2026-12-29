@@ -11,7 +11,7 @@ export interface PortForwardingPanelProps {
 }
 
 export function createPortForwardingPanel(kit: ClientKit) {
-  const { h, useState, call, Select } = kit
+  const { h, useState, call, Select, TableFrame } = kit
 
   function PortForwardingPanel({ sessionItems }: PortForwardingPanelProps): JSX.Element {
     const [portSerial, setPortSerial] = useState('')
@@ -138,9 +138,17 @@ export function createPortForwardingPanel(kit: ClientKit) {
       portRules.reverse.length === 0 && portRules.forward.length === 0
         ? h('div', { className: 'tp-hint', style: { padding: '0 16px 14px' } }, '暂无活动端口转发规则；可将宿主机 7801 或后端端口 reverse 到设备，方便移动端直连本机服务与 Mock。')
         : h(
-            'table',
-            { className: 'tp-table' },
-            h('thead', null, h('tr', null, h('th', null, '方向'), h('th', null, '设备'), h('th', null, '映射'), h('th', null, '操作'))),
+            TableFrame,
+            {
+              className: 'tp-table',
+              tableId: 'app-simulator-ports',
+              columns: [
+                { label: '方向', width: '18%', align: 'center', compact: true, narrow: 'badge' },
+                { label: '设备', width: '30%', align: 'left', narrow: 'secondary' },
+                { label: '映射', width: '34%', align: 'left', narrow: 'primary' },
+                { label: '操作', width: '18%', align: 'center' },
+              ],
+            },
             h(
               'tbody',
               null,

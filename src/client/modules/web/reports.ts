@@ -61,6 +61,7 @@ export function createWebReportsSection(
     Pager,
     usePaged,
     RowActions,
+    TableFrame,
   } = kit
   const { useArtifactToken, WebEvidence, WebStepsTable, webStatusText, webRunDuration } = shared
 
@@ -258,33 +259,32 @@ export function createWebReportsSection(
           : filteredRuns.length === 0
             ? h(Empty, { text: '暂无匹配的 Web 运行记录', hint: '请调整搜索词或状态筛选。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h(
-                  'thead',
-                  null,
-                  h(
-                    'tr',
-                    null,
-                    h(
-                      'th',
-                      { style: { width: 36 } },
-                      h('input', {
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'web-reports-runs',
+                  columns: [
+                    {
+                      label: '',
+                      width: '4%',
+                      align: 'center',
+                      compact: true,
+                      header: h('input', {
                         type: 'checkbox',
                         'aria-label': '全选可删除运行记录',
                         disabled: deletableIds.length === 0,
                         checked: allSelected,
                         onChange: toggleAllSelect,
                       }),
-                    ),
-                    h('th', { 'data-tp-narrow': 'secondary' }, '运行编号'),
-                    h('th', { 'data-tp-narrow': 'primary' }, '脚本'),
-                    h('th', { 'data-tp-narrow': 'badge' }, '状态'),
-                    h('th', { 'data-tp-narrow': 'secondary' }, '耗时'),
-                    h('th', { 'data-tp-narrow': 'hidden' }, '开始时间'),
-                    h('th', null, '操作'),
-                  ),
-                ),
+                    },
+                    { label: '运行编号', width: '14%', align: 'left', compact: true, narrow: 'secondary' },
+                    { label: '脚本', width: '30%', align: 'left', narrow: 'primary' },
+                    { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '耗时', width: '11%', align: 'right', compact: true, narrow: 'secondary' },
+                    { label: '开始时间', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    { label: '操作', width: '14%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,
@@ -611,22 +611,19 @@ export function createWebReportsSection(
         recent.length === 0
           ? h(Empty, { text: '暂无 Web 执行记录', hint: '新建并执行 Playwright 脚本后，将在此展示回放记录与截图证据。', action: h(Button, { size: 'sm', variant: 'default', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
           : h(
-              'table',
-              { className: 'tp-table' },
-              h(
-                'thead',
-                null,
-                h(
-                  'tr',
-                  null,
-                  h('th', { 'data-tp-narrow': 'hidden' }, '执行方式'),
-                  h('th', { 'data-tp-narrow': 'primary' }, '用例'),
-                  h('th', { 'data-tp-narrow': 'badge' }, '结果'),
-                  h('th', { 'data-tp-narrow': 'secondary' }, '开始时间'),
-                  h('th', { 'data-tp-narrow': 'secondary' }, '耗时'),
-                  h('th', null, '操作'),
-                ),
-              ),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'web-overview-recent',
+                columns: [
+                  { label: '执行方式', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
+                  { label: '用例', width: '34%', align: 'left', narrow: 'primary' },
+                  { label: '结果', width: '12%', align: 'center', compact: true, narrow: 'badge' },
+                  { label: '开始时间', width: '18%', align: 'right', optional: true, compact: true, narrow: 'secondary' },
+                  { label: '耗时', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
+                  { label: '操作', width: '14%', align: 'center' },
+                ],
+              },
               h(
                 'tbody',
                 null,

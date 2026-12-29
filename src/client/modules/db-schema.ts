@@ -31,6 +31,7 @@ export function createDbSchemaPage(kit: ClientKit) {
     Empty,
     Field,
     RowActions,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -340,13 +341,23 @@ export function createDbSchemaPage(kit: ClientKit) {
                         React.Fragment,
                         null,
                         h(
-                        'table',
-                        { className: 'tp-table' },
-                        h('thead', null, h('tr', null, h('th', null, '字段名'), h('th', null, '类型'), h('th', null, '可空'), h('th', null, '主键'), h('th', null, '默认值'), h('th', null, '说明'))),
-                        h(
-                          'tbody',
-                          null,
-                          pagedCols.items.map((col, idx) => {
+                          TableFrame,
+                          {
+                            className: 'tp-table',
+                            tableId: 'db-schema-columns',
+                            columns: [
+                              { label: '字段名', width: '20%', align: 'left', narrow: 'primary' },
+                              { label: '类型', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                              { label: '可空', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
+                              { label: '主键', width: '8%', align: 'center', compact: true, narrow: 'badge' },
+                              { label: '默认值', width: '18%', align: 'left', narrow: 'hidden' },
+                              { label: '说明', width: '30%', align: 'left', narrow: 'secondary' },
+                            ],
+                          },
+                          h(
+                            'tbody',
+                            null,
+                            pagedCols.items.map((col, idx) => {
                             const nullable = col.nullable !== undefined ? col.nullable : Number(col.notnull ?? 0) === 0
                             const isPk = col.primaryKey !== undefined ? col.primaryKey : Number(col.pk ?? 0) > 0
                             const defVal = col.defaultValue !== undefined ? col.defaultValue : col.dflt_value
@@ -392,13 +403,22 @@ export function createDbSchemaPage(kit: ClientKit) {
                               React.Fragment,
                               null,
                               h(
-                              'table',
-                              { className: 'tp-table' },
-                              h('thead', null, h('tr', null, h('th', null, '字段'), h('th', null, '业务字段名'), h('th', null, '映射说明'), h('th', null, '更新时间'), h('th', null, '操作'))),
-                              h(
-                                'tbody',
-                                null,
-                                pagedMappings.items.map((mapping) => h(
+                                TableFrame,
+                                {
+                                  className: 'tp-table',
+                                  tableId: 'db-schema-mappings',
+                                  columns: [
+                                    { label: '字段', width: '18%', align: 'left', narrow: 'secondary' },
+                                    { label: '业务字段名', width: '24%', align: 'left', narrow: 'primary' },
+                                    { label: '映射说明', width: '28%', align: 'left', narrow: 'hidden' },
+                                    { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                                    { label: '操作', width: '15%', align: 'center' },
+                                  ],
+                                },
+                                h(
+                                  'tbody',
+                                  null,
+                                  pagedMappings.items.map((mapping) => h(
                                   'tr',
                                   { key: `${mapping.table}.${mapping.column}` },
                                   h('td', { className: 'tp-mono' }, mapping.column),
@@ -467,9 +487,13 @@ export function createDbSchemaPage(kit: ClientKit) {
                         : rows.length === 0
                           ? h(Empty, { text: '暂无数据记录' })
                           : h(
-                              'table',
-                              { className: 'tp-table' },
-                              h('thead', null, h('tr', null, dataColumns.map((col) => h('th', { key: col }, col)))),
+                              TableFrame,
+                              {
+                                className: 'tp-table',
+                                tableId: 'db-schema-preview',
+                                narrowMode: 'table',
+                                columns: dataColumns.map((col) => ({ label: col, align: 'left' as const })),
+                              },
                               h('tbody', null, rows.map((row, rIdx) => h('tr', { key: rIdx }, dataColumns.map((col) => h('td', { key: col, className: 'tp-mono' }, renderDbValue(row[col])))))),
                             ),
                       h(

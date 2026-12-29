@@ -127,6 +127,7 @@ export function createCaseSpecsSection(kit: ClientKit) {
     startTestModeAiTask,
     confirmDialog,
     Pager,
+    TableFrame,
     usePaged,
   } = kit
 
@@ -776,9 +777,21 @@ export function createCaseSpecsSection(kit: ClientKit) {
               items.length === 0
                 ? h(Empty, { text: '暂无规范版本记录' })
                 : h(
-                    'table',
-                    { className: 'tp-table' },
-                    h('thead', null, h('tr', null, ['编号', '版本', '状态', '标题', '来源', '置信度', '更新时间', '操作'].map((label) => h('th', { key: label }, label)))),
+                    TableFrame,
+                    {
+                      className: 'tp-table',
+                      tableId: 'functional-case-specs',
+                      columns: [
+                        { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary' },
+                        { label: '版本', width: '7%', align: 'center', compact: true, narrow: 'hidden' },
+                        { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                        { label: '标题', width: '26%', align: 'left', narrow: 'primary' },
+                        { label: '来源', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
+                        { label: '置信度', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
+                        { label: '更新时间', width: '13%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                        { label: '操作', width: '15%', align: 'center' },
+                      ],
+                    },
                     h(
                       'tbody',
                       null,
@@ -887,33 +900,32 @@ export function createCaseSpecsSection(kit: ClientKit) {
             suggestions.length === 0
               ? h(Empty, { text: '暂无规范差异建议', hint: '规范升级后，可点击「生成差异建议…」检查草稿用例的字段缺口。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h(
-                    'thead',
-                    null,
-                    h(
-                      'tr',
-                      null,
-                      h(
-                        'th',
-                        { style: { width: 36 } },
-                        h('input', {
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'functional-case-spec-suggestions',
+                    columns: [
+                      {
+                        label: '',
+                        width: '4%',
+                        align: 'center',
+                        compact: true,
+                        header: h('input', {
                           type: 'checkbox',
                           checked: allPendingSugSelected,
                           disabled: pendingSugIds.length === 0,
                           'aria-label': '全选待处理建议',
                           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPickedSugs(e.target.checked ? pendingSugIds : []),
                         }),
-                      ),
-                      h('th', { style: { width: 112 } }, '建议编号'),
-                      h('th', null, '关联用例'),
-                      h('th', { style: { width: 130 } }, '目标规范'),
-                      h('th', { style: { width: 80 } }, '差异项'),
-                      h('th', { style: { width: 96 } }, '状态'),
-                      h('th', { style: { width: 168 } }, '操作'),
-                    ),
-                  ),
+                      },
+                      { label: '建议编号', width: '13%', align: 'left', compact: true, narrow: 'secondary' },
+                      { label: '关联用例', width: '32%', align: 'left', narrow: 'primary' },
+                      { label: '目标规范', width: '15%', align: 'left', narrow: 'secondary' },
+                      { label: '差异项', width: '9%', align: 'right', compact: true, narrow: 'hidden' },
+                      { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '操作', width: '16%', align: 'center' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,

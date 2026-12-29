@@ -30,6 +30,7 @@ export function createOverviewSection(kit: ClientKit) {
     Empty,
     StatCard,
     RunDrawer,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -274,9 +275,18 @@ export function createOverviewSection(kit: ClientKit) {
           activeRuns.length === 0
             ? h(Empty, { text: '当前没有排队或执行中的运行。', hint: '节点流 / Web 用例支持后台执行，结束后会写入运行记录。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '运行'), h('th', null, '执行方式'), h('th', null, '状态'), h('th', null, '开始时间'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'api-overview-active-runs',
+                  columns: [
+                    { label: '运行', width: '28%', align: 'left', narrow: 'primary' },
+                    { label: '执行方式', width: '18%', align: 'center', compact: true, narrow: 'hidden' },
+                    { label: '状态', width: '16%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '开始时间', width: '22%', align: 'right', optional: true, compact: true, narrow: 'secondary' },
+                    { label: '操作', width: '16%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,
@@ -310,10 +320,18 @@ export function createOverviewSection(kit: ClientKit) {
           envStats.length === 0
             ? h(Empty, { text: '暂无环境执行数据：选择环境执行一次接口调试。' })
             : h(
-                'table',
-                { className: 'tp-table tp-env-table' },
-                h('colgroup', null, h('col', { style: { width: '36%' } }), h('col', { style: { width: '20%' } }), h('col', { style: { width: '22%' } }), h('col', { style: { width: '22%' } })),
-                h('thead', null, h('tr', null, h('th', null, '环境'), h('th', null, '运行次数'), h('th', null, '通过率'), h('th', null, '平均耗时'))),
+                TableFrame,
+                {
+                  className: 'tp-table tp-env-table',
+                  tableId: 'api-overview-env-stats',
+                  narrowMode: 'table',
+                  columns: [
+                    { label: '环境', width: '36%', align: 'left' },
+                    { label: '运行次数', width: '20%', align: 'right', compact: true },
+                    { label: '通过率', width: '22%', align: 'right', compact: true },
+                    { label: '平均耗时', width: '22%', align: 'right', compact: true },
+                  ],
+                },
                 h(
                   'tbody',
                   null,
@@ -359,9 +377,18 @@ export function createOverviewSection(kit: ClientKit) {
               action: h(NavButton, { moduleId: 'api', pageId: 'interfaces', variant: 'default', size: 'sm' }, '去接口管理'),
             })
           : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, '执行方式'), h('th', null, '结果'), h('th', null, '开始时间'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'api-overview-activity',
+                narrowMode: 'table',
+                columns: [
+                  { label: '名称', width: '40%', align: 'left' },
+                  { label: '执行方式', width: '20%', align: 'center', compact: true },
+                  { label: '结果', width: '16%', align: 'center', compact: true },
+                  { label: '开始时间', width: '24%', align: 'right', optional: true, compact: true },
+                ],
+              },
               h(
                 'tbody',
                 null,

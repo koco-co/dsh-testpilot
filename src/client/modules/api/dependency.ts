@@ -22,6 +22,7 @@ export function createDependencySection(kit: ClientKit) {
     Field,
     Drawer,
     confirmDialog,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -502,24 +503,21 @@ export function createDependencySection(kit: ClientKit) {
       'div',
       { className: 'tp-deps-table-wrap' },
       h(
-        'table',
-        { className: 'tp-table' },
-        h(
-          'thead',
-          null,
-          h(
-            'tr',
-            null,
-            h('th', null, '源接口'),
-            h('th', null, '源字段'),
-            h('th', null, '目标接口'),
-            h('th', null, '目标参数'),
-            h('th', null, '参数位置'),
-            h('th', null, '状态'),
-            h('th', null, '依据'),
-            h('th', null, '操作'),
-          ),
-        ),
+        TableFrame,
+        {
+          className: 'tp-table',
+          tableId: 'api-dependency-mappings',
+          columns: [
+            { label: '源接口', width: '16%', align: 'left', narrow: 'secondary' },
+            { label: '源字段', width: '13%', align: 'left', narrow: 'hidden' },
+            { label: '目标接口', width: '16%', align: 'left', narrow: 'primary' },
+            { label: '目标参数', width: '13%', align: 'left', narrow: 'secondary' },
+            { label: '参数位置', width: '9%', align: 'center', compact: true, narrow: 'hidden' },
+            { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
+            { label: '依据', width: '12%', align: 'left', optional: true, narrow: 'hidden' },
+            { label: '操作', width: '12%', align: 'center' },
+          ],
+        },
         h(
           'tbody',
           null,

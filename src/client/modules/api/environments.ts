@@ -26,6 +26,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
     ErrorBanner,
     Empty,
     FilterBar,
+    TableFrame,
     Pager,
     usePaged,
     RowActions,
@@ -413,9 +414,18 @@ export function createEnvironmentsSection(kit: ClientKit) {
             shownVars.length === 0
               ? h(Empty, { text: draftVars.length === 0 ? '暂无环境变量，点击右上角「添加变量」新增。' : '没有匹配的变量名' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '变量名'), h('th', { style: { width: 130 } }, '类型'), h('th', null, '变量值'), h('th', { style: { width: 100 } }, '操作'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'api-environment-vars',
+                    narrowMode: 'table',
+                    columns: [
+                      { label: '变量名', width: '28%', align: 'left' },
+                      { label: '类型', width: '18%', align: 'center', compact: true },
+                      { label: '变量值', width: '40%', align: 'left' },
+                      { label: '操作', width: '14%', align: 'center' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
@@ -728,9 +738,18 @@ export function createEnvironmentsSection(kit: ClientKit) {
           : filteredEnvs.length === 0
             ? h(Empty, { text: '暂无匹配的测试环境', hint: '请调整搜索词或状态筛选。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '环境名称'), h('th', null, '请求基础地址 base_url'), h('th', null, '变量'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'api-environments-list',
+                  columns: [
+                    { label: '环境名称', width: '20%', align: 'left', narrow: 'primary' },
+                    { label: '请求基础地址 base_url', width: '28%', align: 'left', narrow: 'secondary' },
+                    { label: '变量', width: '22%', align: 'left', narrow: 'hidden' },
+                    { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    { label: '操作', width: '15%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,

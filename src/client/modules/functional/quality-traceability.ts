@@ -80,10 +80,20 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
         moduleItems.length === 0
           ? h(Empty, { text: '暂无功能模块' })
           : h(
-              'table',
-              // 覆盖审计只有四列，且每列都参与缺口判断，窄屏下不折叠。
-              { className: 'tp-table', 'data-tp-no-fold': true },
-              h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '覆盖状态'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'functional-coverage-modules',
+                // 覆盖审计只有四列，且每列都参与缺口判断，窄屏下不折叠。
+                noFold: true,
+                narrowMode: 'table',
+                columns: [
+                  { label: '功能模块', width: '44%', align: 'left' },
+                  { label: '业务规则', width: '18%', align: 'right', compact: true },
+                  { label: '测试用例', width: '18%', align: 'right', compact: true },
+                  { label: '覆盖状态', width: '20%', align: 'center', compact: true },
+                ],
+              },
               h(
                 'tbody',
                 null,
@@ -112,9 +122,17 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
           : rulesWithoutCase.length === 0
           ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'), h('span', { className: 'tp-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
           : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '规则'), h('th', null, '功能模块'), h('th', null, '状态'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'functional-coverage-gaps',
+                narrowMode: 'table',
+                columns: [
+                  { label: '规则', width: '58%', align: 'left' },
+                  { label: '功能模块', width: '24%', align: 'left', compact: true },
+                  { label: '状态', width: '18%', align: 'center', compact: true },
+                ],
+              },
               h(
                 'tbody',
                 null,

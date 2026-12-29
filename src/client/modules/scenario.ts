@@ -251,6 +251,7 @@ export function createScenarioModule(kit: ClientKit) {
     ActionMenu,
     BatchBar,
     FilterBar,
+    TableFrame,
     Pager,
     usePaged,
     downloadFile,
@@ -741,32 +742,32 @@ export function createScenarioModule(kit: ClientKit) {
                   React.Fragment,
                   null,
                   h(
-                    'div',
-                    { className: 'tp-table-scroll' },
+                    TableFrame,
+                    {
+                      className: 'tp-table',
+                      tableId: 'api-cases-list',
+                      columns: [
+                        {
+                          label: '',
+                          width: '4%',
+                          align: 'center',
+                          compact: true,
+                          header: h('input', { type: 'checkbox', checked: allVisibleCaseSelected, onChange: toggleAllVisibleCases, 'aria-label': '全选当前筛选用例' }),
+                        },
+                        { label: '用例名称', width: '24%', align: 'left', narrow: 'primary' },
+                        { label: '用例类型', width: '9%', align: 'center', compact: true, narrow: 'secondary' },
+                        { label: '来源', width: '14%', align: 'left', optional: true, narrow: 'hidden' },
+                        { label: '步骤数', width: '7%', align: 'right', compact: true, narrow: 'secondary' },
+                        { label: '验证状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
+                        { label: '启用状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
+                        { label: '更新时间', width: '11%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                        { label: '操作', width: '13%', align: 'center' },
+                      ],
+                    },
                     h(
-                      'table',
-                      { className: 'tp-table' },
-                      h(
-                        'thead',
-                        null,
-                        h(
-                          'tr',
-                          null,
-                          h('th', { style: { width: 36 } }, h('input', { type: 'checkbox', checked: allVisibleCaseSelected, onChange: toggleAllVisibleCases, 'aria-label': '全选当前筛选用例' })),
-                          h('th', { 'data-tp-narrow': 'primary' }, '用例名称'),
-                          h('th', { 'data-tp-narrow': 'secondary' }, '用例类型'),
-                          h('th', { 'data-tp-narrow': 'hidden' }, '来源'),
-                          h('th', { 'data-tp-narrow': 'secondary' }, '步骤数'),
-                          h('th', { 'data-tp-narrow': 'badge' }, '验证状态'),
-                          h('th', { 'data-tp-narrow': 'badge' }, '启用状态'),
-                          h('th', { 'data-tp-narrow': 'hidden' }, '更新时间'),
-                          h('th', null, '操作'),
-                        ),
-                      ),
-                      h(
-                        'tbody',
-                        null,
-                        pagedCases.items.map((item) =>
+                      'tbody',
+                      null,
+                      pagedCases.items.map((item) =>
                           h(
                             'tr',
                             { key: item.id },
@@ -807,7 +808,6 @@ export function createScenarioModule(kit: ClientKit) {
                         ),
                       ),
                     ),
-                  ),
                   h(Pager, { page: pagedCases.page, total: filteredCases.length, onPage: pagedCases.setPage }),
                 ),
       ),
@@ -966,20 +966,19 @@ export function createScenarioModule(kit: ClientKit) {
             : filteredItems.length === 0
               ? h(Empty, { text: '暂无匹配的节点流', hint: '请调整搜索词或状态筛选。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h(
-                    'thead',
-                    null,
-                    h('tr', null,
-                      h('th', { 'data-tp-narrow': 'secondary' }, '编号'),
-                      h('th', { 'data-tp-narrow': 'primary' }, '节点流与链路预览'),
-                      h('th', { 'data-tp-narrow': 'secondary' }, '步骤'),
-                      h('th', { 'data-tp-narrow': 'hidden' }, '最近执行'),
-                      h('th', { 'data-tp-narrow': 'badge' }, '状态'),
-                      h('th', null, '操作'),
-                    ),
-                  ),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'api-scenarios-list',
+                    columns: [
+                      { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary' },
+                      { label: '节点流与链路预览', width: '36%', align: 'left', narrow: 'primary' },
+                      { label: '步骤', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: '最近执行', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '操作', width: '18%', align: 'center' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,

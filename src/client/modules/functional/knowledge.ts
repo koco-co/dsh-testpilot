@@ -464,9 +464,18 @@ export function createKnowledgeSection(kit: ClientKit) {
                 : affected.length === 0
                   ? h(Empty, { text: '本次分析文本没有命中已有功能模块。' })
                   : h(
-                      'table',
-                      { className: 'tp-table' },
-                      h('thead', null, h('tr', null, h('th', null, '功能模块'), h('th', null, '业务规则'), h('th', null, '测试用例'), h('th', null, '状态'), h('th', null, '操作'))),
+                      TableFrame,
+                      {
+                        className: 'tp-table',
+                        tableId: 'functional-change-affected',
+                        columns: [
+                          { label: '功能模块', width: '40%', align: 'left', narrow: 'primary' },
+                          { label: '业务规则', width: '12%', align: 'right', compact: true, narrow: 'secondary' },
+                          { label: '测试用例', width: '12%', align: 'right', compact: true, narrow: 'secondary' },
+                          { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
+                          { label: '操作', width: '22%', align: 'center' },
+                        ],
+                      },
                       h(
                         'tbody',
                         null,
@@ -690,9 +699,20 @@ export function createKnowledgeSection(kit: ClientKit) {
                 : null,
               regressionBatches.length > 0
                 ? h(
-                    'table',
-                    { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '版本/里程碑'), h('th', null, '范围'), h('th', null, '状态'), h('th', null, '通过/总数'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                    TableFrame,
+                    {
+                      className: 'tp-table',
+                      tableId: 'functional-regression-batches',
+                      columns: [
+                        { label: '批次编号', width: '14%', align: 'left', compact: true, narrow: 'secondary' },
+                        { label: '版本/里程碑', width: '16%', align: 'left', narrow: 'primary' },
+                        { label: '范围', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
+                        { label: '状态', width: '12%', align: 'center', compact: true, narrow: 'badge' },
+                        { label: '通过/总数', width: '12%', align: 'right', compact: true, narrow: 'secondary' },
+                        { label: '创建时间', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                        { label: '操作', width: '18%', align: 'center' },
+                      ],
+                    },
                     h(
                       'tbody',
                       null,
@@ -760,9 +780,18 @@ export function createKnowledgeSection(kit: ClientKit) {
                             batchDetail.childRuns.length === 0
                               ? h('div', { className: 'tp-hint' }, '该批次暂无子运行记录。')
                               : h(
-                                  'table',
-                                  { className: 'tp-table' },
-                                  h('thead', null, h('tr', null, h('th', null, '子运行'), h('th', null, '端域'), h('th', null, '目标'), h('th', null, '状态'), h('th', null, '操作'))),
+                                  TableFrame,
+                                  {
+                                    className: 'tp-table',
+                                    tableId: 'functional-regression-child-runs',
+                                    columns: [
+                                      { label: '子运行', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                                      { label: '端域', width: '16%', align: 'center', compact: true, narrow: 'hidden' },
+                                      { label: '目标', width: '34%', align: 'left', narrow: 'primary' },
+                                      { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
+                                      { label: '操作', width: '20%', align: 'center' },
+                                    ],
+                                  },
                                   h(
                                     'tbody',
                                     null,
@@ -846,9 +875,18 @@ export function createKnowledgeSection(kit: ClientKit) {
                     ),
                     commits.length > 0
                       ? h(
-                          'table',
-                          { className: 'tp-table' },
-                          h('thead', null, h('tr', null, h('th', null, '提交'), h('th', null, '日期'), h('th', null, '作者'), h('th', null, '说明'), h('th', { style: { width: 112 } }, '操作'))),
+                          TableFrame,
+                          {
+                            className: 'tp-table',
+                            tableId: 'functional-source-commits',
+                            columns: [
+                              { label: '提交', width: '14%', align: 'left', compact: true, narrow: 'secondary' },
+                              { label: '日期', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                              { label: '作者', width: '16%', align: 'left', narrow: 'secondary' },
+                              { label: '说明', width: '40%', align: 'left', narrow: 'primary' },
+                              { label: '操作', width: '14%', align: 'center' },
+                            ],
+                          },
                           h(
                             'tbody',
                             null,

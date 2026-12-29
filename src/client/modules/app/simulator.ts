@@ -48,6 +48,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     Empty,
     StatCard,
     RowActions,
+    TableFrame,
     Pager,
     usePaged,
     showToast,
@@ -904,19 +905,21 @@ export function createAppSimulatorSection(kit: ClientKit) {
           info === null
             ? h(Empty, { text: toolchain.loading ? '正在探测运行环境…' : '未能获取运行环境信息', hint: '点「刷新」重新探测。' })
             : h(
-                'div',
-                { className: 'tp-table-frame' },
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'app-env-capabilities',
+                  narrowMode: 'table',
+                  columns: [
+                    { label: '能力项', width: '24%', align: 'left' },
+                    { label: '检测结果', width: '58%', align: 'left' },
+                    { label: '状态', width: '18%', align: 'center', compact: true },
+                  ],
+                },
                 h(
-                  'div',
-                  { className: 'tp-table-scroll' },
-                  h(
-                    'table',
-                    { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', null, '能力项'), h('th', null, '检测结果'), h('th', null, '状态'))),
-                    h(
-                      'tbody',
-                      null,
-                      rows.map((row) =>
+                  'tbody',
+                  null,
+                  rows.map((row) =>
                         h(
                           'tr',
                           { key: row.key },
@@ -947,8 +950,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       ),
                     ),
                   ),
-                ),
-              ),
         ),
       ),
       h(
@@ -1004,19 +1005,23 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       hint: imageQuery.trim() !== '' ? '尝试清空搜索关键词或切换筛选。' : '可点「刷新」重新拉取稳定渠道目录。',
                     })
                   : h(
-                      'div',
-                      { className: 'tp-table-frame' },
+                      TableFrame,
+                      {
+                        className: 'tp-table',
+                        tableId: 'app-android-images',
+                        columns: [
+                          { label: 'API', width: '12%', align: 'left', compact: true, narrow: 'secondary' },
+                          { label: '镜像类型', width: '24%', align: 'left', narrow: 'primary' },
+                          { label: 'ABI', width: '16%', align: 'left', compact: true, narrow: 'hidden' },
+                          { label: '占用', width: '14%', align: 'right', compact: true, narrow: 'secondary' },
+                          { label: '状态', width: '16%', align: 'center', compact: true, narrow: 'badge' },
+                          { label: '操作', width: '18%', align: 'center' },
+                        ],
+                      },
                       h(
-                        'div',
-                        { className: 'tp-table-scroll' },
-                        h(
-                          'table',
-                          { className: 'tp-table' },
-                          h('thead', null, h('tr', null, h('th', null, 'API'), h('th', null, '镜像类型'), h('th', null, 'ABI'), h('th', null, '占用'), h('th', null, '状态'), h('th', null, '操作'))),
-                          h(
-                            'tbody',
-                            null,
-                            pagedImages.items.map((image) => {
+                        'tbody',
+                        null,
+                        pagedImages.items.map((image) => {
                               const rowBusy = imageJobActive && imageJob !== null && imageJob.imageId === image.id
                               const rowFailed = imageJob !== null && imageJob.imageId === image.id && imageJob.status === 'failed'
                               const usedBy = image.usedByAvds.length
@@ -1063,8 +1068,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
                             }),
                           ),
                         ),
-                      ),
-                    ),
           h(Pager, { page: pagedImages.page, total: visibleImages.length, onPage: pagedImages.setPage }),
         ),
       ),
@@ -1149,27 +1152,24 @@ export function createAppSimulatorSection(kit: ClientKit) {
                         hint: avdQuery.trim() !== '' ? '尝试清空搜索关键词或切换筛选。' : '点「创建虚拟设备」按向导创建第一个虚拟设备。',
                       })
                     : h(
-                        'div',
-                        { className: 'tp-table-frame' },
+                        TableFrame,
+                        {
+                          className: 'tp-table',
+                          tableId: 'app-avds-list',
+                          columns: [
+                            { label: '名称', width: '24%', align: 'left', narrow: 'primary' },
+                            { label: '镜像', width: '18%', align: 'left', narrow: 'secondary' },
+                            { label: '机型', width: '12%', align: 'left', narrow: 'secondary' },
+                            { label: '内存 / 磁盘', width: '13%', align: 'right', compact: true, narrow: 'hidden' },
+                            { label: '来源', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
+                            { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                            { label: '操作', width: '15%', align: 'center' },
+                          ],
+                        },
                         h(
-                          'div',
-                          { className: 'tp-table-scroll' },
-                          h(
-                            'table',
-                            { className: 'tp-table' },
-                            h('thead', null, h('tr', null,
-                              h('th', { 'data-tp-narrow': 'primary' }, '名称'),
-                              h('th', { 'data-tp-narrow': 'secondary' }, '镜像'),
-                              h('th', { 'data-tp-narrow': 'secondary' }, '机型'),
-                              h('th', { 'data-tp-narrow': 'hidden' }, '内存 / 磁盘'),
-                              h('th', { 'data-tp-narrow': 'hidden' }, '来源'),
-                              h('th', { 'data-tp-narrow': 'badge' }, '状态'),
-                              h('th', null, '操作'),
-                            )),
-                            h(
-                              'tbody',
-                              null,
-                              pagedAvds.items.map((avd) =>
+                          'tbody',
+                          null,
+                          pagedAvds.items.map((avd) =>
                                 h(
                                   'tr',
                                   { key: avd.name },
@@ -1245,8 +1245,6 @@ export function createAppSimulatorSection(kit: ClientKit) {
                               ),
                             ),
                           ),
-                        ),
-                      ),
           h(Pager, { page: pagedAvds.page, total: visibleAvds.length, onPage: pagedAvds.setPage }),
         ),
       ),
@@ -1263,9 +1261,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 action: h(NavButton, { moduleId: 'app', pageId: 'devices', variant: 'default' }, '去设备管理'),
               })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, '平台'), h('th', null, '序列号'), h('th', null, '状态'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'app-sim-devices',
+                  columns: [
+                    { label: '名称', width: '28%', align: 'left', narrow: 'primary' },
+                    { label: '平台', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
+                    { label: '序列号', width: '24%', align: 'left', narrow: 'secondary' },
+                    { label: '状态', width: '16%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '操作', width: '20%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,
@@ -1334,9 +1341,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 hint: '在上方虚拟设备列表中点「启动」，开机完成后会在这里显示 adb 连接状态、启动耗时与日志入口。',
               })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, '序列号'), h('th', null, '状态'), h('th', null, '启动耗时'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'app-sim-sessions',
+                  columns: [
+                    { label: '名称', width: '28%', align: 'left', narrow: 'primary' },
+                    { label: '序列号', width: '22%', align: 'left', narrow: 'secondary' },
+                    { label: '状态', width: '16%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '启动耗时', width: '14%', align: 'right', compact: true, narrow: 'secondary' },
+                    { label: '操作', width: '20%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,

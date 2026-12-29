@@ -174,6 +174,7 @@ export function createCasesDrawers(
     TagInput,
     DrawerNav,
     navigateWorkbench,
+    TableFrame,
   } = kit
   const { ReviewBadge, SharedStepPicker, StructuredStepsEditor, TableImportDrawer, SharedStepsDrawer } = deps
 
@@ -440,9 +441,17 @@ export function createCasesDrawers(
               { title: '测试步骤与预期结果' },
               detail.structuredSteps && detail.structuredSteps.length > 0
                 ? h(
-                    'table',
-                    { className: 'tp-table' },
-                    h('thead', null, h('tr', null, h('th', { style: { width: 48 } }, '#'), h('th', null, '操作步骤'), h('th', null, '预期结果'))),
+                    TableFrame,
+                    {
+                      className: 'tp-table',
+                      tableId: 'case-detail-steps',
+                      narrowMode: 'table',
+                      columns: [
+                        { label: '#', width: '8%', align: 'right', compact: true },
+                        { label: '操作步骤', width: '46%', align: 'left' },
+                        { label: '预期结果', width: '46%', align: 'left' },
+                      ],
+                    },
                     h(
                       'tbody',
                       null,

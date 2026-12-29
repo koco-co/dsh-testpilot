@@ -34,6 +34,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
     Field,
     AssertionsTable,
     CsvImportButton,
+    TableFrame,
   } = kit
 
   const STEP_KIND_LABEL: Record<string, string> = { request: '调用接口', wait: '等待', condition: '条件分支', loop: '循环控制', db_assert: '只读 DB 断言' }
@@ -77,9 +78,16 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
       const entries = Object.entries(headers ?? {})
       if (entries.length === 0) return h('div', { className: 'tp-hint' }, emptyText)
       return h(
-        'table',
-        { className: 'tp-table tp-step-kv-table' },
-        h('thead', null, h('tr', null, h('th', null, 'Header'), h('th', null, '值'))),
+        TableFrame,
+        {
+          className: 'tp-table tp-step-kv-table',
+          tableId: 'scenario-step-headers',
+          narrowMode: 'table',
+          columns: [
+            { label: 'Header', width: '36%', align: 'left' },
+            { label: '值', width: '64%', align: 'left' },
+          ],
+        },
         h(
           'tbody',
           null,
@@ -292,9 +300,16 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
             null,
             h('div', { className: 'tp-hint' }, '提取变量'),
             h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '变量'), h('th', null, '值'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'scenario-extracted-vars',
+                narrowMode: 'table',
+                columns: [
+                  { label: '变量', width: '36%', align: 'left' },
+                  { label: '值', width: '64%', align: 'left' },
+                ],
+              },
               h(
                 'tbody',
                 null,
@@ -321,9 +336,18 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
       items.length === 0
         ? h('div', { className: 'tp-hint' }, '还没有执行记录。')
         : h(
-            'table',
-            { className: 'tp-table' },
-            h('thead', null, h('tr', null, h('th', null, '节点流'), h('th', null, '运行'), h('th', null, '状态'), h('th', null, '时间'), h('th', null, '操作'))),
+            TableFrame,
+            {
+              className: 'tp-table',
+              tableId: 'scenario-history-runs',
+              columns: [
+                { label: '节点流', width: '20%', align: 'left', compact: true, narrow: 'secondary' },
+                { label: '运行', width: '20%', align: 'left', compact: true, narrow: 'primary' },
+                { label: '状态', width: '16%', align: 'center', compact: true, narrow: 'badge' },
+                { label: '时间', width: '26%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                { label: '操作', width: '18%', align: 'center' },
+              ],
+            },
             h(
               'tbody',
               null,
@@ -632,9 +656,18 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
             DrawerSection,
             { title: `数据行执行结果（${rowOutcome.summary.passed}/${rowOutcome.summary.total} 通过）` },
             h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '序号'), h('th', null, '数据名'), h('th', null, '运行'), h('th', null, '状态'), h('th', null, '耗时'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'scenario-data-row-outcome',
+                columns: [
+                  { label: '序号', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
+                  { label: '数据名', width: '32%', align: 'left', narrow: 'primary' },
+                  { label: '运行', width: '24%', align: 'left', compact: true, narrow: 'secondary' },
+                  { label: '状态', width: '18%', align: 'center', compact: true, narrow: 'badge' },
+                  { label: '耗时', width: '16%', align: 'right', compact: true, narrow: 'hidden' },
+                ],
+              },
               h(
                 'tbody',
                 null,

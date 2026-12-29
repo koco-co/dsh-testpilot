@@ -12,7 +12,7 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
     h, useState, call, useLoad, useAutoRefresh, isRunActive, usePageMemory,
     confirmDialog, nowText,
     Button, Badge, RowActions, Select, Modal, PageHead, ErrorBanner,
-    Drawer, DrawerSection, Empty, StatCard, EntityRef, FilterBar, Pager, usePaged, runStatusLabel,
+    Drawer, DrawerSection, Empty, StatCard, EntityRef, FilterBar, TableFrame, Pager, usePaged, runStatusLabel,
   } = kit
 
   function AppFlowsPage(): JSX.Element {
@@ -138,9 +138,19 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
             : filteredItems.length === 0
               ? h(Empty, { text: '暂无匹配的 APP 公共流程', hint: '请调整搜索词或筛选条件。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '说明'), h('th', null, '字符数'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'app-flows-list',
+                    columns: [
+                      { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary' },
+                      { label: '名称', width: '24%', align: 'left', narrow: 'primary' },
+                      { label: '说明', width: '24%', align: 'left', narrow: 'secondary' },
+                      { label: '字符数', width: '10%', align: 'right', compact: true, narrow: 'hidden' },
+                      { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      { label: '操作', width: '16%', align: 'center' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
@@ -460,9 +470,20 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
             : filteredItems.length === 0
               ? h(Empty, { text: '暂无匹配的 APP 串行套件', hint: '请调整搜索词或筛选条件。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '脚本数'), h('th', null, '脚本'), h('th', null, '状态'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'app-suites-list',
+                    columns: [
+                      { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary' },
+                      { label: '名称', width: '20%', align: 'left', narrow: 'primary' },
+                      { label: '脚本数', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: '脚本', width: '20%', align: 'left', narrow: 'hidden' },
+                      { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      { label: '操作', width: '16%', align: 'center' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,

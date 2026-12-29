@@ -29,6 +29,7 @@ export function createPerfDatasetsPlansSection(
     EntityRef,
     RowActions,
     FilterBar,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -167,9 +168,20 @@ export function createPerfDatasetsPlansSection(
           : filteredItems.length === 0
             ? h(Empty, { text: '暂无匹配的压测数据集', hint: '请调整搜索词。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '行数'), h('th', null, '字段'), h('th', null, '引用场景'), h('th', null, '更新时间'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'perf-datasets-list',
+                  columns: [
+                    { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary' },
+                    { label: '名称', width: '20%', align: 'left', narrow: 'primary' },
+                    { label: '行数', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
+                    { label: '字段', width: '18%', align: 'left', narrow: 'hidden' },
+                    { label: '引用场景', width: '16%', align: 'left', narrow: 'hidden' },
+                    { label: '更新时间', width: '14%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    { label: '操作', width: '13%', align: 'center' },
+                  ],
+                },
                 h('tbody', null, pagedItems.items.map((dataset) => {
                   const refs = refScenarios(dataset.id)
                   return h('tr', { key: dataset.id },
@@ -270,8 +282,14 @@ export function createPerfDatasetsPlansSection(
             h('div', { className: 'tp-stack' },
               opened.description ? h('p', { className: 'tp-hint' }, opened.description) : null,
               h(DrawerSection, { title: '数据行（前 20 行）' },
-                h('table', { className: 'tp-table' },
-                  h('thead', null, h('tr', null, Object.keys(opened.rows[0] ?? {}).map((key) => h('th', { key }, key)))),
+                h(
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'perf-dataset-detail-rows',
+                    narrowMode: 'table',
+                    columns: Object.keys(opened.rows[0] ?? {}).map((key) => ({ label: key, align: 'left' as const })),
+                  },
                   h('tbody', null, opened.rows.slice(0, 20).map((row, index) => h('tr', { key: index }, Object.keys(row).map((key) => h('td', { key, className: 'tp-mono' }, row[key]))))),
                 ),
               ),
@@ -460,9 +478,20 @@ export function createPerfDatasetsPlansSection(
           : filteredItems.length === 0
             ? h(Empty, { text: '暂无匹配的压测计划', hint: '请调整搜索词或状态筛选。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '压测场景'), h('th', null, '执行时间'), h('th', null, '状态'), h('th', null, '最近执行'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'perf-plans-list',
+                  columns: [
+                    { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary' },
+                    { label: '名称', width: '20%', align: 'left', narrow: 'primary' },
+                    { label: '压测场景', width: '18%', align: 'left', narrow: 'secondary' },
+                    { label: '执行时间', width: '13%', align: 'left', compact: true, narrow: 'hidden' },
+                    { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '最近执行', width: '14%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    { label: '操作', width: '16%', align: 'center' },
+                  ],
+                },
                 h('tbody', null, pagedItems.items.map((plan) => h('tr', { key: plan.id },
                   h('td', { className: 'tp-mono' }, plan.id),
                   h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint', style: { color: 'var(--tp-danger-text)' } }, plan.lastError) : null)),

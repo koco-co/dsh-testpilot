@@ -35,6 +35,7 @@ export function createAppOverviewSection(kit: ClientKit) {
     FilterBar,
     Pager,
     usePaged,
+    TableFrame,
   } = kit
 
   /** APP 测试报告（v1.14）：诚实空态 + 资产就绪度；无 APP 运行数据时不伪造报告。 */
@@ -101,9 +102,18 @@ export function createAppOverviewSection(kit: ClientKit) {
           : filteredRuns.length === 0
             ? h(Empty, { text: '暂无匹配的 APP 运行记录', hint: '请调整搜索词或状态筛选。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h('thead', null, h('tr', null, h('th', null, '运行'), h('th', null, '脚本'), h('th', null, '状态'), h('th', null, '开始时间'), h('th', null, '操作'))),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'app-overview-runs',
+                  columns: [
+                    { label: '运行', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                    { label: '脚本', width: '34%', align: 'left', narrow: 'primary' },
+                    { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '开始时间', width: '20%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    { label: '操作', width: '16%', align: 'center' },
+                  ],
+                },
                 h('tbody', null, pagedRuns.items.map((run) => {
                   const url = run.request?.url ?? ''
                   const sid = url.startsWith('app://') ? url.slice('app://'.length) : ''
@@ -128,9 +138,25 @@ export function createAppOverviewSection(kit: ClientKit) {
         scriptItems.length === 0
           ? h(Empty, { text: '暂无 APP 脚本资产', hint: '先新建 Appium / WebdriverIO 脚本。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'default' }, '新建脚本') })
           : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '脚本'), h('th', null, '平台'), h('th', null, '所属套件'), h('th', null, '执行状态', h(InfoTip, { text: '展示最近一次运行结果，未执行时显示「未执行」。' })))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'app-overview-readiness',
+                columns: [
+                  { label: '编号', width: '13%', align: 'left', compact: true, narrow: 'secondary' },
+                  { label: '脚本', width: '31%', align: 'left', narrow: 'primary' },
+                  { label: '平台', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
+                  { label: '所属套件', width: '26%', align: 'left', narrow: 'secondary' },
+                  {
+                    label: '执行状态',
+                    width: '18%',
+                    align: 'center',
+                    compact: true,
+                    narrow: 'badge',
+                    header: h('span', null, '执行状态', h(InfoTip, { text: '展示最近一次运行结果，未执行时显示「未执行」。' })),
+                  },
+                ],
+              },
               h('tbody', null, scriptItems.map((script) => {
                 const inSuites = suiteItems.filter((suite) => suite.appScriptIds.includes(script.id))
                 const latestRun = runItems.find((r) => r.request?.url === `app://${script.id}`) ?? null

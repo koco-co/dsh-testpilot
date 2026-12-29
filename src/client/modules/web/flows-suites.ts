@@ -406,9 +406,20 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         : filtered.length === 0
           ? h(Empty, { text: '暂无匹配的 Web 测试套件', hint: '请调整搜索词。' })
           : h(
-              'table',
-              { className: 'tp-table' },
-              h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '名称'), h('th', null, '浏览器矩阵'), h('th', null, '用例数'), h('th', null, '用例'), h('th', null, '更新时间'), h('th', null, '操作'))),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'web-suites-list',
+                columns: [
+                  { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary' },
+                  { label: '名称', width: '19%', align: 'left', narrow: 'primary' },
+                  { label: '浏览器矩阵', width: '16%', align: 'left', narrow: 'hidden' },
+                  { label: '用例数', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
+                  { label: '用例', width: '19%', align: 'left', narrow: 'hidden' },
+                  { label: '更新时间', width: '13%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                  { label: '操作', width: '15%', align: 'center' },
+                ],
+              },
               h('tbody', null,
                 paged.items.map((item) => h('tr', { key: item.id },
                   h('td', { className: 'tp-mono' }, item.id),

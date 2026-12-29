@@ -656,9 +656,18 @@ export function createOverviewSection(kit: ClientKit) {
             docItems.length === 0
               ? h(Empty, { text: '暂无需求文档', hint: '在「项目文档」粘贴 PRD 或上传文件，再用「整理需求」生成草稿。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '编号'), h('th', null, '标题'), h('th', null, '格式'), h('th', null, '状态'), h('th', null, '更新时间'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'functional-overview-docs',
+                    columns: [
+                      { label: '编号', width: '14%', align: 'left', compact: true, narrow: 'secondary' },
+                      { label: '标题', width: '44%', align: 'left', narrow: 'primary' },
+                      { label: '格式', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
+                      { label: '状态', width: '12%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '更新时间', width: '18%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,

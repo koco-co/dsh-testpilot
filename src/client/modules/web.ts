@@ -54,6 +54,7 @@ export function createWebModule(kit: ClientKit) {
     FilterBar,
     Pager,
     usePaged,
+    TableFrame,
     showToast,
     buildWebScriptAiTask,
   } = kit
@@ -257,13 +258,19 @@ export function createWebModule(kit: ClientKit) {
   function WebStepsTable(props: { steps: WebRunStep[] }): JSX.Element {
     if (props.steps.length === 0) return h(Empty, { text: '没有步骤记录。' })
     return h(
-      'table',
-      { className: 'tp-table' },
-      h(
-        'thead',
-        null,
-        h('tr', null, ['步骤', '名称', '状态', '耗时', '错误'].map((label) => h('th', { key: label }, label))),
-      ),
+      TableFrame,
+      {
+        className: 'tp-table',
+        tableId: 'web-run-steps',
+        narrowMode: 'table',
+        columns: [
+          { label: '步骤', width: '10%', align: 'left', compact: true },
+          { label: '名称', width: '28%', align: 'left' },
+          { label: '状态', width: '12%', align: 'center', compact: true },
+          { label: '耗时', width: '12%', align: 'right', compact: true },
+          { label: '错误', width: '38%', align: 'left' },
+        ],
+      },
       h(
         'tbody',
         null,

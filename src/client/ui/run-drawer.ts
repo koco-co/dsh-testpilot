@@ -48,6 +48,7 @@ export function createRunDrawerSection(kit: ClientKit) {
     DefectStatusBadge,
     DEFECT_ACTIONS,
     DrawerNav,
+    TableFrame,
     showToast,
   } = kit
 
@@ -55,9 +56,18 @@ export function createRunDrawerSection(kit: ClientKit) {
   function AssertionsTable({ items }: { items: AssertionDisplayItem[] }): JSX.Element {
     if (items.length === 0) return h(Empty, { text: '本次运行没有断言。' })
     return h(
-      'table',
-      { className: 'tp-table' },
-      h('thead', null, h('tr', null, h('th', null, '类型'), h('th', null, '预期'), h('th', null, '实际'), h('th', null, '结果'))),
+      TableFrame,
+      {
+        className: 'tp-table',
+        tableId: 'run-drawer-assertions',
+        narrowMode: 'table',
+        columns: [
+          { label: '类型', width: '18%', align: 'left', compact: true },
+          { label: '预期', width: '34%', align: 'left' },
+          { label: '实际', width: '34%', align: 'left' },
+          { label: '结果', width: '14%', align: 'center', compact: true },
+        ],
+      },
       h(
         'tbody',
         null,
@@ -493,23 +503,20 @@ export function createRunDrawerSection(kit: ClientKit) {
                       : null,
                   ),
                   h(
-                    'table',
-                    { className: 'tp-table' },
-                    h(
-                      'thead',
-                      null,
-                      h(
-                        'tr',
-                        null,
-                        h('th', { className: 'tp-nowrap' }, '步骤'),
-                        h('th', { style: { minWidth: 140 } }, '名称'),
-                        h('th', { className: 'tp-nowrap' }, '类型'),
-                        h('th', { className: 'tp-nowrap' }, '状态'),
-                        h('th', { className: 'tp-nowrap' }, '状态码'),
-                        h('th', { className: 'tp-nowrap' }, '耗时'),
-                        h('th', null, '错误'),
-                      ),
-                    ),
+                    TableFrame,
+                    {
+                      className: 'tp-table',
+                      tableId: 'run-drawer-steps',
+                      columns: [
+                        { label: '步骤', width: '10%', align: 'left', compact: true, narrow: 'secondary' },
+                        { label: '名称', width: '24%', align: 'left', narrow: 'primary' },
+                        { label: '类型', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
+                        { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                        { label: '状态码', width: '9%', align: 'right', compact: true, narrow: 'hidden' },
+                        { label: '耗时', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
+                        { label: '错误', width: '25%', align: 'left', narrow: 'hidden' },
+                      ],
+                    },
                     h(
                       'tbody',
                       null,

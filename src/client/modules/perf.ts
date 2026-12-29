@@ -129,9 +129,18 @@ export function createPerfModule(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, 'SLA 判定'), h('span', { className: 'tp-hint' }, effectiveSla.isDefault ? '内置默认阈值（P95 2000ms / P99 5000ms / 错误率 1%）' : '使用场景自定义 SLA 阈值')),
         h(
-          'table',
-          { className: 'tp-table' },
-          h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, '目标'), h('th', null, '实测'), h('th', null, '判定'))),
+          TableFrame,
+          {
+            className: 'tp-table',
+            tableId: 'perf-sla-verdict',
+            narrowMode: 'table',
+            columns: [
+              { label: '指标', width: '28%', align: 'left' },
+              { label: '目标', width: '24%', align: 'right' },
+              { label: '实测', width: '24%', align: 'right' },
+              { label: '判定', width: '24%', align: 'center', compact: true },
+            ],
+          },
           h('tbody', null, slaRows.map((row) => h('tr', { key: row.metric },
             h('td', null, row.metric),
             h('td', { className: 'tp-mono' }, row.target),
@@ -272,9 +281,18 @@ export function createPerfModule(kit: ClientKit) {
               : null,
             result.monitorSnapshot.panels && result.monitorSnapshot.panels.length > 0
               ? h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, 'Prometheus 面板'), h('th', null, 'PromQL'), h('th', null, '均值'), h('th', null, '峰值'), h('th', null, '末值'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'perf-monitor-snapshot',
+                    columns: [
+                      { label: 'Prometheus 面板', width: '22%', align: 'left', narrow: 'primary' },
+                      { label: 'PromQL', width: '36%', align: 'left', narrow: 'hidden' },
+                      { label: '均值', width: '14%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: '峰值', width: '14%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: '末值', width: '14%', align: 'right', compact: true, narrow: 'hidden' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
@@ -949,8 +967,14 @@ export function createPerfModule(kit: ClientKit) {
               ),
               opened.datasetId && datasetOf(opened.datasetId)
                 ? h(DrawerSection, { title: '数据行（前 5 行）' },
-                    h('table', { className: 'tp-table' },
-                      h('thead', null, h('tr', null, Object.keys((datasetOf(opened.datasetId)?.rows[0] ?? {})).map((key) => h('th', { key }, key)))),
+                    h(
+                      TableFrame,
+                      {
+                        className: 'tp-table',
+                        tableId: 'perf-scenario-dataset-preview',
+                        narrowMode: 'table',
+                        columns: Object.keys((datasetOf(opened.datasetId)?.rows[0] ?? {})).map((key) => ({ label: key, align: 'left' as const })),
+                      },
                       h('tbody', null, (datasetOf(opened.datasetId)?.rows ?? []).slice(0, 5).map((row, index) => h('tr', { key: index }, Object.keys(row).map((key) => h('td', { key, className: 'tp-mono' }, row[key]))))),
                     ),
                   )

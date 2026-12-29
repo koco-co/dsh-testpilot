@@ -37,7 +37,7 @@ export function packSteps(rows: StructuredStepItem[]): { steps: string[]; struct
 }
 
 export function createCasesAuxComponents(kit: ClientKit) {
-  const { h, useState, call, Select, ErrorBanner, Empty, Field, Drawer, DrawerSection } = kit
+  const { h, useState, call, Select, ErrorBanner, Empty, Field, Drawer, DrawerSection, TableFrame } = kit
 
   function SharedStepPicker(props: {
     sharedSteps: SharedStepItem[]
@@ -321,9 +321,18 @@ export function createCasesAuxComponents(kit: ClientKit) {
               : null,
             importPreview.preview.length > 0
               ? h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '行号'), h('th', null, '标题'), h('th', null, '优先级'), h('th', null, '步骤数'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'cases-import-preview',
+                    narrowMode: 'table',
+                    columns: [
+                      { label: '行号', width: '12%', align: 'right', compact: true },
+                      { label: '标题', width: '58%', align: 'left' },
+                      { label: '优先级', width: '15%', align: 'center', compact: true },
+                      { label: '步骤数', width: '15%', align: 'right', compact: true },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
