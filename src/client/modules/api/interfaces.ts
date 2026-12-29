@@ -12,6 +12,7 @@ import { SOURCE_LABEL } from '../../workbench-config.js'
 import { createInterfacesFormSection } from './interfaces-form.js'
 import { createInterfacesWorkbenchSection } from './interfaces-workbench.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { createInterfacesOverlays } from './interfaces-drawers.js'
 
 /** 「更多」动作菜单项的内联样式：宿主未提供菜单组件，按需在此维护。 */
 
@@ -32,6 +33,7 @@ interface ImportRecordItem {
 }
 
 export function createInterfacesSection(kit: ClientKit) {
+  const { renderInterfacesOverlays } = createInterfacesOverlays(kit)
   const {
     h,
     useState,
@@ -47,9 +49,7 @@ export function createInterfacesSection(kit: ClientKit) {
     Badge,
     Button,
     Select,
-    Modal,
     ErrorBanner,
-    Drawer,
     Empty,
     Skeleton,
     StatCard,
@@ -784,516 +784,72 @@ export function createInterfacesSection(kit: ClientKit) {
                 ),
               ),
         h(Pager, { page: pagedInterfaces.page, total: sortedInterfaces.length, onPage: pagedInterfaces.setPage }),
-        historyOpen
-          ? h(
-              Drawer,
-              {
-                title: '导入历史',
-                subtitle: '按工作区隔离，仅展示当前工作区的导入记录。',
-                backdropDismiss: true,
-                onClose: () => setHistoryOpen(false),
-              },
-              historyError ? h(ErrorBanner, { error: historyError }) : null,
-              historyLoading
-                ? h('div', { className: 'tp-hint' }, '正在读取导入记录…')
-                : (historyItems ?? []).length === 0
-                  ? h(Empty, { text: '暂无导入记录', hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，每次导入摘要将留存此处。' })
-                  : h(
-                      'div',
-                      { className: 'tp-stack', style: { gap: 10 } },
-                      (historyItems ?? []).map((item) =>
-                        h(summary.SummaryRow, {
-                          key: item.id,
-                          title: `${item.title || '未命名文档'}${item.version ? ` ${item.version}` : ''}`,
-                          meta: `${nowText(item.createdAt)} · ${item.source === 'postman' ? 'Postman' : 'OpenAPI'}${item.fileName ? ` · ${item.fileName}` : ''}${item.createdBy === 'ai' ? ' · AI 触发' : ''}`,
-                          metrics: [
-                            { label: '新增', value: item.imported },
-                            { label: '补全', value: item.enriched },
-                            { label: '已存在', value: item.skippedExisting },
-                            { label: '跳过', value: item.skipped },
-                          ],
-                          extra: h(
-                            'div',
-                            { className: 'tp-row', style: { justifyContent: 'flex-end' } },
-                            h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { setImportSummary(item); setHistoryOpen(false) } }, '在页面上查看'),
-                            h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeImportRecord(item) } }, '删除'),
-                          ),
-                        }),
-                      ),
-                    ),
-            )
-          : null,
-        showImport
-          ? h(
-              Modal,
-              {
-                title: '导入接口文档',
-                description: `资料和任务说明将发送到当前工作区的测试模式对话。`,
-                wide: true,
-                onClose: () => setShowImport(false),
-                footer: h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', width: '100%' } },
-                  importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
-                    ? h(
-                        'div',
-                        { className: 'tp-row', style: { gap: 6 } },
-                        h(Button, { disabled: busy || uploading, onClick: () => { void previewImportDiff() } }, '预览差异'),
-                        h(Button, { disabled: busy || uploading, onClick: () => { void doImport(undefined, Boolean(contractPreview)) } }, contractPreview ? '应用勾选变更' : '直接解析 OpenAPI'),
-                      )
-                    : h('span', null),
-                  h(
-                    'div',
-                    { className: 'tp-row' },
-                    h(Button, { onClick: () => setShowImport(false) }, '取消'),
-                    h(Button, { variant: 'primary', disabled: busy || uploading, onClick: () => { void importViaAi() } }, busy ? '准备中…' : '解析并进入 AI 对话 →'),
-                  ),
-                ),
-              },
-              h(
-                'div',
-                { className: 'tp-stack', style: { gap: 14 } },
-                contractPreview
-                  ? h(
-                      'div',
-                      { className: 'tp-drawer-section' },
-                      h('h4', null, contractPreview.unchanged ? '契约差异预览（无差异）' : `契约差异预览：新增 ${contractPreview.added?.length ?? 0} · 变更 ${contractPreview.updated?.length ?? 0} · 移除 ${contractPreview.removed?.length ?? 0}`),
-                      contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
-                        ? h(
-                            'div',
-                            { className: 'tp-stack', style: { gap: 6, marginTop: 6 } },
-                            h('div', { className: 'tp-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`),
-                            h(
-                              'div',
-                              { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
-                              contractPreview.affectedCases?.length
-                                ? h(
-                                    'button',
-                                    {
-                                      type: 'button',
-                                      className: 'tp-btn tp-btn-sm',
-                                      'data-testid': 'contract-preview-jump-cases',
-                                      onClick: () => {
-                                        setShowImport(false)
-                                        navigateWorkbench('testsuite', 'cases')
-                                      },
-                                    },
-                                    `查看受影响用例（${contractPreview.affectedCases.length}）→`,
-                                  )
-                                : null,
-                              contractPreview.affectedScenarios?.length
-                                ? (contractPreview.affectedScenarios as Array<{ id: string; name?: string }>).slice(0, 5).map((sc) =>
-                                    h(
-                                      'button',
-                                      {
-                                        key: sc.id,
-                                        type: 'button',
-                                        className: 'tp-btn tp-btn-sm',
-                                        'data-testid': 'contract-preview-jump-scenario',
-                                        onClick: () => {
-                                          setShowImport(false)
-                                          if (typeof window !== 'undefined') {
-                                            window.location.hash = `#/api/cases?id=${encodeURIComponent(sc.id)}`
-                                          } else {
-                                            navigateWorkbench('api', 'cases')
-                                          }
-                                        },
-                                      },
-                                      `跳转节点流 ${sc.id}${sc.name ? `（${sc.name}）` : ''} →`,
-                                    ),
-                                  )
-                                : null,
-                              contractPreview.affectedScenarios?.length || contractPreview.affectedCases?.length
-                                ? h(
-                                    'button',
-                                    {
-                                      type: 'button',
-                                      className: 'tp-btn tp-btn-sm',
-                                      'data-testid': 'contract-preview-ai-heal',
-                                      onClick: () => {
-                                        setShowImport(false)
-                                        void launchContractRepairAi(
-                                          contractPreview.affectedScenarios ?? [],
-                                          contractPreview.affectedCases ?? [],
-                                          contractPreview.updated ?? [],
-                                        )
-                                      },
-                                    },
-                                    '一键交 AI 修复草稿',
-                                  )
-                                : null,
-                            ),
-                          )
-                        : null,
-                      (contractPreview.updated ?? []).map((u: any) =>
-                        h(
-                          'div',
-                          { key: u.interfaceId, className: 'tp-stack', style: { marginTop: 6 } },
-                          h('div', { className: 'tp-mono' }, `${u.interfaceId} · ${u.key}`),
-                          (u.changes ?? []).map((ch: any) => {
-                            const key = `${u.interfaceId}:${ch.field}`
-                            return h(
-                              'label',
-                              { key, className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
-                              h('input', {
-                                type: 'checkbox',
-                                checked: Boolean(selectedDiffFields[key]),
-                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                  setSelectedDiffFields((prev) => ({ ...prev, [key]: e.target.checked })),
-                              }),
-                              h('span', { className: 'tp-hint' }, `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`),
-                            )
-                          }),
-                        ),
-                      ),
-                    )
-                  : null,
-                h(
-                  'div',
-                  { className: 'tp-tabs', role: 'tablist' },
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'file', className: `tp-tab${importTab === 'file' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('file'); setImportUrlError('') } }, '本地文件'),
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'paste', className: `tp-tab${importTab === 'paste' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('paste'); setImportUrlError(''); setImportFileError('') } }, '粘贴 cURL / 文档'),
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'url', className: `tp-tab${importTab === 'url' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('url'); setImportFileError('') } }, '在线地址'),
-                ),
-                importTab === 'paste'
-                  ? h(
-                      'div',
-                      { className: 'tp-stack', style: { gap: 10 } },
-                      h(
-                        'div',
-                        { className: 'tp-field' },
-                        h('label', null, '粘贴 cURL 命令或 OpenAPI / Postman 内容'),
-                        h('textarea', {
-                          className: 'tp-input tp-textarea tp-mono',
-                          style: { minHeight: 150 },
-                          value: content,
-                          onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-                            setContent(event.target.value)
-                            if (importFileError) setImportFileError('')
-                          },
-                          placeholder: "curl -X POST 'https://api.example.com/v1/orders' -H 'Authorization: Bearer xxx' -d '{\"sku\":\"A1\"}'",
-                          'aria-label': '粘贴 cURL 或接口文档内容',
-                        }),
-                        importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
-                        h('div', { className: 'tp-hint' }, '支持单条或多条 cURL 命令（自动脱敏 Authorization / Cookie / API-Key），以及 OpenAPI / Postman JSON/YAML；点击「直接导入」即可快速入库。'),
-                      ),
-                      h(
-                        'div',
-                        { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
-                        h('button', { type: 'button', className: 'tp-btn', disabled: busy || !content.trim(), onClick: () => { void previewImportDiff() } }, '预览变更'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !content.trim(), onClick: () => { void doImport() } }, busy ? '导入中…' : '直接导入'),
-                      ),
-                    )
-                  : importTab === 'url'
-                  ? h(
-                      'div',
-                      { className: 'tp-field' },
-                      h('label', null, '在线文档地址'),
-                      h('input', {
-                        id: 'tp-import-url-input',
-                        className: `tp-input${importUrlError ? ' tp-input-err' : ''}`,
-                        value: importUrl,
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setImportUrl(event.target.value); if (importUrlError) setImportUrlError('') },
-                        placeholder: 'https://example.com/openapi.json',
-                        'aria-label': '在线接口文档地址',
-                      }),
-                      importUrlError
-                        ? h('div', { className: 'tp-field-err' }, importUrlError)
-                        : h('div', { className: 'tp-hint' }, '可以填写文档分享页、Swagger UI 或原始 JSON / YAML 地址。'),
-                    )
-                  : h(
-                      'div',
-                      { className: 'tp-stack', style: { gap: 10 } },
-                      h(
-                        'div',
-                        { className: 'tp-field' },
-                        h('label', null, '选择本地接口文档'),
-                        h(
-                          'div',
-                          {
-                            className: importFileError ? 'tp-dropzone tp-dropzone-error' : 'tp-dropzone',
-                            style: {
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 12,
-                              flexWrap: 'wrap',
-                              textAlign: 'left',
-                              padding: '14px 16px',
-                            },
-                          },
-                          h(
-                            'div',
-                            { style: { minWidth: 0 } },
-                            h('div', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: 500, color: 'var(--tp-text-primary)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
-                            h(
-                              'div',
-                              { className: 'tp-hint' },
-                              uploading
-                                ? '正在保存到本机临时目录…'
-                                : uploadSize !== null
-                                  ? `已就绪（${(uploadSize / 1024).toFixed(1)} KB），仅向对话传递文件路径`
-                                  : '选择文件后自动落盘并传入路径，或在下方直接填写本机路径',
-                            ),
-                          ),
-                          h(
-                            'label',
-                            { className: 'tp-btn tp-btn-sm tp-file-btn', style: { margin: 0 } },
-                            uploading ? '上传中…' : '选择文件',
-                            h('input', {
-                              type: 'file',
-                              accept: '.json,.yaml,.yml,.md,.txt,.doc,.docx,.pdf',
-                              style: { display: 'none' },
-                              onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                                const f = event.target.files?.[0] ?? null
-                                event.target.value = ''
-                                void readFile(f)
-                              },
-                            }),
-                          ),
-                        ),
-                      ),
-                      h(
-                        'div',
-                        { className: 'tp-field' },
-                        h('label', null, '本地文档路径'),
-                        h('input', {
-                          className: `tp-input tp-mono${importFileError ? ' tp-input-err' : ''}`,
-                          value: uploadPath,
-                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                            setUploadPath(event.target.value)
-                            if (importFileError) setImportFileError('')
-                          },
-                          placeholder: '/path/to/openapi.yaml 或通过上方选择文件自动填充',
-                          'aria-label': '本地接口文档路径',
-                        }),
-                        importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
-                      ),
-                    ),
-                h(
-                  'div',
-                  { className: 'tp-field' },
-                  h('label', null, '▾ 发给 AI 的任务说明'),
-                  h('textarea', {
-                    className: 'tp-input tp-textarea',
-                    style: { minHeight: 148 },
-                    value: importAiPrompt,
-                    onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportAiPrompt(event.target.value),
-                  }),
-                ),
-              ),
-            )
-          : null,
-      ),
-      detailId && (list.data === null || items.some((item) => item.id === detailId))
-        ? (() => {
-            const idx = filtered.findIndex((item) => item.id === detailId)
-            return h(InterfaceDrawer, {
-              apiId: detailId,
-              refreshKey: detailVersion,
-              nav: idx >= 0 ? { index: idx, total: filtered.length, onPrev: () => setDetailId(filtered[idx - 1].id), onNext: () => setDetailId(filtered[idx + 1].id) } : undefined,
-              onClose: () => setDetailId(null),
-              onChanged: () => list.reload(),
-              onEdit: (target: ApiItem) => setEditingItem(target),
-              onDeleted: (target: ApiItem) => {
-                setMessage(`接口 ${target.id} 已删除`)
-                list.reload()
-              },
-            })
-          })()
-        : null,
-      createOpen || editingItem
-        ? h(InterfaceEditorDrawer, {
-            mode: editingItem ? 'edit' : 'create',
-            item: editingItem,
-            modules,
-            onClose: () => {
-              setCreateOpen(false)
-              setEditingItem(null)
-            },
-            onSaved: (text: string) => {
-              setMessage(text)
-              list.reload()
-              setDetailVersion((version) => version + 1)
-            },
-          })
-        : null,
-      batchProgress && !batchProgress.hidden
-        ? h(
-            Modal,
-            {
-              title: `用例执行进度 · ${batchProgress.api.name}`,
-              description: `${batchProgress.api.method} ${batchProgress.api.path} · 运行环境 ${batchProgress.envName}`,
-              onClose: () => setBatchProgress((p) => (p ? { ...p, hidden: true } : null)),
-              footer: h(
-                'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
-                h(Button, { onClick: () => setBatchProgress((p) => (p ? { ...p, hidden: true } : null)) }, '后台运行'),
-              ),
-            },
-            h(
-              'div',
-              { className: 'tp-stack', style: { gap: 12 } },
-              h('div', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: 500 } }, `已完成 ${batchProgress.completed} / ${batchProgress.total} 条用例`),
-              h(
-                'div',
-                { className: 'tp-progress', style: { height: 8 } },
-                h('div', {
-                  className: 'tp-progress-fill',
-                  style: { width: `${Math.round((batchProgress.completed / Math.max(1, batchProgress.total)) * 100)}%`, height: '100%', borderRadius: 999, transition: 'width .2s ease' },
-                }),
-              ),
-              h('div', { className: 'tp-hint' }, `正在执行用例：${batchProgress.currentTitle}`),
-            ),
-          )
-        : null,
-      batchResult
-        ? (() => {
-            const allItems = batchResult.items
-            const passedItems = allItems.filter((r) => r.status === 'passed')
-            const failedItems = allItems.filter((r) => r.status !== 'passed')
-            const shownItems = batchFilter === 'passed' ? passedItems : batchFilter === 'failed' ? failedItems : allItems
-            const allExpanded = shownItems.length > 0 && shownItems.every((r) => expandedCaseIds[r.id])
-            return h(
-              Modal,
-              {
-                title: `运行结果 · ${batchResult.api.name}`,
-                description: `${batchResult.api.method} ${batchResult.api.path} · 运行环境 ${batchResult.envName} · 已返回 ${allItems.length} 条用例结果`,
-                wide: true,
-                onClose: () => setBatchResult(null),
-                footer: h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'flex-end' } },
-                  h(Button, { onClick: () => setBatchResult(null) }, '关闭'),
-                ),
-              },
-              h(
-                'div',
-                { className: 'tp-stack', style: { gap: 12 } },
-                h(
-                  'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                  h(
-                    'div',
-                    { className: 'tp-tabs', role: 'tablist' },
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'all', className: `tp-tab${batchFilter === 'all' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('all') }, `全部用例 ${allItems.length}`),
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'passed', className: `tp-tab${batchFilter === 'passed' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('passed') }, `通过 ${passedItems.length}`),
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'failed', className: `tp-tab${batchFilter === 'failed' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('failed') }, `失败 ${failedItems.length}`),
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tp-qs-step-link',
-                      onClick: () => {
-                        const next: Record<string, boolean> = {}
-                        for (const r of shownItems) next[r.id] = !allExpanded
-                        setExpandedCaseIds(next)
-                      },
-                    },
-                    allExpanded ? '收起当前列表' : '展开当前列表',
-                  ),
-                ),
-                shownItems.length === 0
-                  ? h(Empty, { text: '该筛选条件下没有用例结果' })
-                  : shownItems.map((res) => {
-                      const isOpen = Boolean(expandedCaseIds[res.id])
-                      return h(
-                        'div',
-                        {
-                          key: res.id,
-                          style: {
-                            border: '.5px solid var(--tp-border-2)',
-                            borderRadius: 12,
-                            background: 'var(--tp-bg-layer-1)',
-                            overflow: 'hidden',
-                          },
-                        },
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            onClick: () => setExpandedCaseIds((prev) => ({ ...prev, [res.id]: !prev[res.id] })),
-                            style: {
-                              width: '100%',
-                              border: 0,
-                              background: 'transparent',
-                              padding: '12px 14px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 10,
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                              font: 'inherit',
-                            },
-                          },
-                          h(
-                            'span',
-                            { style: { fontWeight: 500, fontSize: 'var(--tp-fs-base)', color: 'var(--tp-text-primary)' } },
-                            `${isOpen ? '▾ ' : '▸ '}${res.title}`,
-                          ),
-                          h(Badge, { status: res.status }),
-                        ),
-                        isOpen
-                          ? h(
-                              'div',
-                              { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
-                              h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)' } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
-                              res.error ? h(ErrorBanner, { error: res.error, detail: res.errorDetail }) : null,
-                              res.steps.length > 0
-                                ? h(
-                                    'div',
-                                    { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                                    res.steps.map((st, sIdx) =>
-                                      h(
-                                        'div',
-                                        {
-                                          key: sIdx,
-                                          style: {
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: 10,
-                                            padding: '8px 10px',
-                                            borderRadius: 8,
-                                            background: 'var(--tp-bg-base)',
-                                            border: '.5px solid var(--tp-border-1)',
-                                            fontSize: 'var(--tp-fs-sm)',
-                                          },
-                                        },
-                                        h(
-                                          'div',
-                                          { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
-                                          h('span', { className: 'tp-mono' }, `#${sIdx + 1}`),
-                                          st.method ? h('span', { className: `tp-method tp-method-${st.method.toLowerCase()}` }, st.method) : null,
-                                          h('span', { style: { fontWeight: 500 } }, st.name),
-                                          st.statusCode !== null && st.statusCode !== undefined ? h('span', { className: 'tp-mono' }, String(st.statusCode)) : null,
-                                        ),
-                                        h('span', { className: 'tp-hint', style: { flex: '0 0 auto' } }, `${(st.ms / 1000).toFixed(2)} 秒`),
-                                      ),
-                                    ),
-                                  )
-                                : null,
-                            )
-                          : null,
-                      )
-                    }),
-              ),
-            )
-          })()
-        : null,
-      generateId
-        ? h(GenerateCasesDrawer, {
-            target: 'interface',
-            targetId: generateId,
-            targetName: filtered.find((entry) => entry.id === generateId)?.name ?? generateId,
-            onClose: () => {
-              setGenerateId(null)
-              list.reload()
-            },
-          })
-        : null,
+      renderInterfacesOverlays({
+        GenerateCasesDrawer,
+        InterfaceDrawer,
+        InterfaceEditorDrawer,
+        batchFilter,
+        batchProgress,
+        batchResult,
+        busy,
+        content,
+        contractPreview,
+        createOpen,
+        detailId,
+        detailVersion,
+        doImport,
+        editingItem,
+        expandedCaseIds,
+        fileName,
+        filtered,
+        generateId,
+        historyError,
+        historyItems,
+        historyLoading,
+        historyOpen,
+        importAiPrompt,
+        importFileError,
+        importTab,
+        importUrl,
+        importUrlError,
+        importViaAi,
+        items,
+        launchContractRepairAi,
+        list,
+        modules,
+        name,
+        previewImportDiff,
+        readFile,
+        removeImportRecord,
+        selectedDiffFields,
+        setBatchFilter,
+        setBatchProgress,
+        setBatchResult,
+        setContent,
+        setCreateOpen,
+        setDetailId,
+        setDetailVersion,
+        setEditingItem,
+        setExpandedCaseIds,
+        setGenerateId,
+        setHistoryOpen,
+        setImportAiPrompt,
+        setImportFileError,
+        setImportSummary,
+        setImportTab,
+        setImportUrl,
+        setImportUrlError,
+        setMessage,
+        setSelectedDiffFields,
+        setShowImport,
+        setUploadPath,
+        showImport,
+        summary,
+        uploadPath,
+        uploadSize,
+        uploading,
+      }),
+    )
     )
   }
   return { InterfacesTab, InterfaceInlineDebug, InterfaceDrawer, GenerateCasesDrawer }
