@@ -144,7 +144,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                       h(Button, { onClick: () => void applySuggestions([inspectSuggestion.id], 'ignore') }, '忽略'),
                       h(Button, { variant: 'primary', onClick: () => void applySuggestions([inspectSuggestion.id], 'accept') }, '接受建议'),
                     )
-                  : h('div', { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%' } }, h(Button, { onClick: () => setInspectSuggestion(null) }, '关闭')),
+                  : h('div', { className: 'tp-row tp-flex-end tp-w-full' }, h(Button, { onClick: () => setInspectSuggestion(null) }, '关闭')),
             },
             inspectSuggestion.failureReason ? h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, inspectSuggestion.failureReason)) : null,
             h(
@@ -155,7 +155,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                 : inspectSuggestion.changes.map((chg, idx) =>
                     h(
                       'div',
-                      { key: idx, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
+                      { key: idx, className: 'tp-drawer-section tp-p-3' },
                       h('strong', null, `${chg.label || fieldLabel(chg.field)}（${chg.field}）`),
                       renderMarkdown(h, String(chg.reason ?? '')),
                     ),
@@ -173,7 +173,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
               onClose: () => { setImportOpen(false); setImportError(null) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-gap-2' },
                 h(Button, { onClick: () => { setImportOpen(false); setImportError(null) } }, '取消'),
                 h(Button, { variant: 'primary', onClick: importAiReply }, '解析为草案'),
               ),
@@ -209,7 +209,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
               { title: '规范标题与说明' },
               h(Field, { label: '规范标题' }, h('input', { className: 'tp-input', value: draft.title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, title: event.target.value }) })),
               h(Field, { label: '补充说明' }, h('textarea', { className: 'tp-input', rows: 3, value: draft.notes, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDraft({ ...draft, notes: event.target.value }) })),
-              h('p', { className: 'tp-hint', style: { marginBottom: 0 } }, `解析置信度：${confidenceText(draft.confidence)}${lowConfidence(draft.confidence) ? '（建议补充样例或人工校对规则）' : ''}`),
+              h('p', { className: 'tp-hint tp-mb-0' }, `解析置信度：${confidenceText(draft.confidence)}${lowConfidence(draft.confidence) ? '（建议补充样例或人工校对规则）' : ''}`),
             ),
             h(
               DrawerSection,
@@ -220,7 +220,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                   { key, style: { padding: '10px 0', borderBottom: '0.5px solid var(--tp-border-1)' } },
                   h(
                     'div',
-                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 } },
+                    { className: 'tp-row tp-flex-between tp-mb-1' },
                     h('strong', null, `${fieldLabel(key)}（${key}）`),
                     h(
                       'label',
@@ -258,7 +258,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
               onClose: () => { if (!regenBusy) { setRegenOpen(false); setRegenImpact(null); setRegenError(null) } },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-gap-2' },
                 h(Button, { onClick: () => { setRegenOpen(false); setRegenImpact(null); setRegenError(null) }, disabled: regenBusy }, '取消'),
                 h(Button, { onClick: () => void previewRegen(), disabled: regenBusy }, regenBusy ? '处理中…' : '预览影响'),
                 h(Button, { variant: 'primary', onClick: () => void runRegen(), disabled: regenBusy || !regenImpact }, '生成差异建议'),
@@ -293,11 +293,11 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                   { label: regenKind === 'module' ? '选择模块' : '选择测试点' },
                   h(
                     'div',
-                    { style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-md)', padding: 8 } },
+                    { className: 'tp-p-2', style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-md)' } },
                     (regenKind === 'module' ? modulesLoad.data?.items ?? [] : testPointsLoad.data?.items ?? []).map((item) =>
                       h(
                         'label',
-                        { key: item.id, style: { display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0' } },
+                        { key: item.id, className: 'tp-flex-row tp-gap-1', style: { padding: '3px 0' } },
                         h('input', {
                           type: 'checkbox',
                           checked: regenIds.includes(item.id),
@@ -347,8 +347,8 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
             h(
               DrawerSection,
               { title: '基本信息' },
-              h('p', { style: { margin: 0, fontWeight: 500 } }, history.title),
-              h('p', { className: 'tp-hint', style: { margin: 0 } }, `来源：${history.source === 'ai' ? 'AI 解析' : '人工整理'} · 置信度：${confidenceText(history.confidence)} · 样例文件：${history.sourceFiles.length} 个`),
+              h('p', { className: 'tp-m-0 tp-fw-500' }, history.title),
+              h('p', { className: 'tp-hint tp-m-0' }, `来源：${history.source === 'ai' ? 'AI 解析' : '人工整理'} · 置信度：${confidenceText(history.confidence)} · 样例文件：${history.sourceFiles.length} 个`),
               history.notes ? renderMarkdown(h, String(history.notes ?? '')) : null,
             ),
             h(
@@ -360,12 +360,12 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                   { key, style: { padding: '8px 0', borderBottom: '0.5px solid var(--tp-border-1)' } },
                   h(
                     'div',
-                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                    { className: 'tp-row tp-flex-between' },
                     h('strong', null, fieldLabel(key)),
                     history.fields[key]?.required ? h('span', { className: 'tp-pill tp-pill-amber' }, '必填') : null,
                   ),
                   h('p', { style: { margin: '4px 0' } }, history.fields[key]?.rule || '—'),
-                  history.fields[key]?.sample ? h('p', { className: 'tp-hint', style: { margin: 0 } }, `样例：${history.fields[key]?.sample ?? ''}`) : null,
+                  history.fields[key]?.sample ? h('p', { className: 'tp-hint tp-m-0' }, `样例：${history.fields[key]?.sample ?? ''}`) : null,
                 ),
               ),
             ),

@@ -297,7 +297,7 @@ export function createDocsOverlays(kit: ClientKit) {
               onClose: () => { if (!designBusy) setDesignOpen(false) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h('button', { type: 'button', className: 'tp-btn', disabled: designBusy, onClick: () => setDesignOpen(false) }, '取消'),
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: designBusy, onClick: () => { void submitDesign() } }, designBusy ? '保存中…' : '登记设计稿'),
               ),
@@ -330,9 +330,9 @@ export function createDocsOverlays(kit: ClientKit) {
             h(Field, { label: '补充说明（可选）' }, h('textarea', { className: 'tp-input', rows: 3, value: designNote, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDesignNote(event.target.value), placeholder: '例如：以 3.2 节登录失败锁定状态为准；蓝湖标注里有交互说明' })),
             h(
               'div',
-              { className: 'tp-stack', style: { gap: 8 } },
+              { className: 'tp-stack tp-gap-2' },
               h('div', { className: 'tp-row' }, h('button', { type: 'button', className: 'tp-btn', onClick: () => designFileRef.current?.click() }, '选择导出素材'), h('span', { className: 'tp-hint' }, '支持 PNG/JPG/PDF/JSON，最多 6 个，单文件 ≤ 5 MB')),
-              h('input', { ref: designFileRef, type: 'file', accept: '.png,.jpg,.jpeg,.pdf,.json', multiple: true, style: { display: 'none' }, onChange: (event: React.ChangeEvent<HTMLInputElement>) => { pickDesignFiles(event.target.files); if (designFileRef.current) designFileRef.current.value = '' } }),
+              h('input', { ref: designFileRef, type: 'file', accept: '.png,.jpg,.jpeg,.pdf,.json', multiple: true, className: 'tp-hidden', onChange: (event: React.ChangeEvent<HTMLInputElement>) => { pickDesignFiles(event.target.files); if (designFileRef.current) designFileRef.current.value = '' } }),
               designFiles.length > 0
                 ? h(
                     'div',
@@ -368,9 +368,9 @@ export function createDocsOverlays(kit: ClientKit) {
               title: '设计稿导出说明',
               description: '当前暂不支持设计平台 API 直连，请按以下步骤导出素材后上传，供 AI 结合需求整理。',
               onClose: () => setExportOpen(false),
-              footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } }, h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => setExportOpen(false) }, '知道了')),
+              footer: h('div', { className: 'tp-row tp-flex-end' }, h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => setExportOpen(false) }, '知道了')),
             },
-            h('ol', { style: { paddingLeft: 18, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 } },
+            h('ol', { className: 'tp-flex-col tp-m-0 tp-gap-1', style: { paddingLeft: 18 } },
               h('li', null, 'Figma：选中目标 Frame → 右侧 Export → 选择 PNG（2x）或 PDF → Export 下载。'),
               h('li', null, 'Figma 标注：如团队使用标注插件（如 Anima、Figma Measure），可导出 JSON 标注文件一并上传。'),
               h('li', null, '蓝湖：切到「标注」模式 → 下载切图（PNG）→ 在标注面板导出 JSON（如团队已开通）。'),
@@ -388,7 +388,7 @@ export function createDocsOverlays(kit: ClientKit) {
               onClose: () => { if (!linkBusy) setLinkOpen(false) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h('button', { type: 'button', className: 'tp-btn', disabled: linkBusy, onClick: () => setLinkOpen(false) }, '取消'),
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: linkBusy, onClick: () => { void submitLink() } }, linkBusy ? '保存中…' : '登记链接'),
               ),
@@ -413,7 +413,7 @@ export function createDocsOverlays(kit: ClientKit) {
               },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h('button', { type: 'button', className: 'tp-btn', disabled: importBusy, onClick: () => { setPending(null); setPendingFile(null); setPendingError(null) } }, '取消'),
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: importBusy, onClick: () => { if (pendingFile) void importFile(pendingFile) } }, importBusy ? '导入中…' : '确认导入'),
               ),
@@ -502,7 +502,7 @@ export function createDocsOverlays(kit: ClientKit) {
                   { className: 'tp-callout tp-callout-warn', role: 'status' },
                   h(
                     'div',
-                    { className: 'tp-stack', style: { gap: 6, flex: '1 1 auto' } },
+                    { className: 'tp-stack tp-flex-1 tp-gap-1' },
                     h(
                       'span',
                       null,
@@ -510,7 +510,7 @@ export function createDocsOverlays(kit: ClientKit) {
                     ),
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 6 } },
+                      { className: 'tp-row tp-gap-1' },
                       propagatedHint.rules > 0
                         ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => requestPageAction('testsuite', 'business-rules', FUNCTIONAL_ACTIONS.filterRules, { pendingOnly: true, label: '仅看待更新规则' }) }, '查看待更新规则')
                         : null,
@@ -596,7 +596,7 @@ export function createDocsOverlays(kit: ClientKit) {
             normNotice ? h('div', { className: 'tp-callout tp-callout-success' }, h('span', null, normNotice)) : null,
             h(
               'div',
-              { className: 'tp-row', style: { alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+              { className: 'tp-row tp-items-center tp-flex-wrap tp-gap-2' },
               h('button', { type: 'button', className: 'tp-btn', onClick: () => { void openNormalizeSession(normDoc) } }, 'AI 整理（测试模式）'),
               h('button', { type: 'button', className: 'tp-btn', onClick: () => { setNormImportError(null); setNormImportOpen(true) } }, '导入 AI 回复'),
               h('span', { className: 'tp-hint' }, '原文与规范化同时保留，引用请逐字摘录原文片段。'),
@@ -676,7 +676,7 @@ export function createDocsOverlays(kit: ClientKit) {
               onClose: () => { if (!normBusy) setNormImportOpen(false) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setNormImportOpen(false) }, '取消'),
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: !normImportText.trim(), onClick: importNormalizeReply }, '导入草案'),
               ),

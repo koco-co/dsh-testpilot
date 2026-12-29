@@ -439,8 +439,8 @@ export function createWebReportsSection(
           { selectedCount: validSelectedIds.length, onClear: () => setSelectedIds([]) },
           h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) }, `批量删除（${validSelectedIds.length}）`),
         ),
-        pollNotice ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, pollNotice) : null,
-        deleteMessage ? h('div', { className: 'tp-hint', style: { padding: '0 16px 10px' } }, deleteMessage) : null,
+        pollNotice ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, pollNotice) : null,
+        deleteMessage ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, deleteMessage) : null,
         table,
         h(Pager, { page: pagedRuns.page, total: filteredRuns.length, onPage: pagedRuns.setPage }),
       ),
@@ -466,7 +466,7 @@ export function createWebReportsSection(
               : null,
             h(
               'label',
-              { className: 'tp-flex-row tp-gap-2', style: { cursor: 'pointer' } },
+              { className: 'tp-flex-row tp-gap-2 tp-cursor-pointer' },
               h('input', {
                 type: 'checkbox',
                 checked: deleteArtifacts,

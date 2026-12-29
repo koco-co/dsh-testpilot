@@ -325,7 +325,7 @@ export function createRulesEditor(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-rules-head' },
-        h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, props.title ?? '断言与变量提取'),
+        h('strong', { className: 'tp-text-base' }, props.title ?? '断言与变量提取'),
         h('span', { className: 'tp-hint' }, props.hint ?? '断言逐条校验，任一失败即判定本次运行失败；变量提取结果可在后续步骤以 {{变量名}} 引用。'),
       ),
       h(
@@ -413,7 +413,7 @@ export function createRulesEditor(kit: ClientKit) {
           ),
       h(
         'div',
-        { className: 'tp-rules-subhead', style: { marginTop: 12 } },
+        { className: 'tp-rules-subhead tp-mt-3' },
         h('span', { className: 'tp-hint' }, '变量提取（' + drafts.extracts.length + ' / ' + MAX_RULES + '）'),
         h(
           'button',

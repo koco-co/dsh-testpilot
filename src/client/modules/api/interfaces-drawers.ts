@@ -456,7 +456,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           },
                           h(
                             'div',
-                            { style: { minWidth: 0 } },
+                            { className: 'tp-min-w-0' },
                             h('div', { className: 'tp-fw-500' }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
                             h(
                               'div',
@@ -470,12 +470,12 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           ),
                           h(
                             'label',
-                            { className: 'tp-btn tp-btn-sm tp-file-btn', style: { margin: 0 } },
+                            { className: 'tp-btn tp-btn-sm tp-file-btn tp-m-0' },
                             uploading ? '上传中…' : '选择文件',
                             h('input', {
                               type: 'file',
                               accept: '.json,.yaml,.yml,.md,.txt,.doc,.docx,.pdf',
-                              style: { display: 'none' },
+                              className: 'tp-hidden',
                               onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                                 const f = event.target.files?.[0] ?? null
                                 event.target.value = ''
@@ -645,19 +645,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           {
                             type: 'button',
                             onClick: () => setExpandedCaseIds((prev) => ({ ...prev, [res.id]: !prev[res.id] })),
-                            style: {
-                              width: '100%',
-                              border: 0,
-                              background: 'transparent',
-                              padding: '12px 14px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 10,
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                              font: 'inherit',
-                            },
+                            className: 'tp-flex-between tp-w-full tp-gap-2 tp-cursor-pointer tp-text-left', style: { border: 0, background: 'transparent', padding: '12px 14px', font: 'inherit' },
                           },
                           h(
                             'span',
@@ -669,33 +657,23 @@ export function createInterfacesOverlays(kit: ClientKit) {
                         isOpen
                           ? h(
                               'div',
-                              { style: { padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
-                              h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)' } }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
+                              { className: 'tp-flex-col', style: { padding: '0 14px 12px', borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
+                              h('div', { className: 'tp-hint tp-text-sm' }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
                               res.error ? h(ErrorBanner, { error: res.error, detail: res.errorDetail }) : null,
                               res.steps.length > 0
                                 ? h(
                                     'div',
-                                    { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                                    { className: 'tp-flex-col tp-gap-1' },
                                     res.steps.map((st, sIdx) =>
                                       h(
                                         'div',
                                         {
                                           key: sIdx,
-                                          style: {
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: 10,
-                                            padding: '8px 10px',
-                                            borderRadius: 'var(--tp-radius-md)',
-                                            background: 'var(--tp-bg-base)',
-                                            border: '.5px solid var(--tp-border-1)',
-                                            fontSize: 'var(--tp-fs-sm)',
-                                          },
+                                          className: 'tp-flex-between tp-gap-2 tp-px-3 tp-py-2 tp-text-sm', style: { borderRadius: 'var(--tp-radius-md)', background: 'var(--tp-bg-base)', border: '.5px solid var(--tp-border-1)' },
                                         },
                                         h(
                                           'div',
-                                          { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
+                                          { className: 'tp-flex-row tp-min-w-0' },
                                           h('span', { className: 'tp-mono' }, `#${sIdx + 1}`),
                                           st.method ? h('span', { className: `tp-method tp-method-${st.method.toLowerCase()}` }, st.method) : null,
                                           h('span', { className: 'tp-fw-500' }, st.name),

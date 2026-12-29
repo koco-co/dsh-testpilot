@@ -187,7 +187,7 @@ export function createAppProfilesPanel(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'tp-stack', style: { padding: '12px 16px' } },
+        { className: 'tp-stack tp-px-4 tp-py-3' },
         h(ErrorBanner, { error: profiles.error ?? error }),
         notice ? h('div', { className: 'tp-success' }, notice) : null,
         profiles.loading && items.length === 0
@@ -251,7 +251,7 @@ export function createAppProfilesPanel(kit: ClientKit) {
               onClose: () => { if (!busy) { setModalOpen(false); setEditingId(null) } },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { disabled: busy, onClick: () => { setModalOpen(false); setEditingId(null) } }, '取消'),
                 h('button', { type: 'submit', form: 'tp-app-profile-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editingId ? '保存修改' : '登记档案'),
               ),

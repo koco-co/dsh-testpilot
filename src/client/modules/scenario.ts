@@ -602,7 +602,7 @@ export function createScenarioModule(kit: ClientKit) {
         ? null
         : h(
             'div',
-            { className: 'tp-run-live-notice', style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            { className: 'tp-run-live-notice tp-flex-row tp-gap-2 tp-flex-wrap' },
             h('span', null, bgNotice),
             undoSnapshot
               ? h(
@@ -629,7 +629,7 @@ export function createScenarioModule(kit: ClientKit) {
         { className: 'tp-panel' },
         h(
           'div',
-          { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 10 } },
+          { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
           h(
             'div',
             null,
@@ -637,7 +637,7 @@ export function createScenarioModule(kit: ClientKit) {
             h('div', { className: 'tp-hint', style: { marginTop: 2 } }, '统一查看单接口用例、节点流用例与手工用例；支持搜索、来源/类型/验证状态筛选与评审。'),
             h(
               'div',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', marginTop: 4 } },
+              { className: 'tp-row tp-gap-2 tp-items-center tp-mt-1' },
               h(
                 'span',
                 { className: 'tp-hint' },
@@ -650,7 +650,7 @@ export function createScenarioModule(kit: ClientKit) {
           ),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+            { className: 'tp-row tp-gap-2 tp-flex-wrap tp-items-center' },
             h(ActionMenu, {
               label: '导出',
               size: 'sm',
@@ -776,12 +776,12 @@ export function createScenarioModule(kit: ClientKit) {
                               'td',
                               { className: 'tp-col-title' },
                               h('div', { className: 'tp-row-title-wrap' },
-                                h('div', { className: 'tp-row-title-text', style: { fontWeight: 500 }, title: item.title }, item.title),
+                                h('div', { className: 'tp-row-title-text tp-fw-500',title: item.title }, item.title),
                                 h('div', { className: 'tp-hint tp-mono' }, item.id),
                               ),
                             ),
                             h('td', { className: 'tp-nowrap' }, item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例'),
-                            h('td', { className: 'tp-hint tp-nowrap' }, h('span', { className: 'tp-ellipsis', style: { display: 'block', maxWidth: 220 }, title: caseSourceLabel(item) }, caseSourceLabel(item))),
+                            h('td', { className: 'tp-hint tp-nowrap' }, h('span', { className: 'tp-ellipsis tp-block', style: { maxWidth: 220 }, title: caseSourceLabel(item) }, caseSourceLabel(item))),
                             h('td', { className: 'tp-mono tp-nowrap', 'data-tp-xs-label': '步骤' }, String((item.steps ?? []).length)),
                             h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseVerifyClass(item) }, caseVerifyLabel(item))),
                             h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseStatusClass(item) }, caseStatusLabel(item))),
@@ -859,11 +859,11 @@ export function createScenarioModule(kit: ClientKit) {
         : null,
       h(
         'div',
-        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+        { className: 'tp-row tp-flex-between' },
         h('span', { className: 'tp-hint' }, '选执行环境运行节点流，失败节点会展开断言明细。'),
         h(
           'div',
-          { className: 'tp-row', style: { gap: 8 } },
+          { className: 'tp-row tp-gap-2' },
           h(
             Select,
             {
@@ -932,7 +932,7 @@ export function createScenarioModule(kit: ClientKit) {
         { className: 'tp-panel' },
         h(
           'div',
-          { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 10 } },
+          { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
           h('h3', null, `节点流（${filteredItems.length}${filteredItems.length !== items.length ? ` / ${items.length}` : ''}）`),
           h('button', { className: 'tp-btn', onClick: reloadAll }, '刷新'),
         ),
@@ -940,8 +940,8 @@ export function createScenarioModule(kit: ClientKit) {
           FilterBar,
           { activeCount: [query, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('all') } },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索节点流编号、名称或说明…',
@@ -1013,7 +1013,7 @@ export function createScenarioModule(kit: ClientKit) {
                           'td',
                           null,
                           h('div', { className: 'tp-row-title-wrap' },
-                            h('div', { className: 'tp-row-title-text', style: { fontWeight: 500 }, title: scenario.name }, scenario.name),
+                            h('div', { className: 'tp-row-title-text tp-fw-500',title: scenario.name }, scenario.name),
                             scenario.description ? h('div', { className: 'tp-hint' }, scenario.description) : null,
                             chainNodes.length > 0
                               ? h(
@@ -1044,7 +1044,7 @@ export function createScenarioModule(kit: ClientKit) {
                           latest
                             ? h(
                                 'div',
-                                { className: 'tp-row', style: { alignItems: 'center', gap: 6 } },
+                                { className: 'tp-row tp-items-center tp-gap-1' },
                                 h(Badge, { status: latest.status }),
                                 h('span', { className: 'tp-hint' }, nowText(latest.startedAt)),
                               )
@@ -1055,7 +1055,7 @@ export function createScenarioModule(kit: ClientKit) {
                           null,
                           h(
                             'div',
-                            { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' } },
+                            { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                             h(Badge, { status: scenario.status }),
                             (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus &&
                             (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus !== 'synced'

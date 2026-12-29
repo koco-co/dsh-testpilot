@@ -258,7 +258,7 @@ export function createGlobalControls(deps: {
               h('button', { type: 'button', className: 'tp-link', onClick: () => { void refresh() } }, '刷新'),
             ),
             runs.length === 0
-              ? h('div', { className: 'tp-hint', style: { padding: '8px 10px' } }, '暂无运行记录')
+              ? h('div', { className: 'tp-hint tp-px-3 tp-py-2' }, '暂无运行记录')
               : h(
                   'div',
                   { className: 'tp-live-runs-list' },

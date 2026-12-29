@@ -756,7 +756,7 @@ export function createUiPrimitives(deps: {
           { className: 'tp-modal-head' },
           h(
             'div',
-            { style: { minWidth: 0 } },
+            { className: 'tp-min-w-0' },
             h('h3', { className: 'tp-modal-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
             props.description ? h('p', { className: 'tp-modal-desc' }, props.description) : null,
           ),
@@ -847,7 +847,7 @@ export function createUiPrimitives(deps: {
           { className: 'tp-drawer-head' },
           h(
             'div',
-            { style: { minWidth: 0 } },
+            { className: 'tp-min-w-0' },
             h('h3', { className: 'tp-drawer-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
             props.subtitle ? h('div', { className: 'tp-hint' }, props.subtitle) : null,
           ),

@@ -429,7 +429,7 @@ export function createInterfaceWorkbenchTabs(
               }),
               h(VarPreviewStrip, { text: p.headersText, suggestions: p.envVarSuggestions, onQuickAddMissing: p.quickAddDebugVariable }),
               p.execFieldError?.field === 'headers' ? h('div', { className: 'tp-field-err' }, p.execFieldError.message) : null,
-              h('div', { className: 'tp-hint', style: { marginTop: 4 } }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
+              h('div', { className: 'tp-hint tp-mt-1' }, '请求头以本面板为准：留空或 {} 表示不携带接口默认请求头。'),
             ),
             h(
               Field,
@@ -698,8 +698,8 @@ export function createInterfaceWorkbenchTabs(
                               { className: 'tp-resp-picks-head tp-gap-2 tp-flex-wrap' },
                               h('span', null, `响应字段速采（${visibleLeaves.length}/${leaves.length}）`),
                               h('input', {
-                                className: 'tp-input',
-                                style: { width: 180, height: 24, fontSize: 'var(--tp-fs-sm)', padding: '2px 8px' },
+                                className: 'tp-input tp-text-sm',
+                                style: { width: 180, height: 24, padding: '2px 8px' },
                                 value: p.leafFilter,
                                 placeholder: '筛选字段路径或值…',
                                 'aria-label': '筛选响应字段',
@@ -791,7 +791,7 @@ export function createInterfaceWorkbenchTabs(
                 })()
               : null,
             !p.running && !execResult && !p.requestError
-              ? h('div', { className: 'tp-exec-box', ref: p.resultAnchorRef }, h('div', { className: 'tp-hint', style: { margin: 0 } }, '在左侧配置请求并点击「执行」，响应体、断言结果与一键字段采纳会实时显示在这里。'))
+              ? h('div', { className: 'tp-exec-box', ref: p.resultAnchorRef }, h('div', { className: 'tp-hint tp-m-0' }, '在左侧配置请求并点击「执行」，响应体、断言结果与一键字段采纳会实时显示在这里。'))
               : null,
           ),
         ),

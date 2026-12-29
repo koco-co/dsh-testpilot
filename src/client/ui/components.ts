@@ -505,7 +505,7 @@ export function createCommonComponents(deps: {
         type: 'file',
         accept: '.csv,text/csv',
         disabled: props.disabled,
-        style: { display: 'none' },
+        className: 'tp-hidden',
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           event.target.value = ''

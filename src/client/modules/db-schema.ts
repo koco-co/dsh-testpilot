@@ -263,7 +263,7 @@ export function createDbSchemaPage(kit: ClientKit) {
               hint: tables.error,
               action: h(
                 'div',
-                { className: 'tp-row', style: { gap: 8 } },
+                { className: 'tp-row tp-gap-2' },
                 h(Button, { variant: 'default', onClick: () => { tables.reload(); detail.reload() } }, '重试'),
                 h(Button, { onClick: () => navigateWorkbench('db', 'connections') }, '检查连接'),
               ),
@@ -276,22 +276,22 @@ export function createDbSchemaPage(kit: ClientKit) {
               { className: 'tp-db-tree-card' },
               h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-                h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '数据表'),
+                { className: 'tp-row tp-flex-between' },
+                h('strong', { className: 'tp-text-base' }, '数据表'),
                 h('span', { className: 'tp-hint' }, `${allTableRows.length} 张`),
               ),
               h('input', {
-                className: 'tp-input',
+                className: 'tp-input tp-w-full',
                 placeholder: '搜索表或字段',
                 value: tableSearch,
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableSearch(event.target.value),
-                style: { width: '100%' },
+
               }),
-              h('div', { className: 'tp-hint', style: { fontSize: 'var(--tp-fs-sm)', fontWeight: 500, padding: '2px 4px' } }, `▾ ${schemaGroupName}`),
+              h('div', { className: 'tp-hint tp-text-sm tp-fw-500', style: { padding: '2px 4px' } }, `▾ ${schemaGroupName}`),
               tables.loading
-                ? h('div', { className: 'tp-hint', style: { padding: 8 } }, '正在读取表结构…')
+                ? h('div', { className: 'tp-hint tp-p-2' }, '正在读取表结构…')
                 : tableRows.length === 0
-                  ? h('div', { className: 'tp-hint', style: { padding: 8 } }, '没有匹配的数据表')
+                  ? h('div', { className: 'tp-hint tp-p-2' }, '没有匹配的数据表')
                   : h(
                       'div',
                       { className: 'tp-db-tree-list' },
@@ -317,7 +317,7 @@ export function createDbSchemaPage(kit: ClientKit) {
             ),
             h(
               'div',
-              { className: 'tp-stack', style: { minWidth: 0 } },
+              { className: 'tp-stack tp-min-w-0' },
               h(
                 'div',
                 { className: 'tp-tabs', role: 'tablist' },
@@ -379,14 +379,14 @@ export function createDbSchemaPage(kit: ClientKit) {
                   : activeTab === 'mapping'
                   ? h(
                       'div',
-                      { className: 'tp-stack', style: { padding: '12px 16px 16px' } },
+                      { className: 'tp-stack tp-px-4 tp-py-3' },
                       h(
                         'div',
-                        { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+                        { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
                         h('span', { className: 'tp-hint' }, `共 ${tableMappings.length} 条 · 连接内合计 ${allMappings.length} 条；字段映射用于把数据库字段与业务字段名、用例断言字段对齐。`),
                         h(
                           'div',
-                          { className: 'tp-row', style: { gap: 6 } },
+                          { className: 'tp-row tp-gap-1' },
                           h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: cols.length === 0 || !activeConn, 'data-testid': 'db-ai-field-mappings', onClick: () => { void launchAiMappingDraft() } }, 'AI 生成字段映射草稿'),
                           h(Button, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新建字段映射'),
                         ),
@@ -423,7 +423,7 @@ export function createDbSchemaPage(kit: ClientKit) {
                                   { key: `${mapping.table}.${mapping.column}` },
                                   h('td', { className: 'tp-mono' }, mapping.column),
                                   h('td', null,
-                                    h('div', { className: 'tp-row', style: { alignItems: 'center', gap: 6 } },
+                                    h('div', { className: 'tp-row tp-items-center tp-gap-1' },
                                       h('strong', null, mapping.businessName),
                                       mapping.status === 'draft' ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI 草稿') : null,
                                     ),
@@ -449,10 +449,10 @@ export function createDbSchemaPage(kit: ClientKit) {
                     )
                   : h(
                       'div',
-                      { className: 'tp-stack', style: { padding: '12px 16px 16px' } },
+                      { className: 'tp-stack tp-px-4 tp-py-3' },
                       h(
                         'div',
-                        { className: 'tp-row', style: { alignItems: 'center' } },
+                        { className: 'tp-row tp-items-center' },
                         h(
                           Select,
                           {
@@ -498,7 +498,7 @@ export function createDbSchemaPage(kit: ClientKit) {
                             ),
                       h(
                         'div',
-                        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, position: 'relative', zIndex: 1 } },
+                        { className: 'tp-row tp-flex-between tp-pt-2', style: { position: 'relative', zIndex: 1 } },
                         h('span', { className: 'tp-hint' }, `第 ${page} / ${totalPages} 页 · 共 ${detail.data?.rowCount ?? 0} 条`),
                         h(
                           'div',

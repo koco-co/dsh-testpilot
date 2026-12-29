@@ -477,11 +477,11 @@ export function createModulesSection(kit: ClientKit) {
                         ? h('div', { className: 'tp-hint' }, '该模块暂无业务规则')
                         : h(
                             'div',
-                            { className: 'tp-stack', style: { gap: 6 } },
+                            { className: 'tp-stack tp-gap-1' },
                             aggData.rules.slice(0, 5).map((r) =>
                               h(
                                 'div',
-                                { key: r.id, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                { key: r.id, className: 'tp-row tp-flex-between' },
                                 h('span', { className: 'tp-row-sub-clamp' }, `${r.id} · ${r.title}`),
                                 h(Badge, { status: r.status }),
                               ),
@@ -489,7 +489,7 @@ export function createModulesSection(kit: ClientKit) {
                           ),
                     h(
                       'div',
-                      { style: { marginTop: 4 } },
+                      { className: 'tp-mt-1' },
                       h(
                         'button',
                         {
@@ -510,11 +510,11 @@ export function createModulesSection(kit: ClientKit) {
                         ? h('div', { className: 'tp-hint' }, '该模块暂无测试点')
                         : h(
                             'div',
-                            { className: 'tp-stack', style: { gap: 6 } },
+                            { className: 'tp-stack tp-gap-1' },
                             aggData.points.slice(0, 5).map((p) =>
                               h(
                                 'div',
-                                { key: p.id, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                { key: p.id, className: 'tp-row tp-flex-between' },
                                 h('span', { className: 'tp-row-sub-clamp' }, `${p.id} · ${p.title}`),
                                 h(Badge, { status: p.status }),
                               ),
@@ -522,7 +522,7 @@ export function createModulesSection(kit: ClientKit) {
                           ),
                     h(
                       'div',
-                      { style: { marginTop: 4 } },
+                      { className: 'tp-mt-1' },
                       h(
                         'button',
                         {
@@ -543,11 +543,11 @@ export function createModulesSection(kit: ClientKit) {
                         ? h('div', { className: 'tp-hint' }, '该模块暂无测试用例')
                         : h(
                             'div',
-                            { className: 'tp-stack', style: { gap: 6 } },
+                            { className: 'tp-stack tp-gap-1' },
                             aggData.cases.slice(0, 5).map((c) =>
                               h(
                                 'div',
-                                { key: c.id, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                { key: c.id, className: 'tp-row tp-flex-between' },
                                 h('span', { className: 'tp-row-sub-clamp' }, `${c.id} · ${c.title}`),
                                 h(ReviewBadge, { review: c.review }),
                               ),
@@ -555,7 +555,7 @@ export function createModulesSection(kit: ClientKit) {
                           ),
                     h(
                       'div',
-                      { style: { marginTop: 4 } },
+                      { className: 'tp-mt-1' },
                       h(
                         'button',
                         {
@@ -576,11 +576,11 @@ export function createModulesSection(kit: ClientKit) {
                         ? h('div', { className: 'tp-hint' }, '该模块暂无待澄清事项')
                         : h(
                             'div',
-                            { className: 'tp-stack', style: { gap: 6 } },
+                            { className: 'tp-stack tp-gap-1' },
                             aggData.clarifications.slice(0, 5).map((c) =>
                               h(
                                 'div',
-                                { key: c.id, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                { key: c.id, className: 'tp-row tp-flex-between' },
                                 h('span', { className: 'tp-row-sub-clamp' }, `${c.id} · ${c.title}`),
                                 h(Badge, { status: c.status }),
                               ),
@@ -588,7 +588,7 @@ export function createModulesSection(kit: ClientKit) {
                           ),
                     h(
                       'div',
-                      { style: { marginTop: 4 } },
+                      { className: 'tp-mt-1' },
                       h(
                         'button',
                         {

@@ -91,8 +91,8 @@ export function createPerfCollectorsSection(kit: ClientKit) {
       'var(--tp-danger-text)',
       'var(--tp-text-secondary)',
     ]
-    return h('div', { className: 'tp-stack', style: { padding: '0 16px 12px' } },
-      h('svg', { viewBox: '0 0 ' + width + ' ' + height, width: '100%', height: String(height), role: 'img', 'aria-label': '采集查询结果折线图', style: { display: 'block' } },
+    return h('div', { className: 'tp-stack tp-px-4 tp-pb-3' },
+      h('svg', { viewBox: '0 0 ' + width + ' ' + height, width: '100%', height: String(height), role: 'img', 'aria-label': '采集查询结果折线图', className: 'tp-block' },
         h('line', { x1: 0, y1: height - 1, x2: width, y2: height - 1, stroke: 'var(--tp-border-2)', strokeWidth: 1 }),
         props.series.map((item, index) => {
           const points = item.points.map((point, pointIndex) => {
@@ -359,8 +359,8 @@ export function createPerfCollectorsSection(kit: ClientKit) {
               FilterBar,
               { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
               h('input', {
-                className: 'tp-input',
-                style: { flex: '1 1 220px', maxWidth: 320 },
+                className: 'tp-input tp-filter-search',
+
                 value: query,
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
                 placeholder: '搜索采集器名称、编号或地址…',
@@ -414,8 +414,8 @@ export function createPerfCollectorsSection(kit: ClientKit) {
             h('div', { className: 'tp-panel-head' }, h('h3', null, 'PromQL 查询'), h('span', { className: 'tp-hint' }, selected.id + ' · ' + selected.name)),
             h(
               'div',
-              { className: 'tp-stack', style: { padding: '12px 16px' } },
-              h('div', { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' } },
+              { className: 'tp-stack tp-px-4 tp-py-3' },
+              h('div', { className: 'tp-row tp-flex-wrap tp-gap-2 tp-items-end' },
                 h(Field, { label: '数据源' }, h(Select, { className: 'tp-select', value: selected.id, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setSelectedId(event.target.value); setResult(null) } }, collectors.map((item) => h('option', { key: item.id, value: item.id }, item.id + ' · ' + item.name)))),
                 h(Field, { label: '时间范围' }, h(Select, { className: 'tp-select', value: String(rangeSeconds), onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setRangeSeconds(Number(event.target.value)) },
                   h('option', { value: '900' }, '最近 15 分钟'), h('option', { value: '3600' }, '最近 1 小时'), h('option', { value: '10800' }, '最近 3 小时'))),
@@ -435,13 +435,13 @@ export function createPerfCollectorsSection(kit: ClientKit) {
               h(Field, { label: '面板名称（保存时默认取表达式）' },
                 h('input', { className: 'tp-input', placeholder: '输入面板名称…', value: panelName, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPanelName(event.target.value), style: { maxWidth: 320 } }),
               ),
-              h('div', { className: 'tp-row', style: { gap: 8 } },
+              h('div', { className: 'tp-row tp-gap-2' },
                 h(Button, { onClick: () => { if (selected) void runQuery(selected) }, disabled: busy }, busy ? '查询中…' : '运行查询'),
                 h(Button, { onClick: () => { void savePanel() }, disabled: busy || !result }, '保存为面板'),
               ),
             ),
             result
-              ? h('div', { className: 'tp-stack', style: { padding: '0 16px 12px' } },
+              ? h('div', { className: 'tp-stack tp-px-4 tp-pb-3' },
                   h('div', { className: 'tp-grid' },
                     h(StatCard, { label: '采样点', value: result.stats.count }),
                     h(StatCard, { label: '最小', value: result.stats.min.toFixed(2) }),
@@ -451,10 +451,10 @@ export function createPerfCollectorsSection(kit: ClientKit) {
                   ),
                   h(PerfLineChart, { series: result.series }),
                 )
-              : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '填写表达式后点「运行查询」；查询经宿主代理到采集器，只允许本机/白名单地址。'),
+              : h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '填写表达式后点「运行查询」；查询经宿主代理到采集器，只允许本机/白名单地址。'),
             h('div', { className: 'tp-panel-head' }, h('h3', null, '已保存面板'), h('span', { className: 'tp-hint' }, selected.panels.length + ' 个')),
             selected.panels.length === 0
-              ? h('div', { className: 'tp-hint', style: { padding: '12px 18px' } }, '还没有保存面板。运行查询后点「保存为面板」，性能概览会展示迷你曲线。')
+              ? h('div', { className: 'tp-hint tp-px-4 tp-py-3' }, '还没有保存面板。运行查询后点「保存为面板」，性能概览会展示迷你曲线。')
               : h(TableFrame, {
                   tableId: 'perf-panels',
                   className: 'tp-table',

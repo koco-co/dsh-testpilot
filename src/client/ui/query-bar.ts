@@ -217,7 +217,7 @@ export function createQueryBar(deps: {
           ? h(Button, { size: 'sm', onClick: () => { setActiveViewId(''); props.onClearAll() } }, '清空筛选')
           : null,
         props.extra ?? null,
-        h('span', { className: 'tp-hint', style: { marginLeft: 'auto' } }, `共 ${props.totalCount} 条`),
+        h('span', { className: 'tp-hint tp-ml-auto' }, `共 ${props.totalCount} 条`),
       ),
       addOpen && currentFieldDef
         ? h(
@@ -339,7 +339,7 @@ export function createQueryBar(deps: {
             ),
             h(
               'label',
-              { className: 'tp-row', style: { gap: 6, alignItems: 'center', marginTop: 8, cursor: 'pointer' } },
+              { className: 'tp-row tp-gap-1 tp-items-center tp-mt-2 tp-cursor-pointer' },
               h('input', { type: 'checkbox', checked: viewDefault, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setViewDefault(e.target.checked) }),
               h('span', { className: 'tp-hint' }, '设为本页默认视图'),
             ),

@@ -141,8 +141,8 @@ export function createAutomationSection(kit: ClientKit) {
         FilterBar,
         { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
         h('input', {
-          className: 'tp-input',
-          style: { flex: '1 1 220px', maxWidth: 320 },
+          className: 'tp-input tp-filter-search',
+
           value: query,
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
           placeholder: '搜索夹具编号、名称或说明…',
@@ -177,8 +177,8 @@ export function createAutomationSection(kit: ClientKit) {
                     h('td', { className: 'tp-mono' }, item.id),
                     h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
                     h('td', { className: 'tp-hint' }, `${(item.steps ?? []).length} 步`),
-                    h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.before || '—'),
-                    h('td', { className: 'tp-hint', style: { whiteSpace: 'pre-wrap' } }, item.after || '—'),
+                    h('td', { className: 'tp-hint tp-pre-wrap' }, item.before || '—'),
+                    h('td', { className: 'tp-hint tp-pre-wrap' }, item.after || '—'),
                     h(
                       'td',
                       { className: 'tp-table-actions' },
@@ -217,7 +217,7 @@ export function createAutomationSection(kit: ClientKit) {
               h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
               h(
                 'div',
-                { className: 'tp-stack', style: { marginBottom: 12 } },
+                { className: 'tp-stack tp-mb-3' },
                 h('div', { className: 'tp-hint' }, `可执行夹具步骤（${steps.length}/15）：节点流选择该夹具后，会先按 N1、N2… 串行执行这些步骤。`),
                 steps.length === 0
                   ? h('div', { className: 'tp-hint' }, '还没有可执行步骤（仍可作为说明型夹具）。')
@@ -481,8 +481,8 @@ export function createAutomationSection(kit: ClientKit) {
         FilterBar,
         { activeCount: query ? 1 : 0, onReset: () => { setQuery(''); setKindFilter('') } },
         h('input', {
-          className: 'tp-input',
-          style: { flex: '1 1 220px', maxWidth: 320 },
+          className: 'tp-input tp-filter-search',
+
           value: query,
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
           placeholder: '搜索套件编号、名称或说明…',
@@ -856,8 +856,8 @@ export function createAutomationSection(kit: ClientKit) {
         FilterBar,
         { activeCount: [query, enabledFilter].filter(Boolean).length, onReset: () => { setQuery(''); setEnabledFilter('') } },
         h('input', {
-          className: 'tp-input',
-          style: { flex: '1 1 220px', maxWidth: 320 },
+          className: 'tp-input tp-filter-search',
+
           value: query,
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
           placeholder: '搜索计划名称、套件、环境或 cron…',

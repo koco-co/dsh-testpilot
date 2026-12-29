@@ -119,7 +119,7 @@ export function createOverviewSection(kit: ClientKit) {
           viewBox: `0 0 ${width} ${height}`,
           role: 'img',
           'aria-label': `近 ${days.length} 天运行趋势：通过 ${totalPassed} 次，失败 ${totalFailed} 次，${peakText}`,
-          style: { width: '100%', height: 'auto', display: 'block' },
+          className: 'tp-w-full tp-block', style: { height: 'auto' },
         },
         tickValues.map((tick) =>
           h(
@@ -370,7 +370,7 @@ export function createOverviewSection(kit: ClientKit) {
                 { className: 'tp-hint tp-m-0' },
                 '以下模块已从左侧隐藏，但其中仍有启用中的定时 / 压测计划会在后台触发。请恢复模块查看与管理，或到计划页暂停这些计划；校验失败被自动暂停的计划与最近失败也会保留在这里。',
               ),
-              restoreHiddenError ? h('div', { className: 'tp-error', 'data-tp-restore-error': 'true', style: { fontSize: 'var(--tp-fs-sm)' } }, `恢复模块失败：${restoreHiddenError}`) : null,
+              restoreHiddenError ? h('div', { className: 'tp-error tp-text-sm', 'data-tp-restore-error': 'true' }, `恢复模块失败：${restoreHiddenError}`) : null,
               hiddenPlanAlerts.items.map((item) =>
                 h(
                   'div',
@@ -378,14 +378,14 @@ export function createOverviewSection(kit: ClientKit) {
                     key: `${item.planType}:${item.planId}`,
                     'data-tp-hidden-plan': item.planId,
                     'data-tp-hidden-plan-module': item.moduleId,
-                    className: 'tp-surface-box',
-                    style: { display: 'flex', flexDirection: 'column', gap: 5 },
+                    className: 'tp-surface-box tp-flex-col',
+                    style: { gap: 5 },
                   },
                   h(
                     'div',
-                    { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                    { className: 'tp-flex-row tp-flex-wrap' },
                     h('span', { className: 'tp-badge tp-badge-deprecated' }, item.moduleName),
-                    h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, item.planName),
+                    h('strong', { className: 'tp-text-base' }, item.planName),
                     h('span', { className: 'tp-mono tp-hint' }, item.planId),
                     item.missed ? h('span', { className: 'tp-badge tp-badge-failed' }, item.missedCountCapped ? `已错过 ${item.missedCount}+ 次` : `已错过 ${item.missedCount} 次`) : null,
                     item.failed ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近运行失败') : null,
@@ -395,7 +395,7 @@ export function createOverviewSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { style: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 'var(--tp-fs-sm)' } },
+                    { className: 'tp-flex-row tp-gap-3 tp-flex-wrap tp-text-sm' },
                     h('span', { className: 'tp-hint' }, `cron ${item.cron}`),
                     item.running
                       ? h('span', { className: 'tp-hint' }, item.nextRunAt ? `下次触发 ${nowText(item.nextRunAt)}` : '下次触发时间未知')
@@ -404,18 +404,18 @@ export function createOverviewSection(kit: ClientKit) {
                     item.suiteName ? h('span', { className: 'tp-hint' }, `套件 ${item.suiteName}`) : null,
                     item.scenarioName ? h('span', { className: 'tp-hint' }, `场景 ${item.scenarioName}`) : null,
                   ),
-                  item.lastError ? h('div', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)', margin: 0, wordBreak: 'break-word' } }, `最近错误：${item.lastError}`) : null,
+                  item.lastError ? h('div', { className: 'tp-error tp-text-sm tp-m-0 tp-break-word' }, `最近错误：${item.lastError}`) : null,
                   item.missed
                     ? h(
                         'div',
-                        { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } },
+                        { className: 'tp-hint tp-m-0 tp-text-sm' },
                         `按 cron 推算，自 ${item.missedSince ? nowText(item.missedSince) : '上次运行/启停'} 起有 ${item.missedCount}${item.missedCountCapped ? '+' : ''} 次到达触发时间但未见运行记录（可能被暂停、错过或宿主未启动）。`,
                       )
                     : null,
-                  item.scheduleError ? h('div', { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } }, `调度检查：${item.scheduleError}`) : null,
+                  item.scheduleError ? h('div', { className: 'tp-hint tp-m-0 tp-text-sm' }, `调度检查：${item.scheduleError}`) : null,
                   h(
                     'div',
-                    { style: { display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' } },
+                    { className: 'tp-flex-row tp-flex-wrap', style: { marginTop: 2 } },
                     h(
                       Button,
                       { size: 'sm', variant: 'primary', disabled: restoringHiddenModule !== null, onClick: () => { void restoreHiddenModule(item.moduleId) } },
@@ -493,8 +493,8 @@ export function createOverviewSection(kit: ClientKit) {
             failedRuns.length > 0
               ? h(
                   'div',
-                  { className: 'tp-divider-top', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                  h('div', { className: 'tp-text-sm tp-text-secondary', style: { fontWeight: 500 } }, `最近失败运行（${failedRuns.length}）`),
+                  { className: 'tp-divider-top tp-flex-col tp-gap-1' },
+                  h('div', { className: 'tp-text-sm tp-text-secondary tp-fw-500' }, `最近失败运行（${failedRuns.length}）`),
                   failedRuns.slice(0, 3).map((run) =>
                     h(
                       'button',
@@ -504,7 +504,7 @@ export function createOverviewSection(kit: ClientKit) {
                         className: 'tp-run-mini-row',
                         onClick: () => setOpenRunId(run.id),
                       },
-                      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'tp-mono' }, run.id), h('span', { className: 'tp-hint' }, run.kind), h(Badge, { status: run.status })),
+                      h('span', { className: 'tp-inline-flex tp-gap-2' }, h('span', { className: 'tp-mono' }, run.id), h('span', { className: 'tp-hint' }, run.kind), h(Badge, { status: run.status })),
                       h('span', { className: 'tp-hint' }, nowText(run.startedAt)),
                     ),
                   ),
@@ -529,7 +529,7 @@ export function createOverviewSection(kit: ClientKit) {
           { className: 'tp-panel-head' },
           h(
             'div',
-            { className: 'tp-row', style: { gap: 8, alignItems: 'baseline', flexWrap: 'wrap' } },
+            { className: 'tp-row tp-gap-2 tp-flex-wrap', style: { alignItems: 'baseline' } },
             h('h3', null, `功能模块进度（${counts?.functionModules ?? modules.length}）`),
             (counts?.functionModules ?? modules.length) > modules.length
               ? h('span', { className: 'tp-hint' }, `仅展示最近更新的 ${modules.length} 个`)

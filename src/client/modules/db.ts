@@ -362,7 +362,7 @@ export function createDbModule(kit: ClientKit) {
             },
             h(
               'div',
-              { className: 'tp-stack', style: { gap: 14 } },
+              { className: 'tp-stack tp-gap-3' },
               h(
                 'div',
                 { className: 'tp-field' },

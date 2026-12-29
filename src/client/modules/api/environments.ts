@@ -308,7 +308,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
 
       return h(
         'div',
-        { className: 'tp-stack', style: { gap: 16 } },
+        { className: 'tp-stack tp-gap-4' },
         h(ErrorBanner, { error: list.error ?? error }),
         notice ? h('div', { className: 'tp-success' }, notice) : null,
         h(
@@ -328,17 +328,17 @@ export function createEnvironmentsSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'tp-panel', style: { padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 18 } },
+          { className: 'tp-panel tp-flex-col', style: { padding: '20px 22px', gap: 18 } },
           h(
             'div',
-            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 } },
+            { className: 'tp-row tp-flex-between tp-items-start tp-flex-wrap' },
             h(
               'div',
-              { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              { className: 'tp-flex-col tp-gap-1' },
               editingName
                 ? h(
                     'div',
-                    { className: 'tp-row', style: { alignItems: 'center' } },
+                    { className: 'tp-row tp-items-center' },
                     h('input', {
                       className: `tp-input${detailErrors.name ? ' tp-input-err' : ''}`,
                       value: draftName,
@@ -349,8 +349,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
                   )
                 : h(
                     'div',
-                    { className: 'tp-row', style: { alignItems: 'center', gap: 10 } },
-                    h('h2', { style: { margin: 0, fontSize: 'var(--tp-fs-lg)', fontWeight: 600 } }, draftName),
+                    { className: 'tp-row tp-items-center tp-gap-2' },
+                    h('h2', { className: 'tp-m-0 tp-fw-600', style: { fontSize: 'var(--tp-fs-lg)' } }, draftName),
                     h(Button, { size: 'sm', onClick: () => setEditingName(true) }, '编辑名称'),
                   ),
               detailErrors.name ? h('div', { className: 'tp-field-err' }, detailErrors.name) : null,
@@ -366,8 +366,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
-            h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '连接设置'),
+            { className: 'tp-flex-col', style: { paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
+            h('strong', { className: 'tp-text-base' }, '连接设置'),
             h(
               'div',
               { className: 'tp-field' },
@@ -383,14 +383,14 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
+            { className: 'tp-flex-col tp-gap-2', style: { paddingTop: 4, borderTop: '.5px solid var(--tp-border-1)' } },
             h(
               'div',
-              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
-              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `环境变量 ${draftVars.length}`),
+              { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
+              h('strong', { className: 'tp-text-base' }, `环境变量 ${draftVars.length}`),
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'center' } },
+                { className: 'tp-row tp-items-center' },
                 h('input', {
                   className: 'tp-input',
                   placeholder: '搜索变量名',
@@ -437,10 +437,10 @@ export function createEnvironmentsSection(kit: ClientKit) {
                           'td',
                           null,
                           h('input', {
-                            className: `tp-input${detailErrors[`var_${idx}`] ? ' tp-input-err' : ''}`,
+                            className: `tp-input${detailErrors[`var_${idx}`] ? ' tp-input-err' : ''} tp-w-full`,
                             value: v.key,
                             placeholder: '例如 username',
-                            style: { width: '100%', boxSizing: 'border-box' },
+                            style: { boxSizing: 'border-box' },
                             onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                               const val = e.target.value
                               setDraftVars((prev) => prev.map((row, i) => (i === idx ? { ...row, key: val } : row)))
@@ -502,12 +502,12 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                     if (k) valueInputRefs.current[k] = node
                                   },
                                   'data-var-value-for': v.key.trim() || undefined,
-                                  className: `tp-input${detailErrors[`val_${idx}`] ? ' tp-input-err' : ''}`,
+                                  className: `tp-input${detailErrors[`val_${idx}`] ? ' tp-input-err' : ''} tp-field-flex`,
                                   type: v.secret ? 'password' : 'text',
                                   value: v.value,
                                   placeholder: v.secret ? (v.masked ? '输入新密钥值，留空则保持不变' : '输入密钥值（仅存 DSH 凭据）') : '输入变量值',
                                   autoComplete: v.secret ? 'new-password' : 'off',
-                                  style: { flex: '1 1 150px', minWidth: 110, boxSizing: 'border-box' },
+                                  style: { minWidth: 110, boxSizing: 'border-box' },
                                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                                     const val = e.target.value
                                     setDraftVars((prev) => prev.map((row, i) => (i === idx ? { ...row, value: val } : row)))
@@ -724,8 +724,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
           FilterBar,
           { activeCount: envQuery ? 1 : 0, onReset: () => setEnvQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: envQuery,
             onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnvQuery(e.target.value),
             placeholder: '搜索环境名称、编号或 base_url…',

@@ -426,7 +426,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                 ),
                 h(
                   'div',
-                  { style: { flex: '1 1 280px', minWidth: 0 } },
+                  { className: 'tp-field-flex-lg' },
                   h(Field, { label: '补充说明（可选）' }, h('input', { className: 'tp-input', value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value) })),
                 ),
                 h(
@@ -691,7 +691,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                             onClick: () => setMilestoneFilter(milestoneFilter === ms.milestone ? '' : ms.milestone),
                           },
                           h('span', null, ms.milestone),
-                          h('span', { className: `tp-pill ${pillCls}`, style: { marginLeft: 6 } }, `${ms.passRate}% · ${readinessText}`),
+                          h('span', { className: `tp-pill ${pillCls} tp-ml-1` }, `${ms.passRate}% · ${readinessText}`),
                         )
                       }),
                     ),
@@ -839,8 +839,8 @@ export function createKnowledgeSection(kit: ClientKit) {
               'div',
               { className: 'tp-row tp-gap-2 tp-px-4 tp-py-3 tp-flex-wrap' },
               h('input', {
-                className: 'tp-input',
-                style: { flex: '1 1 320px' },
+                className: 'tp-input tp-field-flex-lg',
+
                 value: dirDraft,
                 placeholder: '源码目录（留空则使用当前测试工作区路径）',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),

@@ -138,8 +138,8 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
             placeholder: '搜索流程编号、名称或说明…',
@@ -392,8 +392,8 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         FilterBar,
         { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
         h('input', {
-          className: 'tp-input',
-          style: { flex: '1 1 220px', maxWidth: 320 },
+          className: 'tp-input tp-filter-search',
+
           value: query,
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
           placeholder: '搜索套件编号、名称或说明…',
@@ -429,7 +429,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                     null,
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 4, flexWrap: 'wrap' } },
+                      { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                       (item.browsers && item.browsers.length > 0 ? item.browsers : (['chromium'] as WebBrowserKind[])).map((b) =>
                         h('span', { key: b, className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[b] ?? b),
                       ),
@@ -443,7 +443,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                       ? '—'
                       : h(
                           'div',
-                          { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                          { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                           item.webScriptIds.slice(0, 3).map((sid) =>
                             h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid)?.name ?? sid }),
                           ),
@@ -499,7 +499,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                 { label: '浏览器兼容性矩阵（至少选 1 项）' },
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 12, flexWrap: 'wrap' } },
+                  { className: 'tp-row tp-gap-3 tp-flex-wrap' },
                   (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) =>
                     h(
                       'label',

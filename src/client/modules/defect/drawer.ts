@@ -182,9 +182,9 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
         ? h(
             'div',
             {
-              className: 'tp-alert-bar',
+              className: 'tp-alert-bar tp-flex-col tp-mb-3 tp-gap-1',
               role: 'status',
-              style: { marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 },
+
             },
             h(
               'strong',
@@ -194,7 +194,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
             similarOpen.length > 0
               ? h(
                   'div',
-                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                  { className: 'tp-row tp-gap-1 tp-flex-wrap tp-items-center' },
                   h('span', { className: 'tp-pill tp-pill-amber' }, '未关闭相似'),
                   ...similarOpen.slice(0, 4).map((d: { id: string; status: DefectStatus; title: string }) =>
                     h(
@@ -213,7 +213,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
             similarClosed.length > 0
               ? h(
                   'div',
-                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                  { className: 'tp-row tp-gap-1 tp-flex-wrap tp-items-center' },
                   h('span', { className: 'tp-pill tp-pill-gray' }, '近期已关闭'),
                   ...similarClosed.slice(0, 4).map((d: { id: string; status: DefectStatus; title: string }) =>
                     h(
@@ -232,7 +232,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
             similarRejected.length > 0
               ? h(
                   'div',
-                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                  { className: 'tp-row tp-gap-1 tp-flex-wrap tp-items-center' },
                   h('span', { className: 'tp-pill tp-pill-red' }, '曾拒绝/无法复现'),
                   ...similarRejected.slice(0, 4).map((d: { id: string; status: DefectStatus; title: string }) =>
                     h(
@@ -254,9 +254,9 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
         ? h(
             'div',
             {
-              className: 'tp-alert-bar',
+              className: 'tp-alert-bar tp-flex-between tp-mb-3 tp-flex-wrap tp-gap-2',
               role: 'status',
-              style: { marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
+
             },
             h(
               'span',
@@ -267,7 +267,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
             ),
             h(
               'div',
-              { className: 'tp-row', style: { gap: 6 } },
+              { className: 'tp-row tp-gap-1' },
               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setOpenRun(retestResult.retestRunId) }, `查看复测 ${retestResult.retestRunId}`),
               retestResult.suggestClose && defect.status === 'resolved'
                 ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', disabled: props.busy, onClick: () => props.onStatus('closed') }, '立即关闭缺陷')
@@ -277,7 +277,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
         : null,
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+        { className: 'tp-row tp-gap-2 tp-flex-wrap' },
         h(DefectSeverityBadge, { severity: defect.severity }),
         h(DefectStatusBadge, { status: defect.status }),
         defect.runId
@@ -309,7 +309,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
       retestIds.length > 0
         ? h(
             'div',
-            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' } },
+            { className: 'tp-row tp-gap-1 tp-flex-wrap tp-mt-2 tp-items-center' },
             h('span', { className: 'tp-hint' }, '复测记录：'),
             ...retestIds.map((rid) =>
               h(
@@ -338,13 +338,13 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
           ),
       h(
         'div',
-        { className: 'tp-panel', style: { marginTop: 12, padding: 12 } },
+        { className: 'tp-panel tp-mt-3 tp-p-3' },
         h(
           'div',
-          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          { className: 'tp-row tp-flex-between tp-gap-2 tp-flex-wrap' },
           h(
             'div',
-            { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+            { className: 'tp-row tp-gap-2 tp-items-center tp-flex-wrap' },
             h('strong', null, 'GitHub Issues 同步'),
             defect.externalId && defect.externalUrl
               ? h(
@@ -369,7 +369,7 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
           ),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+            { className: 'tp-row tp-gap-1 tp-items-center tp-flex-wrap' },
             !defect.externalId
               ? h('input', {
                   className: 'tp-input',
@@ -404,9 +404,9 @@ export function createDefectDrawer(kit: DefectModuleKit, deps: {
           ),
         ),
         ghStatus.data && !ghStatus.data.authenticated
-          ? h('div', { className: 'tp-hint', style: { marginTop: 6 } }, ghStatus.data.error ?? '本机 gh CLI 未就绪，请先执行 gh auth login。')
+          ? h('div', { className: 'tp-hint tp-mt-1' }, ghStatus.data.error ?? '本机 gh CLI 未就绪，请先执行 gh auth login。')
           : null,
-        ghErr ? h('div', { className: 'tp-field-err', style: { marginTop: 6 } }, ghErr) : null,
+        ghErr ? h('div', { className: 'tp-field-err tp-mt-1' }, ghErr) : null,
       ),
       h(
         'div',

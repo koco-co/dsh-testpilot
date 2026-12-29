@@ -350,12 +350,12 @@ export function createDataSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { padding: '14px 18px 12px', flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row tp-flex-wrap tp-gap-2', style: { padding: '14px 18px 12px' } },
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
               ),
-              h('div', { className: 'tp-hint', style: { padding: '0 18px 12px' } }, '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。'),
+              h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。'),
               h(
                 'div',
                 { className: 'tp-stack', style: { padding: '0 18px 16px' } },
@@ -412,12 +412,12 @@ export function createDataSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { style: { padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 } },
+                { className: 'tp-flex-col tp-px-4 tp-py-3 tp-gap-3' },
                 h('input', {
                   ref: backupFileRef,
                   type: 'file',
                   accept: '.json,application/json',
-                  style: { display: 'none' },
+                  className: 'tp-hidden',
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                     const f = e.target.files?.[0]
                     e.target.value = ''
@@ -426,7 +426,7 @@ export function createDataSection(kit: ClientKit) {
                 }),
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                  { className: 'tp-row tp-gap-2 tp-items-center' },
                   h(Button, { size: 'sm', onClick: () => backupFileRef.current?.click() }, '选择备份文件 (.json)'),
                   restoreText.trim() ? h(Button, { size: 'sm', onClick: () => setRestoreText('') }, '清空已填内容') : null,
                 ),
@@ -483,7 +483,7 @@ export function createDataSection(kit: ClientKit) {
                 ),
                 h(
                   'div',
-                  { className: 'tp-row', style: { alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' } },
+                  { className: 'tp-row tp-items-end tp-gap-2 tp-flex-wrap' },
                   h(
                     Field,
                     { label: '确认口令' },
@@ -670,7 +670,7 @@ export function createDataSection(kit: ClientKit) {
                         h('td', null, h('span', { className: item.actor === 'ai' ? 'tp-pill tp-pill-amber' : 'tp-pill tp-pill-gray' }, item.actor === 'ai' ? 'AI' : '人工')),
                         h('td', { className: 'tp-mono' }, item.action),
                         h('td', { className: 'tp-mono' }, item.target),
-                        h('td', null, item.detail || '—', item.batchId ? h('span', { className: 'tp-hint tp-mono', style: { marginLeft: 6 } }, `[${item.batchId}]`) : null),
+                        h('td', null, item.detail || '—', item.batchId ? h('span', { className: 'tp-hint tp-mono tp-ml-1' }, `[${item.batchId}]`) : null),
                       ),
                     ),
                   ),
@@ -827,7 +827,7 @@ export function createDataSection(kit: ClientKit) {
             ? h(Empty, { text: '暂无匹配的经验条目', hint: '请调整搜索词或标签筛选。', action: h(Button, { onClick: () => { setQuery(''); setTagFilter('') } }, '清除筛选') })
             : h(
                 'div',
-                { className: 'tp-stack', style: { padding: '0 16px 16px', gap: 10 } },
+                { className: 'tp-stack tp-gap-2', style: { padding: '0 16px 16px' } },
                 pagedExp.items.map((item) =>
                   h(
                     'div',
@@ -838,7 +838,7 @@ export function createDataSection(kit: ClientKit) {
                       h(
                         'button',
                         { type: 'button', className: 'tp-exp-card-title', onClick: () => openDetail(item) },
-                        h('span', { className: 'tp-mono', style: { marginRight: 8, color: 'var(--tp-text-tertiary)', fontWeight: 500 } }, item.id),
+                        h('span', { className: 'tp-mono tp-text-muted tp-fw-500', style: { marginRight: 8 } }, item.id),
                         item.title,
                       ),
                       h(RowActions, {
@@ -868,15 +868,15 @@ export function createDataSection(kit: ClientKit) {
                     item.tags.length > 0
                       ? h(
                           'div',
-                          { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                          { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                           item.tags.map((tag) =>
                             h(
                               'button',
                               {
                                 key: tag,
                                 type: 'button',
-                                className: 'tp-tag',
-                                style: { cursor: 'pointer', border: tagFilter === tag ? '1px solid var(--tp-fill-primary)' : undefined },
+                                className: 'tp-tag tp-cursor-pointer',
+                                style: { border: tagFilter === tag ? '1px solid var(--tp-fill-primary)' : undefined },
                                 onClick: () => setTagFilter((prev) => (prev === tag ? '' : tag)),
                               },
                               tag,
@@ -887,7 +887,7 @@ export function createDataSection(kit: ClientKit) {
                     item.content ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, markdownToPlainText(item.content)) : null,
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 12, fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-tertiary)' } },
+                      { className: 'tp-row tp-gap-3 tp-text-sm tp-text-muted' },
                       h('span', null, '更新于 ' + nowText(item.meta.updatedAt)),
                       typeof item.citeCount === 'number' && item.citeCount > 0 ? h('span', null, `已引用 ${item.citeCount} 次`) : null,
                     ),
@@ -983,7 +983,7 @@ export function createDataSection(kit: ClientKit) {
                     ? h(
                         DrawerSection,
                         { title: '标签' },
-                        h('div', { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag))),
+                        h('div', { className: 'tp-row tp-gap-1 tp-flex-wrap' }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag))),
                       )
                     : null,
                   h(

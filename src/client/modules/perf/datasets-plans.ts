@@ -155,8 +155,8 @@ export function createPerfDatasetsPlansSection(
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索数据集名称、编号或说明…',
@@ -195,7 +195,7 @@ export function createPerfDatasetsPlansSection(
                       refs.length > 0
                         ? h(
                             'div',
-                            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                            { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                             refs.slice(0, 2).map((scenario) => h(EntityRef, { key: scenario.id, id: scenario.id, name: scenario.name })),
                             refs.length > 2 ? h('span', { className: 'tp-hint' }, `等 ${refs.length} 个`) : null,
                           )
@@ -223,7 +223,7 @@ export function createPerfDatasetsPlansSection(
             title: editingId ? '编辑压测数据集' : '新建压测数据集',
             description: '数据行是 JSON 对象数组；压测时按行轮换，把 {{字段名}} 替换成对应值。',
             onClose: () => setShowForm(false),
-            footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+            footer: h('div', { className: 'tp-row tp-flex-end' },
               h(Button, { onClick: () => setShowForm(false) }, '取消'),
               h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-dataset-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : '保存数据集'),
             ),
@@ -239,7 +239,7 @@ export function createPerfDatasetsPlansSection(
               fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,
             ),
             h('label', null, '说明', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '可选' })),
-            h('div', { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+            h('div', { className: 'tp-row tp-flex-between' },
               h('span', { className: 'tp-hint' }, '数据行（JSON 数组，每行一个对象）'),
               h(CsvImportButton, {
                 onRows: (rows: Array<Record<string, string>>) => { setRowsText(JSON.stringify(rows, null, 2)); clearFieldError('rows') },
@@ -458,8 +458,8 @@ export function createPerfDatasetsPlansSection(
           FilterBar,
           { activeCount: [query, enabledFilter].filter(Boolean).length, onReset: () => { setQuery(''); setEnabledFilter('') } },
           h('input', {
-            className: 'tp-input',
-            style: { flex: '1 1 220px', maxWidth: 320 },
+            className: 'tp-input tp-filter-search',
+
             value: query,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: '搜索计划名称、场景或 cron…',
@@ -494,7 +494,7 @@ export function createPerfDatasetsPlansSection(
                 },
                 h('tbody', null, pagedItems.items.map((plan) => h('tr', { key: plan.id },
                   h('td', { className: 'tp-mono' }, plan.id),
-                  h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint', style: { color: 'var(--tp-danger-text)' } }, plan.lastError) : null)),
+                  h('td', null, h('div', null, h('div', null, plan.name), plan.lastError ? h('div', { className: 'tp-hint tp-text-danger' }, plan.lastError) : null)),
                   h('td', null, h(EntityRef, { id: plan.scenarioId, name: scenarioName(plan.scenarioId) })),
                   h('td', { className: 'tp-mono' }, plan.cron),
                   h('td', null, plan.enabled ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已启用') : h('span', { className: 'tp-badge tp-badge-draft' }, '已停用')),
@@ -522,7 +522,7 @@ export function createPerfDatasetsPlansSection(
             title: editingId ? '编辑压测计划' : '新建压测计划',
             description: '执行时间用 5 段 cron（分 时 日 月 周），例如 0 9 * * 1-5 表示工作日 9:00。',
             onClose: () => setShowForm(false),
-            footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+            footer: h('div', { className: 'tp-row tp-flex-end' },
               h(Button, { onClick: () => setShowForm(false) }, '取消'),
               h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-perf-plan-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : '保存计划'),
             ),

@@ -837,7 +837,7 @@ export function createInterfacesWorkbenchSection(
             null,
             h(
               'div',
-              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              { className: 'tp-row tp-flex-between tp-gap-2 tp-flex-wrap' },
               h(
                 'nav',
                 {
@@ -857,20 +857,20 @@ export function createInterfacesWorkbenchSection(
             ),
             h(
               'div',
-              { className: 'tp-panel', style: { padding: '12px 14px', marginTop: 4 } },
+              { className: 'tp-panel tp-mt-1', style: { padding: '12px 14px' } },
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+                { className: 'tp-row tp-items-center tp-gap-2 tp-flex-wrap' },
                 h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method),
-                h('span', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-md)', fontWeight: 600, wordBreak: 'break-all' } }, item.path),
-                h('span', { style: { fontSize: 'var(--tp-fs-md)', fontWeight: 600 } }, item.name),
+                h('span', { className: 'tp-mono tp-text-md tp-fw-600 tp-break-all' }, item.path),
+                h('span', { className: 'tp-text-md tp-fw-600' }, item.name),
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' } },
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `所属模块：${item.module || '默认'}`),
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `来源：${item.source ? SOURCE_LABEL[item.source] ?? item.source : '—'}`),
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `更新时间：${nowText(item.updatedAt)}`),
+                { className: 'tp-row tp-items-center tp-gap-3 tp-mt-1 tp-flex-wrap' },
+                h('span', { className: 'tp-hint tp-m-0' }, `所属模块：${item.module || '默认'}`),
+                h('span', { className: 'tp-hint tp-m-0' }, `来源：${item.source ? SOURCE_LABEL[item.source] ?? item.source : '—'}`),
+                h('span', { className: 'tp-hint tp-m-0' }, `更新时间：${nowText(item.updatedAt)}`),
                 h(Badge, { status: item.status }),
                 item.docSource?.reviewRequired
                   ? h('span', { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-detail-review-required' }, '契约已变更 · 待复核')
@@ -878,10 +878,10 @@ export function createInterfacesWorkbenchSection(
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, flexWrap: 'wrap' } },
+                { className: 'tp-row tp-flex-between tp-gap-2 tp-mt-2 tp-flex-wrap' },
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                  { className: 'tp-row tp-gap-2 tp-flex-wrap' },
                   h(Button, { onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                   h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
                   props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
@@ -917,8 +917,8 @@ export function createInterfacesWorkbenchSection(
                 ),
                 h(
                   'div',
-                  { className: 'tp-row', style: { alignItems: 'center', gap: 8 }, ref: envRowRef },
-                  h('span', { className: 'tp-hint', style: { margin: 0 } }, '运行环境'),
+                  { className: 'tp-row tp-items-center tp-gap-2',ref: envRowRef },
+                  h('span', { className: 'tp-hint tp-m-0' }, '运行环境'),
                   h(
                     Select,
                     { className: 'tp-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setEnvironmentId(event.target.value); if (execFieldError?.field === 'env') setExecFieldError(null) }, 'aria-label': '运行环境' },
@@ -926,9 +926,9 @@ export function createInterfacesWorkbenchSection(
                     (envs.data?.items ?? []).map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
                   ),
                 ),
-                execFieldError?.field === 'env' ? h('div', { className: 'tp-field-err', style: { marginTop: 6 } }, execFieldError.message) : null,
+                execFieldError?.field === 'env' ? h('div', { className: 'tp-field-err tp-mt-1' }, execFieldError.message) : null,
               ),
-              actionMessage ? h('div', { className: 'tp-hint', style: { marginTop: 8 } }, actionMessage) : null,
+              actionMessage ? h('div', { className: 'tp-hint tp-mt-2' }, actionMessage) : null,
               mockOpen
                 ? h(MockPreviewPanel, {
                     interfaceId: item.id,

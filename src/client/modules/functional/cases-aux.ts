@@ -53,11 +53,11 @@ export function createCasesAuxComponents(kit: ClientKit) {
       { label: `前置共享步骤（已选 ${props.selected.length} 项，详情与导出时自动展开）` },
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+        { className: 'tp-row tp-gap-2 tp-flex-wrap' },
         props.sharedSteps.map((ss) =>
           h(
             'label',
-            { key: ss.id, className: 'tp-row', style: { gap: 4, alignItems: 'center', fontSize: 'var(--tp-fs-sm)', cursor: 'pointer' } },
+            { key: ss.id, className: 'tp-row tp-gap-1 tp-items-center tp-text-sm tp-cursor-pointer' },
             h('input', {
               type: 'checkbox',
               checked: props.selected.includes(ss.id),
@@ -275,10 +275,10 @@ export function createCasesAuxComponents(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'tp-row', style: { gap: 12, alignItems: 'center', margin: '8px 0', flexWrap: 'wrap' } },
+        { className: 'tp-row tp-gap-3 tp-items-center tp-flex-wrap', style: { margin: '8px 0' } },
         h(
           'label',
-          { className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+          { className: 'tp-row tp-gap-1 tp-items-center tp-cursor-pointer' },
           h('input', { type: 'checkbox', checked: importSkipDup, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setImportSkipDup(e.target.checked) }),
           h('span', null, '自动跳过已存在的重名用例标题'),
         ),
@@ -317,7 +317,7 @@ export function createCasesAuxComponents(kit: ClientKit) {
             DrawerSection,
             { title: `解析预览（${importPreview.format.toUpperCase()} · 可导入 ${importPreview.importableCount} / 共 ${importPreview.totalParsed} 条，重复 ${importPreview.duplicateCount} 条）` },
             importPreview.warnings.length > 0
-              ? h('div', { className: 'tp-hint tp-text-warn', style: { marginBottom: 6 } }, importPreview.warnings.join('；'))
+              ? h('div', { className: 'tp-hint tp-text-warn tp-mb-1' }, importPreview.warnings.join('；'))
               : null,
             importPreview.preview.length > 0
               ? h(
@@ -418,7 +418,7 @@ export function createCasesAuxComponents(kit: ClientKit) {
         { title: sharedEditingId ? `编辑共享步骤 ${sharedEditingId}` : '新建共享步骤' },
         h(
           'div',
-          { className: 'tp-stack', style: { gap: 8 } },
+          { className: 'tp-stack tp-gap-2' },
           h('input', {
             className: 'tp-input',
             value: sharedName,
@@ -443,7 +443,7 @@ export function createCasesAuxComponents(kit: ClientKit) {
           }),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 8 } },
+            { className: 'tp-row tp-gap-2' },
             h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', disabled: sharedBusy, onClick: () => { void saveSharedStep() } }, sharedBusy ? '保存中…' : sharedEditingId ? '保存修改' : '新增共享步骤'),
             sharedEditingId ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setSharedEditingId(null); setSharedName(''); setSharedDesc(''); setSharedLines('') } }, '取消编辑') : null,
           ),
@@ -456,24 +456,24 @@ export function createCasesAuxComponents(kit: ClientKit) {
           ? h(Empty, { text: '暂无共享步骤', hint: '在上方新建后，可在用例中通过 sharedStepIds 引用。' })
           : h(
               'div',
-              { className: 'tp-stack', style: { gap: 8 } },
+              { className: 'tp-stack tp-gap-2' },
               props.sharedSteps.map((ss) =>
                 h(
                   'div',
                   { key: ss.id, className: 'tp-surface-box' },
                   h(
                     'div',
-                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8 } },
-                    h('div', null, h('strong', null, ss.name), h('span', { className: 'tp-mono tp-hint', style: { marginLeft: 8 } }, ss.id)),
+                    { className: 'tp-row tp-flex-between tp-gap-2' },
+                    h('div', null, h('strong', null, ss.name), h('span', { className: 'tp-mono tp-hint tp-ml-2' }, ss.id)),
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 6 } },
+                      { className: 'tp-row tp-gap-1' },
                       h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setSharedEditingId(ss.id); setSharedName(ss.name); setSharedDesc(ss.description); setSharedLines(ss.steps.join('\n')) } }, '编辑'),
                       h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: sharedBusy, onClick: () => { void deleteSharedStep(ss.id) } }, '删除'),
                     ),
                   ),
-                  ss.description ? h('div', { className: 'tp-hint', style: { marginTop: 4 } }, ss.description) : null,
-                  h('ol', { style: { margin: '6px 0 0 18px', fontSize: 'var(--tp-fs-base)' } }, ss.steps.map((line, i) => h('li', { key: i }, line))),
+                  ss.description ? h('div', { className: 'tp-hint tp-mt-1' }, ss.description) : null,
+                  h('ol', { className: 'tp-text-base', style: { margin: '6px 0 0 18px' } }, ss.steps.map((line, i) => h('li', { key: i }, line))),
                 ),
               ),
             ),

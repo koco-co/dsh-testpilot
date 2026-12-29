@@ -166,7 +166,7 @@ export function createSettingsSection(kit: ClientKit) {
           '恢复默认',
         ),
         effective?.root
-          ? h('span', { className: 'tp-hint tp-m-0', style: { wordBreak: 'break-all' } }, `当前生效：${effective.root}`)
+          ? h('span', { className: 'tp-hint tp-m-0 tp-break-all' }, `当前生效：${effective.root}`)
           : null,
       ),
       h('span', { className: 'tp-hint tp-m-0' }, sourceText),
@@ -334,7 +334,7 @@ export function createSettingsSection(kit: ClientKit) {
           h('span', { className: 'tp-settings-brand' }, 'TestPilot'),
           versionText ? h('span', { className: 'tp-badge tp-badge-deprecated' }, versionText) : null,
         ),
-        props.flash ? h('span', { className: 'tp-success', style: { padding: '2px 8px', fontSize: 'var(--tp-fs-sm)' } }, props.flash) : null,
+        props.flash ? h('span', { className: 'tp-success tp-text-sm', style: { padding: '2px 8px' } }, props.flash) : null,
       ),
       h(WorkspaceRegistrySection),
       h('input', {
@@ -378,7 +378,7 @@ export function createSettingsSection(kit: ClientKit) {
                         height: 14,
                         viewBox: '0 0 16 16',
                         fill: 'none',
-                        style: { flex: '0 0 auto', color: 'var(--tp-text-secondary)', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform .14s ease' },
+                        className: 'tp-text-secondary', style: { flex: '0 0 auto', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform .14s ease' },
                         'aria-hidden': 'true',
                       },
                       h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
@@ -584,9 +584,9 @@ export function createSettingsSection(kit: ClientKit) {
                         hideOptionDot(hideConfirm.pauseSelected),
                         h(
                           'span',
-                          { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
-                          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '暂停这些计划（推荐）'),
-                          h('span', { className: 'tp-hint tp-text-sm', style: { margin: 0 } }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
+                          { className: 'tp-flex-col', style: { gap: 2 } },
+                          h('strong', { className: 'tp-text-base' }, '暂停这些计划（推荐）'),
+                          h('span', { className: 'tp-hint tp-text-sm tp-m-0' }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
                         ),
                       ),
                       h(
@@ -602,9 +602,9 @@ export function createSettingsSection(kit: ClientKit) {
                         hideOptionDot(!hideConfirm.pauseSelected),
                         h(
                           'span',
-                          { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
-                          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '隐藏后继续在后台运行'),
-                          h('span', { className: 'tp-hint tp-text-sm', style: { margin: 0 } }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
+                          { className: 'tp-flex-col', style: { gap: 2 } },
+                          h('strong', { className: 'tp-text-base' }, '隐藏后继续在后台运行'),
+                          h('span', { className: 'tp-hint tp-text-sm tp-m-0' }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
                         ),
                       ),
                     ),
@@ -873,15 +873,15 @@ export function createSettingsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                 h('input', {
-                  className: 'tp-input',
-                  style: { flex: '1 1 150px' },
+                  className: 'tp-input tp-field-flex',
+
                   placeholder: '字段名（如 id_number）',
                   value: redField,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRedField(e.target.value),
                 }),
                 h('input', {
-                  className: 'tp-input',
-                  style: { flex: '1 1 150px' },
+                  className: 'tp-input tp-field-flex',
+
                   placeholder: '可选正则（如 \\d{18}）',
                   value: redPattern,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRedPattern(e.target.value),

@@ -98,7 +98,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
       h(ErrorBanner, { error: envs.error ?? error }),
       h(
         'div',
-        { className: 'tp-row', style: { alignItems: 'flex-end' } },
+        { className: 'tp-row tp-items-end' },
         h(
           Field,
           { label: '调试环境' },
@@ -118,7 +118,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
             { className: 'tp-exec-box' },
             h(
               'div',
-              { className: 'tp-row', style: { alignItems: 'center', gap: 8 } },
+              { className: 'tp-row tp-items-center tp-gap-2' },
               h('span', { className: 'tp-mono' }, `${result.request.method} ${result.request.url}`),
               h('span', { className: 'tp-mono' }, `${result.response?.status ?? '—'} · ${result.response?.ms ?? 0}ms`),
               h(Badge, { status: result.status }),
@@ -251,7 +251,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
       h(ErrorBanner, { error }),
       h(
         'div',
-        { className: 'tp-stack', style: { gap: 14 } },
+        { className: 'tp-stack tp-gap-3' },
         h(
           'div',
           { className: 'tp-field' },
@@ -270,7 +270,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'tp-row', style: { alignItems: 'flex-start', gap: 12 } },
+          { className: 'tp-row tp-items-start tp-gap-3' },
           h(
             'div',
             { className: 'tp-field', style: { flex: '0 0 132px' } },
@@ -292,7 +292,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { className: 'tp-field', style: { flex: '1 1 auto', minWidth: 0 } },
+            { className: 'tp-field tp-flex-1' },
             h('label', null, '接口路径 *'),
             h('input', {
               className: `tp-input tp-mono${fieldErrors.path ? ' tp-input-err' : ''}`,
@@ -434,34 +434,34 @@ export function createInterfacesFormSection(kit: ClientKit) {
         onClose: props.onClose,
         footer: h(
           'div',
-          { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+          { className: 'tp-row tp-flex-end' },
           h(Button, { onClick: props.onClose }, '暂不生成'),
           h(Button, { variant: 'primary', disabled: aiBusy, onClick: () => { void launchAiSession() } }, aiBusy ? '正在进入对话…' : '开始 AI 生成'),
         ),
       },
       h(
         'div',
-        { className: 'tp-stack', style: { gap: 14 } },
+        { className: 'tp-stack tp-gap-3' },
         h(ErrorBanner, { error: aiError }),
         h(
           'div',
-          { style: { fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-secondary)', paddingBottom: 8, borderBottom: '.5px solid var(--tp-border-1)' } },
+          { className: 'tp-text-sm tp-text-secondary tp-pb-2', style: { borderBottom: '.5px solid var(--tp-border-1)' } },
           analyzeScope ? '接口分析 → 自动整理测试范围 → 用例生成 → 预执行验证' : '用例生成 → 预执行验证（已跳过接口分析与范围整理）',
         ),
         h(
           'div',
-          { className: 'tp-hint', style: { paddingBottom: 8, borderBottom: '.5px solid var(--tp-border-1)' } },
+          { className: 'tp-hint tp-pb-2', style: { borderBottom: '.5px solid var(--tp-border-1)' } },
           teamSpec
             ? `团队用例规范：${String(teamSpec.id)}（v${String(teamSpec.version)}）${teamSpec.title ? ` · ${String(teamSpec.title)}` : ''}；本次生成按「团队规范优先、内置兜底」的字段级规则执行，结果将记录规范编号与版本。`
             : '团队用例规范：当前工作区未配置已确认的规范，本次生成按内置规范执行（结果规范来源记为内置规范）。',
         ),
         h(
           'div',
-          { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+          { className: 'tp-flex-col tp-gap-1' },
           h(
             'div',
-            { className: 'tp-row', style: { alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-            h('strong', { style: { fontSize: 'var(--tp-fs-base)', color: 'var(--tp-text-primary)' } }, 'AI 自动分析测试范围'),
+            { className: 'tp-row tp-flex-between' },
+            h('strong', { className: 'tp-text-base', style: { color: 'var(--tp-text-primary)' } }, 'AI 自动分析测试范围'),
             h(
               'button',
               {
@@ -477,7 +477,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { className: 'tp-hint', style: { margin: 0 } },
+            { className: 'tp-hint tp-m-0' },
             analyzeScope
               ? '开启后，AI 先核对接口文档与已有覆盖并整理测试范围（正常 / 边界 / 异常 / 安全），再生成用例草稿并支持按所选环境预执行。'
               : '已关闭范围分析：AI 跳过接口分析与覆盖核对，直接依据当前定义生成用例草稿，结果汇总会注明未执行测试范围分析。',
@@ -515,8 +515,8 @@ export function createInterfacesFormSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
-          h('span', { className: 'tp-hint', style: { flex: '1 1 260px' } }, '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。'),
+          { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
+          h('span', { className: 'tp-hint tp-field-flex-lg' }, '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。'),
           h(
             Button,
             {

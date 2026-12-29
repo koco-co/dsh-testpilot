@@ -135,9 +135,9 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
           ? h(
               'div',
               {
-                className: 'tp-form-2col-full tp-alert-bar',
+                className: 'tp-form-2col-full tp-alert-bar tp-flex-col tp-gap-1',
                 role: 'status',
-                style: { display: 'flex', flexDirection: 'column', gap: 6 },
+
               },
               h(
                 'strong',
@@ -146,7 +146,7 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                { className: 'tp-row tp-gap-2 tp-flex-wrap' },
                 ...dedupMatches.slice(0, 5).map((d) =>
                   h(
                     'button',

@@ -210,24 +210,24 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
     const fullUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}${props.mockPreview?.mockPath ?? `/tp/api/mock${props.interfacePath.startsWith('/') ? props.interfacePath : `/${props.interfacePath}`}`}`
     return h(
       'div',
-      { className: 'tp-surface-box', 'data-testid': 'interface-mock-panel', style: { marginTop: 10 } },
+      { className: 'tp-surface-box tp-mt-2', 'data-testid': 'interface-mock-panel' },
       h(
         'div',
-        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+        { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
         h(
           'div',
-          { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-          h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '本机轻量 Mock'),
+          { className: 'tp-row tp-gap-2 tp-items-center tp-flex-wrap' },
+          h('strong', { className: 'tp-text-base' }, '本机轻量 Mock'),
           h(
             'span',
             { className: `tp-pill ${props.mockPreview?.custom ? 'tp-pill-amber' : 'tp-pill-green'}` },
             `HTTP ${props.mockPreview?.status ?? 200}${props.mockPreview?.delayMs ? ` · 延迟 ${props.mockPreview.delayMs}ms` : ''}${props.mockPreview?.custom ? ' · 自定义规则' : ' · 契约自动生成'}`,
           ),
-          h('code', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, fullUrl),
+          h('code', { className: 'tp-mono tp-text-sm' }, fullUrl),
         ),
         h(
           'div',
-          { className: 'tp-row', style: { gap: 6 } },
+          { className: 'tp-row tp-gap-1' },
           h(
             'button',
             {
@@ -255,7 +255,7 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
       ),
       h(
         'div',
-        { className: 'tp-row', style: { gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' } },
+        { className: 'tp-row tp-gap-2 tp-mt-2 tp-items-center tp-flex-wrap' },
         h('input', {
           className: 'tp-input',
           style: { width: 130 },
@@ -273,8 +273,8 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
           onChange: (event: React.ChangeEvent<HTMLInputElement>) => props.onDelayChange(event.target.value),
         }),
         h('input', {
-          className: 'tp-input',
-          style: { flex: 1, minWidth: 220 },
+          className: 'tp-input tp-flex-1',
+          style: { minWidth: 220 },
           value: props.mockBodyDraft,
           placeholder: '自定义响应体 JSON（留空则按契约自动生成）',
           'aria-label': 'Mock 自定义响应体',
@@ -293,7 +293,7 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
       ),
       h(
         'pre',
-        { className: 'tp-code', style: { marginTop: 8, maxHeight: 200 } },
+        { className: 'tp-code tp-mt-2', style: { maxHeight: 200 } },
         props.mockPreview
           ? typeof props.mockPreview.payload === 'string'
             ? props.mockPreview.payload
@@ -315,24 +315,24 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
         title: '选择生成用例的节点流',
         description: `${props.titleTarget} 被以下节点流引用，选择后进入生成用例流程。`,
         onClose: props.onClose,
-        footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } }, h(Button, { onClick: props.onClose }, '取消')),
+        footer: h('div', { className: 'tp-row tp-flex-end' }, h(Button, { onClick: props.onClose }, '取消')),
       },
       props.scenarios.length === 0
         ? h(Empty, { text: '没有引用本接口的节点流。' })
         : h(
             'div',
-            { className: 'tp-stack', style: { gap: 8 } },
+            { className: 'tp-stack tp-gap-2' },
             props.scenarios.map((entry) =>
               h(
                 'button',
                 {
                   key: entry.id,
                   type: 'button',
-                  className: 'tp-card',
-                  style: { textAlign: 'left', cursor: 'pointer', padding: '10px 12px' },
+                  className: 'tp-card tp-text-left tp-cursor-pointer tp-p-3',
+
                   onClick: () => props.onSelect(entry),
                 },
-                h('div', { style: { fontWeight: 600 } }, entry.name),
+                h('div', { className: 'tp-fw-600' }, entry.name),
                 h('div', { className: 'tp-hint' }, entry.id),
               ),
             ),

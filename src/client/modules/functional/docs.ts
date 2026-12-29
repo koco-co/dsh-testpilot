@@ -729,7 +729,7 @@ export function createDocsSection(kit: ClientKit) {
         ref: fileRef,
         type: 'file',
         accept: '.md,.markdown,.txt,.json,.yaml,.yml,.docx,.pdf',
-        style: { display: 'none' },
+        className: 'tp-hidden',
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           if (file) void pickFile(file)
@@ -739,7 +739,7 @@ export function createDocsSection(kit: ClientKit) {
         ref: imageRef,
         type: 'file',
         accept: '.png,.jpg,.jpeg',
-        style: { display: 'none' },
+        className: 'tp-hidden',
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           if (file) void pickImage(file)

@@ -764,7 +764,7 @@ export function createInterfacesSection(kit: ClientKit) {
                       h(
                         'td',
                         { className: 'tp-col-method' },
-                        h('div', { className: 'tp-flex-row tp-gap-1', style: { flexWrap: 'nowrap' } }, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'tp-mono', title: item.path }, item.path)),
+                        h('div', { className: 'tp-flex-row tp-gap-1 tp-flex-nowrap' }, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'tp-mono', title: item.path }, item.path)),
                       ),
                       h('td', { className: 'tp-nowrap' }, item.module || '—'),
                       h('td', null, String(linked.length)),
