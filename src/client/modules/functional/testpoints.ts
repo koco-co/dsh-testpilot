@@ -157,7 +157,7 @@ export function createTestpointsSection(kit: ClientKit) {
       setError(null)
     }
 
-    const submitCreate = async (event: React.FormEvent, confirmNow = false): Promise<void> => {
+    const submitCreate = async (event: React.SyntheticEvent, confirmNow = false): Promise<void> => {
       event.preventDefault()
       if (!newTitle.trim()) return
       setBusy(true)
@@ -838,7 +838,7 @@ export function createTestpointsSection(kit: ClientKit) {
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(false) }, '取消'),
                 h('div', { className: 'tp-drawer-foot-group' },
                 h('button', { type: 'submit', form: 'tp-tp-create-form', className: 'tp-btn', disabled: busy }, busy ? '保存中…' : '保存草稿'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !newTitle.trim(), onClick: (e: React.MouseEvent) => { void submitCreate(e as unknown as React.FormEvent, true) } }, '保存并确认'),
+                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !newTitle.trim(), onClick: (e: React.MouseEvent) => { void submitCreate(e, true) } }, '保存并确认'),
                 ),
               ),
             },

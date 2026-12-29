@@ -766,7 +766,7 @@ export function createUiPrimitives(deps: {
         props.footer ? h('div', { className: 'tp-modal-foot' }, props.footer) : null,
       ),
     )
-    return createPortal && typeof document !== 'undefined' && document.body ? (createPortal(modalEl, document.body) as unknown as JSX.Element) : modalEl
+    return createPortal && typeof document !== 'undefined' && document.body ? createPortal(modalEl, document.body) : modalEl
   }
 
   /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC；查看详情类可传 backdropDismiss 开启点击遮罩关闭；dirty 为 true 时离开前弹窗确认。 */

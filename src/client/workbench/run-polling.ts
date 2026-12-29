@@ -23,7 +23,7 @@ const HOST_CONFLICT_DISMISS_KEY = 'dsh-testpilot:host-conflict-dismissed'
 function readHostConflictDismissed(): string | null {
   try {
     if (typeof window === 'undefined') return null
-    const storage = (window as unknown as { sessionStorage?: Storage }).sessionStorage
+    const storage = window.sessionStorage
     return storage ? storage.getItem(HOST_CONFLICT_DISMISS_KEY) : null
   } catch {
     return null
@@ -33,7 +33,7 @@ function readHostConflictDismissed(): string | null {
 function writeHostConflictDismissed(key: string): void {
   try {
     if (typeof window === 'undefined') return
-    const storage = (window as unknown as { sessionStorage?: Storage }).sessionStorage
+    const storage = window.sessionStorage
     if (storage) storage.setItem(HOST_CONFLICT_DISMISS_KEY, key)
   } catch {
     // sessionStorage 不可用（隐私模式/嵌入 iframe）时退化为仅本次渲染内关闭
@@ -262,7 +262,8 @@ export function createRunPollingPrimitives(deps: {
               const payload = JSON.parse((ev as MessageEvent).data) as { perf?: Record<string, unknown> }
               const prev = latestById.get(id)
               if (prev && payload.perf) {
-                const next = { ...prev, status: 'running', perf: { ...(prev as unknown as { perf?: Record<string, unknown> }).perf, ...payload.perf } } as T
+                const prevPerf = 'perf' in prev && prev.perf && typeof prev.perf === 'object' ? (prev.perf as Record<string, unknown>) : undefined
+                const next = { ...prev, status: 'running', perf: { ...prevPerf, ...payload.perf } } as T
                 latestById.set(id, next)
                 onUpdateRef.current(next)
               }

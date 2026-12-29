@@ -1,6 +1,6 @@
 /**
- * 核心类型强转静态门禁（#502 / #503）：
- * 递归扫描 src/{host,shared,cli}/**\/*.ts（忽略注释行），阻断新增的 `as unknown as` 与 `as any`，
+ * 全仓类型强转静态门禁（#502 / #503 / #504）：
+ * 递归扫描 src/**\/*.{ts,tsx}（忽略注释行），阻断新增的 `as unknown as` 与 `as any`，
  * 防止绕过 TypeScript 编译期检查写入畸形记录或破坏运行契约。
  *
  * 运行：pnpm check:types
@@ -9,13 +9,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
-const TARGET_DIRS = ['src/host', 'src/shared', 'src/cli']
+const TARGET_DIRS = ['src']
 
-/** 显式白名单：仅允许标准库跨类型桥接（Web ReadableStream → Node Readable.fromWeb）。 */
+/** 显式白名单：仅允许极少数跨标准库/合成事件桥接。 */
 const ALLOWLIST = [
   {
     file: 'src/host/android/apps.ts',
     pattern: /Readable\.fromWeb\(response\.body as unknown as import\('node:stream\/web'\)\.ReadableStream\)/,
+  },
+  {
+    file: 'src/client/ui/primitives.ts',
+    pattern: /as unknown as React\.ChangeEvent<HTMLSelectElement>/,
   },
 ]
 
@@ -28,7 +32,7 @@ function collectTsFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) collectTsFiles(full, out)
-    else if (entry.isFile() && entry.name.endsWith('.ts')) out.push(full)
+    else if (entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))) out.push(full)
   }
   return out
 }
@@ -75,4 +79,4 @@ if (violations.length > 0) {
   process.exit(1)
 }
 
-console.log(`✓ check-host-types 通过：已扫描 ${files.length} 个 src/{host,shared,cli}/**/*.ts 文件，0 处违规强转（白名单 ${allowlistedHits} 处）。`)
+console.log(`✓ check-host-types 通过：已扫描 ${files.length} 个 src/**/*.{ts,tsx} 文件，0 处违规强转（白名单 ${allowlistedHits} 处）。`)

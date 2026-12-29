@@ -8,6 +8,13 @@ import { copyText } from '../ui/clipboard.js'
 import { buildHashRoute, parseHashRoute } from '../ui/hash-route.js'
 import type { WorkbenchGroupDef, WorkbenchModuleDef, WorkbenchPageDef } from '../workbench-config.js'
 
+declare global {
+  interface Window {
+    __tpSelectedAndroidDevice?: { serial: string; label: string } | null
+    electron?: { webUtils?: { getPathForFile?: (f: File) => string } }
+  }
+}
+
 export interface ApkDragOverlayState {
   title: string
   desc: string
@@ -27,7 +34,7 @@ export function resolveApkDragOverlay(dt: DataTransfer | null): ApkDragOverlaySt
       return { title: '仅支持 .apk', desc: '当前拖入的文件类型不受支持，松手不会发起安装。', reject: true }
     }
   }
-  const selected = (window as unknown as { __tpSelectedAndroidDevice?: { serial: string; label: string } | null }).__tpSelectedAndroidDevice
+  const selected = window.__tpSelectedAndroidDevice
   if (selected?.label) {
     return { title: `松手安装到 ${selected.label}`, desc: '将自动切换到「环境与模拟」并执行 adb install -r。', reject: false }
   }
@@ -89,8 +96,7 @@ export function createApkDragHandlers(deps: {
       showToast.error('仅支持 .apk')
       return
     }
-    const win = window as unknown as { electron?: { webUtils?: { getPathForFile?: (f: File) => string } } }
-    const rawPath = win.electron?.webUtils?.getPathForFile?.(file) ?? (file as File & { path?: string }).path ?? ''
+    const rawPath = window.electron?.webUtils?.getPathForFile?.(file) ?? (file as File & { path?: string }).path ?? ''
     if (rawPath && rawPath.startsWith('/')) {
       requestPageAction('app', 'env-simulator', 'apk-drop', { fileName: file.name, apkPath: rawPath })
       return

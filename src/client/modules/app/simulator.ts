@@ -426,7 +426,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     useEffect(() => {
       if (typeof window === 'undefined') return
       const current = connectedDevices.find((item) => item.serial === apkSerial) ?? null
-      ;(window as unknown as { __tpSelectedAndroidDevice?: { serial: string; label: string } | null }).__tpSelectedAndroidDevice = current
+      window.__tpSelectedAndroidDevice = current
     }, [apkSerial, connectedDevices.map((d) => d.serial + ':' + d.label).join('|')])
 
     useEffect(() => {

@@ -566,7 +566,7 @@ export function createPerfModule(kit: ClientKit) {
       activeRunId ? [activeRunId] : [],
       (run: RunRecord) => {
         const targetScenarioId = activeScenarioIdRef.current ?? runningId
-        const perf = (run as unknown as { perf?: PerfResultData | null }).perf
+        const perf = (run as { perf?: PerfResultData | null }).perf
         if (perf && targetScenarioId) {
           setResult({ scenarioId: targetScenarioId, runId: run.id, data: perf })
         }
@@ -579,7 +579,7 @@ export function createPerfModule(kit: ClientKit) {
           void call('/tp/api/runs/' + encodeURIComponent(finalRunId))
             .then((res: { item?: RunRecord }) => {
               const full = res?.item
-              const fullPerf = (full as unknown as { perf?: PerfResultData | null })?.perf
+              const fullPerf = (full as { perf?: PerfResultData | null } | undefined)?.perf
               if (full && fullPerf && targetScenarioId) {
                 setResult({ scenarioId: targetScenarioId, runId: full.id, data: fullPerf })
                 if (fullPerf.capped) {
