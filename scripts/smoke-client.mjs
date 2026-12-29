@@ -855,7 +855,7 @@ const mobileCardActions =
   '.tp-content[data-tp-w="xs"] .tp-table-frame[data-tp-cards] table.tp-table tbody > tr > td[data-tp-cell="actions"]'
 assert(
   clientBundleText.includes(
-    `${mobileCardActions} { order: 99; flex: 0 0 auto; margin-left: auto; display: flex !important; flex-wrap: nowrap; align-items: center; height: 32px; max-height: 32px; gap: 8px; overflow: visible !important; }`,
+    `${mobileCardActions} { order: 99; flex: 0 0 auto; margin-left: auto; display: flex !important; flex-wrap: nowrap; align-items: center; min-height: 44px; gap: 8px; overflow: visible !important; }`,
   ),
   'mobile card actions must keep an 8px gap',
 )

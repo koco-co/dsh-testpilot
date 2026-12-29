@@ -243,7 +243,10 @@ export function createTableFrame(
             const head = heads[index]
             const rawLabel = headTextOf(head)
             const label = normalizeColumnName(rawLabel)
-            const isCheck = !label && Boolean(element.querySelector('input[type="checkbox"], input[type="radio"]'))
+            const isCheck =
+              (!label || label === '选择') &&
+              (element.textContent || '').trim() === '' &&
+              Boolean(element.querySelector('input[type="checkbox"], input[type="radio"]'))
             const kind = index === heads.length - 1 && hasActionsCell ? 'actions' : isCheck ? 'check' : 'field'
             if (cardMode) {
               element.setAttribute('data-tp-cell', kind)
