@@ -114,10 +114,16 @@ try {
   base = `http://127.0.0.1:${port}`
   const boot = await bootstrapTpApi(base)
   const token = boot.token
+  const uiNonce = boot.uiNonce
   const api = async (path, init = {}) => {
     const res = await fetch(`${base}${path}`, {
       ...init,
-      headers: { 'content-type': 'application/json', ...(init.headers ?? {}), 'x-tp-token': token },
+      headers: {
+        'content-type': 'application/json',
+        'x-tp-token': token,
+        ...(uiNonce ? { 'x-tp-ui-nonce': uiNonce } : {}),
+        ...(init.headers ?? {}),
+      },
     })
     return { status: res.status, body: await res.json() }
   }

@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
+import { bootstrapTpApi } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 function getArg(name, fallback = '') {
@@ -75,15 +76,23 @@ function resolveApkPath() {
   throw new Error('未找到可用于实测安装的 APK（请先一键安装 Appium 或通过 --apk <path> 指定）')
 }
 
-const TP_TOKEN = resolveTpToken()
 const WEB_TOKEN = resolveWebToken()
 const APK_PATH = resolveApkPath()
+const BOOT = await bootstrapTpApi(BASE, { webToken: WEB_TOKEN })
+const TP_TOKEN = BOOT.token || resolveTpToken()
+const AUTH_COOKIE = BOOT.cookie
+const AUTH_UI_NONCE = BOOT.uiNonce || ''
+const uiAuthHeaders = () => {
+  const nonce = AUTH_UI_NONCE || cleanup.uiNonce
+  return nonce ? { 'x-tp-ui-nonce': nonce, origin: BASE, referer: `${BASE}/` } : {}
+}
 
 async function api(path, opts = {}) {
   const res = await fetch(`${BASE}${path}`, {
     ...opts,
     headers: {
       'x-tp-token': TP_TOKEN,
+      ...(AUTH_COOKIE ? { cookie: AUTH_COOKIE } : {}),
       'content-type': 'application/json',
       ...(opts.headers || {}),
     },
@@ -348,6 +357,7 @@ try {
 
   const createScript = await api('/tp/api/appscripts', {
     method: 'POST',
+    headers: uiAuthHeaders(),
     body: JSON.stringify({
       name: `SMOKE_193_${Date.now()}`,
       platform: 'android',
@@ -364,7 +374,7 @@ try {
   const existingProfs = await api('/tp/api/app/profiles')
   let appProfileId = (existingProfs.data.items || []).find((p) => p.env === 'dev' || p.env === 'test')?.id
   if (!appProfileId) {
-    const headers = cleanup.uiNonce ? { 'x-tp-ui-nonce': cleanup.uiNonce, origin: BASE, referer: `${BASE}/` } : {}
+    const headers = uiAuthHeaders()
     const profRes = await api('/tp/api/app/profiles', {
       method: 'POST',
       headers,
@@ -416,11 +426,11 @@ try {
 } finally {
   if (cleanup.browser) await cleanup.browser.close().catch(() => {})
   for (const entry of cleanup.tempScriptIds) {
-    const headers = entry.ws ? { 'x-tp-workspace': entry.ws } : {}
+    const headers = { ...uiAuthHeaders(), ...(entry.ws ? { 'x-tp-workspace': entry.ws } : {}) }
     await api(`/tp/api/appscripts/${encodeURIComponent(entry.id)}`, { method: 'DELETE', headers }).catch(() => {})
   }
   if (cleanup.tempProfileId) {
-    const headers = cleanup.uiNonce ? { 'x-tp-ui-nonce': cleanup.uiNonce, origin: BASE, referer: `${BASE}/` } : {}
+    const headers = uiAuthHeaders()
     await api(`/tp/api/app/profiles/${encodeURIComponent(cleanup.tempProfileId)}`, { method: 'DELETE', headers }).catch(() => {})
   }
   if (cleanup.tempDeviceId) {
