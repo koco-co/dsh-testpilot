@@ -31,7 +31,7 @@ const WORKSPACE_ID = getArg('workspace', '').trim()
 const BASE = getArg('base', 'http://127.0.0.1:7801').replace(/\/$/, '')
 const BEFORE_RAW = getArg('before', '').trim()
 const BEFORE_MS = BEFORE_RAW ? Date.parse(BEFORE_RAW) : null
-const PREFIXES = getArg('prefixes', 'E2E_,SMOKE_,UI_AUDIT_,TMP_')
+const PREFIXES = getArg('prefixes', 'E2E_,SMOKE_,UI_AUDIT_,TMP_,E2E表格导入用例-')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean)
@@ -160,6 +160,21 @@ async function main() {
   ])
   const protectedEnvIds = new Set(plans.map((p) => p.environmentId).filter(Boolean))
   const protectedIfaceIds = new Set(cases.map((c) => c.interfaceId).filter(Boolean))
+  const protectedCaseIds = new Set(allRuns.map((r) => r.sourceCaseId).filter(Boolean))
+
+  const delCases = cases.filter(
+    (c) =>
+      !protectedCaseIds.has(c.id) &&
+      c.status === 'draft' &&
+      !c.moduleId &&
+      !c.testPointId &&
+      !c.interfaceId &&
+      !c.scenarioId &&
+      !c.webScriptId &&
+      !c.appScriptId &&
+      matchesPrefix(c.title) &&
+      matchesBefore(c.updatedAt || c.createdAt),
+  )
 
   const delScns = scns.filter((s) => !protectedScnIds.has(s.id) && matchesPrefix(s.name) && matchesBefore(s.updatedAt || s.createdAt))
   const delScnIds = new Set(delScns.map((s) => s.id))
@@ -194,6 +209,7 @@ async function main() {
 
   const plan = [
     { label: 'runs', items: delRuns, total: allRuns.length, sample: (x) => `${x.id} (${x.kind}) ${String(x.request?.url || '').slice(0, 48)}`, del: (x) => `/tp/api/runs/${encodeURIComponent(x.id)}${DELETE_ARTIFACTS ? '?deleteArtifacts=1' : ''}` },
+    { label: 'cases', items: delCases, total: cases.length, sample: (x) => `${x.id} ${x.title}`, del: (x) => `/tp/api/cases/${encodeURIComponent(x.id)}` },
     { label: 'scenarios', items: delScns, total: scns.length, sample: (x) => `${x.id} ${x.name}`, del: (x) => `/tp/api/scenarios/${encodeURIComponent(x.id)}` },
     { label: 'interfaces', items: delIfaces, total: ifaces.length, sample: (x) => `${x.id} ${x.method} ${x.path} (${x.name})`, del: (x) => `/tp/api/interfaces/${encodeURIComponent(x.id)}` },
     { label: 'webscripts', items: delWebs, total: webScripts.length, sample: (x) => `${x.id} ${x.name}`, del: (x) => `/tp/api/webscripts/${encodeURIComponent(x.id)}` },
