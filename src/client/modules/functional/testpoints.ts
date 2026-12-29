@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { SortState } from '../../table.js'
 import { renderMarkdown } from '../../ui/markdown.js'
 import { CATEGORY_LABEL } from '../../workbench-config.js'
 import { FUNCTIONAL_ACTIONS, type FunctionalFilterPayload, type TpItem } from './types.js'
@@ -38,6 +39,7 @@ export function createTestpointsSection(kit: ClientKit) {
     NavButton,
     Field,
     StatCard,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -56,6 +58,7 @@ export function createTestpointsSection(kit: ClientKit) {
     const [priorityFilter, setPriorityFilter] = usePageMemory('testpoints:priority', '')
     const [statusFilter, setStatusFilter] = usePageMemory('testpoints:status', '')
     const [pendingOnly, setPendingOnly] = usePageMemory('testpoints:pending', false)
+    const [sort, setSort] = useState<SortState | null>(null)
     const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
     const [contextChip, setContextChip] = useState<string | null>(null)
 
@@ -143,7 +146,15 @@ export function createTestpointsSection(kit: ClientKit) {
       }
       return true
     })
-    const pagedItems = usePaged(items)
+    const sortedItems = sort
+      ? [...items].sort((a, b) => {
+          const mul = sort.dir === 'asc' ? 1 : -1
+          if (sort.key === 'priority') return a.priority.localeCompare(b.priority) * mul
+          if (sort.key === 'status') return a.status.localeCompare(b.status) * mul
+          return a.id.localeCompare(b.id) * mul
+        })
+      : items
+    const pagedItems = usePaged(sortedItems)
 
     const activeItem = activeId ? allItems.find((item) => item.id === activeId) ?? null : null
     const openDrawer = (tp: TpItem, startEdit = false): void => {
@@ -567,29 +578,33 @@ export function createTestpointsSection(kit: ClientKit) {
         ),
         items.length > 0
           ? h(
-              'table',
-              { className: 'tp-table', 'data-optional-cols': '分类' },
-              h(
-                'thead',
-                null,
-                h(
-                  'tr',
-                  null,
-                  h(
-                    'th',
-                    { style: { width: 36 } },
-                    h('input', { type: 'checkbox', checked: allPageSelected, 'aria-label': '全选当前页', onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAll(e.target.checked) }),
-                  ),
-                  h('th', { style: { width: 92 }, 'data-tp-narrow': 'secondary' }, '编号'),
-                  h('th', { 'data-tp-narrow': 'primary' }, '测试点'),
-                  h('th', { style: { width: 176 }, 'data-tp-narrow': 'secondary' }, '所属模块'),
-                  h('th', { style: { width: 72 }, 'data-tp-narrow': 'hidden' }, '分类'),
-                  h('th', { style: { width: 64 }, 'data-tp-narrow': 'badge' }, '优先级'),
-                  h('th', { style: { width: 84 }, 'data-tp-narrow': 'hidden' }, '关联用例'),
-                  h('th', { style: { width: 112 }, 'data-tp-narrow': 'badge' }, '状态'),
-                  h('th', { style: { width: 168 } }, '操作'),
-                ),
-              ),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'functional-testpoints',
+                sort,
+                onSortChange: (next: SortState | null) => {
+                  setSort(next)
+                  pagedItems.setPage(1)
+                },
+                columns: [
+                  {
+                    label: '',
+                    width: '4%',
+                    align: 'center',
+                    compact: true,
+                    header: h('input', { type: 'checkbox', checked: allPageSelected, 'aria-label': '全选当前页', onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAll(e.target.checked) }),
+                  },
+                  { label: '编号', width: '9%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                  { label: '测试点', width: '26%', align: 'left', narrow: 'primary' },
+                  { label: '所属模块', width: '15%', align: 'left', narrow: 'secondary' },
+                  { label: '分类', width: '7%', align: 'center', optional: true, compact: true, narrow: 'hidden' },
+                  { label: '优先级', width: '7%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'priority' },
+                  { label: '关联用例', width: '8%', align: 'right', compact: true, narrow: 'hidden' },
+                  { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                  { label: '操作', width: '14%', align: 'center' },
+                ],
+              },
               h(
                 'tbody',
                 null,

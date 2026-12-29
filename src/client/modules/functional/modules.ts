@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { SortState } from '../../table.js'
 import { renderMarkdown } from '../../ui/markdown.js'
 import {
   FUNCTIONAL_ACTIONS,
@@ -39,6 +40,7 @@ export function createModulesSection(kit: ClientKit) {
     confirmDialog,
     RowActions,
     FilterBar,
+    TableFrame,
     Pager,
     usePaged,
     startTestModeAiTask,
@@ -56,6 +58,7 @@ export function createModulesSection(kit: ClientKit) {
     const list = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [query, setQuery] = usePageMemory('modules:query', '')
     const [statusFilter, setStatusFilter] = usePageMemory('modules:status', '')
+    const [sort, setSort] = useState<SortState | null>(null)
     const [createOpen, setCreateOpen] = useState(false)
     const [newName, setNewName] = useState('')
     const [newDesc, setNewDesc] = useState('')
@@ -95,7 +98,15 @@ export function createModulesSection(kit: ClientKit) {
       }
       return true
     })
-    const pagedModules = usePaged(filtered)
+    const sorted = sort
+      ? [...filtered].sort((a, b) => {
+          const mul = sort.dir === 'asc' ? 1 : -1
+          if (sort.key === 'status') return a.status.localeCompare(b.status) * mul
+          if (sort.key === 'updatedAt') return (a.updatedAt ?? '').localeCompare(b.updatedAt ?? '') * mul
+          return a.id.localeCompare(b.id) * mul
+        })
+      : filtered
+    const pagedModules = usePaged(sorted)
     const activeModule = activeId ? items.find((item) => item.id === activeId) ?? null : null
 
     useEffect(() => {
@@ -307,25 +318,27 @@ export function createModulesSection(kit: ClientKit) {
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的功能模块', hint: '请调整搜索词或状态筛选。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h(
-                  'thead',
-                  null,
-                  h(
-                    'tr',
-                    null,
-                    h('th', { style: { width: 92 }, 'data-tp-narrow': 'secondary' }, '编号'),
-                    h('th', { 'data-tp-narrow': 'primary' }, '功能模块'),
-                    h('th', { style: { width: 88 }, 'data-tp-narrow': 'badge' }, '状态'),
-                    h('th', { style: { width: 68 }, 'data-tp-narrow': 'secondary' }, '规则'),
-                    h('th', { style: { width: 72 }, 'data-tp-narrow': 'hidden' }, '测试点'),
-                    h('th', { style: { width: 68 }, 'data-tp-narrow': 'hidden' }, '用例'),
-                    h('th', { style: { width: 72 }, 'data-tp-narrow': 'hidden' }, '待澄清'),
-                    h('th', { style: { width: 124 }, 'data-tp-narrow': 'hidden' }, '更新时间'),
-                    h('th', { style: { width: 168 } }, '操作'),
-                  ),
-                ),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'functional-modules',
+                  sort,
+                  onSortChange: (next: SortState | null) => {
+                    setSort(next)
+                    pagedModules.setPage(1)
+                  },
+                  columns: [
+                    { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                    { label: '功能模块', width: '24%', align: 'left', narrow: 'primary' },
+                    { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                    { label: '规则', width: '7%', align: 'right', compact: true, narrow: 'secondary' },
+                    { label: '测试点', width: '8%', align: 'right', compact: true, narrow: 'hidden' },
+                    { label: '用例', width: '7%', align: 'right', compact: true, narrow: 'hidden' },
+                    { label: '待澄清', width: '8%', align: 'right', compact: true, narrow: 'hidden' },
+                    { label: '更新时间', width: '12%', align: 'right', optional: true, compact: true, narrow: 'hidden', sortable: true, sortKey: 'updatedAt' },
+                    { label: '操作', width: '15%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,

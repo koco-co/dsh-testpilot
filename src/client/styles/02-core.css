@@ -788,6 +788,7 @@ pre.tp-mono.tp-doc-editor { font-family: var(--tp-font-mono); font-size: var(--t
 .tp-table-frame-foldable:not(.tp-table-cols-all) .tp-table [data-tp-optional] { display: none; }
 .tp-table th[data-tp-col-compact="1"], .tp-table td[data-tp-col-compact="1"] { width: 1%; white-space: nowrap; }
 .tp-table[data-tp-declared="1"] th[data-tp-col-compact="1"], .tp-table[data-tp-declared="1"] td[data-tp-col-compact="1"] { width: auto; }
+.tp-table th[data-tp-col-align="left"], .tp-table td[data-tp-col-align="left"] { text-align: left; }
 .tp-table th[data-tp-col-align="center"], .tp-table td[data-tp-col-align="center"] { text-align: center; }
 .tp-table th[data-tp-col-align="right"], .tp-table td[data-tp-col-align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
 .tp-table-frame-actions .tp-table tbody td:last-child { position: sticky; right: 0; z-index: 2; background: var(--tp-bg-layer-2); background-clip: padding-box; box-shadow: var(--tp-sticky-shadow-right); }

@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { SortState } from '../../table.js'
 import { renderMarkdown } from '../../ui/markdown.js'
 import {
   FUNCTIONAL_ACTIONS,
@@ -41,6 +42,7 @@ export function createQualitySection(kit: ClientKit) {
     Empty,
     Field,
     StatCard,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -54,6 +56,7 @@ export function createQualitySection(kit: ClientKit) {
     const [query, setQuery] = usePageMemory('clarifications:query', '')
     const [status, setStatus] = usePageMemory('clarifications:status', '')
     const [moduleFilter, setModuleFilter] = usePageMemory('clarifications:module', '')
+    const [sort, setSort] = useState<SortState | null>(null)
     const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -129,7 +132,14 @@ export function createQualitySection(kit: ClientKit) {
       }
       return true
     })
-    const pagedClarifications = usePaged(filtered)
+    const sortedClarifications = sort
+      ? [...filtered].sort((a, b) => {
+          const mul = sort.dir === 'asc' ? 1 : -1
+          if (sort.key === 'status') return a.status.localeCompare(b.status) * mul
+          return a.id.localeCompare(b.id) * mul
+        })
+      : filtered
+    const pagedClarifications = usePaged(sortedClarifications)
 
     // 列表变化时清理无效勾选
     useEffect(() => {
@@ -713,31 +723,35 @@ export function createQualitySection(kit: ClientKit) {
         filtered.length === 0
           ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。', hint: items.length === 0 ? '需求中有歧义或缺失信息时在这里登记，处理完成前相关用例保持草稿。' : undefined, action: items.length === 0 ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(true) }, '新建待澄清') : undefined })
           : h(
-              'table',
-              { className: 'tp-table' },
-              h(
-                'thead',
-                null,
-                h(
-                  'tr',
-                  null,
-                  h(
-                    'th',
-                    { style: { width: 36 } },
-                    h('input', {
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'functional-clarifications',
+                sort,
+                onSortChange: (next: SortState | null) => {
+                  setSort(next)
+                  pagedClarifications.setPage(1)
+                },
+                columns: [
+                  {
+                    label: '',
+                    width: '4%',
+                    align: 'center',
+                    compact: true,
+                    header: h('input', {
                       type: 'checkbox',
                       checked: allPageSelected,
                       'aria-label': '全选当前页',
                       onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAllOnPage(e.target.checked),
                     }),
-                  ),
-                  h('th', { style: { width: 100 }, 'data-tp-narrow': 'secondary' }, '编号'),
-                  h('th', { 'data-tp-narrow': 'primary' }, '待澄清问题'),
-                  h('th', { style: { width: 180 }, 'data-tp-narrow': 'secondary' }, '功能模块'),
-                  h('th', { style: { width: 92 }, 'data-tp-narrow': 'badge' }, '状态'),
-                  h('th', { style: { width: 160 } }, '操作'),
-                ),
-              ),
+                  },
+                  { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                  { label: '待澄清问题', width: '41%', align: 'left', narrow: 'primary' },
+                  { label: '功能模块', width: '18%', align: 'left', narrow: 'secondary' },
+                  { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                  { label: '操作', width: '16%', align: 'center' },
+                ],
+              },
               h(
                 'tbody',
                 null,

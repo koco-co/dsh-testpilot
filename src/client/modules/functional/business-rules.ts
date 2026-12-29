@@ -4,6 +4,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { SortState } from '../../table.js'
 import { renderMarkdown } from '../../ui/markdown.js'
 import { createGenerationBanner, GENERATION_META, type GenerationFilterState } from '../../summary.js'
 import {
@@ -39,6 +40,7 @@ export function createBusinessRulesSection(kit: ClientKit) {
     BatchBar,
     EntityRef,
     FilterBar,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -52,6 +54,7 @@ export function createBusinessRulesSection(kit: ClientKit) {
     const [moduleFilter, setModuleFilter] = usePageMemory('rules:module', '')
     const [statusFilter, setStatusFilter] = usePageMemory('rules:status', '')
     const [pendingOnly, setPendingOnly] = usePageMemory('rules:pending', false)
+    const [sort, setSort] = useState<SortState | null>(null)
     const [genFilter, setGenFilter] = useState<GenerationFilterState | null>(null)
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -121,7 +124,15 @@ export function createBusinessRulesSection(kit: ClientKit) {
       }
       return true
     })
-    const pagedRules = usePaged(filtered)
+    const sorted = sort
+      ? [...filtered].sort((a, b) => {
+          const mul = sort.dir === 'asc' ? 1 : -1
+          if (sort.key === 'status') return a.status.localeCompare(b.status) * mul
+          if (sort.key === 'updatedAt') return (a.updatedAt ?? '').localeCompare(b.updatedAt ?? '') * mul
+          return a.id.localeCompare(b.id) * mul
+        })
+      : filtered
+    const pagedRules = usePaged(sorted)
     const activeRule = activeId ? items.find((item) => item.id === activeId) ?? null : null
 
     const openDrawer = (item: BusinessRuleItem, startEdit = false): void => {
@@ -479,23 +490,31 @@ export function createBusinessRulesSection(kit: ClientKit) {
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的业务规则', hint: '请调整搜索词或筛选条件。' })
             : h(
-                'table',
-                { className: 'tp-table' },
-                h(
-                  'thead',
-                  null,
-                  h(
-                    'tr',
-                    null,
-                    h('th', { style: { width: 36 } }, h('input', { type: 'checkbox', checked: allPageSelected, 'aria-label': '全选当前页', onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAll(e.target.checked) })),
-                    h('th', { style: { width: 92 }, 'data-tp-narrow': 'secondary' }, '编号'),
-                    h('th', { 'data-tp-narrow': 'primary' }, '业务规则'),
-                    h('th', { style: { width: 176 }, 'data-tp-narrow': 'secondary' }, '所属模块'),
-                    h('th', { style: { width: 112 }, 'data-tp-narrow': 'badge' }, '状态'),
-                    h('th', { style: { width: 124 }, 'data-tp-narrow': 'hidden' }, '更新时间'),
-                    h('th', { style: { width: 168 } }, '操作'),
-                  ),
-                ),
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'functional-business-rules',
+                  sort,
+                  onSortChange: (next: SortState | null) => {
+                    setSort(next)
+                    pagedRules.setPage(1)
+                  },
+                  columns: [
+                    {
+                      label: '',
+                      width: '4%',
+                      align: 'center',
+                      compact: true,
+                      header: h('input', { type: 'checkbox', checked: allPageSelected, 'aria-label': '全选当前页', onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAll(e.target.checked) }),
+                    },
+                    { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                    { label: '业务规则', width: '32%', align: 'left', narrow: 'primary' },
+                    { label: '所属模块', width: '16%', align: 'left', narrow: 'secondary' },
+                    { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                    { label: '更新时间', width: '12%', align: 'right', optional: true, compact: true, narrow: 'hidden', sortable: true, sortKey: 'updatedAt' },
+                    { label: '操作', width: '15%', align: 'center' },
+                  ],
+                },
                 h(
                   'tbody',
                   null,

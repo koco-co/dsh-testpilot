@@ -138,6 +138,7 @@ export function createPerfRecordsOverviewSection(
     ActionMenu,
     BatchBar,
     FilterBar,
+    TableFrame,
     Pager,
     usePaged,
     buildPerfAiTask,
@@ -419,9 +420,18 @@ export function createPerfRecordsOverviewSection(
                   h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedIds([]) }, '关闭对比'),
                 ),
                 h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, `基准 (${baseRun.id})`), h('th', null, `目标 (${targetRun.id})`), h('th', null, '变化'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'perf-records-pair-compare',
+                    narrowMode: 'table',
+                    columns: [
+                      { label: '指标', width: '28%', align: 'left' },
+                      { label: `基准 (${baseRun.id})`, width: '24%', align: 'right' },
+                      { label: `目标 (${targetRun.id})`, width: '24%', align: 'right' },
+                      { label: '变化', width: '24%', align: 'right', compact: true },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
@@ -483,34 +493,33 @@ export function createPerfRecordsOverviewSection(
             : filteredRuns.length === 0
               ? h(Empty, { text: '暂无匹配的压测记录', hint: '请调整搜索词或状态筛选。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h(
-                    'thead',
-                    null,
-                    h(
-                      'tr',
-                      null,
-                      h(
-                        'th',
-                        { style: { width: 36 } },
-                        h('input', {
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'perf-records-list',
+                    columns: [
+                      {
+                        label: '',
+                        width: '4%',
+                        align: 'center',
+                        compact: true,
+                        header: h('input', {
                           type: 'checkbox',
                           'aria-label': '全选可删除压测记录',
                           disabled: deletableIds.length === 0,
                           checked: allSelected,
                           onChange: toggleAllSelect,
                         }),
-                      ),
-                      h('th', null, '执行对象'),
-                      h('th', null, '引擎'),
-                      h('th', null, '状态'),
-                      h('th', null, '请求数'),
-                      h('th', null, 'P95'),
-                      h('th', null, '开始时间'),
-                      h('th', null, '操作'),
-                    ),
-                  ),
+                      },
+                      { label: '执行对象', width: '30%', align: 'left', narrow: 'primary' },
+                      { label: '引擎', width: '10%', align: 'center', compact: true, narrow: 'hidden' },
+                      { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '请求数', width: '9%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: 'P95', width: '9%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: '开始时间', width: '14%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      { label: '操作', width: '14%', align: 'center' },
+                    ],
+                  },
                   h('tbody', null, pagedRuns.items.map((run) => h('tr', { key: run.id },
                     h(
                       'td',
@@ -692,9 +701,18 @@ export function createPerfRecordsOverviewSection(
                               'div',
                               { className: 'tp-compare-table-wrap' },
                               h(
-                                'table',
-                                { className: 'tp-table' },
-                                h('thead', null, h('tr', null, h('th', null, '指标'), h('th', null, '基线'), h('th', null, '当前'), h('th', null, '变化'))),
+                                TableFrame,
+                                {
+                                  className: 'tp-table',
+                                  tableId: 'perf-baseline-compare',
+                                  narrowMode: 'table',
+                                  columns: [
+                                    { label: '指标', width: '28%', align: 'left' },
+                                    { label: '基线', width: '22%', align: 'right' },
+                                    { label: '当前', width: '22%', align: 'right' },
+                                    { label: '变化', width: '28%', align: 'right' },
+                                  ],
+                                },
                                 h(
                                   'tbody',
                                   null,
@@ -893,36 +911,29 @@ export function createPerfRecordsOverviewSection(
         perfRuns.length === 0
           ? h(Empty, { text: '暂无压测执行记录', hint: '前往「压测场景」新建场景并运行。' })
           : h(
-              'div',
-              { className: 'tp-table-scroll' },
-              h(
-                'table',
-                { className: 'tp-table' },
-                h(
-                  'thead',
-                  null,
-                  h(
-                    'tr',
-                    null,
-                    h('th', null, '执行对象'),
-                    h('th', { style: { textAlign: 'center' } }, '引擎'),
-                    h('th', { style: { textAlign: 'center' } }, '状态'),
-                    h('th', { style: { textAlign: 'right' } }, '请求数'),
-                    h('th', { style: { textAlign: 'right' } }, 'P95'),
-                    h('th', { style: { textAlign: 'right' } }, '开始时间'),
-                    h('th', { style: { textAlign: 'center' } }, '操作'),
-                  ),
-                ),
-                h('tbody', null, perfRuns.slice(0, 8).map((run) => h('tr', { key: run.id },
-                  h('td', null, h('div', null, h('div', null, run.request.method + ' ' + run.request.url), h('div', { className: 'tp-mono tp-hint' }, run.id))),
-                  h('td', { style: { textAlign: 'center' } }, '内置 HTTP'),
-                  h('td', { style: { textAlign: 'center' } }, h(PerfRunBadge, { status: run.status })),
-                  h('td', { className: 'tp-mono', style: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } }, run.perf ? String(run.perf.total) : '—'),
-                  h('td', { className: 'tp-mono', style: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } }, run.perf ? formatLatency(run.perf.p95Ms) : '—'),
-                  h('td', { className: 'tp-mono', style: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } }, nowText(run.startedAt)),
-                  h('td', { style: { textAlign: 'center' } }, h(Button, { size: 'sm', onClick: () => setReportId(run.id) }, '查看报告')),
-                ))),
-              ),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'perf-overview-recent',
+                columns: [
+                  { label: '执行对象', width: '32%', align: 'left', narrow: 'primary' },
+                  { label: '引擎', width: '10%', align: 'center', compact: true, narrow: 'hidden' },
+                  { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                  { label: '请求数', width: '9%', align: 'right', compact: true, narrow: 'secondary' },
+                  { label: 'P95', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
+                  { label: '开始时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                  { label: '操作', width: '14%', align: 'center' },
+                ],
+              },
+              h('tbody', null, perfRuns.slice(0, 8).map((run) => h('tr', { key: run.id },
+                h('td', null, h('div', null, h('div', null, run.request.method + ' ' + run.request.url), h('div', { className: 'tp-mono tp-hint' }, run.id))),
+                h('td', null, '内置 HTTP'),
+                h('td', null, h(PerfRunBadge, { status: run.status })),
+                h('td', { className: 'tp-mono' }, run.perf ? String(run.perf.total) : '—'),
+                h('td', { className: 'tp-mono' }, run.perf ? formatLatency(run.perf.p95Ms) : '—'),
+                h('td', { className: 'tp-mono' }, nowText(run.startedAt)),
+                h('td', null, h(Button, { size: 'sm', onClick: () => setReportId(run.id) }, '查看报告')),
+              ))),
             ),
       ),
       h(

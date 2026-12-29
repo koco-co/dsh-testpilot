@@ -44,6 +44,8 @@ export interface TableFrameProps {
   optionalCols?: string
   /** 声明式列定义；提供时由外框渲染 colgroup 与 thead，children 只需给 tbody。 */
   columns?: TableColumn[]
+  /** 窄屏形态策略：auto（默认，≥5 列或含操作列变卡片）/ cards（<640px 强制卡片）/ table（始终保持横向滚动表格）。 */
+  narrowMode?: 'auto' | 'cards' | 'table'
   /** 当前排序状态与变更回调（#177）。 */
   sort?: SortState | null
   onSortChange?: (next: SortState | null) => void
@@ -116,7 +118,10 @@ export function columnPreferenceKey(tableId: string | undefined, headers: string
 function columnsKeyOf(columns: TableColumn[] | undefined): string {
   if (!columns) return ''
   return columns
-    .map((column) => `${column.label}:${column.optional ? 1 : 0}:${column.compact === undefined ? 'auto' : column.compact ? 1 : 0}`)
+    .map(
+      (column) =>
+        `${column.label}:${column.width ?? ''}:${column.optional ? 1 : 0}:${column.compact === undefined ? 'auto' : column.compact ? 1 : 0}:${column.align ?? 'left'}:${column.narrow ?? ''}:${column.sortable ? 1 : 0}:${column.sortKey ?? ''}`,
+    )
     .join('|')
 }
 
@@ -133,7 +138,8 @@ export function createTableFrame(
     const columnsKey = columnsKeyOf(props.columns)
     // 表格身份变化（同页切换表格 / 切换视图）时重置「用户已手动调整」标记与折叠状态，
     // 让新表格读取自己的持久化偏好，避免上一张表的展开状态串到下一张表。
-    const identity = props.tableId ? `id:${props.tableId}` : props.columns ? `sig:${columnsKey}` : `legacy:${props.className ?? ''}:${props.optionalCols ?? ''}`
+    const narrowMode = props.narrowMode ?? 'auto'
+    const identity = `${props.tableId ? `id:${props.tableId}` : props.columns ? `sig:${columnsKey}` : `legacy:${props.className ?? ''}:${props.optionalCols ?? ''}`}|nm:${narrowMode}`
     const identityRef = React.useRef(identity)
     const prefKeyRef = React.useRef('')
     const prefTouchedRef = React.useRef(false)
@@ -187,7 +193,7 @@ export function createTableFrame(
           const compact = compactFlagOf(label, index)
           if (compact) th.setAttribute('data-tp-col-compact', '1')
           else th.removeAttribute('data-tp-col-compact')
-          const align = columns && columns[index] ? columns[index].align : undefined
+          const align = columns && columns[index] ? (columns[index].align ?? 'left') : undefined
           const applyAlign = (cell: HTMLElement): void => {
             if (align) cell.setAttribute('data-tp-col-align', align)
             else cell.removeAttribute('data-tp-col-align')
@@ -216,9 +222,11 @@ export function createTableFrame(
           })
         }
         const cardMode =
-          node.clientWidth > 0 &&
-          node.clientWidth < TABLE_FOLD_MAX_WIDTH &&
-          (hasActionsCell || heads.length >= TABLE_CARD_MIN_COLUMNS)
+          narrowMode === 'table'
+            ? false
+            : node.clientWidth > 0 &&
+              node.clientWidth < TABLE_FOLD_MAX_WIDTH &&
+              (narrowMode === 'cards' || hasActionsCell || heads.length >= TABLE_CARD_MIN_COLUMNS)
         if (cardMode) node.setAttribute('data-tp-cards', '1')
         else node.removeAttribute('data-tp-cards')
         for (const row of bodyRows) {
@@ -339,7 +347,7 @@ export function createTableFrame(
         observer.disconnect()
         resizeObserver?.disconnect()
       }
-    }, [props.noFold, props.optionalCols, props.tableId, columnsKey])
+    }, [props.noFold, props.optionalCols, props.tableId, narrowMode, columnsKey])
 
     const className = `tp-table-frame${foldable ? ' tp-table-frame-foldable' : ''}${showAll ? ' tp-table-cols-all' : ''}${actionsColumn ? ' tp-table-frame-actions' : ''}`
     const toggle = foldable
@@ -416,7 +424,7 @@ export function createTableFrame(
                   }
                   return h(
                     'th',
-                    { key: index, 'aria-sort': ariaSort, style: column.align ? { textAlign: column.align } : undefined },
+                    { key: index, 'aria-sort': ariaSort, 'data-tp-col-align': column.align ?? 'left' },
                     column.sortable && props.onSortChange
                       ? h(
                           'button',

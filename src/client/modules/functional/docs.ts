@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { SortState } from '../../table.js'
 import { renderMarkdown } from '../../ui/markdown.js'
 import { FUNCTIONAL_ACTIONS, type DocItem } from './types.js'
 import { DOC_NORMALIZED_KEYS, toErrorMessage } from '../../../shared/utils.js'
@@ -70,6 +71,7 @@ export function createDocsSection(kit: ClientKit) {
     ErrorBanner,
     Empty,
     InfoTip,
+    TableFrame,
     Pager,
     usePaged,
     confirmDialog,
@@ -81,6 +83,7 @@ export function createDocsSection(kit: ClientKit) {
     const [search, setSearch] = usePageMemory('docs:search', '')
     const [statusFilter, setStatusFilter] = usePageMemory('docs:status', '')
     const [sourceFilter, setSourceFilter] = usePageMemory('docs:source', '')
+    const [sort, setSort] = useState<SortState | null>(null)
     const docs = useLoad<{ items: DocItem[] }>(() => call(`/tp/api/docs${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`), [search])
 
     const [selected, setSelected] = useState<DocItem | null>(null)
@@ -688,7 +691,15 @@ export function createDocsSection(kit: ClientKit) {
       }
       return true
     })
-    const pagedDocs = usePaged(filtered)
+    const sortedDocs = sort
+      ? [...filtered].sort((a, b) => {
+          const mul = sort.dir === 'asc' ? 1 : -1
+          if (sort.key === 'status') return a.status.localeCompare(b.status) * mul
+          if (sort.key === 'updatedAt') return (a.updatedAt ?? '').localeCompare(b.updatedAt ?? '') * mul
+          return a.id.localeCompare(b.id) * mul
+        })
+      : filtered
+    const pagedDocs = usePaged(sortedDocs)
     const activeFilterCount = [search.trim(), statusFilter, sourceFilter].filter(Boolean).length
 
     const normFilledTotal = DOC_NORMALIZED_KEYS.filter((k) => normSections[k]?.text?.trim()).length
@@ -827,23 +838,25 @@ export function createDocsSection(kit: ClientKit) {
         ),
         filtered.length > 0
           ? h(
-              'table',
-              { className: 'tp-table' },
-              h(
-                'thead',
-                null,
-                h(
-                  'tr',
-                  null,
-                  h('th', { style: { width: 96 } }, '编号'),
-                  h('th', null, '文档标题'),
-                  h('th', { style: { width: 90 } }, '状态'),
-                  h('th', { style: { width: 112 } }, '规范化'),
-                  h('th', { style: { width: 64 } }, '版本'),
-                  h('th', { style: { width: 132 } }, '更新时间'),
-                  h('th', { style: { width: 196 } }, '操作'),
-                ),
-              ),
+              TableFrame,
+              {
+                className: 'tp-table',
+                tableId: 'functional-docs',
+                sort,
+                onSortChange: (next: SortState | null) => {
+                  setSort(next)
+                  pagedDocs.setPage(1)
+                },
+                columns: [
+                  { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                  { label: '文档标题', width: '31%', align: 'left', narrow: 'primary' },
+                  { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                  { label: '规范化', width: '12%', align: 'center', compact: true, narrow: 'secondary' },
+                  { label: '版本', width: '7%', align: 'center', compact: true, narrow: 'hidden' },
+                  { label: '更新时间', width: '13%', align: 'right', optional: true, compact: true, narrow: 'hidden', sortable: true, sortKey: 'updatedAt' },
+                  { label: '操作', width: '18%', align: 'center' },
+                ],
+              },
               h(
                 'tbody',
                 null,

@@ -3,6 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit, MissingCredentialItem } from '../../kit.js'
+import type { SortState } from '../../table.js'
 import { copyText } from '../../ui/clipboard.js'
 import { markdownToPlainText, renderMarkdown } from '../../ui/markdown.js'
 import { FUNCTIONAL_ACTIONS, type ExperienceItem, type FunctionalFilterPayload } from './types.js'
@@ -40,6 +41,7 @@ export function createDataSection(kit: ClientKit) {
     ErrorBanner,
     Empty,
     Field,
+    TableFrame,
     Pager,
     usePaged,
   } = kit
@@ -113,6 +115,7 @@ export function createDataSection(kit: ClientKit) {
     const [missingCredentials, setMissingCredentials] = useState<MissingCredentialItem[]>([])
     const [auditQuery, setAuditQuery] = useState('')
     const [auditActor, setAuditActor] = useState('')
+    const [tableSort, setTableSort] = useState<SortState | null>(null)
     const [revertingBatchId, setRevertingBatchId] = useState<string | null>(null)
     const backupFileRef = React.useRef<HTMLInputElement | null>(null)
 
@@ -133,7 +136,19 @@ export function createDataSection(kit: ClientKit) {
     const tables = backup.data?.tables ?? {}
     const names = Object.keys(tables).sort()
     const total = names.reduce((sum, name) => sum + Object.keys(tables[name] ?? {}).length, 0)
-    const visibleTableNames = hideEmptyTables ? names.filter((n) => Object.keys(tables[n] ?? {}).length > 0) : names
+    const baseVisibleTableNames = hideEmptyTables ? names.filter((n) => Object.keys(tables[n] ?? {}).length > 0) : names
+    const visibleTableNames = tableSort
+      ? [...baseVisibleTableNames].sort((a, b) => {
+          const mul = tableSort.dir === 'asc' ? 1 : -1
+          if (tableSort.key === 'count') {
+            return (Object.keys(tables[a] ?? {}).length - Object.keys(tables[b] ?? {}).length) * mul
+          }
+          if (tableSort.key === 'name') {
+            return (TABLE_DISPLAY_NAMES[a.toLowerCase()] ?? a).localeCompare(TABLE_DISPLAY_NAMES[b.toLowerCase()] ?? b, 'zh-Hans-CN') * mul
+          }
+          return a.localeCompare(b) * mul
+        })
+      : baseVisibleTableNames
     const pagedTableNames = usePaged(visibleTableNames)
 
     const restorePreview = (() => {
@@ -353,9 +368,22 @@ export function createDataSection(kit: ClientKit) {
                 visibleTableNames.length === 0
                   ? h(Empty, { text: '当前无非空数据表。' })
                   : h(
-                      'table',
-                      { className: 'tp-table' },
-                      h('thead', null, h('tr', null, h('th', null, '数据表'), h('th', null, '内部键'), h('th', { style: { width: 96, textAlign: 'right' } }, '记录数'))),
+                      TableFrame,
+                      {
+                        className: 'tp-table',
+                        tableId: 'settings-data-tables',
+                        narrowMode: 'table',
+                        sort: tableSort,
+                        onSortChange: (next: SortState | null) => {
+                          setTableSort(next)
+                          pagedTableNames.setPage(1)
+                        },
+                        columns: [
+                          { label: '数据表', width: '40%', align: 'left', narrow: 'primary', sortable: true, sortKey: 'name' },
+                          { label: '内部键', width: '40%', align: 'left', narrow: 'secondary', sortable: true, sortKey: 'key' },
+                          { label: '记录数', width: '20%', align: 'right', compact: true, narrow: 'secondary', sortable: true, sortKey: 'count' },
+                        ],
+                      },
                       h(
                         'tbody',
                         null,
@@ -365,7 +393,7 @@ export function createDataSection(kit: ClientKit) {
                             { key: name },
                             h('td', null, TABLE_DISPLAY_NAMES[name.toLowerCase()] ?? name),
                             h('td', { className: 'tp-mono tp-hint' }, name),
-                            h('td', { className: 'tp-mono', style: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } }, String(Object.keys(tables[name] ?? {}).length)),
+                            h('td', { className: 'tp-mono' }, String(Object.keys(tables[name] ?? {}).length)),
                           ),
                         ),
                       ),
@@ -537,9 +565,19 @@ export function createDataSection(kit: ClientKit) {
             batchItems.length === 0
               ? h(Empty, { text: '暂无 AI 写入批次记录', hint: '在测试模式由 AI 批量写入测试资产后，批次记录将在此汇总并支持一键撤销。' })
               : h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '批次编号'), h('th', null, '技能 / 对象'), h('th', null, '条数'), h('th', null, '状态'), h('th', null, '创建时间'), h('th', null, '操作'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'settings-data-batches',
+                    columns: [
+                      { label: '批次编号', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                      { label: '技能 / 对象', width: '24%', align: 'left', narrow: 'primary' },
+                      { label: '条数', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
+                      { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '创建时间', width: '20%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      { label: '操作', width: '18%', align: 'center', compact: true },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
@@ -609,9 +647,18 @@ export function createDataSection(kit: ClientKit) {
             ),
             filteredAudit.length > 0
               ? h(
-                  'table',
-                  { className: 'tp-table' },
-                  h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '来源'), h('th', null, '操作'), h('th', null, '对象'), h('th', null, '说明'))),
+                  TableFrame,
+                  {
+                    className: 'tp-table',
+                    tableId: 'settings-data-audit',
+                    columns: [
+                      { label: '时间', width: '18%', align: 'right', compact: true, optional: true, narrow: 'secondary' },
+                      { label: '来源', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                      { label: '操作', width: '22%', align: 'left', compact: true, narrow: 'primary' },
+                      { label: '对象', width: '20%', align: 'left', narrow: 'secondary' },
+                      { label: '说明', width: '30%', align: 'left', narrow: 'hidden' },
+                    ],
+                  },
                   h(
                     'tbody',
                     null,
