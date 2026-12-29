@@ -602,10 +602,14 @@ async function main(): Promise<void> {
     }
     const text = await res.text()
     let data: unknown = text
-    try {
-      data = text ? JSON.parse(text) : {}
-    } catch {
-      /* 保留原始文本 */
+    let parsedJson = !text.trim()
+    if (text.trim()) {
+      try {
+        data = JSON.parse(text)
+        parsedJson = true
+      } catch {
+        /* 保留原始文本 */
+      }
     }
     if (!res.ok) {
       const obj = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
@@ -618,6 +622,17 @@ async function main(): Promise<void> {
             : `请求失败（HTTP ${res.status}）`
       const hint = typeof obj.hint === 'string' ? obj.hint : undefined
       return { ok: false, status: res.status, code, error: msg, hint, data }
+    }
+    if (!parsedJson) {
+      const contentType = res.headers.get('content-type') ?? 'unknown'
+      return {
+        ok: false,
+        status: res.status,
+        code: 'INVALID_HOST_RESPONSE',
+        error: `TestPilot 宿主返回了非 JSON 响应（HTTP ${res.status}，Content-Type: ${contentType}，URL: ${baseUrl}${path}）`,
+        hint: '请确认 --base-url 指向的是 TestPilot 宿主而非被测系统地址；指定被测环境请使用 --env <ENV-ID>。',
+        data: { preview: text.slice(0, 200) },
+      }
     }
     return { ok: true, status: res.status, code: 'OK', error: '', data }
   }

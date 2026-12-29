@@ -104,6 +104,12 @@ const server = createServer(async (req, res) => {
     return
   }
 
+  if (req.method === 'POST' && url.pathname === '/tp/api/webscripts/WEB-HTML/execute') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end('<!doctype html><html><body>Not TestPilot Host</body></html>')
+    return
+  }
+
   if (req.method === 'GET' && url.pathname === '/tp/api/defects') {
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(
@@ -205,7 +211,12 @@ try {
   assert.equal(missingRes.code, 1, '缺少 suiteId 应返回退出码 1')
   assert.ok((missingRes.stdout + missingRes.stderr).includes('MISSING_ID'), '应返回 MISSING_ID 错误码')
 
-  console.log('smoke-cli ok: help / run-suite(pass+browsers+junit) / run-suite(fail=2) / milestone(READY+BLOCKED=2) / defect-list / arg-error all verified')
+  // 7. 宿主返回 200 非 JSON（如误传被测 SPA 地址到 --base-url）应返回 INVALID_HOST_RESPONSE 且退出码 1
+  const htmlRes = await runCli(['run', 'web', 'WEB-HTML', ...authFlags])
+  assert.equal(htmlRes.code, 1, `200 非 JSON 响应应返回退出码 1，实际 ${htmlRes.code}`)
+  assert.ok((htmlRes.stdout + htmlRes.stderr).includes('INVALID_HOST_RESPONSE'), '应返回 INVALID_HOST_RESPONSE 错误码')
+
+  console.log('smoke-cli ok: help / run-suite(pass+browsers+junit) / run-suite(fail=2) / milestone(READY+BLOCKED=2) / defect-list / arg-error / non-json-host all verified')
 } finally {
   server.close()
   rmSync(workDir, { recursive: true, force: true })
