@@ -552,10 +552,10 @@ export function createKnowledgeSection(kit: ClientKit) {
               regPlan
                 ? h(
                     'div',
-                    { className: 'tp-stack', style: { padding: '0 16px 12px', gap: 10 } },
+                    { className: 'tp-stack tp-px-4 tp-gap-3' },
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                      { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
                       h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${(regPlan.confirmedIds ?? regPlan.confirmedWebIds).length}`),
                       h('span', { className: 'tp-pill tp-pill-amber' }, `草稿置灰 ${(regPlan.skippedDraftIds ?? regPlan.skippedDraftWebIds).length}`),
                       (regPlan.affectedCases?.length ?? 0) > 0
@@ -568,7 +568,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                           { className: 'tp-surface-box' },
                           h(
                             'div',
-                            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            { className: 'tp-flex-between' },
                             h('strong', null, `受影响功能用例（已自动标「待更新」）`),
                             h(
                               'button',
@@ -582,7 +582,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                           ),
                           h(
                             'div',
-                            { className: 'tp-hint', style: { marginTop: 4 } },
+                            { className: 'tp-hint tp-mt-1' },
                             (regPlan.affectedCases ?? []).slice(0, 8).map((c) => `${c.id} ${c.title}`).join('；'),
                           ),
                         )
@@ -742,11 +742,11 @@ export function createKnowledgeSection(kit: ClientKit) {
                     { className: 'tp-surface-box', 'data-testid': 'regression-batch-summary', style: { margin: '12px 16px 16px' } },
                     h(
                       'div',
-                      { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+                      { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
                       h('strong', null, `批次汇总视图 · ${selectedBatchId}`),
                       h(
                         'div',
-                        { className: 'tp-row', style: { gap: 6 } },
+                        { className: 'tp-flex-row tp-gap-1' },
                         h(
                           'button',
                           {
@@ -761,16 +761,16 @@ export function createKnowledgeSection(kit: ClientKit) {
                         h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedBatchId(null) }, '收起'),
                       ),
                     ),
-                    batchTriageSummary ? h('div', { className: 'tp-callout tp-callout-info', style: { marginTop: 8 } }, h('span', null, batchTriageSummary)) : null,
+                    batchTriageSummary ? h('div', { className: 'tp-callout tp-callout-info tp-mt-2' }, h('span', null, batchTriageSummary)) : null,
                     batchDetailLoading
-                      ? h('div', { className: 'tp-hint', style: { marginTop: 8 } }, '正在加载批次子运行汇总…')
+                      ? h('div', { className: 'tp-hint tp-mt-2' }, '正在加载批次子运行汇总…')
                       : batchDetail
                         ? h(
                             'div',
-                            { className: 'tp-stack', style: { gap: 8, marginTop: 8 } },
+                            { className: 'tp-stack tp-gap-2 tp-mt-2' },
                             h(
                               'div',
-                              { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                              { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
                               h('span', { className: 'tp-pill tp-pill-gray' }, `总数 ${batchDetail.batch.counts.total}`),
                               h('span', { className: 'tp-pill tp-pill-green' }, `通过 ${batchDetail.batch.counts.passed}`),
                               h('span', { className: 'tp-pill tp-pill-red' }, `失败 ${batchDetail.batch.counts.failed}`),

@@ -127,7 +127,7 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
           ),
         ),
         effectiveMode === 'kv'
-          ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: addEmptyRow }, '+ 添加项')
+          ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: addEmptyRow }, '添加项')
           : null,
       ),
       effectiveMode === 'kv'
@@ -135,7 +135,7 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
             'div',
             { className: 'tp-kv-editor-rows' },
             rows.length === 0
-              ? h('div', { className: 'tp-hint', style: { padding: '4px 2px' } }, '暂无条目，点击右上角「+ 添加项」或切换到 JSON 模式直接输入。')
+              ? h('div', { className: 'tp-hint', style: { padding: '4px 2px' } }, '暂无条目，点击右上角「添加项」或切换到 JSON 模式直接输入。')
               : rows.map((row, idx) =>
                   h(
                     'div',

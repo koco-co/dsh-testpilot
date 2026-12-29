@@ -895,14 +895,14 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                       align: 'center',
                     },
                     { label: '用例编号', width: '8%', compact: true },
-                    { label: '用例标题', width: '27%' },
-                    { label: '功能模块', width: '9%' },
+                    { label: '用例标题', width: '24%' },
+                    { label: '功能模块', width: '16%' },
                     { label: '优先级', width: '6%', compact: true, align: 'center' },
-                    { label: '状态', width: '8%', compact: true, align: 'center' },
+                    { label: '状态', width: '7%', compact: true, align: 'center' },
                     { label: '评审结论', width: '9%', optional: true, compact: true, align: 'center' },
-                    { label: '自动化', width: '8%', optional: true, compact: true, align: 'center' },
-                    { label: '步骤', width: '6%', optional: true, compact: true, align: 'right' },
-                    { label: '操作', width: '15%', align: 'center' },
+                    { label: '自动化', width: '7%', optional: true, compact: true, align: 'center' },
+                    { label: '步骤', width: '5%', optional: true, compact: true, align: 'right' },
+                    { label: '操作', width: '14%', align: 'center' },
                   ],
                 },
                 h(
@@ -916,7 +916,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                       { key: item.id },
                       h(
                         'td',
-                        { style: { textAlign: 'center' } },
+                        null,
                         h('input', {
                           type: 'checkbox',
                           'aria-label': `选择用例 ${item.id}`,
@@ -965,30 +965,30 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                             : undefined,
                         }),
                       ),
-                      h('td', { className: 'tp-mono tp-nowrap', style: { textAlign: 'center' } }, item.priority),
+                      h('td', { className: 'tp-mono tp-nowrap' }, item.priority),
                       h(
                         'td',
                         { className: 'tp-nowrap' },
                         h(
                           'div',
-                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' } },
+                          { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
                           h(Badge, { status: item.status }),
                           item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游变更待更新，暂禁转自动化' }, '待更新') : null,
                         ),
                       ),
                       h(
                         'td',
-                        { style: { textAlign: 'center' } },
+                        null,
                         h(
                           'div',
-                          { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' } },
+                          { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
                           h(ReviewBadge, { review: item.review }),
                           item.aiPreReview && item.review === 'pending' ? h('span', { className: 'tp-pill tp-pill-gray', title: item.aiPreReview.summary }, '已预审') : null,
                         ),
                       ),
                       h(
                         'td',
-                        { style: { textAlign: 'center' } },
+                        null,
                         item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
                           ? h(
                               'span',
@@ -1004,7 +1004,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                             )
                           : h('span', { className: 'tp-entity-ref-empty' }, '—'),
                       ),
-                      h('td', { className: 'tp-mono tp-nowrap', style: { textAlign: 'right' } }, String(stepCount)),
+                      h('td', { className: 'tp-mono tp-nowrap' }, String(stepCount)),
                       h(
                         'td',
                         { className: 'tp-table-actions' },

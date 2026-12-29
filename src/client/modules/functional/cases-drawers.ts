@@ -421,13 +421,13 @@ export function createCasesDrawers(
                   { title: `前置共享步骤（${detail.sharedStepIds.length}）` },
                   h(
                     'div',
-                    { className: 'tp-stack', style: { gap: 8 } },
+                    { className: 'tp-stack tp-gap-2' },
                     detail.sharedStepIds.map((sid) => {
                       const found = p.sharedStepsList.find((s) => s.id === sid)
                       return h(
                         'div',
-                        { key: sid, className: 'tp-card', style: { padding: '8px 10px' } },
-                        h('div', { className: 'tp-row', style: { gap: 6, marginBottom: 4 } }, h('span', { className: 'tp-mono tp-pill tp-pill-blue' }, sid), h('strong', null, found ? found.name : '（未找到或已移除）')),
+                        { key: sid, className: 'tp-card tp-p-3' },
+                        h('div', { className: 'tp-flex-row tp-gap-1' }, h('span', { className: 'tp-mono tp-pill tp-pill-blue' }, sid), h('strong', null, found ? found.name : '（未找到或已移除）')),
                         found && found.steps.length > 0
                           ? h('ol', { className: 'tp-defect-steps', style: { margin: '4px 0 0 18px' } }, found.steps.map((st, idx) => h('li', { key: idx }, st)))
                           : null,
@@ -506,14 +506,14 @@ export function createCasesDrawers(
                   )
                 : h(
                     'div',
-                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                    { className: 'tp-flex-between' },
                     h('span', { className: 'tp-hint' }, '尚未关联 Web 自动化脚本。'),
                     h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void p.generateWebForCase(detail) } }, '生成 Web'),
                   ),
               detail.appScriptId
                 ? h(
                     'div',
-                    { className: 'tp-stack', style: { marginTop: 8 } },
+                    { className: 'tp-stack tp-mt-2' },
                     h('dl', { className: 'tp-kv' }, h(Kv, { label: 'APP 脚本' }, `${detail.appScriptId}${p.detailAppScript ? ` · ${p.detailAppScript.name}` : ''}`)),
                     h(
                       'div',
@@ -527,7 +527,7 @@ export function createCasesDrawers(
                 : p.appExecCapable
                   ? h(
                       'div',
-                      { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', marginTop: 6 } },
+                      { className: 'tp-flex-between tp-mt-2' },
                       h('span', { className: 'tp-hint' }, '尚未关联 APP 自动化脚本。'),
                       h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void p.generateAppForCase(detail) } }, '生成 APP'),
                     )
@@ -548,7 +548,7 @@ export function createCasesDrawers(
                         (p.detailRuns.data?.items ?? []).map((r) =>
                           h(
                             'div',
-                            { key: r.id, className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                            { key: r.id, className: 'tp-flex-between' },
                             h('span', { className: 'tp-mono' }, `${r.id} · ${p.runStatusLabel(r.status)} · ${nowText(r.startedAt)}`),
                             h(Button, { size: 'sm', onClick: () => p.setOpenRunId(r.id) }, '查看运行'),
                           ),
@@ -567,7 +567,7 @@ export function createCasesDrawers(
               onClose: () => p.setRejectTarget(null),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
+                { className: 'tp-flex-row tp-flex-end tp-gap-2' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => p.setRejectTarget(null) }, '取消'),
                 h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: p.busy || !p.rejectReason.trim(), onClick: () => { void p.submitReject() } }, p.busy ? '提交中…' : '确认打回'),
               ),

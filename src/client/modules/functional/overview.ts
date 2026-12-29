@@ -152,27 +152,27 @@ export function createOverviewSection(kit: ClientKit) {
           h(
             'linearGradient',
             { id: 'tpTrendPassGrad', x1: '0', y1: '0', x2: '0', y2: '1' },
-            h('stop', { offset: '0%', stopColor: 'var(--tp-success-text)', stopOpacity: '0.20' }),
-            h('stop', { offset: '100%', stopColor: 'var(--tp-success-text)', stopOpacity: '0.01' }),
+            h('stop', { offset: '0%', stopColor: 'var(--tp-chart-pass)', stopOpacity: '0.20' }),
+            h('stop', { offset: '100%', stopColor: 'var(--tp-chart-pass)', stopOpacity: '0.01' }),
           ),
           h(
             'linearGradient',
             { id: 'tpTrendFailGrad', x1: '0', y1: '0', x2: '0', y2: '1' },
-            h('stop', { offset: '0%', stopColor: 'var(--tp-danger-text)', stopOpacity: '0.16' }),
-            h('stop', { offset: '100%', stopColor: 'var(--tp-danger-text)', stopOpacity: '0.01' }),
+            h('stop', { offset: '0%', stopColor: 'var(--tp-chart-fail)', stopOpacity: '0.16' }),
+            h('stop', { offset: '100%', stopColor: 'var(--tp-chart-fail)', stopOpacity: '0.01' }),
           ),
         ),
         h('polygon', { points: areaOf((day) => day.passed), fill: 'url(#tpTrendPassGrad)' }),
         h('polygon', { points: areaOf((day) => day.failed), fill: 'url(#tpTrendFailGrad)' }),
-        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--tp-success-text)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
-        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--tp-danger-text)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--tp-chart-pass)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--tp-chart-fail)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
         days.map((day, index) =>
           h(
             'g',
             { key: day.date },
             h('title', null, `${day.date}：通过 ${day.passed} 次，失败 ${day.failed} 次`),
-            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 3.2, fill: 'var(--tp-success-text)', stroke: 'var(--tp-bg-layer-2)', strokeWidth: 1.4 }),
-            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 3.2, fill: 'var(--tp-danger-text)', stroke: 'var(--tp-bg-layer-2)', strokeWidth: 1.4 }),
+            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 3.2, fill: 'var(--tp-chart-pass)', stroke: 'var(--tp-bg-card)', strokeWidth: 1.4 }),
+            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 3.2, fill: 'var(--tp-chart-fail)', stroke: 'var(--tp-bg-card)', strokeWidth: 1.4 }),
             h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, day.date.slice(5)),
           ),
         ),
@@ -280,12 +280,11 @@ export function createOverviewSection(kit: ClientKit) {
               { key: 'experience', label: '经验沉淀', onClick: () => navigateWorkbench('testsuite', 'experience') },
             ],
           }),
-          h(NavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm', variant: 'primary' }, '查看测试点'),
+          h(NavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点'),
         ],
       }),
       aiSessionId ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
       h(QuickStartGrid, {
-        primaryFirst: false,
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
         cards: [
           {
@@ -355,7 +354,7 @@ export function createOverviewSection(kit: ClientKit) {
             { className: 'tp-panel tp-hidden-alert-panel', 'data-tp-hidden-plan-alerts': 'true' },
             h(
               'div',
-              { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 8 } },
+              { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
               h('h3', null, `隐藏模块后台计划提醒（${hiddenPlanAlerts.items.length}）`),
               h(
                 'span',
@@ -365,10 +364,10 @@ export function createOverviewSection(kit: ClientKit) {
             ),
             h(
               'div',
-              { style: { padding: '4px 18px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
+              { className: 'tp-p-4 tp-flex-col tp-gap-3' },
               h(
                 'div',
-                { className: 'tp-hint', style: { margin: 0 } },
+                { className: 'tp-hint tp-m-0' },
                 '以下模块已从左侧隐藏，但其中仍有启用中的定时 / 压测计划会在后台触发。请恢复模块查看与管理，或到计划页暂停这些计划；校验失败被自动暂停的计划与最近失败也会保留在这里。',
               ),
               restoreHiddenError ? h('div', { className: 'tp-error', 'data-tp-restore-error': 'true', style: { fontSize: 'var(--tp-fs-sm)' } }, `恢复模块失败：${restoreHiddenError}`) : null,
@@ -468,10 +467,10 @@ export function createOverviewSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { padding: '14px 18px 16px', display: 'flex', flexDirection: 'column', gap: 14 } },
+            { className: 'tp-p-4 tp-flex-col tp-gap-3' },
             h(
               'div',
-              { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 } },
+              { className: 'tp-grid-2' },
               [
                 { label: '待确认测试点', count: draftTps, pageId: 'testpoints', action: FUNCTIONAL_ACTIONS.filterTestpoints, payload: { status: 'draft', label: '仅看待确认测试点' } },
                 { label: '待确认用例', count: draftCases, pageId: 'cases', action: FUNCTIONAL_ACTIONS.filterCases, payload: { status: 'draft', label: '仅看待确认用例' } },

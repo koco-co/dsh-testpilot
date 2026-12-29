@@ -165,11 +165,11 @@ export function createWebModule(kit: ClientKit) {
                 }),
                 h(
                   'div',
-                  { className: 'tp-evidence-caption', style: { flexWrap: 'wrap', gap: 6 } },
+                  { className: 'tp-evidence-caption tp-flex-wrap tp-gap-1' },
                   h('span', null, artifactCaption(path)),
                   h(
                     'div',
-                    { className: 'tp-row', style: { gap: 6, alignItems: 'center' } },
+                    { className: 'tp-flex-row tp-gap-1' },
                     props.scriptId && isPng
                       ? h(
                           'button',
@@ -213,7 +213,7 @@ export function createWebModule(kit: ClientKit) {
                       { className: 'tp-surface-box', style: { margin: '4px 8px 8px' } },
                       h(
                         'div',
-                        { className: 'tp-row', style: { gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' } },
+                        { className: 'tp-flex-row tp-gap-2 tp-flex-wrap', style: { marginBottom: 6 } },
                         h('span', { className: `tp-pill ${diff.matched ? 'tp-pill-green' : 'tp-pill-red'}` }, diff.matched ? '视觉匹配' : '存在视觉差异'),
                         h('span', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
                         diff.sizeMismatch ? h('span', { className: 'tp-pill tp-pill-amber' }, '尺寸不一致') : null,
@@ -481,7 +481,7 @@ export function createWebModule(kit: ClientKit) {
           h('span', { className: 'tp-hint' }, '可用 page、baseUrl、step、assert；执行默认 headless、超时 60s。'),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 6 } },
+            { className: 'tp-flex-row tp-gap-1' },
             h(
               'button',
               {
@@ -499,10 +499,10 @@ export function createWebModule(kit: ClientKit) {
         showCodegen
           ? h(
               'div',
-              { className: 'tp-panel', style: { padding: '10px 12px', marginBottom: 8 } },
+              { className: 'tp-panel tp-p-3', style: { marginBottom: 8 } },
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                { className: 'tp-flex-row tp-gap-2' },
                 h('input', {
                   className: 'tp-input',
                   style: { flex: 1 },
@@ -525,7 +525,7 @@ export function createWebModule(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-hint', style: { marginTop: 6 } },
+                { className: 'tp-hint tp-mt-1' },
                 codegenBusy
                   ? '已打开本机 Playwright 录制窗口：在浏览器中完成点击/输入后关闭窗口，脚本会自动转换并回填到下方编辑器。'
                   : '仅允许回环地址或已在安全白名单放行的目标站点；关闭录制窗口后自动转换为 TestPilot 标准脚本。',
@@ -1010,7 +1010,7 @@ export function createWebModule(kit: ClientKit) {
       null,
       h(
         'div',
-        { className: 'tp-head', style: { justifyContent: 'flex-end' } },
+        { className: 'tp-head tp-flex-end' },
         h(
           'div',
           { className: 'tp-row' },
@@ -1056,10 +1056,10 @@ export function createWebModule(kit: ClientKit) {
       exploreOpen
         ? h(
             'div',
-            { className: 'tp-panel', 'data-testid': 'web-explore-panel', style: { padding: '12px 16px', marginBottom: 12 } },
+            { className: 'tp-panel tp-px-4 tp-py-3', 'data-testid': 'web-explore-panel', style: { marginBottom: 12 } },
             h(
               'div',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+              { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
               h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '受控智能探索巡检'),
               h('input', {
                 className: 'tp-input',
@@ -1092,24 +1092,24 @@ export function createWebModule(kit: ClientKit) {
                 exploreBusy ? '巡检中…' : '开始巡检',
               ),
             ),
-            h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '仅遍历同源链接，自动捕获 Console 报错、未捕获异常、HTTP 4xx/5xx、白屏与横向溢出，并落盘为 Web 运行记录。'),
+            h('div', { className: 'tp-hint tp-mt-1' }, '仅遍历同源链接，自动捕获 Console 报错、未捕获异常、HTTP 4xx/5xx、白屏与横向溢出，并落盘为 Web 运行记录。'),
             exploreResult
               ? h(
                   'div',
-                  { className: 'tp-surface-box', style: { marginTop: 8 } },
+                  { className: 'tp-surface-box tp-mt-2' },
                   h(
                     'div',
-                    { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+                    { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+                      { className: 'tp-flex-row tp-gap-2' },
                       h(Badge, { status: exploreResult.status }),
                       h('span', { className: 'tp-mono' }, exploreResult.runId),
-                      h('span', { className: 'tp-hint', style: { margin: 0 } }, `共 ${exploreResult.stepCount} 步`),
+                      h('span', { className: 'tp-hint tp-m-0' }, `共 ${exploreResult.stepCount} 步`),
                     ),
                     h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('web', 'report') }, '去测试报告查看 →'),
                   ),
-                  exploreResult.error ? h('div', { className: 'tp-hint tp-text-danger', style: { marginTop: 6 } }, exploreResult.error) : null,
+                  exploreResult.error ? h('div', { className: 'tp-hint tp-text-danger tp-mt-1' }, exploreResult.error) : null,
                 )
               : null,
           )
@@ -1124,7 +1124,7 @@ export function createWebModule(kit: ClientKit) {
           { className: 'tp-panel-head' },
           h(
             'div',
-            { className: 'tp-row', style: { alignItems: 'center', gap: 6 } },
+            { className: 'tp-flex-row tp-gap-1' },
             h('h3', null, '脚本列表'),
             h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。' }),
           ),

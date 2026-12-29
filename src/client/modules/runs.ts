@@ -11,7 +11,7 @@ import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, InfoTip, ActionMenu, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
+  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, InfoTip, ActionMenu, RowActions, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 
@@ -305,7 +305,7 @@ export function createRunsSection(kit: ClientKit) {
     }
     return h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+      { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? cancelError ?? error }),
       h(
         'div',
@@ -315,7 +315,7 @@ export function createRunsSection(kit: ClientKit) {
           { className: 'tp-panel-head' },
           h(
             'div',
-            { className: 'tp-row', style: { gap: 4, alignItems: 'center' } },
+            { className: 'tp-flex-row tp-gap-1' },
             h('h3', null, '接口调试'),
             h(InfoTip, { text: '接口路径会自动拼接到所选环境的基础地址后，支持通过 {{变量名}} 引用环境变量；断言支持状态码、JSONPath、包含文本、耗时上限与结构校验，结果自动写入运行记录。' }),
           ),
@@ -362,7 +362,7 @@ export function createRunsSection(kit: ClientKit) {
             ),
             h(
               'div',
-              { style: { padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8 } },
+              { className: 'tp-px-4 tp-py-3 tp-flex-col tp-gap-2' },
               h('div', { className: 'tp-hint' }, `${result.run.request.method} ${result.run.request.url} → ${result.run.response?.status ?? '—'}，${result.run.response?.ms ?? 0}ms`),
               result.run.error ? h('div', { className: 'tp-error' }, result.run.error) : null,
               result.run.assertions.length > 0
@@ -380,7 +380,7 @@ export function createRunsSection(kit: ClientKit) {
           { className: 'tp-panel-head' },
           h(
             'div',
-            { className: 'tp-row', style: { gap: 4, alignItems: 'center' } },
+            { className: 'tp-flex-row tp-gap-1' },
             h('h3', null, `运行记录（${totalRuns}）`),
             h(InfoTip, { text: '节点流 / Web 用例支持「后台执行」，完成后同样出现在此；未结束运行每 2 秒自动刷新，可取消。' }),
           ),
@@ -467,10 +467,10 @@ export function createRunsSection(kit: ClientKit) {
                   },
                   h(
                     'div',
-                    { style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' } },
+                    { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
                     h(
                       'div',
-                      { style: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } },
+                      { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                       h('span', { className: 'tp-mono' }, batch.id),
                       h('span', { className: 'tp-pill tp-pill-gray' }, batchKindLabel(batch.kind)),
                       h(Badge, { status: batch.status }),
@@ -493,7 +493,7 @@ export function createRunsSection(kit: ClientKit) {
                   expanded
                     ? h(
                         'div',
-                        { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 } },
+                        { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-mt-2' },
                         batch.childRunIds.length > 0
                           ? batch.childRunIds.map((cid) =>
                               h(
@@ -567,13 +567,13 @@ export function createRunsSection(kit: ClientKit) {
                 columns: [
                   { label: '选择', width: '5%', compact: true, align: 'center' },
                   { label: '编号', width: '11%', compact: true, sortable: true, sortKey: 'id', narrow: 'badge' },
-                  { label: '接口', width: '25%', narrow: 'primary' },
+                  { label: '接口', width: '31%', narrow: 'primary' },
                   // 失败行内联归因下拉，窄屏需允许随卡片折行，不标为 compact 以免挤压操作按钮换行。
                   { label: '结果', width: '9%', compact: false, align: 'center', sortable: true, sortKey: 'status', narrow: 'secondary' },
                   { label: '状态码', width: '8%', compact: true, align: 'center', narrow: 'hidden' },
                   { label: '耗时', width: '8%', compact: true, align: 'right', sortable: true, sortKey: 'durationMs', narrow: 'hidden' },
                   { label: '开始时间', width: '13%', optional: true, compact: true, align: 'right', sortable: true, sortKey: 'startedAt', narrow: 'hidden' },
-                  { label: '操作', width: '21%', align: 'center' },
+                  { label: '操作', width: '15%', align: 'center' },
                 ],
               },
               h(
@@ -601,7 +601,7 @@ export function createRunsSection(kit: ClientKit) {
                       null,
                       h(
                         'div',
-                        { style: { display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' } },
+                        { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
                         h(Badge, { status: item.status }),
                         (item as RunItem & { flaky?: boolean }).flaky
                           ? h('span', { className: 'tp-pill tp-pill-amber', title: '套件自动重试后通过' }, '偶发')
@@ -640,14 +640,17 @@ export function createRunsSection(kit: ClientKit) {
                     h(
                       'td',
                       null,
-                      h(
-                        'div',
-                        { className: 'tp-table-actions' },
-                        h('button', { className: 'tp-btn', onClick: () => setDetailRunId(item.id) }, '查看'),
-                        isRunActive(item.status)
-                          ? h(RunCancelButton, { runId: item.id, onCanceled: applyCanceled, onError: setCancelError })
-                          : h('button', { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => openDeleteConfirm([item.id]) }, '删除'),
-                      ),
+                      isRunActive(item.status)
+                        ? h(
+                            'div',
+                            { className: 'tp-table-actions' },
+                            h('button', { className: 'tp-btn', onClick: () => setDetailRunId(item.id) }, '查看'),
+                            h(RunCancelButton, { runId: item.id, onCanceled: applyCanceled, onError: setCancelError }),
+                          )
+                        : h(RowActions, {
+                            direct: [{ key: 'view', label: '查看', onClick: () => setDetailRunId(item.id) }],
+                            overflow: [{ key: 'delete', label: '删除', danger: true, onClick: () => openDeleteConfirm([item.id]) }],
+                          }),
                     ),
                   ),
                 ),
@@ -683,7 +686,7 @@ export function createRunsSection(kit: ClientKit) {
               : null,
             h(
               'label',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+              { className: 'tp-flex-row tp-gap-2', style: { cursor: 'pointer' } },
               h('input', {
                 type: 'checkbox',
                 checked: deleteArtifacts,
@@ -723,7 +726,7 @@ export function createRunsSection(kit: ClientKit) {
                       { key: cluster.clusterId, className: 'tp-surface-box' },
                       h(
                         'div',
-                        { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                        { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
                         h('strong', null, `${cluster.clusterId} · ${cluster.label}（${cluster.count} 条）`),
                         isDefectModuleVisible()
                           ? h(
@@ -738,9 +741,9 @@ export function createRunsSection(kit: ClientKit) {
                             )
                           : null,
                       ),
-                      h('div', { className: 'tp-hint tp-mono', style: { marginTop: 4 } }, `运行：${cluster.runIds.join('、')}`),
-                      h('div', { className: 'tp-hint', style: { marginTop: 4 } }, `代表性错误：${cluster.sampleError}`),
-                      h('div', { className: 'tp-hint', style: { marginTop: 4 } }, `防重预检：${recText}`),
+                      h('div', { className: 'tp-hint tp-mono tp-mt-1' }, `运行：${cluster.runIds.join('、')}`),
+                      h('div', { className: 'tp-hint tp-mt-1' }, `代表性错误：${cluster.sampleError}`),
+                      h('div', { className: 'tp-hint tp-mt-1' }, `防重预检：${recText}`),
                     )
                   }),
                 ),

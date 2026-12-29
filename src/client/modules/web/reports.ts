@@ -310,7 +310,7 @@ export function createWebReportsSection(
                         h('div', null, h('div', null, webRunScriptName(run, scripts))),
                         h(
                           'div',
-                          { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+                          { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                           h('span', { className: 'tp-mono' }, webRunScriptId(run)),
                           h('span', { className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? 'Chromium'),
                         ),
@@ -324,7 +324,7 @@ export function createWebReportsSection(
                         isRunActive(run.status)
                           ? h(
                               'div',
-                              { className: 'tp-row', style: { gap: 6 } },
+                              { className: 'tp-flex-row tp-gap-1' },
                               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setDetailId(run.id) }, '查看'),
                               h(RunCancelButton, { runId: run.id, onCanceled: applyCanceled, onError: setCancelError }),
                             )
@@ -361,14 +361,14 @@ export function createWebReportsSection(
       runs.length > 0
         ? h(
             'div',
-            { className: 'tp-panel', style: { padding: '10px 14px' } },
+            { className: 'tp-panel tp-p-3' },
             h(
               'div',
-              { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+              { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
               h('strong', null, '浏览器兼容性矩阵统计'),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+                { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
                 (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) => {
                   const list = runs.filter((r) => (r.browser ?? 'chromium') === b)
                   const done = list.filter((r) => r.status === 'passed' || r.status === 'failed' || r.status === 'error')
@@ -466,7 +466,7 @@ export function createWebReportsSection(
               : null,
             h(
               'label',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+              { className: 'tp-flex-row tp-gap-2', style: { cursor: 'pointer' } },
               h('input', {
                 type: 'checkbox',
                 checked: deleteArtifacts,
@@ -550,11 +550,10 @@ export function createWebReportsSection(
             'aria-label': '按测试环境筛选',
           }, h('option', { value: '' }, '全部测试环境'), envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' ' + env.name))),
           h(Button, { key: 'refresh', size: 'sm', onClick: refresh, title: '重新拉取脚本、运行与环境' }, '刷新'),
-          h(Button, { key: 'new', size: 'sm', variant: 'primary', onClick: () => requestPageAction('web', 'cases', 'web:new-script'), title: '打开新建 Web 自动化脚本' }, '新建脚本'),
+          h(Button, { key: 'new', size: 'sm', onClick: () => requestPageAction('web', 'cases', 'web:new-script'), title: '打开新建 Web 自动化脚本' }, '新建脚本'),
         ],
       }),
       h(QuickStartGrid, {
-        primaryFirst: false,
         cards: [
           { title: '配置 Web 环境', tag: '环境管理', desc: '维护测试站点地址与登录态变量，供所有脚本复用；浏览器启动参数由宿主默认提供，无头模式按脚本配置。', cta: '去配置环境 →', onClick: () => navigateWorkbench('web', 'env') },
           {

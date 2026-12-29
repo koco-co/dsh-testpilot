@@ -662,11 +662,11 @@ export function createInterfacesSection(kit: ClientKit) {
         { className: 'tp-panel' },
         h(
           'div',
-          { className: 'tp-panel-head' },
-          h('h3', null, `接口（${filtered.length}/${items.length}）`),
+          { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
           h(
             'div',
-            { className: 'tp-row', style: { alignItems: 'center' } },
+            { className: 'tp-flex-row tp-gap-3 tp-flex-wrap' },
+            h('h3', null, `接口（${filtered.length}/${items.length}）`),
             h(
               Select,
               {
@@ -678,6 +678,10 @@ export function createInterfacesSection(kit: ClientKit) {
                 ? envItems.map((env) => h('option', { key: env.id, value: env.id }, `运行环境 · ${env.name}`))
                 : h('option', { value: '' }, '未配置运行环境'),
             ),
+          ),
+          h(
+            'div',
+            { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
             h('button', { className: 'tp-btn', onClick: () => setCreateOpen(true) }, '新建接口'),
             h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setShowImport(true) }, '导入接口'),
             h(ActionMenu, {
@@ -728,12 +732,12 @@ export function createInterfacesSection(kit: ClientKit) {
                   sort,
                   onSortChange: setSort,
                   columns: [
-                    { label: '接口名称', width: '19%', sortable: true, sortKey: 'name', narrow: 'primary' },
-                    { label: '方法 · 路径', width: '19%', sortable: true, sortKey: 'path', narrow: 'secondary' },
-                    { label: '模块', width: '7%', sortable: true, sortKey: 'module', narrow: 'secondary' },
+                    { label: '接口名称', width: '21%', sortable: true, sortKey: 'name', narrow: 'primary' },
+                    { label: '方法 · 路径', width: '23%', sortable: true, sortKey: 'path', narrow: 'secondary' },
+                    { label: '模块', width: '8%', sortable: true, sortKey: 'module', narrow: 'secondary' },
                     { label: '用例数', width: '6%', compact: true, align: 'center', narrow: 'hidden' },
-                    { label: '更新时间', width: '15%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt', narrow: 'hidden' },
-                    { label: '操作', width: '34%', align: 'center' },
+                    { label: '更新时间', width: '14%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt', narrow: 'hidden' },
+                    { label: '操作', width: '28%', align: 'center' },
                   ],
                 },
                 h(
@@ -760,7 +764,7 @@ export function createInterfacesSection(kit: ClientKit) {
                       h(
                         'td',
                         { className: 'tp-col-method' },
-                        h('div', { className: 'tp-row', style: { alignItems: 'center', gap: 6, flexWrap: 'nowrap' } }, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'tp-mono', title: item.path }, item.path)),
+                        h('div', { className: 'tp-flex-row tp-gap-1', style: { flexWrap: 'nowrap' } }, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'tp-mono', title: item.path }, item.path)),
                       ),
                       h('td', { className: 'tp-nowrap' }, item.module || '—'),
                       h('td', null, String(linked.length)),

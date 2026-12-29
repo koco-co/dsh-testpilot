@@ -152,7 +152,7 @@ export function createCasesAuxComponents(kit: ClientKit) {
             className: 'tp-btn tp-btn-sm',
             onClick: () => setRows((prev) => [...prev, { seq: prev.length + 1, action: '', expected: '' }]),
           },
-          '+ 添加步骤',
+          '添加步骤',
         ),
       ),
     )

@@ -222,14 +222,14 @@ export function createOverviewSection(kit: ClientKit) {
                   h(
                     'svg',
                     { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': '回放结果分布' },
-                    h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-border-1)', strokeWidth: 14 }),
+                    h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-bg-table-head)', strokeWidth: 14 }),
                     failed > 0
                       ? h('circle', {
                           cx: 66,
                           cy: 66,
                           r: donutRadius,
                           fill: 'none',
-                          stroke: 'var(--tp-danger-text)',
+                          stroke: 'var(--tp-chart-fail)',
                           strokeWidth: 14,
                           strokeDasharray: donutCircumference * failRatio + ' ' + donutCircumference,
                           transform: 'rotate(-90 66 66)',
@@ -241,7 +241,7 @@ export function createOverviewSection(kit: ClientKit) {
                           cy: 66,
                           r: donutRadius,
                           fill: 'none',
-                          stroke: 'var(--tp-success-text)',
+                          stroke: 'var(--tp-chart-pass)',
                           strokeWidth: 14,
                           strokeDasharray: donutCircumference * passRatio + ' ' + donutCircumference,
                           transform: 'rotate(-90 66 66)',
@@ -313,7 +313,7 @@ export function createOverviewSection(kit: ClientKit) {
             h('h3', null, '环境表现'),
             h(
               'div',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+              { className: 'tp-flex-row tp-gap-2' },
               h('span', { className: 'tp-hint' }, '按最近运行统计，仅包含已结束的接口调试/节点流运行'),
             ),
           ),

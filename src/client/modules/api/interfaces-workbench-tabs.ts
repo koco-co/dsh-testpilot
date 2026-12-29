@@ -257,7 +257,7 @@ export function createInterfaceWorkbenchTabs(
           h(
             'div',
             { className: 'tp-row', style: { marginTop: 10, alignItems: 'center' } },
-            h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: p.rulesSaving, onClick: () => { void p.saveRules() } }, p.rulesSaving ? '保存中…' : '保存断言与提取'),
+            h('button', { type: 'button', className: item.status === 'draft' ? 'tp-btn' : 'tp-btn tp-btn-primary', disabled: p.rulesSaving, onClick: () => { void p.saveRules() } }, p.rulesSaving ? '保存中…' : '保存断言与提取'),
             p.rulesMessage ? h('span', { className: 'tp-success' }, p.rulesMessage) : null,
           ),
           h('div', { className: 'tp-hint', style: { marginTop: 6 } }, '保存后对接口调试、批量执行与节点流执行生效；节点流步骤未单独配置时沿用此处的断言与提取规则。'),
@@ -403,7 +403,7 @@ export function createInterfaceWorkbenchTabs(
                   },
                   '复制 cURL',
                 ),
-                h('button', { className: 'tp-btn tp-btn-primary', disabled: p.running || Boolean(p.bodyError), onClick: () => { void p.execute() } }, p.running ? '执行中…' : '执行'),
+                h('button', { className: item.status === 'draft' ? 'tp-btn' : 'tp-btn tp-btn-primary', disabled: p.running || Boolean(p.bodyError), onClick: () => { void p.execute() } }, p.running ? '执行中…' : '执行'),
               ),
             ),
             p.execFieldError && p.execFieldError.field !== 'env' ? h('div', { className: 'tp-field-err' }, p.execFieldError.message) : null,
@@ -814,7 +814,7 @@ export function createInterfaceWorkbenchTabs(
           h(
             'div',
             { className: 'tp-row', style: { gap: 8 } },
-            h(Button, { size: 'sm', variant: 'primary', onClick: p.onOpenGenerate }, '生成用例'),
+            h(Button, { size: 'sm', variant: item.status === 'draft' ? 'default' : 'primary', onClick: p.onOpenGenerate }, '生成用例'),
             h(
               Button,
               {

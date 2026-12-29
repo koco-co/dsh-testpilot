@@ -882,7 +882,7 @@ export function createInterfacesWorkbenchSection(
                 h(
                   'div',
                   { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
-                  h(Button, { variant: 'primary', onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
+                  h(Button, { onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                   h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
                   props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
                   h(

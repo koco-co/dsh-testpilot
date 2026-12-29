@@ -41,6 +41,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     confirmDialog,
     formatMs,
     Button,
+    shortRepoPath,
     Seg,
     NavButton,
     PageHead,
@@ -160,7 +161,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const stageLabel = (status: string): string => status === 'done' ? '完成' : status === 'active' ? '进行中' : status === 'failed' ? '失败' : '等待'
     const stageTone = (status: string): string => status === 'done' ? 'tp-badge-confirmed' : status === 'active' ? 'tp-badge-running' : status === 'failed' ? 'tp-badge-failed' : 'tp-badge-draft'
     const capabilityLabel = info === null ? (toolchain.loading ? '检测中' : '未接入') : ready ? '已就绪' : javaReady ? '待安装组件' : '待配置 JDK'
-    const capabilityHint = ready ? 'cmdline-tools、platform-tools 与 emulator 均已可用' : javaReady ? 'JDK 已就绪，待安装 Android 命令行工具与模拟器' : '需要 JDK 17 及以上版本才能安装 Android 工具链'
+    const capabilityHint = ready ? 'ADB / Emulator / SDK 均可用' : javaReady ? 'JDK 已就绪，待安装 Android 工具与模拟器' : '需要 JDK 17+ 才能安装 Android 工具链'
 
     const copyText = (text: string): void => {
       void copyToClipboard(text).then((ok) => {
@@ -810,13 +811,13 @@ export function createAppSimulatorSection(kit: ClientKit) {
       }
     }
 
-    const rows: Array<{ key: string; label: string; value: string; status: string; tone: string; copy: string | null }> = info === null ? [] : [
-      { key: 'java', label: 'Java 运行环境', value: info.java.available ? info.java.version + ' · ' + info.java.path : '未检测到 Java', status: info.java.available ? (info.java.compatible ? '可用' : '版本过低') : '缺失', tone: info.java.available && info.java.compatible ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.java.available ? info.java.path : null },
-      { key: 'sdk', label: 'SDK 根目录', value: info.sdk.root, status: info.sdk.exists ? (info.sdk.managed ? '插件自管' : '复用已有') : '待创建', tone: info.sdk.exists ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.sdk.root },
-      { key: 'cmdline-tools', label: 'cmdline-tools', value: info.sdk.sdkmanager ?? '未安装', status: info.sdk.sdkmanager ? '可用' : '缺失', tone: info.sdk.sdkmanager ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-      { key: 'platform-tools', label: 'platform-tools · adb', value: info.sdk.adb ?? '未安装', status: info.sdk.platformTools ? '可用' : '缺失', tone: info.sdk.platformTools ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-      { key: 'emulator', label: 'emulator', value: info.sdk.emulator ?? '未安装', status: info.sdk.emulator ? '可用' : '缺失', tone: info.sdk.emulator ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-      { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ?? '未检测到', status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+    const rows: Array<{ key: string; label: string; value: string; fullPath?: string; status: string; tone: string; copy: string | null }> = info === null ? [] : [
+      { key: 'java', label: 'Java 运行环境', value: info.java.available ? info.java.version + ' · ' + shortRepoPath(info.java.path) : '未检测到 Java', fullPath: info.java.available ? info.java.path : undefined, status: info.java.available ? (info.java.compatible ? '可用' : '版本过低') : '缺失', tone: info.java.available && info.java.compatible ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.java.available ? info.java.path : null },
+      { key: 'sdk', label: 'SDK 根目录', value: shortRepoPath(info.sdk.root), fullPath: info.sdk.root, status: info.sdk.exists ? (info.sdk.managed ? '插件自管' : '复用已有') : '待创建', tone: info.sdk.exists ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.sdk.root },
+      { key: 'cmdline-tools', label: 'cmdline-tools', value: info.sdk.sdkmanager ? shortRepoPath(info.sdk.sdkmanager) : '未安装', fullPath: info.sdk.sdkmanager ?? undefined, status: info.sdk.sdkmanager ? '可用' : '缺失', tone: info.sdk.sdkmanager ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+      { key: 'platform-tools', label: 'platform-tools · adb', value: info.sdk.adb ? shortRepoPath(info.sdk.adb) : '未安装', fullPath: info.sdk.adb ?? undefined, status: info.sdk.platformTools ? '可用' : '缺失', tone: info.sdk.platformTools ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+      { key: 'emulator', label: 'emulator', value: info.sdk.emulator ? shortRepoPath(info.sdk.emulator) : '未安装', fullPath: info.sdk.emulator ?? undefined, status: info.sdk.emulator ? '可用' : '缺失', tone: info.sdk.emulator ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
+      { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ? shortRepoPath(info.scrcpy.path) : '未检测到', fullPath: info.scrcpy.path ?? undefined, status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
     ]
 
     const pagedImages = usePaged(visibleImages)
@@ -885,14 +886,14 @@ export function createAppSimulatorSection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '运行环境能力'),
-          h('span', { className: 'tp-hint' }, info === null ? '正在探测本机 Android 工具链…' : 'SDK 位于 ' + info.sdk.root + ' · 平台 ' + info.platform + '/' + info.arch),
+          h('span', { className: 'tp-hint', title: info ? info.sdk.root : undefined }, info === null ? '正在探测本机 Android 工具链…' : 'SDK 位于 ' + shortRepoPath(info.sdk.root) + ' · 平台 ' + info.platform + '/' + info.arch),
         ),
         h(
           'div',
-          { className: 'tp-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack tp-px-4 tp-py-3' },
           h(
             'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap' } },
+            { className: 'tp-row tp-flex-wrap' },
             h(Button, { size: 'sm', onClick: () => toolchain.reload() }, '刷新'),
             h(Button, { size: 'sm', disabled: ready || installing || (info !== null && !javaReady), title: ready ? 'Android 运行环境已就绪' : info !== null && !javaReady ? '需要先配置 JDK 17 及以上版本，请点「安装指引」' : '下载并安装 cmdline-tools、platform-tools 与 emulator', onClick: openInstall }, installing ? '安装中…' : '安装运行环境'),
             h(Button, { size: 'sm', onClick: () => setGuideOpen(true) }, '安装指引'),
@@ -928,7 +929,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                             'td',
                             {
                               className: 'tp-mono',
-                              title: row.copy ? '点击或按回车复制路径' : undefined,
+                              title: row.copy ? `${row.fullPath ?? row.value}（点击或按回车复制完整路径）` : row.fullPath,
                               role: row.copy ? 'button' : undefined,
                               tabIndex: row.copy ? 0 : undefined,
                               'aria-label': row.copy ? `复制${row.label}路径` : undefined,
@@ -1078,16 +1079,16 @@ export function createAppSimulatorSection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '虚拟设备'),
-          h('span', { className: 'tp-hint' }, avdCatalog === null
+          h('span', { className: 'tp-hint', title: avdCatalog ? avdCatalog.avdHome : undefined }, avdCatalog === null
             ? '正在读取本机虚拟设备…'
-            : '本机目录 ' + avdCatalog.avdHome + ' · 共 ' + avdItems.length + ' 个' + (avdCatalog.defaultAvd === null ? '' : ' · 默认 ' + avdCatalog.defaultAvd)),
+            : '本机目录 ' + shortRepoPath(avdCatalog.avdHome) + ' · 共 ' + avdItems.length + ' 个' + (avdCatalog.defaultAvd === null ? '' : ' · 默认 ' + avdCatalog.defaultAvd)),
         ),
         h(
           'div',
-          { className: 'tp-stack', style: { padding: '12px 16px' } },
+          { className: 'tp-stack tp-px-4 tp-py-3' },
           h(
             'div',
-            { className: 'tp-row', style: { flexWrap: 'wrap' } },
+            { className: 'tp-row tp-flex-wrap' },
             h(Seg, {
               value: avdTab,
               items: [
@@ -1181,7 +1182,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
                                         h('span', { className: 'tp-mono tp-row-title-text', title: avd.name }, avd.name),
                                         avd.isDefault ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '默认') : null,
                                       ),
-                                      h('div', { className: 'tp-hint tp-ellipsis', title: avd.path }, avd.path),
+                                      h('div', { className: 'tp-hint tp-ellipsis', title: avd.path }, shortRepoPath(avd.path)),
                                       avdSessionHint(avd.name) === null ? null : h('div', { className: 'tp-hint tp-mono' }, avdSessionHint(avd.name)),
                                     ),
                                   ),

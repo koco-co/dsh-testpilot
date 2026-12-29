@@ -519,7 +519,7 @@ export function createQualitySection(kit: ClientKit) {
               className: 'tp-btn tp-btn-sm',
               onClick: () => setOpts((prev) => [...prev, { label: '', description: '' }]),
             },
-            '+ 添加候选方案',
+            '添加候选方案',
           ),
         ),
       )
