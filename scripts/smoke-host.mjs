@@ -6059,14 +6059,21 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const drifted = plansAfterDrift.body.items.find((p) => p.id === p0Plan.body.item.id)
   expect(drifted && drifted.enabled === false && drifted.paused === true, `绑定环境变更后计划应自动暂停：${JSON.stringify(drifted)}`)
 
-  // 3. DNS 私网重绑定拦截：域名白名单不得放行私网/保留 IP，必须显式 CIDR
-  const { isResolvedIpAllowed } = await import('../dist/host/index.js')
+  // 3. DNS 私网重绑定拦截：域名白名单不得放行私网/保留 IP，必须显式 CIDR；解析失败默认 fail-closed 阻断
+  const { isResolvedIpAllowed, checkTargetUrlStrict } = await import('../dist/host/index.js')
   const domainOnlyRules = [{ kind: 'domain', pattern: 'api.internal.example' }]
   for (const badIp of ['10.0.0.1', '172.16.0.5', '192.168.1.10', '169.254.169.254', 'fe80::1', '::ffff:127.0.0.1']) {
     expect(isResolvedIpAllowed(badIp, domainOnlyRules) === false, `域名白名单不得自动放行私网/保留 IP：${badIp}`)
   }
   expect(isResolvedIpAllowed('10.20.30.5', [{ kind: 'cidr', pattern: '10.20.30.0/24' }]) === true, '显式 CIDR 白名单应放行匹配私网 IP')
   expect(isResolvedIpAllowed('93.184.216.34', domainOnlyRules) === true, '域名白名单应放行公网 IP')
+  const ipStrictCheck = await checkTargetUrlStrict('http://10.20.30.5:8080/health', [{ kind: 'cidr', pattern: '10.20.30.0/24' }])
+  expect(ipStrictCheck.ok === true, `纯 IP 字面量 CIDR 白名单应直接放行：${JSON.stringify(ipStrictCheck)}`)
+  const dnsFailClosedCheck = await checkTargetUrlStrict('https://nonexistent-rebind-guard.invalid/api', [{ kind: 'domain', pattern: 'nonexistent-rebind-guard.invalid' }])
+  expect(
+    dnsFailClosedCheck.ok === false && /DNS 解析失败/.test(dnsFailClosedCheck.message),
+    `不可解析域名应按 fail-closed 阻断：${JSON.stringify(dnsFailClosedCheck)}`,
+  )
 
   // 4. APP 生产标签默认禁执行 & 乐观锁 409
   const prodAppProf = await api('/tp/api/app/profiles', {

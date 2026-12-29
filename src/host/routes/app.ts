@@ -1077,13 +1077,13 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         const state = await rc.services.getAndroidToolchain().probe()
         if (state?.sdk?.adb) return state.sdk.adb
       } catch {
-        /* ignore */
+        // 工具链探测异常时回退到宿主 PATH 解析，避免阻断端口转发查询
       }
       if (ctx.subprocess) {
         try {
           return await ctx.subprocess.resolveExecutable('adb')
         } catch {
-          /* ignore */
+          // 宿主 PATH 未安装 adb 时返回 null，交由上层按 adbAvailable=false 降级
         }
       }
       return null

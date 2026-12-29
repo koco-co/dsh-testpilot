@@ -14,6 +14,7 @@
 
 import { createDecipheriv } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import vm from 'node:vm'
@@ -156,18 +157,28 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       if (!rawUrl || !/^https?:/i.test(rawUrl)) return null
       const check = checkTargetUrl(rawUrl, job.allowlist ?? [])
       if (!check.ok) return `Web 导航/重定向目的地（${rawUrl}）未在当前工作区白名单内，已拦截防绕过`
+      let host: string
       try {
-        const host = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '')
-        if (!isLoopbackIp(host)) {
-          const recs = await lookup(host, { all: true }).catch(() => [])
-          for (const rec of recs) {
-            if (!isResolvedIpAllowed(rec.address, job.allowlist ?? [])) {
-              return `Web 导航域名（${host}）解析至未授权 IP（${rec.address}），已拦截防绕过`
-            }
+        host = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '')
+      } catch {
+        // URL 格式校验已由上方 checkTargetUrl 处理，此处仅作防御性回退
+        return null
+      }
+      if (!isLoopbackIp(host) && isIP(host) === 0) {
+        let recs: Array<{ address: string }>
+        try {
+          recs = await lookup(host, { all: true })
+        } catch (dnsErr) {
+          return `Web 导航域名（${host}）DNS 解析失败，已拦截防重绑定绕过（${toMessage(dnsErr)}）`
+        }
+        if (recs.length === 0) {
+          return `Web 导航域名（${host}）DNS 解析未返回有效地址，已拦截防重绑定绕过`
+        }
+        for (const rec of recs) {
+          if (!isResolvedIpAllowed(rec.address, job.allowlist ?? [])) {
+            return `Web 导航域名（${host}）解析至未授权 IP（${rec.address}），已拦截防绕过`
           }
         }
-      } catch {
-        // ignore URL parse error already handled
       }
       return null
     }
@@ -314,6 +325,11 @@ async function main(): Promise<void> {
       decipher.setAuthTag(Buffer.from(payload.tag, 'hex'))
       const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.data, 'hex')), decipher.final()])
       job.variables = JSON.parse(decrypted.toString('utf8')) as Record<string, string>
+    } catch (err) {
+      try { unlinkSync(jobPath) } catch { /* 任务参数临时文件可能已清理，忽略删除异常 */ }
+      process.stderr.write(`failed to decrypt vars.enc (${varsPath}): ${toMessage(err)}\n`)
+      process.exitCode = 2
+      return
     } finally {
       try { unlinkSync(varsPath) } catch { /* 加密变量临时文件可能已清理，忽略删除异常 */ }
     }
@@ -324,5 +340,8 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && /web(\.c?js|\.ts)$/.test(process.argv[1])) {
-  void main()
+  main().catch((err) => {
+    process.stderr.write(`web-runner fatal: ${toMessage(err)}\n`)
+    process.exitCode = 1
+  })
 }

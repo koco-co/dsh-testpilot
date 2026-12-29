@@ -140,7 +140,7 @@ export function createSchedulers(deps: SchedulerDeps) {
       const fresh = (await deps.tableOf<Plan>('plans').get(planId)) ?? null
       if (fresh) schedulePlan(fresh)
     } catch (outerError) {
-      console.warn('[testpilot] tickPlan 调度异常:', errorText(outerError))
+      console.warn('[dsh-testpilot] tickPlan 调度异常:', errorText(outerError))
     }
   }
 
@@ -236,7 +236,7 @@ export function createSchedulers(deps: SchedulerDeps) {
       const fresh = (await deps.tableOf<PerfPlan>('perfplans').get(planId)) ?? null
       if (fresh) schedulePerfPlan(fresh)
     } catch (outerError) {
-      console.warn('[testpilot] tickPerfPlan 调度异常:', errorText(outerError))
+      console.warn('[dsh-testpilot] tickPerfPlan 调度异常:', errorText(outerError))
     }
   }
 

@@ -7,6 +7,7 @@
 import { execFile as execFileCb } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { Defect } from '../shared/entities.js'
+import { toErrorMessage } from '../shared/utils.js'
 
 const execFileAsync = promisify(execFileCb)
 
@@ -167,7 +168,12 @@ export async function fetchGitHubIssueState(repo: string, issueNumber: string, c
     ['issue', 'view', num, '--repo', cleanRepo, '--json', 'number,state,url,title'],
     cwd,
   )
-  const parsed = JSON.parse(stdout) as { number?: number; state?: string; url?: string; title?: string }
+  let parsed: { number?: number; state?: string; url?: string; title?: string }
+  try {
+    parsed = JSON.parse(stdout) as { number?: number; state?: string; url?: string; title?: string }
+  } catch (err) {
+    throw new Error(`解析 gh issue view 输出失败：${toErrorMessage(err)}`)
+  }
   const state = String(parsed.state ?? '').toUpperCase() === 'CLOSED' ? 'closed' : 'open'
   return {
     repo: cleanRepo,

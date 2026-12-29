@@ -6,6 +6,7 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { createVarAutocomplete, type EnvVarSuggestion } from './env-var-autocomplete.js'
 import { parseCurlCommands } from '../../../shared/curl.js'
+import { copyText } from '../../ui/clipboard.js'
 
 export function parseFlatJsonObject(text: string): Array<{ key: string; value: string }> | null {
   const trimmed = text.trim()
@@ -233,7 +234,9 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
               type: 'button',
               className: 'tp-btn tp-btn-sm',
               onClick: () => {
-                void navigator.clipboard?.writeText(fullUrl).then(() => props.onCopied('已复制本机 Mock 地址'))
+                void copyText(fullUrl).then((ok) => {
+                  if (ok) props.onCopied('已复制本机 Mock 地址')
+                })
               },
             },
             '复制 Mock 地址',

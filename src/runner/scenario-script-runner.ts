@@ -61,9 +61,19 @@ async function main(): Promise<void> {
 
   const logs: string[] = []
   let logBytes = 0
+  const safeSerializeArg = (value: unknown): string => {
+    if (typeof value === 'string') return value
+    try {
+      const serialized = JSON.stringify(value)
+      return serialized === undefined ? String(value) : serialized
+    } catch {
+      // 容错循环引用或 BigInt 等不可 JSON 序列化的日志对象
+      return String(value)
+    }
+  }
   const appendLog = (...args: unknown[]): void => {
     if (logs.length >= MAX_LOGS || logBytes >= MAX_LOG_BYTES) return
-    const line = args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ').slice(0, 500)
+    const line = args.map(safeSerializeArg).join(' ').slice(0, 500)
     logBytes += Buffer.byteLength(line, 'utf8')
     if (logBytes <= MAX_LOG_BYTES) logs.push(line)
   }

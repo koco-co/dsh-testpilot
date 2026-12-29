@@ -238,7 +238,7 @@ export function createRunPollingPrimitives(deps: {
                 latestById.set(id, payload.run)
                 onUpdateRef.current(payload.run)
               }
-            } catch { /* ignore */ }
+            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
           })
           es.addEventListener('step', (ev) => {
             if (!alive || stopped) return
@@ -254,7 +254,7 @@ export function createRunPollingPrimitives(deps: {
                 latestById.set(id, next)
                 onUpdateRef.current(next)
               }
-            } catch { /* ignore */ }
+            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
           })
           es.addEventListener('perf', (ev) => {
             if (!alive || stopped) return
@@ -266,7 +266,7 @@ export function createRunPollingPrimitives(deps: {
                 latestById.set(id, next)
                 onUpdateRef.current(next)
               }
-            } catch { /* ignore */ }
+            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
           })
           es.addEventListener('done', (ev) => {
             if (!alive || stopped) return
@@ -278,7 +278,7 @@ export function createRunPollingPrimitives(deps: {
                 onUpdateRef.current(payload.run)
                 settled = !isRunActive(String((payload.run as Record<string, unknown>).status ?? ''))
               }
-            } catch { /* ignore */ }
+            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
             es.close()
             sources.delete(id)
             if (!settled) {

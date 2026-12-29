@@ -268,7 +268,7 @@ export function createVarAutocomplete(kit: ClientKit) {
         try {
           el.setSelectionRange(applied.cursor, applied.cursor)
         } catch {
-          /* ignore */
+          // 部分非文本输入类型不支持 setSelectionRange，忽略光标恢复异常
         }
       })
     }

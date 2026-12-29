@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { readFile, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MissingVariablesError, substituteVars } from '../http-util.js'
@@ -169,26 +170,43 @@ export async function saveWorkspaceSecurityConfig(
   return valid
 }
 
-/** 严格目标地址校验：在同步规则校验基础上，补充 DNS 解析实际 IP 校验防重绑定绕过。 */
+/** 严格目标地址校验：在同步规则校验基础上，补充 DNS 解析实际 IP 校验防重绑定绕过（解析失败默认 fail-closed 阻断）。 */
 export async function checkTargetUrlStrict(rawUrl: string, allowlist: AllowlistRuleInput[] = []): Promise<TargetUrlCheck> {
   const basic = checkTargetUrl(rawUrl, allowlist)
   if (!basic.ok) return basic
+  let host: string
   try {
-    const url = new URL(rawUrl.trim())
-    const host = url.hostname.replace(/^\[|\]$/g, '')
-    if (isLoopbackIp(host)) return basic
-    const records = await lookup(host, { all: true }).catch(() => [])
-    for (const rec of records) {
-      if (!isResolvedIpAllowed(rec.address, allowlist)) {
-        return {
-          ok: false,
-          allowlistBlocked: true,
-          message: `目标域名（${host}）解析后的实际地址（${rec.address}）未在当前工作区白名单内，已拦截防绕过`,
-        }
+    host = new URL(rawUrl.trim()).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    // checkTargetUrl 已完成基础 URL 校验，此处仅作防御性回退
+    return basic
+  }
+  if (isLoopbackIp(host) || isIP(host) !== 0) return basic
+  let records: Array<{ address: string }>
+  try {
+    records = await lookup(host, { all: true })
+  } catch (dnsErr) {
+    return {
+      ok: false,
+      allowlistBlocked: false,
+      message: `目标域名（${host}）DNS 解析失败，无法核验实际地址安全性（${toErrorMessage(dnsErr)}）`,
+    }
+  }
+  if (records.length === 0) {
+    return {
+      ok: false,
+      allowlistBlocked: false,
+      message: `目标域名（${host}）DNS 解析未返回有效地址，已阻断请求以防重绑定绕过`,
+    }
+  }
+  for (const rec of records) {
+    if (!isResolvedIpAllowed(rec.address, allowlist)) {
+      return {
+        ok: false,
+        allowlistBlocked: true,
+        message: `目标域名（${host}）解析后的实际地址（${rec.address}）未在当前工作区白名单内，已拦截防绕过`,
       }
     }
-  } catch {
-    // Fallback to basic check if URL parse already succeeded
   }
   return basic
 }
