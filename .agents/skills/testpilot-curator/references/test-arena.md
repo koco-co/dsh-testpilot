@@ -1,11 +1,8 @@
----
-name: test-arena
-description: 规范 AI 用 TestPilot 插件做测试或调试时该选哪个被测系统（靶场），包括功能测试的两条联动轨道（Web / APP），以及如何用 Docker 一次只启动一个靶场、切换与释放资源。
-whenToUse: 当需要用本插件验证功能测试、Web 自动化、APP 自动化、接口自动化、性能测试、数据库配置或缺陷管理模块，需要启动/切换/关闭靶场，或判断某模块该连哪个被测系统时使用。
-user-invocable: true
----
-
 # 测试靶场切换规范
+
+靶场目录在仓库之外。开始前先确认它存在；不存在就停下来告诉用户，不要临时找替代项目。
+
+**目录**：[核心规则](#核心规则) · [对照表](#模块--靶场对照表) · [两条联动轨道](#两条联动轨道) · [操作流程](#标准操作流程) · [边界](#边界)
 
 本仓库的插件用于测试自身与测试对象，被测系统统称**靶场**。所有靶场放在：
 
@@ -86,8 +83,9 @@ docker compose ps
 ### 3. 切换靶场（先停后起）
 
 ```bash
-docker stop $(docker ps -q --filter "name=arena-")
-docker rm $(docker ps -aq --filter "name=arena-" --filter "status=exited")
+# 首选：进入旧靶场目录执行 docker compose down。不知道目录时用下面的兜底（无匹配容器也不报错）
+docker ps -q  --filter "name=arena-" | while read -r id; do docker stop "$id"; done
+docker ps -aq --filter "name=arena-" --filter "status=exited" | while read -r id; do docker rm "$id"; done
 ```
 
 然后再执行第 2 步启动新靶场。**禁止**两个 `arena-*` 容器组同时运行，也禁止模拟器与 Web 轨道同时启用。
