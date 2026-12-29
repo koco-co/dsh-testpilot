@@ -23,6 +23,7 @@
     "test:web": "node scripts/smoke-web.mjs",
     "test:app:emulator": "node scripts/smoke-app-emulator.mjs",
     "cleanup:artifacts": "node scripts/cleanup-test-artifacts.mjs",
+    "seed:audit": "node scripts/seed-audit-workspace.mjs",
     "test:e2e": "node scripts/e2e-interactive.mjs",
     "check:skills": "node scripts/check-skills.mjs",
     "check:types": "node scripts/check-host-types.mjs",

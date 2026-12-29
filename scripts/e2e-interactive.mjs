@@ -1416,15 +1416,18 @@ try {
   await page.locator('.tp-major-heading').filter({ hasText: '串行套件' }).waitFor({ state: 'visible', timeout: 10000 })
 
   const appSuites = await api('/tp/api/suites?kind=app')
-  const statusSuite = appSuites.items.find((item) => item.id === 'SUITE-012')
-  assert(statusSuite, '#198 需要真实 APP 串行套件 SUITE-012 作为回归样张')
+  const statusSuite =
+    appSuites.items.find((item) => typeof item.name === 'string' && item.name.startsWith('AUDIT_SEED_')) ??
+    appSuites.items.find((item) => item.id === 'SUITE-012')
+  assert(statusSuite, '#198 需要真实 APP 串行套件（如 AUDIT_SEED_ 或 SUITE-012）作为回归样张，请先运行 scripts/seed-audit-workspace.mjs --apply')
+  const targetAppScriptId = statusSuite.appScriptIds?.[0] || 'APP-008'
   const appRuns = await api('/tp/api/runs?kind=app&limit=100')
   const appBatches = await api('/tp/api/batch-runs')
   const latestBatch = appBatches.items
     .filter((batch) => batch.kind === 'suite' && batch.scope === 'app' && batch.suiteId === statusSuite.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
   const latestRun = appRuns.items
-    .filter((run) => run.request?.url === 'app://APP-008')
+    .filter((run) => run.request?.url === `app://${targetAppScriptId}`)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
   const expectedLatest = latestBatch ?? latestRun
   const expectedStatus = expectedLatest?.status
@@ -1440,7 +1443,7 @@ try {
   }
   assert(expectedLatest && expectedStatus === 'passed', `#198 样张套件应有真实通过记录：${JSON.stringify(expectedLatest)}`)
 
-  const suiteRow = page.locator('.tp-content table tbody tr').filter({ hasText: 'SUITE-012' }).first()
+  const suiteRow = page.locator('.tp-content table tbody tr').filter({ hasText: statusSuite.id }).first()
   await suiteRow.waitFor({ state: 'visible', timeout: 10000 })
   const suiteHeaders = await page.locator('.tp-content table thead th').allInnerTexts()
   const statusColumn = suiteHeaders.indexOf('状态')
@@ -1526,7 +1529,13 @@ try {
   const initialDbMenu = dbCaseDialog.locator('.tp-select-menu')
   await initialDbMenu.waitFor({ state: 'visible', timeout: 10000 })
   assert(await initialDbMenu.getByLabel('搜索选项').isVisible(), '#81 项目数据库下拉必须支持搜索过滤')
-  await initialDbMenu.getByLabel('搜索选项').fill('DB-032')
+  const realDbConns = await api('/tp/api/db/connections')
+  const targetDb =
+    (realDbConns.items || []).find((item) => typeof item.name === 'string' && item.name.startsWith('AUDIT_SEED_')) ??
+    (realDbConns.items || []).find((item) => item.id === 'DB-032') ??
+    (realDbConns.items || [])[0]
+  assert(targetDb, '#81 需要至少一条真实数据库连接作为搜索样张，请先运行 scripts/seed-audit-workspace.mjs --apply')
+  await initialDbMenu.getByLabel('搜索选项').fill(targetDb.id)
   assert((await initialDbMenu.getByRole('option').count()) === 1, '#81 搜索应能按数据库编号定位真实连接')
   await page.keyboard.press('Escape')
   await initialDbMenu.waitFor({ state: 'hidden', timeout: 10000 })
