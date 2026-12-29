@@ -27,7 +27,7 @@
 1. `client/workbench-config.ts` 的 `MODULES` 登记页面；自带 PageHead 时设 `ownHead: true`。
 2. 业务实现放 `client/modules/<域>/`，以 `createXxxModule(kit)` 注入依赖。
 3. `workbench/page-registry.ts` 装配，`locale.ts` 补中英文，`icons.ts` 补图标。
-4. 列表用 `TableFrame` + `columns`，弹层用 `Modal` / `Drawer`，空态用 `Empty`。细则见 `docs/architecture/layout-guidelines.md`。
+4. 列表用 `TableFrame` + `columns`，弹层用 `Modal` / `Drawer`，空态用 `Empty`。细则见 `DESIGNS.md`。
 5. 按内容区宽度判断断点，不用 `window.innerWidth`。
 6. 定位器友好：提供 `aria-label` 或 `data-testid`。
 

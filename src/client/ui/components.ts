@@ -112,7 +112,7 @@ export function createCommonComponents(deps: {
 
   /**
    * 空态统一载体：图标 + 标题 + 可选说明/CTA，几何对齐内置「自动化任务」空态。
-   * CTA 规范见 docs/architecture/layout-guidelines.md「四、空状态与 CTA 类」：
+   * CTA 规范见 DESIGNS.md「六、空状态与 CTA 规范」：
    * action 只放默认次级 Button / NavButton，页级唯一主操作留在 PageHead / 面板头。
    */
   function Empty(props: { text: string; hint?: string; action?: React.ReactNode }): JSX.Element {

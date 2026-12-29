@@ -189,6 +189,6 @@ dsh-testpilot/
 | [docs/DETAIL.md](docs/DETAIL.md) | DSH 插件注册表详情页 |
 | [docs/architecture/overview.md](docs/architecture/overview.md) | 插件整体架构、工作区隔离契约与环境变量说明 |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | 存储域 `v27`（45 张表）实体模型与状态机 |
-| [docs/architecture/layout-guidelines.md](docs/architecture/layout-guidelines.md) | UI 布局规范与窄屏适配设计 |
+| [DESIGNS.md](DESIGNS.md) | 设计系统、双主题 Token、布局交互与窄屏适配总纲 |
 | [docs/product/roadmap.md](docs/product/roadmap.md) | 版本演进基线与后续规划 |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引 |

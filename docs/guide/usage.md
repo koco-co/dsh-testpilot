@@ -171,6 +171,6 @@ Client 改动需要重新执行 `pnpm build` 并刷新页面；Host 改动需要
 
 ## 7. 参考
 
-- 架构与验收基线：[architecture/overview.md](../architecture/overview.md)、[architecture/narrow-screen.md](../architecture/narrow-screen.md)、[architecture/layout-guidelines.md](../architecture/layout-guidelines.md)
+- 架构与设计验收基线：[architecture/overview.md](../architecture/overview.md)、[DESIGNS.md](../../DESIGNS.md)
 - 产品路线与暂缓项：[product/roadmap.md](../product/roadmap.md)
 - 仓库开发规范：[AGENTS.md](../../AGENTS.md)
