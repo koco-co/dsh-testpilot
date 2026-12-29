@@ -1,0 +1,41 @@
+name: 缺陷反馈
+description: 报告 TestPilot 功能异常、回归或兼容性问题
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块
+      options:
+        - 功能测试
+        - 接口自动化
+        - Web 自动化
+        - APP 自动化
+        - 性能测试
+        - 数据库配置
+        - 缺陷管理
+        - 工程化
+        - 全局
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 优先级
+      options:
+        - P1
+        - P2
+        - P3
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 说明实际现象、复现步骤与预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境信息
+      placeholder: TestPilot 版本、DSH 版本、Node 版本、操作系统
