@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { createServer } from 'node:http'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply, cronNext, ensureCliShims, inject, migrateLegacyScopedSettingKeys, name, wrapValidatedDomain } from '../dist/host/index.js'
+import { apply, cronNext, ensureCliShims, inject, migrateLegacyDefaultWorkspaceMap, migrateLegacyScopedSettingKeys, name, wrapValidatedDomain } from '../dist/host/index.js'
 
 /** 版本号唯一来源：package.json；host health 与测试断言都从这里取值。 */
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
@@ -8636,7 +8636,68 @@ expect(badBrowserSuite.status === 422, `#460 非法浏览器枚举应返回 422�
   expect(backing.size === 0, '#500 校验失败的记录不得写入底层存储')
 }
 
+// P0-2 (#507)：标题为 dsh-testpilot 的新工作区不得再落到默认工作区 PROJ-001，必须严格隔离。
+{
+  const sameTitleHeaders = {
+    'x-tp-workspace': 'ws-same-title-isolated',
+    'x-tp-workspace-name': encodeURIComponent('dsh-testpilot'),
+  }
+  const whoamiSameTitle = await api('/tp/api/whoami', { headers: sameTitleHeaders })
+  expect(
+    whoamiSameTitle.status === 200 && whoamiSameTitle.body.projectId === 'ws-same-title-isolated',
+    `标题为 dsh-testpilot 的新工作区不应映射到 PROJ-001，实际：${JSON.stringify(whoamiSameTitle.body)}`,
+  )
+  const defaultDocs = await api('/tp/api/docs')
+  expect(defaultDocs.status === 200 && (defaultDocs.body.items?.length ?? 0) > 0, '默认工作区 PROJ-001 应存在历史文档用于隔离对照')
+  const sameTitleDocs = await api('/tp/api/docs', { headers: sameTitleHeaders })
+  expect(
+    sameTitleDocs.status === 200 && (sameTitleDocs.body.items?.length ?? 0) === 0,
+    `新建同名工作区不应看到 PROJ-001 文档，实际看到 ${sameTitleDocs.body.items?.length ?? -1} 条`,
+  )
+  const createdIsolated = await api('/tp/api/docs', {
+    method: 'POST',
+    headers: sameTitleHeaders,
+    body: JSON.stringify({ title: 'P0-2 同名工作区隔离文档', format: 'md', content: 'isolated' }),
+  })
+  expect(
+    createdIsolated.status === 201 && createdIsolated.body.item?.projectId === 'ws-same-title-isolated',
+    `同名工作区写入文档的 projectId 应为 ws-same-title-isolated，实际：${JSON.stringify(createdIsolated.body.item)}`,
+  )
+  // 一次性迁移函数单测：旧用户有 registered-workspaces 时锁定原 ID；全新安装固化 null。
+  const makeMiniDomain = (initSettings = {}) => {
+    const map = new Map(Object.entries(initSettings))
+    return {
+      map,
+      table() {
+        return {
+          get size() { return map.size },
+          async get(k) { return map.get(k) },
+          async put(k, v) { map.set(k, v) },
+          async delete(k) { map.delete(k) },
+          async *entries() { for (const e of map.entries()) yield e },
+        }
+      },
+    }
+  }
+  const fresh = makeMiniDomain()
+  const freshMapped = await migrateLegacyDefaultWorkspaceMap(fresh)
+  expect(freshMapped === null && fresh.map.get('legacy-default-workspace-map')?.value?.workspaceId === null, '全新安装应固化 null 映射')
+  const upgraded = makeMiniDomain({
+    'registered-workspaces': { key: 'registered-workspaces', value: { workspaceIds: ['ws-other', 'ws-old-main'] } },
+  })
+  const upgradedMapped = await migrateLegacyDefaultWorkspaceMap(upgraded, {
+    async get(id) { return id === 'ws-old-main' ? { id, title: 'dsh-testpilot' } : { id, title: 'other' } },
+  })
+  expect(upgradedMapped === 'ws-old-main', `升级迁移应锁定原工作区 ID，实际 ${upgradedMapped}`)
+  const secondRun = await migrateLegacyDefaultWorkspaceMap(upgraded, {
+    async get(id) { return { id, title: 'renamed' } },
+  })
+  expect(secondRun === 'ws-old-main', '重复启动迁移应保持幂等')
+  console.log('- P0-2 (#507): 同名 dsh-testpilot 工作区隔离与一次性迁移映射验证 ok')
+}
+
 server.close()
+
 if (ownedTargetProc) {
   try {
     ownedTargetProc.kill()

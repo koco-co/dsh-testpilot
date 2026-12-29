@@ -11,6 +11,7 @@ import {
   KNOWN_WORKSPACE_MODULE_KEY_SET,
   KNOWN_WORKSPACE_SUBMENU_KEY_SET,
   LOCKED_MODULES,
+  REGISTERED_WORKSPACES_KEY,
   WORKSPACE_SETTINGS_KEY,
   formatId,
   parseIdNumber,
@@ -26,7 +27,7 @@ import {
   structuredStepsFromLegacySteps,
 } from '../../shared/entities.js'
 import { domainSpec } from '../domain.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso } from './http.js'
+import { DEFAULT_PROJECT_ID, HttpError, nowIso, type WorkspaceRegistryLike } from './http.js'
 
 export interface KvTable<T> {
   get(key: string): Promise<T | undefined>
@@ -159,13 +160,71 @@ export function caseSpecPromptLines(spec: CaseSpec): string[] {
   return lines
 }
 
-export function resolveActiveProjectId(req: IncomingMessage, url: URL): string {
+export const LEGACY_DEFAULT_WORKSPACE_MAP_KEY = 'legacy-default-workspace-map'
+
+export interface LegacyDefaultWorkspaceMap {
+  workspaceId: string | null
+  migratedAt: string
+  source: 'registered-legacy-match' | 'registered-first' | 'fresh'
+}
+
+/**
+ * 一次性迁移：将存量默认工作区按 workspaceId 固化到 settings 表，取代运行期按标题 "dsh-testpilot" 猜测。
+ * 回退方案：删除 settings 表中 `legacy-default-workspace-map` 键即停止旧 ID 映射（所有历史 PROJ-001 记录保留不动）。
+ */
+export async function migrateLegacyDefaultWorkspaceMap(
+  rawDomain: Domain,
+  workspaceRegistry?: Pick<WorkspaceRegistryLike, 'get'>,
+): Promise<string | null> {
+  const settings = rawDomain.table<SettingsRow>('settings')
+  const existing = await settings.get(LEGACY_DEFAULT_WORKSPACE_MAP_KEY)
+  if (existing?.value && typeof existing.value === 'object') {
+    const wid = (existing.value as { workspaceId?: unknown }).workspaceId
+    return typeof wid === 'string' && wid.trim().length > 0 ? wid.trim() : null
+  }
+  const regRow = await settings.get(REGISTERED_WORKSPACES_KEY)
+  const rawIds = (regRow?.value as { workspaceIds?: unknown } | undefined)?.workspaceIds
+  const registeredIds = Array.isArray(rawIds)
+    ? rawIds.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    : []
+  let chosen: string | null = null
+  let source: LegacyDefaultWorkspaceMap['source'] = 'fresh'
+  if (registeredIds.length > 0) {
+    if (workspaceRegistry?.get) {
+      for (const id of registeredIds) {
+        try {
+          const ws = await workspaceRegistry.get(id)
+          if (ws && typeof ws.title === 'string' && ws.title === 'dsh-testpilot') {
+            chosen = id
+            source = 'registered-legacy-match'
+            break
+          }
+        } catch {
+          /* 单个工作区读取失败不影响其余候选 */
+        }
+      }
+    }
+    if (!chosen) {
+      chosen = registeredIds[0]
+      source = 'registered-first'
+    }
+  }
+  const record: LegacyDefaultWorkspaceMap = { workspaceId: chosen, migratedAt: nowIso(), source }
+  await settings.put(LEGACY_DEFAULT_WORKSPACE_MAP_KEY, { key: LEGACY_DEFAULT_WORKSPACE_MAP_KEY, value: record })
+  return chosen
+}
+
+export function resolveActiveProjectId(
+  req: IncomingMessage,
+  url: URL,
+  legacyDefaultWorkspaceId?: string | null,
+): string {
   const rawId = String(
     req.headers['x-tp-workspace'] ?? req.headers['x-tp-project'] ?? url.searchParams.get('workspaceId') ?? '',
   ).trim()
-  const rawName = decodeURIComponent(String(req.headers['x-tp-workspace-name'] ?? '').trim())
-  // 历史演示数据（projectId = default）归属到默认/主工作区（dsh-testpilot）；其余工作区按 workspaceId 严格隔离。
-  if (!rawId || rawId === DEFAULT_PROJECT_ID || rawName === 'dsh-testpilot') return DEFAULT_PROJECT_ID
+  // 历史演示数据（projectId = PROJ-001）仅通过一次性迁移固化的 workspaceId 映射；不再按工作区标题匹配。
+  if (!rawId || rawId === DEFAULT_PROJECT_ID) return DEFAULT_PROJECT_ID
+  if (legacyDefaultWorkspaceId && rawId === legacyDefaultWorkspaceId) return DEFAULT_PROJECT_ID
   return rawId
 }
 

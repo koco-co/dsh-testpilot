@@ -58,7 +58,7 @@ export async function handleBackupRoutes(rc: RouteContext): Promise<boolean> {
 
   // smoke 为全局未分工作区表，绝不能被某工作区恢复时清空或覆盖。
   const GLOBAL_BACKUP_TABLES = new Set(['projects', 'settings', 'smoke'])
-  const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits'])
+  const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits', 'legacy-default-workspace-map'])
   const isExcludedSecuritySettingKey = (key: string): boolean =>
     key.startsWith('security:') ||
     key.startsWith('security-') ||

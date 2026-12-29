@@ -60,7 +60,7 @@ export function createWorkspaceState(deps: {
 
   async function seedWorkspaceRegistryIfNeeded(): Promise<void> {
     if (workspaceRegistryState !== 'uninitialized' || workspaceSnapshot.items.length === 0) return
-    const preferred = workspaceSnapshot.items.find((item) => item.title === 'dsh-testpilot') ?? workspaceSnapshot.items[0]
+    const preferred = workspaceSnapshot.items[0]
     workspaceRegistryState = 'ready'
     try {
       await saveWorkspaceRegistry([preferred.workspaceId])

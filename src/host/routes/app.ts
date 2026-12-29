@@ -41,7 +41,6 @@ import {
   stopAppiumServer,
 } from "../android/appium.js"
 import { probeWritableDir } from "../web.js"
-import { resolveActiveProjectId } from "../core/storage.js"
 import { toErrorMessage } from '../../shared/utils.js'
 
 const withAndroidToolchain = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -172,7 +171,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
 
   if (method === 'GET' && path === '/tp/api/android/avds') {
-    const projectId = resolveActiveProjectId(req, url)
+    const projectId = activeProjectId
     const catalog = await withAndroidToolchain(() => getAndroidAvds().list())
     const defaultAvd = await readAndroidDefaultAvd(projectId)
     const avds = catalog.avds.map((item) => ({ ...item, isDefault: item.name === defaultAvd }))
@@ -198,7 +197,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
     if (!catalog.avds.some((item) => item.name === name)) {
       throw new HttpError(404, '虚拟设备「' + name + '」不存在。')
     }
-    const projectId = resolveActiveProjectId(req, url)
+    const projectId = activeProjectId
     await saveAndroidDefaultAvd(projectId, name)
     send(res, 200, { ok: true, defaultAvd: name, projectId })
     return true
@@ -207,7 +206,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   if (androidAvdMatch && method === 'PATCH') {
     const name = decodeURIComponent(androidAvdMatch[1])
     const body = (await readJson(req)) as { name?: unknown }
-    const projectId = resolveActiveProjectId(req, url)
+    const projectId = activeProjectId
     const avd = await withAndroidToolchain(() => getAndroidAvds().rename(name, body))
     // 改名同步工作区默认偏好，避免默认标记指向旧名称。
     if ((await readAndroidDefaultAvd(projectId)) === name) {
@@ -218,7 +217,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
   }
   if (androidAvdMatch && method === 'DELETE') {
     const name = decodeURIComponent(androidAvdMatch[1])
-    const projectId = resolveActiveProjectId(req, url)
+    const projectId = activeProjectId
     const result = await withAndroidToolchain(() => getAndroidAvds().remove(name))
     await clearAndroidDefaultAvd(projectId, name)
     send(res, 200, { ok: true, result })

@@ -108,6 +108,7 @@ import {
   credentialRef,
   ensureDefaultProject,
   migrateLegacyCaseSteps,
+  migrateLegacyDefaultWorkspaceMap,
   migrateRenamedData,
   nextEntityId,
   resolveActiveProjectId,
@@ -185,6 +186,7 @@ export function apply(ctx: {
   let domain: Domain | null = null
   let consistencyTimer: ReturnType<typeof setInterval> | null = null
   let openError: Error | null = null
+  let legacyDefaultWorkspaceId: string | null = null
 
   const origin = (): string | null => {
     try {
@@ -221,7 +223,7 @@ export function apply(ctx: {
     const explicitName = decodeURIComponent(String(req.headers['x-tp-workspace-name'] ?? '').trim())
     if (explicitId) {
       return {
-        projectId: resolveActiveProjectId(req, url),
+        projectId: resolveActiveProjectId(req, url, legacyDefaultWorkspaceId),
         title: explicitName,
         source: 'header',
       }
@@ -232,7 +234,8 @@ export function apply(ctx: {
         const ws = await ctx.workspaceRegistry.resolveByPath(cwd)
         if (ws?.id) {
           const title = typeof ws.title === 'string' ? ws.title : ''
-          const projectId = title === 'dsh-testpilot' ? DEFAULT_PROJECT_ID : String(ws.id)
+          const id = String(ws.id)
+          const projectId = legacyDefaultWorkspaceId && id === legacyDefaultWorkspaceId ? DEFAULT_PROJECT_ID : id
           return { projectId, title, source: 'cwd' }
         }
       } catch {
@@ -619,6 +622,7 @@ export function apply(ctx: {
       await migrateLegacyScopedSettingKeys(rawDomain)
       await migrateRenamedData(rawDomain, ctx.credentials)
       await migrateLegacyCaseSteps(rawDomain)
+      legacyDefaultWorkspaceId = await migrateLegacyDefaultWorkspaceMap(rawDomain, ctx.workspaceRegistry)
       domain = wrapValidatedDomain(rawDomain)
       await startScheduler()
       void cleanupStaleWebJobs().catch(() => { /* 启动阶段清理残留作业失败不影响服务可用 */ })
@@ -856,7 +860,7 @@ export function apply(ctx: {
         maxActiveRuns: MAX_ACTIVE_RUNS,
         getSchedulerInfo,
         hostConflict: hostLock.conflict,
-        resolveActiveProjectId,
+        resolveActiveProjectId: (r, u) => resolveActiveProjectId(r, u, legacyDefaultWorkspaceId),
         resolveArtifactPaths,
       })
     ) {
@@ -1496,4 +1500,4 @@ export { isResolvedIpAllowed } from "../shared/target-url.js"
 export { parseAndroidUiHierarchyXml } from "./android/ui-tree.js"
 export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory } from "./core/http.js"
 export { ensureCliShims } from "./core/cli-runtime.js"
-export { wrapValidatedDomain } from "./core/storage.js"
+export { migrateLegacyDefaultWorkspaceMap, wrapValidatedDomain } from "./core/storage.js"
