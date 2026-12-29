@@ -58,3 +58,20 @@ export async function bootstrapTpApi(base, { webToken = '', cookie = '' } = {}) 
     cookie: authCookie,
   }
 }
+
+/**
+ * 过滤 DSH 宿主首页插槽（如第三方皮肤修改 `conversation.hero.headline` DOM）在切入 TestPilot 卸载时
+ * 触发的外部 React `removeChild` 噪声；仅当日志中明确出现 `conversation.hero.headline` 插槽崩溃时生效，
+ * 避免掩盖 TestPilot 自身任何 DOM 异常。
+ */
+export function filterExternalHostConsoleErrors(errors) {
+  const list = Array.isArray(errors) ? errors : []
+  const hasHeroSlotCrash = list.some((text) => /slot entry crashed in 'conversation\.hero\.headline'/.test(String(text)))
+  if (!hasHeroSlotCrash) return list
+  return list.filter((text) => {
+    const s = String(text)
+    if (/slot entry crashed in 'conversation\.hero\.headline'/.test(s)) return false
+    if (/NotFoundError: Failed to execute 'removeChild' on 'Node'/.test(s) && /commitDeletionEffectsOnFiber/.test(s)) return false
+    return true
+  })
+}

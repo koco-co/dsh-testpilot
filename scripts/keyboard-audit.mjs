@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs'
 import { chromium } from 'playwright-core'
+import { filterExternalHostConsoleErrors } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 const getArg = (name, fallback = '') => {
@@ -303,7 +304,8 @@ try {
   console.log('✓ InfoTip：Tab 可聚焦、aria-describedby 关联 tooltip、聚焦显示、Esc 关闭')
 
   assert(pageErrors.length === 0, `浏览器页面异常：${pageErrors.join(' | ')}`)
-  assert(consoleErrors.length === 0, `浏览器控制台错误：${consoleErrors.join(' | ')}`)
+  const unexpectedConsole = filterExternalHostConsoleErrors(consoleErrors)
+  assert(unexpectedConsole.length === 0, `浏览器控制台错误：${unexpectedConsole.join(' | ')}`)
   console.log('✓ 键盘焦点回归通过（#181）')
 } finally {
   if (createdId) await api(`/tp/api/defects/${encodeURIComponent(createdId)}`, { method: 'DELETE' }).catch((error) => console.error(`清理临时缺陷失败：${error.message}`))

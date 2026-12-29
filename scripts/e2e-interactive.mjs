@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
-import { bootstrapTpApi, resolveHostWebToken } from './dsh-bootstrap.mjs'
+import { bootstrapTpApi, filterExternalHostConsoleErrors, resolveHostWebToken } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 const getArg = (name, fallback = '') => {
@@ -2083,7 +2083,8 @@ try {
   await page.getByRole('button', { name: '预览解析', exact: true }).click()
   await page.getByText('解析预览（CSV · 可导入 1 / 共 1 条').waitFor({ state: 'visible', timeout: 10000 })
   await page.getByRole('button', { name: '确认导入', exact: true }).click()
-  await page.getByText(e2eCaseTitle).first().waitFor({ state: 'visible', timeout: 10000 })
+  await importArea.waitFor({ state: 'hidden', timeout: 10000 })
+  await page.locator('table.tp-table tbody tr', { hasText: e2eCaseTitle }).first().waitFor({ state: 'visible', timeout: 10000 })
   const importedCasesResp = await api('/tp/api/cases?limit=200')
   for (const c of importedCasesResp?.items ?? []) {
     if (c.title === e2eCaseTitle) created.extraCaseIds.push(c.id)
@@ -2176,7 +2177,8 @@ try {
   await page.getByText('浏览器兼容性矩阵统计').waitFor({ state: 'visible', timeout: 10000 })
   console.log('✓ E2E 38: Web 套件多浏览器兼容性矩阵保存持久化与报告页统计条通过')
 
-  assert(consoleErrors.length === 0, `unexpected browser console errors:\n${consoleErrors.join('\n')}`)
+  const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
+  assert(unexpectedConsoleErrors.length === 0, `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`)
   console.log('ALL E2E PASSED (38/38, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {

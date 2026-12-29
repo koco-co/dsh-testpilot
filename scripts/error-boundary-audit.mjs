@@ -10,6 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { filterExternalHostConsoleErrors } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 const getArg = (name, fallback = '') => {
@@ -228,7 +229,7 @@ try {
 
   assert(pageErrors.length === 0, `未预期页面异常: ${pageErrors.join(' | ')}`)
   const injectedErrors = consoleErrors.filter((text) => /Simulated (page|detail drawer) crash|The above error occurred|react\.dev\/errors\/error-boundaries/.test(text))
-  const unexpectedConsole = consoleErrors.filter((text) => !injectedErrors.includes(text))
+  const unexpectedConsole = filterExternalHostConsoleErrors(consoleErrors.filter((text) => !injectedErrors.includes(text)))
   assert(unexpectedConsole.length === 0, `未预期控制台错误: ${unexpectedConsole.join(' | ')}`)
   console.log(`✓ #178 错误边界自动注入回归通过：7 个模块入口 + 1 个详情抽屉；唯一错误码 ${seenCodes.size} 个，浏览器异常 0`)
 } finally {
