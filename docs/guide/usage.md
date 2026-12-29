@@ -2,7 +2,7 @@
 
 > 状态：现行｜更新日期：2026-12-27｜适用版本：v1.22.0
 
-> **近期版本新增亮点（v1.19–v1.21）**：全站 7 大业务模块及设置页均已正式转正；新增功能用例共享步骤库与 CSV/Markdown 批量导入、跨模块发版质量评估报告（`READY / CONDITIONAL / BLOCKED`）、接口契约本地轻量 Mock 与 Schema 子路径断言、Web 多浏览器兼容性矩阵（Chromium/Firefox/WebKit）与视觉基线对比/受控巡检、APP `adb reverse/forward` 端口转发、压测双记录同屏对比与趋势图、缺陷里程碑统计条与 GitHub Issues 轻量双向同步，以及 `tp milestone status` / `tp defect sync` CLI 能力。
+> **近期版本新增亮点（v1.19–v1.22）**：全站 7 大业务模块及设置页均已正式转正；新增功能用例共享步骤库与 CSV/Markdown 批量导入、跨模块发版质量评估报告（`READY / CONDITIONAL / BLOCKED`）、接口契约本地轻量 Mock 与 Schema 子路径断言、Web 多浏览器兼容性矩阵（Chromium/Firefox/WebKit）与视觉基线对比/受控巡检、APP `adb reverse/forward` 端口转发、压测双记录同屏对比与趋势图、缺陷里程碑统计条与 GitHub Issues 轻量双向同步，以及 `tp milestone status` / `tp defect sync` CLI 能力。
 
 本说明面向测试工程师与项目负责人，介绍「TestPilot」插件的安装方式、七个业务模块的定位与典型流程、AI 测试模式的使用方法，以及数据存储与安全边界。页面截图取自真实宿主环境（1600×944 桌面窗口，DSH 侧边栏收起）。
 

@@ -8,7 +8,7 @@
     <img src="https://img.shields.io/badge/node-%3E%3D22-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >=22" />
     <img src="https://img.shields.io/badge/react-18.3-61dafb?style=flat-square&logo=react&logoColor=161616" alt="React 18.3" />
     <img src="https://img.shields.io/badge/pnpm-10-f69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm 10" />
-    <img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-1f2328?style=flat-square" alt="DSH Plugin" />
+    <img src="https://img.shields.io/badge/DSH-0.4.0--rc.1-1f2328?style=flat-square" alt="DSH Plugin" />
   </p>
 
   <p>
@@ -77,7 +77,7 @@
 
 - **Node.js**：`>= 22`（宿主运行时为 Electron Node 24）
 - **pnpm**：`10.x`
-- **DeepSeek Harness（DSH）**：`0.4.0-rc.1`（推荐，兼容 `0.2.2-rc.5` 之前的旧版预设除外；`test-mode` 预设已按 DSH `0.4.0-rc.1` 移除 `workflow-ptc` / `tool-workflow`）
+- **DeepSeek Harness（DSH）**：推荐 `0.4.0-rc.1`（`engines.dsh` 支持 `>=0.2.2-rc.5 <0.5.0-0`；`test-mode` 预设已按 DSH `0.4.0-rc.1` 移除 `workflow-ptc` / `tool-workflow`）
 - **可选依赖**（按需）：系统 Chrome（Web 自动化与 PDF 导出）、本机 `sqlite3` CLI（SQLite 只读查询）、JDK 17+（Android 工具链引导）
 
 ### 1. 克隆并构建
@@ -109,14 +109,14 @@ pnpm typecheck && pnpm build
 
 ### 4. 运行冒烟测试
 
-`pnpm test` 依赖本地演示靶场（`127.0.0.1:4173`），可在独立终端先启动靶场：
+`pnpm test` 中的 `smoke-host` 与 `node:test` 会自动启停本地演示靶场（`127.0.0.1:4173`），直接运行即可（需要本机 `sqlite3` CLI）；如需手工联调靶场，可在另一终端执行 `pnpm target`：
 
 ```bash
-# 终端 1：启动演示靶场
-pnpm target
-
-# 终端 2：运行 Host + Client 全量冒烟测试
+# 运行 Host、Client、CLI、视觉门禁冒烟与 3 组 AI 评测集
 pnpm test
+
+# 可选：单独启动演示靶场用于手工联调
+pnpm target
 ```
 
 ---
@@ -130,7 +130,7 @@ pnpm test
 | `pnpm check` | 构建并对产物执行 `node --check` 语法检查 |
 | `pnpm check:skills` | 校验 `skills/` 8 个技能、提示词与 CLI 命令/资源别名及页面入口的一致性（拦截已下线工具名） |
 | `pnpm audit:tokens` | 静态校验设计 Token 指纹：同上下文重复选择器、组件区硬编码色值与字号/圆角/阴影阈值 |
-| `pnpm test` | 运行 Host、Client、CLI、视觉门禁冒烟测试及 3 组 AI 评测集（预评审、自愈、缺陷归因聚类与防重；其中 `smoke-host` 需先启动 `pnpm target`） |
+| `pnpm test` | 运行 `tests/host/*.test.mjs`（含自动启停靶场的隔离 `smoke-host`）、Client、CLI、视觉门禁冒烟测试及 3 组 AI 评测集（预评审、自愈、缺陷归因聚类与防重）；若只需快速单测可用 `pnpm test:unit` |
 | `pnpm test:host` / `pnpm test:smoke` / `pnpm test:cli` / `pnpm test:visual` / `pnpm test:web` | 分别运行 Host 冒烟 / Client SSR 冒烟 / CLI 无头门禁冒烟 / 视觉门禁冒烟 / Web 执行器冒烟测试 |
 | `pnpm eval:prereview` / `pnpm eval:self-heal` / `pnpm eval:defect-triage` | 分别单独运行功能用例 AI 预评审（50 组）、定位器/契约自愈（36 组）、批量归因聚类与防重（32+40 组）评测集 |
 | `pnpm test:e2e` | 在审计宿主启动后运行全量 38 组真实浏览器端到端交互闭环回归 |

@@ -36,7 +36,8 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 
 ### 2.1 Host 侧（`src/host/`）
 - `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/tp/api/*` 本机路由与鉴权、按请求头或 CLI 透传的 `x-tp-cwd` 实现工作区数据隔离（`createScopedDomain`）、发布 `runtime.json` 与跨工作区 CLI 入口、调度 cron 计划，并将各业务域路由分发至 `routes/*`。
-- `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cli-runtime.ts`（`0o600` `runtime.json`、`~/.cache/dsh-testpilot/bin/{tp,testpilot,tp.cjs}` 注入宿主 `PATH` 及安全软链至 `~/.local/bin`）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
+- `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`entity-registry.ts`（实体表与前缀单一来源）、`router.ts`（声明式路由与守卫）、`route-context.ts`（路由上下文契约）、`cli-runtime.ts`（`0o600` `runtime.json`、`~/.cache/dsh-testpilot/bin/{tp,testpilot,tp.cjs}` 注入宿主 `PATH` 及安全软链至 `~/.local/bin`）、`credentials.ts`（凭据管理）、`cron.ts`（5 段 cron 解析）、`scheduler.ts`（定时计划调度）、`run-lifecycle.ts`（运行态与心跳回收）、`run-events.ts`（SSE 实时事件总线）、`reports.ts`（报告生成与失败缺陷派生）、`artifacts.ts`（运行产物目录与校验）、`ai-service.ts`（宿主 LLM 流式调用）、`perf-service.ts`（压测执行封装）、`consistency.ts`（一致性审计）、`references.ts`（引用关系校验）、`traceability.ts`（追溯派生）、`host-lock.ts`（多宿主进程 PID 锁）。
+- `services/`（8 个文件）：业务域服务——`android-services.ts`、`audit-and-source.ts`、`context-builder.ts`、`db-assert.ts`、`environment-secrets.ts`、`generation-tracking.ts`、`route-list.ts`、`scenario-runner.ts`。
 - `routes/`：按业务域拆分的 9 组顶层路由模块——`security.ts`、`system.ts`、`functional.ts`（聚合 `routes/functional/` 下 6 个子模块）、`api.ts`（聚合 `routes/api/` 下 4 个子模块）、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（聚合 `routes/runs/` 下 6 个子模块，含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
 - `domain.ts`：`testpilot` 存储域 schema 定义（v27，45 张表，JSON per-record）。
 - `preset-agent.ts`：配合 `cordis.patch.yml` 的 `preset-test-mode` 声明，注入测试模式专属 CLI-first 工作流指导。
@@ -53,12 +54,12 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 - `kit.ts`：`ClientKit` 共享上下文类型与运行态组件套件（数据请求、加载与轮询、通用抽屉、表格、表单及结果面板），各业务模块按需解构。
 - `modules/`：按业务域拆分的页面模块，统一以 `createXxxModule(kit)` 形式注入共享上下文：
   - `modules/api.ts` / `modules/functional.ts` 仅保留组合职责，分别聚合 `modules/api/` 与 `modules/functional/` 下的业务域子模块。
-  - `modules/api/`（11 个子文件）：含 `types`、`interfaces`、`interfaces-workbench*`、`interfaces-form`、`interfaces-import`、`environments`、`overview`、`dependency`、`automation`、`env-var-autocomplete`、`response-json-picker`、`database-options`。
-  - `modules/functional/`（12 个子文件）：含 `types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`、`cases`、`cases-aux`、`quality`、`quality-traceability`、`data`、`knowledge`。
+  - `modules/api/`（14 个子文件）：`types`、`overview`、`interfaces`、`interfaces-drawers`、`interfaces-form`、`interfaces-workbench`、`interfaces-workbench-parts`、`interfaces-workbench-tabs`、`environments`、`dependency`、`automation`、`env-var-autocomplete`、`response-json-picker`、`database-options`。
+  - `modules/functional/`（16 个子文件）：`types`、`overview`、`docs`、`docs-drawers`、`knowledge`、`modules`、`business-rules`、`testpoints`、`case-specs`、`case-specs-drawers`、`cases`、`cases-aux`、`cases-drawers`、`data`、`quality`、`quality-traceability`。
   - `modules/runs.ts` & `modules/run-detail.ts` & `modules/run-types.ts`：运行记录、AI 失败归因、报告导出与跨模块共享视图类型。
-  - `modules/app/`（12 个子文件，含 `profiles`、`simulator-apk-appium` 等）、`modules/perf/`（4 个子文件）、`modules/web/`（3 个子文件）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（含 `scenario-drawers/{editor,execution}.ts` 共 5 个文件），以及 `defect.ts`、`settings.ts`、`guides.ts`。
-- `ui/`（12 个通用控件子模块）与 `workbench/`（3 个工作台外壳子模块：`page-registry`、`run-polling` 等）。
-- `styles.ts`：全局 CSS 与 DSH 主题 token 样式表。
+  - `modules/app/`（14 个子文件，含 `profiles`、`simulator-apk-appium`、`simulator-modals`、`simulator-ports`、`workbench-selection` 等）、`modules/perf/`（4 个子文件）、`modules/web/`（3 个子文件）、`modules/defect/`（3 个子文件：`board`、`drawer`、`forms`）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（含 `scenario-drawers/{editor,execution}.ts` 共 5 个文件），以及 `defect.ts`、`settings.ts`、`guides.ts`。
+- `ui/`（13 个通用控件子模块）与 `workbench/`（7 个工作台外壳子模块：`api-client`、`chrome`、`host-bridge`、`page-registry`、`run-polling`、`shell-helpers`、`workspace-state`）。
+- `styles.ts` 与 `styles/{01-tokens,02-core,03-modules}.css`：全局 CSS 与 DSH 主题 Token 样式表（构建期按字典序拼接并注入 `__TP_CSS_TEXT__`）。
 - `locale.ts`：中英文文案字典。
 - `icons.ts`：按钮、顶部 7 大模块与 40+ 子菜单精确独立 SVG 图标工厂。
 - `prompts.ts`：全部测试模式 AI 对话的规范中文书面语提示词构造器（明确指明已注册技能名）。

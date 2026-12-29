@@ -38,8 +38,8 @@ description: dsh-testpilot（TestPilot）DSH 插件的开发与维护技能：�
 ## 已知陷阱
 
 - 运行记录的 `projectId` 用资产所属工作区，编号分配用全局计数器。host 内部 fetch 不会自动带工作区头，要显式传。
-- 标题恰好为 `dsh-testpilot` 的工作区会映射到默认工作区 `PROJ-001`。做隔离测试时不要用这个名字。
-- L2 守卫依赖请求头识别 AI（`isAiOrCliRequest`）。只带令牌、不带 CLI 头的请求会被当成人工。不要利用这一点；涉及确认类动作时一律让用户在界面操作。新增守卫不要只依赖自报请求头。
+- 历史 `PROJ-001` 迁移改为一次性固化映射 `legacy-default-workspace-map`（按 `workspaceId` 比对，新装为 `null`，见 ADR-0071），不再按标题 `dsh-testpilot` 特殊映射。做隔离测试时仍建议使用独立工作区名称避免混淆。
+- 人工确认红线（L2/L3）改为正向校验 `uiNonce`（`assertHumanUiAction`），`/tp/api/bootstrap` 强制经 DSH Cookie 鉴权且拒绝带 `x-tp-token` 的请求签发 `uiNonce`（见 ADR-0070）。涉及确认类动作时一律让用户在界面操作，不要伪造或绕过凭证。
 - Web 与 APP 脚本沙箱的 API 不相同。改 runner 后同步对应内置技能的 `references/` 契约。
 - 新页面默认带「实验性」标识，经用户验收后才能加入 `STABLE_MODULES`。
 

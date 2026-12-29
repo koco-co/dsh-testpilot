@@ -6,7 +6,7 @@
 |---|---|
 | Node ≥ 22、pnpm 10.33.0 | 全部 |
 | `sqlite3` CLI | `pnpm test`（host 冒烟） |
-| 演示靶场 `pnpm target`（127.0.0.1:4173，另开终端） | host 冒烟 |
+| 演示靶场 `examples/target/server.mjs`（`pnpm test` 与 `node:test` 自动启停；也可手动 `pnpm target`） | host 冒烟与手工联调 |
 | 系统 Chrome | `test:web` 与所有真实宿主巡检 |
 | `dsh` CLI、macOS 或带 `lsof` 的类 Unix 环境 | `scripts/audit-host.command` |
 | JDK 17+、Android SDK、镜像、AVD、Appium | `test:app:emulator` |
@@ -18,7 +18,7 @@ pnpm typecheck && pnpm check:types && pnpm check:skills && pnpm audit:tokens && 
 pnpm test
 ```
 
-`pnpm test` 是 `&&` 串联，前一个脚本失败后面不会执行。定位时单独跑 `node scripts/<name>.mjs`。
+`pnpm test` 是 `&&` 串联，前一个脚本失败后面不会执行（会先运行 `tests/host/*.test.mjs`，含约 35s 的隔离 `smoke-host-isolated.test.mjs`；若只需快速单测可运行 `pnpm test:unit`，不含 `smoke-host-isolated.test.mjs`）。定位时单独跑 `node scripts/<name>.mjs`。
 
 `smoke-host` 会读取本机 Android 环境，结果可能随机器不同。遇到 `#109` 一类 Android 断言失败时，先在未改动的基线上复跑，区分环境问题与回归。
 

@@ -137,7 +137,7 @@ UI 走查与验收以**收起 DSH 宿主侧边栏后的可用内容区**为准�
 - **强制包裹**：所有 `table.tp-table` 必须位于 `.tp-table-frame > .tp-table-scroll` 内（`element-wrapper.ts` 对未声明式 `table` 兜底包裹）。40 行以上高频长表启用容器内纵向滚动（`max-height: calc(100vh - 240px)`）+ 表头吸顶 + 分页（默认每页 20 条）。
 - **窄屏卡片模式**：默认当 `clientWidth < 640px` 且（末列表头含「操作」或列数 `≥ 5`）时自动进入 `data-tp-cards="1"`；或由 `narrowMode="cards"` 显式触发、`narrowMode="table"` 保持普通滚动。卡片模式下隐藏表头、展示所有重要字段，操作区落底部行且按钮 ≥ 44×44。
 - **行内操作 `RowActions`**：`direct` 放主操作（一般 ≤ 2 个），低频及危险操作收进「更多 ▾」菜单（带行层级抬升与向上展开兜底），删除须二次确认。
-- **兼容旧写法**：迁移前保留 `data-tp-no-fold` / `data-optional-cols` / `data-tp-narrow` 兼容支持，新表格与分批重构（见 #515）统一迁至声明式 `columns`。
+- **兼容旧写法**：保留 `data-tp-no-fold` / `data-optional-cols` / `data-tp-narrow` 兼容支持；#515 已完成既有手写表格向声明式 `columns` 的全量迁移，新建表格一律直接采用声明式 `columns`。
 
 ---
 

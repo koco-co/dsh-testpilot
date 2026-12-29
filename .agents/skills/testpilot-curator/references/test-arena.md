@@ -6,7 +6,7 @@
 
 本仓库的插件用于测试自身与测试对象，被测系统统称**靶场**。所有靶场放在：
 
-```
+```text
 ~/Projects/dsh-plugins/testpilot-ws/test-range/
 ```
 

@@ -73,7 +73,8 @@ pnpm build
 
 ```bash
 pnpm typecheck && pnpm check:types && pnpm check:skills && pnpm audit:tokens && pnpm build
-pnpm test   # 需要 sqlite3 CLI，并先在另一终端运行 pnpm target
+pnpm test   # 需要 sqlite3 CLI（smoke-host 与 node:test 会自动启停靶场）
+pnpm test:unit   # 仅跑 9 个快速宿主/契约单测（不含约 35s 的隔离 smoke-host）
 ```
 
 **按改动范围追加**（先执行 `./scripts/audit-host.command [端口]`，默认 7801）：

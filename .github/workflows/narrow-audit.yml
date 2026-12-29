@@ -44,6 +44,7 @@ on:
     branches: [main]
     paths:
       - 'src/client/styles.ts'
+      - 'src/client/styles/**'
       - 'src/client/table.ts'
       - 'scripts/narrow-audit.mjs'
       - '.github/workflows/narrow-audit.yml'
