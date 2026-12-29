@@ -4,8 +4,9 @@
 import type React from 'react'
 import type { DefectModuleKit } from '../kit.js'
 import type { SortState } from '../table.js'
-import { stripStepNumber } from '../step-text.js'
 import { createDefectDrawer } from './defect/drawer.js'
+import { createDefectBoard } from './defect/board.js'
+import { createDefectFormDrawers } from './defect/forms.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 import type { DefectStatus } from '../../shared/entities.js'
@@ -66,10 +67,8 @@ export const DEFECT_SEVERITY_LABEL: Record<string, string> = {
 
 export function createDefectModule(kit: DefectModuleKit) {
   const {
-    React,
     h,
     useState,
-    useEffect,
     call,
     useLoad,
     usePageMemory,
@@ -83,9 +82,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     confirmDialog,
     showToast,
     ErrorBanner,
-    Drawer,
     Empty,
-    Field,
     RunDrawer,
     TableFrame,
     FilterBar,
@@ -183,63 +180,11 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [selectedId, setSelectedId] = kit.useHashEntity('defect', 'defects')
     const [expandedTitleId, setExpandedTitleId] = useState<string | null>(null)
-    const [draggingId, setDraggingId] = useState<string | null>(null)
-    const draggingIdRef = React.useRef<string | null>(null)
-    const [dragOverStatus, setDragOverStatus] = useState<DefectStatus | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [creating, setCreating] = useState(false)
-    const [title, setTitle] = useState('')
-    const [severity, setSeverity] = useState('normal')
-    const [description, setDescription] = useState('')
-    const [expected, setExpected] = useState('')
-    const [actual, setActual] = useState('')
-    const [steps, setSteps] = useState('')
-    const [assignee, setAssignee] = useState('')
-    const [milestone, setMilestone] = useState('')
-    const [editMilestone, setEditMilestone] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [editId, setEditId] = useState<string | null>(null)
-    const [editTitle, setEditTitle] = useState('')
-    const [editSeverity, setEditSeverity] = useState('normal')
-    const [editDescription, setEditDescription] = useState('')
-    const [editExpected, setEditExpected] = useState('')
-    const [editActual, setEditActual] = useState('')
-    const [editSteps, setEditSteps] = useState('')
-    const [editAssignee, setEditAssignee] = useState('')
-    const [editError, setEditError] = useState<string | null>(null)
-    const [editBusy, setEditBusy] = useState(false)
-    const [createDedup, setCreateDedup] = useState<{
-      windowDays: number
-      matchedOpen: DefectRecord[]
-      matchedRecentClosed: DefectRecord[]
-      matchedRejectedOrCannotRepro: DefectRecord[]
-      recommendation: string
-    } | null>(null)
-
-    useEffect(() => {
-      if (!creating || title.trim().length < 2) {
-        setCreateDedup(null)
-        return undefined
-      }
-      let cancelled = false
-      const timer = window.setTimeout(() => {
-        void call('/tp/api/defects/dedup-check', {
-          method: 'POST',
-          body: JSON.stringify({ title: title.trim() }),
-        })
-          .then((res: any) => {
-            if (!cancelled && res && res.ok) setCreateDedup(res)
-          })
-          .catch(() => {
-            if (!cancelled) setCreateDedup(null)
-          })
-      }, 300)
-      return () => {
-        cancelled = true
-        window.clearTimeout(timer)
-      }
-    }, [creating, title])
 
     const sortParam = sort ? `&sort=${encodeURIComponent(`${sort.key}:${sort.dir}`)}` : ''
     const list = useLoad<{ items: DefectRecord[]; counts: { total: number; open: number; byStatus?: Record<DefectStatus, number> } }>(
@@ -364,92 +309,8 @@ export function createDefectModule(kit: DefectModuleKit) {
       }
     }
 
-    const create = async (event: React.FormEvent): Promise<void> => {
-      event.preventDefault()
-      setBusy(true)
-      setError(null)
-      try {
-        await call('/tp/api/defects', {
-          method: 'POST',
-          body: JSON.stringify({
-            title: title.trim(),
-            severity,
-            description: description.trim(),
-            expected: expected.trim(),
-            actual: actual.trim(),
-            steps: steps
-              .split('\n')
-              .map((line) => line.trim())
-              .filter(Boolean),
-            assignee: assignee.trim(),
-            ...(milestone.trim() ? { milestone: milestone.trim() } : {}),
-          }),
-        })
-        setCreating(false)
-        setTitle('')
-        setAssignee('')
-        setMilestone('')
-        setDescription('')
-        setExpected('')
-        setActual('')
-        setSteps('')
-        showToast.success('已新建缺陷')
-        list.reload()
-      } catch (err) {
-        setError(toErrorMessage(err))
-      } finally {
-        setBusy(false)
-      }
-    }
-
     const openEdit = (item: DefectRecord): void => {
       setEditId(item.id)
-      setEditTitle(item.title)
-      setEditSeverity(item.severity)
-      setEditDescription(item.description)
-      setEditExpected(item.expected)
-      setEditActual(item.actual)
-      setEditSteps(item.steps.map((step) => stripStepNumber(step)).join('\n'))
-      setEditAssignee(item.assignee ?? '')
-      setEditMilestone(item.milestone ?? '')
-      setEditError(null)
-    }
-
-    const saveEdit = async (event: React.FormEvent): Promise<void> => {
-      event.preventDefault()
-      if (!editTitle.trim()) {
-        setEditError('请填写标题')
-        return
-      }
-      const id = editId
-      if (!id) return
-      setEditBusy(true)
-      setEditError(null)
-      try {
-        await call(`/tp/api/defects/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            title: editTitle.trim(),
-            severity: editSeverity,
-            description: editDescription.trim(),
-            expected: editExpected.trim(),
-            actual: editActual.trim(),
-            steps: editSteps
-              .split('\n')
-              .map((line) => line.trim())
-              .filter(Boolean),
-            assignee: editAssignee.trim(),
-            milestone: editMilestone.trim(),
-          }),
-        })
-        setEditId(null)
-        showToast.success(`已保存缺陷 ${id}`)
-        list.reload()
-      } catch (err) {
-        setEditError(toErrorMessage(err))
-      } finally {
-        setEditBusy(false)
-      }
     }
 
     const removeDefect = async (item: DefectRecord): Promise<void> => {
@@ -474,174 +335,7 @@ export function createDefectModule(kit: DefectModuleKit) {
       }
     }
 
-    /** 缺陷看板：按「核心流转状态（4 列）」+「草稿与归档终态（4 列）」分组展示全部 8 种缺陷状态，支持拖拽卡片流转状态。 */
-    const activeDragId = draggingIdRef.current || draggingId
-    const draggingDefect = activeDragId ? items.find((d) => d.id === activeDragId) ?? null : null
-    const allowedTargetsForDragging = draggingDefect ? new Set(DEFECT_ACTIONS[draggingDefect.status].map((a) => a.next)) : null
-    const renderBoardColumn = (status: DefectStatus): JSX.Element => {
-      const columnItems = filtered.filter((item) => item.status === status)
-      const isDroppable = Boolean(draggingDefect && draggingDefect.status !== status && allowedTargetsForDragging?.has(status))
-      const isDisabledTarget = Boolean(draggingDefect && draggingDefect.status !== status && !allowedTargetsForDragging?.has(status))
-      const isDragOver = dragOverStatus === status && isDroppable
-      const colCls = [
-        'tp-kanban-col',
-        isDroppable ? 'tp-kanban-col-droppable' : '',
-        isDragOver ? 'tp-kanban-col-dragover' : '',
-        isDisabledTarget ? 'tp-kanban-col-disabled' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
-      return h(
-        'div',
-        {
-          key: status,
-          className: colCls,
-          'data-kanban-status': status,
-          'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status],
-          onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
-            const curId = draggingIdRef.current || draggingId
-            const src = curId ? items.find((d) => d.id === curId) ?? null : null
-            if (!src || src.status === status) return
-            event.preventDefault()
-            const canDrop = DEFECT_ACTIONS[src.status].some((a) => a.next === status)
-            event.dataTransfer.dropEffect = canDrop ? 'move' : 'none'
-            if (dragOverStatus !== status) setDragOverStatus(status)
-          },
-          onDragLeave: (event: React.DragEvent<HTMLDivElement>) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dragOverStatus === status) {
-              setDragOverStatus(null)
-            }
-          },
-          onDrop: (event: React.DragEvent<HTMLDivElement>) => {
-            event.preventDefault()
-            const droppedId = draggingIdRef.current || draggingId || event.dataTransfer.getData('text/plain')
-            draggingIdRef.current = null
-            setDraggingId(null)
-            setDragOverStatus(null)
-            const source = items.find((d) => d.id === droppedId)
-            if (!source || source.status === status) return
-            const allowed = DEFECT_ACTIONS[source.status].map((a) => a.next)
-            if (!allowed.includes(status)) {
-              const allowedNames = allowed.map((s) => DEFECT_STATUS_LABEL[s]).join(' / ') || '无可用流转'
-              showToast.info(`「${DEFECT_STATUS_LABEL[source.status]}」暂不可直接拖入「${DEFECT_STATUS_LABEL[status]}」（允许：${allowedNames}）`)
-              return
-            }
-            void patchStatus(source.id, status)
-          },
-        },
-        h(
-          'div',
-          { className: 'tp-kanban-col-head' },
-          h('span', { className: 'tp-kanban-col-title' }, DEFECT_STATUS_LABEL[status]),
-          isDroppable ? h('span', { className: 'tp-kanban-drop-hint' }, '可拖入') : null,
-          h('span', { className: 'tp-kanban-count', title: '当前列缺陷数' }, columnItems.length),
-        ),
-        h(
-          'div',
-          { className: 'tp-kanban-cards' },
-          columnItems.length === 0
-            ? h('div', { className: 'tp-kanban-empty' }, isDroppable ? '松手移入此列' : '暂无缺陷')
-            : columnItems.map((item) =>
-                h(
-                  'div',
-                  {
-                    key: item.id,
-                    draggable: !busy,
-                    className: `tp-kanban-card${draggingId === item.id ? ' tp-kanban-card-dragging' : ''}`,
-                    onDragStart: (event: React.DragEvent<HTMLDivElement>) => {
-                      draggingIdRef.current = item.id
-                      setDraggingId(item.id)
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('text/plain', item.id)
-                    },
-                    onDragEnd: () => {
-                      draggingIdRef.current = null
-                      setDraggingId(null)
-                      setDragOverStatus(null)
-                    },
-                    onClick: () => setSelectedId(item.id),
-                  },
-                  h(
-                    'div',
-                    { className: 'tp-kanban-card-head' },
-                    h('span', { className: 'tp-kanban-card-id' }, item.id),
-                    h(DefectSeverityBadge, { severity: item.severity }),
-                  ),
-                  h(
-                    'div',
-                    {
-                      className: 'tp-kanban-title',
-                      role: 'button',
-                      tabIndex: 0,
-                      title: item.title,
-                      onClick: () => setSelectedId(item.id),
-                      onKeyDown: (event: React.KeyboardEvent) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          setSelectedId(item.id)
-                        }
-                      },
-                    },
-                    item.title,
-                  ),
-                  h(
-                    'div',
-                    { className: 'tp-kanban-meta', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-                    h('span', null, item.assignee ? '指派 ' + item.assignee : '未指派'),
-                    item.runId
-                      ? h('button', { className: 'tp-link', title: '查看运行 ' + item.runId, onClick: () => setOpenRunId(item.runId as string) }, item.runId)
-                      : null,
-                    h('span', null, nowText(item.updatedAt)),
-                  ),
-                  h(
-                    'div',
-                    { className: 'tp-kanban-actions', onClick: (event: React.MouseEvent) => event.stopPropagation() },
-                    h(RowActions, {
-                      direct: DEFECT_ACTIONS[item.status].slice(0, 1).map((action) => ({
-                        key: action.next,
-                        label: action.label,
-                        disabled: busy,
-                        onClick: () => void patchStatus(item.id, action.next),
-                      })),
-                      overflow: [
-                        { key: 'detail', label: '查看详情', onClick: () => setSelectedId(item.id) },
-                        { key: 'edit', label: '编辑', onClick: () => openEdit(item) },
-                        ...(DEFECT_ACTIONS[item.status].slice(1).map((action) => ({
-                          key: action.next,
-                          label: action.label,
-                          disabled: busy,
-                          onClick: () => void patchStatus(item.id, action.next),
-                        }))),
-                        { key: 'delete', label: '删除', danger: true, disabled: busy, onClick: () => void removeDefect(item) },
-                      ],
-                    }),
-                  ),
-                ),
-              ),
-        ),
-      )
-    }
-
-    const renderBoard = (): JSX.Element => {
-      const coreStatuses: DefectStatus[] = ['open', 'in_progress', 'resolved', 'closed']
-      const extraStatuses: DefectStatus[] = ['draft', 'rejected', 'duplicate', 'cannot_reproduce']
-      return h(
-        'div',
-        null,
-        h(
-          'div',
-          { className: 'tp-kanban-group' },
-          h('div', { className: 'tp-kanban-group-title' }, '核心流转状态'),
-          h('div', { className: 'tp-kanban' }, coreStatuses.map(renderBoardColumn)),
-        ),
-        h(
-          'div',
-          { className: 'tp-kanban-group' },
-          h('div', { className: 'tp-kanban-group-title' }, '草稿与归档终态'),
-          h('div', { className: 'tp-kanban' }, extraStatuses.map(renderBoardColumn)),
-        ),
-      )
-    }
+    const editItem = editId ? items.find((item) => item.id === editId) ?? null : null
 
     return h(
       'div',
@@ -823,94 +517,23 @@ export function createDefectModule(kit: DefectModuleKit) {
             )
           : null,
         creating
-          ? h(
-              Drawer,
-              {
-                title: '新建缺陷',
-                subtitle: '保存后列表保持原位；可继续在详情抽屉中补充信息与流转状态。',
-                dirty: Boolean(title.trim() || description.trim() || expected.trim() || actual.trim() || steps.trim() || assignee.trim()),
-                onClose: () => setCreating(false),
-                footer: [
-                  h('button', { key: 'cancel', type: 'button', className: 'tp-btn', onClick: () => setCreating(false) }, '取消'),
-                  h('button', { key: 'save', type: 'submit', form: 'tp-defect-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '创建缺陷'),
-                ],
-              },
-              h(
-                'form',
-                { id: 'tp-defect-create-form', className: 'tp-form-2col', onSubmit: create, noValidate: true },
-                createDedup &&
-                  (createDedup.matchedOpen.length > 0 ||
-                    createDedup.matchedRecentClosed.length > 0 ||
-                    createDedup.matchedRejectedOrCannotRepro.length > 0)
-                  ? h(
-                      'div',
-                      {
-                        className: 'tp-form-2col-full tp-alert-bar',
-                        role: 'status',
-                        style: { display: 'flex', flexDirection: 'column', gap: 6 },
-                      },
-                      h(
-                        'strong',
-                        null,
-                        `相似缺陷实时防重提示（窗口 ${createDedup.windowDays} 天）：检测到 ${
-                          createDedup.matchedOpen.length +
-                          createDedup.matchedRecentClosed.length +
-                          createDedup.matchedRejectedOrCannotRepro.length
-                        } 条疑似重复缺陷，建议先查看是否合并或重开`,
-                      ),
-                      h(
-                        'div',
-                        { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
-                        ...[
-                          ...createDedup.matchedOpen,
-                          ...createDedup.matchedRecentClosed,
-                          ...createDedup.matchedRejectedOrCannotRepro,
-                        ]
-                          .slice(0, 5)
-                          .map((d) =>
-                            h(
-                              'button',
-                              {
-                                key: d.id,
-                                type: 'button',
-                                className: 'tp-link tp-mono',
-                                onClick: () => {
-                                  setCreating(false)
-                                  setSelectedId(d.id)
-                                },
-                              },
-                              `${d.id}（${DEFECT_STATUS_LABEL[d.status]}）${d.title.slice(0, 28)}`,
-                            ),
-                          ),
-                      ),
-                    )
-                  : null,
-                h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '标题' }, h('input', { value: title, required: true, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) }))),
-                h(
-                  Field,
-                  { label: '严重级' },
-                  h(
-                    Select,
-                    {
-                      className: 'tp-select',
-                      value: severity,
-                      'aria-label': '严重级',
-                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverity(event.target.value),
-                    },
-                    Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
-                  ),
-                ),
-                h(Field, { label: '指派给' }, h('input', { value: assignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssignee(event.target.value) })),
-                h(Field, { label: '关联版本 / 里程碑（可选）' }, h('input', { value: milestone, placeholder: '例如 v1.20.0（用于发版放行门禁聚合）', maxLength: 80, list: 'tp-defect-milestones', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMilestone(event.target.value) })),
-                h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '描述' }, h('textarea', { value: description, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value) }))),
-                h(Field, { label: '预期' }, h('textarea', { value: expected, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setExpected(event.target.value) })),
-                h(Field, { label: '实际' }, h('textarea', { value: actual, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setActual(event.target.value) })),
-                h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: steps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSteps(event.target.value) }))),
-              ),
-            )
+          ? h(DefectCreateDrawer, {
+              onClose: () => setCreating(false),
+              onCreated: () => list.reload(),
+              onSelectDefect: (id) => setSelectedId(id),
+            })
           : null,
         view === 'board'
-          ? renderBoard()
+          ? h(DefectBoard, {
+              items,
+              filtered,
+              busy,
+              onSelect: (id) => setSelectedId(id),
+              onEdit: openEdit,
+              onDelete: (item) => { void removeDefect(item) },
+              onPatchStatus: (id, status) => { void patchStatus(id, status) },
+              onOpenRun: (runId) => setOpenRunId(runId),
+            })
           : (
           filtered.length === 0
             ? (() => {
@@ -1050,63 +673,21 @@ export function createDefectModule(kit: DefectModuleKit) {
             })
           })()
         : null,
-      editId
-        ? h(
-            Drawer,
-            {
-              title: `编辑缺陷 ${editId}`,
-              subtitle: '保存后立即写入缺陷记录，可同步调整指派人与复现步骤',
-              wide: true,
-              dirty: (() => {
-                const cur = items.find((item) => item.id === editId)
-                return Boolean(cur && (editTitle !== cur.title || editSeverity !== cur.severity || editDescription !== cur.description || editExpected !== cur.expected || editActual !== cur.actual || editAssignee !== (cur.assignee ?? '')))
-              })(),
-              onClose: () => setEditId(null),
-              footer: h(
-                'div',
-                { className: 'tp-drawer-foot-split' },
-                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: editBusy, onClick: () => { const current = items.find((item) => item.id === editId); if (current) void removeDefect(current) } }, '删除缺陷'),
-                h(
-                  'div',
-                  { className: 'tp-drawer-foot-group' },
-                  h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditId(null) }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-defect-edit-form', className: 'tp-btn tp-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
-                ),
-              ),
-            },
-            h(
-              'form',
-              { id: 'tp-defect-edit-form', className: 'tp-form', onSubmit: saveEdit },
-              h(Field, { label: '标题' }, h('input', { value: editTitle, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditTitle(event.target.value) })),
-              editError ? h('div', { className: 'tp-field-err' }, editError) : null,
-              h(
-                Field,
-                { label: '严重级' },
-                h(
-                  Select,
-                  {
-                    className: 'tp-select',
-                    value: editSeverity,
-                    'aria-label': '编辑严重级',
-                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditSeverity(event.target.value),
-                  },
-                  Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
-                ),
-              ),
-              h(Field, { label: '指派给' }, h('input', { value: editAssignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditAssignee(event.target.value) })),
-              h(Field, { label: '关联版本 / 里程碑（可选）' }, h('input', { value: editMilestone, placeholder: '例如 v1.20.0', maxLength: 80, list: 'tp-defect-milestones', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditMilestone(event.target.value) })),
-              h(Field, { label: '描述' }, h('textarea', { value: editDescription, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditDescription(event.target.value) })),
-              h(Field, { label: '预期' }, h('input', { value: editExpected, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditExpected(event.target.value) })),
-              h(Field, { label: '实际' }, h('input', { value: editActual, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditActual(event.target.value) })),
-              h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: editSteps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditSteps(event.target.value) })),
-            ),
-          )
+      editItem
+        ? h(DefectEditDrawer, {
+            defect: editItem,
+            onClose: () => setEditId(null),
+            onSaved: () => list.reload(),
+            onDelete: (item) => { void removeDefect(item) },
+          })
         : null,
       openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null) }) : null,
     )
   }
 
   const { DefectDrawer } = createDefectDrawer(kit, { DEFECT_STATUS_LABEL, DEFECT_ACTIONS, DEFECT_SEVERITY_LABEL, DefectStatusBadge, DefectSeverityBadge })
+  const { DefectBoard } = createDefectBoard(kit, { DEFECT_STATUS_LABEL, DEFECT_ACTIONS, DefectSeverityBadge })
+  const { DefectCreateDrawer, DefectEditDrawer } = createDefectFormDrawers(kit, { DEFECT_STATUS_LABEL, DEFECT_SEVERITY_LABEL })
 
   /** 只读归因结果：失败归因 / 根因 / 证据 / 建议 / 模型脚注。 */
 
