@@ -7,12 +7,17 @@
  */
 
 import { build } from 'esbuild'
-import { readFile, rm } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 
 const root = new URL('..', import.meta.url)
 const abs = (p) => new URL(p, root).pathname
 
 await rm(abs('dist'), { recursive: true, force: true })
+
+// 拼接模块化样式表 src/client/styles/*.css（字典序），构建期注入避免运行时文件读取。
+const styleDir = abs('src/client/styles')
+const styleFiles = (await readdir(styleDir)).filter((f) => f.endsWith('.css')).sort()
+const combinedCss = (await Promise.all(styleFiles.map((f) => readFile(`${styleDir}/${f}`, 'utf8')))).join('')
 
 await build({
   entryPoints: [abs('src/client/client.tsx')],
@@ -21,6 +26,7 @@ await build({
   format: 'iife',
   target: 'es2022',
   external: ['react', 'react-dom'],
+  define: { __TP_CSS_TEXT__: JSON.stringify(combinedCss) },
   jsx: 'transform',
   jsxFactory: 'React.createElement',
   jsxFragment: 'React.Fragment',

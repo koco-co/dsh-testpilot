@@ -2,8 +2,8 @@
  * dsh-testpilot 运行详情抽屉（断言明细、缺陷闭环、产物目录定位与 RunDrawer）。
  */
 import type React from 'react'
-import type { ClientKit } from '../kit.js'
-import type { RunAssertion, RunRecord } from '../modules/run-types.js'
+import type { AssertionDisplayItem, ClientKit } from '../kit.js'
+import type { BaseRunRecord, RunRecord } from '../modules/run-types.js'
 import { isDefectModuleVisible, isRunActive } from '../workbench-config.js'
 import { stripStepNumber } from '../step-text.js'
 import { copyText } from './clipboard.js'
@@ -52,7 +52,7 @@ export function createRunDrawerSection(kit: ClientKit) {
   } = kit
 
   /** 断言明细表：类型 / 预期 / 实际 / 结果。 */
-  function AssertionsTable({ items }: { items: RunAssertion[] }): JSX.Element {
+  function AssertionsTable({ items }: { items: AssertionDisplayItem[] }): JSX.Element {
     if (items.length === 0) return h(Empty, { text: '本次运行没有断言。' })
     return h(
       'table',
@@ -100,8 +100,8 @@ export function createRunDrawerSection(kit: ClientKit) {
   }
 
   /** 缺陷区：一键创建；已有缺陷时按 run.defectId 拉取状态并做合法流转。 */
-  function DefectSection(props: { run: RunRecord; onChange: (run: RunRecord) => void }): JSX.Element | null {
-    const run = props.run
+  function DefectSection(props: { run: BaseRunRecord; onChange: (run: RunRecord) => void }): JSX.Element | null {
+    const run = props.run as RunRecord
     const defectId = run.defectId ?? null
     const [defect, setDefect] = useState<DefectRecord | null>(null)
     const [loading, setLoading] = useState(false)

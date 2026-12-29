@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { RunAnalysis, RunRecord } from './run-types.js'
+import type { BaseRunRecord, RunAnalysis, RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 /** 运行详情子模块所需的最小上下文，避免为拆分而复制整份 ClientKit。 */
@@ -62,13 +62,13 @@ export function createRunDetailSection(kit: RunDetailKit) {
   }
 
   /** AI 失败归因与副本自愈区：失败的运行可分析 / 重新分析 / 发起副本自愈（≤N 次）及 L2 确认生效。 */
-  function AnalysisSection(props: { run: RunRecord; onChange: (run: RunRecord) => void }): JSX.Element {
+  function AnalysisSection(props: { run: BaseRunRecord; onChange: (run: RunRecord) => void }): JSX.Element {
     const [busy, setBusy] = useState(false)
     const [healBusy, setHealBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [healNotice, setHealNotice] = useState<string | null>(null)
     const [pendingVerifyRunId, setPendingVerifyRunId] = useState<string | null>(null)
-    const run = props.run
+    const run = props.run as RunRecord
     const analysis = run.analysis ?? null
     const runExt = run as RunRecord & { isTrialRun?: boolean; selfHealCopyOf?: string | null; selfHealVerified?: boolean }
     const activeVerifyRunId = pendingVerifyRunId ?? (runExt.isTrialRun && runExt.selfHealCopyOf ? run.id : null)
@@ -230,7 +230,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
   }
 
   /** 运行报告导出区：按格式请求 host 生成报告并下载，不依赖宿主文件系统。 */
-  function ReportExportSection({ run }: { run: RunRecord }): JSX.Element {
+  function ReportExportSection({ run }: { run: BaseRunRecord }): JSX.Element {
     const [busy, setBusy] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const formats: Array<{ value: 'md' | 'json' | 'html' | 'pdf'; label: string }> = [

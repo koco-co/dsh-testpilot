@@ -304,8 +304,8 @@ export function createWebModule(kit: ClientKit) {
     onExecute: (script: WebScript) => void
   }): JSX.Element {
     const isCreate = props.scriptId === null
-    const detail = useLoad<{ item: WebScript }>(
-      () => (props.scriptId ? call(`/tp/api/webscripts/${props.scriptId}`) : Promise.resolve(null)),
+    const detail = useLoad<{ item: WebScript } | null>(
+      () => (props.scriptId ? call<{ item: WebScript }>(`/tp/api/webscripts/${props.scriptId}`) : Promise.resolve(null)),
       [props.scriptId],
     )
     const script = detail.data?.item ?? null

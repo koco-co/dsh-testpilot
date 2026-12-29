@@ -918,7 +918,7 @@ export function createScenarioModule(kit: ClientKit) {
                   isRunActive(run.status)
                     ? h(RunCancelButton, {
                         runId: run.id,
-                        onCanceled: (canceled: ScenarioRunRecord) => onCanceledRun(canceled),
+                        onCanceled: (canceled) => onCanceledRun({ ...run, status: canceled.status, finishedAt: canceled.finishedAt ?? run.finishedAt, error: canceled.error ?? run.error }),
                         onError: setBgNotice,
                       })
                     : null,

@@ -1,5 +1,5 @@
 /** Web 自动化模块共享类型与纯辅助函数。 */
-import type { BaseRunRecord, SharedEnvItem, SharedSuiteItem, WebRunAudit } from '../run-types.js'
+import type { BaseRunRecord, RunAnalysis, SharedEnvItem, SharedSuiteItem, WebRunAudit } from '../run-types.js'
 import type { WebBrowser } from '../../../shared/entities.js'
 
 export type WebBrowserKind = WebBrowser
@@ -64,7 +64,7 @@ export interface WebExecuteResult {
   browser: string
 }
 
-export type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[]; sourceCaseId?: string | null; webAudit?: WebRunAudit | null }
+export type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[]; sourceCaseId?: string | null; webAudit?: WebRunAudit | null; analysis?: RunAnalysis | null; defectId?: string | null }
 
 export const WEB_DEFAULT_BASE_URL = "http://127.0.0.1:4173"
 export const WEB_DEFAULT_SOURCE = [

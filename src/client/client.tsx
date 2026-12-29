@@ -22,6 +22,7 @@ import { createShellHelpers, downloadFile, formatMs } from './workbench/shell-he
 import { createApkDragHandlers, renderWorkbenchHeader, renderWorkbenchSubnav } from './workbench/chrome.js'
 import { bindHostBridge } from './workbench/host-bridge.js'
 import { createWorkspaceState } from './workbench/workspace-state.js'
+import { createApiClient } from './workbench/api-client.js'
 import { parseHashRoute, buildHashRoute, createHashEntityHook } from './ui/hash-route.js'
 import { copyText } from './ui/clipboard.js'
 import { createQueryBar } from './ui/query-bar.js'
@@ -204,67 +205,8 @@ window.__ModuleLoader__.load({
     }
 
 
-    let cachedToken: string | null = null
-    let cachedUiNonce: string | null = null
-
-    async function refreshBootstrapToken(): Promise<void> {
-      const boot = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
-      const data = await boot.json()
-      if (!boot.ok || !data?.token) throw new Error(data?.error ?? '无法获取本机令牌（请通过 127.0.0.1 打开）')
-      cachedToken = data.token as string
-      cachedUiNonce = typeof data?.uiNonce === 'string' ? data.uiNonce : ''
-    }
-
-    async function fetchRaw(path: string, init: RequestInit = {}, retried = false): Promise<Response> {
-      if (!cachedToken || cachedUiNonce === null) {
-        await refreshBootstrapToken()
-      }
-      const snapWs = workspaceState.getSnapshot()
-      const activeWsId = snapWs.activeId || ''
-      const activeWsName = snapWs.items.find((w) => w.workspaceId === activeWsId)?.title ?? ''
-      const res = await fetch(path, {
-        ...init,
-        headers: {
-          ...(init.headers as Record<string, string> | undefined),
-          'x-tp-token': cachedToken as string,
-          ...(cachedUiNonce ? { 'x-tp-ui-nonce': cachedUiNonce } : {}),
-          ...(activeWsId ? { 'x-tp-workspace': activeWsId } : {}),
-          ...(activeWsName ? { 'x-tp-workspace-name': encodeURIComponent(activeWsName) } : {}),
-        },
-      })
-      // 宿主重启、切主题或会话重载导致内存令牌失效时，自动重新 bootstrap 并重试一次
-      if (res.status === 401 && !retried) {
-        cachedToken = null
-        cachedUiNonce = null
-        await refreshBootstrapToken()
-        return fetchRaw(path, init, true)
-      }
-      return res
-    }
-
-    async function call(path: string, init: RequestInit = {}): Promise<any> {
-      const res = await fetchRaw(path, {
-        ...init,
-        headers: {
-          'content-type': 'application/json',
-          ...(init.headers as Record<string, string> | undefined),
-        },
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        const error = new Error(data?.error ?? `HTTP ${res.status}`) as Error & { detail?: string }
-        if (typeof data?.detail === 'string' && data.detail.trim()) error.detail = data.detail.trim()
-        throw error
-      }
-      if (
-        typeof window !== 'undefined' &&
-        String(init.method ?? 'GET').toUpperCase() === 'POST' &&
-        /\/(execute|run|self-heal|data-driven)\b/.test(path)
-      ) {
-        window.dispatchEvent(new CustomEvent('tp:run-activity'))
-      }
-      return data
-    }
+    const apiClient = createApiClient(() => workspaceState.getSnapshot())
+    const { refreshBootstrapToken, fetchRaw, call, getCachedToken } = apiClient
 
     const { useLoad, MobileNavModals } = createShellHelpers({ React, h, useState, useEffect, useCallback })
 
@@ -278,8 +220,8 @@ window.__ModuleLoader__.load({
       call,
       fetchRaw,
       ensureToken: async () => {
-        if (!cachedToken) await refreshBootstrapToken()
-        return cachedToken ?? ""
+        if (!getCachedToken()) await refreshBootstrapToken()
+        return getCachedToken() ?? ""
       },
       getActiveWorkspaceId: () => workspaceState.getSnapshot().activeId || "",
     })
@@ -574,7 +516,7 @@ window.__ModuleLoader__.load({
       buildCoverageGapAiTask,
       buildDependencyToScenarioAiTask,
       buildDefectTriageAiTask,
-      getCachedToken: () => cachedToken,
+      getCachedToken,
       activeWorkspaceId: () => workspaceState.getSnapshot().activeId,
       useActiveWorkspaceId: () => useHostWorkspaces().activeId,
       getSharedSettingsSnap: () => sharedSettingsSnap,

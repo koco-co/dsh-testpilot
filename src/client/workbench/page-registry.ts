@@ -1,7 +1,7 @@
 /**
  * 工作台页面注册中心：统一装配 7 大业务模块、设置页、侧栏入口图标与崩溃探测组件（#469）。
  */
-import type { ClientKit } from '../kit.js'
+import type { ClientKit, GenerateCasesDrawerProps } from '../kit.js'
 import { createDbModule } from '../modules/db.js'
 import { createScenarioModule } from '../modules/scenario.js'
 import { createPerfModule } from '../modules/perf.js'
@@ -28,7 +28,7 @@ export function createWorkbenchPageRegistry(
   kit: ClientKit,
   deps: {
     DefectPage: () => JSX.Element
-    onGenerateCasesDrawer: (comp: any) => void
+    onGenerateCasesDrawer: (comp: (props: GenerateCasesDrawerProps) => JSX.Element) => void
   },
 ) {
   const { h } = kit

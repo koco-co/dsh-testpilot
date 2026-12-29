@@ -138,8 +138,8 @@ export function createWebReportsSection(
                 scriptId: webAudit?.scriptId ?? (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : undefined),
               }),
             ),
-            h(AnalysisSection, { run, onChange: (next: WebRun) => setLocalRun(next) }),
-            h(DefectSection, { run, onChange: (next: WebRun) => setLocalRun(next) }),
+            h(AnalysisSection, { run, onChange: (next) => setLocalRun({ ...run, status: next.status, analysis: next.analysis, error: next.error, errorDetail: next.errorDetail, defectId: next.defectId }) }),
+            h(DefectSection, { run, onChange: (next) => setLocalRun({ ...run, status: next.status, defectId: next.defectId }) }),
             h(ReportExportSection, { run }),
           ),
     )

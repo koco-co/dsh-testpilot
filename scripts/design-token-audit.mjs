@@ -9,13 +9,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const source = fs.readFileSync(path.join(root, 'src/client/styles.ts'), 'utf8')
-const marker = 'export const CSS_TEXT = `'
-const start = source.indexOf(marker)
-if (start < 0) throw new Error('CSS_TEXT template not found in src/client/styles.ts')
-const from = start + marker.length
-const end = source.indexOf('`\n', from)
-const css = source.slice(from, end)
+const stylesDir = path.join(root, 'src/client/styles')
+const styleFiles = fs.readdirSync(stylesDir).filter(f => f.endsWith('.css')).sort()
+const cssChunks = styleFiles.map(file => ({
+  file,
+  content: fs.readFileSync(path.join(stylesDir, file), 'utf8'),
+}))
+const css = cssChunks.map(c => c.content).join('')
 
 function findClose(s, i) {
   let depth = 1, quote = '', escaped = false
@@ -83,7 +83,7 @@ function walk(a, b, contexts) {
     i = close + 1
   }
 }
-walk(from, end, [])
+walk(0, css.length, [])
 
 const byContext = new Map()
 for (const r of rules) {
@@ -101,11 +101,14 @@ const acrossContexts = [...contextsBySelector.values()].filter(contexts => conte
 
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
 const hexOutsideTokens = []
-noComments.split('\n').forEach((line, index) => {
-  if (/#(?:[0-9a-fA-F]{3,8})\b/.test(line) && !line.trim().startsWith('--tp-')) {
-    hexOutsideTokens.push(`styles.ts:${source.slice(0, from).split('\n').length + index}: ${line.trim().slice(0, 120)}`)
-  }
-})
+for (const chunk of cssChunks) {
+  const noCommentsChunk = chunk.content.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
+  noCommentsChunk.split('\n').forEach((line, index) => {
+    if (/#(?:[0-9a-fA-F]{3,8})\b/.test(line) && !line.trim().startsWith('--tp-')) {
+      hexOutsideTokens.push(`${chunk.file}:${index + 1}: ${line.trim().slice(0, 120)}`)
+    }
+  })
+}
 
 const tokenValue = kind => new Map(
   [...css.matchAll(new RegExp(`(--tp-${kind}-[\\w-]+)\\s*:\\s*([^;]+);`, 'g'))]

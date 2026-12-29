@@ -14,8 +14,25 @@ import type { createWorkspaceSwitcher } from './ui/workspace-switcher.js'
 import type { createGlobalControls } from './ui/command-palette.js'
 import type { createHashEntityHook } from './ui/hash-route.js'
 import type { createToastSystem } from './ui/toast.js'
-import type { RunRecord } from './modules/run-types.js'
+import type { BaseRunRecord, RunRecord } from './modules/run-types.js'
 import type { DefectStatus } from '../shared/entities.js'
+
+export interface AssertionDisplayItem {
+  name?: string
+  type?: string
+  ok?: boolean
+  passed?: boolean
+  expected?: unknown
+  actual?: unknown
+  message?: string
+}
+
+export interface GenerateCasesDrawerProps {
+  target: 'interface' | 'scenario'
+  targetId: string
+  targetName: string
+  onClose: () => void
+}
 
 export interface LoadState<T> {
   data: T | null
@@ -88,11 +105,11 @@ export interface ClientKit
   useState: typeof React.useState
   useEffect: typeof React.useEffect
   useCallback: typeof React.useCallback
-  call: (path: string, init?: RequestInit) => Promise<any>
+  call: <T = any>(path: string, init?: RequestInit) => Promise<T>
   fetchRaw: (path: string, init?: RequestInit) => Promise<Response>
   useLoad: <T>(loader: () => Promise<T>, deps: unknown[]) => LoadState<T>
   useAutoRefresh: (active: boolean, reload: () => void, intervalMs: number) => void
-  useRunPolling: <T extends Record<string, any> = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions) => void
+  useRunPolling: <T extends { id: string; status: string } = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions) => void
   usePageAction: <T = unknown>(action: string, handler: (payload?: T) => void) => void
   usePageMemory: <T>(key: string, initialValue: T) => [T, React.Dispatch<React.SetStateAction<T>>]
   useHashEntity: ReturnType<typeof createHashEntityHook>
@@ -112,10 +129,10 @@ export interface ClientKit
   formatMs: (ms: number | null | undefined) => string
   Badge: (props: { status: string }) => JSX.Element
   TableFrame: ReturnType<typeof createTableFrame>
-  AssertionsTable: (props: { items: any[] }) => JSX.Element
-  AnalysisSection: (props: { run: any; onChange: (run: any) => void }) => JSX.Element
-  ReportExportSection: (props: { run: any }) => JSX.Element
-  DefectSection: (props: { run: any; onChange: (run: any) => void }) => JSX.Element | null
+  AssertionsTable: (props: { items: AssertionDisplayItem[] }) => JSX.Element
+  AnalysisSection: (props: { run: BaseRunRecord; onChange: (run: RunRecord) => void }) => JSX.Element
+  ReportExportSection: (props: { run: BaseRunRecord }) => JSX.Element
+  DefectSection: (props: { run: BaseRunRecord; onChange: (run: RunRecord) => void }) => JSX.Element | null
   RunArtifactsLocation: (props: { runId: string }) => JSX.Element
   RunDrawer: (props: {
     runId: string
@@ -123,8 +140,8 @@ export interface ClientKit
     onClose: () => void
     onRunChange?: () => void
   }) => JSX.Element
-  RunCancelButton: (props: { runId: string; onCanceled: (run: any) => void; onError?: (message: string) => void }) => JSX.Element
-  GenerateCasesDrawer: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element
+  RunCancelButton: (props: { runId: string; onCanceled: (run: RunRecord) => void; onError?: (message: string) => void }) => JSX.Element
+  GenerateCasesDrawer: (props: GenerateCasesDrawerProps) => JSX.Element
   DEFECT_ACTIONS: Record<DefectStatus, DefectActionItem[]>
   DefectStatusBadge: (props: { status: DefectStatus }) => JSX.Element
   getCachedToken: () => string | null
