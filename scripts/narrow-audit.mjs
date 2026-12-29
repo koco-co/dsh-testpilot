@@ -24,6 +24,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { filterExternalHostConsoleErrors } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 const getArg = (name, fallback = '') => {
@@ -687,8 +688,10 @@ if (JSON_OUT) {
 }
 
 const ENV_NOISE = /favicon|ResizeObserver loop|Failed to load resource|net::ERR_|ERR_INCOMPLETE_CHUNKED_ENCODING/i
-const badConsole = consoleErrors.filter((text) => !ENV_NOISE.test(text))
-const resourceNoise = consoleErrors.length - badConsole.length
+const hostFilteredConsole = filterExternalHostConsoleErrors(consoleErrors)
+const hostSlotNoise = consoleErrors.length - hostFilteredConsole.length
+const badConsole = hostFilteredConsole.filter((text) => !ENV_NOISE.test(text))
+const resourceNoise = hostFilteredConsole.length - badConsole.length
 console.log(`\n巡检页面 ${records.length} 次，失败 ${failures.length} 次${rebuilds ? `，上下文重建 ${rebuilds} 次` : ''}`)
 for (const f of failures.slice(0, 20)) {
   if (f.error) {
@@ -708,6 +711,7 @@ const cardRecords = records.flatMap((record) => record.listCards || [])
 if (cardRecords.length) {
   console.log(`列表卡片密度：${cardRecords.length} 张卡片表 / ${cardRecords.reduce((sum, card) => sum + card.rowCount, 0)} 行；最高行 ${Math.max(...cardRecords.map((card) => card.maxRowHeight))}px（上限 120px）；前 20 行最高 ${Math.max(...cardRecords.filter((card) => card.first20Height !== null).map((card) => card.first20Height))}px（上限 2600px）`)
 }
+if (hostSlotNoise) console.log(`\n宿主外部插槽噪声（conversation.hero.headline，不计入失败）：${hostSlotNoise} 条`)
 if (resourceNoise) console.log(`\n环境噪声（资源加载失败，不计入失败）：${resourceNoise} 条`)
 if (badConsole.length) {
   console.log(`\n脚本/页面错误 ${badConsole.length} 条：`)
