@@ -34,8 +34,8 @@ export function redactRunSteps(steps: RunStep[], secrets: string[] = []): RunSte
     ...step,
     error: redactText(step.error, secrets),
     ...(step.errorDetail ? { errorDetail: redactText(step.errorDetail, secrets) } : {}),
-    assertions: redactAssertions(step.assertions, secrets),
-    extracted: redactExtracted(step.extracted, secrets),
+    assertions: redactAssertions(step.assertions ?? [], secrets),
+    extracted: redactExtracted(step.extracted ?? {}, secrets),
     ...(step.request
       ? {
           request: {
