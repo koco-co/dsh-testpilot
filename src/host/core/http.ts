@@ -1,6 +1,7 @@
 /** Host HTTP / 基础常量与通用辅助函数。 */
 
 import { readFileSync } from 'node:fs'
+import { timingSafeEqual } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { readFile, stat } from 'node:fs/promises'
@@ -43,16 +44,31 @@ export function getActiveUiNonce(): string | null {
   return activeUiNonce
 }
 
-/** L3 硬防线：高危配置与凭证签发仅限授权界面人工操作，校验内存态 uiNonce 防直接端口绕过。 */
+/** 正向证明请求来自持有有效内存态 uiNonce 的授权界面会话（fail-closed，恒定时间比较）。 */
+export function hasValidUiNonce(req: Pick<IncomingMessage, 'headers'>): boolean {
+  if (!activeUiNonce) return false
+  const provided = String(req.headers['x-tp-ui-nonce'] ?? '').trim()
+  if (provided.length !== activeUiNonce.length) return false
+  return timingSafeEqual(Buffer.from(provided), Buffer.from(activeUiNonce))
+}
+
+/** L2 硬防线：确认、终审、启用定时计划等人工闸门必须正向持有有效 uiNonce，缺失或无效一律拒绝。 */
+export function assertHumanUiAction(req: Pick<IncomingMessage, 'headers'>, actionLabel = '该 L2 人工确认动作'): void {
+  if (isAiOrCliRequest(req)) {
+    throw new HttpError(403, `安全红线：${actionLabel}仅限界面人工操作，禁止 AI 或命令行执行`, 'L2_FORBIDDEN')
+  }
+  if (!hasValidUiNonce(req)) {
+    throw new HttpError(403, `安全红线：${actionLabel}仅限已授权界面会话操作，缺少或无效的界面校验凭证`, 'L2_FORBIDDEN')
+  }
+}
+
+/** L3 硬防线：高危配置与凭证签发仅限授权界面人工操作，正向校验内存态 uiNonce 防直接端口绕过（fail-closed）。 */
 export function assertHumanUiOrigin(req: Pick<IncomingMessage, 'headers'>, actionLabel = '该 L3 安全配置'): void {
   if (isAiOrCliRequest(req)) {
     throw new HttpError(403, `L3 安全红线：${actionLabel}仅限界面人工维护，禁止 AI 或命令行写入`, 'L3_FORBIDDEN')
   }
-  if (activeUiNonce) {
-    const provided = String(req.headers['x-tp-ui-nonce'] ?? '').trim()
-    if (provided !== activeUiNonce) {
-      throw new HttpError(403, `L3 安全红线：${actionLabel}仅限已授权界面会话操作，缺少或无效的界面校验凭证`, 'L3_FORBIDDEN')
-    }
+  if (!hasValidUiNonce(req)) {
+    throw new HttpError(403, `L3 安全红线：${actionLabel}仅限已授权界面会话操作，缺少或无效的界面校验凭证`, 'L3_FORBIDDEN')
   }
 }
 

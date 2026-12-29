@@ -16,7 +16,7 @@ import {
   type Run,
   type Scenario,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, errorText, formatZodIssue, getGlobalSecurityLimits, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiAction, assertVersionMatch, checkTargetUrlStrict, createdByOf, errorText, formatZodIssue, getGlobalSecurityLimits, getWorkspaceSecurityConfig, nextVersion, nowIso, optionalPaginateItems, readJson, send } from "../core/http.js"
 import { consumeOneTimeCredential, verifyPerfPlanBinding } from "../core/credentials.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -365,8 +365,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
   if (method === 'POST' && path === '/tp/api/perf/plans') {
     const input = perfPlanCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-    if (input.data.enabled === true && isAiOrCliRequest(req)) {
-      throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用压测定时计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+    if (input.data.enabled === true) {
+      assertHumanUiAction(req, '启用压测定时计划')
     }
     if (input.data.enabled === true && !input.data.authCredentialId) {
       throw new HttpError(403, 'L2 安全红线：启用压测定时计划必须提供有效的 L2 计划授权凭证（authCredentialId）', 'L2_CREDENTIAL_REQUIRED')
@@ -437,8 +437,8 @@ export async function handlePerfRoutes(rc: RouteContext): Promise<boolean> {
         if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         // 隐藏模块前暂停计划：`enabled:false + paused:true`，暂停后保留 lastError 供概览失败提醒。
         const pauseRequested = input.data.paused === true
-        if (input.data.enabled === true && isAiOrCliRequest(req)) {
-          throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用压测定时计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+        if (input.data.enabled === true) {
+          assertHumanUiAction(req, '启用压测定时计划')
         }
         const targetScenarioId = input.data.scenarioId ?? existing.scenarioId
         const scenario = (await tableOf<PerfScenario>('perfscenarios').get(targetScenarioId)) ?? null

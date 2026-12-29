@@ -1452,6 +1452,7 @@ export function apply(ctx: {
       url: URL
     }): 'anonymous' | 'required' => {
       const pathname = request.url.pathname.replace(/\/+$/, '') || '/'
+      if (pathname === '/tp/api/bootstrap') return 'required'
       if (pathname === '/tp/api/mock' || pathname.startsWith('/tp/api/mock/')) return 'anonymous'
       const rawHeader =
         request.headers instanceof Headers ? request.headers.get('x-tp-token') : request.headers['x-tp-token']

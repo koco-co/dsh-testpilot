@@ -19,10 +19,12 @@ import {
 import {
   DEFAULT_PROJECT_ID,
   HttpError,
+  assertHumanUiAction,
   assertHumanUiOrigin,
   assertVersionMatch,
   createdByOf,
   formatZodIssue,
+  hasValidUiNonce,
   isAiOrCliRequest,
   nextVersion,
   nowIso,
@@ -203,8 +205,8 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     if (body.status !== undefined && body.status !== 'draft' && body.status !== 'confirmed' && body.status !== 'deprecated') {
       throw new HttpError(422, 'status 仅支持 draft / confirmed / deprecated')
     }
-    if (isAiOrCliRequest(req) && body.status === 'confirmed') {
-      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接批量确认业务规则', 'L2_FORBIDDEN')
+    if (body.status === 'confirmed') {
+      assertHumanUiAction(req, '批量确认业务规则')
     }
     let nextModuleId: string | null | undefined = undefined
     if (body.moduleId !== undefined) {
@@ -221,7 +223,7 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     for (const id of ids) {
       const existing = await businessRules.get(id)
       if (!existing) continue
-      const clearPending = !isAiOrCliRequest(req) && existing.pendingUpdate && body.status === 'confirmed'
+      const clearPending = !isAiOrCliRequest(req) && hasValidUiNonce(req) && existing.pendingUpdate && body.status === 'confirmed'
       await businessRules.put(id, {
         ...existing,
         ...(body.status !== undefined ? { status: body.status as BusinessRule['status'] } : {}),
@@ -244,11 +246,12 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = businessRulePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-    if (isAiOrCliRequest(req) && (rawBody?.pendingUpdate === false || input.data.status === 'confirmed')) {
-      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接确认或清除待更新标记', 'L2_FORBIDDEN')
+    if (rawBody?.pendingUpdate === false || input.data.status === 'confirmed') {
+      assertHumanUiAction(req, '确认业务规则或清除待更新标记')
     }
     const clearPending =
       !isAiOrCliRequest(req) &&
+      hasValidUiNonce(req) &&
       existing.pendingUpdate &&
       (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.content !== undefined)
     const item: BusinessRule = {
@@ -307,6 +310,9 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
     if (rawBody.status !== undefined && rawBody.status !== 'draft' && rawBody.status !== 'confirmed' && rawBody.status !== 'deprecated') {
       throw new HttpError(422, 'status 仅支持 draft / confirmed / deprecated')
+    }
+    if (rawBody.status === 'confirmed') {
+      assertHumanUiAction(req, path.includes('testpoints') ? '批量确认测试点' : '批量确认功能用例')
     }
     if (rawBody.status === undefined && rawBody.moduleId === undefined) {
       const input = bulkStatusRequest.safeParse(rawBody)
@@ -397,11 +403,12 @@ export async function handleFunctionalDesignAssetsRoutes(rc: RouteContext): Prom
     assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
     const input = testPointPatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-    if (isAiOrCliRequest(req) && (rawBody?.pendingUpdate === false || input.data.status === 'confirmed')) {
-      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接确认或清除待更新标记', 'L2_FORBIDDEN')
+    if (rawBody?.pendingUpdate === false || input.data.status === 'confirmed') {
+      assertHumanUiAction(req, '确认测试点或清除待更新标记')
     }
     const clearPending =
       !isAiOrCliRequest(req) &&
+      hasValidUiNonce(req) &&
       existing.pendingUpdate &&
       (input.data.status === 'confirmed' || input.data.title !== undefined || input.data.description !== undefined)
     const item: TestPoint = {

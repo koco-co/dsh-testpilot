@@ -16,7 +16,7 @@ import {
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiOrigin, assertVersionMatch, createdByOf, formatZodIssue, getGlobalSecurityLimits, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiAction, assertHumanUiOrigin, assertVersionMatch, createdByOf, formatZodIssue, getGlobalSecurityLimits, hasValidUiNonce, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../core/http.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
 import { recomputeCasesForRun } from "../core/traceability.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
@@ -585,6 +585,9 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(409, `用例 ${sourceCaseId} 已关联 APP 脚本 ${existingCase.appScriptId}，如需改绑请传 rebind=true`)
       }
     }
+    if (input.data.status === 'confirmed') {
+      assertHumanUiAction(req, '直接创建已确认 APP 脚本')
+    }
     const id = await nextEntityId(store, DEFAULT_PROJECT_ID, 'app')
     const at = nowIso()
     const item: AppScript = {
@@ -593,7 +596,7 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       platform: input.data.platform ?? 'android',
       description: input.data.description ?? '',
       source: input.data.source ?? '',
-      status: input.data.status ?? (isAiOrCliRequest(req) ? 'draft' : 'confirmed'),
+      status: input.data.status ?? (!isAiOrCliRequest(req) && hasValidUiNonce(req) ? 'confirmed' : 'draft'),
       sourceCaseId,
       lastRunId: null,
       meta: { createdAt: at, updatedAt: at, createdBy: isAiOrCliRequest(req) ? 'ai' : 'human', version: 1 },

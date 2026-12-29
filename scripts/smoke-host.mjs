@@ -6027,6 +6027,102 @@ console.log(`- #166: source=${cimp1.body.sourceId} session=${capply.body.session
   const cliBoot = await fetch(`${base}/tp/api/bootstrap`, { headers: { 'x-tp-cli': '1' } }).then((r) => r.json())
   expect(!cliBoot.uiNonce, 'CLI 请求 bootstrap 不应下发 uiNonce')
 
+  // P0-1 (#506)：bootstrap 必须经 DSH 自身 auth()，携带 x-tp-token + 伪造浏览器头不得签发 uiNonce。
+  expect(
+    route.auth({ headers: { 'x-tp-token': token }, url: new URL(`${base}/tp/api/bootstrap`) }) === 'required',
+    'bootstrap 在 auth() 中必须始终返回 required，禁止凭 x-tp-token 匿名放行',
+  )
+  const spoofedBoot = await fetch(`${base}/tp/api/bootstrap`, {
+    headers: {
+      'x-tp-token': token,
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-mode': 'cors',
+      origin: base,
+      referer: `${base}/`,
+    },
+  }).then((r) => r.json())
+  expect(!spoofedBoot.uiNonce, `携带 x-tp-token + 伪造同源头的 bootstrap 不应签发 uiNonce：${JSON.stringify(spoofedBoot)}`)
+
+  // P0-1 (#506)：仅持 runtime.json 令牌（无 uiNonce、无 CLI/AI 自报头）调用全部 L2/L3 动作必须返回 403。
+  const tokenOnly = async (p, init = {}) => {
+    const res = await fetch(`${base}${p}`, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        'x-tp-token': token,
+        ...(init.headers ?? {}),
+      },
+    })
+    return { status: res.status, body: await res.json().catch(() => ({})) }
+  }
+  const p0Case = await tokenOnly('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: 'P0-1 仅令牌测试用例子例', steps: ['s1'] }) })
+  expect(p0Case.status === 201 && p0Case.body.item?.id, `创建测试用例子例失败：${JSON.stringify(p0Case.body)}`)
+  for (const patch of [
+    { reviewStage: 'approved' },
+    { review: 'passed' },
+    { status: 'confirmed' },
+    { pendingUpdate: false },
+  ]) {
+    const r = await tokenOnly(`/tp/api/cases/${p0Case.body.item.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+    expect(r.status === 403 && r.body.code === 'L2_FORBIDDEN', `仅令牌 PATCH case ${JSON.stringify(patch)} 应 403：${r.status} ${JSON.stringify(r.body)}`)
+  }
+  const p0CaseEdit = await tokenOnly(`/tp/api/cases/${p0Case.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ title: 'P0-1 仅令牌改标题' }) })
+  expect(p0CaseEdit.status === 200 && p0CaseEdit.body.item?.humanEdited !== true, `仅令牌修改用例不应标记 humanEdited=true：${JSON.stringify(p0CaseEdit.body)}`)
+  const p0CaseBulk = await tokenOnly('/tp/api/cases/bulk', { method: 'PATCH', body: JSON.stringify({ ids: [p0Case.body.item.id], status: 'confirmed' }) })
+  expect(p0CaseBulk.status === 403 && p0CaseBulk.body.code === 'L2_FORBIDDEN', `仅令牌批量确认用例应 403：${p0CaseBulk.status} ${JSON.stringify(p0CaseBulk.body)}`)
+
+  const p0Rule = await tokenOnly('/tp/api/business-rules', { method: 'POST', body: JSON.stringify({ title: 'P0-1 业务规则', content: '仅令牌测试' }) })
+  expect(p0Rule.status === 201 && p0Rule.body.item?.id, `创建业务规则失败：${JSON.stringify(p0Rule.body)}`)
+  const p0RuleBulk = await tokenOnly('/tp/api/business-rules/bulk', { method: 'PATCH', body: JSON.stringify({ ids: [p0Rule.body.item.id], status: 'confirmed' }) })
+  expect(p0RuleBulk.status === 403 && p0RuleBulk.body.code === 'L2_FORBIDDEN', `仅令牌批量确认业务规则应 403：${p0RuleBulk.status} ${JSON.stringify(p0RuleBulk.body)}`)
+  for (const patch of [{ status: 'confirmed' }, { pendingUpdate: false }]) {
+    const r = await tokenOnly(`/tp/api/business-rules/${p0Rule.body.item.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+    expect(r.status === 403 && r.body.code === 'L2_FORBIDDEN', `仅令牌 PATCH rule ${JSON.stringify(patch)} 应 403：${r.status} ${JSON.stringify(r.body)}`)
+  }
+
+  const p0Tp = await tokenOnly('/tp/api/testpoints', { method: 'POST', body: JSON.stringify({ title: 'P0-1 测试点' }) })
+  expect(p0Tp.status === 201 && p0Tp.body.item?.id, `创建测试点失败：${JSON.stringify(p0Tp.body)}`)
+  const p0TpBulk = await tokenOnly('/tp/api/testpoints/bulk', { method: 'PATCH', body: JSON.stringify({ ids: [p0Tp.body.item.id], status: 'confirmed' }) })
+  expect(p0TpBulk.status === 403 && p0TpBulk.body.code === 'L2_FORBIDDEN', `仅令牌批量确认测试点应 403：${p0TpBulk.status} ${JSON.stringify(p0TpBulk.body)}`)
+  for (const patch of [{ status: 'confirmed' }, { pendingUpdate: false }]) {
+    const r = await tokenOnly(`/tp/api/testpoints/${p0Tp.body.item.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+    expect(r.status === 403 && r.body.code === 'L2_FORBIDDEN', `仅令牌 PATCH testpoint ${JSON.stringify(patch)} 应 403：${r.status} ${JSON.stringify(r.body)}`)
+  }
+
+  const p0WebConfirm = await tokenOnly('/tp/api/webscripts', { method: 'POST', body: JSON.stringify({ name: 'P0-1 Web', source: 'await page.goto("http://127.0.0.1:4173")', status: 'confirmed' }) })
+  expect(p0WebConfirm.status === 403 && p0WebConfirm.body.code === 'L2_FORBIDDEN', `仅令牌创建 confirmed Web 脚本应 403：${p0WebConfirm.status} ${JSON.stringify(p0WebConfirm.body)}`)
+  const p0WebDraft = await tokenOnly('/tp/api/webscripts', { method: 'POST', body: JSON.stringify({ name: 'P0-1 Web Draft', source: 'await page.goto("http://127.0.0.1:4173")' }) })
+  expect(p0WebDraft.status === 201 && p0WebDraft.body.item?.status === 'draft', `仅令牌未指定 status 的 Web 脚本应默认 draft：${JSON.stringify(p0WebDraft.body)}`)
+
+  const p0AppConfirm = await tokenOnly('/tp/api/appscripts', { method: 'POST', body: JSON.stringify({ name: 'P0-1 App', source: '// ok', status: 'confirmed' }) })
+  expect(p0AppConfirm.status === 403 && p0AppConfirm.body.code === 'L2_FORBIDDEN', `仅令牌创建 confirmed APP 脚本应 403：${p0AppConfirm.status} ${JSON.stringify(p0AppConfirm.body)}`)
+  const p0AppDraft = await tokenOnly('/tp/api/appscripts', { method: 'POST', body: JSON.stringify({ name: 'P0-1 App Draft', source: '// ok' }) })
+  expect(p0AppDraft.status === 201 && p0AppDraft.body.item?.status === 'draft', `仅令牌未指定 status 的 APP 脚本应默认 draft：${JSON.stringify(p0AppDraft.body)}`)
+
+  const p0PlanCreateEnabled = await tokenOnly('/tp/api/plans', { method: 'POST', body: JSON.stringify({ name: 'P0-1 仅令牌启用计划', enabled: true }) })
+  expect(p0PlanCreateEnabled.status === 403 && p0PlanCreateEnabled.body.code === 'L2_FORBIDDEN', `仅令牌创建 enabled 计划应 403：${p0PlanCreateEnabled.status} ${JSON.stringify(p0PlanCreateEnabled.body)}`)
+  const p0PerfScn = await tokenOnly('/tp/api/perf/scenarios', { method: 'POST', body: JSON.stringify({ name: 'P0-1 压测场景', targetUrl: 'http://127.0.0.1:4173/health', vus: 1, durationSec: 1 }) })
+  const p0PerfPlanCreateEnabled = await tokenOnly('/tp/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: 'P0-1 仅令牌启用压测计划', scenarioId: p0PerfScn.body.item?.id ?? 'PERF-001', cron: '0 9 * * *', enabled: true }) })
+  expect(p0PerfPlanCreateEnabled.status === 403 && p0PerfPlanCreateEnabled.body.code === 'L2_FORBIDDEN', `仅令牌创建 enabled 压测计划应 403：${p0PerfPlanCreateEnabled.status} ${JSON.stringify(p0PerfPlanCreateEnabled.body)}`)
+  const p0PerfPlanDraft = await tokenOnly('/tp/api/perf/plans', { method: 'POST', body: JSON.stringify({ name: 'P0-1 压测草稿计划', scenarioId: p0PerfScn.body.item?.id ?? 'PERF-001', cron: '0 9 * * *', enabled: false }) })
+  if (p0PerfPlanDraft.status === 201 && p0PerfPlanDraft.body.item?.id) {
+    const p0PerfPlanPatchEnabled = await tokenOnly(`/tp/api/perf/plans/${p0PerfPlanDraft.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ enabled: true }) })
+    expect(p0PerfPlanPatchEnabled.status === 403 && p0PerfPlanPatchEnabled.body.code === 'L2_FORBIDDEN', `仅令牌 PATCH 启用压测计划应 403：${p0PerfPlanPatchEnabled.status} ${JSON.stringify(p0PerfPlanPatchEnabled.body)}`)
+  }
+  const p0ProdDbPath = join(tmpdir(), `tp-p0-prod-${process.pid}.db`)
+  execFileSync('sqlite3', [p0ProdDbPath, 'CREATE TABLE t (id INTEGER PRIMARY KEY);'])
+  try {
+    const p0ProdDb = await api('/tp/api/db/connections', { method: 'POST', body: JSON.stringify({ name: 'P0-1 生产库', kind: 'sqlite', path: p0ProdDbPath, envTag: 'prod' }) })
+    expect(p0ProdDb.status === 201 && p0ProdDb.body.item?.id, `创建生产库连接失败：${JSON.stringify(p0ProdDb.body)}`)
+    const p0ProdTables = await tokenOnly(`/tp/api/db/connections/${p0ProdDb.body.item.id}/tables`)
+    expect(p0ProdTables.status === 403 && p0ProdTables.body.code === 'L3_FORBIDDEN', `仅令牌读取 prod 表清单应 403：${p0ProdTables.status} ${JSON.stringify(p0ProdTables.body)}`)
+    const p0ProdQuery = await tokenOnly('/tp/api/db/query', { method: 'POST', body: JSON.stringify({ connectionId: p0ProdDb.body.item.id, sql: 'SELECT 1' }) })
+    expect(p0ProdQuery.status === 403 && p0ProdQuery.body.code === 'L3_FORBIDDEN', `仅令牌查询 prod 库应 403：${p0ProdQuery.status} ${JSON.stringify(p0ProdQuery.body)}`)
+    await api(`/tp/api/db/connections/${p0ProdDb.body.item.id}`, { method: 'DELETE' })
+  } finally {
+    rmSync(p0ProdDbPath, { force: true })
+  }
+
   // 2. 计划授权失效自动暂停 & draft 脚本不可纳入套件
   const draftScn = await api('/tp/api/scenarios', {
     method: 'POST',

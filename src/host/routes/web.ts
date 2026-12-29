@@ -14,7 +14,7 @@ import {
   webScriptCreate,
   webScriptPatch,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, checkTargetUrlStrict, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
+import { DEFAULT_PROJECT_ID, HttpError, assertHumanUiAction, assertVersionMatch, checkTargetUrlStrict, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, hasValidUiNonce, isAiOrCliRequest, nextVersion, nowIso, paginateItems, readJson, send } from "../core/http.js"
 import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
@@ -193,6 +193,9 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
         throw new HttpError(409, `用例 ${sourceCaseId} 已关联脚本 ${existingCase.webScriptId}，如需改绑请传 rebind=true`)
       }
     }
+    if (input.data.status === 'confirmed') {
+      assertHumanUiAction(req, '直接创建已确认 Web 脚本')
+    }
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'web')
     const at = nowIso()
     const item: WebScript = {
@@ -206,7 +209,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       lastRunId: null,
       sourceCaseId,
       batchId: input.data.batchId ?? null,
-      status: input.data.status ?? (isAiOrCliRequest(req) ? 'draft' : 'confirmed'),
+      status: input.data.status ?? (!isAiOrCliRequest(req) && hasValidUiNonce(req) ? 'confirmed' : 'draft'),
       createdAt: at,
       updatedAt: at,
       createdBy: createdByOf(req),

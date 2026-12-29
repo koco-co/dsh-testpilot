@@ -188,7 +188,9 @@ export async function handleSystemRoutes(
       (!originHeader || matchesLoopbackOrigin(originHeader)) &&
       (!refererHeader || matchesLoopbackOrigin(refererHeader)) &&
       hasSameOriginHeader
+    const hasPluginTokenHeader = String(req.headers['x-tp-token'] ?? '').trim().length > 0
     const canIssueUiNonce =
+      !hasPluginTokenHeader &&
       !isAiOrCliRequest(req) &&
       secFetchSite === 'same-origin' &&
       secFetchMode === 'cors' &&

@@ -14,10 +14,12 @@ import {
 import {
   DEFAULT_PROJECT_ID,
   HttpError,
+  assertHumanUiAction,
   assertHumanUiOrigin,
   assertVersionMatch,
   createdByOf,
   formatZodIssue,
+  hasValidUiNonce,
   isAiOrCliRequest,
   nextVersion,
   nowIso,
@@ -273,13 +275,12 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
     const input = testCasePatch.safeParse(rawBody)
     if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     if (
-      isAiOrCliRequest(req) &&
-      (input.data.reviewStage === 'approved' ||
-        input.data.review === 'passed' ||
-        input.data.status === 'confirmed' ||
-        rawBody?.pendingUpdate === false)
+      input.data.reviewStage === 'approved' ||
+      input.data.review === 'passed' ||
+      input.data.status === 'confirmed' ||
+      rawBody?.pendingUpdate === false
     ) {
-      throw new HttpError(403, '安全红线：禁止 AI 或命令行直接终审通过功能用例或清除待更新标记', 'L2_FORBIDDEN')
+      assertHumanUiAction(req, '终审通过功能用例或清除待更新标记')
     }
     const contentEdited =
       input.data.title !== undefined ||
@@ -337,7 +338,7 @@ export async function handleFunctionalCasesRoutes(rc: RouteContext): Promise<boo
       ...(isReApproving ? { status: 'confirmed', review: 'passed', reviewStage: 'approved', pendingUpdate: false } : {}),
       ...(isDeprecating ? { status: 'deprecated', reviewStage: 'deprecated' } : {}),
       ...(isRestoringFromDeprecated ? { status: 'draft', reviewStage: 'draft' } : {}),
-      ...(!isAiOrCliRequest(req) ? { humanEdited: true } : {}),
+      ...(!isAiOrCliRequest(req) && hasValidUiNonce(req) ? { humanEdited: true } : {}),
       version: nextVersion(existing),
       updatedAt: at,
     }

@@ -19,7 +19,6 @@ import {
   formatZodIssue,
   getGlobalSecurityLimits,
   getWorkspaceSecurityConfig,
-  isAiOrCliRequest,
   nextVersion,
   nowIso,
   optionalPaginateItems,
@@ -325,8 +324,8 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
           return true
         }
         if (method === 'GET' && segments[0] === 'tables' && segments.length === 1) {
-          if ((connection.envTag ?? 'test') === 'prod' && isAiOrCliRequest(req)) {
-            throw new HttpError(403, 'L3 安全红线：生产标签数据库连接默认禁止 AI 与命令行读取', 'L3_FORBIDDEN')
+          if ((connection.envTag ?? 'test') === 'prod') {
+            assertHumanUiOrigin(req, '生产标签数据库连接读取')
           }
           const cfg = await toConnectConfig(connection)
           send(res, 200, { ok: true, ...(await listDbTables(cfg)) })
@@ -360,8 +359,8 @@ export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
       const input = dbQueryRequest.safeParse(await readJson(req))
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const connection = await requireDbConnection(input.data.connectionId)
-      if ((connection.envTag ?? 'test') === 'prod' && isAiOrCliRequest(req)) {
-        throw new HttpError(403, 'L3 安全红线：生产标签数据库连接默认禁止 AI 与命令行读取', 'L3_FORBIDDEN')
+      if ((connection.envTag ?? 'test') === 'prod') {
+        assertHumanUiOrigin(req, '生产标签数据库连接读取')
       }
       const [limits, wsSec] = await Promise.all([
         getGlobalSecurityLimits(rc.domain),

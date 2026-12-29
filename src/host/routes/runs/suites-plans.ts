@@ -23,7 +23,7 @@ import {
   
   
   type BatchRun } from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID,  HttpError, appProfileKeyPrefixes,  assertVersionMatch, createdByOf, errorText, formatZodIssue,  isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems,  readJson,  send,  unwrapSettingValue } from "../../core/http.js"
+import { DEFAULT_PROJECT_ID,  HttpError, appProfileKeyPrefixes, assertHumanUiAction, assertVersionMatch, createdByOf, errorText, formatZodIssue, nextVersion, nowIso, optionalPaginateItems,  readJson,  send,  unwrapSettingValue } from "../../core/http.js"
 import { verifyPlanBinding } from "../../core/credentials.js"
 
 import { recomputeCasesForRun } from "../../core/traceability.js"
@@ -446,8 +446,8 @@ export async function handleSuitesPlansRoutes(rc: RouteContext): Promise<boolean
   if (method === 'POST' && path === '/tp/api/plans') {
     const input = planCreate.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-    if (input.data.enabled === true && isAiOrCliRequest(req)) {
-      throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用定时执行计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+    if (input.data.enabled === true) {
+      assertHumanUiAction(req, '启用定时执行计划')
     }
     const at = nowIso()
     const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'plan')
@@ -509,8 +509,8 @@ export async function handleSuitesPlansRoutes(rc: RouteContext): Promise<boolean
     const input = planPatch.safeParse(await readJson(req))
     if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
     assertVersionMatch(current, input.data.expectedVersion)
-    if (input.data.enabled === true && isAiOrCliRequest(req)) {
-      throw new HttpError(403, 'L2 安全红线：禁止 AI 或命令行启用定时执行计划，请由人工在界面确认授权', 'L2_FORBIDDEN')
+    if (input.data.enabled === true) {
+      assertHumanUiAction(req, '启用定时执行计划')
     }
     const { expectedVersion: _ev, ...patch } = input.data
     const item: Plan = { ...current, ...patch, updatedAt: nowIso(), version: nextVersion(current) }
