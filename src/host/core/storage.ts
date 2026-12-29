@@ -217,6 +217,55 @@ export function createScopedDomain(rawDomain: Domain, activeProjectId: string): 
   }
 }
 
+/**
+ * 写前 Zod Schema 校验护栏（#500）：
+ * 拦截通过 `as unknown as` 绕过编译期类型检查写入畸形记录的风险，避免落盘后在宿主重启时导致 DSH storageDomain 校验失败。
+ */
+export function wrapValidatedDomain(rawDomain: Domain): Domain {
+  const tableSpecs = domainSpec.tables as Record<
+    string,
+    { valueSchema?: { safeParse: (v: unknown) => { success: boolean; error?: { issues?: Array<{ path?: PropertyKey[]; message?: string }> } } } }
+  >
+  const cache = new Map<string, KvTable<unknown>>()
+  return {
+    table<T>(tableName: string): KvTable<T> {
+      const cached = cache.get(tableName)
+      if (cached) return cached as KvTable<T>
+      const underlying = rawDomain.table<T>(tableName)
+      const schema = tableSpecs[tableName]?.valueSchema
+      if (!schema) {
+        cache.set(tableName, underlying as KvTable<unknown>)
+        return underlying
+      }
+      const wrapped: KvTable<T> = {
+        get size() {
+          return underlying.size
+        },
+        get: (key: string) => underlying.get(key),
+        entries: () => underlying.entries(),
+        delete: underlying.delete ? (key: string) => underlying.delete!(key) : undefined,
+        async put(key: string, value: T) {
+          const parsed = schema.safeParse(value)
+          if (!parsed.success) {
+            const first = parsed.error?.issues?.[0]
+            const issuePath = first?.path?.length ? first.path.map(String).join('.') : '(root)'
+            const detail = first?.message ?? 'schema mismatch'
+            throw new HttpError(
+              500,
+              `存储写前 Schema 校验失败（table=${tableName}, key=${key}, field=${issuePath}）：${detail}`,
+              'STORAGE_SCHEMA_VIOLATION',
+            )
+          }
+          await underlying.put(key, value)
+        },
+      }
+      cache.set(tableName, wrapped as KvTable<unknown>)
+      return wrapped
+    },
+    close: rawDomain.close,
+  }
+}
+
 export async function ensureDefaultProject(domain: Domain): Promise<void> {
   const projects = domain.table<Project>('projects')
   const existing = await projects.get(DEFAULT_PROJECT_ID)

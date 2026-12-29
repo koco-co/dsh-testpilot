@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { createServer } from 'node:http'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply, cronNext, ensureCliShims, inject, migrateLegacyScopedSettingKeys, name } from '../dist/host/index.js'
+import { apply, cronNext, ensureCliShims, inject, migrateLegacyScopedSettingKeys, name, wrapValidatedDomain } from '../dist/host/index.js'
 
 /** 版本号唯一来源：package.json；host health 与测试断言都从这里取值。 */
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
@@ -8510,6 +8510,35 @@ const badBrowserSuite = await api('/tp/api/suites', {
   }),
 })
 expect(badBrowserSuite.status === 422, `#460 非法浏览器枚举应返回 422，实际 ${badBrowserSuite.status}`)
+
+// #500：storageDomain 写前 Zod Schema 校验护栏回归
+{
+  const backing = new Map()
+  const validated = wrapValidatedDomain({
+    table() {
+      return {
+        get size() { return backing.size },
+        async get(k) { return backing.get(k) },
+        async put(k, v) { backing.set(k, v) },
+        async delete(k) { backing.delete(k) },
+        async *entries() { for (const entry of backing.entries()) yield entry },
+      }
+    },
+  })
+  let blockedCode = ''
+  try {
+    await validated.table('runs').put('RUN-9999', {
+      id: 'RUN-9999',
+      kind: 'web',
+      request: { method: 'EXPLORE', url: 'http://127.0.0.1:18082' },
+      steps: [{ name: 'bad-step', status: 'passed', ms: 10, error: null }],
+    })
+  } catch (err) {
+    blockedCode = err?.code || ''
+  }
+  expect(blockedCode === 'STORAGE_SCHEMA_VIOLATION', `#500 畸形 Run 写入应抛出 STORAGE_SCHEMA_VIOLATION，实际 ${blockedCode}`)
+  expect(backing.size === 0, '#500 校验失败的记录不得写入底层存储')
+}
 
 server.close()
 if (ownedTargetProc) {

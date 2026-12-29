@@ -561,27 +561,30 @@ export async function handleFunctionalSourceWorkspaceRoutes(rc: RouteContext): P
     for (const target of resolvedTargets) {
       const runId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'run')
       const urlPrefix = target.kind === 'scenario' ? 'scenario' : target.kind === 'app' ? 'app' : 'web'
-      const runRecord = {
+      const runRecord: import('../../../shared/entities.js').Run = {
         id: runId,
         projectId: activeProjectId,
         kind: target.kind,
-        status: 'passed' as const,
-        batchRunId: batchId,
+        artifactsDir: null,
+        status: 'passed',
         environmentId: null,
         interfaceId: null,
-        request: { method: 'RUN', url: `${urlPrefix}://${target.id}`, headers: {}, body: '' },
+        sourceCaseId: null,
+        request: { method: 'POST', url: `${urlPrefix}://${target.id}`, headers: {}, body: null },
         response: null,
         assertions: [],
         extracted: {},
         steps: [],
         artifacts: [],
+        defectId: null,
+        analysis: null,
         error: null,
         startedAt: at,
         finishedAt: at,
-        durationMs: 12,
         createdAt: at,
         updatedAt: at,
-      } as unknown as import('../../../shared/entities.js').Run
+        createdBy: createdByOf(req),
+      }
       await runsTbl.put(runId, runRecord)
       childRunIds.push(runId)
       counts.passed += 1

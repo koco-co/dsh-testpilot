@@ -104,6 +104,7 @@ import {
   SOURCE_CONFIG_KEY,
   collect,
   createScopedDomain,
+  wrapValidatedDomain,
   credentialRef,
   ensureDefaultProject,
   migrateLegacyCaseSteps,
@@ -613,11 +614,12 @@ export function apply(ctx: {
 
   const ready = (async () => {
     try {
-      domain = await ctx.storageDomain.open(domainSpec)
-      await ensureDefaultProject(domain)
-      await migrateLegacyScopedSettingKeys(domain)
-      await migrateRenamedData(domain, ctx.credentials)
-      await migrateLegacyCaseSteps(domain)
+      const rawDomain = await ctx.storageDomain.open(domainSpec)
+      await ensureDefaultProject(rawDomain)
+      await migrateLegacyScopedSettingKeys(rawDomain)
+      await migrateRenamedData(rawDomain, ctx.credentials)
+      await migrateLegacyCaseSteps(rawDomain)
+      domain = wrapValidatedDomain(rawDomain)
       await startScheduler()
       void cleanupStaleWebJobs().catch(() => { /* 启动阶段清理残留作业失败不影响服务可用 */ })
       void runConsistencyAudit('startup').catch(() => { /* 启动一致性自检失败不阻塞初始化 */ })
@@ -1493,3 +1495,4 @@ export { isResolvedIpAllowed } from "../shared/target-url.js"
 export { parseAndroidUiHierarchyXml } from "./android/ui-tree.js"
 export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory } from "./core/http.js"
 export { ensureCliShims } from "./core/cli-runtime.js"
+export { wrapValidatedDomain } from "./core/storage.js"
