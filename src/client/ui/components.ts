@@ -302,13 +302,25 @@ export function createCommonComponents(deps: {
     )
   }
 
-  function Field(props: { label: string; hint?: string; children?: React.ReactNode }): JSX.Element {
+  function Field(props: { label: string; hint?: string; error?: string | null; children?: React.ReactNode }): JSX.Element {
+    const errId = React.useId()
+    const control =
+      props.error && React.isValidElement(props.children)
+        ? React.cloneElement(props.children as React.ReactElement<Record<string, unknown>>, {
+            'aria-invalid': true,
+            'aria-describedby': errId,
+          })
+        : props.children
     return h(
       'div',
       { className: 'tp-field' },
       h('label', null, props.label),
-      props.children,
-      props.hint ? h('span', { className: 'tp-hint' }, props.hint) : null,
+      control,
+      props.error
+        ? h('span', { id: errId, className: 'tp-field-err', role: 'alert' }, props.error)
+        : props.hint
+          ? h('span', { className: 'tp-hint' }, props.hint)
+          : null,
     )
   }
 

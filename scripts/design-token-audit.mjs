@@ -118,7 +118,7 @@ const fonts = tokenValue('fs')
 const radii = tokenValue('radius')
 const shadows = tokenValue('shadow')
 const minFont = Math.min(...[...fonts.values()].map(v => parseFloat(v)))
-const thresholds = { fontSizes: 6, radii: 4, shadows: 3, minTextPx: 12 }
+const thresholds = { fontSizes: 6, radii: 5, shadows: 3, minTextPx: 12 }
 const staticTokens = { fontSizes: fonts.size, radii: radii.size, shadows: shadows.size, minFontPx: minFont }
 
 console.log('design-token-audit')

@@ -1,6 +1,6 @@
 # TestPilot 设计规范（DESIGNS.md）
 
-> 状态：现行唯一权威设计文档｜更新日期：2026-12-29｜适用版本：v1.22.0+（适配 DSH Claude Code 风格，兼容 DeepSeek / 原生主题）
+> 状态：现行唯一权威设计文档｜更新日期：2026-12-30｜适用版本：v1.22.0+（原生对齐 DSH 与 Claude Code 风格，兼容 DeepSeek / 原生主题）
 
 本文件收敛 TestPilot 插件全部视觉语言、设计 Token、双宿主主题映射、内容宽度与三档验收窗口、布局与交互四类规范（表格、工具栏/页头、弹层/抽屉、空状态/CTA）及自动化审计门禁，替代原 `docs/reference/design-tokens.md`、`docs/architecture/layout-guidelines.md` 与 `docs/architecture/narrow-screen.md`。外部 Figma / 蓝湖设计稿接入流程与安全边界仍见 [docs/reference/design-sources.md](docs/reference/design-sources.md)。
 
@@ -11,9 +11,9 @@
 TestPilot 寄生于 DeepSeek Harness（DSH）宿主侧边栏内，视觉基线是**融入宿主 Claude Code 风格**：
 
 - **克制极简**：去装饰、降噪、清晰信息层级与沉静密度；不强加纯黑白瑞士网格或禁止衬线体。
-- **暖纸面层次**：子导航贴合宿主侧栏（`--tp-bg-sidebar`），主画布为极轻暖纸底（`--tp-bg-canvas`），卡片与弹层采用干净的 `--tp-bg-layer-*` 逐层抬升。
-- **陶土橙克制强调**：主操作填充继承宿主 `--dsw-alias-button-primary-fill`（Claude 亮色 `#d97757`，DeepSeek 自动切为蓝色）；正文小字链接、激活页签等非按钮强调文字必须消费压深后的 `--tp-link` / `--tp-accent-text`，严禁把 `#d97757` 直接用于小字正文。
-- **发丝线描边与极轻阴影**：以 `0.5px–1px`（`--tp-hairline`）低对比描边和留白建立边界，阴影仅作轻度层次提示。
+- **纯净画布层次**：子导航贴合宿主侧栏（`--tp-bg-sidebar`），主画布直接继承宿主（`--tp-bg-canvas` → `--dsh-claude-canvas` / `--dsw-alias-bg-base`），卡片与弹层采用 `--tp-bg-card` / `--tp-bg-layer-*` 干净平铺，不再人工调混暖灰底色。
+- **主色克制强调**：主操作填充继承宿主 `--dsw-alias-button-primary-fill`（Claude `#d97757`，DeepSeek `#4d6bfe`）；正文小字链接与非按钮强调文字必须消费压深后的 `--tp-link` / `--tp-accent-text`，严禁把主按钮填充色直接用于小字正文。
+- **发丝线描边与克制阴影**：按钮、卡片与面板默认无阴影，仅依赖 `0.5px–1px`（`--tp-hairline` / `--tp-border-card`）低对比描边建立边界；阴影（`--dsw-shadow-lv*`）仅用于浮层、菜单、抽屉、弹窗与 Toast。
 - **标题有节奏，正文保效率**：仅页面主标题、抽屉/弹窗标题与空状态标题在 Claude 主题下继承宿主衬线体；面板 `h3`、表格、表单、标签与控件一律保持无衬线。
 
 ---
@@ -38,20 +38,20 @@ TestPilot 寄生于 DeepSeek Harness（DSH）宿主侧边栏内，视觉基线�
 | 主操作悬停 | `--tp-fill-primary-hover` / `--tp-action-fill-hover` | `--dsw-alias-button-primary-hover` (`#c46343`) | 主操作悬停 / 按下态 |
 | 主操作前景 | `--tp-action-fg` | 原生 DSH：`--dsw-alias-label-primary-foreground`；`dsh-claude-style`：`--dsw-alias-brand-text` (`#ffffff`) | 兼容原生暗色（浅底深字）与 Claude / DeepSeek 暗色（彩底白字） |
 | 交互填充 | `--tp-fill-hover` / `--tp-fill-active` / `--tp-fill-subtle` | `--dsw-alias-interactive-bg-hover` / `--dsw-specific-sidebar-nav-item-active` / `--dsw-alias-state-business-tertiary` | 悬停、激活、轻标签浅底 |
-| 背景表面 | `--tp-bg-base` / `--tp-bg-sidebar` / `--tp-bg-canvas` / `--tp-bg-subtle` | `--dsw-alias-bg-base`、`--dsw-specific-sidebar-fill`、`color-mix(--tp-fill-primary 2.2%, --tp-bg-sidebar)`、`--dsh-claude-chip` | 基础层、子导航、暖纸画布（暗色回宿主深色）、浅片底 |
+| 背景表面 | `--tp-bg-base` / `--tp-bg-sidebar` / `--tp-bg-canvas` / `--tp-bg-card` / `--tp-bg-table-head` / `--tp-bg-subtle` | `--dsw-alias-bg-base`、`--dsh-claude-sidebar-canvas`、`--dsh-claude-canvas`、`--dsh-claude-card`、`--dsh-claude-table-head`、`--dsh-claude-chip` | 基础层、子导航、主画布、卡片、表头、浅片底（全部直连宿主主题变量） |
 | 浮层表面 | `--tp-bg-layer-1/2/3` / `--tp-bg-overlay` | `--dsw-alias-bg-layer-*` / `--dsw-alias-bg-overlay` | 卡片、抽屉、弹窗、菜单与浮层 |
 | Toast 与遮罩 | `--tp-toast-bg` / `--tp-toast-text` / `--tp-scrim` | `--dsw-alias-toast-bg` / `--dsw-alias-toast-label` / 亮 `rgba(22,20,18,.28)` · 暗 `rgba(0,0,0,.62)` | 轻提示与模态遮罩 |
-| 边框 | `--tp-hairline` / `--tp-border-1` / `2` / `3` | `--dsh-hairline-width` (`1px`)、`--dsw-alias-border-l1/l2/l3`（`l2` 优先于 `--dsw-alias-settings-card-stroke`） | 0.5–1px 纤细描边与分层分割线 |
-| 状态色 | `--tp-{success,warning,danger,info,purple}-{text,fill,border}` | 亮色与 `--tp-text-primary` 混色压深，暗色回落至亮阶 | 状态徽标、提示条与图表（全部 ≥ 4.5:1） |
+| 边框 | `--tp-hairline` / `--tp-border-1` / `2` / `3` / `--tp-border-card` / `--tp-divider` | `--dsh-hairline-width` (`1px`)、`--dsw-alias-border-l1/l2/l3`、`--dsw-alias-settings-card-stroke`、`--dsh-claude-divider` | 0.5–1px 纤细描边与设置卡片描边 |
+| 状态与图表 | `--tp-{success,warning,danger,info,purple}-{text,fill,border}`、`--tp-chart-{pass,fail,info}` | 亮色与 `--tp-text-primary` 混色压深（`info` 回退 `--dsh-claude-data-ink`），图表直连 `--dsh-claude-data-*` | 状态徽标、提示条（全部 ≥ 4.5:1）与柔和图表数据色 |
 | 设备与滚动 | `--tp-device-{frame,screen,border,chrome,muted}`、`--tp-scrollbar-thumb`、`--tp-sticky-shadow-right` | 集中定义于 Token 层 | 手机预览外壳、滚动条与表格吸附列阴影 |
 | 焦点环 | `--tp-focus-ring` | 亮色 `0 0 0 2.5px color-mix(--tp-fill-primary 42%, transparent)`；暗色 `52%` | 全部可交互元素 `:focus-visible` 统一使用 |
 
 ### 2.2 尺寸刻度
 
 - **字号（6 档，最小 `12px`）**：`--tp-fs-sm` (`12px`)、`--tp-fs-base` (`13px`)、`--tp-fs-md` (`14px`)、`--tp-fs-sub` (`16px`)、`--tp-fs-lg` (`20px`)、`--tp-fs-xl` (`28px`)。正文、图表刻度、角标与按钮不低于 `12px`。
-- **圆角（4 档）**：`--tp-radius-sm` (`6px`)、`--tp-radius-md` (`8px`)、`--tp-radius-lg` (`12px`)、`--tp-radius-pill` (`999px`)。圆形点位/关闭按钮复用 `--tp-radius-pill`。
-- **阴影（3 档）**：
-  - 亮色：`--tp-shadow-sm` (`0 1px 2px rgba(22, 22, 22, 0.03)`)、`--tp-shadow-md` (`0 4px 16px rgba(22, 22, 22, 0.06)`)、`--tp-shadow-lg` (`0 16px 44px rgba(22, 22, 22, 0.12)`)
+- **圆角（5 档，直接沿用宿主 `--dsw-radius-*`）**：`--tp-radius-sm` (`8px`)、`--tp-radius-md` (`12px`)、`--tp-radius-lg` (`16px`)、`--tp-radius-xl` (`20px`)、`--tp-radius-pill` (`999px`)。模态弹窗外框直接使用 `var(--dsw-radius-panel, var(--tp-radius-xl))`（`28px`）。
+- **阴影（3 档，直接沿用宿主 `--dsw-shadow-lv*`）**：
+  - 亮色：`--tp-shadow-sm` → `--dsw-shadow-lv1`、`--tp-shadow-md` → `--dsw-shadow-lv2`、`--tp-shadow-lg` → `--dsw-shadow-lv3`（按钮、卡片、面板默认 `box-shadow: none`）
   - 暗色：`--tp-shadow-sm` (`0 1px 2px rgba(0, 0, 0, 0.22)`)、`--tp-shadow-md` (`0 6px 18px rgba(0, 0, 0, 0.40)`)、`--tp-shadow-lg` (`0 18px 48px rgba(0, 0, 0, 0.56)`)
 - **间距（4px 基数）**：`--tp-space-1` (`4px`)、`--tp-space-2` (`8px`)、`--tp-space-3` (`12px`)、`--tp-space-4` (`16px`)、`--tp-space-6` (`24px`)、`--tp-space-8` (`32px`)。
 
@@ -65,7 +65,7 @@ TestPilot 寄生于 DeepSeek Harness（DSH）宿主侧边栏内，视觉基线�
 ### 2.4 对比度规范与豁免
 
 - **默认要求**：正文、表头、禁用控件、弹窗禁用保存按钮、空态标题/描述及所有非按钮强调文字均须达到 WCAG AA `≥ 4.5:1`（大字 `≥ 3:1`）。
-- **已确认豁免（2026-12-29）**：承载文字的主操作按钮（`button.tp-btn-primary:not(:disabled)` 与 `button.tp-pager-btn-active:not(:disabled)`）直接对齐宿主 `--dsw-alias-button-primary-fill`（Claude 主题下 `#d97757` + 白字 **3.12:1**；亮色悬停 `#c46343` **4.03:1**，暗色悬停 `#eb9170` **2.38:1**）。该豁免**仅限主按钮本身**，严禁扩散到正文、链接、状态文字或其它非按钮元素；`scripts/contrast-audit.mjs` 保留 `2.0:1` 兜底阈值防止白底白字回退。
+- **已确认豁免（2026-12-30，登记见 [ADR-0072](docs/adr/README.md)）**：承载文字的主操作按钮（`button.tp-btn-primary:not(:disabled)` 与 `button.tp-pager-btn-active:not(:disabled)`）直接对齐宿主 `--dsw-alias-button-primary-fill`（Claude 主题下 `#d97757` + 白字 **3.12:1**；亮色悬停 `#c46343` **4.03:1**，暗色悬停 `#eb9170` **2.30:1**）。该豁免**仅限主按钮本身**，严禁扩散到正文、链接、状态文字或其它非按钮元素；`scripts/contrast-audit.mjs` 保留 `2.0:1` 兜底阈值防止白底白字回退。
 
 ---
 
@@ -146,10 +146,11 @@ UI 走查与验收以**收起 DSH 宿主侧边栏后的可用内容区**为准�
 ### 5.1 页头、工具栏与筛选条
 
 - **统一页头**：页面标题、副标题与页级主操作使用 `PageHead`（自行渲染时在 `workbench-config.ts` 声明 `ownHead: true`）。
-- **主操作唯一与归位**：页级主操作在页头右侧；面板级主操作在 `.tp-panel-head` 右侧的 `.tp-toolbar-actions`（面板头内 `.tp-toolbar` 不套灰框描边）。
+- **主操作唯一与归位**：普通列表/表单页主操作在页头右侧或面板 `.tp-panel-head` 右侧 `.tp-toolbar-actions`；**快速开始页主操作统一留在步骤卡 1 内**（`QuickStartGrid` 默认 `primaryFirst: true`），页头不重复放实心主按钮。
+- **移动端 KPI**：`xs` 档（`< 640px`）顶部 `.tp-kpis` 渲染为单行横向可滚动统计条，压缩首屏纵向高度且不产生页面级横向溢出。
 - **筛选条独立成行**：搜索、下拉筛选与页签置于 `.tp-filter-bar`；`FilterBar` 自身宽度 `< 640px` 时自动收起为「筛选」切换按钮（单份受控挂载）。
 - **工具条成组**：`[连接 / 输入控件在左] + [执行主按钮在右]`。超过一行的说明收口为「一句摘要 + `InfoTip`」。
-- **页签（`Seg`）**：使用 `role=tablist/tab` 与 `aria-selected`，不得与页头按钮混排。
+- **页签（`Seg` / `Tabs`）**：对齐原生「自动化任务」风格（无外框无阴影，激活态浅底 pill），使用 `role=tablist/tab` 与 `aria-selected`。
 - **层叠秩序**：顶栏工作区栏 `.tp-workbench-top`（`z-index: 400`）高于页内粘性表头与工具条，低于抽屉（`1200`）、模态框（`1300`）、提示气泡（`1400`）与 Toast（`9999`）。
 
 ### 5.2 弹层（`Modal`）与抽屉（`Drawer`）
@@ -175,7 +176,7 @@ UI 走查与验收以**收起 DSH 宿主侧边栏后的可用内容区**为准�
 
 | 命令 | 校验内容 |
 | --- | --- |
-| `pnpm audit:tokens` | 同上下文重复选择器为 `0`、组件区硬编码 hex 为 `0`、字号 ≤ 6 档、圆角 ≤ 4 档、阴影 ≤ 3 档、最小字号 ≥ `12px` |
+| `pnpm audit:tokens` | 同上下文重复选择器为 `0`、组件区硬编码 hex 为 `0`、字号 ≤ 6 档、圆角 ≤ 5 档、阴影 ≤ 3 档、最小字号 ≥ `12px` |
 | `pnpm audit:empty` | AST 遍历 `src/client`，禁止 `Empty` 的 `action` 内使用 primary / danger |
 | `pnpm audit:ui` | 真实宿主三档窗口巡检（横向溢出、未包裹表、单主按钮），串联 `audit:keyboard`、`audit:error-boundary`、`audit:contrast`、`audit:empty` |
 | `pnpm audit:contrast` | 全站禁用控件、弹窗禁用保存、非按钮强调/空态文字（强制 ≥ `4.5:1`）及可用主按钮（豁免记录与 `2.0:1` 兜底） |

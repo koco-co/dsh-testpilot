@@ -126,14 +126,14 @@ export function createChartComponents(deps: {
               h(
                 'svg',
                 { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': props.title },
-                h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-border-1)', strokeWidth: 14 }),
+                h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-bg-table-head)', strokeWidth: 14 }),
                 failed > 0
                   ? h('circle', {
                       cx: 66,
                       cy: 66,
                       r: donutRadius,
                       fill: 'none',
-                      stroke: 'var(--tp-danger-text)',
+                      stroke: 'var(--tp-chart-fail)',
                       strokeWidth: 13,
                       strokeLinecap: 'round',
                       strokeDasharray: `${donutCircumference * failRatio} ${donutCircumference}`,
@@ -146,7 +146,7 @@ export function createChartComponents(deps: {
                       cy: 66,
                       r: donutRadius,
                       fill: 'none',
-                      stroke: 'var(--tp-success-text)',
+                      stroke: 'var(--tp-chart-pass)',
                       strokeWidth: 13,
                       strokeLinecap: 'round',
                       strokeDasharray: `${donutCircumference * passRatio} ${donutCircumference}`,
