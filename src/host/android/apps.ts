@@ -9,6 +9,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { adbEnv, execTextCommand } from './exec.js'
+import { appendAndroidJobLog } from './fs.js'
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { access, constants, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
@@ -203,13 +204,7 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
   }
 
   const appendLog = (entry: JobInternal, line: string): void => {
-    const text = line.trim()
-    if (!text) return
-    entry.job.logs.push(text)
-    if (entry.job.logs.length > MAX_JOB_LOGS) {
-      entry.job.logs.splice(0, entry.job.logs.length - MAX_JOB_LOGS)
-    }
-    entry.job.updatedAt = now().toISOString()
+    appendAndroidJobLog(entry.job, line, now, MAX_JOB_LOGS)
   }
 
   const cleanupFiles = async (paths: string[]): Promise<void> => {

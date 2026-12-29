@@ -1,5 +1,6 @@
 /** 性能测试模块共享类型与纯工具函数。 */
 import type { PerfSlaConfig } from "../../../shared/perf-sla.js"
+import type { BaseRunRecord, EnvVariableItem, SharedEnvItem } from "../run-types.js"
 import { toErrorMessage } from "../../../shared/utils.js"
 
 export interface PerfMonitorSnapshotData {
@@ -44,32 +45,16 @@ export interface PerfResultData {
   capLimit?: number
 }
 
-export interface RunRecord {
-  id: string
-  kind: string
-  status: string
-  startedAt: string
+export interface RunRecord extends BaseRunRecord {
   durationMs: number | null
   error: string | null
-  errorDetail?: string | null
-  request: { method: string; url: string }
   meta: { createdAt: string; updatedAt: string }
   perf?: PerfResultData | null
 }
 
-export interface EnvVariableItem {
-  key: string
-  value: string
-  secret: boolean
-  masked?: string | null
-}
+export type { EnvVariableItem }
 
-export interface EnvItem {
-  id: string
-  name: string
-  baseUrl: string
-  variables?: EnvVariableItem[]
-}
+export type EnvItem = SharedEnvItem
 
 export type { PerfSlaConfig }
 

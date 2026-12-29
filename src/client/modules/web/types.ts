@@ -1,5 +1,5 @@
 /** Web 自动化模块共享类型与纯辅助函数。 */
-import type { WebRunAudit } from '../run-types.js'
+import type { BaseRunRecord, SharedEnvItem, SharedSuiteItem, WebRunAudit } from '../run-types.js'
 import type { WebBrowser } from '../../../shared/entities.js'
 
 export type WebBrowserKind = WebBrowser
@@ -10,40 +10,13 @@ export const WEB_BROWSER_LABELS: Record<WebBrowserKind, string> = {
   webkit: 'WebKit',
 }
 
-export interface RunRecord {
-  id: string
-  kind: string
-  status: string
+export interface RunRecord extends BaseRunRecord {
   browser?: WebBrowserKind
-  startedAt: string
-  finishedAt?: string | null
-  durationMs?: number | null
-  error?: string | null
-  errorDetail?: string | null
-  environmentId?: string | null
-  request: { method: string; url: string }
-  meta?: { createdAt: string; updatedAt: string }
 }
 
-export interface EnvItem {
-  id: string
-  name: string
-  baseUrl: string
-}
+export type EnvItem = SharedEnvItem
 
-export interface SuiteItem {
-  id: string
-  name: string
-  description: string
-  kind?: string
-  caseIds: string[]
-  webScriptIds: string[]
-  browsers?: WebBrowserKind[]
-  appScriptIds: string[]
-  envId: string | null
-  updatedAt?: string
-  meta?: { createdAt: string; updatedAt: string }
-}
+export type SuiteItem = SharedSuiteItem
 
 export interface WebFlowItem {
   id: string

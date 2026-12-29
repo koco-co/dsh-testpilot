@@ -2,6 +2,7 @@
 
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { delimiter, join } from 'node:path'
+import { toErrorMessage } from '../../shared/utils.js'
 
 export interface ExecTextResult {
   code: number
@@ -50,7 +51,7 @@ export function execTextCommand(
         },
       )
     } catch (error) {
-      done({ code: 1, stdout: '', stderr: error instanceof Error ? error.message : String(error), timedOut: false })
+      done({ code: 1, stdout: '', stderr: toErrorMessage(error), timedOut: false })
     }
   })
 }

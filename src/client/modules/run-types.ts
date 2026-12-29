@@ -1,4 +1,55 @@
 import type { PerfResultData } from './perf.js'
+import type { WebBrowser } from '../../shared/entities.js'
+
+/** 跨模块共享的环境变量条目视图。 */
+export interface EnvVariableItem {
+  key: string
+  value: string
+  secret: boolean
+  masked?: string | null
+}
+
+/** 跨模块共享的测试环境基础视图。 */
+export interface SharedEnvItem {
+  id: string
+  name: string
+  baseUrl: string
+  variables?: EnvVariableItem[]
+  version?: number
+  updatedAt?: string
+}
+
+/** 跨模块共享的测试套件基础视图（已对齐后端 suiteSchema，无过期 caseIds 字段）。 */
+export interface SharedSuiteItem {
+  id: string
+  name: string
+  description: string
+  kind?: string
+  scenarioIds?: string[]
+  webScriptIds: string[]
+  appScriptIds: string[]
+  browsers?: WebBrowser[]
+  retryCount?: number
+  envId: string | null
+  version?: number
+  updatedAt?: string
+  meta?: { createdAt: string; updatedAt: string }
+}
+
+/** 跨模块共享的运行记录最小公共字段。 */
+export interface BaseRunRecord {
+  id: string
+  kind: string
+  status: string
+  startedAt: string
+  finishedAt?: string | null
+  durationMs?: number | null
+  error?: string | null
+  errorDetail?: string | null
+  environmentId?: string | null
+  request: { method: string; url: string }
+  meta?: { createdAt: string; updatedAt: string }
+}
 
 /** 单条断言结果：接口、节点流与 Web 用例共用。 */
 export interface RunAssertion {

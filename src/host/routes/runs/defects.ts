@@ -25,6 +25,7 @@ import {
   
   DEFECT_STATUS } from "../../../shared/entities.js"
 import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError,  assertHumanUiOrigin, assertVersionMatch, createdByOf,  formatZodIssue, getGlobalSecurityLimits,  nextVersion, nowIso,  paginateItems, readJson,  send, sortItems } from "../../core/http.js"
+import { toErrorMessage } from "../../../shared/utils.js"
 
 import { collect,  nextEntityId } from "../../core/storage.js"
 import type { RouteContext } from "../../core/route-context.js"
@@ -222,7 +223,7 @@ export async function handleDefectsRoutes(rc: RouteContext): Promise<boolean> {
       try {
         created = await createGitHubIssue(repo, d)
       } catch (err) {
-        throw new HttpError(502, `推送至 GitHub 失败：${err instanceof Error ? err.message : String(err)}`)
+        throw new HttpError(502, `推送至 GitHub 失败：${toErrorMessage(err)}`)
       }
       const updated: Defect = {
         ...d,
@@ -248,7 +249,7 @@ export async function handleDefectsRoutes(rc: RouteContext): Promise<boolean> {
     try {
       remote = await fetchGitHubIssueState(d.externalRepo || repo, d.externalId)
     } catch (err) {
-      throw new HttpError(502, `拉取 GitHub Issue 状态失败：${err instanceof Error ? err.message : String(err)}`)
+      throw new HttpError(502, `拉取 GitHub Issue 状态失败：${toErrorMessage(err)}`)
     }
     let nextStatus = d.status
     let nextReopenCount = d.reopenCount

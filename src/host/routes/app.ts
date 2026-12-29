@@ -31,6 +31,7 @@ import { AndroidSessionsError } from "../android/sessions.js"
 import { AndroidRemoteError, type AndroidInput, type AndroidKeyName } from "../android/remote.js"
 import { dumpAndroidUiTree } from "../android/ui-tree.js"
 import { AndroidAppsError } from "../android/apps.js"
+import { execTextCommand } from "../android/exec.js"
 import {
   getAppiumStatus,
   probeAppiumUrl,
@@ -1107,18 +1108,10 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         return true
       }
       const prefix = serial ? ['-s', serial] : []
-      let reverse: Array<{ serial: string; local: string; remote: string }> = []
-      let forward: Array<{ serial: string; local: string; remote: string }> = []
-      try {
-        reverse = parsePortList(execFileSync(adbPath, [...prefix, 'reverse', '--list'], { encoding: 'utf8', timeout: 3_000 }))
-      } catch {
-        reverse = []
-      }
-      try {
-        forward = parsePortList(execFileSync(adbPath, [...prefix, 'forward', '--list'], { encoding: 'utf8', timeout: 3_000 }))
-      } catch {
-        forward = []
-      }
+      const revRes = await execTextCommand(adbPath, [...prefix, 'reverse', '--list'], { timeoutMs: 3_000 })
+      const reverse = revRes.code === 0 ? parsePortList(revRes.stdout) : []
+      const fwdRes = await execTextCommand(adbPath, [...prefix, 'forward', '--list'], { timeoutMs: 3_000 })
+      const forward = fwdRes.code === 0 ? parsePortList(fwdRes.stdout) : []
       send(res, 200, { ok: true, serial: serial || null, adbAvailable: true, reverse, forward })
       return true
     }
@@ -1139,10 +1132,9 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         direction === 'reverse'
           ? ['-s', serial, 'reverse', `tcp:${remotePort}`, `tcp:${localPort}`]
           : ['-s', serial, 'forward', `tcp:${localPort}`, `tcp:${remotePort}`]
-      try {
-        execFileSync(adbPath, args, { encoding: 'utf8', timeout: 5_000 })
-      } catch (err) {
-        throw new HttpError(500, `执行 adb ${direction} 失败：${err instanceof Error ? err.message : String(err)}`)
+      const addRes = await execTextCommand(adbPath, args, { timeoutMs: 5_000 })
+      if (addRes.code !== 0) {
+        throw new HttpError(500, `执行 adb ${direction} 失败：${(addRes.stderr || addRes.stdout || `exit=${addRes.code}`).trim()}`)
       }
       await writeAudit('android.port.add', serial, `${direction} host=${localPort} device=${remotePort}`)
       send(res, 200, { ok: true, serial, direction, localPort, remotePort })
@@ -1160,10 +1152,9 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
       const adbPath = await resolveAdb()
       if (!adbPath) throw new HttpError(503, '未检测到可用 adb')
       const args = spec ? ['-s', serial, direction, '--remove', spec] : ['-s', serial, direction, '--remove-all']
-      try {
-        execFileSync(adbPath, args, { encoding: 'utf8', timeout: 5_000 })
-      } catch (err) {
-        throw new HttpError(500, `移除 adb ${direction} 规则失败：${err instanceof Error ? err.message : String(err)}`)
+      const rmRes = await execTextCommand(adbPath, args, { timeoutMs: 5_000 })
+      if (rmRes.code !== 0) {
+        throw new HttpError(500, `移除 adb ${direction} 规则失败：${(rmRes.stderr || rmRes.stdout || `exit=${rmRes.code}`).trim()}`)
       }
       await writeAudit('android.port.remove', serial, `${direction} ${spec || 'all'}`)
       send(res, 200, { ok: true, serial, direction, removed: spec || 'all' })

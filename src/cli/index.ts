@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { toErrorMessage } from '../shared/utils.js'
 
 interface ParsedArgs {
   args: string[]
@@ -216,7 +217,7 @@ function readRawInput(flags: Record<string, string>, directFlag = 'data'): strin
     } catch (err) {
       failJson({
         code: 'FILE_READ_FAILED',
-        error: `无法读取文件 ${flags.file}：${err instanceof Error ? err.message : String(err)}`,
+        error: `无法读取文件 ${flags.file}：${toErrorMessage(err)}`,
         hint: '请检查文件路径是否存在且可读，或改用 --stdin 传入。',
       })
     }
@@ -241,7 +242,7 @@ function readJsonInput(flags: Record<string, string>): unknown {
   } catch (err) {
     failJson({
       code: 'INVALID_JSON',
-      error: `JSON 解析失败：${err instanceof Error ? err.message : String(err)}`,
+      error: `JSON 解析失败：${toErrorMessage(err)}`,
       hint: '建议使用 --stdin 传入合法 JSON，避免 shell 引号转义破坏格式。',
     })
   }
@@ -386,7 +387,7 @@ function parseOptionalJson(raw: string | undefined, label: string): unknown {
   } catch (err) {
     failJson({
       code: 'INVALID_JSON',
-      error: `${label} 不是合法 JSON：${err instanceof Error ? err.message : String(err)}`,
+      error: `${label} 不是合法 JSON：${toErrorMessage(err)}`,
     })
   }
 }
@@ -589,7 +590,7 @@ async function main(): Promise<void> {
       failJson(
         {
           code: 'HOST_UNREACHABLE',
-          error: `无法连接 TestPilot 宿主（${baseUrl}）：${err instanceof Error ? err.message : String(err)}`,
+          error: `无法连接 TestPilot 宿主（${baseUrl}）：${toErrorMessage(err)}`,
           hint: '请确认 DSH 宿主处于运行状态后执行 tp doctor 检查。',
           recoverable: true,
         },
@@ -1185,7 +1186,7 @@ async function main(): Promise<void> {
 main().catch((err) => {
   failJson({
     code: 'CLI_INTERNAL_ERROR',
-    error: err instanceof Error ? err.message : String(err),
+    error: toErrorMessage(err),
     recoverable: false,
   })
 })

@@ -1,17 +1,9 @@
 /**
  * dsh-testpilot APP 自动化模块共享类型与辅助函数。
  */
+import type { SharedSuiteItem } from '../run-types.js'
 
-export interface SuiteItem {
-  id: string
-  name: string
-  description: string
-  kind?: string
-  caseIds: string[]
-  webScriptIds: string[]
-  appScriptIds: string[]
-  envId: string | null
-  updatedAt?: string
+export interface SuiteItem extends SharedSuiteItem {
   meta: { createdAt: string; updatedAt: string }
 }
 

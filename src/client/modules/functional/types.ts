@@ -6,6 +6,7 @@
  */
 
 import type { ClarificationOption } from '../../../shared/clarification.js'
+import type { BaseRunRecord } from '../run-types.js'
 
 export type { ClarificationOption }
 
@@ -90,17 +91,7 @@ export interface ExperienceItem {
 }
 
 
-export interface RunRecord {
-  id: string
-  kind: string
-  status: string
-  startedAt: string
-  finishedAt?: string | null
-  durationMs?: number | null
-  error?: string | null
-  errorDetail?: string | null
-  request: { method: string; url: string }
-  meta?: { createdAt: string; updatedAt: string }
+export interface RunRecord extends BaseRunRecord {
   [key: string]: any
 }
 

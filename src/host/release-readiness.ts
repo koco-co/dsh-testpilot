@@ -2,6 +2,7 @@
  * 跨模块发版质量评估报告（Release Readiness）聚合引擎与 Markdown/HTML 渲染器。
  */
 import type { BatchRun, Defect, Run } from '../shared/entities.js'
+import { escapeHtml as escHtml } from '../shared/utils.js'
 
 export type ReleaseDecision = 'READY' | 'CONDITIONAL' | 'BLOCKED'
 
@@ -227,9 +228,6 @@ export function renderReleaseReadinessMarkdown(report: ReleaseReadinessReport): 
   }
   return lines.join('\n') + '\n'
 }
-
-const escHtml = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export function renderReleaseReadinessHtml(report: ReleaseReadinessReport): string {
   const badgeColor = report.decision === 'READY' ? '#16a34a' : report.decision === 'CONDITIONAL' ? '#d97706' : '#dc2626'

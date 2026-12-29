@@ -2,6 +2,7 @@
  * dsh-testpilot 接口自动化模块的本地视图类型。
  */
 import type { ScenarioStepRecord } from '../scenario.js'
+import type { BaseRunRecord, EnvVariableItem, SharedEnvItem, SharedSuiteItem } from '../run-types.js'
 
 /** 接口自动化跨页上下文筛选：从节点流/接口详情跳到测试用例库并定位关联用例。 */
 export const API_ACTIONS = {
@@ -53,12 +54,8 @@ export interface ApiItem {
   updatedAt: string
 }
 
-export interface EnvItem {
-  id: string
-  name: string
-  baseUrl: string
-  variables: Array<{ key: string; value: string; secret: boolean; masked?: string | null }>
-  version?: number
+export interface EnvItem extends SharedEnvItem {
+  variables: EnvVariableItem[]
   updatedAt: string
 }
 
@@ -75,42 +72,19 @@ export interface CaseItem {
   meta?: { createdAt: string; updatedAt: string }
 }
 
-export interface RunRecord {
-  id: string
-  kind: string
-  status: string
-  startedAt: string
-  finishedAt?: string | null
-  durationMs?: number | null
+export interface RunRecord extends BaseRunRecord {
   ms?: number | null
   steps?: Array<{ name?: string; title?: string; method?: string; kind?: string; status?: string; statusCode?: number | null; error?: string | null; errorDetail?: string | null; ms?: number; durationMs?: number }>
   interfaceId?: string | null
-  environmentId?: string | null
-  error?: string | null
-  errorDetail?: string | null
-  request: { method: string; url: string }
   response?: { status: number; ms?: number; body?: string; bodyPreview?: string; durationMs?: number } | null
   extracted?: Record<string, string>
   assertions?: Array<{ name?: string; type?: string; passed: boolean; expected?: unknown; actual?: unknown; message?: string }>
-  meta?: { createdAt: string; updatedAt: string }
 }
 
 export type RunItem = RunRecord
 
-export interface SuiteItem {
-  id: string
-  name: string
-  description: string
-  kind?: string
-  caseIds: string[]
+export interface SuiteItem extends SharedSuiteItem {
   scenarioIds: string[]
-  webScriptIds: string[]
-  appScriptIds: string[]
-  retryCount?: number
-  envId: string | null
-  version?: number
-  updatedAt?: string
-  meta?: { createdAt: string; updatedAt: string }
 }
 
 export interface FixtureItem {

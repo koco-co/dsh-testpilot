@@ -5,6 +5,16 @@ export function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** HTML 特殊字符转义（含单引号 &#39;），统一供运行报告与发版评估 HTML 渲染复用。 */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 /** 提取宿主随错误响应返回的原始详情；只用于前端「详情」折叠区，不参与失败判定。 */
 export function toErrorDetail(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null

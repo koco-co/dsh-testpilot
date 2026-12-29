@@ -1,7 +1,7 @@
 /** 运行报告生成（Markdown / JSON / HTML / PDF）与失败缺陷派生。 */
 
 import type { Defect, Interface, Run } from '../../shared/entities.js'
-import { formatPercent } from '../../shared/utils.js'
+import { escapeHtml as escapeHtmlText, formatPercent } from '../../shared/utils.js'
 import { nowIso } from './http.js'
 
 /** 失败三因归类展示名（运行报告/页面共用）。 */
@@ -132,10 +132,6 @@ function reportValue(value: unknown): string {
   } catch {
     return String(value)
   }
-}
-
-function escapeHtmlText(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
 }
 
 function reportAssertions(run: Run): Array<{ where: string; type: string; ok: boolean; expected: unknown; actual: unknown; message: string }> {
