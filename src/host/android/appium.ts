@@ -9,6 +9,7 @@
 import { chmod, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'node:child_process'
+import type { WebSpawnFn } from '../web.js'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { artifactsRoot, pluginRoot, prepareArtifactDir } from '../web.js'
@@ -289,16 +290,7 @@ export interface RunAppOptions {
   timeoutMs?: number
   variables?: Record<string, string>
   runId: string
-  spawn: (spec: {
-    signal?: AbortSignal
-    argv: string[]
-    cwd?: string
-    stdio?: { stdin: 'ignore'; stdout: { maxBytes: number }; stderr: { maxBytes: number } }
-    graceMs?: number
-  }) => {
-    done: Promise<{ exitCode: number | null; signal?: string | null }>
-    collected?: { stdout?: { text?: string }; stderr?: { text?: string } }
-  }
+  spawn: WebSpawnFn
   resolveExecutable: (command: string) => Promise<string | null> | string | null
   artifactsRoot?: string
   signal?: AbortSignal

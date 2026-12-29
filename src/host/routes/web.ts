@@ -19,7 +19,7 @@ import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../c
 import { collect, nextEntityId } from "../core/storage.js"
 import type { RouteContext } from "../core/route-context.js"
 import { describeHostError } from "../errors.js"
-import { artifactsRoot, buildControlledExploreScript, probeWritableDir, runWebCodegen, runWebScript, writeRunLog, type WebOutcome, type WebSpawnFn } from "../web.js"
+import { artifactsRoot, buildControlledExploreScript, probeWritableDir, runWebCodegen, runWebScript, writeRunLog, type WebOutcome } from "../web.js"
 import { redactText } from "../redact.js"
 import { emitRunEvent } from "../core/run-events.js"
 import { consumeOneTimeCredential } from "../core/credentials.js"
@@ -374,7 +374,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
             headless: script.headless,
             timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
             runId,
-            spawn: ctx.subprocess!.spawn.bind(ctx.subprocess) as unknown as WebSpawnFn,
+            spawn: ctx.subprocess!.spawn.bind(ctx.subprocess),
             resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
             artifactsRoot: webArtifactRoot,
             allowlist: wsSec.allowlist,
@@ -463,7 +463,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       headless: script.headless,
       timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
       runId,
-      spawn: ctx.subprocess.spawn.bind(ctx.subprocess) as unknown as WebSpawnFn,
+      spawn: ctx.subprocess.spawn.bind(ctx.subprocess),
       resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
       artifactsRoot: webArtifactRoot,
       allowlist: wsSec.allowlist,
@@ -626,7 +626,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
     }
     if (!ctx.subprocess) throw new HttpError(503, '当前宿主未提供 subprocess 服务，无法启动 Playwright 录制器')
     const nodeExe = await ctx.subprocess.resolveExecutable('node')
-    const outcome = await runWebCodegen(ctx.subprocess.spawn as unknown as WebSpawnFn, nodeExe, {
+    const outcome = await runWebCodegen(ctx.subprocess.spawn.bind(ctx.subprocess), nodeExe, {
       url: targetUrl,
       baseUrl: envBaseUrl,
       timeoutMs: typeof raw.timeoutMs === 'number' ? raw.timeoutMs : undefined,
@@ -765,7 +765,7 @@ export async function handleWebRoutes(rc: RouteContext): Promise<boolean> {
       variables: {},
       headless: true,
       timeoutMs: 90_000,
-      spawn: ctx.subprocess.spawn.bind(ctx.subprocess) as unknown as WebSpawnFn,
+      spawn: ctx.subprocess.spawn.bind(ctx.subprocess),
       resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
       artifactsRoot: artRoot,
       allowlist: wsSec.allowlist,

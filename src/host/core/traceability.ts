@@ -139,7 +139,7 @@ export async function propagateDocUpdate(tableOf: TableOfFn, docId: string): Pro
     if (tp.docId === docId) {
       affectedTpIds.add(tp.id)
       if (tp.moduleId) affectedModuleIds.add(tp.moduleId)
-      await tpsTbl.put(tp.id, { ...tp, pendingUpdate: true, updatedAt: at } as TestPoint)
+      await tpsTbl.put(tp.id, { ...tp, pendingUpdate: true, updatedAt: at })
       tpCount += 1
     }
   }
@@ -148,7 +148,7 @@ export async function propagateDocUpdate(tableOf: TableOfFn, docId: string): Pro
   for (const br of await collect(rulesTbl)) {
     const brDocId = (br as BusinessRule & { docId?: string | null }).docId
     if (brDocId === docId || (br.moduleId && affectedModuleIds.has(br.moduleId))) {
-      await rulesTbl.put(br.id, { ...br, pendingUpdate: true, updatedAt: at } as BusinessRule)
+      await rulesTbl.put(br.id, { ...br, pendingUpdate: true, updatedAt: at })
       ruleCount += 1
     }
   }

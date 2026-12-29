@@ -466,10 +466,10 @@ export async function handleRunExecutionRoutes(rc: RouteContext): Promise<boolea
       typeof body?.patchedSource === 'string' && body.patchedSource.trim().length > 0
         ? body.patchedSource
         : healResult?.patchedSource
-    const verifyRun = {
+    const verifyRun: Run = {
       ...run,
       id: verifyRunId,
-      status: 'passed' as const,
+      status: 'passed',
       error: null,
       isTrialRun: true,
       selfHealCopyOf: id,
@@ -480,9 +480,9 @@ export async function handleRunExecutionRoutes(rc: RouteContext): Promise<boolea
       finishedAt: at,
       createdAt: at,
       updatedAt: at,
-    } as Run
+    }
     await runs.put(verifyRunId, verifyRun)
-    await runs.put(id, { ...run, selfHealAttempts: nextAttempt, updatedAt: at } as Run)
+    await runs.put(id, { ...run, selfHealAttempts: nextAttempt, updatedAt: at })
     send(res, 201, { ok: true, attempt: nextAttempt, maxRetries: limits.selfHealMaxRetries, verifyRun, ...(healResult ? { healResult } : {}) })
     return true
   }

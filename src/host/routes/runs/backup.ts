@@ -82,20 +82,25 @@ export async function handleBackupRoutes(rc: RouteContext): Promise<boolean> {
     const tables: Record<string, Record<string, unknown>> = {}
     const counts: Record<string, number> = {}
     for (const name of Object.keys(domainSpec.tables)) {
-      const table = store.table<Record<string, unknown>>(name)
       const rows: Record<string, unknown> = {}
       let count = 0
-      for await (const [key, value] of table.entries()) {
-        if (name === 'settings' && isExcludedSecuritySettingKey(key)) continue
-        if (name === 'runs' && value && typeof value === 'object') {
-          rows[key] = sanitizeRun(value as unknown as Run) as unknown as Record<string, unknown>
-        } else if (name === 'aiinvocations' && value && typeof value === 'object') {
-          const rec = value as Record<string, unknown>
-          rows[key] = { ...rec, sessionId: redactSessionId(typeof rec.sessionId === 'string' ? rec.sessionId : '') }
-        } else {
-          rows[key] = value as Record<string, unknown>
+      if (name === 'runs') {
+        for await (const [key, value] of store.table<Run>('runs').entries()) {
+          rows[key] = sanitizeRun(value)
+          count += 1
         }
-        count += 1
+      } else {
+        const table = store.table<Record<string, unknown>>(name)
+        for await (const [key, value] of table.entries()) {
+          if (name === 'settings' && isExcludedSecuritySettingKey(key)) continue
+          if (name === 'aiinvocations' && value && typeof value === 'object') {
+            const rec = value as Record<string, unknown>
+            rows[key] = { ...rec, sessionId: redactSessionId(typeof rec.sessionId === 'string' ? rec.sessionId : '') }
+          } else {
+            rows[key] = value
+          }
+          count += 1
+        }
       }
       tables[name] = rows
       counts[name] = count

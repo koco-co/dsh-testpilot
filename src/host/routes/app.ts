@@ -805,8 +805,8 @@ export async function handleAppRoutes(rc: RouteContext): Promise<boolean> {
         timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
         variables,
         runId,
-        spawn: ctx.subprocess.spawn.bind(ctx.subprocess) as unknown as Parameters<typeof runAppScriptProcess>[0]['spawn'],
-        resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command) as unknown as string | null,
+        spawn: ctx.subprocess.spawn.bind(ctx.subprocess),
+        resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
         artifactsRoot: appArtifactRoot,
       })
 

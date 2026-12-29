@@ -35,9 +35,9 @@ export interface WebOutcome {
 export interface WebSpawnSpecLike {
   signal?: AbortSignal
   argv: readonly string[]
-  cwd: string
-  stdio: unknown
-  graceMs: number
+  cwd?: string
+  stdio?: unknown
+  graceMs?: number
 }
 
 export interface WebSpawnHandleLike {

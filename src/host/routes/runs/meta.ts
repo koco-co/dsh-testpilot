@@ -34,12 +34,7 @@ import { toErrorMessage } from "../../../shared/utils.js"
 
 export async function handleRunsMetaRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method,  activeProjectId, domain,    tableOf } = rc
-  const {
-    docs, testpoints, cases,  
-    webscripts, scenarios,     clarifications, defects } = rc.tables
-  const {
-    
-    writeAudit } = rc.services
+  const { writeAudit } = rc.services
 
   if (method === 'POST' && path === '/tp/api/ai/invocations') {
     const raw = (await readJson(req)) as Record<string, unknown>
@@ -160,15 +155,15 @@ export async function handleRunsMetaRoutes(rc: RouteContext): Promise<boolean> {
     const tableForKind = (k: AiGenerationKind) => {
       switch (k) {
         case 'rule': return tableOf<Record<string, unknown>>('businessrules')
-        case 'point': return testpoints as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
-        case 'clarification': return clarifications as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
-        case 'testcase': return cases as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
-        case 'scenario': return scenarios as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
-        case 'webscript': return webscripts as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'point': return tableOf<Record<string, unknown>>('testpoints')
+        case 'clarification': return tableOf<Record<string, unknown>>('clarifications')
+        case 'testcase': return tableOf<Record<string, unknown>>('cases')
+        case 'scenario': return tableOf<Record<string, unknown>>('scenarios')
+        case 'webscript': return tableOf<Record<string, unknown>>('webscripts')
         case 'perfscenario': return tableOf<Record<string, unknown>>('perfscenarios')
         case 'caseSpec': return tableOf<Record<string, unknown>>('casespecs')
-        case 'docNormalize': return docs as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
-        case 'defect': return defects as unknown as ReturnType<typeof tableOf<Record<string, unknown>>>
+        case 'docNormalize': return tableOf<Record<string, unknown>>('docs')
+        case 'defect': return tableOf<Record<string, unknown>>('defects')
       }
     }
 
