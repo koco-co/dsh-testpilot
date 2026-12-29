@@ -841,12 +841,11 @@ export function createPerfRecordsOverviewSection(
               { key: 'plans', label: '压测计划', onClick: () => navigateWorkbench('perf', 'plans') },
             ],
           }),
-          h('button', { key: 'new', type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario'), title: '打开新建压测场景', 'aria-label': '打开新建压测场景', 'data-testid': 'perf-quick-new-scenario' }, '新建场景'),
+          h('button', { key: 'new', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario'), title: '打开新建压测场景', 'aria-label': '打开新建压测场景', 'data-testid': 'perf-quick-new-scenario' }, '新建场景'),
         ],
       }),
       aiSessionId ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并预填好压测上下文，确认或补充后即可发送分析。') : null,
       h(QuickStartGrid, {
-        primaryFirst: false,
         cards: [
           { title: '配置压测环境与数据', tag: '准备阶段', desc: '复用测试环境地址并准备参数化数据集，支持绑定 Prometheus 监控采集。', cta: '去配置环境 →', onClick: () => navigateWorkbench('perf', 'environments') },
           { title: '编排压测场景', tag: 'HTTP 压测', desc: '设置目标接口、并发用户数与持续时长，或进入测试模式生成压测方案。', cta: '新建压测场景 →', onClick: () => requestPageAction('perf', 'scenarios', 'perf:new-scenario') },
@@ -863,46 +862,52 @@ export function createPerfRecordsOverviewSection(
         h(StatCard, { label: '压测计划', value: plans.data?.items.length ?? 0 }),
         h(StatCard, { label: '服务器数据采集', value: collectors.data?.items.length ?? 0 }),
       ),
+      activeRuns.length === 0
+        ? h(
+            'div',
+            { className: 'tp-idle-strip' },
+            h(
+              'div',
+              { className: 'tp-flex-row tp-gap-2' },
+              h('strong', null, '当前执行'),
+              h('span', { className: 'tp-hint tp-m-0' }, '当前没有排队或执行中的压测。'),
+            ),
+            h('span', { className: 'tp-pill tp-pill-gray' }, '0 个进行中'),
+          )
+        : h(
+            'div',
+            { className: 'tp-panel' },
+            h('div', { className: 'tp-panel-head' }, h('h3', null, '当前执行'), h('span', { className: 'tp-hint' }, activeRuns.length + ' 个进行中')),
+            h('div', { className: 'tp-stack tp-px-4 tp-py-3' }, activeRuns.map((run) => h('div', { key: run.id, className: 'tp-kv' },
+              h('span', null, '内置 HTTP · ' + run.request.method + ' ' + run.request.url),
+              h('span', null, nowText(run.startedAt)),
+            ))),
+          ),
       h(
         'div',
-        { className: 'tp-chart-grid' },
-        h(
-          'div',
-          { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '当前执行'), h('span', { className: 'tp-hint' }, activeRuns.length + ' 个进行中')),
-          activeRuns.length === 0
-            ? h(Empty, { text: '当前没有排队或执行中的压测。' })
-            : h('div', { className: 'tp-stack', style: { padding: '12px 16px' } }, activeRuns.map((run) => h('div', { key: run.id, className: 'tp-kv' },
-                h('span', null, '内置 HTTP · ' + run.request.method + ' ' + run.request.url),
-                h('span', null, nowText(run.startedAt)),
-              ))),
-        ),
-        h(
-          'div',
-          { className: 'tp-panel' },
-          h('div', { className: 'tp-panel-head' }, h('h3', null, '最近完成'), last ? h('span', { className: 'tp-hint' }, last.id) : null),
-          last && last.perf
-            ? h(
+        { className: 'tp-panel' },
+        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近完成'), last ? h('span', { className: 'tp-hint' }, last.id) : null),
+        last && last.perf
+          ? h(
+              'div',
+              null,
+              h(
                 'div',
-                null,
+                { className: 'tp-perf-metric-grid' },
+                h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, '请求数'), h('span', { className: 'tp-perf-metric-val' }, String(last.perf.total))),
+                h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, 'TPS'), h('span', { className: 'tp-perf-metric-val' }, (last.perf.tps ?? last.perf.rps).toFixed(1))),
+                h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, 'P95'), h('span', { className: 'tp-perf-metric-val' }, formatLatency(last.perf.p95Ms))),
+                h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, 'P99'), h('span', { className: 'tp-perf-metric-val' }, formatLatency(last.perf.p99Ms ?? last.perf.p95Ms))),
                 h(
                   'div',
-                  { className: 'tp-perf-metric-grid' },
-                  h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, '请求数'), h('span', { className: 'tp-perf-metric-val' }, String(last.perf.total))),
-                  h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, 'TPS'), h('span', { className: 'tp-perf-metric-val' }, (last.perf.tps ?? last.perf.rps).toFixed(1))),
-                  h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, 'P95'), h('span', { className: 'tp-perf-metric-val' }, formatLatency(last.perf.p95Ms))),
-                  h('div', { className: 'tp-perf-metric-tile' }, h('span', { className: 'tp-perf-metric-label' }, 'P99'), h('span', { className: 'tp-perf-metric-val' }, formatLatency(last.perf.p99Ms ?? last.perf.p95Ms))),
-                  h(
-                    'div',
-                    { className: `tp-perf-metric-tile${last.perf.errorRate > 0.05 ? ' is-danger' : last.perf.errorRate === 0 ? ' is-ok' : ''}` },
-                    h('span', { className: 'tp-perf-metric-label' }, '错误率'),
-                    h('span', { className: 'tp-perf-metric-val' }, (last.perf.errorRate * 100).toFixed(2) + '%'),
-                  ),
+                  { className: `tp-perf-metric-tile${last.perf.errorRate > 0.05 ? ' is-danger' : last.perf.errorRate === 0 ? ' is-ok' : ''}` },
+                  h('span', { className: 'tp-perf-metric-label' }, '错误率'),
+                  h('span', { className: 'tp-perf-metric-val' }, (last.perf.errorRate * 100).toFixed(2) + '%'),
                 ),
-                h('div', { className: 'tp-row', style: { padding: '0 16px 14px', justifyContent: 'flex-end' } }, h(Button, { size: 'sm', onClick: () => setReportId(last.id) }, '查看报告')),
-              )
-            : h(Empty, { text: '暂无已完成的压测' }),
-        ),
+              ),
+              h('div', { className: 'tp-flex-row tp-flex-end tp-px-4', style: { paddingBottom: 14 } }, h(Button, { size: 'sm', onClick: () => setReportId(last.id) }, '查看报告')),
+            )
+          : h(Empty, { text: '暂无已完成的压测' }),
       ),
       h(
         'div',
@@ -949,9 +954,9 @@ export function createPerfRecordsOverviewSection(
               hint: '支持 Prometheus 兼容 HTTP 数据源；默认地址 http://127.0.0.1:9090，也可直接填完整 .../api/v1/query_range。',
               action: h(Button, { variant: 'default', onClick: () => requestPageAction('perf', 'collectors', 'perf:new-collector') }, '新建采集器'),
             })
-          : h('div', { className: 'tp-stack', style: { padding: '12px 16px' } },
+          : h('div', { className: 'tp-stack tp-px-4 tp-py-3' },
               (collectors.data?.items ?? []).slice(0, 3).map((collector) => h('div', { key: collector.id, className: 'tp-card tp-stack' },
-                h('div', { className: 'tp-row', style: { justifyContent: 'space-between' } },
+                h('div', { className: 'tp-flex-between' },
                   h('strong', null, collector.name),
                   h('span', { className: 'tp-hint' }, collector.panels.length + ' 个面板'),
                 ),

@@ -808,10 +808,10 @@ export function createDbQueryPage(kit: ClientKit) {
           { className: 'tp-sql-main' },
       h(
         'div',
-        { className: 'tp-panel', style: { padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14 } },
+        { className: 'tp-panel tp-p-4 tp-flex-col tp-gap-3' },
         h(
           'div',
-          { className: 'tp-row', style: { alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+          { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
           h(
             Select,
             {
@@ -974,10 +974,10 @@ export function createDbQueryPage(kit: ClientKit) {
               h('h3', null, '查询结果'),
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
                 h(
                   'span',
-                  { className: 'tp-hint', style: { margin: 0 } },
+                  { className: 'tp-hint tp-m-0' },
                   result.rowCount > result.rows.length
                     ? `返回 ${result.rows.length} 行（共 ${result.rowCount} 行，仅展示前 ${result.rows.length} 行） · ${result.ms}ms`
                     : `返回 ${result.rowCount} 行 · ${result.ms}ms`,
@@ -1017,7 +1017,7 @@ export function createDbQueryPage(kit: ClientKit) {
           )
         : h(
             'div',
-            { className: 'tp-panel', style: { padding: '18px' } },
+            { className: 'tp-panel tp-p-4' },
             error
               ? h(ErrorBanner, { error, detail: errorDetail })
               : h(Empty, { text: '暂无查询结果', hint: '点击左侧数据表的「查前20」，或输入只读 SQL 后按 Cmd/Ctrl+Enter 执行。' }),

@@ -364,8 +364,10 @@ try {
   await envTrigger.click()
   await page.locator('.tp-select-option', { hasText: 'E2E_STUB_ENV' }).first().click()
 
-  // 点击执行并等待响应区出现返回值与响应字段速采
-  await drawer.locator('.tp-split-workbench button.tp-btn-primary', { hasText: '执行' }).click()
+  // 点击执行并等待响应区出现返回值与响应字段速采（草稿态下顶栏「确认」为唯一 primary，此处「执行」为次级按钮）
+  const drawerPrimaryCount = await drawer.locator('button.tp-btn-primary:visible').count()
+  assert(drawerPrimaryCount === 1, `接口详情抽屉应仅保留 1 个可见主按钮，实际：${drawerPrimaryCount}`)
+  await drawer.locator('.tp-split-workbench').getByRole('button', { name: '执行', exact: true }).click()
   await drawer.locator('.tp-split-workbench').locator('text=响应字段速采').first().waitFor({ state: 'visible', timeout: 10000 })
   await drawer.locator('.tp-split-workbench').locator('text=admin').first().waitFor({ state: 'visible', timeout: 10000 })
 
@@ -768,7 +770,7 @@ try {
   // 填写双列结构化步骤（新增第 2 步）
   await caseDrawer.locator('textarea[aria-label="步骤 1 操作"]').fill('发送第一次支付成功回调请求')
   await caseDrawer.locator('textarea[aria-label="步骤 1 预期结果"]').fill('订单状态变更为已支付，返回 200')
-  await caseDrawer.locator('button', { hasText: '+ 添加步骤' }).click()
+  await caseDrawer.locator('button', { hasText: '添加步骤' }).click()
   await caseDrawer.locator('textarea[aria-label="步骤 2 操作"]').fill('使用相同流水号重放支付成功回调')
   await caseDrawer.locator('textarea[aria-label="步骤 2 预期结果"]').fill('返回幂等成功，不重复扣减库存或入账')
 
@@ -846,8 +848,8 @@ try {
   await rowA.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
   await rowB.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
 
-  // KPI 必须由完整状态机生成（含草稿与归档终态），各状态卡片之和不得与总数出现缺口。
-  const defectKpis = await page.locator('.tp-kpis .tp-card').evaluateAll((cards) =>
+  // KPI 精简为 5 张核心卡片，其余 4 个次要状态收纳在「更多状态」折叠区内，合并后各状态之和仍须等于总数。
+  const defectCoreKpis = await page.locator('.tp-kpis .tp-card').evaluateAll((cards) =>
     Object.fromEntries(
       cards.map((card) => [
         card.querySelector('h3')?.textContent?.trim() ?? '',
@@ -855,8 +857,20 @@ try {
       ]),
     ),
   )
+  const moreStatsDetails = page.locator('details.tp-defect-more-stats')
+  await moreStatsDetails.locator('summary').click()
+  const secondaryKpis = await moreStatsDetails.locator('.tp-defect-more-stats-body .tp-pill').evaluateAll((pills) =>
+    Object.fromEntries(
+      pills.map((pill) => {
+        const text = pill.textContent?.trim() ?? ''
+        const m = /^(.+?)\s+(\d+)$/.exec(text)
+        return m ? [m[1], Number(m[2])] : [text, Number.NaN]
+      }),
+    ),
+  )
+  const defectKpis = { ...defectCoreKpis, ...secondaryKpis }
   for (const label of ['缺陷总数', '草稿', '待处理', '处理中', '已解决', '已关闭', '已拒绝', '重复', '无法复现']) {
-    assert(Object.prototype.hasOwnProperty.call(defectKpis, label), `缺陷 KPI 缺少 ${label} 卡片：${JSON.stringify(defectKpis)}`)
+    assert(Object.prototype.hasOwnProperty.call(defectKpis, label), `缺陷 KPI 缺少 ${label} 统计：${JSON.stringify(defectKpis)}`)
   }
   const defectStatusSum = Object.entries(defectKpis)
     .filter(([label]) => label !== '缺陷总数')
@@ -1678,8 +1692,8 @@ try {
   await kvPopup.waitFor({ state: 'hidden', timeout: 5000 })
   assert((await kvValInput.inputValue()) === 'Bearer {{e2e_token}}', `#366 Enter 选中后应补全为 Bearer {{e2e_token}}，实际：${await kvValInput.inputValue()}`)
 
-  // #367 KvJsonEditor 点击「+ 添加项」应立即展示并保留空白草稿行
-  await headerField.getByRole('button', { name: '+ 添加项', exact: true }).click()
+  // #367 KvJsonEditor 点击「添加项」应立即展示并保留空白草稿行
+  await headerField.getByRole('button', { name: '添加项', exact: true }).click()
   const kvKeyInput2 = headerField.getByLabel('键名 2')
   await kvKeyInput2.waitFor({ state: 'visible', timeout: 5000 })
   await kvKeyInput2.fill('X-Draft-Row')

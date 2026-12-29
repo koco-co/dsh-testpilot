@@ -360,13 +360,15 @@ export function createDefectModule(kit: DefectModuleKit) {
       ),
       h(
         'div',
-        { className: 'tp-kpis tp-defect-kpis' },
+        { className: 'tp-kpis tp-kpis-5' },
         h(StatCard, { label: '缺陷总数', value: counts.total }),
-        ...DEFECT_STATUS_ORDER.map((status) =>
+        ...(['open', 'in_progress', 'resolved', 'closed'] as DefectStatus[]).map((status) =>
           h(StatCard, { key: status, label: DEFECT_STATUS_LABEL[status], value: byStatus(status) }),
         ),
       ),
       (() => {
+        const secondaryStatuses: DefectStatus[] = ['draft', 'rejected', 'duplicate', 'cannot_reproduce']
+        const secondaryTotal = secondaryStatuses.reduce((sum, st) => sum + byStatus(st), 0)
         const reopenedItems = items.filter((d) => (d.reopenCount ?? 0) > 0)
         const openBlocking = items.filter(
           (d) =>
@@ -375,15 +377,15 @@ export function createDefectModule(kit: DefectModuleKit) {
         )
         return h(
           'div',
-          { className: 'tp-surface-box', 'data-testid': 'defect-quality-strip', style: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' } },
+          { className: 'tp-surface-box tp-flex-row tp-flex-wrap tp-gap-2', 'data-testid': 'defect-quality-strip' },
           h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '质量分布'),
           h('span', { className: openBlocking.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-green' }, `未关闭高危/阻断 ${openBlocking.length}`),
           h('span', { className: reopenedItems.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-gray' }, `反复重开 ${reopenedItems.length}`),
           milestoneOptions.length > 0
             ? h(
                 'div',
-                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, '里程碑：'),
+                { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
+                h('span', { className: 'tp-hint tp-m-0' }, '里程碑：'),
                 ...milestoneOptions.slice(0, 6).map((ms) => {
                   const cnt = items.filter((d) => (d.milestone ?? '').trim() === ms).length
                   return h(
@@ -398,42 +400,71 @@ export function createDefectModule(kit: DefectModuleKit) {
                   )
                 }),
               )
-            : h('span', { className: 'tp-hint', style: { margin: 0 } }, '新建或编辑缺陷时可关联版本/里程碑，自动反哺发版质量评估。'),
+            : h('span', { className: 'tp-hint tp-m-0' }, '新建或编辑缺陷时可关联版本/里程碑，自动反哺发版质量评估。'),
+          h(
+            'details',
+            { className: 'tp-defect-more-stats', style: { marginLeft: 'auto' } },
+            h('summary', null, `更多状态（${secondaryTotal}）▾`),
+            h(
+              'div',
+              { className: 'tp-defect-more-stats-body' },
+              ...secondaryStatuses.map((st) =>
+                h('span', { key: st, className: 'tp-pill tp-pill-gray' }, `${DEFECT_STATUS_LABEL[st]} ${byStatus(st)}`),
+              ),
+            ),
+          ),
         )
       })(),
-      h(
-        'div',
-        { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '严重级分布')),
-        (() => {
-          const order: Array<{ value: string; label: string; color: string }> = [
-            { value: 'blocker', label: '阻断', color: 'var(--tp-danger-text)' },
-            { value: 'critical', label: '严重', color: 'var(--tp-warning-text)' },
-            { value: 'normal', label: '一般', color: 'var(--tp-info-text)' },
-            { value: 'minor', label: '轻微', color: 'var(--tp-text-tertiary)' },
-          ]
-          const rows = order.map((entry) => ({
-            ...entry,
-            count: items.filter((item) => item.severity === entry.value).length,
-          }))
-          const total = rows.reduce((sum, row) => sum + row.count, 0)
-          if (total === 0) return h(Empty, { text: '暂无缺陷记录，登记后自动统计严重级分布。' })
-          return h(
-            'div',
-            { className: 'tp-sev-list' },
-            rows.map((row) => {
-              const pct = Math.round((row.count / total) * 100)
-              return h(
+      (() => {
+        const order: Array<{ value: string; label: string; color: string }> = [
+          { value: 'blocker', label: '阻断', color: 'var(--tp-danger-text)' },
+          { value: 'critical', label: '严重', color: 'var(--tp-warning-text)' },
+          { value: 'normal', label: '一般', color: 'var(--tp-info-text)' },
+          { value: 'minor', label: '轻微', color: 'var(--tp-text-tertiary)' },
+        ]
+        const rows = order.map((entry) => ({
+          ...entry,
+          count: items.filter((item) => item.severity === entry.value).length,
+        }))
+        const total = rows.reduce((sum, row) => sum + row.count, 0)
+        return h(
+          'details',
+          { className: 'tp-panel tp-sev-disclosure' },
+          h(
+            'summary',
+            null,
+            h(
+              'div',
+              { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
+              h('h3', null, '严重级分布'),
+              h(
                 'div',
-                { key: row.value, className: 'tp-sev-row' },
-                h('span', { className: 'tp-sev-name' }, row.label),
-                h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: `${pct}%`, background: row.color } })),
-                h('span', { className: 'tp-sev-num' }, `${row.count} · ${pct}%`),
-              )
-            }),
-          )
-        })(),
-      ),
+                { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
+                rows.map((row) =>
+                  h('span', { key: row.value, className: 'tp-hint tp-m-0' }, `${row.label} ${row.count}`),
+                ),
+                h('span', { className: 'tp-hint tp-m-0' }, '展开明细 ▾'),
+              ),
+            ),
+          ),
+          total === 0
+            ? h(Empty, { text: '暂无缺陷记录，登记后自动统计严重级分布。' })
+            : h(
+                'div',
+                { className: 'tp-sev-list' },
+                rows.map((row) => {
+                  const pct = Math.round((row.count / total) * 100)
+                  return h(
+                    'div',
+                    { key: row.value, className: 'tp-sev-row' },
+                    h('span', { className: 'tp-sev-name' }, row.label),
+                    h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: `${pct}%`, background: row.color } })),
+                    h('span', { className: 'tp-sev-num' }, `${row.count} · ${pct}%`),
+                  )
+                }),
+              ),
+        )
+      })(),
       h(
         'div',
         { className: 'tp-panel' },

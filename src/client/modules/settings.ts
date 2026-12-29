@@ -130,14 +130,14 @@ export function createSettingsSection(kit: ClientKit) {
             : '当前工作区没有可用路径，暂用旧版全局缓存目录'
     return h(
       'div',
-      { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
+      { className: 'tp-tree-card tp-settings-card' },
       h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+        { className: 'tp-flex-col tp-gap-1' },
         h('strong', { className: 'tp-settings-card-title' }, '运行产物根目录'),
         h(
           'span',
-          { className: 'tp-hint', style: { margin: 0 } },
+          { className: 'tp-hint tp-m-0' },
           '接口、Web 与节点流运行产生的截图、trace 与运行日志，按 runs/<运行编号>/ 写入该目录；上传原件写入其下的 uploads/。只允许填写当前工作区内的路径：填相对路径按工作区根解析，填绝对路径必须仍在工作区内；要放到工作区外请改用 TP_ARTIFACTS_DIR 环境变量。留空表示跟随工作区的 artifacts/ 目录。每次运行都会把实际目录写进运行记录，改设置不会让历史证据找不到。',
         ),
       ),
@@ -154,7 +154,7 @@ export function createSettingsSection(kit: ClientKit) {
       error ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, error) : null,
       h(
         'div',
-        { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+        { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
         h(
           Button,
           { size: 'sm', disabled: busy, onClick: () => { void save(draft) } },
@@ -166,10 +166,10 @@ export function createSettingsSection(kit: ClientKit) {
           '恢复默认',
         ),
         effective?.root
-          ? h('span', { className: 'tp-hint', style: { margin: 0, wordBreak: 'break-all' } }, `当前生效：${effective.root}`)
+          ? h('span', { className: 'tp-hint tp-m-0', style: { wordBreak: 'break-all' } }, `当前生效：${effective.root}`)
           : null,
       ),
-      h('span', { className: 'tp-hint', style: { margin: 0 } }, sourceText),
+      h('span', { className: 'tp-hint tp-m-0' }, sourceText),
       flash ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, flash) : null,
     )
   }
@@ -323,14 +323,14 @@ export function createSettingsSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'tp-stack tp-tree-wrap' },
+      { className: 'tp-stack tp-tree-wrap tp-settings-shell' },
       h(ErrorBanner, { error: props.error }),
       h(
         'div',
-        { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
+        { className: 'tp-flex-between tp-flex-wrap tp-gap-3' },
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+          { className: 'tp-flex-row tp-gap-2' },
           h('span', { className: 'tp-settings-brand' }, 'TestPilot'),
           versionText ? h('span', { className: 'tp-badge tp-badge-deprecated' }, versionText) : null,
         ),
@@ -338,11 +338,10 @@ export function createSettingsSection(kit: ClientKit) {
       ),
       h(WorkspaceRegistrySection),
       h('input', {
-        className: 'tp-input',
+        className: 'tp-input tp-w-full',
         placeholder: '搜索模块或子菜单名称（如：接口、报告、缺陷）',
         value: query,
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-        style: { width: '100%' },
       }),
       treeModules.length === 0
         ? h(Empty, {
@@ -441,15 +440,15 @@ export function createSettingsSection(kit: ClientKit) {
           ),
       h(
         'div',
-        { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
+        { className: 'tp-tree-card tp-settings-card' },
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
+          { className: 'tp-flex-between tp-flex-wrap tp-gap-3' },
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+            { className: 'tp-flex-col tp-gap-1' },
             h('strong', { className: 'tp-settings-card-title' }, '表格列显示偏好'),
-            h('span', { className: 'tp-hint', style: { margin: 0 } }, '列表「显示全部列」的选择按页面与表格分别记住；恢复后，下次进入列表回到默认列显示。'),
+            h('span', { className: 'tp-hint tp-m-0' }, '列表「显示全部列」的选择按页面与表格分别记住；恢复后，下次进入列表回到默认列显示。'),
           ),
           h(
             Button,
@@ -468,15 +467,15 @@ export function createSettingsSection(kit: ClientKit) {
       h(RunsArtifactsCard),
       h(
         'div',
-        { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
+        { className: 'tp-tree-card tp-settings-card' },
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
+          { className: 'tp-flex-between tp-flex-wrap tp-gap-3' },
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+            { className: 'tp-flex-col tp-gap-1' },
             h('strong', { className: 'tp-settings-card-title' }, '数据维护'),
-            h('span', { className: 'tp-hint', style: { margin: 0 } }, '巡检只清理已删除资产留下的悬空引用（依赖映射、套件引用与执行计划），不校验业务数据正确性。'),
+            h('span', { className: 'tp-hint tp-m-0' }, '巡检只清理已删除资产留下的悬空引用（依赖映射、套件引用与执行计划），不校验业务数据正确性。'),
           ),
           h(
             Button,
@@ -487,17 +486,17 @@ export function createSettingsSection(kit: ClientKit) {
         consistency.data?.last
           ? h(
               'div',
-              { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              { className: 'tp-flex-col tp-gap-1' },
               h(
                 'span',
-                { className: 'tp-hint', style: { margin: 0 } },
+                { className: 'tp-hint tp-m-0' },
                 `最近巡检：${formatDate(consistency.data.last.at, { withTime: true })}（${consistency.data.last.trigger === 'manual' ? '手动触发' : consistency.data.last.trigger === 'scheduled' ? '定时巡检' : '宿主启动'}）｜检查 ${consistency.data.last.checkedSuites} 个套件、${consistency.data.last.checkedPlans} 个计划｜清理映射 ${consistency.data.last.cleanedMappings} 项、修剪引用 ${consistency.data.last.prunedSuiteRefs} 条、停用计划 ${consistency.data.last.disabledPlans} 个`,
               ),
               consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans > 0
                 ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`)
-                : h('span', { className: 'tp-hint', style: { margin: 0 } }, '未发现失效引用'),
+                : h('span', { className: 'tp-hint tp-m-0' }, '未发现失效引用'),
             )
-          : h('span', { className: 'tp-hint', style: { margin: 0 } }, consistency.error ? `巡检状态读取失败：${consistency.error}` : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。'),
+          : h('span', { className: 'tp-hint tp-m-0' }, consistency.error ? `巡检状态读取失败：${consistency.error}` : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。'),
         auditMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, auditMsg) : null,
         auditError ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, `巡检失败：${auditError}`) : null,
       ),
@@ -740,16 +739,16 @@ export function createSettingsSection(kit: ClientKit) {
       secErr ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, secErr) : null,
       h(
         'div',
-        { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 } },
-        h('div', { style: { fontWeight: 600, fontSize: 'var(--tp-fs-base)' } }, '全局配置（L3 仅限界面人工维护，AI 与命令行永不可写）'),
+        { className: 'tp-tree-card tp-settings-card' },
+        h('div', { className: 'tp-settings-card-title' }, '全局配置（L3 仅限界面人工维护，AI 与命令行永不可写）'),
         limits
           ? h(
               'div',
-              { className: 'tp-stack', style: { gap: 8 } },
+              { className: 'tp-stack tp-gap-2' },
               h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-                h('span', { style: { fontSize: 'var(--tp-fs-sm)' } }, 'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）'),
+                { className: 'tp-flex-between tp-gap-3' },
+                h('span', { className: 'tp-text-sm' }, 'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）'),
                 h(
                   'button',
                   {
@@ -764,11 +763,11 @@ export function createSettingsSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `DB 查询上限：${limits.dbMaxRows} 行 / ${limits.dbTimeoutSec} 秒`),
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `压测上限：${limits.perfMaxVus} 并发（>${limits.perfConfirmVus} 强确认）`),
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `自愈上限：${limits.selfHealMaxRetries} 次`),
-                h('span', { className: 'tp-hint', style: { margin: 0 } }, `审计保留：${limits.auditRetentionDays} 天`),
+                { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
+                h('span', { className: 'tp-hint tp-m-0' }, `DB 查询上限：${limits.dbMaxRows} 行 / ${limits.dbTimeoutSec} 秒`),
+                h('span', { className: 'tp-hint tp-m-0' }, `压测上限：${limits.perfMaxVus} 并发（>${limits.perfConfirmVus} 强确认）`),
+                h('span', { className: 'tp-hint tp-m-0' }, `自愈上限：${limits.selfHealMaxRetries} 次`),
+                h('span', { className: 'tp-hint tp-m-0' }, `审计保留：${limits.auditRetentionDays} 天`),
                 h(
                   'button',
                   {
@@ -780,20 +779,20 @@ export function createSettingsSection(kit: ClientKit) {
                 ),
               ),
             )
-          : h('span', { className: 'tp-hint', style: { margin: 0 } }, '正在加载全局安全配置…'),
+          : h('span', { className: 'tp-hint tp-m-0' }, '正在加载全局安全配置…'),
       ),
       h(
         'div',
-        { className: 'tp-tree-card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 } },
-        h('div', { style: { fontWeight: 600, fontSize: 'var(--tp-fs-base)' } }, '当前工作区配置（L3 仅限界面人工维护，随工作区严格隔离）'),
+        { className: 'tp-tree-card tp-settings-card' },
+        h('div', { className: 'tp-settings-card-title' }, '当前工作区配置（L3 仅限界面人工维护，随工作区严格隔离）'),
         wsSec
           ? h(
               'div',
-              { className: 'tp-stack', style: { gap: 10 } },
-              h('div', { style: { fontWeight: 500, fontSize: 'var(--tp-fs-sm)' } }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
+              { className: 'tp-stack tp-gap-2' },
+              h('div', { className: 'tp-text-sm', style: { fontWeight: 500 } }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                 h(
                   Select,
                   {
@@ -829,21 +828,21 @@ export function createSettingsSection(kit: ClientKit) {
                   : null,
                 h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void addAllowlist() }, '添加白名单'),
               ),
-              wsSec.allowlist.length > 0
+                wsSec.allowlist.length > 0
                 ? h(
                     'div',
-                    { className: 'tp-stack', style: { gap: 4 } },
+                    { className: 'tp-stack tp-gap-1' },
                     wsSec.allowlist.map((entry) =>
                       h(
                         'div',
-                        { key: entry.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--tp-fs-sm)' } },
+                        { key: entry.id, className: 'tp-flex-between tp-text-sm' },
                         h('span', null, `[${ALLOWLIST_KIND_LABEL[entry.kind] ?? entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`),
                         h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeAllowlist(entry.id) }, '移除'),
                       ),
                     ),
                   )
-                : h('span', { className: 'tp-hint', style: { margin: 0 } }, '当前工作区未登记额外白名单，仅放行本机回环地址。'),
-              h('div', { style: { fontWeight: 500, fontSize: 'var(--tp-fs-sm)', marginTop: 4 } }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
+                : h('span', { className: 'tp-hint tp-m-0' }, '当前工作区未登记额外白名单，仅放行本机回环地址。'),
+              h('div', { className: 'tp-text-sm tp-mt-1', style: { fontWeight: 500 } }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
               ...(
                 [
                   ['docsAndText', '需求文档与文本资产（默认开启）'],
@@ -854,8 +853,8 @@ export function createSettingsSection(kit: ClientKit) {
               ).map(([key, label]) =>
                 h(
                   'div',
-                  { key, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
-                  h('span', { style: { fontSize: 'var(--tp-fs-sm)' } }, label),
+                  { key, className: 'tp-flex-between tp-gap-3' },
+                  h('span', { className: 'tp-text-sm' }, label),
                   h(
                     'button',
                     {
@@ -869,10 +868,10 @@ export function createSettingsSection(kit: ClientKit) {
                   ),
                 ),
               ),
-              h('div', { style: { fontWeight: 500, fontSize: 'var(--tp-fs-sm)', marginTop: 4 } }, '3. 自定义脱敏字段规则'),
+              h('div', { className: 'tp-text-sm tp-mt-1', style: { fontWeight: 500 } }, '3. 自定义脱敏字段规则'),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                 h('input', {
                   className: 'tp-input',
                   style: { flex: '1 1 150px' },
@@ -892,13 +891,13 @@ export function createSettingsSection(kit: ClientKit) {
               wsSec.customRedactRules.map((rule) =>
                 h(
                   'div',
-                  { key: rule.id, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--tp-fs-sm)' } },
+                  { key: rule.id, className: 'tp-flex-between tp-text-sm' },
                   h('span', null, `${rule.fieldName}${rule.pattern ? ` / ${rule.pattern}` : ''}`),
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeRedactRule(rule.id) }, '移除'),
                 ),
               ),
             )
-          : h('span', { className: 'tp-hint', style: { margin: 0 } }, '正在加载工作区安全配置…'),
+          : h('span', { className: 'tp-hint tp-m-0' }, '正在加载工作区安全配置…'),
       ),
     )
   }
