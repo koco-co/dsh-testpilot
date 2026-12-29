@@ -227,7 +227,7 @@ export const interfaceImport = z.object({
 })
 
 
-/** 数据库连接（数据库测试模块）：v1 仅本机 SQLite 文件，只读访问。 */
+/** 数据库连接（数据库配置模块）：支持本机 SQLite 与远程 MySQL / PostgreSQL 只读访问。 */
 export const DB_CONNECTION_KIND = z.enum(['sqlite', 'mysql', 'postgresql'])
 
 /** 数据库字段映射约定：表.字段 → 业务字段名/说明，随连接保存。 */
@@ -322,7 +322,7 @@ export const sqlSnippetPatch = z.object({
 })
 
 
-/** Web 公共流程（v1.5）：可复用的步骤片段，v1 仅做资产登记与复制使用。 */
+/** Web 公共流程：可复用的页面步骤片段，供自动化脚本与套件复用。 */
 export const webFlowSchema = z.object({
   id: z.string().regex(/^FLOW-\d{3,}$/),
   projectId: z.string().nullable().optional(),
@@ -852,7 +852,7 @@ export const suiteSchema = z.object({
   traceMode: WEB_TRACE_MODE.optional(),
   /** Web 套件多浏览器兼容性矩阵（#460，默认 ['chromium']）。 */
   browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
-  /** 组合的 APP 自动化脚本（按顺序执行，kind=app 使用；执行链路属 v2）。 */
+  /** 组合的 APP 自动化脚本（按顺序执行，kind=app 使用；通过 Appium 回放）。 */
   appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).default([]),
   /** 套件单条失败自动重试次数（0–3 次，重试通过标注 flaky=true）。 */
   retryCount: z.number().int().min(0).max(3).default(0),

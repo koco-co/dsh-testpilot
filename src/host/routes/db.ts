@@ -36,7 +36,7 @@ import { describeHostError } from "../errors.js"
 export async function handleDbRoutes(rc: RouteContext): Promise<boolean> {
   const { req, res, url, path, method, activeProjectId, store, ctx, tableOf } = rc
 
-  /* ---------------- 数据库测试（v1.4）：本机 SQLite 只读 ---------------- */
+  /* ---------------- 数据库配置：PostgreSQL / MySQL / SQLite 只读 ---------------- */
 
   const dbConnections = async (): Promise<DbConnection[]> => {
     const rows: DbConnection[] = []

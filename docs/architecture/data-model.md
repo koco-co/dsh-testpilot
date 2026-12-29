@@ -1,6 +1,6 @@
 # 数据模型与存储设计
 
-> 状态：现行基准｜更新日期：2026-12-06｜适用版本：v1.18.0
+> 状态：现行基准｜更新日期：2026-12-28｜适用版本：v1.22.0
 
 ## 1. 存储域概况
 
@@ -10,7 +10,7 @@
 
 ## 2. 工作区数据隔离
 
-- 除全局表（`projects`、`settings`、`auditlogs`、`smoke`）外，其余 41 张业务表在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
+- 除全局表（`projects`、`settings`、`smoke` 共 3 张）外，其余 42 张业务与审计表（含 `auditlogs`）在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
 - 历史默认数据（`projectId: 'default'`）自动归属至主工作区 `dsh-testpilot`；切换至其它工作区时，仅可见该工作区所属记录，无数据时返回空列表与 `0` 统计。
 - 测试工作区登记清单：右上角下拉框只展示手动登记的 DSH 工作区。清单存于全局 `settings` 表（key `registered-workspaces`，仅存 `workspaceId`，不分工作区隔离），经 `GET|PUT /tp/api/workspace-registry` 读写；首次升级自动迁入 `dsh-testpilot`；移除只移出清单，不删除该工作区的业务数据；DSH 中已删除的工作区在下拉框中标记「已失效」并可手动清理。
 - 运行产物根目录偏好存于全局 `settings` 表（key `runs-config`，仅含 `artifactsDir`），经 `GET|PATCH /tp/api/runs/config` 读写；留空表示跟随当前工作区路径，`TP_ARTIFACTS_DIR` 环境变量始终优先（见 ADR-0067）。产物文件本身不进入存储域，也不随工作区数据导出/恢复。
@@ -22,7 +22,7 @@
 |---|---|---|---|
 | **全局基础** | `projects` | `PROJ-` | 项目元信息与全局编号计数器 |
 | | `settings` | — | 工作台顶部模块与左侧子菜单显隐配置、测试工作区登记清单、Android 工具链配置与许可时间（key `android-toolchain`，#108）、按工作区保存的默认虚拟设备（key `android-default-avd`，#110） |
-| | `auditlogs` | `AUD-` | 密钥轮换、备份恢复等敏感操作审计日志 |
+| | `auditlogs` | `AUD-` | 密钥轮换、备份恢复等敏感操作审计日志（按工作区隔离） |
 | | `smoke` | — | 安装与存储域自检记录 |
 | **功能测试** | `docs` | `DOC-` | 需求文档（`.md`/`.txt`/`.json`/`.yaml`/`.docx`/`.pdf`；图片、外部链接与设计稿以来源附件登记，sourceType=file/paste/pdf/image/link/design；设计稿含 designPlatform 与关联需求文档（v1.19 #104）；含接入方式、来源文件、10 章节规范化结果与原文引用、规范化状态与版本（v1.19 #98/#103） |
 | | `functionmodules` | `MOD-` | 功能模块清单 |
@@ -44,7 +44,7 @@
 | | `contractsources` | `CSRC-` | 接口契约来源（OpenAPI / Postman 同步源配置） |
 | | `interfacecontractsnapshots` | — | 接口契约字段基准快照（用于增量差异与冲突检测） |
 | | `contractimportsessions` | `CIMP-` | 契约增量导入预览、应用与回滚会话 |
-| | `dependencymaps` | `DEP-` | 接口依赖图谱手工映射记录 |
+| | `dependencymaps` | `MAP-` | 接口依赖图谱手工映射记录 |
 | | `scenarios` | `SCN-` | 节点流编排（多步骤串行 + 夹具引用） |
 | | `fixtures` | `FIX-` | 前置/后置测试夹具（含可执行前置步骤） |
 | | `environments` | `ENV-` | 测试环境（`baseUrl` + 文本/密钥变量） |
@@ -68,15 +68,16 @@
 
 ## 4. 核心状态机
 
-- **设计资产（文档 / 模块 / 规则 / 测试点 / 用例 / 接口 / 节点流）**：
-  `draft`（草稿，AI 默认写入态） → `confirmed`（人工确认生效） → `archived`（归档）。
+- **设计资产**：
+  - 模块 / 规则 / 测试点 / 用例 / 节点流 / Web 脚本 / APP 脚本：`draft`（草稿，AI 默认写入态） → `confirmed`（人工确认生效） → `deprecated`（已废弃）。
+  - 需求文档 / 接口资产：`draft` → `confirmed`。
 - **运行记录（`Run.status`）**：
-  `queued` → `running` → `passed` | `failed` | `error` | `canceled`。
+  `queued` → `running` → `passed` | `failed` | `error` | `canceled` | `interrupted`（悬挂中断对账回收）。
 - **缺陷单（`Defect.status`）**：
-  `open`（待处理） ↔ `in_progress`（处理中） → `resolved`（已解决） → `closed`（已关闭）；支持从 `resolved` / `closed` 重新打开至 `open`。
+  8 态流转：`draft`（草稿）、`open`（待处理）、`in_progress`（处理中）、`resolved`（已解决）、`closed`（已关闭）、`rejected`（已拒绝）、`duplicate`（重复）、`cannot_reproduce`（无法复现）；支持复测失败自动重开至 `open`。
 
 ## 5. 密钥与敏感信息约定
 
 - **测试环境密钥**：变量类型为 `secret` 时，值存入 DSH `credentials`（键名 `TESTPILOT_<ENV>_<KEY>`），`environments` 表中 `value` 置空，接口返回掩码。
-- **数据库连接密码**：PostgreSQL / MySQL 密码存入 DSH `credentials`（键名 `testpilot.db.<id>.password`），`dbconnections` 表中仅存 `hasPassword` 布尔标识。
+- **数据库连接密码**：PostgreSQL / MySQL 密码存入 DSH `credentials`（键名 `TESTPILOT_DATABASE_<ID>_PASSWORD`），`dbconnections` 表中持久化 `passwordCredentialKey` 引用键，接口返回时派生 `hasPassword` 布尔标识。
 - **文件上传临时落盘**：`POST /tp/api/uploads` 写入系统临时目录 `dsh-testpilot-uploads/`（`0o700` 目录 / `0o600` 文件），不进入存储域也不污染工作区 Git 仓库。

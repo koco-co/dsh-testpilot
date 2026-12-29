@@ -795,7 +795,7 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
     // 统一平台 IA：左侧栏只保留一个入口「TestPilot」
     // 主面板 = 顶部模块菜单（含设置） + 模块标题区 + 左侧子菜单（随模块切换）
-    // 模块/子菜单显隐由 /tp/api/settings 持久化（testsuite↔functional、api 锁定开启）
+    // 模块/子菜单显隐由 /tp/api/settings 持久化（仅 functional 锁定开启）
     // ---------------------------------------------------------------------
 
     const { PlaceholderPage, WorkbenchIcon, CrashProbe, PAGE_RENDERERS, WorkbenchSettingsPage } = createWorkbenchPageRegistry(kit, {

@@ -3,7 +3,7 @@
  *
  * 覆盖：bootstrap 令牌、health、文档/测试点/用例创建→确认、overview 计数、
  * 鉴权失败、参数校验失败；M2：OpenAPI 导入去重、环境、接口执行（通过/断言失败/
- * 非回环拒绝）、运行记录、TestPilot 接口工具。运行：node scripts/smoke-host.mjs
+ * 非回环拒绝）、运行记录与 CLI-first 主通道。运行：node scripts/smoke-host.mjs
  */
 
 import { execFile, execFileSync, spawn } from 'node:child_process'
@@ -975,7 +975,7 @@ const jsonpathApi = await api('/tp/api/interfaces', {
 })
 expect(jsonpathApi.status === 201 && jsonpathApi.body.item.id === 'API-005', '五种断言接口创建失败')
 const jp = await api('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: 'API-005', environmentId: 'ENV-001' }) })
-expect(jp.body.run.status === 'passed' && jp.body.result.assertions.every((item) => item.ok), `5 种断言应全部通过：${JSON.stringify(jp.body.result)}`)
+expect(jp.body.run.status === 'passed' && jp.body.result.assertions.every((item) => item.ok), `全部示例断言应通过：${JSON.stringify(jp.body.result)}`)
 expect(jp.body.run.extracted.domain === 'testpilot' && jp.body.run.extracted.name === 'testpilot', `变量提取错误：${JSON.stringify(jp.body.run.extracted)}`)
 
 const targetSpec = readFileSync(new URL('../examples/target/openapi.json', import.meta.url), 'utf8')

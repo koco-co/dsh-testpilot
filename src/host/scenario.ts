@@ -1,12 +1,12 @@
 /**
- * 节点流执行器（M3 地基）：串行执行 Scenario.steps。
+ * 节点流执行器：按步骤执行 Scenario.steps（含 request / wait / script / condition / loop / db_assert）。
  *
- * 语义（与 docs/architecture/data-model.md §6 对齐）：
- * - 步骤按顺序串行执行；request 步骤调用 executeApi（M2 执行器，仅回环地址）；
+ * 语义：
+ * - 步骤按顺序执行；request 步骤调用 executeApi（受工作区白名单与 DNS 重绑定校验约束）；
  * - 变量从环境带出，某步骤 extracted 的变量自动注入后续步骤（{{name}} 替换）；
- * - 遇到第一个失败/错误步骤即停止，剩余步骤不执行；
- * - 整体状态：全部通过 passed；断言失败 failed；网络错误 error；
- * - 本执行器只负责计算，Run 记录由调用方（index）落库。
+ * - 默认遇失败/错误步骤即停止，支持 continueOnError、disabled、stopAfterStep 与夹具 afterSteps 清理；
+ * - 整体状态：全部通过 passed；断言失败 failed；网络/执行错误 error；
+ * - 本执行器只负责计算，Run 记录由调用方落库。
  */
 
 import { spawn } from 'node:child_process'

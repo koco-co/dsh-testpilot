@@ -1,8 +1,8 @@
 /**
- * 数据库测试（v1.4）：本机 SQLite 只读访问。
+ * 数据库配置模块（SQLite 引擎适配）：本机 SQLite 只读访问。
  *
- * 通过系统 `sqlite3` CLI 的 `-readonly` 模式执行查询，不引入原生模块，
- * 也不允许连接远程数据库（MySQL/PostgreSQL 推迟到后续版本）。
+ * 通过系统 `sqlite3` CLI 的 `-readonly` 模式执行查询，不引入原生模块；
+ * MySQL 与 PostgreSQL 只读查询由 src/host/db.ts 统一承接。
  */
 import { execFile } from 'node:child_process'
 import { existsSync, openSync, readSync, closeSync, statSync } from 'node:fs'

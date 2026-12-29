@@ -1,8 +1,8 @@
 /**
- * 接口执行器（M2）：fetch + 超时 + 5 种断言 + 变量提取。
+ * 接口执行器：fetch + 超时 + 13 种断言 + 变量提取。
  *
- * 安全红线：仅允许回环地址（127.0.0.1 / localhost / ::1）；白名单在 M3 接入。
- * 该执行器在 host 进程内运行（ADR-0014）；子进程 runner 只留给 Playwright（M3）。
+ * 安全红线：默认仅允许回环地址（127.0.0.1 / localhost / ::1），其余域名/CIDR 须通过工作区 L3 白名单与 DNS 重绑定校验。
+ * 该执行器在 host 进程内运行（ADR-0014）；独立子进程 runner 覆盖 Web（Playwright）、APP（Appium）与节点流脚本沙箱。
  */
 
 import Ajv from 'ajv'

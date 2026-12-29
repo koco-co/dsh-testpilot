@@ -32,7 +32,7 @@
 | `locale/`                                    | 多语言文案                              |
 | `examples/target/`                           | 演示靶场与示例数据                      |
 | `scripts/`                                   | 构建与冒烟脚本（含 `audit-host.command`） |
-| `docs/{product,architecture,adr,reference}/` | 产品、架构、ADR 与参考文档              |
+| `docs/{product,architecture,adr,reference,guide}/` | 产品、架构、ADR、参考资料与使用指南 |
 | `artifacts/`、`dist/`                        | 本地证据截图与构建产物（已 gitignore）  |
 
 > 文档维护：新增文档登记至 `docs/README.md`，架构决策记入 `docs/adr/README.md`，暂缓项记入 `docs/product/roadmap.md`。
@@ -61,7 +61,7 @@ pnpm test
 
 # 4. UI 巡检与端到端交互回归（在宿主启动后执行）
 pnpm audit:ui      # 涉及样式/布局改动时必跑：桌面 1600×944 & 移动 402×874 & 移动 350×874，横向溢出或多主按钮即失败
-pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 36 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
+pnpm test:e2e      # 涉及 UI 表单/抽屉/弹窗/图表或交互链路改动时必跑：全量 38 组真实交互闭环（新增定位器优先用 aria-label / data-testid / .tp-field 文本，禁止硬编码 .nth() 索引）
 pnpm audit:narrow      # 9 档窄屏辅助回归（按需）
 pnpm test:app:emulator # APP 自动化真实模拟器 + Appium 全链路冒烟（需已就绪 Android SDK/AVD/Appium，按需）
 ```

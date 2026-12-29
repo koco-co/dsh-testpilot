@@ -11,7 +11,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 ┌──────────────────────────────────┐          ┌──────────────────────────────────┐
 │ dist/host/index.js               │  HTTP    │ dist/client/client.js (IIFE)     │
 │  ├─ storageDomain (testpilot v27) │ ◄──────► │  ├─ 单入口「TestPilot」主面板     │
-│  ├─ 127.0.0.1 /tp/api/* + Token  │ loopback │  ├─ 系统设置「TestPilot」菜单配置 │
+│  ├─ 127.0.0.1 /tp/api/* + Token  │ loopback │  ├─ 右上角「TestPilot 设置」全页  │
 │  ├─ CLI-first 运行态发现与隔离    │          │  ├─ 工作区切换与数据隔离请求头     │
 │  ├─ 接口/节点流/压测/DB 执行器    │          │  ├─ 全局浮动 Toast                │
 │  ├─ SSE 实时运行事件流            │          │  └─ 测试模式新会话桥接             │
@@ -37,11 +37,11 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 ### 2.1 Host 侧（`src/host/`）
 - `index.ts`：插件主入口，负责打开 `testpilot` 存储域、挂载 `/tp/api/*` 本机路由与鉴权、按请求头或 CLI 透传的 `x-tp-cwd` 实现工作区数据隔离（`createScopedDomain`）、发布 `runtime.json` 与跨工作区 CLI 入口、调度 cron 计划，并将各业务域路由分发至 `routes/*`。
 - `core/`：后端核心基础设施——`http.ts`（HTTP/错误/变量替换）、`storage.ts`（工作区隔离、编号分配、设置与规范覆盖统一口径）、`cli-runtime.ts`（`0o600` `runtime.json`、`~/.cache/dsh-testpilot/bin/{tp,testpilot,tp.cjs}` 注入宿主 `PATH` 及安全软链至 `~/.local/bin`）、`cron.ts`（5 段 cron 解析）、`reports.ts`（报告生成与失败缺陷派生）、`run-events.ts`（SSE 实时事件总线）、`route-context.ts`（路由上下文契约）。
-- `routes/`：按业务域拆分的 8 组路由模块——`security.ts`、`functional.ts`（聚合 `routes/functional/` 下 6 个子模块）、`api.ts`、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
+- `routes/`：按业务域拆分的 9 组顶层路由模块——`security.ts`、`system.ts`、`functional.ts`（聚合 `routes/functional/` 下 6 个子模块）、`api.ts`（聚合 `routes/api/` 下 4 个子模块）、`db.ts`、`perf.ts`、`app.ts`、`web.ts`、`runs.ts`（聚合 `routes/runs/` 下 6 个子模块，含 `GET /tp/api/runs/:id/events` SSE 实时步骤/指标流）。
 - `domain.ts`：`testpilot` 存储域 schema 定义（v27，45 张表，JSON per-record）。
 - `preset-agent.ts`：配合 `cordis.patch.yml` 的 `preset-test-mode` 声明，注入测试模式专属 CLI-first 工作流指导。
-- `src/cli/index.ts`（构建产物 `dist/cli/tp.cjs`）：CLI-first 统一命令行主通道（0 个 Host 内置工具），自动读取 `runtime.json` 零配置连接宿主、按 `cwd` 自动隔离工作区，提供通用 CRUD（`query/draft/update/status`）与全领域子命令（`doctor/overview/resources/doc/source/api/cases/run/db/defect/app/batch/audit`），默认输出单行紧凑 JSON，支持 `--stdin`、`--fields`、`--pretty` 与脱敏结构化 `stderr` 错误（见 ADR-0069）。
-- `executor.ts` / `scenario.ts` / `http-util.ts`：接口调试、12 种断言（含 header / regex / exists / 数值比较等）、响应头与 JSONPath 变量提取、节点流串行编排（支持步骤级 headers、`continueOnError`、断点调试 `stopAfterStep` 与夹具 `afterSteps` 后置清理）与数据驱动执行。
+- `src/cli/index.ts`（构建产物 `dist/cli/tp.cjs`）：CLI-first 统一命令行主通道（0 个 Host 内置工具），自动读取 `runtime.json` 零配置连接宿主、按 `cwd` 自动隔离工作区，提供通用 CRUD（`query/draft/update/status`）与全领域子命令（`doctor/overview/resources/doc/source/api/cases/run/db/defect/milestone/app/batch/audit`），默认输出单行紧凑 JSON，支持 `--stdin`、`--fields`、`--pretty` 与脱敏结构化 `stderr` 错误（见 ADR-0069）。
+- `executor.ts` / `scenario.ts` / `http-util.ts`：接口调试、13 种断言（含 header / regex / exists / 数值比较 / JSON Schema 等）、响应头与 JSONPath 变量提取、节点流串行编排（支持步骤级 headers、`continueOnError`、条件/循环/DB 断言、断点调试 `stopAfterStep` 与夹具 `afterSteps` 后置清理）与数据驱动执行。
 - `openapi.ts` / `postman.ts` / `newman.ts` / `docx.ts`：OpenAPI 3 / Swagger / Postman / Newman / Docx 文档解析；OpenAPI 导入会从 `requestBody` 示例或 schema 生成请求体初始值，重复导入时仅补全空字段。
 - `dependency.ts`：接口响应字段到请求参数的依赖图谱推断与手工映射合并。
 - `db.ts` / `sqlite.ts`：多引擎只读数据库驱动——PostgreSQL（`pg`）、MySQL（`mysql2`）、SQLite（本机 `sqlite3` CLI），**零原生 Node 编译模块依赖**。
@@ -53,11 +53,11 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 - `kit.ts`：`ClientKit` 共享上下文类型与运行态组件套件（数据请求、加载与轮询、通用抽屉、表格、表单及结果面板），各业务模块按需解构。
 - `modules/`：按业务域拆分的页面模块，统一以 `createXxxModule(kit)` 形式注入共享上下文：
   - `modules/api.ts` / `modules/functional.ts` 仅保留组合职责，分别聚合 `modules/api/` 与 `modules/functional/` 下的业务域子模块。
-  - `modules/api/`：`types`、`interfaces`（接口管理、单接口调试与详情抽屉）、`environments`（测试环境）、`overview`（接口概览与覆盖率）、`dependency`（接口依赖图谱）、`automation`（业务流程、测试夹具、测试套件与执行计划）。
-  - `modules/functional/`：`types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`（功能模块与业务规则）、`cases`（功能测试用例）、`quality`（待澄清、覆盖审计与追溯矩阵）、`data`（知识库数据、设置、源码与经验沉淀）、`knowledge`（知识库、业务分析与变更影响）。
-  - `modules/runs.ts`：运行记录页（接口调试、批量列表、汇总报告与 newman 导入），由 `kit` 注入 `RunDrawer` 与运行态组件。
-  - `modules/run-detail.ts`：运行详情里的 AI 失败归因与多格式报告导出，由 `RunDrawer` 注入运行记录与回写回调；`modules/run-types.ts` 收口 `RunRecord` / `RunAnalysis` / `RunAssertion` / `RunStepResult` 跨模块类型。
-  - `modules/app/`（10 个子文件：`overview`、`workbench`、`workbench-selection`、`assets`、`simulator`、`simulator-modals`、`phone-frame`、`recording`、`suite-run-status`、`types`）、`modules/perf/`（4 个子文件：`types`、`datasets-plans`、`records-overview`、`collectors`）、`modules/web/`（3 个子文件：`types`、`reports`、`flows-suites`）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（3 个文件），以及单文件模块 `defect.ts`。
+  - `modules/api/`（11 个子文件）：含 `types`、`interfaces`、`interfaces-workbench*`、`interfaces-form`、`interfaces-import`、`environments`、`overview`、`dependency`、`automation`、`env-var-autocomplete`、`response-json-picker`、`database-options`。
+  - `modules/functional/`（12 个子文件）：含 `types`、`overview`、`docs`、`testpoints`、`case-specs`、`modules`、`cases`、`cases-aux`、`quality`、`quality-traceability`、`data`、`knowledge`。
+  - `modules/runs.ts` & `modules/run-detail.ts` & `modules/run-types.ts`：运行记录、AI 失败归因、报告导出与跨模块共享视图类型。
+  - `modules/app/`（12 个子文件，含 `profiles`、`simulator-apk-appium` 等）、`modules/perf/`（4 个子文件）、`modules/web/`（3 个子文件）、`modules/db*.ts`（4 个文件）、`modules/scenario*.ts`（含 `scenario-drawers/{editor,execution}.ts` 共 5 个文件），以及 `defect.ts`、`settings.ts`、`guides.ts`。
+- `ui/`（12 个通用控件子模块）与 `workbench/`（3 个工作台外壳子模块：`page-registry`、`run-polling` 等）。
 - `styles.ts`：全局 CSS 与 DSH 主题 token 样式表。
 - `locale.ts`：中英文文案字典。
 - `icons.ts`：按钮、顶部 7 大模块与 40+ 子菜单精确独立 SVG 图标工厂。
@@ -94,12 +94,12 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 | 变量名 | 作用域 | 说明 |
 |---|---|---|
 | `TP_ARTIFACTS_DIR` | Host | 覆盖运行产物根目录（优先级高于设置项 `runs-config.artifactsDir`） |
-| `TP_ANDROID_SDK_ROOT` | Host | 覆盖插件自管 Android SDK 根目录 |
+| `TP_ANDROID_SDK_ROOT` / `ANDROID_HOME` / `ANDROID_SDK_ROOT` / `ANDROID_AVD_HOME` / `JAVA_HOME` | Host | 插件自管 Android SDK 覆盖变量及标准 Android / JDK 环境探测变量 |
 | `TESTPILOT_SQLITE3` | Host | 指定本机 `sqlite3` CLI 可执行文件路径 |
 | `TESTPILOT_REPO_DIR` | Host | 覆盖源码变更分析使用的 Git 仓库路径 |
 | `SCRCPY_SERVER_PATH` | Host | 指定 `scrcpy-server` 路径以启用高帧率 Android 投屏流 |
-| `TP_COUNTER_FILE` | Host / 测试 | 指定全局计数器持久化文件路径（主要用于冒烟测试验证） |
+| `TP_COUNTER_FILE` / `TP_GH_SYNC_MOCK*` | Host / 测试 | 全局计数器持久化文件与 GitHub Issues 同步桩变量（主要用于冒烟测试验证） |
 | `TESTPILOT_CACHE_DIR` / `TESTPILOT_USER_BIN_DIR` / `TESTPILOT_SKIP_USER_BIN` | Host / CLI | 覆盖 CLI 缓存根目录（含 `runtime.json` 与 `bin/`）、用户软链目录或跳过 `~/.local/bin` 软链 |
 | `TP_BASE_URL` / `TP_TOKEN` / `TP_WORKSPACE_ID` / `TP_PROJECT_ID` | CLI | 显式覆盖宿主地址、访问令牌与目标工作区（默认自动读取 `runtime.json` 并按 `cwd` 隔离） |
-| `TP_BATCH_ID` / `TP_SKILL` / `TP_SESSION_ID` | CLI | 透传 AI 写入批次、技能名与会话 ID 以便溯源审计 |
+| `TP_BATCH_ID` / `TP_SKILL` / `TP_SESSION_ID` / `DSH_SESSION_ID` | CLI | 透传 AI 写入批次、技能名与会话 ID（`TP_SESSION_ID` 未设时自动回退 `DSH_SESSION_ID`） |
 | `TP_AUDIT_PORT` / `TP_AUDIT_LOG` / `TP_AUDIT_TOKEN` / `TP_SMOKE_APK` | 巡检 / 冒烟脚本 | 审计宿主端口、日志路径、认证令牌与 APP 模拟器冒烟 APK 路径 |

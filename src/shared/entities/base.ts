@@ -262,7 +262,7 @@ export const businessRuleSchema = z.object({
   ...meta,
 })
 
-/** 平台设置：顶部模块与左侧子菜单显隐（功能测试/接口测试锁定开启）。 */
+/** 平台设置：顶部模块与左侧子菜单显隐（仅功能测试锁定开启）。 */
 export const WORKSPACE_SETTINGS_KEY = 'workspace'
 export const LOCKED_MODULES = ['functional'] as const
 

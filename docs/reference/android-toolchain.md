@@ -1,13 +1,13 @@
 # Android 运行环境探测与引导安装
 
-> 状态：现行（v1.19 #108 / #109 / #110 / #111）｜更新日期：2026-12-05
+> 状态：现行（v1.22.0，原 #108 / #109 / #110 / #111）｜更新日期：2026-12-28
 
 APP 自动化的「环境与模拟」页通过「运行环境能力」面板展示本机 Android 工具链的真实状态，并在缺失时提供官方命令行工具的一键引导安装。本文说明探测顺序、安装流程、接口契约与故障排查方式。
 
 ## 1. 适用范围
 
 - 覆盖：JDK 探测与选择、Android SDK 根目录、`cmdline-tools`（`sdkmanager` / `avdmanager`）、`platform-tools`（`adb`）、`emulator`、`scrcpy`，系统镜像目录（稳定渠道）的浏览、下载安装、占用查看与删除（#109，第 5 节），虚拟设备（AVD）的创建、选择、改名与删除（#110，第 6 节），以及 AVD 的启动、停止、会话状态与孤儿进程处理（#111，第 7 节），设备工作台的 adb 截图轮询投屏、点击/滑动/文本/按键与截图留证（#43，第 8 节）。
-- 不覆盖：Android Studio 的完整安装、内置 JDK、高帧率 scrcpy 实时镜像流与 Appium 控件级自动执行。
+- 不覆盖：Android Studio 的完整安装与内置 JDK（注：高帧率 scrcpy 实时镜像流与 Appium 托管执行已在 `src/host/android/stream.ts` 与 `src/host/android/appium.ts` 独立实现，本文聚焦 JDK/SDK 工具链引导与 AVD/设备基础契约）。
 - 安装的 SDK 由插件自管于 `~/.cache/dsh-testpilot/android-sdk`，不写入系统目录，也不需要 `sudo`。
 
 ## 2. 探测顺序
@@ -50,7 +50,7 @@ APP 自动化的「环境与模拟」页通过「运行环境能力」面板展�
 
 ## 4. 接口契约
 
-所有接口仅监听 `127.0.0.1` 并强制校验 `X-QA-Token`（与其他 `/tp/api/*` 一致）。
+所有接口仅监听 `127.0.0.1` 并强制校验 `x-tp-token`（与其他 `/tp/api/*` 一致）。
 
 | 方法与路径 | 说明 |
 |---|---|
@@ -74,7 +74,7 @@ APP 自动化的「环境与模拟」页通过「运行环境能力」面板展�
 | `POST /tp/api/android/avds/:name/stop` | 停止虚拟设备并清理 adb 会话，返回 `{ ok, result: { stopped, forced, serial } }`；未运行返回 409、不存在返回 404 |
 | `GET /tp/api/android/screen?serial=` | 设备画面（#43）：`{ ok, screen }`；可用时 `available:true` 并携带 PNG base64、宽高、来源与采集时间；设备未连接 / 未授权 / adb 缺失时仍返回 200 `available:false` 与中文原因，便于前端轮询；缺少 serial 或序列号非法返回 422 |
 | `POST /tp/api/android/input` | 设备输入（#43）：`{ serial, action }`；`tap` 需 `{ x, y }`，`swipe` 需 `{ x1, y1, x2, y2, durationMs? }`，`text` 需 `{ text }`（仅 ASCII 可见字符，中文等返回 422 并提示 ADBKeyboard），`key` 需 `{ key }`（back / home / recents / enter / delete / power / volume_up / volume_down）；设备不可用 409，参数越界 422 |
-| `POST /tp/api/android/screenshot` | 设备截图落盘（#43）：`{ serial }`，成功返回 `{ ok, screenshot: { path, serial, source, width, height, capturedAt } }`，PNG 写入 `~/.cache/dsh-testpilot/artifacts/android/screenshots`（`QA_ARTIFACTS_DIR` 可覆盖）；设备不可用 409 |
+| `POST /tp/api/android/screenshot` | 设备截图落盘（#43）：`{ serial }`，成功返回 `{ ok, screenshot: { path, serial, source, width, height, capturedAt } }`，PNG 写入 `<artifactsRoot>/android/screenshots`（`TP_ARTIFACTS_DIR` 可覆盖）；设备不可用 409 |
 | `POST /tp/api/android/apps/install` | APK 安装（#147）：支持 `{ serial, apkPath }`（本地绝对路径，同步 120s 上限返回 `200 { ok, result }`）、`{ serial, fileName, base64 }`（拖拽上传临时落盘后安装，完成即删）或 `{ serial, url }`（仅 `https://`，下载到 `~/.cache/dsh-testpilot/android/apps/` 并返回 `202 { ok, job }`，支持轮询与取消） |
 | `POST /tp/api/android/apps/uninstall` | APK 卸载（#147）：`{ serial, packageName }`，执行 `adb -s <serial> uninstall <packageName>`，返回 `{ ok, result: { uninstalled, serial, packageName, durationMs } }` |
 
@@ -116,7 +116,7 @@ APP 自动化的「环境与模拟」页通过「运行环境能力」面板展�
 
 设备工作台的「人工操作」页签把已连接模拟器或真机的画面拉进浏览器，用于人工排查与操作留证；它不替代 Appium 控件级自动化，也不伪造画面或证据：
 
-- 画面链路：页面按选中序列号每约 1.5 秒轮询 `GET /tp/api/android/screen?serial=`，宿主用插件自管 adb 执行 `adb -s <serial> exec-out screencap -p` 取 PNG，校验 PNG 签名与 IHDR 宽高后以 base64 返回。这是低帧率预览；scrcpy 高帧率镜像流不内置二进制，后续再评估。
+- 画面链路：低帧率预览按选中序列号每约 1.5 秒轮询 `GET /tp/api/android/screen?serial=`，宿主执行 `adb -s <serial> exec-out screencap -p` 取 PNG 并以 base64 返回；本机已配置 `scrcpy-server` 时可经 `src/host/android/stream.ts` 自动升级为高帧率镜像流，不可用时自动降级为 adb 轮询。
 - 空态与重试：设备未连接、未授权或 adb 未安装时接口返回 HTTP 200 与 `available:false` 及中文原因，页面展示原因并自动重试，不会伪造画面。
 - 点击与滑动：页面把浏览器坐标按画面原始分辨率换算为设备坐标，单击发送 `tap`，按住拖动发送 `swipe`（默认 300 ms）；坐标限定 0–100000 整数。
 - 文本与按键：文本经 `adb shell input text` 下发，仅支持 ASCII 可见字符（空格按 adb 约定转义为 `%s`），中文等需要 IME 的输入返回 422 并在页面提示安装 ADBKeyboard；按键提供返回、主页、最近任务与回车，按白名单映射到 keyevent。
@@ -138,9 +138,9 @@ APP 自动化的「环境与模拟」页通过「运行环境能力」面板展�
 - 下载地址固定为 Google 官方域名，文件名与资源 ID 经白名单正则校验。
 - 不在仓库、日志或页面中出现密钥材料；Android SDK 安装本身不涉及凭据。
 - 取消与失败时清理半成品，避免留下不可用的 `cmdline-tools/latest`。
-- 设备输入接口对序列号、动作类型、坐标、文本长度与按键白名单逐项校验；截图仅写入本机插件数据目录，所有请求仍走 `127.0.0.1` + `X-QA-Token`。
+- 设备输入接口对序列号、动作类型、坐标、文本长度与按键白名单逐项校验；截图仅写入本机插件数据目录，所有请求仍走 `127.0.0.1` + `x-tp-token`。
 
-## 10. 故障排查
+## 11. 故障排查
 
 | 现象 | 处理 |
 |---|---|

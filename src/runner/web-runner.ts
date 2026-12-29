@@ -2,8 +2,8 @@
  * Web 自动化执行器（独立子进程）。
  *
  * 由 host 通过 ctx.subprocess.spawn 拉起：`node dist/runner/web.cjs <job.json>`。
- * 读取 job JSON（脚本源码/baseUrl/headless/超时/输出目录），用 playwright-core 启动
- * 系统 Chrome（channel:'chrome'），逐步执行脚本并收集证据；结果写 `<outDir>/result.json`。
+ * 读取 job JSON（脚本源码/baseUrl/headless/browser/超时/输出目录），用 playwright-core 启动
+ * Chromium（默认优先复用系统 Chrome）/ Firefox / WebKit 逐步执行脚本并收集证据；结果写 `<outDir>/result.json`。
  *
  * 脚本契约（TS 模块，default 导出函数）：
  *   export default async function ({ page, context, baseUrl, step, assert }) {

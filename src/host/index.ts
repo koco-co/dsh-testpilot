@@ -2,7 +2,7 @@
  * dsh-testpilot host 入口（版本号读取 package.json，不在此维护）。
  *
  * 职责：
- * - 打开 testpilot 存储域（storageDomain v27，43 张表，按工作区隔离 JSON per-record）；
+ * - 打开 testpilot 存储域（storageDomain v27，45 张表，按工作区隔离 JSON per-record）；
  * - 向 Web GUI 暴露本机 API（/tp/api/*，仅监听 127.0.0.1 + 本机令牌校验），各业务域由 routes/* 承接；
  * - 提供接口/节点流/Web/压测执行器、多引擎只读数据库查询、SSE 实时事件流与 CLI-first 本地操作通道。
  *

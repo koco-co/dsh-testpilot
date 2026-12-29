@@ -316,7 +316,7 @@ export const perfResultSchema = z.object({
 })
 export type PerfResult = z.infer<typeof perfResultSchema>
 
-/** Android/iOS 设备登记（v1.7）：v1 只做资产登记与 adb 探测，不执行真机自动化。 */
+/** Android/iOS 设备登记：支持手工登记与 adb 实时探测，供设备工作台与 Appium 回放使用。 */
 export const DEVICE_PLATFORM = z.enum(['android', 'ios'])
 export const DEVICE_STATUS = z.enum(['online', 'offline', 'busy', 'unauthorized'])
 export const deviceSchema = z.object({
@@ -346,7 +346,7 @@ export const devicePatch = z.object({
 })
 export type DeviceRecord = z.infer<typeof deviceSchema>
 
-/** APP 自动化用例（v1.7）：Appium/WebdriverIO 脚本资产；执行推迟到 v2（需 adb/模拟器）。 */
+/** APP 自动化用例：Appium/WebdriverIO 脚本资产，支持单脚本与串行套件真机/模拟器回放。 */
 export const appScriptSchema = z.object({
   id: z.string().regex(/^APP-\d{3,}$/),
   projectId: z.string().nullable().optional(),
@@ -380,7 +380,7 @@ export const appScriptPatch = z.object({
 })
 export type AppScript = z.infer<typeof appScriptSchema>
 
-/** APP 公共流程（v1.14）：可复用的步骤片段，供串行套件/批量回归引用；执行依赖 Appium（v2）。 */
+/** APP 公共流程：可复用的步骤片段，供 APP 脚本与串行套件引用。 */
 export const appFlowSchema = z.object({
   id: z.string().regex(/^AFLOW-\d{3,}$/),
   projectId: z.string().nullable().optional(),

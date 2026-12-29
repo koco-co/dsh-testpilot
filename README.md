@@ -52,7 +52,7 @@
 
 ### 七大业务模块
 
-菜单显隐统一收口于 DSH「**系统设置 → TestPilot**」（`功能测试` 为核心基础模块，不可关闭）：
+菜单显隐统一收口于 TestPilot 右上角「**设置**」（全页视图，`功能测试` 为核心基础模块，不可关闭）：
 
 | 模块 | 核心能力 |
 | :--- | :--- |
@@ -130,16 +130,19 @@ pnpm test
 | `pnpm check` | 构建并对产物执行 `node --check` 语法检查 |
 | `pnpm check:skills` | 校验 `skills/` 8 个技能、提示词与 CLI 命令/资源别名及页面入口的一致性（拦截已下线工具名） |
 | `pnpm audit:tokens` | 静态校验设计 Token 指纹：同上下文重复选择器、组件区硬编码色值与字号/圆角/阴影阈值 |
-| `pnpm test` | 运行 Host、Client 冒烟测试及 3 组 AI 评测集（预评审、自愈、缺陷归因聚类与防重；需先启动 `pnpm target`） |
-| `pnpm test:host` / `pnpm test:smoke` / `pnpm test:web` | 分别运行 Host 冒烟测试 / Client SSR 渲染冒烟测试 / Web 执行器冒烟测试 |
+| `pnpm test` | 运行 Host、Client、CLI、视觉门禁冒烟测试及 3 组 AI 评测集（预评审、自愈、缺陷归因聚类与防重；其中 `smoke-host` 需先启动 `pnpm target`） |
+| `pnpm test:host` / `pnpm test:smoke` / `pnpm test:cli` / `pnpm test:visual` / `pnpm test:web` | 分别运行 Host 冒烟 / Client SSR 冒烟 / CLI 无头门禁冒烟 / 视觉门禁冒烟 / Web 执行器冒烟测试 |
 | `pnpm eval:prereview` / `pnpm eval:self-heal` / `pnpm eval:defect-triage` | 分别单独运行功能用例 AI 预评审（50 组）、定位器/契约自愈（36 组）、批量归因聚类与防重（32+40 组）评测集 |
-| `pnpm test:e2e` | 在审计宿主启动后运行全量 23 组真实浏览器端到端交互闭环回归 |
+| `pnpm test:e2e` | 在审计宿主启动后运行全量 38 组真实浏览器端到端交互闭环回归 |
 | `pnpm test:app:emulator` | APP 自动化真实 Android 模拟器 + Appium 全链路冒烟（需已就绪 Android SDK/AVD/Appium） |
 | `pnpm target` | 启动本地演示靶场服务（默认 `http://127.0.0.1:4173`） |
 | `pnpm demo:db` | 生成示例 SQLite 数据库（`examples/target/demo.sqlite`） |
+| `pnpm cleanup:artifacts` | 清理本地测试生成的临时资产与磁盘运行产物（默认 dry-run，加 `--apply` 执行） |
 | `pnpm audit:ui` | 在审计宿主启动后执行桌面 1600×944、移动 402×874、移动 350×874 三档布局与主按钮层级巡检（带截图），并跑键盘焦点、错误边界、文字对比度与空态 CTA 回归 |
 | `pnpm audit:keyboard` / `pnpm audit:error-boundary` / `pnpm audit:contrast` / `pnpm audit:empty` | 分别单独运行弹层键盘焦点、错误边界降级、全站文字对比度（WCAG AA）、空态 CTA 静态/动态回归 |
 | `pnpm audit:narrow` / `pnpm audit:narrow:fast` | 执行 9 档（或 3 档快速）窄屏视口布局回归巡检 |
+| `pnpm audit:visual-diff` / `pnpm audit:visual-baseline:update` / `pnpm audit:visual-baseline:check` | 执行视觉回归像素比对、更新基线或按阈值门禁校验 |
+| `pnpm qa:runner:check` | 预检 `dsh-qa` self-hosted runner 环境与仓库变量配置 |
 
 ---
 

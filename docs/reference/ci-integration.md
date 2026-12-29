@@ -12,7 +12,7 @@ TestPilot 采用 **CLI-first** 统一通道（全局命令 `tp` / `testpilot`，
 | **指定宿主地址与 Token** | `--base-url <url> --token <token>` | 适用于多端口宿主（如 `dsh qa-audit --port 7801`）或显式指定凭据的 CI 任务 |
 | **直接调用构建产物** | `node dist/cli/tp.cjs ...` | 无需全局软链即可在任意 Node ≥ 22 环境运行 |
 
-建议先执行健康检查确认连通性与工作区映射：
+建议先执行健康检查确认连通性与工作区映射（CLI 原生读取 `TP_BASE_URL` / `TP_TOKEN`，下方示例中的 `TESTPILOT_*` 对应 GitHub Actions 变量名）：
 
 ```bash
 tp doctor --base-url "$TESTPILOT_BASE_URL" --token "$TESTPILOT_TOKEN"
@@ -23,7 +23,7 @@ tp doctor --base-url "$TESTPILOT_BASE_URL" --token "$TESTPILOT_TOKEN"
 ### 2.1 无头执行套件并生成 JUnit XML
 
 ```bash
-tp run suite SUT-001 \
+tp run suite SUITE-001 \
   --env ENV-001 \
   --browsers chromium,firefox \
   --fail-on-error \

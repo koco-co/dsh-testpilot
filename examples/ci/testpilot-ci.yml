@@ -6,7 +6,7 @@ name: TestPilot Quality Gate
 #   2. 在仓库 Settings → Secrets and variables → Actions 中配置：
 #      - Variable `TESTPILOT_BASE_URL`（例如内网/自建 runner 可访问的宿主地址 http://127.0.0.1:7801）
 #      - Secret   `TESTPILOT_TOKEN`（宿主访问 Token，留空且在同机 runner 时可自动读取 runtime.json）
-#      - Variable `TESTPILOT_SUITE_ID`（如 SUT-001）与 `TESTPILOT_ENV_ID`（如 ENV-001）
+#      - Variable `TESTPILOT_SUITE_ID`（如 SUITE-001）与 `TESTPILOT_ENV_ID`（如 ENV-001）
 #   3. 详细接入说明见 docs/reference/ci-integration.md。
 
 on:
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       suite_id:
-        description: '测试套件 ID（例如 SUT-001）'
+        description: '测试套件 ID（例如 SUITE-001）'
         required: false
       env_id:
         description: '运行环境 ID（例如 ENV-001）'

@@ -1,9 +1,7 @@
 /**
  * 交互级浏览器端到端回归测试（Playwright 真实宿主）：
- * 覆盖 3 条核心写路径：
- *   1. 接口分栏调试一键生成断言（InterfaceDrawer .tp-split-workbench -> 执行 -> + 断言）
- *   2. 三栏 SQL 工作台执行与导出（.tp-sql-workbench -> 查前20 -> 导出 CSV / 导出 JSON）
- *   3. 异步节点流 SSE 实时步骤渲染（ScenarioExecuteDrawer 勾选后台执行 -> EventSource -> 终态通过）
+ * 覆盖 38 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
+ * 用例评审与追溯矩阵、缺陷看板与 GitHub 同步、Web 多浏览器矩阵等）。
  *
  * 前置：真实宿主已启动（`./scripts/audit-host.command` 或 `dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
  * 用法：
