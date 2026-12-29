@@ -65,7 +65,7 @@ DSH Host (Electron Node 24)                    DSH Web GUI (React 18.3.1)
 - `workbench-config.ts`：7 大模块与子菜单 IA 定义、状态标签映射、错误快捷跳转与默认显隐配置。
 
 ### 2.3 测试模式与技能集成
-- `cordis.patch.yml` 随 bundle 声明 `preset-test-mode`（id: `test-mode`，name: `测试模式`），工具链对齐内置标准模式（23 项 composition），并通过 `customSkillDirs` 在测试模式作用域内加载 `skills/` 下 8 项专属技能（全部通过 CLI-first 通道执行）：
+- `cordis.patch.yml` 随 bundle 声明 `preset-test-mode`（id: `test-mode`，name: `测试模式`），工具链对齐 DSH `0.4.0-rc.1` 内置标准模式（25 项顶层 composition，已移除废弃的 `workflow-ptc` / `tool-workflow` / `workflowEngine` 隔离组并补充 `progress-updates`），并通过 `customSkillDirs` 在测试模式作用域内加载 `skills/` 下 8 项专属技能（全部通过 CLI-first 通道执行）：
   - `requirement-design`（需求拆解、规则/测试点与变更回归）
   - `case-spec`（团队用例规范提炼）
   - `api-case-orchestration`（接口文档导入、接口/节点流用例生成）

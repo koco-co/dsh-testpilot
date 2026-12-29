@@ -426,3 +426,43 @@ export const substituteOrHttpError = (template: string, variables: Record<string
     throw err
   }
 }
+
+export interface WorkspaceRegistryRecord {
+  id?: string
+  title?: string
+  name?: string
+  path?: string
+  defaultEnvironmentId?: string
+}
+
+export interface WorkspaceRegistryLike {
+  environments?: {
+    mainDirectory?(environmentId: string): string | undefined
+  }
+  list?: () => Promise<WorkspaceRegistryRecord[]>
+  get?: (id: string) => WorkspaceRegistryRecord | undefined | Promise<WorkspaceRegistryRecord | undefined>
+  resolveByPath?: (path: string) => Promise<WorkspaceRegistryRecord | undefined>
+  create?: (
+    path: string,
+    title?: string,
+  ) => WorkspaceRegistryRecord | undefined | Promise<WorkspaceRegistryRecord | undefined>
+}
+
+/**
+ * 读取工作区主目录：
+ * - DSH 0.4.0+（workspace 存储 v3）移除 `Workspace.path`，改为通过 `environments.mainDirectory(defaultEnvironmentId)` 获取；
+ * - DSH 0.2.x 及单测兼容直接读取 `workspace.path`。
+ */
+export function readWorkspaceDirectory(
+  registry: Pick<WorkspaceRegistryLike, 'environments'> | undefined,
+  workspace: WorkspaceRegistryRecord | null | undefined,
+): string | undefined {
+  if (!workspace || typeof workspace !== 'object') return undefined
+  if (typeof workspace.path === 'string' && workspace.path.trim().length > 0) return workspace.path
+  const envId = typeof workspace.defaultEnvironmentId === 'string' ? workspace.defaultEnvironmentId.trim() : ''
+  if (envId) {
+    const dir = registry?.environments?.mainDirectory?.(envId)
+    if (typeof dir === 'string' && dir.trim().length > 0) return dir
+  }
+  return undefined
+}

@@ -1,6 +1,7 @@
 /** 路由处理器共享上下文：将宿主服务与作用域存储表注入各领域路由模块。 */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { WorkspaceRegistryLike } from './http.js'
 import type {
   BusinessRule,
   CaseSpec,
@@ -76,14 +77,7 @@ export interface HostAppContext {
     resolveExecutable(command: string): Promise<string>
     spawn: WebSpawnFn
   }
-  workspaceRegistry?: {
-    list?: () => Promise<Array<{ id?: string; path?: string; name?: string; title?: string }>>
-    get?: (id: string) => Promise<{ id?: string; path?: string; name?: string; title?: string } | undefined> | { id?: string; path?: string; name?: string; title?: string } | undefined
-    create?: (
-      path: string,
-      title?: string,
-    ) => Promise<{ id?: string; path?: string; name?: string; title?: string } | undefined> | { id?: string; path?: string; name?: string; title?: string } | undefined
-  }
+  workspaceRegistry?: WorkspaceRegistryLike
 }
 
 export interface RouteContext {

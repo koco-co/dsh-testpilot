@@ -2541,10 +2541,23 @@ expect(
   presetPatch.includes('id: preset-test-mode') &&
     presetPatch.includes('id: test-mode') &&
     presetPatch.includes("name: dsh-testpilot/preset-agent") &&
+    presetPatch.includes("name: '@deepseek-ai/dsh-progress-updates'") &&
     presetPatch.includes("name: '@deepseek-ai/dsh-tool-bash'") &&
     presetPatch.includes("name: '@deepseek-ai/dsh-skill-filesystem'") &&
-    presetPatch.includes("name: '@deepseek-ai/dsh-tool-web'"),
-  'cordis.patch.yml 未声明完整的 test-mode preset',
+    presetPatch.includes("name: '@deepseek-ai/dsh-tool-web'") &&
+    !presetPatch.includes('@deepseek-ai/dsh-workflow-ptc') &&
+    !presetPatch.includes('@deepseek-ai/dsh-tool-workflow') &&
+    !presetPatch.includes('workflowEngine'),
+  'cordis.patch.yml 未对齐 DSH 0.4.0-rc.1 的 test-mode preset 声明',
+)
+const { readWorkspaceDirectory } = await import('../dist/host/index.js')
+expect(
+  readWorkspaceDirectory({ environments: { mainDirectory: (id) => (id === 'env-1' ? '/tmp/ws-v3' : undefined) } }, { id: 'w1', defaultEnvironmentId: 'env-1' }) === '/tmp/ws-v3',
+  'readWorkspaceDirectory 未支持 DSH 0.4.0+ defaultEnvironmentId',
+)
+expect(
+  readWorkspaceDirectory(undefined, { id: 'w0', path: '/tmp/ws-v2' }) === '/tmp/ws-v2',
+  'readWorkspaceDirectory 未兼容旧版 path 字段',
 )
 const health2 = await api('/tp/api/health')
 expect(

@@ -7,15 +7,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { runsConfig } from "../../shared/entities.js"
 import { toErrorMessage } from "../../shared/utils.js"
 import { legacyArtifactsRoot, probeWritableDir } from "../web.js"
-import { DEFAULT_PROJECT_ID, HttpError, repoDir } from "./http.js"
+import { DEFAULT_PROJECT_ID, HttpError, readWorkspaceDirectory, repoDir, type WorkspaceRegistryLike } from "./http.js"
 import { RUNS_CONFIG_KEY, type Domain, type SettingsRow } from "./storage.js"
 
 export interface ArtifactServiceDeps {
   getDomain: () => Domain | null
-  workspaceRegistry?: {
-    get?(id: string): { id: string; title: string; path: string } | undefined | Promise<{ id: string; title: string; path: string } | undefined>
-    resolveByPath?(path: string): Promise<{ id: string; title: string } | undefined>
-  }
+  workspaceRegistry?: WorkspaceRegistryLike
 }
 
 export function createArtifactService(deps: ArtifactServiceDeps) {
@@ -29,9 +26,9 @@ export function createArtifactService(deps: ArtifactServiceDeps) {
    * 4. 无工作区路径时回退旧全局缓存目录，保证功能不中断。
    */
   const workspaceRootOf = async (workspaceId: string): Promise<string | null> => {
-    const readPath = (value: object | null | undefined): string | null => {
-      const path = (value as { path?: unknown } | null | undefined)?.path
-      return typeof path === 'string' && path.trim().length > 0 ? resolve(path) : null
+    const readPath = (value: { path?: string; defaultEnvironmentId?: string } | null | undefined): string | null => {
+      const path = readWorkspaceDirectory(ctx.workspaceRegistry, value)
+      return path ? resolve(path) : null
     }
     try {
       if (ctx.workspaceRegistry?.get) {

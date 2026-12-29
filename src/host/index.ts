@@ -9,7 +9,7 @@
  * 约束：禁止引入原生 Node 模块；环境与数据库密钥仅以 DSH credentials 引用保存。
  */
 
-import { randomBytes } from "node:crypto"
+import { randomBytes, timingSafeEqual } from "node:crypto"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { IncomingMessage, ServerResponse } from "node:http"
@@ -91,11 +91,13 @@ import {
   isLoopback,
   migrateLegacyScopedSettingKeys,
   nowIso,
+  readWorkspaceDirectory,
   repoDir,
   safeStorageKeyPart,
   send,
   setActiveUiNonce,
   substituteOrHttpError,
+  type WorkspaceRegistryLike,
 } from "./core/http.js"
 import {
   CREDENTIAL_PREFIX,
@@ -167,14 +169,7 @@ export function apply(ctx: {
     set(ref: string, value: string): Promise<void>
     unset(ref: string): Promise<void>
   }
-  workspaceRegistry?: {
-    get?(id: string): { id: string; title: string; path: string } | undefined | Promise<{ id: string; title: string; path: string } | undefined>
-    resolveByPath(path: string): Promise<{ id: string; title: string } | undefined>
-    create?(
-      path: string,
-      title?: string,
-    ): Promise<{ id?: string; title?: string; path?: string; name?: string } | undefined> | { id?: string; title?: string; path?: string; name?: string } | undefined
-  }
+  workspaceRegistry?: WorkspaceRegistryLike
   effect(fn: () => void | (() => void)): void
 }): void {
   const token = randomBytes(24).toString('hex')
@@ -830,7 +825,8 @@ export function apply(ctx: {
     if (workspaceId !== DEFAULT_PROJECT_ID && ctx.workspaceRegistry?.get) {
       try {
         const workspace = await ctx.workspaceRegistry.get(workspaceId)
-        if (workspace?.path) return workspace.path
+        const dir = readWorkspaceDirectory(ctx.workspaceRegistry, workspace)
+        if (dir) return dir
       } catch {
         /* 工作区已移除时回退到插件仓库 */
       }
@@ -1441,9 +1437,29 @@ export function apply(ctx: {
     throw new HttpError(404, `无此路由：${method} ${path}`)
   }
 
+  const matchesHostToken = (candidate: string | undefined): boolean => {
+    if (typeof candidate !== 'string' || candidate.length !== token.length) return false
+    return timingSafeEqual(Buffer.from(candidate), Buffer.from(token))
+  }
+
   const dispose = ctx.webServer.register({
     kind: 'prefix',
     path: '/tp/api',
+    auth: (request: {
+      headers: Headers | Readonly<Record<string, string | readonly string[] | undefined>>
+      url: URL
+    }): 'anonymous' | 'required' => {
+      const pathname = request.url.pathname.replace(/\/+$/, '') || '/'
+      if (pathname === '/tp/api/mock' || pathname.startsWith('/tp/api/mock/')) return 'anonymous'
+      const rawHeader =
+        request.headers instanceof Headers ? request.headers.get('x-tp-token') : request.headers['x-tp-token']
+      const headerToken = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader
+      if (matchesHostToken(headerToken)) return 'anonymous'
+      if (pathname.startsWith('/tp/api/artifacts/') && matchesHostToken(request.url.searchParams.get('token') ?? undefined)) {
+        return 'anonymous'
+      }
+      return 'required'
+    },
     handler: async (req: IncomingMessage, res: ServerResponse) => {
       try {
         await ready
@@ -1475,5 +1491,5 @@ export function apply(ctx: {
 
 export { isResolvedIpAllowed } from "../shared/target-url.js"
 export { parseAndroidUiHierarchyXml } from "./android/ui-tree.js"
-export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys } from "./core/http.js"
+export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory } from "./core/http.js"
 export { ensureCliShims } from "./core/cli-runtime.js"

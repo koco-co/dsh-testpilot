@@ -77,7 +77,7 @@
 
 - **Node.js**：`>= 22`（宿主运行时为 Electron Node 24）
 - **pnpm**：`10.x`
-- **DeepSeek Harness（DSH）**：`0.2.2-rc.5` 及以上
+- **DeepSeek Harness（DSH）**：`0.4.0-rc.1`（推荐，兼容 `0.2.2-rc.5` 之前的旧版预设除外；`test-mode` 预设已按 DSH `0.4.0-rc.1` 移除 `workflow-ptc` / `tool-workflow`）
 - **可选依赖**（按需）：系统 Chrome（Web 自动化与 PDF 导出）、本机 `sqlite3` CLI（SQLite 只读查询）、JDK 17+（Android 工具链引导）
 
 ### 1. 克隆并构建

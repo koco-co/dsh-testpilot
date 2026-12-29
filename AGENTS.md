@@ -14,7 +14,7 @@
   - 插件数据存入 DSH `storageDomain`（`testpilot` v27，45 张表，单条记录存 JSON）。
   - 数据库模块仅做只读查询，支持 PostgreSQL（`pg`）、MySQL（`mysql2`）和 SQLite（调用本机 `sqlite3` CLI）。
 - **运行时硬约束**：
-  - 宿主环境：DSH `0.2.2-rc.5` / Electron Node 24，**严禁引入原生编译模块**（如 `better-sqlite3`）。
+  - 宿主环境：DSH `0.4.0-rc.1`（兼容 `0.2.2-rc.5+` 工作区字段） / Electron Node 24，**严禁引入原生编译模块**（如 `better-sqlite3`）。
   - 前端环境：Web Client external 为 **React 18.3.1**（禁用 React 19 API）。
   - 路由与挂载：不设 URL 路由（仅用内部状态或 hash）；主面板常驻不卸载，重型页面按 `active` 状态按需渲染。
 

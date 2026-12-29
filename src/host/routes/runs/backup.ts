@@ -27,7 +27,7 @@ import {
   REGISTERED_WORKSPACES_KEY,
   
   workspaceSecurityConfigSchema } from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID,  HttpError,          nowIso,   readJson, saveWorkspaceSecurityConfig, send,  unwrapSettingValue } from "../../core/http.js"
+import { DEFAULT_PROJECT_ID,  HttpError,          nowIso,   readJson, readWorkspaceDirectory, saveWorkspaceSecurityConfig, send,  unwrapSettingValue } from "../../core/http.js"
 
 import { collect, createScopedDomain } from "../../core/storage.js"
 import type { RouteContext } from "../../core/route-context.js"
@@ -215,7 +215,7 @@ export async function handleBackupRoutes(rc: RouteContext): Promise<boolean> {
       const createdNow = new Date()
       const localStamp = `${createdNow.getFullYear()}-${String(createdNow.getMonth() + 1).padStart(2, '0')}-${String(createdNow.getDate()).padStart(2, '0')} ${String(createdNow.getHours()).padStart(2, '0')}:${String(createdNow.getMinutes()).padStart(2, '0')}`
       const defaultTitle = `导入备份 · ${localStamp}`
-      let created: { id?: string; title?: string; path?: string; name?: string } | undefined
+      let created: { id?: string; title?: string; path?: string; name?: string; defaultEnvironmentId?: string } | undefined
       try {
         created = await registry.create(dir, defaultTitle)
       } catch (error) {
@@ -238,7 +238,8 @@ export async function handleBackupRoutes(rc: RouteContext): Promise<boolean> {
         }
       }
       const createdTitle = typeof created?.title === 'string' && created.title.trim() ? created.title.trim() : typeof created?.name === 'string' && created.name.trim() ? created.name.trim() : defaultTitle
-      newWorkspace = { workspaceId: newId, title: createdTitle, path: typeof created?.path === 'string' && created.path.trim() ? created.path : dir }
+      const createdPath = readWorkspaceDirectory(registry, created)
+      newWorkspace = { workspaceId: newId, title: createdTitle, path: createdPath ?? dir }
       restoreProjectId = newId
       targetStore = createScopedDomain(domain, newId)
     } else if (!restoreGlobal) {
