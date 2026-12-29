@@ -232,7 +232,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                   ? h(Empty, { text: '暂无导入记录', hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，每次导入摘要将留存此处。' })
                   : h(
                       'div',
-                      { className: 'tp-stack', style: { gap: 10 } },
+                      { className: 'tp-stack tp-gap-3' },
                       (historyItems ?? []).map((item) =>
                         h(summary.SummaryRow, {
                           key: item.id,
@@ -246,7 +246,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           ],
                           extra: h(
                             'div',
-                            { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                            { className: 'tp-flex-row tp-flex-end' },
                             h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { setImportSummary(item); setHistoryOpen(false) } }, '在页面上查看'),
                             h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeImportRecord(item) } }, '删除'),
                           ),
@@ -265,11 +265,11 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 onClose: () => setShowImport(false),
                 footer: h(
                   'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', width: '100%' } },
+                  { className: 'tp-flex-between tp-w-full' },
                   importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
                     ? h(
                         'div',
-                        { className: 'tp-row', style: { gap: 6 } },
+                        { className: 'tp-flex-row tp-gap-1' },
                         h(Button, { disabled: busy || uploading, onClick: () => { void previewImportDiff() } }, '预览差异'),
                         h(Button, { disabled: busy || uploading, onClick: () => { void doImport(undefined, Boolean(contractPreview)) } }, contractPreview ? '应用勾选变更' : '直接解析 OpenAPI'),
                       )
@@ -284,7 +284,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
               },
               h(
                 'div',
-                { className: 'tp-stack', style: { gap: 14 } },
+                { className: 'tp-stack tp-gap-3' },
                 contractPreview
                   ? h(
                       'div',
@@ -293,11 +293,11 @@ export function createInterfacesOverlays(kit: ClientKit) {
                       contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
                         ? h(
                             'div',
-                            { className: 'tp-stack', style: { gap: 6, marginTop: 6 } },
+                            { className: 'tp-stack tp-gap-1 tp-mt-2' },
                             h('div', { className: 'tp-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`),
                             h(
                               'div',
-                              { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                              { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                               contractPreview.affectedCases?.length
                                 ? h(
                                     'button',
@@ -360,13 +360,13 @@ export function createInterfacesOverlays(kit: ClientKit) {
                       (contractPreview.updated ?? []).map((u) =>
                         h(
                           'div',
-                          { key: u.interfaceId, className: 'tp-stack', style: { marginTop: 6 } },
+                          { key: u.interfaceId, className: 'tp-stack tp-mt-2' },
                           h('div', { className: 'tp-mono' }, `${u.interfaceId} · ${u.key}`),
                           (u.changes ?? []).map((ch) => {
                             const key = `${u.interfaceId}:${ch.field}`
                             return h(
                               'label',
-                              { key, className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                              { key, className: 'tp-flex-row tp-gap-1 tp-cursor-pointer' },
                               h('input', {
                                 type: 'checkbox',
                                 checked: Boolean(selectedDiffFields[key]),
@@ -390,7 +390,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 importTab === 'paste'
                   ? h(
                       'div',
-                      { className: 'tp-stack', style: { gap: 10 } },
+                      { className: 'tp-stack tp-gap-3' },
                       h(
                         'div',
                         { className: 'tp-field' },
@@ -411,7 +411,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                       ),
                       h(
                         'div',
-                        { className: 'tp-row', style: { justifyContent: 'flex-end', gap: 8 } },
+                        { className: 'tp-flex-row tp-flex-end tp-gap-2' },
                         h('button', { type: 'button', className: 'tp-btn', disabled: busy || !content.trim(), onClick: () => { void previewImportDiff() } }, '预览变更'),
                         h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !content.trim(), onClick: () => { void doImport() } }, busy ? '导入中…' : '直接导入'),
                       ),
@@ -435,7 +435,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                     )
                   : h(
                       'div',
-                      { className: 'tp-stack', style: { gap: 10 } },
+                      { className: 'tp-stack tp-gap-3' },
                       h(
                         'div',
                         { className: 'tp-field' },
@@ -457,7 +457,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           h(
                             'div',
                             { style: { minWidth: 0 } },
-                            h('div', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: 500, color: 'var(--tp-text-primary)' } }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
+                            h('div', { className: 'tp-fw-500' }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
                             h(
                               'div',
                               { className: 'tp-hint' },
@@ -558,14 +558,14 @@ export function createInterfacesOverlays(kit: ClientKit) {
               onClose: () => setBatchProgress((prev) => (prev ? { ...prev, hidden: true } : null)),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-flex-row tp-flex-end' },
                 h(Button, { onClick: () => setBatchProgress((prev) => (prev ? { ...prev, hidden: true } : null)) }, '后台运行'),
               ),
             },
             h(
               'div',
-              { className: 'tp-stack', style: { gap: 12 } },
-              h('div', { style: { fontSize: 'var(--tp-fs-base)', fontWeight: 500 } }, `已完成 ${batchProgress.completed} / ${batchProgress.total} 条用例`),
+              { className: 'tp-stack tp-gap-3' },
+              h('div', { className: 'tp-fw-500' }, `已完成 ${batchProgress.completed} / ${batchProgress.total} 条用例`),
               h(
                 'div',
                 { className: 'tp-progress', style: { height: 8 } },
@@ -594,16 +594,16 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 onClose: () => setBatchResult(null),
                 footer: h(
                   'div',
-                  { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                  { className: 'tp-flex-row tp-flex-end' },
                   h(Button, { onClick: () => setBatchResult(null) }, '关闭'),
                 ),
               },
               h(
                 'div',
-                { className: 'tp-stack', style: { gap: 12 } },
+                { className: 'tp-stack tp-gap-3' },
                 h(
                   'div',
-                  { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                  { className: 'tp-flex-between' },
                   h(
                     'div',
                     { className: 'tp-tabs', role: 'tablist' },
@@ -661,7 +661,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           },
                           h(
                             'span',
-                            { style: { fontWeight: 500, fontSize: 'var(--tp-fs-base)', color: 'var(--tp-text-primary)' } },
+                            { className: 'tp-fw-500' },
                             `${isOpen ? '▾ ' : '▸ '}${res.title}`,
                           ),
                           h(Badge, { status: res.status }),
@@ -698,10 +698,10 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                           { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
                                           h('span', { className: 'tp-mono' }, `#${sIdx + 1}`),
                                           st.method ? h('span', { className: `tp-method tp-method-${st.method.toLowerCase()}` }, st.method) : null,
-                                          h('span', { style: { fontWeight: 500 } }, st.name),
+                                          h('span', { className: 'tp-fw-500' }, st.name),
                                           st.statusCode !== null && st.statusCode !== undefined ? h('span', { className: 'tp-mono' }, String(st.statusCode)) : null,
                                         ),
-                                        h('span', { className: 'tp-hint', style: { flex: '0 0 auto' } }, `${(st.ms / 1000).toFixed(2)} 秒`),
+                                        h('span', { className: 'tp-hint tp-shrink-0' }, `${(st.ms / 1000).toFixed(2)} 秒`),
                                       ),
                                     ),
                                   )

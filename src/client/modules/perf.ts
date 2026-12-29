@@ -714,17 +714,17 @@ export function createPerfModule(kit: ClientKit) {
                       { className: 'tp-row-title-wrap' },
                       h(
                         'div',
-                        { style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 6, minWidth: 0 } },
+                        { className: 'tp-flex-row tp-flex-nowrap tp-gap-1' },
                         h('span', { className: 'tp-row-title-text', title: scenario.name }, scenario.name),
                         scenario.status === 'draft'
                           ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
                           : h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认'),
                       ),
-                      h('div', { className: 'tp-mono tp-hint', style: { overflowWrap: 'anywhere' } }, scenario.id + ' · ' + scenario.method + ' ' + scenario.url),
+                      h('div', { className: 'tp-mono tp-hint tp-overflow-anywhere' }, scenario.id + ' · ' + scenario.method + ' ' + scenario.url),
                     ),
                   ),
                   h('td', null, datasetOf(scenario.datasetId) ? h('span', null, datasetOf(scenario.datasetId)?.name + '（' + (datasetOf(scenario.datasetId)?.rows.length ?? 0) + ' 行）') : h('span', { className: 'tp-hint' }, '未绑定')),
-                  h('td', null, h('span', { className: 'tp-ellipsis', title: '内置 HTTP', style: { display: 'block' } }, '内置 HTTP')),
+                  h('td', null, h('span', { className: 'tp-ellipsis tp-block', title: '内置 HTTP' }, '内置 HTTP')),
                   h(
                     'td',
                     null,
@@ -787,7 +787,7 @@ export function createPerfModule(kit: ClientKit) {
               }),
               fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,
             ),
-            h('div', { className: 'tp-row', style: { gap: 12, alignItems: 'flex-start' } },
+            h('div', { className: 'tp-row tp-gap-3 tp-items-start' },
               h('label', { style: { flex: '0 0 140px' } }, '请求方法',
                 h(Select, {
                   value: method,
@@ -823,14 +823,14 @@ export function createPerfModule(kit: ClientKit) {
               h('p', { className: 'tp-hint' }, '请求头、请求体与 URL 中的 {{变量}} 会从所选环境解析；密钥变量在运行时从 DSH 凭据读取，压测记录只保存占位符。'),
             ),
             h('div', { className: 'tp-field' },
-              h('div', { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+              h('div', { className: 'tp-row tp-flex-between' },
                 h('span', null, '自定义请求头（可选）'),
                 h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setHeadersRows((prev) => [...prev, { key: '', value: '' }]) }, '添加请求头'),
               ),
               headersRows.length === 0
                 ? h('p', { className: 'tp-hint' }, '例如 Authorization: Bearer {{token}}；敏感值必须使用变量占位符，避免明文保存。')
                 : null,
-              headersRows.map((row, index) => h('div', { key: index, className: 'tp-row', style: { gap: 8, marginTop: 6, flexWrap: 'nowrap' } },
+              headersRows.map((row, index) => h('div', { key: index, className: 'tp-row tp-gap-2 tp-mt-1 tp-flex-nowrap' },
                 h('input', {
                   value: row.key,
                   placeholder: 'Authorization',
@@ -885,7 +885,7 @@ export function createPerfModule(kit: ClientKit) {
               ),
               h('p', { className: 'tp-hint' }, '仅列出不含条件分支与循环的线性接口场景，可用于有限步链路压测。'),
             ),
-            h('div', { className: 'tp-row', style: { gap: 12 } },
+            h('div', { className: 'tp-row tp-gap-3' },
               h('label', { style: { flex: '1 1 130px', minWidth: 0 } }, '并发',
                 h('input', {
                   type: 'number',
@@ -959,10 +959,10 @@ export function createPerfModule(kit: ClientKit) {
                 h('div', { className: 'tp-kv' }, h('span', null, '关联接口链路'), opened.scenarioId ? h(EntityRef, { id: opened.scenarioId, name: apiScenarioById.get(opened.scenarioId) ?? opened.scenarioId }) : h('span', { className: 'tp-hint' }, '未绑定（单请求压测）')),
                 h('div', { className: 'tp-kv' }, h('span', null, '压测数据集'), h('span', null, datasetOf(opened.datasetId) ? datasetOf(opened.datasetId)?.id + ' · ' + datasetOf(opened.datasetId)?.name : '未绑定')),
                 h('div', { className: 'tp-kv' }, h('span', null, '变量环境'), h('span', null, environmentLabelOf(opened))),
-                h('div', { className: 'tp-kv' }, h('span', null, '请求头'), h('code', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap' } }, Object.keys(opened.headers ?? {}).length > 0
+                h('div', { className: 'tp-kv' }, h('span', null, '请求头'), h('code', { className: 'tp-mono tp-pre-wrap' }, Object.keys(opened.headers ?? {}).length > 0
                   ? Object.entries(opened.headers ?? {}).map(([key, value]) => key + ': ' + (PERF_SENSITIVE_HEADERS.has(key.toLowerCase()) ? '***' : value)).join('\n')
                   : '无')),
-                h('div', { className: 'tp-kv' }, h('span', null, '请求体'), h('code', { className: 'tp-mono', style: { whiteSpace: 'pre-wrap' } }, opened.body ?? '无')),
+                h('div', { className: 'tp-kv' }, h('span', null, '请求体'), h('code', { className: 'tp-mono tp-pre-wrap' }, opened.body ?? '无')),
                 opened.description ? h('p', { className: 'tp-hint' }, opened.description) : null,
               ),
               opened.datasetId && datasetOf(opened.datasetId)

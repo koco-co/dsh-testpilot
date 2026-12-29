@@ -474,7 +474,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                           v.secret && v.masked && !secretEditing[idx]
                             ? h(
                                 'div',
-                                { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+                                { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                                 h(
                                   'span',
                                   { className: 'tp-pill tp-pill-green', title: '密钥值仅保存于 DSH 凭据，界面不显示任何字符' },
@@ -495,7 +495,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                               )
                             : h(
                                 'div',
-                                { className: 'tp-row', style: { gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
+                                { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                                 h('input', {
                                   ref: (node: HTMLInputElement | null) => {
                                     const k = v.key.trim()
@@ -536,7 +536,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                           null,
                           h(
                             'div',
-                            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                            { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                             h(Button, { size: 'sm', onClick: () => { void copyVarRef(v.key) } }, '复制变量引用'),
                             h(
                               Button,
@@ -560,11 +560,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
           scope === 'api'
             ? h(
                 'div',
-                { className: 'tp-stack', style: { gap: 10, borderTop: '.5px solid var(--tp-border-1)', paddingTop: 12 } },
+                { className: 'tp-stack tp-gap-3 tp-divider-top' },
                 h('strong', null, '统一鉴权与默认只读数据库连接'),
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 10, flexWrap: 'wrap' } },
+                  { className: 'tp-row tp-gap-3 tp-flex-wrap' },
                   h(
                     Field,
                     { label: '统一鉴权方式' },
@@ -671,8 +671,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
               ? h(
                   'pre',
                   {
-                    className: 'tp-code',
-                    style: { marginTop: 8 },
+                    className: 'tp-code tp-mt-2',
                   },
                   JSON.stringify(
                     {
@@ -689,7 +688,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { className: 'tp-row tp-divider-top', style: { justifyContent: 'space-between', alignItems: 'center' } },
+            { className: 'tp-flex-between tp-divider-top' },
             h('span', { className: 'tp-hint' }, dirty ? '有未保存的修改' : '当前配置已同步'),
             h(
               'div',
@@ -704,7 +703,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'tp-stack', style: { gap: 14 } },
+      { className: 'tp-stack tp-gap-3' },
       h(ErrorBanner, { error: list.error ?? error }),
       notice ? h('div', { className: 'tp-success' }, notice) : null,
       h(
@@ -757,7 +756,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono', style: { fontSize: 'var(--tp-fs-sm)' } }, item.id)),
+                      h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono tp-text-sm' }, item.id)),
                       h('td', { className: 'tp-mono' }, item.baseUrl),
                       h(
                         'td',
@@ -790,14 +789,14 @@ export function createEnvironmentsSection(kit: ClientKit) {
               onClose: () => setCreateOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-flex-row tp-flex-end' },
                 h(Button, { onClick: () => setCreateOpen(false) }, '取消'),
                 h(Button, { variant: 'primary', disabled: busy, onClick: () => { void createEnv() } }, busy ? '保存中…' : '保存'),
               ),
             },
             h(
               'div',
-              { className: 'tp-stack', style: { gap: 12 } },
+              { className: 'tp-stack tp-gap-3' },
               h(
                 'div',
                 { className: 'tp-field' },

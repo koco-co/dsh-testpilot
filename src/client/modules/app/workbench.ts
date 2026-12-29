@@ -469,7 +469,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { padding: '12px 16px' } },
+            { className: 'tp-px-4 tp-py-3' },
             h('div', { className: 'tp-kv' }, h('span', null, '虚拟设备'), h('span', null, selectedEmulator.name)),
             h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, selectedEmulator.serial ?? '—')),
             h('div', { className: 'tp-kv' }, h('span', null, '来源'), h('span', null, '模拟器（临时设备，未计入设备资产）')),
@@ -478,7 +478,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             h('div', { className: 'tp-kv' }, h('span', null, '启动日志'), h('code', { className: 'tp-mono tp-ellipsis', title: selectedEmulator.logPath }, selectedEmulator.logPath || '—')),
             h(
               'div',
-              { className: 'tp-row', style: { justifyContent: 'flex-end', paddingTop: 8 } },
+              { className: 'tp-row tp-flex-end tp-pt-2' },
               devices.some((item) => item.serial && item.serial === selectedEmulator.serial)
                 ? h('span', { className: 'tp-hint' }, '该模拟器序列号已登记为平台设备资产。')
                 : h(Button, { size: 'sm', disabled: busy || !selectedEmulator.serial, onClick: () => { void registerEmulator(selectedEmulator.name, selectedEmulator.serial ?? '', '本机模拟器 · ' + sessionLabel(selectedEmulator)) } }, busy ? '登记中…' : '登记为资产'),
@@ -497,7 +497,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           ),
           h(
             'div',
-            { style: { padding: '12px 16px' } },
+            { className: 'tp-px-4 tp-py-3' },
             h('div', { className: 'tp-kv' }, h('span', null, '设备名称'), h('span', null, selected.name)),
             h('div', { className: 'tp-kv' }, h('span', null, '设备编号'), h('span', { className: 'tp-mono' }, selected.id)),
             h('div', { className: 'tp-kv' }, h('span', null, '平台'), h('span', null, selected.platform === 'ios' ? 'iOS' : 'Android')),
@@ -535,28 +535,28 @@ export function createAppWorkbenchSection(kit: ClientKit) {
           ),
           h(
             'p',
-            { className: 'tp-hint', style: { padding: '12px 18px' } },
+            { className: 'tp-hint tp-px-4 tp-py-3' },
             detect.adb.available
               ? detected.length === 0
                 ? '已找到 adb，但当前没有已连接且授权调试的设备。连接设备、开启 USB 调试或先启动本机模拟器后可再次检测。'
                 : `检测到 ${detected.length} 台设备${detected.some((device) => device.source === 'emulator') ? '（含本机模拟器）' : ''}；设备管理页可把识别到的设备登记为平台资产。`
               : detect.hint ?? '未检测到本机 adb，请到「环境与模拟」点「安装运行环境」完成一键安装。',
           ),
-          detect.error ? h('p', { className: 'tp-error', style: { padding: '0 24px' } }, detect.error) : null,
+          detect.error ? h('p', { className: 'tp-error tp-px-4' }, detect.error) : null,
           detected.length === 0
             ? null
             : h(
                 'div',
-                { className: 'tp-grid', style: { padding: '12px 16px' } },
+                { className: 'tp-grid tp-px-4 tp-py-3' },
                 detected.map((device) =>
                   h(
                     'div',
                     { key: device.serial, className: 'tp-card tp-stack' },
                     h(
                       'div',
-                      { className: 'tp-row', style: { justifyContent: 'space-between', gap: 6 } },
+                      { className: 'tp-row tp-flex-between tp-gap-1' },
                       h('strong', null, device.model || device.serial),
-                      h('div', { className: 'tp-row', style: { gap: 6 } },
+                      h('div', { className: 'tp-row tp-gap-1' },
                         h('span', { className: 'tp-badge ' + (device.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, device.source === 'emulator' ? '模拟器' : '真机'),
                         h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'tp-badge-draft') }, device.state),
                       ),
@@ -566,7 +566,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                     devices.some((item) => item.serial && item.serial === device.serial)
                       ? h('div', { className: 'tp-hint' }, '该序列号已登记为平台设备资产。')
                       : device.source === 'emulator'
-                        ? h('div', { className: 'tp-row', style: { justifyContent: 'space-between', gap: 6 } },
+                        ? h('div', { className: 'tp-row tp-flex-between tp-gap-1' },
                             h('span', { className: 'tp-hint' }, '来自本机模拟器，属临时设备。'),
                             h(Button, { size: 'sm', disabled: busy, onClick: () => { void registerEmulator(device.model || device.serial, device.serial, '本机模拟器 · ' + (device.os || 'Android')) } }, '登记为资产'),
                           )
@@ -727,7 +727,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
 
     const streamControls = h(
       'div',
-      { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+      { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
       h(Seg, {
         value: streamMode,
         items: [
@@ -740,7 +740,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         },
       }),
       streamFallbackReason !== null
-        ? h('div', { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+        ? h('div', { className: 'tp-row tp-gap-2 tp-flex-wrap' },
             h('span', { className: 'tp-hint' }, streamFallbackReason),
             h(Button, { size: 'sm', onClick: () => { setStreamFallbackReason(null); setStreamMode('auto') } }, '重试 scrcpy'),
           )
@@ -751,13 +751,13 @@ export function createAppWorkbenchSection(kit: ClientKit) {
 
     const recordingBar = h(
       'div',
-      { className: 'tp-card tp-stack', style: { gap: 10 } },
+      { className: 'tp-card tp-stack tp-gap-2' },
       h(
         'div',
-        { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+        { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
         h(
           'div',
-          { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+          { className: 'tp-row tp-gap-2 tp-flex-wrap' },
           h(
             'button',
             {
@@ -770,7 +770,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             },
             h('span', { className: 'tp-switch-thumb' }),
           ),
-          h('span', { style: { fontWeight: 500 } }, '录制为 APP 自动化脚本'),
+          h('span', { className: 'tp-fw-500' }, '录制为 APP 自动化脚本'),
           h(
             'span',
             { className: 'tp-badge ' + (recording ? 'tp-badge-running' : 'tp-badge-draft') },
@@ -779,7 +779,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         ),
         h(
           'div',
-          { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap' } },
+          { className: 'tp-row tp-gap-2 tp-flex-wrap' },
           recordedSteps.length > 0
             ? h(Button, { size: 'sm', variant: 'primary', disabled: actionBusy, onClick: openExportModal }, '导出到自动化用例')
             : null,
@@ -792,21 +792,21 @@ export function createAppWorkbenchSection(kit: ClientKit) {
         ),
       ),
       recording && recordedSteps.length === 0
-        ? h('p', { className: 'tp-hint', style: { margin: 0 } }, '录制已开启：在下方执行点击、滑动、输入文本、按键或旋转屏幕，操作会自动记录为脚本步骤。')
+        ? h('p', { className: 'tp-hint tp-m-0' }, '录制已开启：在下方执行点击、滑动、输入文本、按键或旋转屏幕，操作会自动记录为脚本步骤。')
         : null,
       recordedSteps.length > 0
         ? h(
             'div',
-            { className: 'tp-stack', style: { gap: 6, maxHeight: 160, overflowY: 'auto', paddingTop: 4 } },
+            { className: 'tp-stack tp-gap-1', style: { maxHeight: 160, overflowY: 'auto', paddingTop: 4 } },
             recordedSteps.map((step, index) =>
               h(
                 'div',
                 {
                   key: step.id,
-                  className: 'tp-row',
-                  style: { justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 'var(--tp-radius-md)', background: 'var(--tp-bg-layer-1)' },
+                  className: 'tp-row tp-flex-between tp-gap-2',
+                  style: { padding: '4px 8px', borderRadius: 'var(--tp-radius-md)', background: 'var(--tp-bg-layer-1)' },
                 },
-                h('span', { className: 'tp-hint', style: { minWidth: 0, wordBreak: 'break-word' } }, `${index + 1}. ${step.label}`),
+                h('span', { className: 'tp-hint tp-min-w-0 tp-break-word' }, `${index + 1}. ${step.label}`),
                 h(
                   'button',
                   {
@@ -858,7 +858,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               recordingBar,
               h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
                 h('span', { className: 'tp-hint' }, screenMeta),
                 h('span', { className: 'tp-badge ' + (useScrcpyStream || screen?.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, useScrcpyStream ? (streamReady ? 'scrcpy · ' + streamFps + ' fps' : 'scrcpy 连接中…') : (screenSourceLabel ?? '设备')),
               ),
@@ -876,7 +876,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               h('p', { className: 'tp-hint' }, '在画面上单击 = 点击，按住拖动 = 滑动；坐标按设备原始分辨率换算。每次操作后会自动落盘一张截图到「逐步证据」。'),
               h(
                 'div',
-                { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row tp-flex-wrap tp-gap-2' },
                 h('input', {
                   value: inputText,
                   placeholder: '输入 ASCII 文本，回车发送（中文需设备安装 ADBKeyboard）',
@@ -890,7 +890,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row tp-flex-wrap tp-gap-2' },
                 h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'back' }, '按键「设备返回键」') } }, '设备返回键'),
                 h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'home' }, '按键「设备主页键」') } }, '设备主页键'),
                 h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'recents' }, '按键「最近任务」') } }, '最近任务'),
@@ -900,7 +900,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { flexWrap: 'wrap', gap: 8 } },
+                { className: 'tp-row tp-flex-wrap tp-gap-2' },
                 h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_up' }, '按键「音量 +」') } }, '音量 +'),
                 h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'volume_down' }, '按键「音量 -」') } }, '音量 -'),
                 h(Button, { size: 'sm', disabled: actionBusy, onClick: () => { void sendInput({ action: 'key', key: 'power' }, '按键「电源」') } }, '电源'),
@@ -918,17 +918,17 @@ export function createAppWorkbenchSection(kit: ClientKit) {
             { key: item.path, className: 'tp-card tp-stack' },
             h(
               'div',
-              { className: 'tp-row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
+              { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
               h('strong', null, item.label),
               h(
                 'div',
-                { className: 'tp-row', style: { gap: 6 } },
+                { className: 'tp-row tp-gap-1' },
                 h('span', { className: 'tp-badge ' + (item.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, item.source === 'emulator' ? '模拟器' : '真机'),
                 h('span', { className: 'tp-hint' }, item.width + ' × ' + item.height + ' · ' + nowText(item.capturedAt)),
               ),
             ),
             h('div', { className: 'tp-hint' }, '序列号 ' + item.serial),
-            h('code', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, item.path),
+            h('code', { className: 'tp-mono tp-break-all' }, item.path),
           )),
           h('p', { className: 'tp-hint' }, '证据截图保存在本机插件数据目录，可在宿主文件系统中直接查看；仅记录操作与画面，不包含设备内应用数据。'),
         )
@@ -944,7 +944,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { style: { padding: '12px 16px 0' } },
+        { className: 'tp-px-4 tp-pt-2' },
         h(
           'div',
           { className: 'tp-tabs', role: 'tablist' },
@@ -954,7 +954,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
       ),
       h(
         'div',
-        { style: { padding: '12px 16px' } },
+        { className: 'tp-px-4 tp-py-3' },
         tab === 'manual' ? manualTab : evidenceTab,
       ),
     )
@@ -998,7 +998,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 ),
                 h(
                   'div',
-                  { className: 'tp-row', style: { padding: '12px 16px', alignItems: 'center' } },
+                  { className: 'tp-row tp-px-4 tp-py-3' },
                   h('span', { className: 'tp-hint' }, '选择设备'),
                   h(
                     Select,
@@ -1038,7 +1038,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 ),
                 h(
                   'p',
-                  { className: 'tp-hint', style: { padding: '0 16px 14px' } },
+                  { className: 'tp-hint tp-px-4 tp-pb-2 tp-m-0' },
                   '运行中的模拟器会以「模拟器 · 名称」出现在选择器中，属临时设备，可直接使用或「登记为资产」长期复用；选中模拟器或在线设备后，「人工操作」会经插件自管 adb 轮询设备画面（约 1.5 秒一帧），支持点击、滑动、文本与按键，并在每次操作后自动截图留证。「连接设备 / 断开设备」只同步已登记设备的平台状态。',
                 ),
               ),
@@ -1051,7 +1051,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 { className: 'tp-panel' },
                 h(
                   'div',
-                  { className: 'tp-panel-head', style: { flexWrap: 'wrap', gap: 8 } },
+                  { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
                   h('h3', null, '控件树语义拾取（Android）'),
                   h(
                     Button,
@@ -1067,7 +1067,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                 ),
                 h(
                   'div',
-                  { className: 'tp-stack', style: { padding: '12px 18px 14px', gap: 8 } },
+                  { className: 'tp-stack tp-px-4 tp-py-3 tp-gap-2' },
                   h(
                     'div',
                     { className: 'tp-hint' },
@@ -1079,7 +1079,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                   uiTreeNodes.length > 0
                     ? h(
                         'div',
-                        { className: 'tp-stack', style: { gap: 6 } },
+                        { className: 'tp-stack tp-gap-1' },
                         ...uiTreeNodes.slice(0, 30).map((node, idx) => {
                           const locator = semanticLocatorOf(node)
                           const indentPx = Math.min(48, Math.max(0, (node.depth ?? 0) * 10))
@@ -1087,12 +1087,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                             'div',
                             {
                               key: idx,
+                              className: 'tp-flex-between tp-flex-wrap tp-gap-2',
                               style: {
-                                display: 'flex',
-                                flexWrap: 'wrap',
-                                gap: 8,
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
                                 padding: '6px 10px',
                                 marginLeft: indentPx,
                                 border: '1px solid var(--tp-border-2)',
@@ -1101,8 +1097,8 @@ export function createAppWorkbenchSection(kit: ClientKit) {
                             },
                             h(
                               'div',
-                              { style: { minWidth: 0 } },
-                              h('div', { className: 'tp-mono', style: { overflowWrap: 'anywhere' } }, locator),
+                              { className: 'tp-min-w-0' },
+                              h('div', { className: 'tp-mono tp-overflow-anywhere' }, locator),
                               h(
                                 'div',
                                 { className: 'tp-hint' },
@@ -1137,7 +1133,7 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               onClose: () => setExportOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end', width: '100%', gap: 8 } },
+                { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setExportOpen(false) }, '取消'),
                 h('button', { type: 'submit', form: 'tp-workbench-export-form', className: 'tp-btn tp-btn-primary', disabled: exportBusy }, exportBusy ? '导出中…' : '保存为自动化用例'),
               ),
@@ -1164,24 +1160,13 @@ export function createAppWorkbenchSection(kit: ClientKit) {
               ),
               h('label', null, `生成的脚本预览（${recordedSteps.length} 步）`,
                 h('pre', {
-                  className: 'tp-mono',
-                  style: {
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-all',
-                    background: 'var(--tp-bg-layer-1)',
-                    border: '0.5px solid var(--tp-border-2)',
-                    borderRadius: 'var(--tp-radius-md)',
-                    padding: 10,
-                    maxHeight: 220,
-                    overflow: 'auto',
-                    margin: 0,
-                    fontSize: 'var(--tp-fs-sm)',
-                  },
+                  className: 'tp-mono tp-code-box',
+                  style: { maxHeight: 220, fontSize: 'var(--tp-fs-sm)' },
                 }, generatedSource),
               ),
               h(
                 'label',
-                { className: 'tp-row', style: { gap: 8, alignItems: 'center', cursor: 'pointer' } },
+                { className: 'tp-row tp-gap-2 tp-cursor-pointer' },
                 h('input', {
                   type: 'checkbox',
                   checked: exportClearAfter,

@@ -422,7 +422,7 @@ export function createScenarioEditorDrawer(
             null,
             h(
               'div',
-              { className: 'tp-tabs', role: 'tablist', style: { marginBottom: 4 } },
+              { className: 'tp-tabs tp-mb-1', role: 'tablist' },
               h(
                 'button',
                 { type: 'button', role: 'tab', 'aria-selected': editorTab === 'config', className: `tp-tab${editorTab === 'config' ? ' tp-tab-active' : ''}`, onClick: () => setEditorTab('config') },
@@ -483,7 +483,7 @@ export function createScenarioEditorDrawer(
                         envItems.length === 0 ? h('div', { className: 'tp-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
                         h(
                           'div',
-                          { className: 'tp-row', style: { alignItems: 'flex-end' } },
+                          { className: 'tp-row tp-items-end' },
                           h(
                             Field,
                             { label: '执行环境' },
@@ -517,9 +517,9 @@ export function createScenarioEditorDrawer(
                             { className: 'tp-fixture-card' },
                             h(
                               'div',
-                              { className: 'tp-row', style: { alignItems: 'center', gap: 8 } },
+                              { className: 'tp-flex-row tp-gap-2' },
                               h(MethodPill, { method: 'FIX' }),
-                              h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `${activeFixture.id} ${activeFixture.name}`),
+                              h('strong', null, `${activeFixture.id} ${activeFixture.name}`),
                               h('span', { className: 'tp-hint' }, `前置夹具（${Array.isArray(activeFixture.steps) ? activeFixture.steps.length : 0} 步）`),
                             ),
                             h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditorTab('config') }, '切换夹具'),
@@ -537,8 +537,8 @@ export function createScenarioEditorDrawer(
                             groupNames.length > 0
                               ? h(
                                   'div',
-                                  { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 } },
-                                  h('span', { className: 'tp-hint', style: { margin: 0 } }, '分组折叠：'),
+                                  { className: 'tp-flex-row tp-gap-1 tp-flex-wrap tp-mb-2' },
+                                  h('span', { className: 'tp-hint tp-m-0' }, '分组折叠：'),
                                   ...groupNames.map((gName) => {
                                     const isCollapsed = Boolean(collapsedGroups[gName])
                                     const count = steps.filter((s) => (s.group ?? '').trim() === gName).length
@@ -867,7 +867,7 @@ export function createScenarioEditorDrawer(
                                       }),
                                       h(
                                         'div',
-                                        { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
+                                        { className: 'tp-flex-row tp-gap-2 tp-mt-2' },
                                         h(
                                           'button',
                                           {
@@ -901,7 +901,7 @@ export function createScenarioEditorDrawer(
                                 step.kind === 'request'
                                   ? h(
                                       'div',
-                                      { style: { marginTop: 10 } },
+                                      { className: 'tp-mt-3' },
                                       rulesEditor.renderRules({
                                         drafts: { assertions: step.assertions ?? [], extracts: step.extracts ?? [] },
                                         errors: stepErrors[index] ?? null,
@@ -913,7 +913,7 @@ export function createScenarioEditorDrawer(
                                       }),
                                       h(
                                         'div',
-                                        { className: 'tp-row', style: { gap: 8, marginTop: 6, alignItems: 'center' } },
+                                        { className: 'tp-flex-row tp-gap-2 tp-mt-2' },
                                         h(
                                           'button',
                                           {
@@ -932,14 +932,14 @@ export function createScenarioEditorDrawer(
                                       ),
                                       h(
                                         'details',
-                                        { style: { marginTop: 10 } },
-                                        h('summary', { className: 'tp-hint', style: { cursor: 'pointer', fontWeight: 500 } }, '前置 / 后置 JS 脚本（签名、令牌注入、清理）'),
+                                        { className: 'tp-mt-3' },
+                                        h('summary', { className: 'tp-hint tp-cursor-pointer tp-fw-500' }, '前置 / 后置 JS 脚本（签名、令牌注入、清理）'),
                                         h(
                                           'div',
-                                          { className: 'tp-stack', style: { marginTop: 8 } },
+                                          { className: 'tp-stack tp-mt-2' },
                                           h(
                                             'div',
-                                            { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                                            { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                                             h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.hmac.code }) }, '插入 HMAC 签名模板'),
                                             h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => updateStep(index, { preScript: SCRIPT_TEMPLATES.bearer.code }) }, '插入 Bearer 注入模板'),
                                             h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => updateStep(index, { postScript: SCRIPT_TEMPLATES.cleanup.code, postScriptAlways: true }) }, '插入数据清理模板'),
@@ -968,10 +968,10 @@ export function createScenarioEditorDrawer(
                                           ),
                                           h(
                                             'div',
-                                            { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center' } },
+                                            { className: 'tp-flex-between' },
                                             h(
                                               'label',
-                                              { className: 'tp-row', style: { gap: 6, alignItems: 'center', cursor: 'pointer' } },
+                                              { className: 'tp-flex-row tp-gap-1 tp-cursor-pointer' },
                                               h('input', {
                                                 type: 'checkbox',
                                                 checked: Boolean(step.postScriptAlways),
@@ -981,7 +981,7 @@ export function createScenarioEditorDrawer(
                                             ),
                                             h(
                                               'div',
-                                              { className: 'tp-row', style: { gap: 6 } },
+                                              { className: 'tp-flex-row tp-gap-1' },
                                               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !(step.preScript ?? '').trim(), onClick: () => { void testStepScript(index, 'pre', step.preScript ?? '') } }, '试跑前置'),
                                               h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: !(step.postScript ?? '').trim(), onClick: () => { void testStepScript(index, 'post', step.postScript ?? '') } }, '试跑后置'),
                                             ),
@@ -1010,7 +1010,7 @@ export function createScenarioEditorDrawer(
                       })(),
                     h(
                       'div',
-                      { className: 'tp-row', style: { marginTop: 10 } },
+                      { className: 'tp-row tp-mt-3' },
                       h(
                         'button',
                         { type: 'button', className: 'tp-btn', disabled: steps.length >= MAX_SCENARIO_STEPS, onClick: addStep },

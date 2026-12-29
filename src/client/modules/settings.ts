@@ -151,7 +151,7 @@ export function createSettingsSection(kit: ClientKit) {
           setFlash('')
         },
       }),
-      error ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, error) : null,
+      error ? h('span', { className: 'tp-error tp-text-sm' }, error) : null,
       h(
         'div',
         { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
@@ -170,7 +170,7 @@ export function createSettingsSection(kit: ClientKit) {
           : null,
       ),
       h('span', { className: 'tp-hint tp-m-0' }, sourceText),
-      flash ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, flash) : null,
+      flash ? h('span', { className: 'tp-success tp-text-sm' }, flash) : null,
     )
   }
 
@@ -462,7 +462,7 @@ export function createSettingsSection(kit: ClientKit) {
             '恢复表格列默认显示',
           ),
         ),
-        prefMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, prefMsg) : null,
+        prefMsg ? h('span', { className: 'tp-success tp-text-sm' }, prefMsg) : null,
       ),
       h(RunsArtifactsCard),
       h(
@@ -493,12 +493,12 @@ export function createSettingsSection(kit: ClientKit) {
                 `最近巡检：${formatDate(consistency.data.last.at, { withTime: true })}（${consistency.data.last.trigger === 'manual' ? '手动触发' : consistency.data.last.trigger === 'scheduled' ? '定时巡检' : '宿主启动'}）｜检查 ${consistency.data.last.checkedSuites} 个套件、${consistency.data.last.checkedPlans} 个计划｜清理映射 ${consistency.data.last.cleanedMappings} 项、修剪引用 ${consistency.data.last.prunedSuiteRefs} 条、停用计划 ${consistency.data.last.disabledPlans} 个`,
               ),
               consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans > 0
-                ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`)
+                ? h('span', { className: 'tp-success tp-text-sm' }, `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`)
                 : h('span', { className: 'tp-hint tp-m-0' }, '未发现失效引用'),
             )
           : h('span', { className: 'tp-hint tp-m-0' }, consistency.error ? `巡检状态读取失败：${consistency.error}` : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。'),
-        auditMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, auditMsg) : null,
-        auditError ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, `巡检失败：${auditError}`) : null,
+        auditMsg ? h('span', { className: 'tp-success tp-text-sm' }, auditMsg) : null,
+        auditError ? h('span', { className: 'tp-error tp-text-sm' }, `巡检失败：${auditError}`) : null,
       ),
       h(SecuritySettingsCard, null),
       hideConfirm
@@ -515,7 +515,7 @@ export function createSettingsSection(kit: ClientKit) {
               onClose: () => { if (!hideConfirm.busy) setHideConfirm(null) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-flex-row tp-flex-end' },
                 h(Button, { size: 'sm', disabled: hideConfirm.busy, onClick: () => setHideConfirm(null) }, '取消'),
                 hideConfirm.loading
                   ? null
@@ -539,38 +539,38 @@ export function createSettingsSection(kit: ClientKit) {
               ),
             },
             hideConfirm.loading
-              ? h('div', { className: 'tp-hint', 'data-tp-hide-loading': 'true', style: { margin: 0 } }, '正在读取当前工作区启用中的计划，请稍候…')
+              ? h('div', { className: 'tp-hint tp-m-0', 'data-tp-hide-loading': 'true' }, '正在读取当前工作区启用中的计划，请稍候…')
               : hideConfirm.plans.length === 0
-                ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 'var(--tp-fs-base)' } }, hideConfirm.error || '读取关联计划失败，模块保持显示。')
+                ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true' }, hideConfirm.error || '读取关联计划失败，模块保持显示。')
                 : h(
                     'div',
-                    { 'data-tp-hide-modal': 'true', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+                    { 'data-tp-hide-modal': 'true', className: 'tp-flex-col tp-gap-3' },
                     h(
                       'div',
-                      { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                      { className: 'tp-flex-col tp-gap-1' },
                       hideConfirm.plans.map((plan) =>
                         h(
                           'div',
-                          { key: plan.key, 'data-tp-hide-plan': plan.planId, style: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px', border: '1px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-md)' } },
+                          { key: plan.key, 'data-tp-hide-plan': plan.planId, className: 'tp-surface-box tp-flex-col tp-gap-1' },
                           h(
                             'div',
-                            { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-                            h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, plan.planName),
+                            { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
+                            h('strong', null, plan.planName),
                             h('span', { className: 'tp-badge tp-badge-deprecated' }, plan.planType === 'perfplan' ? '压测计划' : '定时计划'),
                             plan.lastError ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近失败') : null,
                           ),
                           h(
                             'span',
-                            { className: 'tp-hint', style: { margin: 0, fontSize: 'var(--tp-fs-sm)' } },
+                            { className: 'tp-hint tp-m-0 tp-text-sm' },
                             `${plan.planId} · cron ${plan.cron}${plan.lastRunAt ? ` · 最近运行 ${formatDate(plan.lastRunAt, { withTime: true })}` : ' · 尚未运行'}`,
                           ),
-                          plan.lastError ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)', margin: 0 } }, `最近错误：${plan.lastError}`) : null,
+                          plan.lastError ? h('span', { className: 'tp-error tp-m-0 tp-text-sm' }, `最近错误：${plan.lastError}`) : null,
                         ),
                       ),
                     ),
                     h(
                       'div',
-                      { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 } },
+                      { className: 'tp-flex-col tp-gap-2 tp-mt-1' },
                       h(
                         'button',
                         {
@@ -608,7 +608,7 @@ export function createSettingsSection(kit: ClientKit) {
                         ),
                       ),
                     ),
-                    hideConfirm.error ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true', style: { fontSize: 'var(--tp-fs-sm)' } }, hideConfirm.error) : null,
+                    hideConfirm.error ? h('div', { className: 'tp-error tp-text-sm', 'data-tp-hide-error': 'true' }, hideConfirm.error) : null,
                   ),
           )
         : null,
@@ -734,9 +734,9 @@ export function createSettingsSection(kit: ClientKit) {
 
     return h(
       'div',
-      { className: 'tp-stack', style: { gap: 12 } },
-      secMsg ? h('span', { className: 'tp-success', style: { fontSize: 'var(--tp-fs-sm)' } }, secMsg) : null,
-      secErr ? h('span', { className: 'tp-error', style: { fontSize: 'var(--tp-fs-sm)' } }, secErr) : null,
+      { className: 'tp-stack tp-gap-3' },
+      secMsg ? h('span', { className: 'tp-success tp-text-sm' }, secMsg) : null,
+      secErr ? h('span', { className: 'tp-error tp-text-sm' }, secErr) : null,
       h(
         'div',
         { className: 'tp-tree-card tp-settings-card' },
@@ -789,7 +789,7 @@ export function createSettingsSection(kit: ClientKit) {
           ? h(
               'div',
               { className: 'tp-stack tp-gap-2' },
-              h('div', { className: 'tp-text-sm', style: { fontWeight: 500 } }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
+              h('div', { className: 'tp-text-sm tp-fw-500' }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
               h(
                 'div',
                 { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
@@ -817,7 +817,7 @@ export function createSettingsSection(kit: ClientKit) {
                 wlKind === 'cidr'
                   ? h(
                       'label',
-                      { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--tp-fs-sm)' } },
+                      { className: 'tp-flex-row tp-gap-1 tp-text-sm' },
                       h('input', {
                         type: 'checkbox',
                         checked: wlSlash16,
@@ -842,7 +842,7 @@ export function createSettingsSection(kit: ClientKit) {
                     ),
                   )
                 : h('span', { className: 'tp-hint tp-m-0' }, '当前工作区未登记额外白名单，仅放行本机回环地址。'),
-              h('div', { className: 'tp-text-sm tp-mt-1', style: { fontWeight: 500 } }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
+              h('div', { className: 'tp-text-sm tp-mt-1 tp-fw-500' }, '2. AI 外发数据范围开关（敏感类默认关闭）'),
               ...(
                 [
                   ['docsAndText', '需求文档与文本资产（默认开启）'],
@@ -868,7 +868,7 @@ export function createSettingsSection(kit: ClientKit) {
                   ),
                 ),
               ),
-              h('div', { className: 'tp-text-sm tp-mt-1', style: { fontWeight: 500 } }, '3. 自定义脱敏字段规则'),
+              h('div', { className: 'tp-text-sm tp-mt-1 tp-fw-500' }, '3. 自定义脱敏字段规则'),
               h(
                 'div',
                 { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },

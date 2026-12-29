@@ -403,10 +403,10 @@ export function createKnowledgeSection(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', padding: '14px 18px 12px', gap: 10 } },
+                { className: 'tp-row tp-items-end tp-flex-wrap tp-px-4 tp-py-3 tp-gap-2' },
                 h(
                   'div',
-                  { className: 'tp-row', style: { alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, flex: '1 1 100%', minWidth: 0, width: '100%' } },
+                  { className: 'tp-row tp-items-end tp-flex-wrap tp-gap-2 tp-w-full tp-min-w-0' },
                   h(
                     Field,
                     { label: '源码版本' },
@@ -524,7 +524,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                 h('h3', null, '变更精准回归（合并 L2 确认与批次汇总）', h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' })),
                 h(
                   'div',
-                  { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                  { className: 'tp-row tp-gap-2 tp-flex-wrap' },
                   h('input', {
                     className: 'tp-input',
                     style: { width: 190 },
@@ -548,7 +548,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                   h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') }, '批次汇总报告 →'),
                 ),
               ),
-              regNotice ? h('div', { className: 'tp-callout tp-callout-info', style: { margin: '0 16px 12px' } }, h('span', null, regNotice)) : null,
+              regNotice ? h('div', { className: 'tp-callout tp-callout-info tp-mx-4 tp-mb-3' }, h('span', null, regNotice)) : null,
               regPlan
                 ? h(
                     'div',
@@ -590,7 +590,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                     (regPlan.candidates ?? []).length > 0
                       ? h(
                           'div',
-                          { className: 'tp-row', style: { gap: 10, flexWrap: 'wrap' } },
+                          { className: 'tp-row tp-gap-2 tp-flex-wrap' },
                           ...(regPlan.candidates ?? []).map((cand) => {
                             const domainLabel = cand.domain === 'api' ? '接口' : cand.domain === 'app' ? 'APP' : 'Web'
                             return h(
@@ -618,18 +618,18 @@ export function createKnowledgeSection(kit: ClientKit) {
                         )
                       : h('div', { className: 'tp-hint' }, '当前工作区暂无可纳入精准回归的自动化脚本。'),
                   )
-                : h('div', { className: 'tp-hint', style: { padding: '0 16px 12px' } }, '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。'),
+                : h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。'),
               readiness
                 ? h(
                     'div',
-                    { className: 'tp-surface-box', 'data-testid': 'release-readiness-card', style: { margin: '0 16px 12px' } },
+                    { className: 'tp-surface-box tp-mx-4 tp-mb-3', 'data-testid': 'release-readiness-card' },
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 } },
+                      { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2 tp-mb-2' },
                       h(
                         'div',
-                        { className: 'tp-row', style: { gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-                        h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`),
+                        { className: 'tp-row tp-gap-2 tp-flex-wrap' },
+                        h('strong', null, `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`),
                         h(
                           'span',
                           {
@@ -640,7 +640,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                       ),
                       h(
                         'div',
-                        { className: 'tp-row', style: { gap: 6, flexWrap: 'wrap' } },
+                        { className: 'tp-row tp-gap-1 tp-flex-wrap' },
                         h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => readinessQuery.reload() }, '刷新评估'),
                         h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void exportReadinessReport('markdown') } }, '导出 Markdown'),
                         h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void exportReadinessReport('html') } }, '导出 HTML'),
@@ -648,7 +648,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                     ),
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 12, flexWrap: 'wrap', fontSize: 'var(--tp-fs-sm)', marginBottom: 6 } },
+                      { className: 'tp-row tp-gap-3 tp-flex-wrap tp-text-sm tp-mb-1' },
                       h('span', null, `回归批次：${readiness.regression.passed}/${readiness.regression.total}（${readiness.regression.passRate}%）`),
                       h('span', null, `接口自动化：${readiness.automation.api.passed}/${readiness.automation.api.total}（${readiness.automation.api.passRate}%）`),
                       h('span', null, `Web 自动化：${readiness.automation.web.passed}/${readiness.automation.web.total}（${readiness.automation.web.passRate}%）`),
@@ -657,7 +657,7 @@ export function createKnowledgeSection(kit: ClientKit) {
                     ),
                     h(
                       'ul',
-                      { style: { margin: '4px 0 0 18px', fontSize: 'var(--tp-fs-sm)', color: 'var(--tp-text-tertiary)' } },
+                      { className: 'tp-ul-compact tp-text-sm tp-text-muted' },
                       readiness.reasons.map((r, idx) => h('li', { key: idx }, r)),
                     ),
                   )
@@ -665,11 +665,11 @@ export function createKnowledgeSection(kit: ClientKit) {
               regressionMilestones.length > 0
                 ? h(
                     'div',
-                    { className: 'tp-surface-box', 'data-testid': 'regression-milestones', style: { margin: '0 16px 12px' } },
+                    { className: 'tp-surface-box tp-mx-4 tp-mb-3', 'data-testid': 'regression-milestones' },
                     h(
                       'div',
-                      { className: 'tp-row', style: { gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-                      h('strong', { style: { fontSize: 'var(--tp-fs-base)' } }, '版本 / 里程碑放行概览'),
+                      { className: 'tp-row tp-gap-2 tp-flex-wrap' },
+                      h('strong', null, '版本 / 里程碑放行概览'),
                       h(
                         'button',
                         {
@@ -739,7 +739,7 @@ export function createKnowledgeSection(kit: ClientKit) {
               selectedBatchId
                 ? h(
                     'div',
-                    { className: 'tp-surface-box', 'data-testid': 'regression-batch-summary', style: { margin: '12px 16px 16px' } },
+                    { className: 'tp-surface-box tp-mx-4 tp-mb-3 tp-mt-3', 'data-testid': 'regression-batch-summary' },
                     h(
                       'div',
                       { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
@@ -837,7 +837,7 @@ export function createKnowledgeSection(kit: ClientKit) {
             h('div', { className: 'tp-panel-head' }, h('h3', null, '源码仓库与基线配置')),
             h(
               'div',
-              { className: 'tp-row', style: { gap: 8, alignItems: 'center', padding: '14px 18px 12px', flexWrap: 'wrap' } },
+              { className: 'tp-row tp-gap-2 tp-px-4 tp-py-3 tp-flex-wrap' },
               h('input', {
                 className: 'tp-input',
                 style: { flex: '1 1 320px' },
@@ -859,11 +859,11 @@ export function createKnowledgeSection(kit: ClientKit) {
               ),
             ),
             source.loading
-              ? h('div', { className: 'tp-hint', style: { padding: '0 16px 14px' } }, '加载中…')
+              ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '加载中…')
               : sourceReady && source.data
                 ? h(
                     'div',
-                    { className: 'tp-stack', style: { padding: '0 16px 16px' } },
+                    { className: 'tp-stack tp-px-4 tp-pb-3' },
                     h(
                       'dl',
                       { className: 'tp-kv' },
@@ -1002,7 +1002,7 @@ export function createKnowledgeSection(kit: ClientKit) {
           h('h3', null, '回归清单（' + filtered.length + '）', h(InfoTip, { text: isDefectModuleVisible() ? '只读派生：聚合未关闭缺陷、近 14 天失败运行及无用例模块已确认资产。' : '只读派生：聚合近 14 天失败运行及无用例模块已确认资产。' })),
           h(
             'div',
-            { className: 'tp-row', style: { gap: 8, alignItems: 'center' } },
+            { className: 'tp-row tp-gap-2' },
             h(Select, { value: kindFilter, 'aria-label': '按类型筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(event.target.value) }, h('option', { value: '' }, '全部类型'), kinds.map((kind) => h('option', { key: kind, value: kind }, kind))),
             h(
               Select,

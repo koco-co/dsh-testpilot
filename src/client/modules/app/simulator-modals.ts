@@ -139,7 +139,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => { if (!installing) { setLicenseOpen(false); setLicenseChecked(false) } },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: installing, onClick: () => { setLicenseOpen(false); setLicenseChecked(false) } }, '取消'),
                 h(Button, { variant: 'primary', disabled: !licenseChecked || installing, onClick: () => { void startInstall() } }, installing ? '正在启动…' : '开始安装'),
               ),
@@ -147,8 +147,8 @@ export function createSimulatorModals(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-stack' },
-              h('div', { className: 'tp-kv' }, h('span', null, 'SDK 目录'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, info?.sdk.root ?? '—')),
-              h('div', { className: 'tp-kv' }, h('span', null, 'Java'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, info?.java.path ?? '—')),
+              h('div', { className: 'tp-kv' }, h('span', null, 'SDK 目录'), h('span', { className: 'tp-mono tp-break-all' }, info?.sdk.root ?? '—')),
+              h('div', { className: 'tp-kv' }, h('span', null, 'Java'), h('span', { className: 'tp-mono tp-break-all' }, info?.java.path ?? '—')),
               h('div', { className: 'tp-kv' }, h('span', null, '下载来源'), h('span', { className: 'tp-mono' }, 'dl.google.com/android/repository')),
               installError ? h('div', { className: 'tp-field-err' }, installError) : null,
               h(
@@ -170,7 +170,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => setJobOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: jobTerminal, onClick: () => { void cancelInstall() } }, jobTerminal ? '已结束' : '取消安装'),
                 h(Button, { variant: 'primary', onClick: () => setJobOpen(false) }, '关闭'),
               ),
@@ -186,11 +186,11 @@ export function createSimulatorModals(kit: ClientKit) {
               ),
               h(
                 'div',
-                { className: 'tp-stack', style: { gap: 6 } },
+                { className: 'tp-stack tp-gap-1' },
                 job.stages.map((stage) =>
                   h(
                     'div',
-                    { key: stage.key, className: 'tp-row', style: { justifyContent: 'space-between' } },
+                    { key: stage.key, className: 'tp-row tp-flex-between' },
                     h('span', null, stage.label),
                     h('span', { className: 'tp-badge ' + stageTone(stage.status) }, stageLabel(stage.status)),
                   ),
@@ -210,7 +210,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => { if (!imageStarting) { setImageInstallTarget(null); setImageLicenseChecked(false); setImageStartError('') } },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: imageStarting, onClick: () => { setImageInstallTarget(null); setImageLicenseChecked(false); setImageStartError('') } }, '取消'),
                 h(Button, { variant: 'primary', disabled: !imageLicenseChecked || imageStarting, onClick: () => { void startImageInstall() } }, imageStarting ? '正在启动…' : '开始下载'),
               ),
@@ -219,11 +219,11 @@ export function createSimulatorModals(kit: ClientKit) {
               'div',
               { className: 'tp-stack' },
               h('div', { className: 'tp-kv' }, h('span', null, '镜像'), h('span', null, imageInstallTarget.displayName)),
-              h('div', { className: 'tp-kv' }, h('span', null, '镜像标识'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, imageInstallTarget.id)),
+              h('div', { className: 'tp-kv' }, h('span', null, '镜像标识'), h('span', { className: 'tp-mono tp-break-all' }, imageInstallTarget.id)),
               h('div', { className: 'tp-kv' }, h('span', null, 'ABI'), h('span', { className: 'tp-mono' }, imageInstallTarget.abi)),
               h('div', { className: 'tp-kv' }, h('span', null, '预计占用'), h('span', null, imageInstallTarget.sizeBytes === null ? '约 1–2 GB（以下载包为准）' : formatBytes(imageInstallTarget.sizeBytes))),
               h('div', { className: 'tp-kv' }, h('span', null, '磁盘剩余'), h('span', null, freeDiskText)),
-              h('div', { className: 'tp-kv' }, h('span', null, '安装路径'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, catalog === null ? '—' : catalog.sdkRoot + '/' + imageInstallTarget.id.split(';').join('/'))),
+              h('div', { className: 'tp-kv' }, h('span', null, '安装路径'), h('span', { className: 'tp-mono tp-break-all' }, catalog === null ? '—' : catalog.sdkRoot + '/' + imageInstallTarget.id.split(';').join('/'))),
               imageStartError ? h('div', { className: 'tp-field-err' }, imageStartError) : null,
               h(
                 'label',
@@ -244,7 +244,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => setImageDetail(null),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: imageDetail.usedByAvds.length > 0 || imageBusy === imageDetail.id, title: imageDetail.usedByAvds.length > 0 ? '该镜像正被虚拟设备使用' : undefined, variant: 'danger', onClick: () => { void removeImage(imageDetail) } }, imageBusy === imageDetail.id ? '删除中…' : '删除镜像'),
                 h(Button, { variant: 'primary', onClick: () => setImageDetail(null) }, '关闭'),
               ),
@@ -252,9 +252,9 @@ export function createSimulatorModals(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-stack' },
-              h('div', { className: 'tp-kv' }, h('span', null, '镜像标识'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, imageDetail.id)),
+              h('div', { className: 'tp-kv' }, h('span', null, '镜像标识'), h('span', { className: 'tp-mono tp-break-all' }, imageDetail.id)),
               h('div', { className: 'tp-kv' }, h('span', null, '镜像类型'), h('span', null, imageTagLabel(imageDetail.tag) + ' · ' + imageDetail.abi)),
-              h('div', { className: 'tp-kv' }, h('span', null, '安装路径'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, imageDetail.installPath ?? '—')),
+              h('div', { className: 'tp-kv' }, h('span', null, '安装路径'), h('span', { className: 'tp-mono tp-break-all' }, imageDetail.installPath ?? '—')),
               h('div', { className: 'tp-kv' }, h('span', null, '磁盘占用'), h('span', null, formatBytes(imageDetail.sizeBytes))),
               h('div', { className: 'tp-kv' }, h('span', null, '安装时间'), h('span', null, imageDetail.installedAt === null ? '—' : nowText(imageDetail.installedAt))),
               h(
@@ -277,7 +277,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => setImageJobOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: !imageJobActive || imageBusy === imageJob.id, onClick: () => { void cancelImageJob() } }, imageJobActive ? '取消下载' : '已结束'),
                 h(Button, { variant: 'primary', onClick: () => setImageJobOpen(false) }, '关闭'),
               ),
@@ -305,11 +305,11 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => { if (avdBusy !== 'create') setAvdCreateOpen(false) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
+                { className: 'tp-row tp-flex-between tp-gap-3 tp-flex-wrap' },
                 h('span', { className: 'tp-hint' }, '第 ' + (avdCreateStep + 1) + ' / 3 步'),
                 h(
                   'div',
-                  { className: 'tp-row', style: { flexWrap: 'wrap' } },
+                  { className: 'tp-row tp-flex-wrap' },
                   h(Button, { disabled: avdBusy === 'create' || avdCreateStep === 0, onClick: () => setAvdCreateStep(avdCreateStep - 1) }, '上一步'),
                   avdCreateStep < 2
                     ? h(Button, {
@@ -354,7 +354,7 @@ export function createSimulatorModals(kit: ClientKit) {
                           value: avdProfile,
                           onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setAvdProfile(event.target.value),
                         }, avdProfiles.map((profile) => h('option', { key: profile.id, value: profile.id }, profile.label)))),
-                    h('div', { className: 'tp-row', style: { flexWrap: 'wrap', gap: 12 } },
+                    h('div', { className: 'tp-row tp-flex-wrap tp-gap-3' },
                       h(Field, { label: '内存' }, h(Select, {
                         value: String(avdRam),
                         onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setAvdRam(Number(event.target.value)),
@@ -372,10 +372,10 @@ export function createSimulatorModals(kit: ClientKit) {
                     'div',
                     { className: 'tp-stack' },
                     h('div', { className: 'tp-kv' }, h('span', null, '名称'), h('span', { className: 'tp-mono' }, avdName.trim())),
-                    h('div', { className: 'tp-kv' }, h('span', null, '系统镜像'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, avdImageId)),
+                    h('div', { className: 'tp-kv' }, h('span', null, '系统镜像'), h('span', { className: 'tp-mono tp-break-all' }, avdImageId)),
                     h('div', { className: 'tp-kv' }, h('span', null, '机型档案'), h('span', { className: 'tp-mono' }, avdProfile)),
                     h('div', { className: 'tp-kv' }, h('span', null, '内存 / 数据分区'), h('span', null, avdRam + ' MB / ' + avdDisk + ' GB')),
-                    h('div', { className: 'tp-kv' }, h('span', null, '创建位置'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, avdCatalog === null ? '—' : avdCatalog.avdHome + '/' + avdName.trim() + '.avd')),
+                    h('div', { className: 'tp-kv' }, h('span', null, '创建位置'), h('span', { className: 'tp-mono tp-break-all' }, avdCatalog === null ? '—' : avdCatalog.avdHome + '/' + avdName.trim() + '.avd')),
                     h('p', { className: 'tp-hint' }, '确认后将调用 avdmanager 创建虚拟设备并写入资源参数；失败会自动清理半成品目录。'),
                   )
                 : null,
@@ -392,7 +392,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => { if (avdBusy !== 'rename') setAvdRenameTarget(null) },
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: avdBusy === 'rename', onClick: () => setAvdRenameTarget(null) }, '取消'),
                 h(Button, { variant: 'primary', disabled: avdBusy === 'rename' || avdRenameName.trim() === '' || avdRenameError !== '', onClick: () => { void submitAvdRename() } }, avdBusy === 'rename' ? '保存中…' : '保存'),
               ),
@@ -422,7 +422,7 @@ export function createSimulatorModals(kit: ClientKit) {
               onClose: () => setAvdJobOpen(false),
               footer: h(
                 'div',
-                { className: 'tp-row', style: { justifyContent: 'flex-end' } },
+                { className: 'tp-row tp-flex-end' },
                 h(Button, { disabled: !avdJobActive, onClick: () => { void cancelAvdJob() } }, avdJobActive ? '取消启动' : '已结束'),
                 h(Button, { variant: 'primary', onClick: () => setAvdJobOpen(false) }, '关闭'),
               ),
@@ -437,7 +437,7 @@ export function createSimulatorModals(kit: ClientKit) {
                 h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: Math.max(2, Math.min(100, avdJob.percent)) + '%' } })),
               ),
               avdJob.serial === null ? null : h('div', { className: 'tp-kv' }, h('span', null, 'adb 序列号'), h('span', { className: 'tp-mono' }, avdJob.serial)),
-              avdJob.logPath === null ? null : h('div', { className: 'tp-kv' }, h('span', null, '启动日志'), h('span', { className: 'tp-mono', style: { wordBreak: 'break-all' } }, avdJob.logPath)),
+              avdJob.logPath === null ? null : h('div', { className: 'tp-kv' }, h('span', null, '启动日志'), h('span', { className: 'tp-mono tp-break-all' }, avdJob.logPath)),
               avdJob.error ? h('div', { className: 'tp-field-err' }, avdJob.error) : null,
               h(DrawerSection, { title: '任务日志' }, h('pre', { className: 'tp-code' }, avdJob.logs.length > 0 ? avdJob.logs.join('\n') : '（暂无日志）')),
             ),
@@ -452,7 +452,7 @@ export function createSimulatorModals(kit: ClientKit) {
               wide: true,
               backdropDismiss: true,
               onClose: () => setAvdLogTarget(null),
-              footer: h('div', { className: 'tp-row', style: { justifyContent: 'flex-end' } }, h(Button, { variant: 'primary', onClick: () => setAvdLogTarget(null) }, '关闭')),
+              footer: h('div', { className: 'tp-row tp-flex-end' }, h(Button, { variant: 'primary', onClick: () => setAvdLogTarget(null) }, '关闭')),
             },
             h('pre', { className: 'tp-code' }, avdLogTarget.tail.trim() === '' ? '（日志为空）' : avdLogTarget.tail),
           )
@@ -479,12 +479,12 @@ export function createSimulatorModals(kit: ClientKit) {
                   ? h('div', { className: 'tp-hint' }, '未检测到任何 JDK；安装 openjdk@21 后点「刷新」重新探测。')
                   : h(
                       'div',
-                      { className: 'tp-stack', style: { gap: 8 } },
+                      { className: 'tp-stack tp-gap-2' },
                       info.javaCandidates.map((candidate) =>
                         h(
                           'div',
-                          { key: candidate.path, className: 'tp-row', style: { justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
-                          h('span', { className: 'tp-mono', style: { wordBreak: 'break-all', flex: '1 1 320px' } }, (candidate.compatible ? '可用' : '版本过低') + ' · ' + candidate.version + ' · ' + candidate.path),
+                          { key: candidate.path, className: 'tp-row tp-flex-between tp-gap-3 tp-flex-wrap' },
+                          h('span', { className: 'tp-mono tp-break-all', style: { flex: '1 1 320px' } }, (candidate.compatible ? '可用' : '版本过低') + ' · ' + candidate.version + ' · ' + candidate.path),
                           h(Button, { size: 'sm', disabled: !candidate.compatible || prefBusy === candidate.path, onClick: () => { void useJava(candidate) } }, prefBusy === candidate.path ? '保存中…' : candidate.compatible ? '使用该 JDK' : '版本过低'),
                         ),
                       ),
