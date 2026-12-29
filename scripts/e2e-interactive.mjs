@@ -48,19 +48,36 @@ function buildTarget() {
 }
 
 let tpToken = ''
+let dshCookie = ''
 let activeWorkspaceId = ''
+
+async function ensureDshCookie() {
+  if (dshCookie) return dshCookie
+  const res = await fetch(buildTarget(), { redirect: 'manual' })
+  const cookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : []
+  dshCookie = cookies.map((c) => c.split(';')[0]).filter(Boolean).join('; ')
+  return dshCookie
+}
 
 async function ensureTpToken() {
   if (tpToken) return tpToken
+  const cookie = await ensureDshCookie()
   const res = await fetch(`${BASE}/tp/api/bootstrap`, {
     headers: {
+      ...(cookie ? { cookie } : {}),
       'sec-fetch-site': 'same-origin',
       'sec-fetch-mode': 'cors',
       origin: BASE,
       referer: `${BASE}/`,
     },
   })
-  const data = await res.json()
+  const text = await res.text()
+  let data = null
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${text}`)
+  }
   if (!res.ok || !data?.token) {
     throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${JSON.stringify(data)}`)
   }
