@@ -393,6 +393,7 @@ export function createScenarioRunnerService(deps: {
           ...(options?.browser ? { browser: options.browser } : {}),
           ...(options?.traceMode ? { traceMode: options.traceMode } : {}),
         }),
+        signal: AbortSignal.timeout(Math.max(30_000, (timeoutMs ?? 60_000) + 30_000)),
       })
       const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
       if (!response.ok || !data.run) {

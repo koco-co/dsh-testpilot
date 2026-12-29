@@ -26,6 +26,7 @@ export function createIsolatedEnv() {
     'TP_ANDROID_SDK_ROOT',
     'TESTPILOT_ANDROID_SDK_ROOT',
     'TESTPILOT_CACHE_DIR',
+    'TP_HOST_LOCK_PATH',
     'TP_ARTIFACTS_DIR',
     'TP_COUNTER_FILE',
   ]
@@ -40,6 +41,7 @@ export function createIsolatedEnv() {
   process.env.TP_ANDROID_SDK_ROOT = join(dir, 'no-android-sdk')
   process.env.TESTPILOT_ANDROID_SDK_ROOT = join(dir, 'no-android-sdk')
   process.env.TESTPILOT_CACHE_DIR = join(dir, 'cache')
+  process.env.TP_HOST_LOCK_PATH = join(dir, 'host.lock.json')
   process.env.TP_ARTIFACTS_DIR = join(dir, 'artifacts')
   process.env.TP_COUNTER_FILE = join(dir, 'counters.json')
 

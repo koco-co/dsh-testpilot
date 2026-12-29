@@ -6,8 +6,10 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { toErrorMessage } from '../shared/utils.js'
 import { domainSpec } from './domain.js'
 import { describeHostError } from './errors.js'
+import { redactText } from './redact.js'
 import { cleanupStaleWebJobs, pluginRoot } from './web.js'
 import { cleanupCliRuntime, ensureCliShims, publishCliRuntime } from './core/cli-runtime.js'
 import { createAiService } from './core/ai-service.js'
@@ -209,8 +211,14 @@ export function apply(ctx: {
       legacyDefaultWorkspaceId = await migrateLegacyDefaultWorkspaceMap(rawDomain, ctx.workspaceRegistry)
       domain = wrapValidatedDomain(rawDomain)
       await schedulers.startScheduler()
-      void cleanupStaleWebJobs().catch(() => {})
-      void runConsistencyAudit('startup').catch(() => {})
+      void cleanupStaleWebJobs().catch((err) => {
+        const msg = toErrorMessage(err)
+        console.warn('[dsh-testpilot] cleanupStaleWebJobs 失败:', redactText(msg) ?? msg)
+      })
+      void runConsistencyAudit('startup').catch((err) => {
+        const msg = toErrorMessage(err)
+        console.warn('[dsh-testpilot] 启动一致性审计失败:', redactText(msg) ?? msg)
+      })
       syncCliRuntime()
       if (!publishedCliOrigin) {
         void (async () => {
@@ -221,7 +229,10 @@ export function apply(ctx: {
         })()
       }
       consistencyTimer = setInterval(() => {
-        void runConsistencyAudit('scheduled').catch(() => {})
+        void runConsistencyAudit('scheduled').catch((err) => {
+          const msg = toErrorMessage(err)
+          console.warn('[dsh-testpilot] 定时一致性审计失败:', redactText(msg) ?? msg)
+        })
       }, 6 * 60 * 60 * 1000)
       consistencyTimer.unref?.()
     } catch (error) {
@@ -352,7 +363,7 @@ export function apply(ctx: {
     consistencyTimer = null
     if (getActiveUiNonce() === uiNonce) setActiveUiNonce(null)
     cleanupCliRuntime()
-    releaseHostLock()
+    releaseHostLock(hostLock.lockPath)
   })
 }
 

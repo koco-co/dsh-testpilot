@@ -235,7 +235,11 @@ const apiEnvironmentRouter = createRouter([
       if (!existing) throw new HttpError(404, `环境不存在：${params.id}`)
       for (const variable of existing.variables) {
         if (variable.secret) {
-          await rc.ctx.credentials?.unset(rc.services.credentialName(params.id, variable.key)).catch(() => {})
+          const credKey = rc.services.credentialName(params.id, variable.key)
+          await rc.ctx.credentials?.unset(credKey).catch((err) => {
+            const msg = toErrorMessage(err)
+            console.warn(`[dsh-testpilot] 删除环境凭据失败（${params.id}/${variable.key}）:`, redactText(msg) ?? msg)
+          })
         }
       }
       await rc.tables.environments.delete?.(params.id)

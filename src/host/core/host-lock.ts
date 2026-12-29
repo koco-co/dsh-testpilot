@@ -5,9 +5,9 @@
  * 若检测到另一个存活的 TestPilot 宿主进程，记录结构化告警并在 /tp/api/health 暴露冲突信息，
  * 避免多实例并行写入导致内存列表快照静默覆盖。
  */
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 export interface HostLockRecord {
   pid: number
@@ -20,7 +20,14 @@ export interface HostLockStatus {
   conflict: HostLockRecord | null
 }
 
-const DEFAULT_LOCK_PATH = join(tmpdir(), 'dsh-testpilot-host.lock.json')
+/** 运行期动态解析默认锁路径，便于测试通过 TP_HOST_LOCK_PATH / TESTPILOT_CACHE_DIR 隔离并发宿主检测。 */
+export function resolveDefaultHostLockPath(): string {
+  const explicit = process.env.TP_HOST_LOCK_PATH?.trim()
+  if (explicit) return explicit
+  const cacheDir = process.env.TESTPILOT_CACHE_DIR?.trim()
+  if (cacheDir) return join(cacheDir, 'host.lock.json')
+  return join(tmpdir(), 'dsh-testpilot-host.lock.json')
+}
 
 function isProcessAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false
@@ -33,7 +40,7 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
-export function acquireHostLock(workerId?: string, lockPath = DEFAULT_LOCK_PATH): HostLockStatus {
+export function acquireHostLock(workerId?: string, lockPath = resolveDefaultHostLockPath()): HostLockStatus {
   let conflict: HostLockRecord | null = null
   try {
     if (existsSync(lockPath)) {
@@ -56,6 +63,7 @@ export function acquireHostLock(workerId?: string, lockPath = DEFAULT_LOCK_PATH)
       startedAt: new Date().toISOString(),
       ...(workerId ? { workerId } : {}),
     }
+    mkdirSync(dirname(lockPath), { recursive: true })
     writeFileSync(lockPath, JSON.stringify(next), { encoding: 'utf8', mode: 0o600 })
   } catch {
     // 临时目录不可写时不阻断宿主启动
@@ -63,7 +71,7 @@ export function acquireHostLock(workerId?: string, lockPath = DEFAULT_LOCK_PATH)
   return { lockPath, conflict }
 }
 
-export function releaseHostLock(lockPath = DEFAULT_LOCK_PATH): void {
+export function releaseHostLock(lockPath = resolveDefaultHostLockPath()): void {
   try {
     if (!existsSync(lockPath)) return
     const raw = JSON.parse(readFileSync(lockPath, 'utf8')) as Partial<HostLockRecord>

@@ -385,6 +385,7 @@ const dispatchDefectsRoutes = createRouter([
             ...(d.projectId ? { 'x-tp-workspace': d.projectId } : {}),
           },
           body: JSON.stringify({ environmentId: envId }),
+          signal: AbortSignal.timeout(120_000),
         })
         const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
         if (!response.ok || !data.run) {

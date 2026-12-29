@@ -9,6 +9,7 @@ import {
   type Scenario,
   type BatchRun,
 } from "../../../shared/entities.js"
+import { toErrorMessage } from "../../../shared/utils.js"
 import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send } from "../../core/http.js"
 import { markDeletedAssetReferences } from "../../core/references.js"
 import { createRouter, defineRoute } from "../../core/router.js"
@@ -232,7 +233,12 @@ const dispatchApiScenarioRoutes = createRouter([
               }
               await runs.put(errRunId, errRun).catch(() => undefined)
               childRunIds.push(errRunId)
-              if (!isTrial) await recomputeCasesForRun(rc.tableOf, errRun).catch(() => undefined)
+              if (!isTrial) {
+                await recomputeCasesForRun(rc.tableOf, errRun).catch((err) => {
+                  const msg = toErrorMessage(err)
+                  console.warn(`[dsh-testpilot] recomputeCasesForRun 失败（${errRunId}）:`, redactText(msg, envSecrets) ?? msg)
+                })
+              }
             }
           }
           const finishedAt = nowIso()
@@ -332,8 +338,16 @@ const dispatchApiScenarioRoutes = createRouter([
               updatedAt: finishedAt,
             }
             const persisted = await putRunIfNotTerminal(runs, finalRun)
-            if (!isTrial) await recomputeCasesForRun(rc.tableOf, persisted).catch(() => undefined)
-            await writeRunLog(scenarioArtifactRoot, runId, persisted).catch(() => undefined)
+            if (!isTrial) {
+              await recomputeCasesForRun(rc.tableOf, persisted).catch((err) => {
+                const msg = toErrorMessage(err)
+                console.warn(`[dsh-testpilot] recomputeCasesForRun 失败（${runId}）:`, redactText(msg, envSecrets) ?? msg)
+              })
+            }
+            await writeRunLog(scenarioArtifactRoot, runId, persisted).catch((err) => {
+              const msg = toErrorMessage(err)
+              console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, envSecrets) ?? msg)
+            })
             emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
           } catch (error) {
             const finishedAt = nowIso()
@@ -352,8 +366,16 @@ const dispatchApiScenarioRoutes = createRouter([
               updatedAt: finishedAt,
             }
             const persisted = await putRunIfNotTerminal(runs, failedRun)
-            if (!isTrial) await recomputeCasesForRun(rc.tableOf, persisted).catch(() => undefined)
-            await writeRunLog(scenarioArtifactRoot, runId, persisted).catch(() => undefined)
+            if (!isTrial) {
+              await recomputeCasesForRun(rc.tableOf, persisted).catch((err) => {
+                const msg = toErrorMessage(err)
+                console.warn(`[dsh-testpilot] recomputeCasesForRun 失败（${runId}）:`, redactText(msg, envSecrets) ?? msg)
+              })
+            }
+            await writeRunLog(scenarioArtifactRoot, runId, persisted).catch((err) => {
+              const msg = toErrorMessage(err)
+              console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, envSecrets) ?? msg)
+            })
             emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
           } finally {
             stopHeartbeat()

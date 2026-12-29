@@ -526,7 +526,10 @@ const webRouter = createRouter([
             const persisted = await putRunIfNotTerminal(runs, finalRun)
             await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
             await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, persisted.webAudit?.networkAccessed, runId)).catch(() => undefined)
-            await writeRunLog(webArtifactRoot, runId, persisted).catch(() => undefined)
+            await writeRunLog(webArtifactRoot, runId, persisted).catch((err) => {
+              const msg = toErrorMessage(err)
+              console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, webSecrets) ?? msg)
+            })
             emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
           } catch (error) {
             const finishedAt = nowIso()
@@ -538,7 +541,10 @@ const webRouter = createRouter([
             }
             const persisted = await putRunIfNotTerminal(runs, failedRun)
             await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, false, runId)).catch(() => undefined)
-            await writeRunLog(webArtifactRoot, runId, persisted).catch(() => undefined)
+            await writeRunLog(webArtifactRoot, runId, persisted).catch((err) => {
+              const msg = toErrorMessage(err)
+              console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, webSecrets) ?? msg)
+            })
             emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
           } finally {
             stopHeartbeat()
@@ -584,7 +590,10 @@ const webRouter = createRouter([
       await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
       await writeAudit('web.execute', script.id, webAuditDetail(script, run.status, webAudit.networkAccessed, runId)).catch(() => undefined)
       if (!isTrial) await recomputeCasesForRun(rc.tableOf, run)
-      await writeRunLog(webArtifactRoot, runId, { ...run, projectId: activeProjectId }).catch(() => undefined)
+      await writeRunLog(webArtifactRoot, runId, { ...run, projectId: activeProjectId }).catch((err) => {
+        const msg = toErrorMessage(err)
+        console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, webSecrets) ?? msg)
+      })
       send(res, 200, { ok: true, run, result: outcome })
     },
   }),

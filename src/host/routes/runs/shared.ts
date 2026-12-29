@@ -72,6 +72,7 @@ export function createRunAppSuiteScripts(rc: RouteContext) {
           variables: opts.variables,
           timeoutMs: opts.timeoutMs,
         }),
+        signal: AbortSignal.timeout(Math.max(30_000, (opts.timeoutMs ?? 120_000) + 30_000)),
       })
       const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
       if (!response.ok || !data.run) {

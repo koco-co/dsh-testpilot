@@ -440,7 +440,8 @@ function printHelp(topic?: string): void {
       '  --fields a,b,c      仅输出指定字段（适用于 item / items[]）',
       '  --workspace <id>    显式指定测试工作区（默认按当前目录 cwd 自动识别）',
       '  --base-url / --token  覆盖 runtime.json 自动发现配置',
-      '  环境变量: TP_BASE_URL, TP_TOKEN, TP_WORKSPACE_ID, TP_PROJECT_ID, TP_BATCH_ID, TP_SKILL, TP_SESSION_ID, DSH_SESSION_ID, TESTPILOT_CACHE_DIR',
+      '  --timeout <ms>      请求超时毫秒数（默认普通请求 120000，run 命令 600000；也可设 TP_TIMEOUT_MS）',
+      '  环境变量: TP_BASE_URL, TP_TOKEN, TP_TIMEOUT_MS, TP_WORKSPACE_ID, TP_PROJECT_ID, TP_BATCH_ID, TP_SKILL, TP_SESSION_ID, DSH_SESSION_ID, TESTPILOT_CACHE_DIR',
     ],
     query: [
       '用法: tp query <resource> [筛选参数]',
@@ -548,6 +549,10 @@ async function main(): Promise<void> {
   const batchId = flags.batch ?? process.env.TP_BATCH_ID ?? ''
   const skill = flags.skill ?? process.env.TP_SKILL ?? ''
   const sessionId = flags.session ?? process.env.TP_SESSION_ID ?? process.env.DSH_SESSION_ID ?? ''
+  const rawTimeout = flags.timeout ?? process.env.TP_TIMEOUT_MS
+  const parsedTimeout = rawTimeout !== undefined ? Number(rawTimeout) : Number.NaN
+  const defaultTimeoutMs = cmd === 'run' ? 600_000 : 120_000
+  const timeoutMs = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? Math.floor(parsedTimeout) : defaultTimeoutMs
 
   if (!token) {
     failJson({
@@ -588,13 +593,19 @@ async function main(): Promise<void> {
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
       })
     } catch (err) {
+      const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
       failJson(
         {
-          code: 'HOST_UNREACHABLE',
-          error: `无法连接 TestPilot 宿主（${baseUrl}）：${toErrorMessage(err)}`,
-          hint: '请确认 DSH 宿主处于运行状态后执行 tp doctor 检查。',
+          code: isTimeout ? 'HOST_TIMEOUT' : 'HOST_UNREACHABLE',
+          error: isTimeout
+            ? `请求 TestPilot 宿主超时（${timeoutMs}ms）：${method} ${path}`
+            : `无法连接 TestPilot 宿主（${baseUrl}）：${toErrorMessage(err)}`,
+          hint: isTimeout
+            ? '任务耗时较长时可通过 --timeout <ms> 或 TP_TIMEOUT_MS 提高超时上限。'
+            : '请确认 DSH 宿主处于运行状态后执行 tp doctor 检查。',
           recoverable: true,
         },
         token,
