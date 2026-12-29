@@ -12,7 +12,7 @@ import { SOURCE_LABEL } from '../../workbench-config.js'
 import { createInterfacesFormSection } from './interfaces-form.js'
 import { createInterfacesWorkbenchSection } from './interfaces-workbench.js'
 import { toErrorMessage } from '../../../shared/utils.js'
-import { createInterfacesOverlays } from './interfaces-drawers.js'
+import { createInterfacesOverlays, type ContractPreviewState } from './interfaces-drawers.js'
 
 /** 「更多」动作菜单项的内联样式：宿主未提供菜单组件，按需在此维护。 */
 
@@ -285,7 +285,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const [importFileError, setImportFileError] = useState('')
     const [uploadPath, setUploadPath] = useState('')
     const [uploadSize, setUploadSize] = useState<number | null>(null)
-    const [contractPreview, setContractPreview] = useState<any>(null)
+    const [contractPreview, setContractPreview] = useState<ContractPreviewState | null>(null)
     const [lastAffected, setLastAffected] = useState<{
       cases: Array<{ id: string; title?: string; interfaceId?: string }>
       scenarios: Array<{ id: string; name?: string }>
@@ -402,7 +402,7 @@ export function createInterfacesSection(kit: ClientKit) {
       setError(null)
       try {
         const payload = uploadPath.trim() ? { filePath: uploadPath.trim(), mode: 'preview' } : { content, mode: 'preview' }
-        const data = await call('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })
+        const data = (await call('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })) as ContractPreviewState
         setContractPreview(data)
         const defaults: Record<string, boolean> = {}
         for (const u of data.updated ?? []) {
