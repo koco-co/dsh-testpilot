@@ -3482,7 +3482,12 @@ expect(badImageInstall.status === 422, '#109 非法镜像标识安装应 422，�
 const badImageRemove = await api('/tp/api/android/images/not-a-real-image', { method: 'DELETE' })
 expect(badImageRemove.status === 422, '#109 非法镜像标识删除应 422，实际 ' + badImageRemove.status)
 const missingImageRemove = await api('/tp/api/android/images/' + encodeURIComponent('system-images;android-30;default;' + imageCatalog.abi), { method: 'DELETE' })
-expect(missingImageRemove.status === 404, '#109 未安装镜像删除应 404，实际 ' + missingImageRemove.status)
+// 无 SDK 时宿主先返回 409（未安装 Android 运行环境），SDK 就绪时才检查镜像不存在并返回 404。
+const expectedMissingImageRemoveStatus = imageCatalog.sdkReady ? 404 : 409
+expect(
+  missingImageRemove.status === expectedMissingImageRemoveStatus,
+  `#109 未安装镜像删除应 ${expectedMissingImageRemoveStatus}，实际 ${missingImageRemove.status}`,
+)
 // AVD 引用保护：伪造 ~/.android/avd 下的设备配置指向该镜像，删除时必须 409 并列出设备名。
 const avdHomeBackup = process.env.ANDROID_AVD_HOME
 const fakeAvdHome = join(tmpdir(), `dsh-tp-smoke-avd-${process.pid}`)
@@ -3693,9 +3698,10 @@ console.log(`- #150: stream/status=200(available=${streamStatus.body.available})
     method: 'POST',
     body: JSON.stringify({ serial: 'emulator-59999', fileName: 'large-147.apk', base64: over1MbBase64 }),
   })
+  const noAdb422 = apkLargeOffline.status === 422 && String(apkLargeOffline.body?.error ?? '').includes('未找到 adb')
   expect(
-    apkLargeOffline.status !== 413 && (apkLargeOffline.status === 409 || apkLargeOffline.status === 503),
-    `#147 超 1 MB .apk 上传不应被 1 MB 上限 413 拦截，应返回 409/503，实际 ${apkLargeOffline.status} ${JSON.stringify(apkLargeOffline.body).slice(0, 200)}`,
+    apkLargeOffline.status !== 413 && (apkLargeOffline.status === 409 || apkLargeOffline.status === 503 || noAdb422),
+    `#147 超 1 MB .apk 上传不应被 1 MB 上限 413 拦截，应返回 409/503 或无 adb 的 422，实际 ${apkLargeOffline.status} ${JSON.stringify(apkLargeOffline.body).slice(0, 200)}`,
   )
   const nonHttpsUrl = await api('/tp/api/android/apps/install', {
     method: 'POST',
