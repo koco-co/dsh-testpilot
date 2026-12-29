@@ -9,7 +9,7 @@ import { formatBytes, toErrorMessage } from '../../../shared/utils.js'
 import { createCaseSpecsOverlays } from './case-specs-drawers.js'
 
 const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
-type FieldKey = (typeof CASE_SPEC_FIELD_KEYS)[number]
+export type FieldKey = (typeof CASE_SPEC_FIELD_KEYS)[number]
 
 const FIELD_LABELS: Record<FieldKey, string> = {
   title: '标题',
@@ -24,13 +24,13 @@ const FIELD_LABELS: Record<FieldKey, string> = {
   forbidden: '禁止模式',
 }
 
-interface CaseSpecFieldValue {
+export interface CaseSpecFieldValue {
   required?: boolean
   rule?: string
   sample?: string
 }
 
-interface CaseSpecItem {
+export interface CaseSpecItem {
   id: string
   lineage: string
   version: number
@@ -60,7 +60,7 @@ interface DraftEvidence {
   excerpt: string
 }
 
-interface CaseSpecSuggestionItem {
+export interface CaseSpecSuggestionItem {
   id: string
   specId: string
   specVersion: number
@@ -73,7 +73,7 @@ interface CaseSpecSuggestionItem {
   updatedAt: string
 }
 
-interface RegenImpact {
+export interface RegenImpact {
   scopeCount: number
   considering: number
   skippedConfirmed: number
@@ -82,7 +82,7 @@ interface RegenImpact {
   willCreate: number
 }
 
-interface EditableDraft {
+export interface EditableDraft {
   /** 若存在则走 PATCH 更新既有草稿；否则新建。 */
   editId?: string
   source: 'manual' | 'ai'

@@ -4,7 +4,135 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { SummaryMetric } from '../../summary.js'
 import type { ApiItem } from './types.js'
+import type { ImportRecordItem } from './interfaces.js'
+
+export interface BatchProgressState {
+  api: ApiItem
+  envName: string
+  total: number
+  completed: number
+  currentTitle: string
+  hidden: boolean
+}
+
+export interface BatchResultItem {
+  id: string
+  title: string
+  runId: string
+  status: 'passed' | 'failed' | 'error'
+  startedAt: string
+  ms: number
+  error?: string | null
+  errorDetail?: string | null
+  steps: Array<{ name: string; method?: string; kind?: string; statusCode?: number | null; status: string; ms: number; error?: string | null; errorDetail?: string | null }>
+}
+
+export interface ContractPreviewUpdatedItem {
+  interfaceId: string
+  key: string
+  changes?: Array<{ field: string; conflict?: boolean }>
+}
+
+export interface ContractPreviewState {
+  unchanged?: boolean
+  added?: unknown[]
+  removed?: unknown[]
+  affectedCases?: Array<{ id: string; title?: string; interfaceId?: string }>
+  affectedScenarios?: Array<{ id: string; name?: string }>
+  updated?: ContractPreviewUpdatedItem[]
+}
+
+export interface InterfacesOverlaysProps {
+  GenerateCasesDrawer: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element
+  InterfaceDrawer: (props: {
+    apiId: string
+    refreshKey?: number
+    nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }
+    onClose: () => void
+    onChanged: () => void
+    onEdit?: (item: ApiItem) => void
+    onDeleted?: (item: ApiItem) => void
+  }) => JSX.Element
+  InterfaceEditorDrawer: (props: {
+    mode: 'create' | 'edit'
+    item: ApiItem | null
+    modules: string[]
+    onClose: () => void
+    onSaved: (text: string) => void
+  }) => JSX.Element
+  batchFilter: 'all' | 'passed' | 'failed'
+  batchProgress: BatchProgressState | null
+  batchResult: { api: ApiItem; envName: string; items: BatchResultItem[] } | null
+  busy: boolean
+  content: string
+  contractPreview: ContractPreviewState | null
+  createOpen: boolean
+  detailId: string | null
+  detailVersion: number
+  doImport: (event?: React.FormEvent, useSelected?: boolean) => Promise<void> | void
+  editingItem: ApiItem | null
+  expandedCaseIds: Record<string, boolean>
+  fileName: string
+  filtered: ApiItem[]
+  generateId: string | null
+  historyError: string | null
+  historyItems: ImportRecordItem[] | null
+  historyLoading: boolean
+  historyOpen: boolean
+  importAiPrompt: string
+  importFileError: string
+  importTab: 'paste' | 'file' | 'url'
+  importUrl: string
+  importUrlError: string
+  importViaAi: () => Promise<void>
+  items: ApiItem[]
+  launchContractRepairAi: (
+    scenarios: Array<{ id: string; name?: string }>,
+    casesList: Array<{ id: string; title?: string; interfaceId?: string }>,
+    changedInterfaces?: Array<{ interfaceId: string; key?: string; changes?: Array<{ field: string }> }>,
+  ) => Promise<void>
+  list: { data: { items?: ApiItem[] } | null; reload: () => void }
+  modules: string[]
+  previewImportDiff: () => Promise<void>
+  readFile: (file: File | null) => Promise<void>
+  removeImportRecord: (item: ImportRecordItem) => Promise<void>
+  selectedDiffFields: Record<string, boolean>
+  setBatchFilter: (v: 'all' | 'passed' | 'failed') => void
+  setBatchProgress: React.Dispatch<React.SetStateAction<BatchProgressState | null>>
+  setBatchResult: React.Dispatch<React.SetStateAction<{ api: ApiItem; envName: string; items: BatchResultItem[] } | null>>
+  setContent: (v: string) => void
+  setCreateOpen: (v: boolean) => void
+  setDetailId: (v: string | null) => void
+  setDetailVersion: React.Dispatch<React.SetStateAction<number>>
+  setEditingItem: (v: ApiItem | null) => void
+  setExpandedCaseIds: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  setGenerateId: (v: string | null) => void
+  setHistoryOpen: (v: boolean) => void
+  setImportAiPrompt: (v: string) => void
+  setImportFileError: (v: string) => void
+  setImportSummary: (v: ImportRecordItem | null) => void
+  setImportTab: (v: 'paste' | 'file' | 'url') => void
+  setImportUrl: (v: string) => void
+  setImportUrlError: (v: string) => void
+  setMessage: (v: string | null) => void
+  setSelectedDiffFields: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  setShowImport: (v: boolean) => void
+  setUploadPath: (v: string) => void
+  showImport: boolean
+  summary: {
+    SummaryRow: (props: {
+      title: string
+      meta?: string | null
+      metrics: SummaryMetric[]
+      extra?: React.ReactNode
+    }) => JSX.Element
+  }
+  uploadPath: string
+  uploadSize: number | null
+  uploading: boolean
+}
 
 export function createInterfacesOverlays(kit: ClientKit) {
   const {
@@ -20,7 +148,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
     navigateWorkbench,
   } = kit
 
-  function renderInterfacesOverlays(p: any): JSX.Element {
+  function renderInterfacesOverlays(p: InterfacesOverlaysProps): JSX.Element {
     const {
       GenerateCasesDrawer,
       InterfaceDrawer,
@@ -105,7 +233,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                   : h(
                       'div',
                       { className: 'tp-stack', style: { gap: 10 } },
-                      (historyItems ?? []).map((item: any) =>
+                      (historyItems ?? []).map((item) =>
                         h(summary.SummaryRow, {
                           key: item.id,
                           title: `${item.title || '未命名文档'}${item.version ? ` ${item.version}` : ''}`,
@@ -229,12 +357,12 @@ export function createInterfacesOverlays(kit: ClientKit) {
                             ),
                           )
                         : null,
-                      (contractPreview.updated ?? []).map((u: any) =>
+                      (contractPreview.updated ?? []).map((u) =>
                         h(
                           'div',
                           { key: u.interfaceId, className: 'tp-stack', style: { marginTop: 6 } },
                           h('div', { className: 'tp-mono' }, `${u.interfaceId} · ${u.key}`),
-                          (u.changes ?? []).map((ch: any) => {
+                          (u.changes ?? []).map((ch) => {
                             const key = `${u.interfaceId}:${ch.field}`
                             return h(
                               'label',
@@ -243,7 +371,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                 type: 'checkbox',
                                 checked: Boolean(selectedDiffFields[key]),
                                 onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                  setSelectedDiffFields((prev: any) => ({ ...prev, [key]: e.target.checked })),
+                                  setSelectedDiffFields((prev) => ({ ...prev, [key]: e.target.checked })),
                               }),
                               h('span', { className: 'tp-hint' }, `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`),
                             )
@@ -388,9 +516,9 @@ export function createInterfacesOverlays(kit: ClientKit) {
               ),
             )
           : null,
-      detailId && (list.data === null || items.some((item: any) => item.id === detailId))
+      detailId && (list.data === null || items.some((item) => item.id === detailId))
         ? (() => {
-            const idx = filtered.findIndex((item: any) => item.id === detailId)
+            const idx = filtered.findIndex((item) => item.id === detailId)
             return h(InterfaceDrawer, {
               apiId: detailId,
               refreshKey: detailVersion,
@@ -427,11 +555,11 @@ export function createInterfacesOverlays(kit: ClientKit) {
             {
               title: `用例执行进度 · ${batchProgress.api.name}`,
               description: `${batchProgress.api.method} ${batchProgress.api.path} · 运行环境 ${batchProgress.envName}`,
-              onClose: () => setBatchProgress((p: any) => (p ? { ...p, hidden: true } : null)),
+              onClose: () => setBatchProgress((prev) => (prev ? { ...prev, hidden: true } : null)),
               footer: h(
                 'div',
                 { className: 'tp-row', style: { justifyContent: 'flex-end' } },
-                h(Button, { onClick: () => setBatchProgress((p: any) => (p ? { ...p, hidden: true } : null)) }, '后台运行'),
+                h(Button, { onClick: () => setBatchProgress((prev) => (prev ? { ...prev, hidden: true } : null)) }, '后台运行'),
               ),
             },
             h(
@@ -453,10 +581,10 @@ export function createInterfacesOverlays(kit: ClientKit) {
       batchResult
         ? (() => {
             const allItems = batchResult.items
-            const passedItems = allItems.filter((r: any) => r.status === 'passed')
-            const failedItems = allItems.filter((r: any) => r.status !== 'passed')
+            const passedItems = allItems.filter((r) => r.status === 'passed')
+            const failedItems = allItems.filter((r) => r.status !== 'passed')
             const shownItems = batchFilter === 'passed' ? passedItems : batchFilter === 'failed' ? failedItems : allItems
-            const allExpanded = shownItems.length > 0 && shownItems.every((r: any) => expandedCaseIds[r.id])
+            const allExpanded = shownItems.length > 0 && shownItems.every((r) => expandedCaseIds[r.id])
             return h(
               Modal,
               {
@@ -499,7 +627,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 ),
                 shownItems.length === 0
                   ? h(Empty, { text: '该筛选条件下没有用例结果' })
-                  : shownItems.map((res: any) => {
+                  : shownItems.map((res) => {
                       const isOpen = Boolean(expandedCaseIds[res.id])
                       return h(
                         'div',
@@ -516,7 +644,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           'button',
                           {
                             type: 'button',
-                            onClick: () => setExpandedCaseIds((prev: any) => ({ ...prev, [res.id]: !prev[res.id] })),
+                            onClick: () => setExpandedCaseIds((prev) => ({ ...prev, [res.id]: !prev[res.id] })),
                             style: {
                               width: '100%',
                               border: 0,
@@ -548,7 +676,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                 ? h(
                                     'div',
                                     { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                                    res.steps.map((st: any, sIdx: number) =>
+                                    res.steps.map((st, sIdx) =>
                                       h(
                                         'div',
                                         {
@@ -590,7 +718,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
         ? h(GenerateCasesDrawer, {
             target: 'interface',
             targetId: generateId,
-            targetName: filtered.find((entry: any) => entry.id === generateId)?.name ?? generateId,
+            targetName: filtered.find((entry) => entry.id === generateId)?.name ?? generateId,
             onClose: () => {
               setGenerateId(null)
               list.reload()

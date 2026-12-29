@@ -8,7 +8,7 @@ import { FUNCTIONAL_ACTIONS, type DocItem } from './types.js'
 import { DOC_NORMALIZED_KEYS, toErrorMessage } from '../../../shared/utils.js'
 import { createDocsOverlays } from './docs-drawers.js'
 
-type DocSection = { text: string; refs: string[] }
+export type DocSection = { text: string; refs: string[] }
 const emptyDocSections = (): Record<string, DocSection> =>
   Object.fromEntries(DOC_NORMALIZED_KEYS.map((key) => [key, { text: '', refs: [] }])) as Record<string, DocSection>
 const sectionsOf = (doc: DocItem): Record<string, DocSection> => {

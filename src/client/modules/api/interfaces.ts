@@ -17,7 +17,7 @@ import { createInterfacesOverlays } from './interfaces-drawers.js'
 /** 「更多」动作菜单项的内联样式：宿主未提供菜单组件，按需在此维护。 */
 
 /** 导入记录（#120）：与宿主 importRecordSchema 同形，仅取页面需要的字段。 */
-interface ImportRecordItem {
+export interface ImportRecordItem {
   id: string
   title: string
   version: string
@@ -817,7 +817,6 @@ export function createInterfacesSection(kit: ClientKit) {
         launchContractRepairAi,
         list,
         modules,
-        name,
         previewImportDiff,
         readFile,
         removeImportRecord,

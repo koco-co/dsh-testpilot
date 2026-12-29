@@ -6,6 +6,62 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { renderMarkdown } from '../../ui/markdown.js'
 import { formatDate } from '../../../shared/utils.js'
+import type {
+  CaseSpecFieldValue,
+  CaseSpecItem,
+  CaseSpecSuggestionItem,
+  EditableDraft,
+  FieldKey,
+  RegenImpact,
+} from './case-specs.js'
+
+export interface CaseSpecsOverlaysProps {
+  CASE_SPEC_FIELD_KEYS: readonly FieldKey[]
+  applySuggestions: (ids: string[], action: 'accept' | 'ignore') => Promise<void>
+  confidenceText: (value: number | null) => string
+  confirmSpecItem: (target: CaseSpecItem) => Promise<void>
+  confirmedItems: CaseSpecItem[]
+  draft: EditableDraft | null
+  error: string | null
+  fieldLabel: (key: string) => string
+  history: CaseSpecItem | null
+  importAiReply: () => void
+  importError: string | null
+  importOpen: boolean
+  importText: string
+  inspectSuggestion: CaseSpecSuggestionItem | null
+  lowConfidence: (value: number | null) => boolean
+  modulesLoad: { data: { items?: Array<{ id: string; name: string }> } | null }
+  openManualDraft: (base?: CaseSpecItem | null, editExisting?: boolean) => void
+  previewRegen: () => Promise<void>
+  regenBusy: boolean
+  regenCaseText: string
+  regenError: string | null
+  regenIds: string[]
+  regenImpact: RegenImpact | null
+  regenKind: 'module' | 'testpoint' | 'case'
+  regenOpen: boolean
+  regenTarget: string
+  renderEvidence: (fieldKey: string) => JSX.Element | null
+  runRegen: () => Promise<void>
+  saveDraft: (andConfirm: boolean) => Promise<void>
+  saving: boolean
+  setDraft: (v: EditableDraft | null) => void
+  setHistory: (v: CaseSpecItem | null) => void
+  setImportError: (v: string | null) => void
+  setImportOpen: (v: boolean) => void
+  setImportText: (v: string) => void
+  setInspectSuggestion: (v: CaseSpecSuggestionItem | null) => void
+  setRegenCaseText: (v: string) => void
+  setRegenError: (v: string | null) => void
+  setRegenIds: (v: string[]) => void
+  setRegenImpact: (v: RegenImpact | null) => void
+  setRegenKind: (v: 'module' | 'testpoint' | 'case') => void
+  setRegenOpen: (v: boolean) => void
+  setRegenTarget: (v: string) => void
+  testPointsLoad: { data: { items?: Array<{ id: string; title: string }> } | null }
+  updateField: (key: string, patch: Partial<CaseSpecFieldValue>) => void
+}
 
 export function createCaseSpecsOverlays(kit: ClientKit) {
   const {
@@ -20,7 +76,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
     Select,
   } = kit
 
-  function renderCaseSpecsOverlays(p: any): JSX.Element {
+  function renderCaseSpecsOverlays(p: CaseSpecsOverlaysProps): JSX.Element {
     const {
       CASE_SPEC_FIELD_KEYS,
       applySuggestions,
@@ -96,7 +152,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
               { title: `字段级差异（${inspectSuggestion.changes.length} 项）` },
               inspectSuggestion.changes.length === 0
                 ? h('div', { className: 'tp-hint' }, '无差异字段')
-                : inspectSuggestion.changes.map((chg: any, idx: number) =>
+                : inspectSuggestion.changes.map((chg, idx) =>
                     h(
                       'div',
                       { key: idx, className: 'tp-drawer-section', style: { padding: '10px 12px' } },
@@ -158,7 +214,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
             h(
               DrawerSection,
               { title: '字段规则与必填约束' },
-              CASE_SPEC_FIELD_KEYS.map((key: any) =>
+              CASE_SPEC_FIELD_KEYS.map((key) =>
                 h(
                   'div',
                   { key, style: { padding: '10px 0', borderBottom: '0.5px solid var(--tp-border-1)' } },
@@ -187,7 +243,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
               ? h(
                   DrawerSection,
                   { title: '解析证据' },
-                  draft.evidence.map((row: any, index: number) => h('p', { key: index, className: 'tp-hint', style: { margin: '2px 0' } }, `${row.field ? `${fieldLabel(row.field)} · ` : ''}${row.file}：${row.excerpt}`)),
+                  draft.evidence.map((row, index) => h('p', { key: index, className: 'tp-hint', style: { margin: '2px 0' } }, `${row.field ? `${fieldLabel(row.field)} · ` : ''}${row.file}：${row.excerpt}`)),
                 )
               : null,
           )
@@ -216,7 +272,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                 Select,
                 { className: 'tp-select', value: regenTarget, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { setRegenTarget(e.target.value); setRegenImpact(null) } },
                 h('option', { value: '' }, '请选择已确认版本'),
-                ...confirmedItems.map((item: any) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version}）${item.title}`)),
+                ...confirmedItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version}）${item.title}`)),
               ),
             ),
             h(
@@ -238,7 +294,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
                   h(
                     'div',
                     { style: { maxHeight: 180, overflowY: 'auto', border: '0.5px solid var(--tp-border-2)', borderRadius: 8, padding: 8 } },
-                    (regenKind === 'module' ? modulesLoad.data?.items ?? [] : testPointsLoad.data?.items ?? []).map((item: any) =>
+                    (regenKind === 'module' ? modulesLoad.data?.items ?? [] : testPointsLoad.data?.items ?? []).map((item) =>
                       h(
                         'label',
                         { key: item.id, style: { display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0' } },
@@ -298,7 +354,7 @@ export function createCaseSpecsOverlays(kit: ClientKit) {
             h(
               DrawerSection,
               { title: '字段规范' },
-              CASE_SPEC_FIELD_KEYS.map((key: any) =>
+              CASE_SPEC_FIELD_KEYS.map((key) =>
                 h(
                   'div',
                   { key, style: { padding: '8px 0', borderBottom: '0.5px solid var(--tp-border-1)' } },

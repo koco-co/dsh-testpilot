@@ -4,8 +4,119 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import { FUNCTIONAL_ACTIONS } from './types.js'
+import { FUNCTIONAL_ACTIONS, type DocItem } from './types.js'
+import type { DocSection } from './docs.js'
 import { DOC_NORMALIZED_KEYS, DOC_NORMALIZED_LABELS } from '../../../shared/utils.js'
+
+export interface DocsPendingInfo {
+  name: string
+  format: string
+  size: number
+  chars: number
+  openapi: boolean
+  docx: boolean
+  pdf: boolean
+}
+
+export interface DocsOverlaysProps {
+  allNormExpanded: boolean
+  baseFileName: (p: string) => string
+  busy: boolean
+  confirmNormalize: () => Promise<void>
+  content: string
+  createOpen: boolean
+  designBusy: boolean
+  designDocId: string
+  designError: string | null
+  designFileRef: React.RefObject<HTMLInputElement>
+  designFiles: File[]
+  designNote: string
+  designOpen: boolean
+  designPlatform: 'figma' | 'lanhu' | 'other'
+  designTitle: string
+  designUrl: string
+  designVersion: string
+  docViewMode: 'edit' | 'preview'
+  editContent: string
+  editIteration: boolean
+  editTitle: string
+  error: string | null
+  exportOpen: boolean
+  formIteration: boolean
+  importBusy: boolean
+  importFile: (file: File) => Promise<void>
+  importNormalizeReply: () => void
+  items: DocItem[]
+  jumpDocTestpoints: (doc: DocItem) => void
+  linkBusy: boolean
+  linkError: string | null
+  linkNote: string
+  linkOpen: boolean
+  linkTitle: string
+  linkUrl: string
+  normBusy: boolean
+  normDoc: DocItem | null
+  normExpanded: Record<string, boolean>
+  normFilledTotal: number
+  normImportError: string | null
+  normImportOpen: boolean
+  normImportText: string
+  normNotice: string | null
+  normSections: Record<string, DocSection>
+  normShowOrigin: boolean
+  openIterationSession: (doc: DocItem) => Promise<void>
+  openNormalize: (doc: DocItem) => void
+  openNormalizeSession: (doc: DocItem) => Promise<void>
+  openOrganizeDocSession: (doc: DocItem) => Promise<void>
+  pending: DocsPendingInfo | null
+  pendingError: string | null
+  pendingFile: File | null
+  pickDesignFiles: (fileList: FileList | null) => void
+  propagatedHint: { rules: number; points: number; cases: number } | null
+  removeDoc: (doc: DocItem) => Promise<void>
+  renderMarkdownPreview: (hFn: typeof React.createElement, text: string) => React.ReactNode
+  saveBusy: boolean
+  saveDoc: (andConfirm?: boolean) => Promise<void>
+  saveNormalize: (silent?: boolean) => Promise<DocItem | null>
+  selected: DocItem | null
+  setContent: (v: string) => void
+  setCreateOpen: (v: boolean) => void
+  setDesignDocId: (v: string) => void
+  setDesignFiles: React.Dispatch<React.SetStateAction<File[]>>
+  setDesignNote: (v: string) => void
+  setDesignOpen: (v: boolean) => void
+  setDesignPlatform: (v: 'figma' | 'lanhu' | 'other') => void
+  setDesignTitle: (v: string) => void
+  setDesignUrl: (v: string) => void
+  setDesignVersion: (v: string) => void
+  setDocViewMode: (v: 'edit' | 'preview') => void
+  setEditContent: (v: string) => void
+  setEditIteration: (v: boolean) => void
+  setEditTitle: (v: string) => void
+  setExportOpen: (v: boolean) => void
+  setFormIteration: (v: boolean) => void
+  setLinkNote: (v: string) => void
+  setLinkOpen: (v: boolean) => void
+  setLinkTitle: (v: string) => void
+  setLinkUrl: (v: string) => void
+  setNormDoc: (v: DocItem | null) => void
+  setNormExpanded: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  setNormImportError: (v: string | null) => void
+  setNormImportOpen: (v: boolean) => void
+  setNormImportText: (v: string) => void
+  setNormShowOrigin: React.Dispatch<React.SetStateAction<boolean>>
+  setPending: (v: DocsPendingInfo | null) => void
+  setPendingError: (v: string | null) => void
+  setPendingFile: (v: File | null) => void
+  setSelected: (v: DocItem | null) => void
+  setTitle: (v: string) => void
+  sourceTypeBadge: (doc: DocItem) => string | null
+  submitCreate: (event: React.FormEvent) => Promise<void> | void
+  submitDesign: () => Promise<void>
+  submitLink: () => Promise<void>
+  title: string
+  updateSection: (key: string, patch: Partial<DocSection>) => void
+}
 
 export function createDocsOverlays(kit: ClientKit) {
   const {
@@ -24,7 +135,7 @@ export function createDocsOverlays(kit: ClientKit) {
     TagInput,
   } = kit
 
-  function renderDocsOverlays(p: any): JSX.Element {
+  function renderDocsOverlays(p: DocsOverlaysProps): JSX.Element {
     const {
       allNormExpanded,
       baseFileName,
@@ -213,7 +324,7 @@ export function createDocsOverlays(kit: ClientKit) {
                 Select,
                 { className: 'tp-select', value: designDocId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDesignDocId(event.target.value) },
                 h('option', { value: '' }, '未指定文档'),
-                ...items.filter((item: any) => item.sourceType !== 'design').map((item: any) => h('option', { key: item.id, value: item.id }, `${item.title.slice(0, 24)}（${item.id}）`)),
+                ...items.filter((item) => item.sourceType !== 'design').map((item) => h('option', { key: item.id, value: item.id }, `${item.title.slice(0, 24)}（${item.id}）`)),
               ),
             ),
             h(Field, { label: '补充说明（可选）' }, h('textarea', { className: 'tp-input', rows: 3, value: designNote, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDesignNote(event.target.value), placeholder: '例如：以 3.2 节登录失败锁定状态为准；蓝湖标注里有交互说明' })),
@@ -226,7 +337,7 @@ export function createDocsOverlays(kit: ClientKit) {
                 ? h(
                     'div',
                     { className: 'tp-tag-input-list' },
-                    designFiles.map((file: any, idx: number) =>
+                    designFiles.map((file, idx) =>
                       h(
                         'span',
                         { key: `${file.name}-${idx}`, className: 'tp-tag-chip' },
@@ -237,7 +348,7 @@ export function createDocsOverlays(kit: ClientKit) {
                             type: 'button',
                             className: 'tp-tag-chip-remove',
                             'aria-label': `移除 ${file.name}`,
-                            onClick: () => setDesignFiles((prev: any) => prev.filter((_: any, i: number) => i !== idx)),
+                            onClick: () => setDesignFiles((prev) => prev.filter((_, i) => i !== idx)),
                           },
                           '×',
                         ),
@@ -421,7 +532,7 @@ export function createDocsOverlays(kit: ClientKit) {
                     'div',
                     { className: 'tp-tag-input-list' },
                     selected.sourceDocId ? h('span', { className: 'tp-pill tp-pill-gray' }, `关联需求：${selected.sourceDocId}`) : null,
-                    ...(selected.sourceFiles ?? []).map((src: any, idx: number) =>
+                    ...(selected.sourceFiles ?? []).map((src, idx) =>
                       /^https?:\/\//i.test(src)
                         ? h(
                             'a',
@@ -513,7 +624,7 @@ export function createDocsOverlays(kit: ClientKit) {
                       type: 'button',
                       className: 'tp-accordion-head',
                       'aria-expanded': isOpen,
-                      onClick: () => setNormExpanded((prev: any) => ({ ...prev, [key]: !prev[key] })),
+                      onClick: () => setNormExpanded((prev) => ({ ...prev, [key]: !prev[key] })),
                     },
                     h('span', null, DOC_NORMALIZED_LABELS[key]),
                     h(
