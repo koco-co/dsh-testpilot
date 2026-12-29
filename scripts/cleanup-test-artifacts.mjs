@@ -18,6 +18,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { bootstrapTpApi, resolveHostWebToken } from './lib/dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 function getArg(name, fallback = '') {
@@ -75,8 +76,15 @@ function isE2eUrl(url) {
 }
 
 async function main() {
-  const boot = await (await fetch(`${BASE}/tp/api/bootstrap`)).json()
+  const hostLog = getArg('host-log', '/tmp/tp-audit/host-7801.log')
+  const webToken = resolveHostWebToken({ explicit: getArg('web-token', ''), hostLog })
   const { token: rtToken } = resolveTokens()
+  let boot = { token: '', uiNonce: '' }
+  try {
+    boot = await bootstrapTpApi(BASE, { webToken })
+  } catch (err) {
+    if (!rtToken) throw err
+  }
   const headers = {
     'x-tp-token': boot.token || rtToken,
     'x-tp-ui-nonce': boot.uiNonce || '',

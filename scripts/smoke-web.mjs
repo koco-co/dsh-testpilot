@@ -7,6 +7,7 @@
  */
 
 import { spawn as spawnChild } from 'node:child_process'
+import { bootstrapTpApi } from './lib/dsh-bootstrap.mjs'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -111,7 +112,7 @@ try {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const port = server.address().port
   base = `http://127.0.0.1:${port}`
-  const boot = await fetch(`${base}/tp/api/bootstrap`).then((r) => r.json())
+  const boot = await bootstrapTpApi(base)
   const token = boot.token
   const api = async (path, init = {}) => {
     const res = await fetch(`${base}${path}`, {

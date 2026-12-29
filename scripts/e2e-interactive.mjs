@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
+import { bootstrapTpApi, resolveHostWebToken } from './lib/dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 const getArg = (name, fallback = '') => {
@@ -22,20 +23,7 @@ const getArg = (name, fallback = '') => {
 const BASE = getArg('base', 'http://127.0.0.1:7801')
 const HOST_LOG = getArg('host-log', '/tmp/tp-audit/host-7801.log')
 
-function resolveToken() {
-  const explicit = getArg('token', process.env.TP_AUDIT_TOKEN || '')
-  if (explicit) return explicit
-  try {
-    const log = fs.readFileSync(HOST_LOG, 'utf8')
-    const hits = [...log.matchAll(/token=([A-Za-z0-9_-]+)/g)]
-    if (hits.length) return hits[hits.length - 1][1]
-  } catch {
-    /* ignore */
-  }
-  return ''
-}
-
-const WEB_TOKEN = resolveToken()
+const WEB_TOKEN = resolveHostWebToken({ explicit: getArg('token', ''), hostLog: HOST_LOG })
 if (!WEB_TOKEN) {
   console.error('✗ 未找到宿主访问令牌，请先启动 ./scripts/audit-host.command 或传入 --token')
   process.exit(1)
@@ -51,38 +39,12 @@ let tpToken = ''
 let dshCookie = ''
 let activeWorkspaceId = ''
 
-async function ensureDshCookie() {
-  if (dshCookie) return dshCookie
-  const res = await fetch(buildTarget(), { redirect: 'manual' })
-  const cookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : []
-  dshCookie = cookies.map((c) => c.split(';')[0]).filter(Boolean).join('; ')
-  return dshCookie
-}
-
 async function ensureTpToken() {
   if (tpToken) return tpToken
-  const cookie = await ensureDshCookie()
-  const res = await fetch(`${BASE}/tp/api/bootstrap`, {
-    headers: {
-      ...(cookie ? { cookie } : {}),
-      'sec-fetch-site': 'same-origin',
-      'sec-fetch-mode': 'cors',
-      origin: BASE,
-      referer: `${BASE}/`,
-    },
-  })
-  const text = await res.text()
-  let data = null
-  try {
-    data = JSON.parse(text)
-  } catch {
-    throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${text}`)
-  }
-  if (!res.ok || !data?.token) {
-    throw new Error(`GET /tp/api/bootstrap -> ${res.status}: ${JSON.stringify(data)}`)
-  }
-  tpToken = data.token
-  tpUiNonce = typeof data.uiNonce === 'string' ? data.uiNonce : ''
+  const boot = await bootstrapTpApi(BASE, { webToken: WEB_TOKEN, cookie: dshCookie })
+  tpToken = boot.token
+  tpUiNonce = boot.uiNonce
+  dshCookie = boot.cookie
   return tpToken
 }
 
