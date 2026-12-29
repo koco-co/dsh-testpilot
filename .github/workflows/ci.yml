@@ -26,6 +26,9 @@ jobs:
 
       - run: pnpm typecheck
 
+      - name: Check host unsafe type casts
+        run: pnpm check:types
+
       - name: Check skills / tools / pages consistency
         run: pnpm check:skills
 
