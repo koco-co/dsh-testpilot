@@ -1,0 +1,413 @@
+/** 夹具合并、节点流/接口/套件执行与脱敏记录服务。 */
+
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type {
+  Assertion,
+  Environment,
+  ExtractRule,
+  Fixture,
+  FormField,
+  Interface,
+  Run,
+  Scenario,
+  ScenarioStep,
+  WebBrowser,
+  WebTraceMode,
+} from '../../shared/entities.js'
+import { toErrorMessage } from '../../shared/utils.js'
+import { executeApi, executeWithRetry } from '../executor.js'
+import { joinUrl, substitutePathParams } from '../http-util.js'
+import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from '../redact.js'
+import { applyEnvironmentAuth, executeScenario, type DbAssertOutcome, type DbAssertRequest } from '../scenario.js'
+import { artifactsRoot, prepareArtifactDir, probeWritableDir, writeRunLog } from '../web.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  getWorkspaceSecurityConfig,
+  nowIso,
+  substituteOrHttpError,
+} from '../core/http.js'
+import { createScopedDomain, nextEntityId, type Domain, type KvTable } from '../core/storage.js'
+
+export interface ScenarioRunnerService {
+  scenarioWithFixture: (
+    scenario: Scenario,
+    workspaceId?: string,
+    env?: Environment | null,
+  ) => Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }>
+  executeScenarioAndRecord: (
+    scenario: Scenario,
+    env: Environment,
+    input: {
+      variables?: Record<string, string>
+      timeoutMs?: number
+      stopAfterStep?: number
+      dataRow?: { name: string; index: number }
+    },
+    workspaceId?: string,
+  ) => Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }>
+  runInterfaceAttemptForWorkspace: (
+    activeProjectId: string,
+    runs: KvTable<Run>,
+    store: Domain,
+    options: {
+      iface: Interface | null
+      env: Environment | null
+      variables?: Record<string, string>
+      method?: string
+      url?: string
+      headers?: Record<string, string>
+      replaceHeaders?: boolean
+      body?: string | null
+      contentType?: string
+      formData?: FormField[]
+      assertions?: Assertion[]
+      extracts?: ExtractRule[]
+      timeoutMs?: number
+      dataRow?: { name: string; index: number } | null
+    },
+  ) => Promise<{ run: Run; outcome: Awaited<ReturnType<typeof executeApi>> }>
+  runSuiteScenariosShared: (
+    scenarioIds: string[],
+    environmentId: string,
+    variables: Record<string, string> | undefined,
+    timeoutMs: number | undefined,
+    workspaceId: string,
+  ) => Promise<Array<{ scenarioId: string; runId: string; status: string }>>
+  runSuiteWebScriptsShared: (
+    webScriptIds: string[],
+    environmentId: string,
+    variables: Record<string, string> | undefined,
+    timeoutMs: number | undefined,
+    workspaceId: string,
+    options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
+  ) => Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>>
+}
+
+export function createScenarioRunnerService(deps: {
+  getDomain: () => Domain | null
+  tableOf: <T>(tableName: string) => KvTable<T>
+  resolveEnvironment: (env: Environment) => Promise<Environment>
+  resolveArtifactPaths: (workspaceId: string) => Promise<{ root: string }>
+  createDbAssertRunner: (workspaceId: string) => (req: DbAssertRequest) => Promise<DbAssertOutcome>
+  origin: () => string | null
+  token: string
+}): ScenarioRunnerService {
+  const scenarioWithFixture = async (
+    scenario: Scenario,
+    workspaceId: string = scenario.projectId || DEFAULT_PROJECT_ID,
+    env?: Environment | null,
+  ): Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }> => {
+    const domain = deps.getDomain()
+    if (!domain) return { scenario, teardownSteps: [] }
+    const fixtureTable = createScopedDomain(domain, workspaceId).table<Fixture>('fixtures')
+    const prefixSteps: ScenarioStep[] = []
+    const teardownSteps: ScenarioStep[] = []
+
+    const loginFixtureId = env?.authConfig?.type === 'login_fixture' ? env.authConfig.fixtureId ?? null : null
+    if (loginFixtureId && loginFixtureId !== scenario.fixtureId) {
+      const loginFixture = (await fixtureTable.get(loginFixtureId)) ?? null
+      if (loginFixture) {
+        prefixSteps.push(
+          ...loginFixture.steps.map((step, index) => ({
+            ...step,
+            nodeId: `P${prefixSteps.length + index + 1}`,
+            name: step.name.startsWith('登录鉴权') ? step.name : `登录鉴权·${step.name}`,
+          })),
+        )
+      }
+    }
+
+    if (scenario.fixtureId) {
+      const fixture = (await fixtureTable.get(scenario.fixtureId)) ?? null
+      if (fixture) {
+        prefixSteps.push(
+          ...fixture.steps.map((step, index) => ({
+            ...step,
+            nodeId: `P${prefixSteps.length + index + 1}`,
+            name: step.name.startsWith('夹具') ? step.name : `夹具·${step.name}`,
+          })),
+        )
+        teardownSteps.push(
+          ...(fixture.afterSteps ?? []).map((step, index) => ({
+            ...step,
+            nodeId: `T${index + 1}`,
+            name: step.name.startsWith('清理') ? step.name : `清理·${step.name}`,
+          })),
+        )
+      }
+    }
+
+    return {
+      scenario: prefixSteps.length > 0 ? { ...scenario, steps: [...prefixSteps, ...scenario.steps] } : scenario,
+      teardownSteps,
+    }
+  }
+
+  const executeScenarioAndRecord = async (
+    scenario: Scenario,
+    env: Environment,
+    input: { variables?: Record<string, string>; timeoutMs?: number; stopAfterStep?: number; dataRow?: { name: string; index: number } },
+    workspaceId: string = DEFAULT_PROJECT_ID,
+  ): Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }> => {
+    const domain = deps.getDomain()
+    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
+    const scoped = createScopedDomain(domain, workspaceId)
+    const wsSec = await getWorkspaceSecurityConfig(domain, workspaceId)
+    const interfaceTable = scoped.table<Interface>('interfaces')
+    const runTable = scoped.table<Run>('runs')
+    const envSecrets = env.variables.filter((item) => item.secret).map((item) => item.value)
+    const startedAt = nowIso()
+    const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, workspaceId, env)
+    const prefixCount = effective.steps.length - scenario.steps.length
+    const adjustedStopAfter =
+      typeof input.stopAfterStep === 'number' ? input.stopAfterStep + prefixCount : undefined
+    const outcome = await executeScenario({
+      scenario: effective,
+      environment: env,
+      lookupInterface: (key) => Promise.resolve(interfaceTable.get(key)).then((v) => v ?? null),
+      runDbAssert: deps.createDbAssertRunner(workspaceId),
+      allowlist: wsSec.allowlist,
+      variables: input.variables,
+      timeoutMs: input.timeoutMs,
+      teardownSteps,
+      stopAfterStep: adjustedStopAfter,
+    })
+    const finishedAt = nowIso()
+    const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
+    const artifactRoot = await deps.resolveArtifactPaths(workspaceId)
+      .then((paths) => paths.root)
+      .catch(() => artifactsRoot())
+    const run: Run = {
+      id: runId,
+      projectId: workspaceId,
+      kind: 'scenario',
+      artifactsDir: artifactRoot,
+      interfaceId: null,
+      environmentId: env.id,
+      dataRow: input.dataRow ?? null,
+      request: { method: 'GET', url: `scenario://${scenario.id}`, headers: {}, body: null },
+      response: null,
+      assertions: [],
+      extracted: redactExtracted(outcome.extracted, envSecrets),
+      steps: redactRunSteps(outcome.steps, envSecrets),
+      artifacts: [],
+      defectId: null,
+      analysis: null,
+      status: outcome.status,
+      error: redactText(outcome.error, envSecrets),
+      errorDetail: redactText(outcome.errorDetail, envSecrets),
+      startedAt,
+      finishedAt,
+      createdAt: startedAt,
+      updatedAt: finishedAt,
+      createdBy: 'human',
+    }
+    await runTable.put(runId, run)
+    try {
+      await writeRunLog(artifactRoot, runId, run)
+    } catch {
+      /* 产物目录不可写时保持运行结果可用 */
+    }
+    return {
+      run,
+      result: {
+        ...outcome,
+        steps: run.steps,
+        extracted: run.extracted,
+        error: run.error,
+        errorDetail: run.errorDetail ?? null,
+      },
+    }
+  }
+
+  const runInterfaceAttemptForWorkspace: ScenarioRunnerService['runInterfaceAttemptForWorkspace'] = async (
+    activeProjectId,
+    runs,
+    store,
+    options,
+  ) => {
+    const domain = deps.getDomain()
+    const data = options
+    const iface = data.iface
+    const env = data.env
+    let urlText = data.url
+    if (!urlText) {
+      if (!iface) throw new HttpError(422, '缺少 url：未选择接口时必须给完整 URL')
+      if (!env) throw new HttpError(422, '缺少 url：未选择环境时无法拼接接口路径，请直接给完整 URL')
+      urlText = joinUrl(env.baseUrl, iface.path)
+    }
+    const variables: Record<string, string> = {}
+    for (const item of env?.variables ?? []) variables[item.key] = item.value
+    Object.assign(variables, data.variables ?? {})
+    urlText = substitutePathParams(substituteOrHttpError(urlText, variables), variables)
+    const headers: Record<string, string> = data.replaceHeaders
+      ? { ...(data.headers ?? {}) }
+      : { ...(iface?.headers ?? {}), ...(data.headers ?? {}) }
+    for (const key of Object.keys(headers)) headers[key] = substituteOrHttpError(headers[key], variables)
+    applyEnvironmentAuth(env, headers, variables)
+    const definedBody = data.body === undefined ? (iface?.body?.trim() ? iface.body : null) : data.body
+    const body = definedBody === null ? null : substituteOrHttpError(definedBody, variables)
+    const method = (data.method ?? iface?.method ?? 'GET').toUpperCase()
+    const assertions = data.assertions ?? iface?.assertions ?? []
+    const extracts = data.extracts ?? iface?.extracts ?? []
+    const contentType = data.contentType ?? iface?.contentType ?? 'application/json'
+    const formData = data.formData ?? iface?.formData ?? []
+    const artifactRoot = await deps.resolveArtifactPaths(activeProjectId)
+      .then((paths) => paths.root)
+      .catch(() => artifactsRoot())
+    try {
+      await probeWritableDir(artifactRoot)
+    } catch (error) {
+      throw new HttpError(422, toErrorMessage(error))
+    }
+    const startedAt = nowIso()
+    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
+    const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+    const { outcome } = await executeWithRetry(
+      {
+        method,
+        url: urlText,
+        headers,
+        body,
+        contentType,
+        formData,
+        assertions,
+        extracts,
+        timeoutMs: data.timeoutMs,
+        allowlist: wsSec.allowlist,
+      },
+      iface?.retry,
+    )
+    const finishedAt = nowIso()
+    const runId = await nextEntityId(store, DEFAULT_PROJECT_ID, 'run')
+    const runStatus: Run['status'] = outcome.ok ? 'passed' : outcome.error && outcome.status === null ? 'error' : 'failed'
+    const secrets = (env?.variables ?? []).filter((item) => item.secret).map((item) => item.value)
+    const artifacts: string[] = []
+    if (outcome.binary) {
+      try {
+        const artifactDir = await prepareArtifactDir(artifactRoot, 'runs', runId)
+        await writeFile(join(artifactDir, 'response.bin'), outcome.binary.data, { mode: 0o600 })
+        artifacts.push('response.bin')
+      } catch {
+        /* 产物落盘失败不影响运行结果 */
+      }
+    }
+    const run: Run = {
+      id: runId,
+      projectId: activeProjectId,
+      kind: 'debug',
+      artifactsDir: artifactRoot,
+      interfaceId: data.iface?.id ?? null,
+      environmentId: data.env?.id ?? null,
+      dataRow: data.dataRow ?? null,
+      request: {
+        method: method as Run['request']['method'],
+        url: redactText(urlText, secrets) ?? urlText,
+        headers: redactHeaders(headers, secrets),
+        body: redactText(body, secrets),
+      },
+      response:
+        outcome.status === null
+          ? null
+          : { status: outcome.status, ms: outcome.ms, bodyPreview: redactText(outcome.bodyPreview, secrets) ?? '' },
+      assertions: redactAssertions(outcome.assertions, secrets),
+      extracted: redactExtracted(outcome.extracted, secrets),
+      steps: [],
+      artifacts,
+      defectId: null,
+      analysis: null,
+      status: runStatus,
+      error: redactText(outcome.error, secrets),
+      errorDetail: redactText(outcome.errorDetail, secrets),
+      startedAt,
+      finishedAt,
+      createdAt: startedAt,
+      updatedAt: finishedAt,
+      createdBy: 'human',
+    }
+    await runs.put(runId, run)
+    try {
+      await writeRunLog(artifactRoot, runId, run)
+    } catch {
+      /* 产物目录不可写时保持运行结果可用 */
+    }
+    const safeOutcome = {
+      ...outcome,
+      responseHeaders: redactHeaders(outcome.responseHeaders, secrets),
+      bodyPreview: redactText(outcome.bodyPreview, secrets) ?? '',
+      assertions: run.assertions,
+      extracted: run.extracted,
+      error: run.error,
+      errorDetail: run.errorDetail ?? null,
+    }
+    return { run, outcome: safeOutcome }
+  }
+
+  const runSuiteScenariosShared = async (
+    scenarioIds: string[],
+    environmentId: string,
+    variables: Record<string, string> | undefined,
+    timeoutMs: number | undefined,
+    workspaceId: string,
+  ): Promise<Array<{ scenarioId: string; runId: string; status: string }>> => {
+    if (!environmentId) throw new HttpError(400, '执行套件需要提供环境 environmentId')
+    const env = (await deps.tableOf<Environment>('environments').get(environmentId)) ?? null
+    if (!env) throw new HttpError(404, `测试环境不存在：${environmentId}`)
+    const resolved = await deps.resolveEnvironment(env)
+    const results: Array<{ scenarioId: string; runId: string; status: string }> = []
+    for (const scenarioId of scenarioIds) {
+      const scenario = (await deps.tableOf<Scenario>('scenarios').get(scenarioId)) ?? null
+      if (!scenario) throw new HttpError(404, `节点流不存在：${scenarioId}`)
+      const executed = await executeScenarioAndRecord(scenario, resolved, { variables, timeoutMs }, workspaceId)
+      results.push({ scenarioId, runId: executed.run.id, status: executed.run.status })
+    }
+    return results
+  }
+
+  const runSuiteWebScriptsShared = async (
+    webScriptIds: string[],
+    environmentId: string,
+    variables: Record<string, string> | undefined,
+    timeoutMs: number | undefined,
+    workspaceId: string,
+    options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
+  ): Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>> => {
+    if (!environmentId) throw new HttpError(400, '执行 Web 套件需要提供环境 environmentId')
+    const base = deps.origin()
+    if (!base) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
+    const results: Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }> = []
+    for (const scriptId of webScriptIds) {
+      const response = await fetch(`${base}/tp/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-tp-token': deps.token,
+          ...(workspaceId ? { 'x-tp-workspace': workspaceId } : {}),
+        },
+        body: JSON.stringify({
+          environmentId,
+          variables,
+          timeoutMs,
+          ...(options?.browser ? { browser: options.browser } : {}),
+          ...(options?.traceMode ? { traceMode: options.traceMode } : {}),
+        }),
+      })
+      const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
+      if (!response.ok || !data.run) {
+        throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'Web 用例执行失败')
+      }
+      results.push({ scriptId, runId: data.run.id, status: data.run.status, ...(data.run.browser ? { browser: data.run.browser } : {}) })
+    }
+    return results
+  }
+
+  return {
+    scenarioWithFixture,
+    executeScenarioAndRecord,
+    runInterfaceAttemptForWorkspace,
+    runSuiteScenariosShared,
+    runSuiteWebScriptsShared,
+  }
+}
