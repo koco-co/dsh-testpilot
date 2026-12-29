@@ -7,7 +7,7 @@
  */
 
 import { spawn as spawnChild } from 'node:child_process'
-import { bootstrapTpApi } from './lib/dsh-bootstrap.mjs'
+import { bootstrapTpApi } from './dsh-bootstrap.mjs'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

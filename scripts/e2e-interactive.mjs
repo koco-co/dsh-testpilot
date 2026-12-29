@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
-import { bootstrapTpApi, resolveHostWebToken } from './lib/dsh-bootstrap.mjs'
+import { bootstrapTpApi, resolveHostWebToken } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 const getArg = (name, fallback = '') => {

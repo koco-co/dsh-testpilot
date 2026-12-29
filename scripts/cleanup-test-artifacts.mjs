@@ -18,7 +18,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { bootstrapTpApi, resolveHostWebToken } from './lib/dsh-bootstrap.mjs'
+import { bootstrapTpApi, resolveHostWebToken } from './dsh-bootstrap.mjs'
 
 const args = process.argv.slice(2)
 function getArg(name, fallback = '') {
