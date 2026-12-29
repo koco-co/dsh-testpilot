@@ -624,10 +624,10 @@ const dispatchApiInterfaceRoutes = createRouter([
       await interfaces.delete?.(id)
       await markDeletedAssetReferences(tableOf, 'interface', id)
       // 清理引用该接口的依赖映射，避免图谱里留下悬空节点。
-      const mappings = await collect(tableOf<Record<string, any>>('dependencymaps'))
+      const mappings = await collect(tableOf<Record<string, unknown>>('dependencymaps'))
       for (const mapping of mappings) {
         if (mapping.fromInterfaceId === id || mapping.toInterfaceId === id) {
-          await tableOf<Record<string, any>>('dependencymaps').delete?.(String(mapping.id))
+          await tableOf<Record<string, unknown>>('dependencymaps').delete?.(String(mapping.id))
         }
       }
       send(res, 200, { ok: true, id })

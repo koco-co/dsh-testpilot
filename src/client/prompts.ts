@@ -33,7 +33,23 @@ export const DEFAULT_IMPORT_PROMPT = [
   '4. **结果汇总**：登记完成后分类汇总新增、跳过与待确认的接口，并列出文档中缺失示例或需人工确认的字段，由我决定后续处理方式。',
 ].join('\n')
 
-export function createPromptBuilders(call: (path: string, init?: RequestInit) => Promise<any>) {
+type ApiRecord = Record<string, unknown>
+type ApiCallFn = (path: string, init?: RequestInit) => Promise<unknown>
+
+function asRecord(value: unknown): ApiRecord {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as ApiRecord) : {}
+}
+
+function asItems(value: unknown): ApiRecord[] {
+  const items = asRecord(value).items
+  return Array.isArray(items) ? items.map(asRecord) : []
+}
+
+function asItem(value: unknown): ApiRecord {
+  return asRecord(asRecord(value).item)
+}
+
+export function createPromptBuilders(call: ApiCallFn) {
   function buildFailureTriageAiTask(run: {
     id: string
     kind?: string
@@ -296,9 +312,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   async function loadTeamCaseSpec(): Promise<{ id: string; version: number; title: string; lines: string[] } | null> {
     try {
       const data = await call('/tp/api/case-specs?status=confirmed')
-      const first = Array.isArray(data?.items) ? (data.items as Array<Record<string, any>>)[0] : null
+      const first = asItems(data)[0] ?? null
       if (!first) return null
-      const fields = (first.fields ?? {}) as Record<string, { required?: boolean; rule?: string; sample?: string }>
+      const fields = asRecord(first.fields) as Record<string, { required?: boolean; rule?: string; sample?: string } | undefined>
       const lines: string[] = []
       for (const key of Object.keys(CASE_SPEC_FIELD_LABELS)) {
         const field = fields[key]
@@ -315,9 +331,9 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   async function buildInterfaceAiTask(interfaceId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
     const detail = await call(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`)
-    const item = (detail?.item ?? {}) as Record<string, any>
+    const item = asItem(detail)
     const cases = await call('/tp/api/cases')
-    const linked = ((cases?.items ?? []) as Array<Record<string, any>>).filter((entry) => entry.interfaceId === interfaceId)
+    const linked = asItems(cases).filter((entry) => entry.interfaceId === interfaceId)
     const idText = String(item.id ?? interfaceId)
     const nameText = String(item.name ?? name ?? '').trim()
     const methodPath = `${String(item.method ?? '?')} ${String(item.path ?? '')}`.trim()
@@ -352,8 +368,8 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
   async function buildScenarioAiTask(scenarioId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
     const detail = await call(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}`)
-    const item = (detail?.item ?? {}) as Record<string, any>
-    const steps = Array.isArray(item.steps) ? (item.steps as Array<Record<string, any>>) : []
+    const item = asItem(detail)
+    const steps = Array.isArray(item.steps) ? item.steps.map(asRecord) : []
     const idText = String(item.id ?? scenarioId)
     const nameText = String(item.name ?? name ?? '').trim()
     const stepLines = steps.map((step, index) => {
@@ -387,11 +403,11 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       call('/tp/api/testpoints'),
       call('/tp/api/clarifications'),
     ])
-    const docs = (docData?.items ?? []) as Array<Record<string, any>>
-    const modules = (moduleData?.items ?? []) as Array<Record<string, any>>
-    const rules = (ruleData?.items ?? []) as Array<Record<string, any>>
-    const points = (tpData?.items ?? []) as Array<Record<string, any>>
-    const clarifications = (clarData?.items ?? []) as Array<Record<string, any>>
+    const docs = asItems(docData)
+    const modules = asItems(moduleData)
+    const rules = asItems(ruleData)
+    const points = asItems(tpData)
+    const clarifications = asItems(clarData)
     const contextLines = [
       docs.length === 0
         ? '- 需求文档：暂无（请先在「项目文档」上传或新增需求文档）'
@@ -423,8 +439,8 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
       withTimeout(call('/tp/api/perf/scenarios'), { items: [] }),
       withTimeout(call('/tp/api/runs?limit=100'), { items: [] }),
     ])
-    const scenarios = (scenarioData?.items ?? []) as Array<Record<string, any>>
-    const perfRuns = ((runData?.items ?? []) as Array<Record<string, any>>).filter((run) => run.kind === 'perf').slice(0, 6)
+    const scenarios = asItems(scenarioData)
+    const perfRuns = asItems(runData).filter((run) => run.kind === 'perf').slice(0, 6)
     const contextLines = [
       scenarios.length === 0
         ? '- 压测场景：暂无'
@@ -433,7 +449,7 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
         ? '- 最近压测记录：暂无'
         : `- 最近压测结果：\n${perfRuns
             .map((run) => {
-              const perf = (run.perf ?? {}) as Record<string, any>
+              const perf = asRecord(run.perf)
               const errRate = perf.errorRate === undefined ? '—' : `${(Number(perf.errorRate) * 100).toFixed(2)}%`
               return `  - ${String(run.id)}（${String(run.status)}）：请求 ${String(perf.total ?? '—')}，TPS ${String(perf.tps ?? perf.rps ?? '—')}，P95 ${String(perf.p95Ms ?? '—')}ms，P99 ${String(perf.p99Ms ?? '—')}ms，错误率 ${errRate}`
             })
@@ -510,7 +526,16 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
 
   /** 构造「缺陷智能分析与回归建议」任务。 */
   function buildDefectTriageAiTask(
-    defect: Record<string, any>,
+    defect: {
+      id?: string
+      title?: string
+      severity?: string
+      status?: string
+      runId?: string | null
+      expected?: string | null
+      actual?: string | null
+      description?: string | null
+    },
     labels?: { severityLabel?: string; statusLabel?: string },
   ): AiSessionTask {
     const runId = defect.runId ? String(defect.runId) : ''
@@ -558,12 +583,12 @@ export function createPromptBuilders(call: (path: string, init?: RequestInit) =>
 
 /** 构造「待同步 / 上游变更预警」脚本一键交 AI 对比上游功能用例快照更新的提示词任务。 */
 export async function buildScriptSyncAiTask(
-  call: (path: string, init?: RequestInit) => Promise<any>,
+  call: ApiCallFn,
   kind: 'web' | 'app' | 'scenario',
   script: { id: string; name: string; sourceCaseId?: string | null; syncStatus?: string },
 ): Promise<AiSessionTask> {
   const casesRes = await call('/tp/api/cases?limit=200').catch(() => ({ items: [] }))
-  const allCases = (Array.isArray(casesRes?.items) ? casesRes.items : []) as Array<Record<string, any>>
+  const allCases = asItems(casesRes)
   const linkedCases = allCases.filter((tc) => {
     if (script.sourceCaseId && tc.id === script.sourceCaseId) return true
     if (kind === 'web') return tc.webScriptId === script.id || (Array.isArray(tc.linkedWebScripts) && tc.linkedWebScripts.includes(script.id))
