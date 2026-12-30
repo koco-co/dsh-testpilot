@@ -3,7 +3,6 @@ import { migrateLegacyDefaultWorkspaceMap, wrapValidatedDomain } from '../../dis
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 
 export async function runCliCiMockAndFeatures(ctx) {
   const { api, artifactsDir, base, cliRun, env, expect, server, suite, token, webRunId, ws } = ctx

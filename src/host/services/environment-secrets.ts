@@ -25,7 +25,7 @@ export function createEnvironmentSecretsService(deps: {
         continue
       }
       // 只回传「是否已配置」这一个事实，绝不透出凭据内容（含 DSH 返回的 masked 前缀）。
-      let configured = false
+      let configured: boolean
       try {
         const info = await deps.credentials?.describe(credentialName(env.id, item.key))
         configured = Boolean(info?.configured)

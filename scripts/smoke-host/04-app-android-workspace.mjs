@@ -1,12 +1,11 @@
 /** smoke-host 子模块：04-app-android-workspace.mjs（从 scripts/smoke-host.mjs 拆分，保持断言顺序与隔离不变）。 */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export async function runAppAndroidAndWorkspace(ctx) {
-  const { api, artifactsDir, base, cliJson, createdWorkspaces, cs, expect, importedDocs, importedHeaders, importedRegistry, importedWorkspace, llmCalls, token, tp } = ctx
+  const { api, artifactsDir, base, cliJson, createdWorkspaces, cs, expect, llmCalls, token, tp } = ctx
 
 // v1.7：APP 设备登记 + 脚本资产
 const deviceCreated = await api('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name: 'Pixel 模拟器', serial: 'emulator-5554', note: 'smoke' }) })

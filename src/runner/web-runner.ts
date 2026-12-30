@@ -144,7 +144,7 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     } catch (launchErr) {
       const msg = toMessage(launchErr, secrets)
       if (/Executable doesn't exist|Failed to launch|browserType\.launch/i.test(msg)) {
-        throw new Error(`未找到 ${browserKind} 浏览器内核，请先在终端执行 npx playwright install ${browserKind}（原始错误：${msg}）`)
+        throw new Error(`未找到 ${browserKind} 浏览器内核，请先在终端执行 npx playwright install ${browserKind}（原始错误：${msg}）`, { cause: launchErr })
       }
       throw launchErr
     }

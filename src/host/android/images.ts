@@ -291,7 +291,7 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
       base.hints.push('尚未安装 Android 运行环境：可先在「运行环境能力」中一键安装，再回来下载系统镜像。')
       return base
     }
-    let rows: RawImageRow[] = []
+    let rows: RawImageRow[]
     try {
       rows = await readSdkImageRows(info.sdk.sdkmanager, info.sdk.root, info.java.home)
     } catch (error) {
@@ -528,7 +528,7 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     if (!existed) throw new AndroidImagesError(404, '该镜像尚未安装。')
     const freedBefore = await directorySize(installPath)
     let usedFallback = false
-    let code: number | null = null
+    let code: number | null
     try {
       code = await runSdkmanagerCommand(
         info.sdkmanager,

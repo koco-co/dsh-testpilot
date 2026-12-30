@@ -120,7 +120,7 @@ export function extractPdfText(buffer: Buffer): string {
     const header = latin.slice(Math.max(0, startMark - 4000), startMark)
     const raw = buffer.subarray(dataStart, endMark)
     if (raw.length === 0 || raw.length > MAX_STREAM_BYTES) continue
-    let data: Buffer | null = null
+    let data: Buffer | null
     if (/\/FlateDecode/.test(header)) {
       try {
         data = inflateSync(raw)

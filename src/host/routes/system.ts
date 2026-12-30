@@ -206,7 +206,7 @@ export async function handleSystemRoutes(
     const rest = path.slice('/tp/api/artifacts/'.length)
     const slash = rest.indexOf('/')
     if (slash <= 0) throw new HttpError(404, '证据文件不存在')
-    let file: string | null = null
+    let file: string | null
     try {
       const requestProject = deps.resolveActiveProjectId(req, url)
       const paths = await deps.resolveArtifactPaths(requestProject)

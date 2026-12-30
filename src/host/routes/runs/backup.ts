@@ -100,7 +100,7 @@ const dispatchBackupRoutes = createRouter([
         throw new HttpError(422, '快照文件名不合法')
       }
       const snapshotFile = join(artifactsRoot(), 'backups', rawName)
-      let text = ''
+      let text: string
       try {
         text = await readFile(snapshotFile, 'utf8')
       } catch {

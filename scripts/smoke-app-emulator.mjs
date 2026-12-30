@@ -98,7 +98,7 @@ async function api(path, opts = {}) {
     },
   })
   const text = await res.text()
-  let data = null
+  let data
   try {
     data = JSON.parse(text)
   } catch {

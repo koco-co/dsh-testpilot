@@ -546,7 +546,7 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       const modById = new Map(allModules.map((m) => [m.id, m]))
       const affectedModSet = new Set(Array.isArray(body.affectedModuleIds) ? body.affectedModuleIds : [])
       const fileTokens = changedFiles
-        .flatMap((f) => f.toLowerCase().split(/[\/._-]+/))
+        .flatMap((f) => f.toLowerCase().split(/[/._-]+/))
         .filter((t) => t.length >= 3)
       const affectedCases: Array<{ id: string; title: string; moduleId: string | null; pendingUpdate: boolean }> = []
       const atPlan = nowIso()

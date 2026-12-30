@@ -172,7 +172,7 @@ export async function fetchGitHubIssueState(repo: string, issueNumber: string, c
   try {
     parsed = JSON.parse(stdout) as { number?: number; state?: string; url?: string; title?: string }
   } catch (err) {
-    throw new Error(`解析 gh issue view 输出失败：${toErrorMessage(err)}`)
+    throw new Error(`解析 gh issue view 输出失败：${toErrorMessage(err)}`, { cause: err })
   }
   const state = String(parsed.state ?? '').toUpperCase() === 'CLOSED' ? 'closed' : 'open'
   return {

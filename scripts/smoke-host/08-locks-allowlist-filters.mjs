@@ -1,5 +1,4 @@
 /** smoke-host 子模块：08-locks-allowlist-filters.mjs（从 scripts/smoke-host.mjs 拆分，保持断言顺序与隔离不变）。 */
-import { name } from '../../dist/host/index.js'
 import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 

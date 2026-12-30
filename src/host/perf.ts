@@ -84,7 +84,7 @@ function extractJsonPath(data: unknown, expr: string): unknown {
   let cur: unknown = data
   for (const seg of normalized.split('.')) {
     if (cur == null || typeof cur !== 'object') return undefined
-    const bracket = /^([^\[]+)\[(\d+)\]$/.exec(seg)
+    const bracket = /^([^[]+)\[(\d+)\]$/.exec(seg)
     if (bracket) {
       cur = (cur as Record<string, unknown>)[bracket[1]]
       if (Array.isArray(cur)) cur = cur[Number(bracket[2])]

@@ -227,7 +227,7 @@ export function createInterfacesWorkbenchSection(
       setHeadersText(JSON.stringify(current.headers ?? {}, null, 2))
       const definedBody = (current.body ?? '').trim()
       if (definedBody) {
-        let pretty = definedBody
+        let pretty: string
         try {
           pretty = JSON.stringify(JSON.parse(definedBody), null, 2)
         } catch {
@@ -775,7 +775,7 @@ export function createInterfacesWorkbenchSection(
       const key = varKey.trim()
       if (!key) return
       const trimmed = variablesText.trim()
-      let obj: Record<string, string> = {}
+      const obj: Record<string, string> = {}
       if (trimmed) {
         try {
           const parsed = JSON.parse(trimmed)
@@ -1095,7 +1095,7 @@ export function createInterfacesWorkbenchSection(
             onApply: (first) => {
               setHeadersText(JSON.stringify(first.headers, null, 2))
               if (first.body) {
-                let pretty = first.body
+                let pretty: string
                 try {
                   pretty = JSON.stringify(JSON.parse(first.body), null, 2)
                 } catch {

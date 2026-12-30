@@ -223,6 +223,7 @@ function runAvdManagerInteractive(
 }
 
 function tail(text: string, max = 400): string {
+  // eslint-disable-next-line no-control-regex
   const cleaned = text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '').trim()
   return cleaned.length > max ? cleaned.slice(-max) : cleaned
 }
@@ -311,7 +312,7 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
     }
     const configPath = join(dirPath, 'config.ini')
     if (!existsSync(configPath)) return null
-    let configText = ''
+    let configText: string
     try {
       configText = await readFile(configPath, 'utf8')
     } catch {

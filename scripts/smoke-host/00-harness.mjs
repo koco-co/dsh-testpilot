@@ -482,7 +482,7 @@ const authServer = createServer((req, res) => {
     const raw = Buffer.concat(chunks).toString('utf8')
     authLastBody = raw
     const auth = String(req.headers.authorization ?? '')
-    let payload = null
+    let payload
     try {
       payload = JSON.parse(raw || '{}')
     } catch {

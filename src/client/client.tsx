@@ -853,7 +853,7 @@ window.__ModuleLoader__.load({
       const childGroups = groups
         .map((group) => ({ ...group, items: group.items.filter((p) => !quickstartPage || p.id !== quickstartPage.id) }))
         .filter((group) => group.items.length > 0)
-      const hasSubnav = Boolean(quickstartPage || childGroups.length > 0)
+      const hasSubnav = quickstartPage || childGroups.length > 0
         ? currentPage.subtitleKey
           ? t(currentPage.subtitleKey)
           : currentPage.subtitle ?? ''

@@ -201,7 +201,7 @@ function parseSingleCurl(command: string): ParsedCurlCommand | null {
   const body = dataParts.join('&')
   if (!method) method = body ? 'POST' : 'GET'
 
-  let path = rawUrl
+  let path: string
   const queryParams: Array<{ name: string; value: string }> = []
   try {
     const withBase = /^https?:\/\//i.test(rawUrl) ? rawUrl : `http://placeholder${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`

@@ -1,6 +1,6 @@
 /** smoke-host 子模块：06-security-triage-regression.mjs（从 scripts/smoke-host.mjs 拆分，保持断言顺序与隔离不变）。 */
 export async function runSecurityTriageAndRegression(ctx) {
-  const { api, defect, expect, failRun, perfList, restored, webRunId } = ctx
+  const { api, defect, expect, failRun, webRunId } = ctx
 
 // #276：数据治理与无损迁移（乐观锁冲突、强引用删保、备份排除安全配置与暂停计划）
 {

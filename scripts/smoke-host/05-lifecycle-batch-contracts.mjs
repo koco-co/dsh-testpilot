@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 
 export async function runLifecycleBatchAndContracts(ctx) {
-  const { api, authServer, base, canceled, cliJson, doc, domain, env, expect, funcCase, listed, mediaServer, scenario, scenarioRun, token, wsAHeaders } = ctx
+  const { api, authServer, base, canceled, cliJson, doc, domain, env, expect, funcCase, mediaServer, scenario, scenarioRun, token, wsAHeaders } = ctx
 
 // 回归（issue #28）：Web 套件批量执行的内部请求按套件工作区透传，不再 404
 const scopedScriptSource =
@@ -537,7 +537,6 @@ const pageFrom = new Date(pageTestBase - 31_000).toISOString()
 const pageTo = new Date(pageTestBase - 5_000).toISOString()
 const expectedWindow = pageTestSeeds.filter((row) => row.startedAt >= pageFrom && row.startedAt <= pageTo).map((row) => row.id)
 const windowPage = await api(`/tp/api/runs?q=${encodeURIComponent('/p/')}&from=${encodeURIComponent(pageFrom)}&to=${encodeURIComponent(pageTo)}&limit=20`)
-const windowIds = windowPage.body.items.map((row) => row.id)
 expect(
   windowPage.status === 200 &&
     windowPage.body.total === expectedWindow.length &&
@@ -1038,7 +1037,7 @@ expect(
   '#163 HTML 报告缺少脚本执行日志摘要',
 )
 const scriptReportJson = await api(`/tp/api/runs/${scriptReportRun.body.run.id}/report?format=json`)
-let scriptReportParsed = null
+let scriptReportParsed
 try {
   scriptReportParsed = JSON.parse(String(scriptReportJson.body.content ?? ''))
 } catch {

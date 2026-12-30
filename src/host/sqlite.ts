@@ -138,7 +138,7 @@ export async function runSqlite(filePath: string, sql: string, limit = 100): Pro
   const started = Date.now()
   const explainKind = detectSqliteExplainKind(sql)
   const cliArgs = explainKind ? ['-readonly', filePath, sql] : ['-readonly', '-json', filePath, sql]
-  let stdout = ''
+  let stdout: string
   try {
     const result = await execFileAsync(SQLITE_BIN, cliArgs, {
       timeout: QUERY_TIMEOUT_MS,
@@ -147,8 +147,8 @@ export async function runSqlite(filePath: string, sql: string, limit = 100): Pro
     stdout = result.stdout
   } catch (error) {
     const err = error as { killed?: boolean; stderr?: string; message?: string; code?: string | number }
-    if (err.code === 'ENOENT') throw new Error('未找到 sqlite3 命令：请确认本机已安装 SQLite CLI（macOS 自带）')
-    if (err.killed) throw new Error(`查询超时（${QUERY_TIMEOUT_MS}ms）`)
+    if (err.code === 'ENOENT') throw new Error('未找到 sqlite3 命令：请确认本机已安装 SQLite CLI（macOS 自带）', { cause: error })
+    if (err.killed) throw new Error(`查询超时（${QUERY_TIMEOUT_MS}ms）`, { cause: error })
     const message = String(err.stderr ?? '').trim() || String(err.message ?? '')
     const described = describeHostError(message.replace(/^Error:\s*/i, ''), { fallback: 'SQL 执行失败，请检查语句与数据库状态' })
     const wrapped = new Error(described.message) as Error & { detail?: string }

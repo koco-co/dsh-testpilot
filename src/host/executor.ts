@@ -466,7 +466,7 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
     const MAX_REDIRECTS = 5
     let currentUrl = url
     let currentMethod = method
-    let currentHeaders: Record<string, string> = { ...requestHeaders }
+    const currentHeaders: Record<string, string> = { ...requestHeaders }
     let currentBody: BodyInit | undefined = requestBody
     let res!: Response
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {

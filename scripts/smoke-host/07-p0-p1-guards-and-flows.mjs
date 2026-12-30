@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export async function runP0P1GuardsAndFlows(ctx) {
-  const { api, artifactsDir, base, cliJson, cliRun, domain, expect, flakyApi, flakyEnv, flakyPort, flakyServer, pollRun, port, scenarioRun, suite, tables, testAppProf, token } = ctx
+  const { api, artifactsDir, base, cliJson, cliRun, domain, expect, pollRun, port, scenarioRun, suite, tables, token } = ctx
 
 // P0 安全与闭环收口验证：L3 uiNonce 绕过拦截、计划授权失效暂停、DNS 私网重绑定拦截、APP 生产禁执行、乐观锁 409
 {

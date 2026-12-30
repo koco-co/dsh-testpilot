@@ -598,7 +598,7 @@ if (PRESETS.length) {
   for (const width of WIDTHS) {
   try {
     await page.setViewportSize({ width, height: HEIGHT })
-  } catch (error) {
+  } catch (_error) {
     await recoverPanel(`调整视口到 ${width}px 失败`)
     await page.setViewportSize({ width, height: HEIGHT }).catch(() => {})
   }

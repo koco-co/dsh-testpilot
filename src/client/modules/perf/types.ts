@@ -124,7 +124,7 @@ export function parsePerfRows(text: string): Array<Record<string, string>> {
   try {
     parsed = JSON.parse(trimmed)
   } catch (err) {
-    throw new Error("数据行不是合法 JSON：" + toErrorMessage(err))
+    throw new Error("数据行不是合法 JSON：" + toErrorMessage(err), { cause: err })
   }
   if (!Array.isArray(parsed)) throw new Error("数据行必须是 JSON 数组")
   const rows: Array<Record<string, string>> = []

@@ -72,7 +72,7 @@ export interface RunWebOptions {
 }
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
-const FILE_RE = /^[A-Za-z0-9._\-\/]+$/
+const FILE_RE = /^[A-Za-z0-9._/-]+$/
 
 /** 旧版全局产物目录（不读环境变量）：历史运行记录继续从这里只读兼容（#122）。 */
 export function legacyArtifactsRoot(): string {
@@ -107,13 +107,13 @@ export async function probeWritableDir(root: string, ...segments: string[]): Pro
   try {
     dir = await prepareArtifactDir(root, ...segments)
   } catch (error) {
-    throw new Error(`无法创建产物目录：${toErrorMessage(error)}`)
+    throw new Error(`无法创建产物目录：${toErrorMessage(error)}`, { cause: error })
   }
   const probe = join(dir, `.tp-write-probe-${process.pid}-${Date.now()}`)
   try {
     await writeFile(probe, 'ok', { encoding: 'utf8', mode: 0o600 })
   } catch (error) {
-    throw new Error(`产物目录不可写：${dir}（${toErrorMessage(error)}）`)
+    throw new Error(`产物目录不可写：${dir}（${toErrorMessage(error)}）`, { cause: error })
   } finally {
     await rm(probe, { force: true }).catch(() => undefined)
   }

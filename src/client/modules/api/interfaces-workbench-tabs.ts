@@ -388,7 +388,7 @@ export function createInterfaceWorkbenchTabs(
                       const selectedEnv = p.envs.find((env) => env.id === p.environmentId)
                       const baseUrl = (selectedEnv?.baseUrl ?? '').replace(/\/$/, '')
                       const fullUrl = baseUrl ? `${baseUrl}${item.path.startsWith('/') ? '' : '/'}${item.path}` : item.path
-                      let parsedHeaders: Record<string, string> = {}
+                      let parsedHeaders: Record<string, string>
                       try {
                         parsedHeaders = JSON.parse(p.headersText || '{}')
                       } catch {

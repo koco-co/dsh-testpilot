@@ -190,7 +190,7 @@ async function findExecutableInPath(name: string): Promise<string | null> {
 }
 
 function parseJavaMajor(raw: string): number | null {
-  const parts = raw.split(/[._+\-]/)
+  const parts = raw.split(/[._+-]/)
   const first = Number(parts[0])
   if (!Number.isFinite(first) || first <= 0) return null
   if (first === 1) {
@@ -290,7 +290,7 @@ async function findCmdlineTools(root: string): Promise<{
 }> {
   const base = join(root, 'cmdline-tools')
   if (!(await dirExists(base))) return { cmdlineTools: null, sdkmanager: null, avdmanager: null }
-  let entries: string[] = []
+  let entries: string[]
   try {
     entries = (await readdir(base, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
@@ -444,7 +444,7 @@ async function extractZip(zipPath: string, destination: string): Promise<void> {
 async function locateExtractedCmdlineTools(base: string): Promise<string | null> {
   const direct = join(base, 'cmdline-tools', 'bin', 'sdkmanager')
   if (await fileExists(direct)) return join(base, 'cmdline-tools')
-  let entries: string[] = []
+  let entries: string[]
   try {
     entries = (await readdir(base, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
@@ -746,7 +746,7 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
         patch.androidSdkRoot = null
       } else {
         if (!isAbsolute(input.androidSdkRoot)) throw new AndroidToolchainError(422, 'SDK 根目录必须是绝对路径')
-        let real = ''
+        let real: string
         try {
           real = await realpath(input.androidSdkRoot)
         } catch {

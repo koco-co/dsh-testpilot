@@ -80,7 +80,7 @@ export function readGitDiff(cwd: string, maxChars = 60_000, from?: string): { st
   const stat = base
     ? git(cwd, ['diff', '--stat', '--oneline', range])
     : git(cwd, ['show', '--stat', '--oneline', 'HEAD'])
-  let diff = ''
+  let diff: string
   try {
     diff = base
       ? git(cwd, ['diff', '--unified=2', range])
@@ -96,7 +96,7 @@ export function readGitDiff(cwd: string, maxChars = 60_000, from?: string): { st
 export function readGitCommitDiff(cwd: string, commit: string, maxChars = 60_000): { stat: string; diff: string; range: string } {
   const range = `commit ${commit.slice(0, 8)}`
   const stat = git(cwd, ['show', '--stat', '--oneline', commit])
-  let diff = ''
+  let diff: string
   try {
     diff = git(cwd, ['show', '--format=', '--unified=2', commit])
   } catch {

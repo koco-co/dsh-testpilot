@@ -238,7 +238,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const clock = daySplit.length === 2 ? daySplit[1] : daySplit[0]
     const parts = clock.split(':').map((item) => Number(item))
     if (parts.some((item) => !Number.isFinite(item))) return null
-    let seconds = 0
+    let seconds: number
     if (parts.length === 3) seconds = parts[0] * 3600 + parts[1] * 60 + parts[2]
     else if (parts.length === 2) seconds = parts[0] * 60 + parts[1]
     else return null
@@ -380,7 +380,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       const serial = 'emulator-' + port
       internal.job.serial = serial
       internal.job.port = port
-      let out: number | 'ignore' = 'ignore'
+      let out: number | 'ignore'
       try {
         out = openSync(logPath, 'a')
       } catch {

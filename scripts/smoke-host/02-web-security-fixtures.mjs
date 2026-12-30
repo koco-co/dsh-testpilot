@@ -1,5 +1,5 @@
 /** smoke-host 子模块：02-web-security-fixtures.mjs（从 scripts/smoke-host.mjs 拆分，保持断言顺序与隔离不变）。 */
-import { cronNext, name } from '../../dist/host/index.js'
+import { cronNext } from '../../dist/host/index.js'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1114,7 +1114,6 @@ function makeDocx(paragraphs) {
   central.writeUInt32LE(0, 38)
   central.writeUInt32LE(0, 42)
   const centralOffset = local.length + data.length + name.length
-  const entriesSize = name.length + data.length + name.length + central.length
   const eocd = Buffer.alloc(22)
   eocd.writeUInt32LE(0x06054b50, 0)
   eocd.writeUInt16LE(1, 8)

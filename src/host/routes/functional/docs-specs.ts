@@ -178,7 +178,7 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       const allSpecs = await collect(caseSpecs)
       const specById = new Map(allSpecs.map((item) => [item.id, item]))
       const existingSuggestions = await collect(caseSpecSuggestions)
-      let scopeCases: TestCase[] = []
+      let scopeCases: TestCase[]
       if (body.scopeKind === 'case') {
         scopeCases = allCases.filter((item) => scopeIds.has(item.id))
       } else if (body.scopeKind === 'module') {

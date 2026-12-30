@@ -896,7 +896,7 @@ for (const expected of ['# 运行报告', failRun.body.run.id, '## 断言（0/1 
 }
 const reportJson = await api(`/tp/api/runs/${failRun.body.run.id}/report?format=json`)
 const reportJsonText = String(reportJson.body.content)
-let reportParsed = null
+let reportParsed
 try {
   reportParsed = JSON.parse(reportJsonText)
 } catch {
@@ -938,7 +938,7 @@ for (const expected of ['# 运行汇总报告（近 7 天）', '## 状态分布'
   expect(summaryText.includes(expected), `汇总报告缺少 ${JSON.stringify(expected)}`)
 }
 const summaryJson = await api('/tp/api/reports/summary?days=30&format=json')
-let summaryParsed = null
+let summaryParsed
 try {
   summaryParsed = JSON.parse(String(summaryJson.body.content))
 } catch {

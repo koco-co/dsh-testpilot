@@ -59,7 +59,7 @@ function parseOptionLines(raw: string): ClarificationOption[] {
     .filter(Boolean)
 
   // 若单行内用 `/`、`；`、`;` 或 `A. ... B. ...` 分隔多个选项，尝试拆分
-  let candidates: string[] = []
+  let candidates: string[]
   if (lines.length === 1) {
     const single = lines[0]
     if (/(?:^|\s)[A-E][.、)）]/.test(single)) {

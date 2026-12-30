@@ -212,7 +212,7 @@ export function createRunPollingPrimitives(deps: {
           startFallbackPoller()
           return
         }
-        let token = ''
+        let token: string
         try {
           token = await ensureToken()
         } catch {

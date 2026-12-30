@@ -118,7 +118,7 @@ export function computeFailureSignature(input: FailureRunInput): { signature: st
   const { category, label, severity } = classifyFailure(errRaw, input.statusCode)
   const target = normalizeTarget(input)
   // 对 locator 提取核心选择器/遮罩关键字，对 HTTP 5xx/401/404 聚合到目标路径 + 状态类
-  let coreKey = ''
+  let coreKey: string
   if (category === 'http_5xx' || category === 'http_auth' || category === 'http_404' || category === 'network' || category === 'perf_sla') {
     coreKey = `${category}:${target}`
   } else if (category === 'locator_ui') {

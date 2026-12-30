@@ -61,7 +61,7 @@ async function api(path, options = {}) {
   }
   const res = await fetch(`${BASE}${path}`, { ...options, headers })
   const text = await res.text()
-  let data = null
+  let data
   try {
     data = JSON.parse(text)
   } catch {

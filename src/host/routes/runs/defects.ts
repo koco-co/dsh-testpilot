@@ -323,8 +323,8 @@ const dispatchDefectsRoutes = createRouter([
       const scenarioId = scenarioFromRun ?? d.linkedScenarios?.[0] ?? null
       const interfaceId = origRun?.interfaceId ?? null
 
-      let retestRunId = ''
-      let outcome: 'passed' | 'failed' = 'failed'
+      let retestRunId: string
+      let outcome: 'passed' | 'failed'
 
       if (webScriptId) {
         const ws = await webscripts.get(webScriptId)

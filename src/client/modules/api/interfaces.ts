@@ -332,7 +332,7 @@ export function createInterfacesSection(kit: ClientKit) {
           document.getElementById('tp-import-url-input')?.focus()
           return
         }
-        let parsedUrl: URL | null = null
+        let parsedUrl: URL | null
         try {
           parsedUrl = new URL(trimmedUrl)
         } catch {

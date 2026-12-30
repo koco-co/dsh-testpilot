@@ -234,7 +234,7 @@ export function createDbQueryPage(kit: ClientKit) {
 
     const downloadQueryResult = (format: 'json' | 'csv'): void => {
       if (!result || result.rows.length === 0) return
-      let content = ''
+      let content: string
       let mime = 'application/json;charset=utf-8'
       if (format === 'json') {
         content = JSON.stringify(result.rows, null, 2)
@@ -309,8 +309,7 @@ export function createDbQueryPage(kit: ClientKit) {
       if (tableCacheRef.current?.connectionId === connectionId) return Promise.resolve()
       const pending = tableRequestRef.current
       if (pending && pending.connectionId === connectionId) return pending.promise
-      let promise: Promise<void>
-      promise = call(`/tp/api/db/connections/${connectionId}/tables`)
+      const promise: Promise<void> = call(`/tp/api/db/connections/${connectionId}/tables`)
         .then((data: { tables?: DbTableRow[] } | null) => {
           tableCacheRef.current = { connectionId, rows: Array.isArray(data?.tables) ? data.tables : [] }
           setCompletion((prev) => {
