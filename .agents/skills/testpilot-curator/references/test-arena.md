@@ -1,6 +1,25 @@
 # 测试靶场切换规范
 
-靶场目录在仓库之外。开始前先确认它存在；不存在就停下来告诉用户，不要临时找替代项目。
+## 首选公共测试站点（shop.mstest.vip）
+
+验证 **接口自动化、功能测试、Web 自动化、性能测试、缺陷管理** 时，默认优先使用以下公共测试站点；仅当站点不可访问或需隔离造数/破坏性测试时，降级到下方的本地 Docker 靶场。
+
+| 项目 | 值 |
+| --- | --- |
+| 站点地址 | <https://shop.mstest.vip/> |
+| 接口文档 | <https://shop.mstest.vip/docs> |
+| 演示账号 | `user01` / `Test@1234` |
+| 适用模块 | 接口自动化、功能测试（Web 轨）、Web 自动化、性能测试、缺陷管理 |
+| 压测红线 | 允许简单压测：默认并发 ≤ 10、单次时长 ≤ 60 秒；出现大量错误或明显变慢时立即停止。**禁止任何破坏性操作**（批量删库/脏数据轰炸/改公共账号密码等）。 |
+| 降级策略 | 执行前先做健康检查：`curl -sS -o /dev/null -w '%{http_code}' --max-time 5 https://shop.mstest.vip/`（期望 `200`）；超时、非 `200` 或网络受限时，降级到下方对应本地 Docker 靶场。 |
+
+> **数据库配置**与 **APP 自动化**无公共直连入口，仍固定使用本地靶场：`db-pagila`（PostgreSQL）与 `func-app-my-demo-app`（Android 模拟器 + APK）。
+
+---
+
+## 本地靶场目录（降级与 DB/APP 专用）
+
+靶场目录在仓库之外。需要启用本地靶场前先确认它存在；不存在就停下来告诉用户，不要临时找替代项目。
 
 **目录**：[核心规则](#核心规则) · [对照表](#模块--靶场对照表) · [两条联动轨道](#两条联动轨道) · [操作流程](#标准操作流程) · [边界](#边界)
 
@@ -14,27 +33,27 @@
 
 ## 核心规则
 
-1. **一模块一靶场**：每个业务模块固定绑定下表中的唯一靶场，不得临时改用其他项目。
-2. **功能测试两条轨道互斥**：「功能测试 + Web 自动化」用 Juice Shop，「功能测试 + APP 自动化」用 My Demo App；两条轨道同一时间只能启用一条。
-3. **一次只起一个**：本机资源有限，同一时间只允许运行一个靶场；起新靶场前必须先停旧靶场。
-4. **优先 Docker**：除 APP 轨道外，一律用 `docker compose up -d` 启动；APP 轨道的模拟器在插件「APP 自动化 → 环境与模拟」内启停，不在插件外手工装 SDK、开模拟器。
+1. **首选站点 + 本地降级**：接口、功能测试（Web 轨）、Web、性能、缺陷优先用 `https://shop.mstest.vip/`；无法访问或做 DB/APP 测试时，按模块固定绑定下表中的唯一本地靶场，不得临时改用其他项目。
+2. **功能测试两条轨道互斥**：「功能测试 + Web 自动化」首选 `shop.mstest.vip`（降级 Juice Shop），「功能测试 + APP 自动化」用 My Demo App；两条轨道同一时间只能启用一条。
+3. **一次只起一个**：本机资源有限，同一时间只允许运行一个本地靶场；起新靶场前必须先停旧靶场。
+4. **优先 Docker**：除 APP 轨道外，本地靶场一律用 `docker compose up -d` 启动；APP 轨道的模拟器在插件「APP 自动化 → 环境与模拟」内启停，不在插件外手工装 SDK、开模拟器。
 5. **用完即释放**：每次验证/调试结束（包括中途放弃），必须执行 `docker compose down`，或在「环境与模拟 → 虚拟设备」停止模拟器；确认无 `arena-*` 容器残留，并向用户报告已释放。
 6. **只动自己的容器**：清理时只操作 `name=arena-*` 的容器；不得停止或删除本机其他容器（如 k8s 辅助组件）。
 7. **联动不换靶场**：轨道内的两个模块（功能测试 ↔ Web 自动化、功能测试 ↔ APP 自动化）之间来回操作时**不要重启靶场**；只有切到其他模块的靶场才执行停止命令。
-8. **只连回环地址**：靶场地址均为 `127.0.0.1`，符合插件安全红线；禁止改成局域网/公网地址。
+8. **地址白名单边界**：使用公共站点 `https://shop.mstest.vip/` 时须通过工作区白名单放行；本地靶场地址均为 `127.0.0.1`。
 
 ## 模块 → 靶场对照表
 
-| 平台模块 | 靶场项目 | 目录 | 访问地址 | 说明 |
-| --- | --- | --- | --- | --- |
-| 功能测试（Web 轨） | OWASP Juice Shop | `func-web-juice-shop/` | <http://127.0.0.1:18082> | 电商业务闭环（账号、商品、购物车、结算、订单、评价），产出手工用例供 Web 自动化引用；管理员 `admin@juice-sh.op` / `admin123` |
-| Web 自动化 | OWASP Juice Shop（同一实例） | `func-web-juice-shop/` | <http://127.0.0.1:18082> | 元素稳定（输入框有 `id`、按钮有 `aria-label`），脚本以功能测试已确认用例为输入 |
-| 功能测试（APP 轨） | Sauce Labs My Demo App | `func-app-my-demo-app/` | Android 模拟器 | 移动端电商闭环（登录、商品、购物车、结算），产出手工用例供 APP 自动化引用；APK 已放在目录内（`MyDemoApp.apk`），账号 `standard_user` / `10203040` |
-| APP 自动化 | Sauce Labs My Demo App（同一实例） | `func-app-my-demo-app/` | Android 模拟器 | 唯一不用 Docker 的靶场；运行环境、系统镜像、AVD 与模拟器直接在「环境与模拟」页一键安装/创建/启停，无需手工配置 Android SDK |
-| 接口自动化 | Swagger Petstore v3 | `api-petstore/` | <http://127.0.0.1:18081> | OpenAPI 在 `/api/v3/openapi.json`；覆盖 CRUD、路径参数、响应码断言与 `api_key` 鉴权。**不依赖功能测试用例** |
-| 性能测试 | Grafana QuickPizza | `perf-quickpizza/` | <http://127.0.0.1:18083> | 无状态 HTTP 服务，含 `/metrics` 与内置 k6 场景。**不依赖功能测试用例** |
-| 数据库配置 | Pagila（PostgreSQL 18 + pgvector） | `db-pagila/` | `127.0.0.1:15432` | 库名 `pagila`，用户 `postgres` / `arena_pass`；`film` 表 1000 行。**不依赖功能测试用例**；首次使用先跑 `./db-pagila/fetch.sh` |
-| 缺陷管理 | 不单独启动 | — | 复用当前在跑靶场 | 缺陷来自失败运行的证据，不需要独立被测系统 |
+| 平台模块 | 首选测试对象 | 本地降级/专用靶场 | 目录 | 访问地址 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| 功能测试（Web 轨） | `shop.mstest.vip`（`user01` / `Test@1234`） | OWASP Juice Shop | `func-web-juice-shop/` | <http://127.0.0.1:18082> | 电商业务闭环；降级时管理员 `admin@juice-sh.op` / `admin123` |
+| Web 自动化 | `shop.mstest.vip`（同一站点） | OWASP Juice Shop（同一实例） | `func-web-juice-shop/` | <http://127.0.0.1:18082> | 脚本以功能测试已确认用例为输入 |
+| 功能测试（APP 轨） | Sauce Labs My Demo App | （仅本地） | `func-app-my-demo-app/` | Android 模拟器 | 移动端电商闭环；APK 在 `MyDemoApp.apk`，账号 `standard_user` / `10203040` |
+| APP 自动化 | Sauce Labs My Demo App（同一实例） | （仅本地） | `func-app-my-demo-app/` | Android 模拟器 | 唯一不用 Docker 的靶场；环境、镜像、AVD 在「环境与模拟」页管理 |
+| 接口自动化 | `shop.mstest.vip/docs` | Swagger Petstore v3 | `api-petstore/` | <http://127.0.0.1:18081> | 首选 OpenAPI 文档 `/docs`（OpenAPI JSON 按站点实际路径导入）；降级时 `/api/v3/openapi.json` |
+| 性能测试 | `shop.mstest.vip`（≤10 并发、≤60s） | Grafana QuickPizza | `perf-quickpizza/` | <http://127.0.0.1:18083> | 公共站点压测严守 ≤10 并发 / ≤60s 且无破坏性操作；降级 QuickPizza 可 ≤50 并发 / ≤120s |
+| 数据库配置 | Pagila（PostgreSQL 18 + pgvector） | （仅本地） | `db-pagila/` | `127.0.0.1:15432` | 库名 `pagila`，用户 `postgres` / `arena_pass`；`film` 表 1000 行；首次先跑 `./db-pagila/fetch.sh` |
+| 缺陷管理 | 复用 `shop.mstest.vip` 失败运行 | 复用当前在跑靶场 | — | — | 缺陷来自失败运行的证据，不需要独立被测系统 |
 
 
 ## 两条联动轨道
@@ -123,6 +142,6 @@ docker ps -a --filter "name=arena-"   # 必须为空
 ## 边界
 
 - 不修改靶场源码，只使用其公开能力；需要造数据时通过页面/接口创建，不直接改库。
-- 性能压测只对 `127.0.0.1` 靶场发起，并发 ≤ 50、时长 ≤ 120 秒，并在报告中记录参数。
+- 性能压测红线：公共站点 `https://shop.mstest.vip/` 默认并发 ≤ 10、时长 ≤ 60 秒（出现大量错误或明显变慢立即停止，禁止破坏性操作）；本地 `127.0.0.1` 靶场并发 ≤ 50、时长 ≤ 120 秒；报告中记录压测参数。
 - 靶场数据受损时优先 `docker compose down -v` 重建，而不是手工修表。
 - APP 轨道所需的 SDK、系统镜像与 AVD 一律在插件「环境与模拟」内安装与创建，不要在插件外手工装 SDK；不得用 Web 靶场冒充 APP 被测对象。

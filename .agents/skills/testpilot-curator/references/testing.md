@@ -39,15 +39,15 @@ pnpm test
 
 ## 按业务模块验证
 
-| 模块 | 主要代码 | 自动化 | 靶场（见 test-arena.md） |
+| 模块 | 主要代码 | 自动化 | 首选测试对象 / 降级靶场（见 test-arena.md） |
 |---|---|---|---|
-| 功能测试 | `routes/functional*`、`modules/functional/` | host、client、e2e | 随 Web 轨或 APP 轨 |
-| 接口自动化 | `routes/api*`、`executor.ts`、`scenario.ts`、`modules/api/`、`modules/scenario*` | host、cli、e2e | Petstore |
-| Web 自动化 | `routes/web.ts`、`web.ts`、`runner/web-runner.ts` | web、e2e | Juice Shop |
-| APP 自动化 | `routes/app.ts`、`android/`、`runner/app-runner.ts` | app:emulator | My Demo App |
-| 性能测试 | `routes/perf.ts`、`perf.ts`、`core/perf-service.ts` | host、e2e | QuickPizza |
-| 数据库 | `routes/db.ts`、`db.ts`、`sqlite.ts` | host、e2e | Pagila |
-| 缺陷管理 | `routes/runs/defects.ts`、`modules/defect.ts` | host、e2e、keyboard | 复用当前靶场 |
+| 功能测试 | `routes/functional*`、`modules/functional/` | host、client、e2e | `shop.mstest.vip`（降级 Juice Shop / APP 轨 My Demo App） |
+| 接口自动化 | `routes/api*`、`executor.ts`、`scenario.ts`、`modules/api/`、`modules/scenario*` | host、cli、e2e | `shop.mstest.vip/docs`（降级 Petstore） |
+| Web 自动化 | `routes/web.ts`、`web.ts`、`runner/web-runner.ts` | web、e2e | `shop.mstest.vip`（降级 Juice Shop） |
+| APP 自动化 | `routes/app.ts`、`android/`、`runner/app-runner.ts` | app:emulator | My Demo App（本地 Android 模拟器） |
+| 性能测试 | `routes/perf.ts`、`perf.ts`、`core/perf-service.ts` | host、e2e | `shop.mstest.vip`（≤10 并发/≤60s；降级 QuickPizza） |
+| 数据库 | `routes/db.ts`、`db.ts`、`sqlite.ts` | host、e2e | Pagila（本地 PostgreSQL） |
+| 缺陷管理 | `routes/runs/defects.ts`、`modules/defect.ts` | host、e2e、keyboard | 复用 `shop.mstest.vip` / 当前靶场 |
 
 ## 真实宿主验证
 

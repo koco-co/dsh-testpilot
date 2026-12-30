@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：现行基准｜更新日期：2026-12-27｜适用版本：v1.22.0
+> 状态：现行基准｜更新日期：2026-12-31｜适用版本：v1.22.0（PRD v3.4 视频对齐增量）
 
 本目录存放 `dsh-testpilot` 的现行产品基准、架构文档、决策记录与参考资料。项目开发与交付标准工作流见根目录 [AGENTS.md](../AGENTS.md)。
 
@@ -10,8 +10,9 @@
 |---|---|---|
 | [DETAIL.md](DETAIL.md) | 插件包详情页（DSH 注册表 `meta.detail` 引用） | 现行（v1.22.0） |
 | [product/scope-v1.md](product/scope-v1.md) | v1.0 初始产品范围与核心闭环 | 历史归档（v1.0） |
-| [product/dsh_testpilot_prd.md](product/dsh_testpilot_prd.md) | 产品需求规格说明书（v3.3 最终定稿拆单基线） | 现行（v3.3） |
+| [product/dsh_testpilot_prd.md](product/dsh_testpilot_prd.md) | 产品需求规格说明书（v3.4 最终定稿拆单基线 + 视频对齐增量，含 57 项能力清单） | 现行（v3.4） |
 | [product/roadmap.md](product/roadmap.md) | 版本演进基线、剩余推迟项与遗留问题登记 | 持续维护 |
+| [product/video-parity-progress.md](product/video-parity-progress.md) | 4 集抖音视频功能复刻进度、57 项能力清单、现状审计与会话交接记录（阶段 0，待用户过目） | 进行中 |
 | [../DESIGNS.md](../DESIGNS.md) | TestPilot 唯一设计总纲（双主题 Token 与对比度豁免、三档验收窗口、内容宽度档位、表格/工具栏/弹层/空状态规范与审计门禁） | 现行（v1.22.0+） |
 | [architecture/overview.md](architecture/overview.md) | 插件架构、数据流、执行引擎与 AI 集成 | 基准参考 |
 | [architecture/data-model.md](architecture/data-model.md) | 实体、字段、状态机与存储域映射 | 基准参考 |

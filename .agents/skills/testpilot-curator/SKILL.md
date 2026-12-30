@@ -49,5 +49,5 @@ description: dsh-testpilot（TestPilot）DSH 插件的开发与维护技能：�
 - [ ] 改动对应的验证项已执行，结果如实记录
 - [ ] 新增资源已登记释放逻辑；新增写接口有鉴权、校验、隔离和 AI 守卫
 - [ ] 中英文文案、备份恢复、技能契约、文档已同步
-- [ ] 靶场与模拟器已停止，测试数据已清理
+- [ ] 靶场与模拟器已停止，测试数据已清理（公共站点 `https://shop.mstest.vip/` 详见 [references/test-arena.md](references/test-arena.md)）
 - [ ] 未提交密钥、个人路径、`artifacts/` 或 `dist/`
