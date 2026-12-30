@@ -2197,6 +2197,21 @@ for (const m of modulesSection.matchAll(/(?:subtitleKey|titleKey|labelKey):\s*'(
   assert(zhMap.has(m[1]) && enMap.has(m[1]), `#489 workbench-config.ts 引用了未定义的 locale 键：${m[1]}`)
 }
 
+// #525：顶栏及其右侧菜单容器不得创建会遮挡宿主侧栏控件（leadingSeat z-index:15 / peek z-index:40）的层叠上下文
+const coreCssSrc = await readFile(new URL('../src/client/styles/02-core.css', import.meta.url), 'utf8')
+const topBarRule = coreCssSrc.match(/^\.tp-workbench-top\s*\{([^}]*)\}/m)?.[1] ?? ''
+const topBarRightRule = coreCssSrc.match(/^\.tp-workbench-top-right\s*\{([^}]*)\}/m)?.[1] ?? ''
+const stackingCtxProp =
+  /\b(?:z-index|backdrop-filter|isolation|transform|filter|contain|container-type|will-change)\s*:/
+assert(
+  topBarRule.length > 0 && !stackingCtxProp.test(topBarRule),
+  '#525 .tp-workbench-top 不应声明 z-index 或创建层叠上下文，以免遮挡宿主展开/收起侧边栏按钮',
+)
+assert(
+  topBarRightRule.length > 0 && !stackingCtxProp.test(topBarRightRule),
+  '#525 .tp-workbench-top-right 不应创建层叠上下文，以免顶栏下拉菜单被粘性表头或批量操作栏遮挡',
+)
+
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
 console.log(
